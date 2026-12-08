@@ -1,0 +1,427 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import {
+  DesktopAuthStateSummary,
+  StartDesktopAuthInput
+} from '@cwos/desktop-contracts';
+import { DomainError, sanitizeProtectedDeepLinkPath } from '@cwos/domain';
+import { SafeStorageBackend } from './key-provider';
+
+export interface DesktopAuthBackendClient {
+  startPkce(input: {
+    provider: 'google' | 'microsoft' | 'email';
+    mode: 'signin' | 'signup';
+    redirectUri: string;
+    deepLinkPath?: string;
+    inviteToken?: string;
+    promptLogin?: boolean;
+  }): Promise<{
+    authorizationUrl: string;
+    codeVerifier: string;
+    state: string;
+    nonce: string;
+  }>;
+  completePkceCallback(input: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+    mode: 'signin' | 'signup';
+    deviceId: string;
+    deepLinkPath?: string;
+  }): Promise<{
+    sessionToken: string;
+    expiresAt: string;
+    bootstrap: {
+      account: {
+        accountId: string;
+        canonicalEmail: string;
+        emailVerified: boolean;
+      };
+      activeMembership?: DesktopEstablishedMembership | null;
+    };
+  }>;
+  signOut(sessionToken: string): Promise<void>;
+}
+
+export interface DesktopEstablishedMembership {
+  membershipId: string;
+  orgId: string;
+  orgName: string;
+  orgLifecycle: 'active' | 'restricted' | 'pending_deletion' | 'deleted';
+  role: 'member' | 'admin' | 'owner';
+  isPrimaryOwner: boolean;
+  activationGeneration: number;
+  authorizationEpoch?: number;
+}
+
+export interface DesktopEstablishedSession {
+  sessionToken: string;
+  accountId: string;
+  deviceId: string;
+  expiresAt: string;
+  activeMembership: DesktopEstablishedMembership | null;
+}
+
+interface PersistedDesktopAuthSession {
+  sessionToken: string;
+  accountId: string;
+  canonicalEmail: string;
+  emailVerified: boolean;
+  expiresAt: string;
+  deviceId: string;
+  activeMembership?: DesktopEstablishedMembership | null;
+}
+
+interface PendingPkceAttempt {
+  state: string;
+  nonce: string;
+  codeVerifier: string;
+  redirectUri: string;
+  mode: 'signin' | 'signup';
+  pendingDeepLinkPath: string | null;
+  pendingInviteToken: string | null;
+  expiresAtMs: number;
+  consumed: boolean;
+}
+
+/**
+ * Main-process Electron PKCE authentication coordinator (Phase 01 §23; Tech Spec §40.2):
+ * - Runs system-browser Authorization Code + PKCE outside the sandboxed renderer
+ * - Validates state, expiry, single-use callback replay protection, and open-redirect sanitization
+ * - Persists opaque session strictly using OS-backed `safeStorage` (never renderer localStorage)
+ * - Fails closed when OS secure credential storage is unavailable
+ */
+export class DesktopAuthService {
+  private readonly sessionFilePath: string;
+  private activeSession: PersistedDesktopAuthSession | null = null;
+  private pendingAttempt: PendingPkceAttempt | null = null;
+  private callbackServer: http.Server | null = null;
+  private status: DesktopAuthStateSummary['status'] = 'idle';
+  private errorMessage: string | null = null;
+  private lastPendingDeepLinkPath: string | null = null;
+  private lastPendingInviteToken: string | null = null;
+
+  constructor(
+    private readonly options: {
+      storageDirectory: string;
+      safeStorage: SafeStorageBackend;
+      openExternalUrl: (url: string) => Promise<void>;
+      backendClient: DesktopAuthBackendClient;
+      onLockLocalWorkspace: () => void;
+      /** Main-process only: hydrate the device-local workspace after successful online authentication. */
+      onEstablishedSession?: (session: DesktopEstablishedSession) => void | Promise<void>;
+      protocolRedirectUri?: string;
+      authAttemptTtlMs?: number;
+      nowMs?: () => number;
+    }
+  ) {
+    this.sessionFilePath = path.join(options.storageDirectory, 'auth-session.enc');
+    this.restoreEncryptedSessionFromDisk();
+  }
+
+  private getNowMs(): number {
+    return this.options.nowMs ? this.options.nowMs() : Date.now();
+  }
+
+  private restoreEncryptedSessionFromDisk(): void {
+    if (!fs.existsSync(this.sessionFilePath)) {
+      return;
+    }
+    if (!this.options.safeStorage.isEncryptionAvailable()) {
+      return;
+    }
+    try {
+      const wrapped = fs.readFileSync(this.sessionFilePath);
+      const rawJson = this.options.safeStorage.decryptString(wrapped);
+      const parsed = JSON.parse(rawJson) as PersistedDesktopAuthSession;
+      if (!parsed.sessionToken || Date.parse(parsed.expiresAt) <= this.getNowMs()) {
+        fs.rmSync(this.sessionFilePath, { force: true });
+        return;
+      }
+      this.activeSession = parsed;
+      this.status = 'authenticated';
+    } catch {
+      this.activeSession = null;
+      this.status = 'idle';
+    }
+  }
+
+  private persistSessionEncrypted(session: PersistedDesktopAuthSession): void {
+    if (!this.options.safeStorage.isEncryptionAvailable()) {
+      throw new DomainError(
+        'PRECONDITION_FAILED',
+        'OS secure storage is unavailable; refusing to persist desktop authentication credentials'
+      );
+    }
+    fs.mkdirSync(this.options.storageDirectory, { recursive: true });
+    const wrapped = this.options.safeStorage.encryptString(JSON.stringify(session));
+    fs.writeFileSync(this.sessionFilePath, wrapped, { mode: 0o600 });
+  }
+
+  /**
+   * Main-process-only session accessor. Never exposed over IPC/contextBridge.
+   * Used exclusively to construct the sync transport and hydrate the local workspace.
+   */
+  getActiveSessionForMainProcess(): DesktopEstablishedSession | null {
+    if (!this.activeSession || Date.parse(this.activeSession.expiresAt) <= this.getNowMs()) {
+      return null;
+    }
+    return {
+      sessionToken: this.activeSession.sessionToken,
+      accountId: this.activeSession.accountId,
+      deviceId: this.activeSession.deviceId,
+      expiresAt: this.activeSession.expiresAt,
+      activeMembership: this.activeSession.activeMembership ?? null
+    };
+  }
+
+  getSanitizedAuthState(): DesktopAuthStateSummary {    const active =
+      this.activeSession && Date.parse(this.activeSession.expiresAt) > this.getNowMs()
+        ? this.activeSession
+        : null;
+
+    if (!active && this.activeSession) {
+      this.activeSession = null;
+      if (this.status === 'authenticated') {
+        this.status = 'expired';
+      }
+    }
+
+    return {
+      status: active ? 'authenticated' : this.status,
+      authenticated: Boolean(active),
+      accountId: active?.accountId ?? null,
+      canonicalEmail: active?.canonicalEmail ?? null,
+      emailVerified: active?.emailVerified ?? false,
+      expiresAt: active?.expiresAt ?? null,
+      pendingDeepLinkPath: this.pendingAttempt?.pendingDeepLinkPath ?? this.lastPendingDeepLinkPath,
+      pendingInviteToken: this.pendingAttempt?.pendingInviteToken ?? this.lastPendingInviteToken,
+      errorMessage: this.errorMessage
+    };
+  }
+
+  private async ensureLoopbackCallbackServer(): Promise<string> {
+    if (this.options.protocolRedirectUri) {
+      return this.options.protocolRedirectUri;
+    }
+    await this.closeCallbackServer();
+
+    const server = http.createServer((req, res) => {
+      const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+      if (reqUrl.pathname !== '/auth/callback') {
+        res.writeHead(404).end('Not found');
+        return;
+      }
+      void this.handleCallbackUrl(reqUrl.toString())
+        .then(() => {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(
+            '<html><body><h1>Sign-in complete</h1><p>You can return to Creative Work OS.</p></body></html>'
+          );
+        })
+        .catch(() => {
+          res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(
+            '<html><body><h1>Authentication incomplete</h1><p>Return to Creative Work OS to retry.</p></body></html>'
+          );
+        });
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => resolve());
+    });
+    this.callbackServer = server;
+    const addr = server.address();
+    if (!addr || typeof addr === 'string') {
+      throw new DomainError('PRECONDITION_FAILED', 'Unable to bind loopback auth callback listener');
+    }
+    return `http://127.0.0.1:${addr.port}/auth/callback`;
+  }
+
+  async closeCallbackServer(): Promise<void> {
+    if (this.callbackServer) {
+      const srv = this.callbackServer;
+      this.callbackServer = null;
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+  }
+
+  async startAuth(input: StartDesktopAuthInput): Promise<DesktopAuthStateSummary> {
+    if (!this.options.safeStorage.isEncryptionAvailable()) {
+      throw new DomainError(
+        'PRECONDITION_FAILED',
+        'OS secure storage is unavailable; cannot start desktop sign-in safely'
+      );
+    }
+
+    const sanitizedDeepLink = sanitizeProtectedDeepLinkPath(input.deepLinkPath);
+    const redirectUri = await this.ensureLoopbackCallbackServer();
+    const challenge = await this.options.backendClient.startPkce({
+      provider: input.provider,
+      mode: input.mode,
+      redirectUri,
+      deepLinkPath: sanitizedDeepLink ?? undefined,
+      inviteToken: input.inviteToken,
+      promptLogin: input.promptLogin
+    });
+
+    const ttlMs = this.options.authAttemptTtlMs ?? 5 * 60 * 1000;
+    this.lastPendingDeepLinkPath = sanitizedDeepLink;
+    this.lastPendingInviteToken = input.inviteToken ?? null;
+    this.pendingAttempt = {
+      state: challenge.state,
+      nonce: challenge.nonce,
+      codeVerifier: challenge.codeVerifier,
+      redirectUri,
+      mode: input.mode,
+      pendingDeepLinkPath: sanitizedDeepLink,
+      pendingInviteToken: input.inviteToken ?? null,
+      expiresAtMs: this.getNowMs() + ttlMs,
+      consumed: false
+    };
+    this.status = 'awaiting_browser';
+    this.errorMessage = null;
+
+    await this.options.openExternalUrl(challenge.authorizationUrl);
+    return this.getSanitizedAuthState();
+  }
+
+  async cancelAuth(): Promise<DesktopAuthStateSummary> {
+    this.pendingAttempt = null;
+    this.status = this.activeSession ? 'authenticated' : 'cancelled';
+    this.errorMessage = this.activeSession ? null : 'Sign-in was cancelled.';
+    await this.closeCallbackServer();
+    return this.getSanitizedAuthState();
+  }
+
+  /**
+   * Validates incoming OAuth callback URL (`creativeworkos://auth/callback?...` or `http://127.0.0.1:<port>/auth/callback?...`),
+   * guarding against CSRF state mismatch, expired challenges, user cancellation, and duplicate callback replay.
+   */
+  async handleCallbackUrl(callbackUrl: string): Promise<DesktopAuthStateSummary> {
+    let parsed: URL;
+    try {
+      parsed = new URL(callbackUrl);
+    } catch {
+      this.status = 'error';
+      this.errorMessage = 'Malformed authentication callback URL';
+      throw new DomainError('VALIDATION_ERROR', 'Malformed authentication callback URL');
+    }
+
+    const attempt = this.pendingAttempt;
+    if (!attempt) {
+      throw new DomainError('PRECONDITION_FAILED', 'No active authentication request for callback');
+    }
+    if (attempt.consumed) {
+      throw new DomainError('CONFLICT', 'Authentication callback was already processed');
+    }
+    if (this.getNowMs() > attempt.expiresAtMs) {
+      attempt.consumed = true;
+      this.pendingAttempt = null;
+      this.status = 'expired';
+      this.errorMessage = 'Authentication attempt expired. Please try signing in again.';
+      await this.closeCallbackServer();
+      throw new DomainError('UNAUTHENTICATED', this.errorMessage);
+    }
+
+    const incomingState = parsed.searchParams.get('state');
+    if (!incomingState || incomingState !== attempt.state) {
+      this.status = 'error';
+      this.errorMessage = 'Authentication callback state mismatch';
+      throw new DomainError('FORBIDDEN', 'Authentication callback state mismatch');
+    }
+
+    // Consume immediately before async token exchange to neutralize concurrent/duplicate callbacks!
+    attempt.consumed = true;
+
+    const oauthError = parsed.searchParams.get('error');
+    if (oauthError) {
+      this.pendingAttempt = null;
+      this.status = oauthError === 'access_denied' ? 'cancelled' : 'error';
+      this.errorMessage =
+        oauthError === 'access_denied'
+          ? 'Sign-in was cancelled in the browser.'
+          : 'Authentication provider returned an error.';
+      await this.closeCallbackServer();
+      return this.getSanitizedAuthState();
+    }
+
+    const code = parsed.searchParams.get('code');
+    if (!code) {
+      this.pendingAttempt = null;
+      this.status = 'error';
+      this.errorMessage = 'Missing authorization code in callback';
+      await this.closeCallbackServer();
+      throw new DomainError('VALIDATION_ERROR', this.errorMessage);
+    }
+
+    const deviceId = crypto.randomUUID();
+    const established = await this.options.backendClient.completePkceCallback({
+      code,
+      codeVerifier: attempt.codeVerifier,
+      redirectUri: attempt.redirectUri,
+      mode: attempt.mode,
+      deviceId,
+      deepLinkPath: attempt.pendingDeepLinkPath ?? undefined
+    });
+
+    const newSession: PersistedDesktopAuthSession = {
+      sessionToken: established.sessionToken,
+      accountId: established.bootstrap.account.accountId,
+      canonicalEmail: established.bootstrap.account.canonicalEmail,
+      emailVerified: established.bootstrap.account.emailVerified,
+      expiresAt: established.expiresAt,
+      deviceId,
+      activeMembership: established.bootstrap.activeMembership ?? null
+    };
+
+    // Switch account safely: lock previous local workspace before binding a different account!
+    this.options.onLockLocalWorkspace();
+    this.persistSessionEncrypted(newSession);
+
+    this.activeSession = newSession;
+    this.pendingAttempt = null;
+    this.status = 'authenticated';
+    this.errorMessage = null;
+
+    await this.options.onEstablishedSession?.({
+      sessionToken: newSession.sessionToken,
+      accountId: newSession.accountId,
+      deviceId: newSession.deviceId,
+      expiresAt: newSession.expiresAt,
+      activeMembership: newSession.activeMembership ?? null
+    });
+
+    await this.closeCallbackServer();
+    return this.getSanitizedAuthState();
+  }
+
+  /**
+   * Authoritative desktop sign-out (§25): revokes backend session when reachable, clears protected
+   * main-process token state, deletes OS-wrapped session blob, and locks local SQLite keys/caches.
+   */
+  async signOut(): Promise<{ signedOut: boolean; locked: boolean }> {
+    const token = this.activeSession?.sessionToken;
+    this.activeSession = null;
+    this.pendingAttempt = null;
+    this.lastPendingDeepLinkPath = null;
+    this.lastPendingInviteToken = null;
+    this.status = 'idle';
+    this.errorMessage = null;
+
+    await this.closeCallbackServer();
+    if (fs.existsSync(this.sessionFilePath)) {
+      fs.rmSync(this.sessionFilePath, { force: true });
+    }
+    this.options.onLockLocalWorkspace();
+
+    if (token) {
+      await this.options.backendClient.signOut(token).catch(() => undefined);
+    }
+
+    return { signedOut: true, locked: true };
+  }
+}

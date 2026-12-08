@@ -1,0 +1,187 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { Pool, PoolClient } from 'pg';
+import { PGlite } from '@electric-sql/pglite';
+import { citext } from '@electric-sql/pglite/contrib/citext';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+
+export interface QueryResult<T = Record<string, unknown>> {
+  rows: T[];
+  rowCount: number;
+}
+
+export interface SqlExecutor {
+  query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<QueryResult<T>>;
+  exec(sql: string): Promise<void>;
+}
+
+export interface DatabaseHandle extends SqlExecutor {
+  engine: 'pg' | 'pglite';
+  withTransaction<T>(fn: (tx: SqlExecutor) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+export async function createDatabaseHandle(options?: {
+  databaseUrl?: string;
+  pgliteDataDir?: string;
+}): Promise<DatabaseHandle> {
+  const databaseUrl = options?.databaseUrl ?? process.env.DATABASE_URL;
+
+  if (databaseUrl && !databaseUrl.startsWith('pglite://')) {
+    const pool = new Pool({ connectionString: databaseUrl });
+    await pool.query('SELECT 1');
+    return {
+      engine: 'pg',
+      async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+        const res = await pool.query(sql, params);
+        return { rows: res.rows as T[], rowCount: res.rowCount ?? res.rows.length };
+      },
+      async exec(sql: string) {
+        await pool.query(sql);
+      },
+      async withTransaction<T>(fn: (tx: SqlExecutor) => Promise<T>): Promise<T> {
+        const client: PoolClient = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          const tx: SqlExecutor = {
+            async query<R = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+              const res = await client.query(sql, params);
+              return { rows: res.rows as R[], rowCount: res.rowCount ?? res.rows.length };
+            },
+            async exec(sql: string) {
+              await client.query(sql);
+            }
+          };
+          const result = await fn(tx);
+          await client.query('COMMIT');
+          return result;
+        } catch (err) {
+          await client.query('ROLLBACK');
+          throw err;
+        } finally {
+          client.release();
+        }
+      },
+      async close() {
+        await pool.end();
+      }
+    };
+  }
+
+  const pglite = new PGlite({
+    dataDir: options?.pgliteDataDir,
+    extensions: { citext, pgcrypto }
+  });
+
+  // Serialise transactions on single-connection embedded PGlite instance
+  let txQueue = Promise.resolve();
+
+  return {
+    engine: 'pglite',
+    async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+      const res = await pglite.query<T>(sql, params);
+      return { rows: res.rows, rowCount: res.affectedRows ?? res.rows.length };
+    },
+    async exec(sql: string) {
+      await pglite.exec(sql);
+    },
+    async withTransaction<T>(fn: (tx: SqlExecutor) => Promise<T>): Promise<T> {
+      const run = txQueue.then(async () =>
+        pglite.transaction(async (pgTx) => {
+          const tx: SqlExecutor = {
+            async query<R = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+              const res = await pgTx.query<R>(sql, params);
+              return { rows: res.rows, rowCount: res.affectedRows ?? res.rows.length };
+            },
+            async exec(sql: string) {
+              await pgTx.exec(sql);
+            }
+          };
+          return fn(tx);
+        })
+      );
+      txQueue = run.then(
+        () => undefined,
+        () => undefined
+      );
+      return run;
+    },
+    async close() {
+      await pglite.close();
+    }
+  };
+}
+
+function defaultMigrationsDir(): string {
+  const direct = path.resolve(__dirname, 'migrations');
+  if (fs.existsSync(direct)) {
+    return direct;
+  }
+  return path.resolve(__dirname, '..', 'migrations');
+}
+
+export async function runMigrations(
+  db: DatabaseHandle,
+  migrationsDir = defaultMigrationsDir()
+): Promise<string[]> {
+  const files = fs
+    .readdirSync(migrationsDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+
+  const appliedNow: string[] = [];
+
+  for (const file of files) {
+    const fullPath = path.join(migrationsDir, file);
+    const sql = fs.readFileSync(fullPath, 'utf8');
+    const checksum = crypto.createHash('sha256').update(sql).digest('hex');
+
+    let alreadyApplied = false;
+    try {
+      const existing = await db.query<{ checksum: string }>(
+        'SELECT checksum FROM schema_migrations WHERE version = $1',
+        [file]
+      );
+      if (existing.rows.length > 0) {
+        if (existing.rows[0]!.checksum !== checksum) {
+          throw new Error(`Migration checksum mismatch for ${file}`);
+        }
+        alreadyApplied = true;
+      }
+    } catch {
+      // schema_migrations does not exist yet prior to 0001
+      alreadyApplied = false;
+    }
+
+    if (alreadyApplied) {
+      continue;
+    }
+
+    await db.withTransaction(async (tx) => {
+      await tx.exec(sql);
+      await tx.query(
+        'INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2) ON CONFLICT (version) DO NOTHING',
+        [file, checksum]
+      );
+    });
+    appliedNow.push(file);
+  }
+
+  return appliedNow;
+}
+
+if (require.main === module) {
+  (async () => {
+    const db = await createDatabaseHandle();
+    try {
+      const applied = await runMigrations(db);
+      console.info(`[db:migrate] engine=${db.engine} applied=${applied.join(', ') || 'none'}`);
+    } finally {
+      await db.close();
+    }
+  })().catch((err) => {
+    console.error('[db:migrate] failed:', err);
+    process.exit(1);
+  });
+}

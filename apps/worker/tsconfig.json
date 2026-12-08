@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  },
+  "references": [
+    { "path": "../../packages/domain" },
+    { "path": "../../packages/api-contracts" },
+    { "path": "../../packages/sync-contracts" },
+    { "path": "../api" }
+  ],
+  "include": ["src/**/*.ts"]
+}

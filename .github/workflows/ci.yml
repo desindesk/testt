@@ -1,0 +1,81 @@
+name: Creative Work OS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    name: Build, Security, Real PostgreSQL 17 & Playwright E2E
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: creative_work_os
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d creative_work_os"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Verify Environment & Migrations against Real PostgreSQL 17
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/creative_work_os
+        run: |
+          npm run doctor
+          npm run db:migrate
+          npm run db:seed:dev
+      - run: npm run test:unit
+      - run: npm run test:integration
+      - run: npm run test:security
+      - run: npm run test:sandbox
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  desktop-platform-matrix:
+    name: Electron, SafeStorage & Native C++ Toolchain Matrix (Windows / macOS)
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Run Native Electron Shell, DPAPI/Keychain safeStorage & File Engine Tests
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            xvfb-run -a npm run test:native
+          else
+            npm run test:native
+          fi
+        shell: bash
+      - name: Verify C++ Compiler Toolchain Availability for SQLCipher Packaging
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            powershell -NoProfile -Command "& { Get-Command cl.exe -ErrorAction SilentlyContinue; vswhere.exe -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath }" || true
+          else
+            clang++ --version
+          fi
+          npx tsx scripts/doctor.ts

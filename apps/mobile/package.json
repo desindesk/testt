@@ -1,0 +1,15 @@
+{
+  "name": "@cwos/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "dependencies": {
+    "@capacitor/core": "^9.1.0",
+    "@cwos/domain": "0.1.0",
+    "@cwos/sync-contracts": "0.1.0",
+    "@cwos/ui": "0.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@cwos/domain": ["../../packages/domain/src/index.ts"],
+      "@cwos/api-contracts": ["../../packages/api-contracts/src/index.ts"],
+      "@cwos/sync-contracts": ["../../packages/sync-contracts/src/index.ts"],
+      "@cwos/desktop-contracts": ["../../packages/desktop-contracts/src/index.ts"],
+      "@cwos/ui": ["../../packages/ui/src/index.ts"],
+      "@cwos/ui/tokens.css": ["../../packages/ui/src/tokens/tokens.css"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]
+}

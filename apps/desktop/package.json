@@ -1,0 +1,17 @@
+{
+  "name": "@cwos/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/main/index.js",
+  "scripts": {
+    "build": "tsc -b",
+    "start": "electron dist/main/index.js"
+  },
+  "dependencies": {
+    "@cwos/api-contracts": "0.1.0",
+    "@cwos/desktop-contracts": "0.1.0",
+    "@cwos/domain": "0.1.0",
+    "@cwos/sync-contracts": "0.1.0",
+    "zod": "^3.24.2"
+  }
+}

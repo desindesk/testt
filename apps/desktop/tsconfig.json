@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "references": [
+    { "path": "../../packages/domain" },
+    { "path": "../../packages/api-contracts" },
+    { "path": "../../packages/sync-contracts" },
+    { "path": "../../packages/desktop-contracts" }
+  ],
+  "include": ["main/**/*.ts", "preload/**/*.ts", "utility/**/*.ts", "renderer/**/*.ts"]
+}
