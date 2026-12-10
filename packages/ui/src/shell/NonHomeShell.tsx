@@ -165,6 +165,7 @@ export interface NonHomeShellProps {
   mobile?: boolean;
   composerPlaceholder?: string;
   onToggleSidebar: () => void;
+  onCloseSidebar?: () => void;
   activeSidebarSection: MyWorkSection | null;
   onSelectSidebarSection: (section: MyWorkSection) => void;
   myProjectsHierarchy: HierarchyNode[];
@@ -181,6 +182,7 @@ export interface NonHomeShellProps {
 export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   sidebarOpen, mobile, composerPlaceholder,
   onToggleSidebar,
+  onCloseSidebar,
   activeSidebarSection,
   onSelectSidebarSection,
   myProjectsHierarchy,
@@ -200,7 +202,9 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
       <MyWorkSidebar
         open={sidebarOpen}
         mobile={mobile}
-        onClose={onToggleSidebar}
+        onClose={onCloseSidebar ?? (() => {
+          if (sidebarOpen) onToggleSidebar();
+        })}
         activeSection={activeSidebarSection}
         onSelectSection={onSelectSidebarSection}
         myProjectsHierarchy={myProjectsHierarchy}

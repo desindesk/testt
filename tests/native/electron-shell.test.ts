@@ -16,6 +16,10 @@ describe('Real Electron Runtime Security, SafeStorage SQLite & UtilityProcess Va
       process.cwd(),
       'apps/desktop/dist/main/auth/key-provider.js'
     );
+    const windowSecurityModulePath = path.resolve(
+      process.cwd(),
+      'apps/desktop/dist/main/lifecycle/window-security.js'
+    );
     const ipcBrokerModulePath = path.resolve(
       process.cwd(),
       'apps/desktop/dist/main/ipc/ipc-broker.js'
@@ -53,6 +57,7 @@ const pathMod = require('node:path');
 const { app, BrowserWindow, safeStorage, session, utilityProcess } = require('electron');
 const { DatabaseSync } = require('node:sqlite');
 const { SafeStorageKeyProvider } = require(${JSON.stringify(keyProviderModulePath)});
+const { configureSessionPermissions } = require(${JSON.stringify(windowSecurityModulePath)});
 const { LocalSqliteStore } = require(${JSON.stringify(sqliteStoreModulePath)});
 const { DesktopIpcBroker } = require(${JSON.stringify(ipcBrokerModulePath)});
 const { FileOperationsBroker } = require(${JSON.stringify(fileOpsModulePath)});
@@ -90,9 +95,11 @@ app.whenReady().then(async () => {
     safeStorageAvailable: false,
     sqliteAtRestEncrypted: false,
     sqliteReopenDecryptedTitle: null,
-    ipcFailClosedNoGrant: false
+    ipcFailClosedNoGrant: false,
+    permissionsDeniedInSession: false
   };
 
+  configureSessionPermissions(session.defaultSession);
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     result.cspInjected = true;
     callback({
@@ -120,8 +127,15 @@ app.whenReady().then(async () => {
   await win.loadURL(webUrl + '/');
 
   const rendererProbe = await win.webContents.executeJavaScript(\`
-    (() => {
+    (async () => {
       const api = window.creativeWorkDesktop;
+      let notificationState = 'unknown';
+      try {
+        const permStatus = await navigator.permissions.query({ name: 'notifications' });
+        notificationState = permStatus.state;
+      } catch {
+        notificationState = 'denied';
+      }
       return {
         hasRequire: typeof window.require !== 'undefined',
         hasProcess: typeof window.process !== 'undefined',
@@ -129,7 +143,8 @@ app.whenReady().then(async () => {
         hasBuffer: typeof window.Buffer !== 'undefined',
         hasBridge: Boolean(api),
         methods: api ? Object.keys(api).sort() : [],
-        rootTextLen: (document.getElementById('root')?.innerText || '').length
+        rootTextLen: (document.getElementById('root')?.innerText || '').length,
+        notificationDenied: notificationState === 'denied' || (typeof Notification !== 'undefined' && Notification.permission === 'denied')
       };
     })()
   \`);
@@ -140,6 +155,7 @@ app.whenReady().then(async () => {
   result.bridgeExposed = rendererProbe.hasBridge;
   result.bridgeMethods = rendererProbe.methods;
   result.renderedRootPresent = rendererProbe.rootTextLen > 0;
+  result.permissionsDeniedInSession = Boolean(rendererProbe.notificationDenied);
 
   // Verify live OS DPAPI safeStorage + node:sqlite encrypted LocalSqliteStore roundtrip inside Electron
   result.safeStorageAvailable = safeStorage.isEncryptionAvailable();
@@ -297,6 +313,7 @@ app.whenReady().then(async () => {
       sqliteAtRestEncrypted: boolean;
       sqliteReopenDecryptedTitle: string | null;
       ipcFailClosedNoGrant: boolean;
+      permissionsDeniedInSession: boolean;
     };
 
     expect(parsed.sandboxedNoRequire).toBe(true);
@@ -304,6 +321,9 @@ app.whenReady().then(async () => {
     expect(parsed.noNodeProcessExposed).toBe(true);
     expect(parsed.bridgeExposed).toBe(true);
     expect(parsed.bridgeMethods).toContain('connectSource');
+    expect(parsed.bridgeMethods).toContain('selectSourceFiles');
+    expect(parsed.bridgeMethods).toContain('disconnectSource');
+    expect(parsed.bridgeMethods).toContain('setFileClipboard');
     expect(parsed.bridgeMethods).toContain('saveLocalDraftAndEnqueueOp');
     expect(parsed.bridgeMethods).toContain('listLocalConflicts');
     expect(parsed.bridgeMethods).toContain('listLocalHierarchy');
@@ -315,5 +335,6 @@ app.whenReady().then(async () => {
     expect(parsed.sqliteAtRestEncrypted).toBe(true);
     expect(parsed.sqliteReopenDecryptedTitle).toBe('SafeStorage Probe Note');
     expect(parsed.ipcFailClosedNoGrant).toBe(true);
+    expect(parsed.permissionsDeniedInSession).toBe(true);
   });
 });

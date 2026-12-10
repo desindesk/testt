@@ -1,4 +1,10 @@
 import path from 'node:path';
+import {
+  EvidenceCoverageStatus,
+  PhysicalIdentityEvidence,
+  SourceAvailabilityState,
+  StorageProviderKind
+} from '@cwos/domain';
 
 export interface LocalFileMetadataSummary {
   fileName: string;
@@ -7,6 +13,10 @@ export interface LocalFileMetadataSummary {
   textExtractionSupported: boolean;
   /** AI-DATA-01: NAS sources are metadata-only by default */
   metadataOnlyDefault: true;
+  availability: SourceAvailabilityState;
+  evidenceCoverage: EvidenceCoverageStatus;
+  freshnessToken: string;
+  contentExtractionBlockedReason?: string;
 }
 
 const APPLICATION_BY_EXT: Record<string, { app: string; textSupported: boolean }> = {
@@ -27,15 +37,48 @@ const APPLICATION_BY_EXT: Record<string, { app: string; textSupported: boolean }
   '.md': { app: 'Markdown', textSupported: true }
 };
 
-export function inspectMetadataOnly(filePath: string): LocalFileMetadataSummary {
+export function inspectMetadataOnly(
+  filePath: string,
+  options?: {
+    providerKind?: StorageProviderKind;
+    cloudContentAuthorised?: boolean;
+    evidence?: PhysicalIdentityEvidence;
+  }
+): LocalFileMetadataSummary {
   const fileName = path.basename(filePath);
   const ext = path.extname(fileName).toLowerCase();
   const mapped = APPLICATION_BY_EXT[ext];
+  const providerKind = options?.providerKind ?? 'local_fs';
+  const isUnsupportedBinary = mapped ? !mapped.textSupported : false;
+  const textSupported = Boolean(mapped?.textSupported);
+  const isCloudOrNasBlocked =
+    providerKind === 'nas_smb' ||
+    ((providerKind === 'google_drive' || providerKind === 'onedrive' || providerKind === 'dropbox') &&
+      !options?.cloudContentAuthorised);
+
+  const freshnessToken = options?.evidence
+    ? `${options.evidence.osInode ?? ''}:${options.evidence.sizeBytes ?? 0}:${options.evidence.headerSha256 ?? ''}`
+    : `${fileName}:${ext}`;
+
   return {
     fileName,
     extension: ext,
     detectedApplication: mapped?.app ?? 'Other File',
-    textExtractionSupported: mapped?.textSupported ?? false,
-    metadataOnlyDefault: true
+    textExtractionSupported: textSupported && !isCloudOrNasBlocked,
+    metadataOnlyDefault: true,
+    availability: isUnsupportedBinary ? 'unindexed_unsupported' : 'available',
+    evidenceCoverage: !textSupported
+      ? 'unsupported'
+      : isCloudOrNasBlocked
+        ? 'partial'
+        : 'unindexed',
+    freshnessToken,
+    contentExtractionBlockedReason: !textSupported
+      ? 'CAD/BIM and binary format content is unsupported and never claimed as understood'
+      : isCloudOrNasBlocked
+        ? providerKind === 'nas_smb'
+          ? 'NAS/SMB content extraction is disabled by AI-DATA-01 (metadata-only default)'
+          : 'Cloud content indexing requires explicit organisation authorisation'
+        : undefined
   };
 }

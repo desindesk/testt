@@ -1,6 +1,15 @@
 import React, { useState } from 'react';
 import { AuthEntryIntent, AuthEntryMethod, OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
-import { AuthEntryView, GlobalHeader, HomeHub, PreHomeShell } from '@cwos/ui';
+import {
+  AuthEntryView,
+  Button,
+  ContextualState,
+  GlobalHeader,
+  HomeDestination,
+  HomeHub,
+  NonHomeShell,
+  PreHomeShell
+} from '@cwos/ui';
 
 export interface MobileAppShellProps {
   initialSignedIn?: boolean;
@@ -12,9 +21,25 @@ export interface MobileAppShellProps {
   userRole?: OrganisationRole;
   orgLifecycle?: OrganisationLifecycle;
   isOffline?: boolean;
+  unreadNotificationsCount?: number;
   onStartProviderSignIn?: (method: 'google' | 'microsoft', mode: AuthEntryIntent) => Promise<void>;
   onSignOut?: () => Promise<void>;
+  onNavigate?: (destination: HomeDestination) => void;
+  onOpenNotifications?: () => void;
+  onOpenProfile?: () => void;
+  onOpenHelp?: () => void;
+  onReviewSubscription?: () => void;
+  onSubmitAskSearch?: (query: string) => void;
 }
+
+type MobileShellView =
+  | 'home'
+  | HomeDestination
+  | 'profile'
+  | 'help'
+  | 'notifications'
+  | 'billing'
+  | 'ask_search';
 
 /**
  * Capacitor Mobile Application Shell bridging Pre-Home system-browser PKCE authentication
@@ -22,22 +47,32 @@ export interface MobileAppShellProps {
  */
 export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   initialSignedIn = false,
-  orgName = 'Studio Workspace',
+  orgName = '',
   orgLogoUrl = null,
   userDisplayName = '',
   userProviderIdentity = null,
-  userEmail = 'member@studio.test',
-  userRole = 'member',
-  orgLifecycle = 'active',
+  userEmail = '',
+  userRole,
+  orgLifecycle,
   isOffline = false,
+  unreadNotificationsCount = 0,
   onStartProviderSignIn,
-  onSignOut
+  onSignOut,
+  onNavigate,
+  onOpenNotifications,
+  onOpenProfile,
+  onOpenHelp,
+  onReviewSubscription,
+  onSubmitAskSearch
 }) => {
   const [signedIn, setSignedIn] = useState(initialSignedIn);
   const [email, setEmail] = useState('');
   const [mode, setMode] = useState<AuthEntryIntent>('signin');
+  const [view, setView] = useState<MobileShellView>('home');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pendingQuery, setPendingQuery] = useState<string | null>(null);
 
-  if (!signedIn) {
+  if (!signedIn || !orgName || !userEmail || !userRole || !orgLifecycle) {
     return (
       <PreHomeShell isOffline={isOffline}>
         <AuthEntryView
@@ -58,22 +93,49 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
     );
   }
 
+  const activeTopNav =
+    view === 'my_work'
+      ? 'my_work'
+      : view === 'projects'
+        ? 'projects'
+        : view === 'library'
+          ? 'library'
+          : undefined;
+
   return (
-    <div>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <GlobalHeader
         orgName={orgName}
         orgLogoUrl={orgLogoUrl}
-        showPersistentTopNav={false}
+        showPersistentTopNav={view !== 'home'}
+        activeTopNav={activeTopNav}
+        onNavigateTopNav={(dest) => {
+          setDrawerOpen(false);
+          setView(dest);
+        }}
         isOffline={isOffline}
-        unreadNotificationsCount={0}
-        onOpenNotifications={() => undefined}
+        unreadNotificationsCount={unreadNotificationsCount}
+        notificationsOpen={view === 'notifications'}
+        onOpenNotifications={() => {
+          onOpenNotifications?.();
+          setDrawerOpen(false);
+          setView((prev) => (prev === 'notifications' ? 'home' : 'notifications'));
+        }}
         userDisplayName={userDisplayName}
         userProviderIdentity={userProviderIdentity}
         userEmail={userEmail}
         userRole={userRole}
         orgLifecycle={orgLifecycle}
-        onOpenProfile={() => undefined}
-        onOpenHelp={() => undefined}
+        onOpenProfile={() => {
+          onOpenProfile?.();
+          setDrawerOpen(false);
+          setView('profile');
+        }}
+        onOpenHelp={() => {
+          onOpenHelp?.();
+          setDrawerOpen(false);
+          setView('help');
+        }}
         onSignOut={() => {
           if (onSignOut) {
             void onSignOut().then(() => setSignedIn(false));
@@ -81,13 +143,78 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             setSignedIn(false);
           }
         }}
+        onToggleMobileSidebar={() => setDrawerOpen((prev) => !prev)}
       />
-      <HomeHub
-        role={userRole}
-        orgLifecycle={orgLifecycle}
-        onNavigate={() => undefined}
-        onSubmitAskSearch={() => undefined}
-      />
+      {view === 'home' ? (
+        <HomeHub
+          role={userRole}
+          orgLifecycle={orgLifecycle}
+          onNavigate={(dest) => {
+            onNavigate?.(dest);
+            setDrawerOpen(false);
+            setView(dest);
+          }}
+          onReviewSubscription={() => {
+            onReviewSubscription?.();
+            setDrawerOpen(false);
+            setView('billing');
+          }}
+          onSubmitAskSearch={(query) => {
+            onSubmitAskSearch?.(query);
+            setPendingQuery(query);
+            setView('ask_search');
+          }}
+        />
+      ) : (
+        <NonHomeShell
+          sidebarOpen={drawerOpen}
+          mobile
+          onToggleSidebar={() => setDrawerOpen((prev) => !prev)}
+          onCloseSidebar={() => setDrawerOpen(false)}
+          activeSidebarSection={view === 'my_work' ? 'my_projects' : null}
+          onSelectSidebarSection={() => {
+            setDrawerOpen(false);
+            setView('my_work');
+          }}
+          myProjectsHierarchy={[]}
+          onSelectProject={() => setDrawerOpen(false)}
+          orgLifecycle={orgLifecycle}
+          role={userRole}
+          onReviewSubscription={() => {
+            onReviewSubscription?.();
+            setView('billing');
+          }}
+          onSubmitAskSearch={(query) => {
+            onSubmitAskSearch?.(query);
+            setPendingQuery(query);
+            setView('ask_search');
+          }}
+        >
+          <ContextualState
+            kind={view === 'ask_search' ? 'partial' : 'empty'}
+            headingLevel={1}
+            title={
+              view === 'ask_search'
+                ? 'Ask / Search'
+                : view === 'org_settings' || view === 'billing'
+                  ? 'Organisation Settings'
+                  : view.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+            }
+            message={
+              view === 'ask_search'
+                ? pendingQuery
+                  ? `Search and AI workspace processing for "${pendingQuery}" requires the connected web workspace bundle.`
+                  : 'Ask / Search processing requires the connected web workspace bundle.'
+                : 'Workspace destination active.'
+            }
+            action={
+              <Button variant="secondary" size="sm" onClick={() => setView('home')}>
+                Back to Home
+              </Button>
+            }
+          />
+        </NonHomeShell>
+      )}
     </div>
   );
 };

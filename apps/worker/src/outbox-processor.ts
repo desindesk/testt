@@ -279,6 +279,15 @@ export class OutboxWorkerProcessor {
       return 'completed';
     });
 
+    // The in-app notification row is already the delivery. Email and push join here in Phase 20, which must
+    // re-read the row and re-check the recipient's Task authority before composing anything.
+    this.registerHandler('task_notification', async (_job, ctx) => {
+      if (ctx.orgLifecycle === 'pending_deletion' || ctx.orgLifecycle === 'deleted') {
+        return 'skipped_revoked';
+      }
+      return 'completed';
+    });
+
     this.registerHandler('send_org_invitation', async (job, ctx) => {
       if (ctx.orgLifecycle === 'pending_deletion' || ctx.orgLifecycle === 'deleted') {
         return 'skipped_revoked';

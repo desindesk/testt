@@ -16,14 +16,15 @@ import {
   BillingProviderOptions
 } from './modules/billing/billing.module';
 import {
-  ContactsModule,
   MyWorkModule,
   RemindersNotificationsModule,
-  ScheduleMeetingsModule,
-  TasksModule
+  ScheduleMeetingsModule
 } from './modules/domain-boundaries/boundaries.module';
+import { ContactsModule } from './modules/contacts/contacts.module';
+import { TasksModule } from './modules/tasks/tasks.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { LifecycleExportModule } from './modules/lifecycle-export/lifecycle-export.module';
+import { NotesModule } from './modules/notes/notes.module';
 import { OrganisationsModule } from './modules/organisations/organisations.module';
 import { PeopleTeamsModule } from './modules/people-teams/people-teams.module';
 import { PolicyModule } from './modules/policy/policy.module';
@@ -89,6 +90,7 @@ export class AppModule {
         PolicyModule,
         PeopleTeamsModule,
         ProjectsModule,
+        NotesModule,
         MyWorkModule,
         TasksModule,
         ScheduleMeetingsModule,

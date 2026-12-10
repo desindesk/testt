@@ -1,6 +1,13 @@
 import { Body, Controller, Inject, Injectable, Module, Optional, Post, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
-import { AiConsentMode, DomainError, SearchEvidenceRecord, evaluateAiSourceEligibility } from '@cwos/domain';
+import {
+  AiConsentMode,
+  DomainError,
+  SearchEvidenceRecord,
+  TASK_STATUS_LABELS,
+  evaluateAiSourceEligibility,
+  stripRichTextToPlainText
+} from '@cwos/domain';
 import {
   AuthContextGuard,
   AuthenticatedRequestContext,
@@ -9,6 +16,7 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { TaskCoreModule, TaskCoreService } from '../tasks/task-core.service';
 
 export interface OpenAiAdapterOptions {
   apiKey?: string;
@@ -174,7 +182,8 @@ export class SearchAiService {
   constructor(
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
-    private readonly aiAdapter: OpenAiAdapterBoundary
+    private readonly aiAdapter: OpenAiAdapterBoundary,
+    private readonly taskCore: TaskCoreService
   ) {}
 
   async searchPermittedRecords(
@@ -184,22 +193,37 @@ export class SearchAiService {
     const actor = this.policy.toActorContext(auth);
     const nowIso = new Date().toISOString();
 
+    if (input.projectId) {
+      const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
+        null,
+        auth,
+        input.projectId
+      );
+      if (effective.level === 'none' || projectLifecycle === 'trashed') {
+        return { evidence: [] };
+      }
+    }
+
     const noteRows = await this.db.query<{
       id: string;
       project_id: string;
       title: string;
       content: string;
+      category_name: string | null;
       row_revision: string;
       updated_at: string;
     }>(
-      `SELECT id, project_id, title, content, row_revision::text, updated_at::text
-         FROM project_notes
-        WHERE org_id = $1
-          AND lifecycle = 'active'
-          AND ($2::uuid IS NULL OR project_id = $2::uuid)
+      `SELECT n.id, n.project_id, n.title, n.content, c.name AS category_name,
+              n.row_revision::text, n.updated_at::text
+         FROM project_notes n
+         LEFT JOIN project_note_categories c ON c.id = n.category_id AND c.org_id = n.org_id
+        WHERE n.org_id = $1
+          AND n.lifecycle = 'active'
+          AND ($2::uuid IS NULL OR n.project_id = $2::uuid)
           AND (
-            to_tsvector('english', title || ' ' || content) @@ plainto_tsquery('english', $3)
-            OR title ILIKE '%' || $3 || '%'
+            to_tsvector('english', n.title || ' ' || n.content) @@ plainto_tsquery('english', $3)
+            OR n.title ILIKE '%' || $3 || '%'
+            OR coalesce(c.name, '') ILIKE '%' || $3 || '%'
           )
         LIMIT 25`,
       [actor.orgId, input.projectId ?? null, input.query]
@@ -215,6 +239,8 @@ export class SearchAiService {
       if (effective.level === 'none' || projectLifecycle === 'trashed') {
         continue; // Never leak inaccessible project note titles/snippets!
       }
+      const excerptBody = row.content.slice(0, 160);
+      const catPrefix = row.category_name ? `[${row.category_name}] ` : '';
       evidence.push({
         sourceType: 'project_note',
         sourceRecordId: row.id,
@@ -224,7 +250,276 @@ export class SearchAiService {
         indexedAt: new Date(row.updated_at).toISOString(),
         coverageStatus: 'complete',
         authorizationCheckedAt: nowIso,
-        citableExcerptOrField: `${row.title}: ${row.content.slice(0, 160)}`,
+        citableExcerptOrField: `${catPrefix}${row.title}: ${excerptBody}`,
+        untrustedData: true
+      });
+    }
+
+    // Authorised Project About context (Product §8.1)
+    const aboutRows = await this.db.query<{
+      id: string;
+      name: string;
+      about_content: string;
+      about_revision: string;
+      updated_at: string;
+    }>(
+      `SELECT id, name, about_content, about_revision::text, updated_at::text
+         FROM projects
+        WHERE org_id = $1
+          AND lifecycle <> 'trashed'
+          AND ($2::uuid IS NULL OR id = $2::uuid)
+          AND length(btrim(about_content)) > 0
+          AND (
+            to_tsvector('english', about_content) @@ plainto_tsquery('english', $3)
+            OR about_content ILIKE '%' || $3 || '%'
+          )
+        LIMIT 10`,
+      [actor.orgId, input.projectId ?? null, input.query]
+    );
+
+    for (const proj of aboutRows.rows) {
+      const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
+        null,
+        auth,
+        proj.id
+      );
+      if (effective.level === 'none' || projectLifecycle === 'trashed') {
+        continue;
+      }
+      const plainAbout = stripRichTextToPlainText(proj.about_content).slice(0, 180);
+      evidence.push({
+        sourceType: 'project_about',
+        sourceRecordId: proj.id,
+        projectId: proj.id,
+        sourceTitle: `${proj.name} — About`,
+        sourceVersion: `about_rev:${proj.about_revision}`,
+        indexedAt: new Date(proj.updated_at).toISOString(),
+        coverageStatus: 'complete',
+        authorizationCheckedAt: nowIso,
+        citableExcerptOrField: plainAbout,
+        untrustedData: true
+      });
+    }
+
+    // Accessible Note attachments (never expose revoked/disconnected sources)
+    const attachRows = await this.db.query<{
+      id: string;
+      project_id: string;
+      note_id: string;
+      display_name_snapshot: string;
+      created_at: string;
+    }>(
+      `SELECT a.id, a.project_id, a.note_id, a.display_name_snapshot, a.created_at::text
+         FROM project_note_attachments a
+         JOIN project_notes n ON n.id = a.note_id AND n.org_id = a.org_id AND n.lifecycle = 'active'
+         JOIN storage_connections sc ON sc.id = a.connection_id AND sc.org_id = a.org_id
+         JOIN source_inclusions si ON si.id = a.source_inclusion_id AND si.org_id = a.org_id
+        WHERE a.org_id = $1
+          AND ($2::uuid IS NULL OR a.project_id = $2::uuid)
+          AND sc.connection_state = 'connected'
+          AND sc.disconnected_at IS NULL
+          AND si.disconnected_at IS NULL
+          AND a.display_name_snapshot ILIKE '%' || $3 || '%'
+        LIMIT 15`,
+      [actor.orgId, input.projectId ?? null, input.query]
+    );
+
+    for (const att of attachRows.rows) {
+      const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
+        null,
+        auth,
+        att.project_id
+      );
+      if (effective.level === 'none' || projectLifecycle === 'trashed') {
+        continue;
+      }
+      evidence.push({
+        sourceType: 'note_attachment',
+        sourceRecordId: att.id,
+        projectId: att.project_id,
+        sourceTitle: att.display_name_snapshot,
+        sourceVersion: 'attachment:v1',
+        indexedAt: new Date(att.created_at).toISOString(),
+        coverageStatus: 'partial',
+        authorizationCheckedAt: nowIso,
+        citableExcerptOrField: `Note attachment: ${att.display_name_snapshot}`,
+        untrustedData: true
+      });
+    }
+
+    // Authorised Project Documents filenames (Phase 09 §35: hidden/disconnected/revoked excluded; metadata-only coverage)
+    const docRows = await this.db.query<{
+      inclusion_id: string;
+      project_id: string;
+      display_name: string;
+      relative_path: string;
+      last_verified_at: string;
+    }>(
+      `SELECT si.id AS inclusion_id,
+              si.project_id,
+              COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS display_name,
+              si.relative_path,
+              psi.last_verified_at::text
+         FROM source_inclusions si
+         JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
+         JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
+        WHERE si.org_id = $1
+          AND si.section_scope = 'project_documents'
+          AND si.project_id IS NOT NULL
+          AND ($2::uuid IS NULL OR si.project_id = $2::uuid)
+          AND si.hidden_from_section = false
+          AND si.disconnected_at IS NULL
+          AND sc.disconnected_at IS NULL
+          AND sc.connection_state = 'connected'
+          AND COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) ILIKE '%' || $3 || '%'
+        LIMIT 20`,
+      [actor.orgId, input.projectId ?? null, input.query]
+    );
+
+    for (const doc of docRows.rows) {
+      const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
+        null,
+        auth,
+        doc.project_id
+      );
+      if (effective.level === 'none' || projectLifecycle === 'trashed') {
+        continue;
+      }
+      evidence.push({
+        sourceType: 'file_metadata',
+        sourceRecordId: doc.inclusion_id,
+        projectId: doc.project_id,
+        sourceTitle: doc.display_name,
+        sourceVersion: 'project_documents:v1',
+        indexedAt: new Date(doc.last_verified_at).toISOString(),
+        coverageStatus: 'partial',
+        authorizationCheckedAt: nowIso,
+        citableExcerptOrField: `Project Document filename: ${doc.display_name}${doc.relative_path ? ` (${doc.relative_path})` : ''}`,
+        untrustedData: true
+      });
+    }
+
+    // Authorised Organisation Library & Project Library filenames + file descriptions (Phase 10)
+    const libRows = await this.db.query<{
+      inclusion_id: string;
+      project_id: string | null;
+      section_scope: 'organisation_library' | 'project_library';
+      display_name: string;
+      description: string | null;
+      relative_path: string;
+      last_verified_at: string;
+    }>(
+      `SELECT si.id AS inclusion_id,
+              si.project_id,
+              si.section_scope,
+              COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS display_name,
+              sfc.description,
+              si.relative_path,
+              psi.last_verified_at::text
+         FROM source_inclusions si
+         JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
+         JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
+         LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id AND sfc.org_id = si.org_id
+        WHERE si.org_id = $1
+          AND si.section_scope IN ('organisation_library', 'project_library')
+          AND ($2::uuid IS NULL OR si.project_id = $2::uuid)
+          AND si.hidden_from_section = false
+          AND si.disconnected_at IS NULL
+          AND sc.disconnected_at IS NULL
+          AND sc.connection_state = 'connected'
+          AND (
+            COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) ILIKE '%' || $3 || '%'
+            OR coalesce(sfc.description, '') ILIKE '%' || $3 || '%'
+          )
+        LIMIT 20`,
+      [actor.orgId, input.projectId ?? null, input.query]
+    );
+
+    for (const lib of libRows.rows) {
+      if (lib.section_scope === 'project_library' && lib.project_id) {
+        const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
+          null,
+          auth,
+          lib.project_id
+        );
+        if (effective.level === 'none' || projectLifecycle === 'trashed') {
+          continue;
+        }
+      }
+      const descSnippet = lib.description ? ` — ${lib.description.slice(0, 140)}` : '';
+      evidence.push({
+        sourceType: 'file_metadata',
+        sourceRecordId: lib.inclusion_id,
+        projectId: lib.project_id ?? undefined,
+        sourceTitle: lib.display_name,
+        sourceVersion: `${lib.section_scope}:v1`,
+        indexedAt: new Date(lib.last_verified_at).toISOString(),
+        coverageStatus: 'partial',
+        authorizationCheckedAt: nowIso,
+        citableExcerptOrField: `${lib.section_scope === 'organisation_library' ? 'Organisation Library' : 'Project Library'}: ${lib.display_name}${descSnippet}`,
+        untrustedData: true
+      });
+    }
+
+    // Active Organisation Contacts (distinct from internal Members; never leaks inaccessible Project names)
+    if (!input.projectId) {
+      const contactRows = await this.db.query<{
+        id: string;
+        name: string;
+        designation: string;
+        company_name: string | null;
+        row_revision: string;
+        updated_at: string;
+      }>(
+        `SELECT p.id, p.name, p.designation, c.name AS company_name, p.row_revision::text, p.updated_at::text
+           FROM person_contacts p
+           LEFT JOIN company_contacts c ON c.id = p.company_id AND c.org_id = p.org_id
+          WHERE p.org_id = $1
+            AND p.lifecycle = 'active'
+            AND (
+              p.name ILIKE '%' || $2 || '%'
+              OR p.designation ILIKE '%' || $2 || '%'
+              OR coalesce(c.name, '') ILIKE '%' || $2 || '%'
+            )
+          LIMIT 15`,
+        [actor.orgId, input.query]
+      );
+      for (const c of contactRows.rows) {
+        const ctx = [c.designation, c.company_name].filter(Boolean).join(' · ');
+        evidence.push({
+          sourceType: 'project',
+          sourceRecordId: c.id,
+          sourceTitle: `${c.name}${ctx ? ` (${ctx})` : ''}`,
+          sourceVersion: `contact_person:rev:${c.row_revision}`,
+          indexedAt: new Date(c.updated_at).toISOString(),
+          coverageStatus: 'complete',
+          authorizationCheckedAt: nowIso,
+          citableExcerptOrField: `External Contact (Person): ${c.name}${ctx ? ` — ${ctx}` : ''}`,
+          untrustedData: true
+        });
+      }
+    }
+
+    for (const { task, matchedComment } of await this.taskCore.search(auth, {
+      query: input.query,
+      projectId: input.projectId,
+      limit: 20
+    })) {
+      const detail = matchedComment
+        ? ` — Comment: ${matchedComment.slice(0, 140)}`
+        : task.description
+          ? ` — ${task.description.slice(0, 140)}`
+          : '';
+      evidence.push({
+        sourceType: 'task',
+        sourceRecordId: task.id,
+        projectId: task.projectId ?? undefined,
+        sourceTitle: task.title,
+        sourceVersion: `task:rev:${task.rowRevision}`,
+        indexedAt: task.updatedAt,
+        coverageStatus: 'complete',
+        authorizationCheckedAt: nowIso,
+        citableExcerptOrField: `Task (${TASK_STATUS_LABELS[task.status]}): ${task.title}${detail}`,
         untrustedData: true
       });
     }
@@ -348,7 +643,7 @@ export class SearchAiController {
 }
 
 @Module({
-  imports: [PolicyModule],
+  imports: [PolicyModule, TaskCoreModule],
   controllers: [SearchAiController],
   providers: [SearchAiService, OpenAiAdapterBoundary],
   exports: [SearchAiService, OpenAiAdapterBoundary]

@@ -1,10 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  AuthorizeCloudProviderInput,
+  ConnectCloudSourceInput,
   ConnectSourceInput,
   CreativeWorkDesktopApi,
   PrepareFileActionInput,
   SaveLocalDraftAndEnqueueInput,
-  StartDesktopAuthInput
+  StartDesktopAuthInput,
+  UpdateSourceMetadataInput
 } from '@cwos/desktop-contracts';
 
 /**
@@ -15,12 +18,30 @@ import type {
  */
 const CHANNELS = {
   SELECT_SOURCE_FOLDER: 'cwos:source:select-folder',
+  SELECT_SOURCE_FILES: 'cwos:source:select-files',
   CONNECT_SOURCE: 'cwos:source:connect',
+  AUTHORIZE_CLOUD_PROVIDER: 'cwos:source:authorize-cloud',
+  CONNECT_CLOUD_SOURCE: 'cwos:source:connect-cloud',
+  REVOKE_CLOUD_PROVIDER: 'cwos:source:revoke-cloud',
+  DISCONNECT_SOURCE: 'cwos:source:disconnect',
+  RECONNECT_SOURCE: 'cwos:source:reconnect',
+  REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
+  SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
+  LOCATE_SOURCE: 'cwos:source:locate',
+  LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
+  LIST_SOURCE_CONNECTIONS: 'cwos:source:list-connections',
+  UPDATE_SOURCE_METADATA: 'cwos:source:update-metadata',
+  SHOW_IN_FOLDER: 'cwos:source:show-in-folder',
+  DISCARD_SOURCE_METADATA: 'cwos:source:discard-metadata',
   GET_SOURCE_STATUS: 'cwos:source:get-status',
   OPEN_VERIFIED_SOURCE: 'cwos:source:open-verified',
   OBSERVE_SOURCE: 'cwos:source:observe',
   PREPARE_FILE_ACTION: 'cwos:file-op:prepare',
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
+  CANCEL_FILE_ACTION: 'cwos:file-op:cancel',
+  GET_PHYSICAL_OP_STATE: 'cwos:file-op:get-state',
+  SET_FILE_CLIPBOARD: 'cwos:file-op:set-clipboard',
+  CLEAR_FILE_CLIPBOARD: 'cwos:file-op:clear-clipboard',
   GET_LOCAL_SYNC_STATUS: 'cwos:sync:get-status',
   GET_OFFLINE_LEASE_STATE: 'cwos:auth:get-offline-lease',
   START_DESKTOP_AUTH: 'cwos:auth:start',
@@ -42,8 +63,43 @@ const CHANNELS = {
 const desktopApi: CreativeWorkDesktopApi = {
   selectSourceFolder: (contextId: string) =>
     ipcRenderer.invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId }),
+  selectSourceFiles: (contextId: string) =>
+    ipcRenderer.invoke(CHANNELS.SELECT_SOURCE_FILES, { contextId }),
   connectSource: (input: ConnectSourceInput) =>
     ipcRenderer.invoke(CHANNELS.CONNECT_SOURCE, input),
+  authorizeCloudProvider: (input: AuthorizeCloudProviderInput) =>
+    ipcRenderer.invoke(CHANNELS.AUTHORIZE_CLOUD_PROVIDER, input),
+  connectCloudSource: (input: ConnectCloudSourceInput) =>
+    ipcRenderer.invoke(CHANNELS.CONNECT_CLOUD_SOURCE, input),
+  revokeCloudProvider: (input: { connectionId: string }) =>
+    ipcRenderer.invoke(CHANNELS.REVOKE_CLOUD_PROVIDER, input),
+  disconnectSource: (input: { connectionId: string; confirmDisconnect: boolean }) =>
+    ipcRenderer.invoke(CHANNELS.DISCONNECT_SOURCE, input),
+  reconnectSource: (input: { connectionId: string; selectionToken: string }) =>
+    ipcRenderer.invoke(CHANNELS.RECONNECT_SOURCE, input),
+  removeInclusion: (input: { inclusionId: string; contextId: string }) =>
+    ipcRenderer.invoke(CHANNELS.REMOVE_INCLUSION, input),
+  setSourceVisibility: (input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }) =>
+    ipcRenderer.invoke(CHANNELS.SET_SOURCE_VISIBILITY, input),
+  locateSource: (input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }) =>
+    ipcRenderer.invoke(CHANNELS.LOCATE_SOURCE, input),
+  listSourceEntries: (input: {
+    contextId: string;
+    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
+    includeHidden?: boolean;
+    offset?: number;
+    limit?: number;
+  }) => ipcRenderer.invoke(CHANNELS.LIST_SOURCE_ENTRIES, input),
+  listSourceConnections: (input: {
+    contextId: string;
+    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
+  }) => ipcRenderer.invoke(CHANNELS.LIST_SOURCE_CONNECTIONS, input),
+  updateSourceMetadata: (input: UpdateSourceMetadataInput) =>
+    ipcRenderer.invoke(CHANNELS.UPDATE_SOURCE_METADATA, input),
+  showInFolder: (input: { sourceIdentityId: string; contextId: string }) =>
+    ipcRenderer.invoke(CHANNELS.SHOW_IN_FOLDER, input),
+  discardSourceMetadata: (input: { inclusionId: string; contextId: string }) =>
+    ipcRenderer.invoke(CHANNELS.DISCARD_SOURCE_METADATA, input),
   getSourceStatus: (connectionId: string) =>
     ipcRenderer.invoke(CHANNELS.GET_SOURCE_STATUS, { connectionId }),
   openVerifiedSource: (input: { sourceIdentityId: string; contextId: string }) =>
@@ -54,6 +110,17 @@ const desktopApi: CreativeWorkDesktopApi = {
     ipcRenderer.invoke(CHANNELS.PREPARE_FILE_ACTION, input),
   executeFileAction: (input: { preparedActionId: string; confirmationId: string }) =>
     ipcRenderer.invoke(CHANNELS.EXECUTE_FILE_ACTION, input),
+  cancelFileAction: (input: { preparedActionId: string }) =>
+    ipcRenderer.invoke(CHANNELS.CANCEL_FILE_ACTION, input),
+  getPhysicalOpState: (input: { preparedActionId: string }) =>
+    ipcRenderer.invoke(CHANNELS.GET_PHYSICAL_OP_STATE, input),
+  setFileClipboard: (input: {
+    intent: 'cut' | 'copy';
+    sourceIdentityId: string;
+    sourceConnectionId: string;
+    sourceContextId: string;
+  }) => ipcRenderer.invoke(CHANNELS.SET_FILE_CLIPBOARD, input),
+  clearFileClipboard: () => ipcRenderer.invoke(CHANNELS.CLEAR_FILE_CLIPBOARD),
   getLocalSyncStatus: () => ipcRenderer.invoke(CHANNELS.GET_LOCAL_SYNC_STATUS),
   getOfflineLeaseState: () => ipcRenderer.invoke(CHANNELS.GET_OFFLINE_LEASE_STATE),
   startDesktopAuth: (input: StartDesktopAuthInput) =>

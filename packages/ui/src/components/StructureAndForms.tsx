@@ -168,8 +168,9 @@ export const ContextualState: React.FC<{
   kind: 'empty' | 'loading' | 'error' | 'unavailable' | 'restricted' | 'partial';
   title: string;
   message: string;
+  headingLevel?: 1 | 2 | 3;
   action?: React.ReactNode;
-}> = ({ kind, title, message, action }) => {
+}> = ({ kind, title, message, headingLevel, action }) => {
   const borderByKind: Record<typeof kind, string> = {
     empty: 'var(--cw-border-subtle)',
     loading: 'var(--cw-border-subtle)',
@@ -191,7 +192,15 @@ export const ContextualState: React.FC<{
         gap: 'var(--cw-space-2)'
       }}
     >
-      <strong style={{ fontSize: '14px' }}>{title}</strong>
+      {headingLevel === 1 ? (
+        <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>{title}</h1>
+      ) : headingLevel === 2 ? (
+        <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>{title}</h2>
+      ) : headingLevel === 3 ? (
+        <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>{title}</h3>
+      ) : (
+        <strong style={{ fontSize: '14px' }}>{title}</strong>
+      )}
       <p style={{ margin: 0, color: 'var(--cw-text-secondary)', fontSize: '13px' }}>{message}</p>
       {action ? <div style={{ marginTop: 'var(--cw-space-2)' }}>{action}</div> : null}
     </section>

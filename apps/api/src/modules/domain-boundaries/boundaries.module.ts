@@ -126,9 +126,35 @@ export class MyWorkBoundaryService {
     const board = boardRes.rows[0]!;
     this.policy.assertPrivateRecordAccess(auth, board.owner_account_id, board.org_id, 'board', 'write');
 
-    const projectId = input.projectId ?? (input.targetKind === 'project' ? input.targetId : undefined);
+    let projectId = input.projectId ?? (input.targetKind === 'project' ? input.targetId : undefined);
     let labelSnapshot: string = input.targetKind;
-    if (projectId) {
+    if (input.targetKind === 'source_inclusion') {
+      const incRes = await this.db.query<{
+        project_id: string | null;
+        label: string;
+        disconnected_at: string | null;
+      }>(
+        `SELECT si.project_id,
+                COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label,
+                si.disconnected_at::text
+           FROM source_inclusions si
+           JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
+          WHERE si.id = $1 AND si.org_id = $2`,
+        [input.targetId, actor.orgId]
+      );
+      const inc = incRes.rows[0];
+      if (!inc) {
+        throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      }
+      if (inc.disconnected_at !== null) {
+        throw new DomainError('PRECONDITION_FAILED', 'Cannot create Pin for disconnected source');
+      }
+      projectId = inc.project_id ?? projectId;
+      labelSnapshot = inc.label;
+      if (projectId) {
+        await this.policy.assertProjectAction(null, auth, projectId, 'view_project');
+      }
+    } else if (projectId) {
       await this.policy.assertProjectAction(null, auth, projectId, 'view_project');
       const projRes = await this.db.query<{ name: string }>(
         `SELECT name FROM projects WHERE id = $1 AND org_id = $2`,
@@ -195,9 +221,35 @@ export class MyWorkBoundaryService {
     if (auth.activeMembership!.orgLifecycle === 'restricted') {
       throw new DomainError('RESTRICTED_READ_ONLY', 'Restricted mode disables new Pins');
     }
-    const projectId = input.projectId ?? (input.targetKind === 'project' ? input.targetId : undefined);
+    let projectId = input.projectId ?? (input.targetKind === 'project' ? input.targetId : undefined);
     let labelSnapshot: string = input.targetKind;
-    if (projectId) {
+    if (input.targetKind === 'source_inclusion') {
+      const incRes = await this.db.query<{
+        project_id: string | null;
+        label: string;
+        disconnected_at: string | null;
+      }>(
+        `SELECT si.project_id,
+                COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label,
+                si.disconnected_at::text
+           FROM source_inclusions si
+           JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
+          WHERE si.id = $1 AND si.org_id = $2`,
+        [input.targetId, actor.orgId]
+      );
+      const inc = incRes.rows[0];
+      if (!inc) {
+        throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      }
+      if (inc.disconnected_at !== null) {
+        throw new DomainError('PRECONDITION_FAILED', 'Cannot create Pin for disconnected source');
+      }
+      projectId = inc.project_id ?? projectId;
+      labelSnapshot = inc.label;
+      if (projectId) {
+        await this.policy.assertProjectAction(null, auth, projectId, 'view_project');
+      }
+    } else if (projectId) {
       await this.policy.assertProjectAction(null, auth, projectId, 'view_project');
       const projRes = await this.db.query<{ name: string }>(
         `SELECT name FROM projects WHERE id = $1 AND org_id = $2`,
@@ -226,22 +278,36 @@ export class MyWorkBoundaryService {
       project_id: string | null;
       label_snapshot: string;
       created_at: string;
+      si_disconnected_at: string | null;
+      sc_connection_state: string | null;
     }>(
-      `SELECT id, target_kind, target_id, project_id, label_snapshot, created_at::text
-         FROM user_pins
-        WHERE org_id = $1 AND owner_account_id = $2
-        ORDER BY created_at DESC`,
+      `SELECT up.id, up.target_kind, up.target_id, up.project_id, up.label_snapshot, up.created_at::text,
+              si.disconnected_at::text AS si_disconnected_at, sc.connection_state AS sc_connection_state
+         FROM user_pins up
+         LEFT JOIN source_inclusions si
+           ON up.target_kind = 'source_inclusion' AND si.id = up.target_id AND si.org_id = up.org_id
+         LEFT JOIN storage_connections sc
+           ON si.connection_id = sc.id AND sc.org_id = up.org_id
+        WHERE up.org_id = $1 AND up.owner_account_id = $2
+        ORDER BY up.created_at DESC`,
       [actor.orgId, actor.accountId]
     );
     return {
-      pins: res.rows.map((p) => ({
-        id: p.id,
-        targetKind: p.target_kind,
-        targetId: p.target_id,
-        projectId: p.project_id,
-        labelSnapshot: p.label_snapshot,
-        createdAt: p.created_at
-      }))
+      pins: res.rows.map((p) => {
+        const isSourceUnavailable =
+          p.target_kind === 'source_inclusion' &&
+          (p.si_disconnected_at !== null ||
+            (p.sc_connection_state !== null && p.sc_connection_state !== 'connected'));
+        return {
+          id: p.id,
+          targetKind: p.target_kind,
+          targetId: p.target_id,
+          projectId: p.project_id,
+          labelSnapshot: p.label_snapshot,
+          status: (isSourceUnavailable ? 'unavailable' : 'active') as 'active' | 'unavailable',
+          createdAt: p.created_at
+        };
+      })
     };
   }
 
@@ -424,9 +490,6 @@ export function buildIcalendarInvite(input: CalendarInviteInput): string {
  * Remaining Phase 00 modular monolith module boundaries (Tasks, Schedule & Meetings,
  * Reminders & Notifications, Contacts). Full feature implementations belong to subsequent phases.
  */
-@Module({})
-export class TasksModule {}
-
 @Module({})
 export class ScheduleMeetingsModule {}
 

@@ -1,15 +1,23 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Injectable, Module, Param, Post, Query, UseGuards } from '@nestjs/common';
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { CreateWorkTaskRequestSchema, SyncTaskPatchSchema } from '@cwos/api-contracts';
 import {
   DomainError,
   SafeScalarTaskField,
+  SafeWorkSpaceMetaField,
   TaskScalarState,
+  WorkSpaceMetadataScalarState,
+  WorkSpaceProgress,
   canPlaceOnBoardSection,
+  changedTaskScalarFields,
   computeOfflineLeaseExpiryIso,
   computeProjectRestoreHierarchyTarget,
   evaluateTaskScalarFieldMerge,
-  isOnlineOnlySyncOperation
+  evaluateWorkSpaceMetadataFieldMerge,
+  isOnlineOnlySyncOperation,
+  sanitizeRichTextHtml,
+  validateTaskDates
 } from '@cwos/domain';
 import { SqlExecutor } from '@cwos/database';
 import {
@@ -36,6 +44,7 @@ import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { TaskCoreModule, TaskCoreService } from '../tasks/task-core.service';
 
 const LEASE_HMAC_KEY_ID = 'phase03-lease-hmac-v1';
 
@@ -76,7 +85,8 @@ export class SyncService {
   constructor(
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
-    private readonly auditJobs: AuditJobsService
+    private readonly auditJobs: AuditJobsService,
+    private readonly taskCore: TaskCoreService
   ) {}
 
   /**
@@ -229,14 +239,20 @@ export class SyncService {
         };
       }
       // Revalidate current access rights before replaying prior acceptance!
+      const replayDenied: SyncOperationResult = {
+        opId: op.opId,
+        status: 'held_revoked',
+        rejectionCode: 'ACCESS_REVOKED_SINCE_EXECUTION',
+        rejectionReason: 'Current access no longer permits returning the prior accepted result',
+        requiresQuarantine: true
+      };
+      if (op.recordKind === 'task') {
+        // Task authority may come from assignment or standalone ownership, not only from a Project.
+        const visible = await this.taskCore.getVisible(tx, auth, op.recordId);
+        return visible ? entry.result_payload : replayDenied;
+      }
       let projectIdForReplay = this.extractTargetProjectId(op);
-      if (!projectIdForReplay && op.recordKind === 'task') {
-        const taskProjRes = await tx.query<{ project_id: string | null }>(
-          `SELECT project_id FROM continuity_task_records WHERE id = $1 AND org_id = $2`,
-          [op.recordId, actor.orgId]
-        );
-        projectIdForReplay = taskProjRes.rows[0]?.project_id ?? null;
-      } else if (!projectIdForReplay && op.recordKind === 'project_note') {
+      if (!projectIdForReplay && op.recordKind === 'project_note') {
         const noteProjRes = await tx.query<{ project_id: string }>(
           `SELECT project_id FROM project_notes WHERE id = $1 AND org_id = $2`,
           [op.recordId, actor.orgId]
@@ -247,13 +263,7 @@ export class SyncService {
         try {
           await this.policy.assertProjectAction(tx, auth, projectIdForReplay, 'view_project');
         } catch {
-          return {
-            opId: op.opId,
-            status: 'held_revoked',
-            rejectionCode: 'ACCESS_REVOKED_SINCE_EXECUTION',
-            rejectionReason: 'Current Project access no longer permits returning prior accepted result',
-            requiresQuarantine: true
-          };
+          return replayDenied;
         }
       }
       return entry.result_payload;
@@ -416,6 +426,7 @@ export class SyncService {
       case 'project_rename':
         return this.handleProjectRename(tx, auth, deviceId, op);
       case 'project_about_update':
+      case 'project_about_resolve_conflict':
         return this.handleProjectAboutUpdate(tx, auth, deviceId, op);
       case 'project_move_hierarchy':
         return this.handleProjectMoveHierarchy(tx, auth, deviceId, op);
@@ -443,6 +454,9 @@ export class SyncService {
       case 'user_pin_set':
       case 'user_pin_remove':
         return this.handleUserPinOperation(tx, auth, op);
+      case 'section_file_context_update':
+      case 'section_file_context_resolve_conflict':
+        return this.handleWorkSpaceMetadataOperation(tx, auth, deviceId, op);
       default:
         return {
           opId: op.opId,
@@ -517,8 +531,9 @@ export class SyncService {
     );
 
     await tx.query(
-      `INSERT INTO project_direct_grants (org_id, project_id, membership_id, member_generation, level, is_active)
-       VALUES ($1, $2, $3, $4, 'full', true)
+      `INSERT INTO project_direct_grants (
+         org_id, project_id, membership_id, member_generation, level, grant_origin, is_active
+       ) VALUES ($1, $2, $3, $4, 'full', 'project_creator', true)
        ON CONFLICT (project_id, membership_id, member_generation) DO NOTHING`,
       [actor.orgId, op.recordId, actor.membershipId, actor.activationGeneration]
     );
@@ -690,7 +705,7 @@ export class SyncService {
     op: SyncOperationEnvelope
   ): Promise<SyncOperationResult> {
     const actor = this.policy.toActorContext(auth);
-    const content = String(op.payload.content ?? '');
+    const content = sanitizeRichTextHtml(String(op.payload.content ?? ''));
 
     try {
       await this.policy.assertProjectAction(tx, auth, op.recordId, 'edit_content');
@@ -787,6 +802,14 @@ export class SyncService {
        VALUES ($1, $2, $3, $4, $5, false)`,
       [actor.orgId, op.recordId, actor.accountId, currentAboutRev, content]
     );
+    if (op.operationType === 'project_about_resolve_conflict') {
+      await tx.query(
+        `UPDATE sync_conflicts
+            SET status = 'resolved_merged', resolved_by_op_id = $1, resolved_at = now()
+          WHERE org_id = $2 AND record_id = $3 AND record_kind = 'project_about' AND actor_account_id = $4 AND status = 'open'`,
+        [op.opId, actor.orgId, op.recordId, actor.accountId]
+      );
+    }
     await tx.query(
       `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
        VALUES ($1, 'org_shared', 'project_about', $2, $3, 'upsert', $4::jsonb)`,
@@ -1308,7 +1331,12 @@ export class SyncService {
     const actor = this.policy.toActorContext(auth);
     const projectId = String(op.payload.projectId ?? '');
     const title = String(op.payload.title ?? '').trim();
-    const content = String(op.payload.content ?? '');
+    const content = sanitizeRichTextHtml(String(op.payload.content ?? ''));
+    const hasCategoryField = Object.prototype.hasOwnProperty.call(op.payload, 'categoryId');
+    const categoryId =
+      typeof op.payload.categoryId === 'string' && op.payload.categoryId.length > 0
+        ? op.payload.categoryId
+        : null;
 
     if (!projectId || !title) {
       return {
@@ -1361,9 +1389,9 @@ export class SyncService {
       const contentRevisionId = crypto.randomUUID();
       await tx.query(
         `INSERT INTO project_notes (
-           id, org_id, project_id, title, content, lifecycle, row_revision, content_revision_id, updated_by_account_id
-         ) VALUES ($1, $2, $3, $4, $5, 'active', 1, $6, $7)`,
-        [op.recordId, actor.orgId, projectId, title, content, contentRevisionId, actor.accountId]
+           id, org_id, project_id, title, content, category_id, lifecycle, row_revision, content_revision_id, updated_by_account_id
+         ) VALUES ($1, $2, $3, $4, $5, $6, 'active', 1, $7, $8)`,
+        [op.recordId, actor.orgId, projectId, title, content, categoryId, contentRevisionId, actor.accountId]
       );
       await tx.query(
         `INSERT INTO project_note_revisions (org_id, note_id, author_account_id, base_revision, title, content, is_conflict_copy)
@@ -1458,17 +1486,32 @@ export class SyncService {
 
     const nextRev = currentRev + 1;
     const contentRevisionId = crypto.randomUUID();
-    await tx.query(
-      `UPDATE project_notes
-          SET title = $1,
-              content = $2,
-              row_revision = $3,
-              content_revision_id = $4,
-              updated_by_account_id = $5,
-              updated_at = now()
-        WHERE id = $6 AND org_id = $7`,
-      [title, content, nextRev, contentRevisionId, actor.accountId, op.recordId, actor.orgId]
-    );
+    if (hasCategoryField) {
+      await tx.query(
+        `UPDATE project_notes
+            SET title = $1,
+                content = $2,
+                category_id = $3,
+                row_revision = $4,
+                content_revision_id = $5,
+                updated_by_account_id = $6,
+                updated_at = now()
+          WHERE id = $7 AND org_id = $8`,
+        [title, content, categoryId, nextRev, contentRevisionId, actor.accountId, op.recordId, actor.orgId]
+      );
+    } else {
+      await tx.query(
+        `UPDATE project_notes
+            SET title = $1,
+                content = $2,
+                row_revision = $3,
+                content_revision_id = $4,
+                updated_by_account_id = $5,
+                updated_at = now()
+          WHERE id = $6 AND org_id = $7`,
+        [title, content, nextRev, contentRevisionId, actor.accountId, op.recordId, actor.orgId]
+      );
+    }
     await tx.query(
       `INSERT INTO project_note_revisions (org_id, note_id, author_account_id, base_revision, title, content, is_conflict_copy)
        VALUES ($1, $2, $3, $4, $5, $6, false)`,
@@ -1516,259 +1559,78 @@ export class SyncService {
     op: SyncOperationEnvelope
   ): Promise<SyncOperationResult> {
     const actor = this.policy.toActorContext(auth);
-    let projectId = typeof op.payload.projectId === 'string' ? op.payload.projectId : '';
+    // Held rather than dropped: the person must still be able to see what did not sync.
+    const invalid = (reason: string): SyncOperationResult => ({
+      opId: op.opId,
+      status: 'permanent_validation_failure',
+      rejectionCode: 'VALIDATION_ERROR',
+      rejectionReason: reason,
+      requiresQuarantine: true
+    });
+    const held = (code: string, reason: string): SyncOperationResult => ({
+      opId: op.opId,
+      status: 'held_revoked',
+      rejectionCode: code,
+      rejectionReason: reason,
+      requiresQuarantine: true
+    });
+    const fromError = (err: unknown): SyncOperationResult => {
+      if (!(err instanceof DomainError)) throw err;
+      return err.code === 'VALIDATION_ERROR' ? invalid(err.message) : held(err.code, err.message);
+    };
 
     if (op.operationType === 'task_create') {
-      if (!projectId) {
-        return {
-          opId: op.opId,
-          status: 'permanent_validation_failure',
-          rejectionCode: 'VALIDATION_ERROR',
-          rejectionReason: 'Task sync requires valid projectId',
-          requiresQuarantine: false
-        };
-      }
+      // The record id is the creation key, so the same create sent online and through sync is one Task.
+      const parsed = CreateWorkTaskRequestSchema.safeParse({
+        ...op.payload,
+        projectId: op.payload.projectId || null,
+        idempotencyKey: op.recordId
+      });
+      if (!parsed.success) return invalid(parsed.error.issues[0]?.message ?? 'Invalid Task');
       try {
-        await this.policy.assertProjectAction(tx, auth, projectId, 'edit_content');
-      } catch (err) {
-        const domErr = err instanceof DomainError ? err : null;
+        const { task } = await this.taskCore.create(tx, auth, parsed.data);
         return {
           opId: op.opId,
-          status: 'held_revoked',
-          rejectionCode: domErr?.code ?? 'FORBIDDEN',
-          rejectionReason: domErr?.message ?? 'Task create denied or parent trashed',
-          requiresQuarantine: true
-        };
-      }
-
-      const title = String(op.payload.title ?? '').trim();
-      const description = String(op.payload.description ?? '');
-      const status = (op.payload.status as TaskScalarState['status'] | undefined) ?? 'open';
-      const dueDate = typeof op.payload.dueDate === 'string' ? op.payload.dueDate : null;
-      const priority = (op.payload.priority as TaskScalarState['priority'] | undefined) ?? 'normal';
-      if (!title) {
-        return {
-          opId: op.opId,
-          status: 'permanent_validation_failure',
-          rejectionCode: 'VALIDATION_ERROR',
-          rejectionReason: 'Task title is required',
+          status: 'server_accepted',
+          serverRevision: task.rowRevision,
+          resolvedContent: this.taskCore.toSyncTask(actor.orgId, task),
           requiresQuarantine: false
         };
+      } catch (err) {
+        return fromError(err);
       }
-      const fieldRevisions = { title: 1, description: 1, status: 1, dueDate: 1, priority: 1 };
-      await tx.query(
-        `INSERT INTO continuity_task_records (
-           id, org_id, project_id, title, description, due_date, priority, status,
-           is_private, owner_account_id, assignment_state, lifecycle, row_revision, field_revisions
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, 'unassigned', 'active', 1, $10::jsonb)
-         ON CONFLICT (id) DO NOTHING`,
-        [op.recordId, actor.orgId, projectId, title, description, dueDate, priority, status, actor.accountId, JSON.stringify(fieldRevisions)]
-      );
-      await tx.query(
-        `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
-         VALUES ($1, 'org_shared', 'task', $2, 1, 'upsert', $3::jsonb)`,
-        [
-          actor.orgId,
-          op.recordId,
-          JSON.stringify({ id: op.recordId, projectId, title, description, dueDate, priority, status, fieldRevisions })
-        ]
-      );
-      return {
-        opId: op.opId,
-        status: 'server_accepted',
-        serverRevision: 1,
-        resolvedContent: { title, description, dueDate, priority, status, fieldRevisions, rowRevision: 1 },
-        requiresQuarantine: false
-      };
     }
 
-    // task_update or task_resolve_conflict
-    const taskRes = await tx.query<{
-      id: string;
-      project_id: string | null;
-      title: string;
-      description: string;
-      due_date: string | null;
-      priority: TaskScalarState['priority'];
-      status: TaskScalarState['status'];
-      lifecycle: string;
-      row_revision: string;
-      field_revisions: Record<SafeScalarTaskField, number>;
-    }>(
-      `SELECT id, project_id, title, description, due_date::text, priority, status,
-              lifecycle, row_revision::text, field_revisions
-         FROM continuity_task_records
-        WHERE id = $1 AND org_id = $2
-        FOR UPDATE`,
-      [op.recordId, actor.orgId]
-    );
-    if (taskRes.rows.length === 0) {
-      return {
-        opId: op.opId,
-        status: 'held_revoked',
-        rejectionCode: 'NOT_FOUND',
-        rejectionReason: 'Target Task does not exist',
-        requiresQuarantine: true
-      };
-    }
-    const current = taskRes.rows[0]!;
-    if (!projectId) {
-      projectId = current.project_id ?? '';
-    }
-    if (!projectId) {
-      return {
-        opId: op.opId,
-        status: 'permanent_validation_failure',
-        rejectionCode: 'VALIDATION_ERROR',
-        rejectionReason: 'Task sync requires valid projectId',
-        requiresQuarantine: false
-      };
-    }
-    if (current.lifecycle === 'trashed') {
-      return {
-        opId: op.opId,
-        status: 'held_revoked',
-        rejectionCode: 'RECORD_TRASHED',
-        rejectionReason: 'Task is trashed; local edit held for recovery',
-        requiresQuarantine: true
-      };
-    }
+    const parsed = SyncTaskPatchSchema.safeParse(op.payload);
+    if (!parsed.success) return invalid(parsed.error.issues[0]?.message ?? 'Invalid Task change');
+    const patch = parsed.data;
 
-    const patch: Partial<Omit<TaskScalarState, 'fieldRevisions'>> = {};
-    if (op.payload.title !== undefined) patch.title = String(op.payload.title).trim();
-    if (op.payload.description !== undefined) patch.description = String(op.payload.description);
-    if (op.payload.status !== undefined) patch.status = op.payload.status as TaskScalarState['status'];
-    if (op.payload.dueDate !== undefined) {
-      patch.dueDate = op.payload.dueDate === null ? null : String(op.payload.dueDate);
+    // Authority comes from the stored Task. A projectId in the payload is the client's claim and is ignored.
+    const row = await this.taskCore.loadRow(tx, actor.orgId, op.recordId, { lock: true });
+    const current = row ? (await this.taskCore.hydrate(tx, auth, [row]))[0] : undefined;
+    if (!row || !current) return held('NOT_FOUND', 'This Task is unavailable');
+    if (row.lifecycle === 'trashed') {
+      return held('RECORD_TRASHED', 'Task is trashed; local edit held for recovery');
     }
-    if (op.payload.priority !== undefined) {
-      patch.priority = op.payload.priority as TaskScalarState['priority'];
-    }
-
-    const patchKeys = Object.keys(patch);
-    const statusOnly = patchKeys.length === 1 && patchKeys[0] === 'status';
-
     try {
-      if (statusOnly) {
-        const assigneeRes = await tx.query<{ id: string }>(
-          `SELECT id FROM continuity_task_assignees
-            WHERE org_id = $1 AND task_id = $2 AND membership_id = $3 AND member_generation = $4 AND is_active = true`,
-          [actor.orgId, op.recordId, actor.membershipId, actor.activationGeneration]
-        );
-        const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(tx, auth, projectId);
-        if (projectLifecycle === 'trashed' || projectLifecycle === 'archived') {
-          throw new DomainError('FORBIDDEN', 'Parent Project lifecycle blocks Task update');
-        }
-        if (effective.level !== 'edit' && effective.level !== 'full' && assigneeRes.rows.length === 0) {
-          throw new DomainError('FORBIDDEN', 'Requires Project Edit or active Task assignment');
-        }
-      } else {
-        await this.policy.assertProjectAction(tx, auth, projectId, 'edit_content');
-      }
+      this.taskCore.assertScalarAuthority(current, patch);
     } catch (err) {
-      const domErr = err instanceof DomainError ? err : null;
-      return {
-        opId: op.opId,
-        status: 'held_revoked',
-        rejectionCode: domErr?.code ?? 'FORBIDDEN',
-        rejectionReason: domErr?.message ?? 'Task access denied or parent trashed',
-        requiresQuarantine: true
-      };
+      return fromError(err);
     }
 
     const currentState: TaskScalarState = {
       title: current.title,
       description: current.description,
       status: current.status,
-      dueDate: current.due_date ? current.due_date.slice(0, 10) : null,
+      startDate: current.startDate,
+      dueDate: current.dueDate,
       priority: current.priority,
-      fieldRevisions: current.field_revisions
+      fieldRevisions: current.fieldRevisions as Record<SafeScalarTaskField, number>
     };
-    const curRev = Number(current.row_revision);
-
-    if (op.operationType === 'task_resolve_conflict') {
-      if (op.baseRevision !== curRev) {
-        const conflictId = crypto.randomUUID();
-        const recId = crypto.randomUUID();
-        return {
-          opId: op.opId,
-          status: 'conflict',
-          serverRevision: curRev,
-          conflict: {
-            conflictId,
-            recordKind: 'task',
-            recordId: op.recordId,
-            conflictKind: 'task_resolve_stale',
-            authoritativeRevision: curRev,
-            authoritativeContent: currentState as unknown as Record<string, unknown>,
-            localContent: patch as unknown as Record<string, unknown>,
-            recoverableLocalRevisionId: recId
-          },
-          requiresQuarantine: false
-        };
-      }
-      const nextRev = curRev + 1;
-      const nextFieldRevs: Record<SafeScalarTaskField, number> = {
-        title: currentState.fieldRevisions.title + 1,
-        description: currentState.fieldRevisions.description + 1,
-        status: currentState.fieldRevisions.status + 1,
-        dueDate: currentState.fieldRevisions.dueDate + 1,
-        priority: currentState.fieldRevisions.priority + 1
-      };
-      const resolved = {
-        title: patch.title ?? currentState.title,
-        description: patch.description ?? currentState.description,
-        status: patch.status ?? currentState.status,
-        dueDate: patch.dueDate !== undefined ? patch.dueDate : currentState.dueDate,
-        priority: patch.priority ?? currentState.priority,
-        fieldRevisions: nextFieldRevs
-      };
-      await tx.query(
-        `UPDATE continuity_task_records
-            SET title = $1, description = $2, status = $3, due_date = $4, priority = $5,
-                field_revisions = $6::jsonb, row_revision = $7, updated_at = now()
-          WHERE id = $8 AND org_id = $9`,
-        [
-          resolved.title,
-          resolved.description,
-          resolved.status,
-          resolved.dueDate,
-          resolved.priority,
-          JSON.stringify(nextFieldRevs),
-          nextRev,
-          op.recordId,
-          actor.orgId
-        ]
-      );
-      await tx.query(
-        `UPDATE sync_conflicts
-            SET status = 'resolved_merged', resolved_by_op_id = $1, resolved_at = now()
-          WHERE org_id = $2 AND record_id = $3 AND actor_account_id = $4 AND status = 'open'`,
-        [op.opId, actor.orgId, op.recordId, actor.accountId]
-      );
-      await tx.query(
-        `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
-         VALUES ($1, 'org_shared', 'task', $2, $3, 'upsert', $4::jsonb)`,
-        [actor.orgId, op.recordId, nextRev, JSON.stringify({ id: op.recordId, projectId, ...resolved })]
-      );
-      return {
-        opId: op.opId,
-        status: 'server_accepted',
-        serverRevision: nextRev,
-        resolvedContent: { ...resolved, rowRevision: nextRev },
-        requiresQuarantine: false
-      };
-    }
-
-    // Standard task_update -> evaluate field-level safe scalar merge (SYNC-01)
-    const mergeRes = evaluateTaskScalarFieldMerge({
-      current: currentState,
-      patch,
-      baseFieldRevisions: (op.baseFieldRevisions ?? {}) as Partial<Record<SafeScalarTaskField, number>>,
-      fallbackBaseRevision: op.baseRevision
-    });
-
-    if (mergeRes.outcome === 'conflict') {
+    const conflict = async (
+      conflictKind: string,
+      conflictingFields: SafeScalarTaskField[]
+    ): Promise<SyncOperationResult> => {
       const conflictId = crypto.randomUUID();
       const recoverableId = crypto.randomUUID();
       await tx.query(
@@ -1776,7 +1638,7 @@ export class SyncService {
            id, org_id, op_id, actor_account_id, device_id, record_kind, record_id, project_id,
            conflict_kind, authoritative_revision, authoritative_snapshot, local_base_revision,
            local_snapshot, recoverable_revision_id
-         ) VALUES ($1, $2, $3, $4, $5, 'task', $6, $7, 'task_field_conflict', $8, $9::jsonb, $10, $11::jsonb, $12)`,
+         ) VALUES ($1, $2, $3, $4, $5, 'task', $6, $7, $8, $9, $10::jsonb, $11, $12::jsonb, $13)`,
         [
           conflictId,
           actor.orgId,
@@ -1784,65 +1646,80 @@ export class SyncService {
           actor.accountId,
           deviceId,
           op.recordId,
-          projectId,
-          curRev,
+          current.projectId,
+          conflictKind,
+          current.rowRevision,
           JSON.stringify(currentState),
           op.baseRevision,
-          JSON.stringify({ ...patch, conflictingFields: mergeRes.conflictingFields }),
+          JSON.stringify(patch),
           recoverableId
         ]
       );
       return {
         opId: op.opId,
         status: 'conflict',
-        serverRevision: curRev,
+        serverRevision: current.rowRevision,
         conflict: {
           conflictId,
           recordKind: 'task',
           recordId: op.recordId,
-          conflictKind: 'task_field_conflict',
-          conflictingFields: mergeRes.conflictingFields,
-          authoritativeRevision: curRev,
+          conflictKind,
+          conflictingFields,
+          authoritativeRevision: current.rowRevision,
           authoritativeContent: currentState as unknown as Record<string, unknown>,
           localContent: patch as unknown as Record<string, unknown>,
           recoverableLocalRevisionId: recoverableId
         },
         requiresQuarantine: false
       };
+    };
+
+    let mergedFields: SafeScalarTaskField[];
+    if (op.operationType === 'task_resolve_conflict') {
+      if (op.baseRevision !== current.rowRevision) return conflict('task_resolve_stale', []);
+      mergedFields = changedTaskScalarFields(currentState, patch);
+    } else {
+      const merge = evaluateTaskScalarFieldMerge({
+        current: currentState,
+        patch,
+        baseFieldRevisions: (op.baseFieldRevisions ?? {}) as Partial<Record<SafeScalarTaskField, number>>,
+        fallbackBaseRevision: op.baseRevision
+      });
+      if (merge.outcome === 'conflict') {
+        return conflict('task_field_conflict', merge.conflictingFields);
+      }
+      mergedFields = merge.bumpedFields;
+      // Two separately valid edits can still combine into Start after Due; keep both for a decision.
+      const dates = validateTaskDates(merge.mergedState.startDate, merge.mergedState.dueDate);
+      if (!dates.valid) {
+        if (patch.startDate !== undefined && patch.dueDate !== undefined) {
+          return invalid(dates.reason ?? 'Invalid dates');
+        }
+        return conflict('task_date_conflict', ['startDate', 'dueDate']);
+      }
     }
 
-    const nextRev = curRev + 1;
-    const merged = mergeRes.mergedState;
-    await tx.query(
-      `UPDATE continuity_task_records
-          SET title = $1, description = $2, status = $3, due_date = $4, priority = $5,
-              field_revisions = $6::jsonb, row_revision = $7, updated_at = now()
-        WHERE id = $8 AND org_id = $9`,
-      [
-        merged.title,
-        merged.description,
-        merged.status,
-        merged.dueDate,
-        merged.priority,
-        JSON.stringify(merged.fieldRevisions),
-        nextRev,
-        op.recordId,
-        actor.orgId
-      ]
-    );
-    await tx.query(
-      `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
-       VALUES ($1, 'org_shared', 'task', $2, $3, 'upsert', $4::jsonb)`,
-      [actor.orgId, op.recordId, nextRev, JSON.stringify({ id: op.recordId, projectId, ...merged })]
-    );
-    return {
-      opId: op.opId,
-      status: 'server_accepted',
-      serverRevision: nextRev,
-      mergedFields: mergeRes.bumpedFields,
-      resolvedContent: { ...merged, rowRevision: nextRev },
-      requiresQuarantine: false
-    };
+    try {
+      const task = await this.taskCore.applyPatch(tx, auth, row, patch);
+      if (op.operationType === 'task_resolve_conflict') {
+        await tx.query(
+          `UPDATE sync_conflicts
+              SET status = 'resolved_merged', resolved_by_op_id = $1, resolved_at = now()
+            WHERE org_id = $2 AND record_id = $3 AND actor_account_id = $4 AND status = 'open'`,
+          [op.opId, actor.orgId, op.recordId, actor.accountId]
+        );
+      }
+      return {
+        opId: op.opId,
+        status: 'server_accepted',
+        serverRevision: task?.rowRevision ?? current.rowRevision,
+        mergedFields,
+        ...(task ? { resolvedContent: this.taskCore.toSyncTask(actor.orgId, task) } : {}),
+        requiresQuarantine: false
+      };
+    } catch (err) {
+      return fromError(err);
+    }
   }
 
   private async handleBoardOperation(
@@ -2057,6 +1934,240 @@ export class SyncService {
     return { opId: op.opId, status: 'server_accepted', serverRevision: 1, requiresQuarantine: false };
   }
 
+  private async handleWorkSpaceMetadataOperation(
+    tx: SqlExecutor,
+    auth: AuthenticatedRequestContext,
+    deviceId: string,
+    op: SyncOperationEnvelope
+  ): Promise<SyncOperationResult> {
+    const actor = this.policy.toActorContext(auth);
+    const incRes = await tx.query<{
+      id: string;
+      project_id: string | null;
+      section_scope: string;
+    }>(
+      `SELECT id, project_id, section_scope FROM source_inclusions WHERE id = $1 AND org_id = $2`,
+      [op.recordId, actor.orgId]
+    );
+    const inc = incRes.rows[0];
+    if (!inc) {
+      return {
+        opId: op.opId,
+        status: 'permanent_validation_failure',
+        rejectionCode: 'NOT_FOUND',
+        rejectionReason: 'Work Space source inclusion not found',
+        requiresQuarantine: false
+      };
+    }
+
+    if (inc.project_id) {
+      try {
+        await this.policy.assertProjectAction(tx, auth, inc.project_id, 'manage_sources');
+      } catch (err) {
+        const domErr = err instanceof DomainError ? err : null;
+        return {
+          opId: op.opId,
+          status: 'held_revoked',
+          rejectionCode: domErr?.code ?? 'ACCESS_REVOKED',
+          rejectionReason: domErr?.message ?? 'Work Space edit permission revoked',
+          requiresQuarantine: true
+        };
+      }
+    }
+
+    const curRes = await tx.query<{
+      description: string | null;
+      stage: string | null;
+      progress: WorkSpaceProgress | null;
+      reference_number: string | null;
+      row_revision: string;
+      field_revisions: Record<SafeWorkSpaceMetaField, number>;
+    }>(
+      `SELECT description, stage, progress, reference_number, row_revision::text, field_revisions
+         FROM section_file_contexts
+        WHERE inclusion_id = $1 AND org_id = $2
+        FOR UPDATE`,
+      [op.recordId, actor.orgId]
+    );
+
+    const cur = curRes.rows[0];
+    const curRev = Number(cur?.row_revision ?? '1');
+    const currentState: WorkSpaceMetadataScalarState = {
+      description: cur?.description ?? null,
+      stage: cur?.stage ?? null,
+      progress: cur?.progress ?? null,
+      referenceNumber: cur?.reference_number ?? null,
+      fieldRevisions: cur?.field_revisions ?? {
+        description: 1,
+        stage: 1,
+        progress: 1,
+        referenceNumber: 1
+      }
+    };
+
+    const patch: Partial<Omit<WorkSpaceMetadataScalarState, 'fieldRevisions'>> = {};
+    if (op.payload.description !== undefined) {
+      patch.description = op.payload.description === null ? null : String(op.payload.description);
+    }
+    if (op.payload.stage !== undefined) {
+      const cleanStage = op.payload.stage === null ? null : String(op.payload.stage).trim() || null;
+      if (cleanStage) {
+        const validStage = await tx.query<{ id: string }>(
+          `SELECT id FROM org_work_space_stages WHERE org_id = $1 AND label = $2 AND is_active = true`,
+          [actor.orgId, cleanStage]
+        );
+        if (validStage.rows.length === 0) {
+          return {
+            opId: op.opId,
+            status: 'permanent_validation_failure',
+            rejectionCode: 'INVALID_STAGE',
+            rejectionReason: `Stage '${cleanStage}' is not approved by the Organisation`,
+            requiresQuarantine: false
+          };
+        }
+      }
+      patch.stage = cleanStage;
+    }
+    if (op.payload.progress !== undefined) {
+      patch.progress = (op.payload.progress ?? null) as WorkSpaceProgress | null;
+    }
+    if (op.payload.referenceNumber !== undefined) {
+      patch.referenceNumber =
+        op.payload.referenceNumber === null ? null : String(op.payload.referenceNumber);
+    }
+
+    if (op.operationType === 'section_file_context_resolve_conflict') {
+      const nextRev = cur ? curRev + 1 : 1;
+      const resolvedState: WorkSpaceMetadataScalarState = {
+        description: patch.description !== undefined ? patch.description : currentState.description,
+        stage: patch.stage !== undefined ? patch.stage : currentState.stage,
+        progress: patch.progress !== undefined ? patch.progress : currentState.progress,
+        referenceNumber:
+          patch.referenceNumber !== undefined ? patch.referenceNumber : currentState.referenceNumber,
+        fieldRevisions: {
+          description: currentState.fieldRevisions.description + 1,
+          stage: currentState.fieldRevisions.stage + 1,
+          progress: currentState.fieldRevisions.progress + 1,
+          referenceNumber: currentState.fieldRevisions.referenceNumber + 1
+        }
+      };
+      await tx.query(
+        `INSERT INTO section_file_contexts (
+           org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now())
+         ON CONFLICT (inclusion_id) DO UPDATE SET
+           description = EXCLUDED.description,
+           stage = EXCLUDED.stage,
+           progress = EXCLUDED.progress,
+           reference_number = EXCLUDED.reference_number,
+           row_revision = EXCLUDED.row_revision,
+           field_revisions = EXCLUDED.field_revisions,
+           updated_at = now()`,
+        [
+          actor.orgId,
+          op.recordId,
+          resolvedState.description,
+          resolvedState.stage,
+          resolvedState.progress,
+          resolvedState.referenceNumber,
+          nextRev,
+          JSON.stringify(resolvedState.fieldRevisions)
+        ]
+      );
+      return {
+        opId: op.opId,
+        status: 'server_accepted',
+        serverRevision: nextRev,
+        resolvedContent: { ...resolvedState, rowRevision: nextRev },
+        requiresQuarantine: false
+      };
+    }
+
+    const mergeRes = evaluateWorkSpaceMetadataFieldMerge({
+      current: currentState,
+      patch,
+      baseFieldRevisions: (op.baseFieldRevisions ?? {}) as Partial<Record<SafeWorkSpaceMetaField, number>>,
+      fallbackBaseRevision: op.baseRevision
+    });
+
+    if (mergeRes.outcome === 'conflict') {
+      const conflictId = crypto.randomUUID();
+      const recoverableId = crypto.randomUUID();
+      await tx.query(
+        `INSERT INTO sync_conflicts (
+           id, org_id, op_id, actor_account_id, device_id, record_kind, record_id, project_id,
+           conflict_kind, authoritative_revision, authoritative_snapshot, local_base_revision,
+           local_snapshot, recoverable_revision_id
+         ) VALUES ($1, $2, $3, $4, $5, 'section_file_context', $6, $7, 'work_space_metadata_conflict', $8, $9::jsonb, $10, $11::jsonb, $12)`,
+        [
+          conflictId,
+          actor.orgId,
+          op.opId,
+          actor.accountId,
+          deviceId,
+          op.recordId,
+          inc.project_id,
+          curRev,
+          JSON.stringify(currentState),
+          op.baseRevision,
+          JSON.stringify({ ...patch, conflictingFields: mergeRes.conflictingFields }),
+          recoverableId
+        ]
+      );
+      return {
+        opId: op.opId,
+        status: 'conflict',
+        serverRevision: curRev,
+        conflict: {
+          conflictId,
+          recordKind: 'section_file_context',
+          recordId: op.recordId,
+          conflictKind: 'work_space_metadata_conflict',
+          conflictingFields: mergeRes.conflictingFields,
+          authoritativeRevision: curRev,
+          authoritativeContent: currentState as unknown as Record<string, unknown>,
+          localContent: patch as unknown as Record<string, unknown>,
+          recoverableLocalRevisionId: recoverableId
+        },
+        requiresQuarantine: false
+      };
+    }
+
+    const nextRev = cur ? curRev + 1 : 1;
+    const merged = mergeRes.mergedState;
+    await tx.query(
+      `INSERT INTO section_file_contexts (
+         org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now())
+       ON CONFLICT (inclusion_id) DO UPDATE SET
+         description = EXCLUDED.description,
+         stage = EXCLUDED.stage,
+         progress = EXCLUDED.progress,
+         reference_number = EXCLUDED.reference_number,
+         row_revision = EXCLUDED.row_revision,
+         field_revisions = EXCLUDED.field_revisions,
+         updated_at = now()`,
+      [
+        actor.orgId,
+        op.recordId,
+        merged.description,
+        merged.stage,
+        merged.progress,
+        merged.referenceNumber,
+        nextRev,
+        JSON.stringify(merged.fieldRevisions)
+      ]
+    );
+    return {
+      opId: op.opId,
+      status: 'server_accepted',
+      serverRevision: nextRev,
+      mergedFields: mergeRes.bumpedFields,
+      resolvedContent: { ...merged, rowRevision: nextRev },
+      requiresQuarantine: false
+    };
+  }
+
   async pullDeltas(
     auth: AuthenticatedRequestContext,
     cursorRaw: string | undefined,
@@ -2123,11 +2234,28 @@ export class SyncService {
 
     for (const row of sliced) {
       lastSeq = Number(row.seq);
+      if (row.record_kind === 'task' && row.change_kind === 'upsert') {
+        // Send the Task as this person may see it now, never the copy that was current when it changed.
+        const task = await this.taskCore.getVisible(null, auth, row.record_id);
+        const visible = task?.lifecycle === 'active';
+        permittedEntries.push({
+          seq: lastSeq,
+          streamScope: row.stream_scope,
+          recordKind: 'task',
+          recordId: row.record_id,
+          rowRevision: visible ? task.rowRevision : 0,
+          changeKind: visible ? 'upsert' : 'redaction_directive',
+          payload: visible ? this.taskCore.toSyncTask(actor.orgId, task) : null,
+          ...(visible ? {} : { redactionReason: 'task_unavailable' }),
+          occurredAt: toIsoStringSafe(row.created_at, Date.now())
+        });
+        continue;
+      }
       if (row.change_kind !== 'redaction_directive') {
         const targetProjectId =
           row.record_kind === 'project' || row.record_kind === 'project_about'
             ? row.record_id
-            : row.record_kind === 'project_note' || row.record_kind === 'task'
+            : row.record_kind === 'project_note'
               ? String((row.delta_payload as { projectId?: string } | null)?.projectId ?? '')
               : '';
 
@@ -2204,14 +2332,16 @@ export class SyncService {
       name: string;
       section_id: string | null;
       subsection_id: string | null;
+      thumbnail_url: string | null;
       about_content: string;
       about_revision: string;
       hierarchy_revision: string;
       lifecycle: 'active' | 'archived' | 'trashed';
+      trashed_at: string | null;
       row_revision: string;
     }>(
-      `SELECT id, org_id, name, section_id, subsection_id, about_content,
-              about_revision::text, hierarchy_revision::text, lifecycle, row_revision::text
+      `SELECT id, org_id, name, section_id, subsection_id, thumbnail_url, about_content,
+              about_revision::text, hierarchy_revision::text, lifecycle, trashed_at::text, row_revision::text
          FROM projects WHERE org_id = $1`,
       [actor.orgId]
     );
@@ -2221,28 +2351,36 @@ export class SyncService {
 
     for (const p of projRes.rows) {
       const { effective } = await this.policy.resolveEffectiveProjectAccess(null, auth, p.id);
-      if (effective.level !== 'none') {
-        allowedProjectIds.push(p.id);
-        projects.push({
-          id: p.id,
-          orgId: p.org_id,
-          name: p.name,
-          sectionId: p.section_id,
-          subsectionId: p.subsection_id,
-          aboutContent: p.about_content,
-          aboutRevision: Number(p.about_revision),
-          hierarchyRevision: Number(p.hierarchy_revision),
-          lifecycle: p.lifecycle,
-          rowRevision: Number(p.row_revision),
-          effectiveAccess: effective.level,
-          personallyInvolved: effective.personallyInvolved,
-          provenance: effective.provenance
-        });
+      if (effective.level === 'none') {
+        continue;
       }
+      if (p.lifecycle === 'trashed' && effective.level !== 'full') {
+        continue;
+      }
+      if (p.lifecycle !== 'trashed') {
+        allowedProjectIds.push(p.id);
+      }
+      projects.push({
+        id: p.id,
+        orgId: p.org_id,
+        name: p.name,
+        sectionId: p.section_id,
+        subsectionId: p.subsection_id,
+        thumbnailUrl: p.thumbnail_url,
+        aboutContent: p.about_content,
+        aboutRevision: Number(p.about_revision),
+        hierarchyRevision: Number(p.hierarchy_revision),
+        lifecycle: p.lifecycle,
+        trashedAt: p.trashed_at,
+        rowRevision: Number(p.row_revision),
+        effectiveAccess: effective.level,
+        personallyInvolved: effective.personallyInvolved,
+        provenance: effective.provenance
+      });
     }
 
     const notes: SyncBootstrapResponse['notes'] = [];
-    const tasks: NonNullable<SyncBootstrapResponse['tasks']> = [];
+    const tasks = await this.taskCore.listForSync(auth, allowedProjectIds);
     if (allowedProjectIds.length > 0) {
       const noteRes = await this.db.query<{
         id: string;
@@ -2250,13 +2388,20 @@ export class SyncService {
         project_id: string;
         title: string;
         content: string;
+        category_id: string | null;
+        category_name: string | null;
         lifecycle: 'active' | 'trashed';
+        trashed_at: string | null;
         row_revision: string;
         content_revision_id: string;
+        updated_at: string;
       }>(
-        `SELECT id, org_id, project_id, title, content, lifecycle, row_revision::text, content_revision_id
-           FROM project_notes
-          WHERE org_id = $1 AND project_id = ANY($2::uuid[])`,
+        `SELECT n.id, n.org_id, n.project_id, n.title, n.content,
+                n.category_id, c.name AS category_name, n.lifecycle, n.trashed_at::text,
+                n.row_revision::text, n.content_revision_id, n.updated_at::text
+           FROM project_notes n
+           LEFT JOIN project_note_categories c ON c.id = n.category_id AND c.org_id = n.org_id
+          WHERE n.org_id = $1 AND n.project_id = ANY($2::uuid[])`,
         [actor.orgId, allowedProjectIds]
       );
       for (const n of noteRes.rows) {
@@ -2266,44 +2411,13 @@ export class SyncService {
           projectId: n.project_id,
           title: n.title,
           content: n.content,
+          categoryId: n.category_id,
+          categoryName: n.category_name,
           lifecycle: n.lifecycle,
+          trashedAt: n.trashed_at,
           rowRevision: Number(n.row_revision),
-          contentRevisionId: n.content_revision_id
-        });
-      }
-
-      const taskRes = await this.db.query<{
-        id: string;
-        org_id: string;
-        project_id: string | null;
-        title: string;
-        description: string;
-        status: 'open' | 'in_progress' | 'completed' | 'cancelled';
-        due_date: string | null;
-        priority: 'low' | 'normal' | 'high' | 'urgent';
-        lifecycle: 'active' | 'archived' | 'trashed';
-        row_revision: string;
-        field_revisions: Record<string, number>;
-      }>(
-        `SELECT id, org_id, project_id, title, description, status, due_date::text,
-                priority, lifecycle, row_revision::text, field_revisions
-           FROM continuity_task_records
-          WHERE org_id = $1 AND is_private = false AND project_id = ANY($2::uuid[])`,
-        [actor.orgId, allowedProjectIds]
-      );
-      for (const t of taskRes.rows) {
-        tasks.push({
-          id: t.id,
-          orgId: t.org_id,
-          projectId: t.project_id,
-          title: t.title,
-          description: t.description,
-          status: t.status,
-          dueDate: t.due_date ? t.due_date.slice(0, 10) : null,
-          priority: t.priority,
-          lifecycle: t.lifecycle,
-          rowRevision: Number(t.row_revision),
-          fieldRevisions: t.field_revisions
+          contentRevisionId: n.content_revision_id,
+          updatedAt: n.updated_at
         });
       }
     }
@@ -2361,7 +2475,7 @@ export class SyncService {
 
     const pinRes = await this.db.query<{
       id: string;
-      target_kind: 'project' | 'project_note' | 'board' | 'task';
+      target_kind: 'project' | 'project_note' | 'board' | 'task' | 'source_inclusion';
       target_id: string;
       project_id: string | null;
       label_snapshot: string;
@@ -2448,7 +2562,9 @@ export class SyncService {
 
     const visible = [];
     for (const c of res.rows) {
-      if (c.project_id) {
+      if (c.record_kind === 'task') {
+        if (!(await this.taskCore.getVisible(null, auth, c.record_id))) continue;
+      } else if (c.project_id) {
         try {
           await this.policy.assertProjectAction(null, auth, c.project_id, 'view_project');
         } catch {
@@ -2502,7 +2618,12 @@ export class SyncService {
       if (conflict.status !== 'open') {
         throw new DomainError('CONFLICT', 'Conflict has already been resolved');
       }
-      if (conflict.project_id) {
+      if (conflict.record_kind === 'task') {
+        // Applying a local version is authorised field by field in handleTaskOperation.
+        if (!(await this.taskCore.getVisible(tx, auth, conflict.record_id))) {
+          throw new DomainError('FORBIDDEN', 'This Task is unavailable');
+        }
+      } else if (conflict.project_id) {
         await this.policy.assertProjectAction(tx, auth, conflict.project_id, 'edit_content');
       }
 
@@ -2511,6 +2632,9 @@ export class SyncService {
           `UPDATE sync_conflicts SET status = 'resolved_authoritative', resolved_by_op_id = $1, resolved_at = now() WHERE id = $2`,
           [input.newOpId, conflictId]
         );
+        if (conflict.record_kind === 'task') {
+          await this.taskCore.announce(tx, actor.orgId, conflict.record_id);
+        }
         return {
           resolved: true as const,
           status: 'resolved_authoritative' as const,
@@ -2525,6 +2649,49 @@ export class SyncService {
 
       // apply_local or apply_merged -> construct resolved operation with new opId
       const localSnap = conflict.local_snapshot as { title?: string; content?: string; projectId?: string };
+      if (conflict.record_kind === 'project_about') {
+        const projRes = await tx.query<{ about_revision: string }>(
+          `SELECT about_revision::text FROM projects WHERE id = $1 AND org_id = $2`,
+          [conflict.record_id, actor.orgId]
+        );
+        const curRev = Number(projRes.rows[0]?.about_revision ?? conflict.authoritative_revision);
+        const payload = {
+          projectId: conflict.record_id,
+          content: input.mergedContent ?? localSnap.content ?? ''
+        };
+        const op: SyncOperationEnvelope = {
+          opId: input.newOpId,
+          deviceId: input.deviceId,
+          actorAccountId: actor.accountId,
+          orgId: actor.orgId,
+          activationGeneration: actor.activationGeneration,
+          recordKind: 'project_about',
+          recordId: conflict.record_id,
+          baseRevision: curRev,
+          operationType: 'project_about_resolve_conflict',
+          payload,
+          payloadDigest: computePayloadDigest(payload),
+          dependsOn: [],
+          schemaVersion: 1,
+          clientCreatedAt: new Date().toISOString()
+        };
+        const result = await this.admitSingleOperation(tx, auth, input.deviceId, op, new Map());
+        if (result.status === 'server_accepted') {
+          await tx.query(
+            `UPDATE sync_conflicts
+                SET status = $1, resolved_by_op_id = $2, resolved_at = now()
+              WHERE id = $3`,
+            [targetStatus, input.newOpId, conflictId]
+          );
+        }
+        return {
+          resolved: result.status === 'server_accepted',
+          status: result.status === 'server_accepted' ? targetStatus : ('open' as const),
+          recordRevision: result.serverRevision ?? null,
+          result
+        };
+      }
+
       if (conflict.record_kind === 'project_note') {
         const noteRes = await tx.query<{ row_revision: string }>(
           `SELECT row_revision::text FROM project_notes WHERE id = $1 AND org_id = $2`,
@@ -2575,11 +2742,7 @@ export class SyncService {
           [conflict.record_id, actor.orgId]
         );
         const curRev = Number(taskRes.rows[0]?.row_revision ?? conflict.authoritative_revision);
-        const payload = {
-          projectId: conflict.project_id,
-          ...conflict.local_snapshot,
-          ...(input.mergedTaskPatch ?? {})
-        };
+        const payload = { ...conflict.local_snapshot, ...(input.mergedTaskPatch ?? {}) };
         const op: SyncOperationEnvelope = {
           opId: input.newOpId,
           deviceId: input.deviceId,
@@ -2590,6 +2753,50 @@ export class SyncService {
           recordId: conflict.record_id,
           baseRevision: curRev,
           operationType: 'task_resolve_conflict',
+          payload,
+          payloadDigest: computePayloadDigest(payload),
+          dependsOn: [],
+          schemaVersion: 1,
+          clientCreatedAt: new Date().toISOString()
+        };
+        const result = await this.admitSingleOperation(tx, auth, input.deviceId, op, new Map());
+        if (result.status === 'server_accepted') {
+          await tx.query(
+            `UPDATE sync_conflicts
+                SET status = $1, resolved_by_op_id = $2, resolved_at = now()
+              WHERE id = $3`,
+            [targetStatus, input.newOpId, conflictId]
+          );
+        }
+        return {
+          resolved: result.status === 'server_accepted',
+          status: result.status === 'server_accepted' ? targetStatus : ('open' as const),
+          recordRevision: result.serverRevision ?? null,
+          result
+        };
+      }
+
+      if (conflict.record_kind === 'section_file_context') {
+        const metaRes = await tx.query<{ row_revision: string }>(
+          `SELECT row_revision::text FROM section_file_contexts WHERE inclusion_id = $1 AND org_id = $2`,
+          [conflict.record_id, actor.orgId]
+        );
+        const curRev = Number(metaRes.rows[0]?.row_revision ?? conflict.authoritative_revision);
+        const payload = {
+          projectId: conflict.project_id,
+          ...conflict.local_snapshot,
+          ...(input.mergedWorkSpaceMetadataPatch ?? {})
+        };
+        const op: SyncOperationEnvelope = {
+          opId: input.newOpId,
+          deviceId: input.deviceId,
+          actorAccountId: actor.accountId,
+          orgId: actor.orgId,
+          activationGeneration: actor.activationGeneration,
+          recordKind: 'section_file_context',
+          recordId: conflict.record_id,
+          baseRevision: curRev,
+          operationType: 'section_file_context_resolve_conflict',
           payload,
           payloadDigest: computePayloadDigest(payload),
           dependsOn: [],
@@ -2782,7 +2989,7 @@ export class SyncController {
 }
 
 @Module({
-  imports: [PolicyModule, AuditJobsModule],
+  imports: [PolicyModule, AuditJobsModule, TaskCoreModule],
   controllers: [SyncController],
   providers: [SyncService],
   exports: [SyncService]

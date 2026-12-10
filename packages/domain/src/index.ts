@@ -9,3 +9,8 @@ export * from './file-engine/file-engine';
 export * from './search-ai/ai-boundary';
 export * from './people-teams/people-governance';
 export * from './sync/sync-rules';
+export * from './overview-notes/overview-notes';
+export * from './project-documents/project-documents';
+export * from './library/library';
+export * from './contacts/contacts';
+export * from './tasks/tasks';

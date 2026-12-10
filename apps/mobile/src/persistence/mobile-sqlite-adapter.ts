@@ -25,7 +25,7 @@ export interface MobileDraftRecord {
   sectionId?: string | null;
   subsectionId?: string | null;
   dueDate?: string | null;
-  priority?: 'low' | 'normal' | 'high' | 'urgent';
+  priority?: 'none' | 'low' | 'medium' | 'high';
   status?: 'open' | 'in_progress' | 'completed' | 'cancelled';
   baseRevision: number;
   fieldRevisions?: Record<string, number>;

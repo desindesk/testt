@@ -48,6 +48,7 @@ export const SessionInfoResponseSchema = z.object({
       membershipId: z.string().uuid(),
       orgId: z.string().uuid(),
       orgName: z.string(),
+      authorizationEpoch: z.number().int().optional(),
       orgLogoUrl: z.string().nullable().optional(),
       orgLifecycle: z.enum(['active', 'restricted', 'pending_deletion', 'deleted']),
       role: z.enum(['member', 'admin', 'owner']),
@@ -272,12 +273,27 @@ export type TransferPrimaryOwnerRequest = z.infer<typeof TransferPrimaryOwnerReq
 
 // Projects & Access Grants
 export const CreateProjectRequestSchema = z.object({
+  projectId: z.string().uuid().optional(),
   idempotencyKey: z.string().uuid(),
   name: z.string().trim().min(1, 'Project name is required').max(180),
   sectionId: z.string().uuid().optional(),
   subsectionId: z.string().uuid().optional()
 });
 export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
+
+export const ReorderProjectHierarchyRequestSchema = z
+  .object({
+    sectionIds: z.array(z.string().uuid()).min(1).optional(),
+    sectionId: z.string().uuid().optional(),
+    subsectionIds: z.array(z.string().uuid()).min(1).optional()
+  })
+  .refine(
+    (d) =>
+      (Array.isArray(d.sectionIds) && d.sectionIds.length > 0 && !d.sectionId && !d.subsectionIds) ||
+      (Boolean(d.sectionId) && Array.isArray(d.subsectionIds) && d.subsectionIds.length > 0 && !d.sectionIds),
+    'Provide either sectionIds OR (sectionId + subsectionIds)'
+  );
+export type ReorderProjectHierarchyRequest = z.infer<typeof ReorderProjectHierarchyRequestSchema>;
 
 export const SetProjectDirectGrantRequestSchema = z.object({
   level: z.enum(['view', 'edit', 'full'])
@@ -289,15 +305,53 @@ export const SetProjectLinkedTeamRequestSchema = z.object({
 });
 export type SetProjectLinkedTeamRequest = z.infer<typeof SetProjectLinkedTeamRequestSchema>;
 
+export const AddProjectTeamMembersRequestSchema = z.object({
+  membershipIds: z.array(z.string().uuid()).min(1).max(200),
+  level: z.enum(['view', 'edit', 'full']).default('edit'),
+  preserveExistingDirectGrants: z.boolean().default(true)
+});
+export type AddProjectTeamMembersRequest = z.infer<typeof AddProjectTeamMembersRequestSchema>;
+
+export const CreateProjectGroupRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Group name is required').max(120),
+  memberIds: z.array(z.string().uuid()).max(200).optional()
+});
+export type CreateProjectGroupRequest = z.infer<typeof CreateProjectGroupRequestSchema>;
+
+export const UpdateProjectGroupRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Group name is required').max(120)
+});
+export type UpdateProjectGroupRequest = z.infer<typeof UpdateProjectGroupRequestSchema>;
+
 // Source Registry & Physical Operations
 export const RegisterSourceRequestSchema = z.object({
   providerKind: z.enum(['local_fs', 'nas_smb', 'google_drive', 'onedrive', 'dropbox']),
   displayName: z.string().trim().min(1).max(200),
   providerAccountRef: z.string().min(1).max(200),
   deviceId: z.string().uuid(),
-  deviceLocalPathHint: z.string().min(1).max(512).optional()
+  deviceLocalPathHint: z.string().min(1).max(512).optional(),
+  scopeOwnership: z.enum(['personal', 'organisation']).default('organisation')
 });
 export type RegisterSourceRequest = z.infer<typeof RegisterSourceRequestSchema>;
+
+export const RegisterDeviceMappingRequestSchema = z.object({
+  deviceId: z.string().uuid(),
+  localPathHint: z.string().min(1).max(512),
+  verifiedFingerprint: z.string().max(128).optional()
+});
+export type RegisterDeviceMappingRequest = z.infer<typeof RegisterDeviceMappingRequestSchema>;
+
+export const CreatePhysicalIdentityRequestSchema = z.object({
+  providerKind: z.enum(['local_fs', 'nas_smb', 'google_drive', 'onedrive', 'dropbox']),
+  providerObjectId: z.string().max(255).optional(),
+  osDeviceId: z.string().max(128).optional(),
+  osInode: z.string().max(128).optional(),
+  sizeBytes: z.number().int().nonnegative().optional(),
+  headerSha256: z.string().length(64).optional(),
+  lastVerifiedName: z.string().trim().min(1).max(255),
+  isDirectory: z.boolean().default(false)
+});
+export type CreatePhysicalIdentityRequest = z.infer<typeof CreatePhysicalIdentityRequestSchema>;
 
 export const CreateSourceInclusionRequestSchema = z.object({
   connectionId: z.string().uuid(),
@@ -311,16 +365,140 @@ export const CreateSourceInclusionRequestSchema = z.object({
     'meeting_attachment'
   ]),
   physicalIdentityId: z.string().uuid(),
-  isFolderRoot: z.boolean()
+  isFolderRoot: z.boolean(),
+  relativePath: z.string().max(1000).default(''),
+  parentRelativePath: z.string().max(1000).default(''),
+  isDirectory: z.boolean().optional(),
+  displayNameSnapshot: z.string().max(255).optional(),
+  modifiedAtSource: z.string().datetime().optional()
 });
 export type CreateSourceInclusionRequest = z.infer<typeof CreateSourceInclusionRequestSchema>;
+
+export const UpdateOrgWorkSpaceStagesRequestSchema = z.object({
+  stages: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(80),
+        sortOrder: z.number().int().min(0).max(10_000).optional(),
+        isActive: z.boolean().default(true)
+      })
+    )
+    .max(50)
+});
+export type UpdateOrgWorkSpaceStagesRequest = z.infer<typeof UpdateOrgWorkSpaceStagesRequestSchema>;
+
+export const UserWorkSpacePreferencesSchema = z.object({
+  showFolderCounts: z.boolean().default(true),
+  sortBy: z.enum(['name', 'stage', 'progress', 'application']).default('name'),
+  columnOrder: z
+    .array(z.enum(['description', 'stage', 'progress', 'referenceNumber', 'application']))
+    .length(5)
+    .default(['description', 'stage', 'progress', 'referenceNumber', 'application']),
+  columnWidths: z.record(z.number().int().min(80).max(600)).default({}),
+  expandedFolderKeys: z.array(z.string().max(500)).default([])
+});
+export type UserWorkSpacePreferences = z.infer<typeof UserWorkSpacePreferencesSchema>;
+
+export const LocateSourceInclusionRequestSchema = z.object({
+  physicalIdentityId: z.string().uuid(),
+  observedName: z.string().trim().min(1).max(255),
+  providerKind: z.enum(['local_fs', 'nas_smb', 'google_drive', 'onedrive', 'dropbox']),
+  providerObjectId: z.string().max(255).optional(),
+  osDeviceId: z.string().max(128).optional(),
+  osInode: z.string().max(128).optional(),
+  sizeBytes: z.number().int().nonnegative().optional(),
+  headerSha256: z.string().length(64).optional(),
+  confirmUseAsReplacement: z.boolean().default(false)
+});
+export type LocateSourceInclusionRequest = z.infer<typeof LocateSourceInclusionRequestSchema>;
+
+export const ObserveSourceBackendRequestSchema = z.object({
+  deviceId: z.string().uuid(),
+  checkpoint: z.string().max(128).optional(),
+  providerKind: z.enum(['local_fs', 'nas_smb', 'google_drive', 'onedrive', 'dropbox']),
+  connectionReachable: z.boolean(),
+  unavailableState: z
+    .enum([
+      'temporarily_unavailable',
+      'storage_unavailable',
+      'reauth_required',
+      'permission_revoked'
+    ])
+    .optional(),
+  observations: z
+    .array(
+      z.object({
+        physicalIdentityId: z.string().uuid(),
+        providerObjectId: z.string().max(255).optional(),
+        osDeviceId: z.string().max(128).optional(),
+        osInode: z.string().max(128).optional(),
+        sizeBytes: z.number().int().nonnegative().optional(),
+        headerSha256: z.string().length(64).optional(),
+        observedName: z.string().trim().min(1).max(255),
+        isDirectory: z.boolean().default(false)
+      })
+    )
+    .default([])
+});
+export type ObserveSourceBackendRequest = z.infer<typeof ObserveSourceBackendRequestSchema>;
+
+export const UpdateSectionMetadataRequestSchema = z.object({
+  description: z.string().max(4000).nullable().optional(),
+  stage: z.string().max(120).nullable().optional(),
+  progress: z.enum(['Not Started', 'In Progress', 'Nearly Complete', 'Complete']).nullable().optional(),
+  referenceNumber: z.string().max(120).nullable().optional(),
+  detectedApplication: z.string().max(120).nullable().optional(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  baseFieldRevisions: z.record(z.number().int().nonnegative()).optional()
+});
+export type UpdateSectionMetadataRequest = z.infer<typeof UpdateSectionMetadataRequestSchema>;
+
+export const DisconnectSourceBackendRequestSchema = z.object({
+  confirmDisconnect: z.literal(true)
+});
+export type DisconnectSourceBackendRequest = z.infer<typeof DisconnectSourceBackendRequestSchema>;
+
+export const SetInclusionVisibilityBackendRequestSchema = z.object({
+  hiddenFromSection: z.boolean()
+});
+export type SetInclusionVisibilityBackendRequest = z.infer<typeof SetInclusionVisibilityBackendRequestSchema>;
 
 export const AuthoriseFileOperationRequestSchema = z.object({
   operation: z.enum(['open', 'create_folder', 'rename', 'copy', 'move', 'delete_from_storage']),
   projectId: z.string().uuid(),
   sourceInclusionId: z.string().uuid(),
   destinationConnectionId: z.string().uuid().optional(),
-  collisionPolicy: z.enum(['keep_both', 'skip', 'replace']).default('keep_both')
+  destinationProjectId: z.string().uuid().optional(),
+  destinationSectionScope: z
+    .enum([
+      'work_space',
+      'project_documents',
+      'organisation_library',
+      'project_library',
+      'note_attachment',
+      'meeting_attachment'
+    ])
+    .optional(),
+  targetName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .refine((val) => !val.includes('\0') && !val.includes('..') && !val.includes('/') && !val.includes('\\'), 'Unsafe target name')
+    .default('Untitled'),
+  collisionPolicy: z.enum(['keep_both', 'skip', 'replace']).default('keep_both'),
+  deviceId: z.string().uuid().optional(),
+  confirmReplace: z.boolean().optional(),
+  confirmDeleteFromStorage: z.boolean().optional(),
+  crossProviderApproved: z.boolean().optional(),
+  providerAuthority: z
+    .object({
+      providerConnected: z.boolean(),
+      canRead: z.boolean(),
+      canWrite: z.boolean(),
+      canDelete: z.boolean()
+    })
+    .optional()
 });
 export type AuthoriseFileOperationRequest = z.infer<typeof AuthoriseFileOperationRequestSchema>;
 
@@ -564,15 +742,6 @@ export const UpdateProjectAboutRequestSchema = z.object({
 });
 export type UpdateProjectAboutRequest = z.infer<typeof UpdateProjectAboutRequestSchema>;
 
-export const CreateTaskRequestSchema = z.object({
-  projectId: z.string().uuid(),
-  title: z.string().trim().min(1, 'Task title is required').max(200),
-  description: z.string().max(20_000).default(''),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  priority: z.enum(['low', 'normal', 'high', 'urgent']).default('normal')
-});
-export type CreateTaskRequest = z.infer<typeof CreateTaskRequestSchema>;
-
 export const UpsertBoardPlacementRequestSchema = z.object({
   sectionName: z.string().max(120).default(''),
   targetKind: z.enum(['project', 'project_note', 'task', 'source_inclusion']),
@@ -583,9 +752,308 @@ export const UpsertBoardPlacementRequestSchema = z.object({
 export type UpsertBoardPlacementRequest = z.infer<typeof UpsertBoardPlacementRequestSchema>;
 
 export const SetUserPinRequestSchema = z.object({
-  targetKind: z.enum(['project', 'project_note', 'board', 'task']),
+  targetKind: z.enum(['project', 'project_note', 'board', 'task', 'source_inclusion']),
   targetId: z.string().uuid(),
   projectId: z.string().uuid().optional()
 });
 export type SetUserPinRequest = z.infer<typeof SetUserPinRequestSchema>;
 
+export const AuthorizeSourceConnectionRequestSchema = z.object({
+  providerAccountRef: z.string().trim().min(1).max(320)
+});
+export type AuthorizeSourceConnectionRequest = z.infer<typeof AuthorizeSourceConnectionRequestSchema>;
+
+// Phase 08 — Overview, About, Project Notes, Categories, Attachments & Personal Preferences
+export const CreateNoteCategoryRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Category name is required').max(120)
+});
+export type CreateNoteCategoryRequest = z.infer<typeof CreateNoteCategoryRequestSchema>;
+
+export const RenameNoteCategoryRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Category name is required').max(120)
+});
+export type RenameNoteCategoryRequest = z.infer<typeof RenameNoteCategoryRequestSchema>;
+
+export const CreateProjectNoteRequestSchema = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().trim().min(1, 'Note title is required').max(240),
+  content: z.string().max(250_000).default(''),
+  categoryId: z.string().uuid().nullable().optional()
+});
+export type CreateProjectNoteRequest = z.infer<typeof CreateProjectNoteRequestSchema>;
+
+export const UpdateProjectNoteRequestSchema = z.object({
+  title: z.string().max(240).optional(),
+  content: z.string().max(250_000).optional(),
+  categoryId: z.string().uuid().nullable().optional(),
+  expectedRevision: z.number().int().positive()
+});
+export type UpdateProjectNoteRequest = z.infer<typeof UpdateProjectNoteRequestSchema>;
+
+export const LinkNoteAttachmentRequestSchema = z.object({
+  connectionId: z.string().uuid(),
+  physicalIdentityId: z.string().uuid(),
+  displayName: z.string().trim().min(1).max(260),
+  relativePath: z.string().max(1024).default('')
+});
+export type LinkNoteAttachmentRequest = z.infer<typeof LinkNoteAttachmentRequestSchema>;
+
+export const UploadNoteAttachmentRequestSchema = z.object({
+  operationId: z.string().uuid(),
+  connectionId: z.string().uuid(),
+  physicalIdentityId: z.string().uuid(),
+  displayName: z.string().trim().min(1).max(260),
+  destinationRelativePath: z.string().max(1024).default(''),
+  rememberAsProjectDefault: z.boolean().default(false),
+  transferVerified: z.boolean().default(true)
+});
+export type UploadNoteAttachmentRequest = z.infer<typeof UploadNoteAttachmentRequestSchema>;
+
+export const UpdateNoteAttachmentDefaultRequestSchema = z.object({
+  connectionId: z.string().uuid(),
+  destinationRelativePath: z.string().max(1024).default('')
+});
+export type UpdateNoteAttachmentDefaultRequest = z.infer<typeof UpdateNoteAttachmentDefaultRequestSchema>;
+
+export const UpdateNotesViewPreferencesRequestSchema = z.object({
+  sortBy: z.enum(['last_edited_desc', 'name_asc', 'category_asc']).optional(),
+  showCategory: z.boolean().optional(),
+  showLastEdited: z.boolean().optional()
+});
+export type UpdateNotesViewPreferencesRequest = z.infer<typeof UpdateNotesViewPreferencesRequestSchema>;
+
+// Phase 09 — Project Documents personal Sort & folder expansion preferences
+export const UpdateProjectDocumentsPreferencesRequestSchema = z.object({
+  sortBy: z.enum(['name_asc', 'name_za', 'last_modified_desc']).optional(),
+  expandedFolderKeys: z.array(z.string().max(500)).max(2000).optional()
+});
+export type UpdateProjectDocumentsPreferencesRequest = z.infer<
+  typeof UpdateProjectDocumentsPreferencesRequestSchema
+>;
+
+// Phase 10 — Organisation Library & Project Library personal view preferences & copy-first metadata
+export const UpdateLibraryPreferencesRequestSchema = z.object({
+  layout: z.enum(['list', 'gallery']).optional(),
+  sortBy: z.enum(['name_asc', 'name_za', 'date_modified', 'file_type']).optional(),
+  showDescriptions: z.boolean().optional(),
+  expandedFolderKeys: z.array(z.string().max(500)).max(2000).optional()
+});
+export type UpdateLibraryPreferencesRequest = z.infer<typeof UpdateLibraryPreferencesRequestSchema>;
+
+export const CopyLibraryToProjectRequestSchema = z.object({
+  sourceInclusionId: z.string().uuid(),
+  destinationProjectId: z.string().uuid(),
+  destinationSectionScope: z.enum(['project_library', 'work_space']),
+  destinationConnectionId: z.string().uuid(),
+  newPhysicalIdentityId: z.string().uuid(),
+  displayName: z.string().trim().min(1).max(260),
+  relativePath: z.string().max(1024).default(''),
+  parentRelativePath: z.string().max(1024).default('')
+});
+export type CopyLibraryToProjectRequest = z.infer<typeof CopyLibraryToProjectRequestSchema>;
+
+// Phase 11 — Organisation Contacts & Project Contacts
+export const CreateCompanyContactRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Company Name is required').max(200),
+  description: z.string().max(4000).default(''),
+  website: z.string().max(400).default(''),
+  generalEmail: z.string().max(320).default(''),
+  phone: z.string().max(80).default(''),
+  address: z.string().max(1000).default(''),
+  addToProject: z
+    .object({
+      projectId: z.string().uuid(),
+      projectRole: z.string().max(160).default('')
+    })
+    .optional()
+});
+export type CreateCompanyContactRequest = z.infer<typeof CreateCompanyContactRequestSchema>;
+
+export const UpdateCompanyContactRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Company Name is required').max(200).optional(),
+  description: z.string().max(4000).optional(),
+  website: z.string().max(400).optional(),
+  generalEmail: z.string().max(320).optional(),
+  phone: z.string().max(80).optional(),
+  address: z.string().max(1000).optional(),
+  expectedRevision: z.number().int().positive()
+});
+export type UpdateCompanyContactRequest = z.infer<typeof UpdateCompanyContactRequestSchema>;
+
+export const CreatePersonContactRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(200),
+  designation: z.string().max(160).default(''),
+  companyId: z.string().uuid().nullable().optional(),
+  provisionalCompany: z
+    .object({
+      name: z.string().trim().min(1, 'Company Name is required').max(200),
+      description: z.string().max(4000).default(''),
+      website: z.string().max(400).default(''),
+      generalEmail: z.string().max(320).default(''),
+      phone: z.string().max(80).default(''),
+      address: z.string().max(1000).default('')
+    })
+    .optional(),
+  emails: z.array(z.string().trim().max(320)).max(20).default([]),
+  phones: z.array(z.string().trim().max(80)).max(20).default([]),
+  addToProject: z
+    .object({
+      projectId: z.string().uuid(),
+      projectRole: z.string().max(160).default('')
+    })
+    .optional()
+});
+export type CreatePersonContactRequest = z.infer<typeof CreatePersonContactRequestSchema>;
+
+export const UpdatePersonContactRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(200).optional(),
+  designation: z.string().max(160).optional(),
+  companyId: z.string().uuid().nullable().optional(),
+  emails: z.array(z.string().trim().max(320)).max(20).optional(),
+  phones: z.array(z.string().trim().max(80)).max(20).optional(),
+  expectedRevision: z.number().int().positive()
+});
+export type UpdatePersonContactRequest = z.infer<typeof UpdatePersonContactRequestSchema>;
+
+export const AddProjectContactRequestSchema = z.object({
+  contactKind: z.enum(['person', 'company']),
+  contactId: z.string().uuid(),
+  projectRole: z.string().max(160).default('')
+});
+export type AddProjectContactRequest = z.infer<typeof AddProjectContactRequestSchema>;
+
+export const UpdateProjectContactRoleRequestSchema = z.object({
+  projectRole: z.string().max(160)
+});
+export type UpdateProjectContactRoleRequest = z.infer<typeof UpdateProjectContactRoleRequestSchema>;
+
+export const FlagDuplicateContactRequestSchema = z.object({
+  contactKind: z.enum(['person', 'company']),
+  primaryContactId: z.string().uuid(),
+  duplicateContactId: z.string().uuid(),
+  reason: z.string().max(500).default('')
+});
+export type FlagDuplicateContactRequest = z.infer<typeof FlagDuplicateContactRequestSchema>;
+
+export const MergeContactsRequestSchema = z.object({
+  contactKind: z.enum(['person', 'company']),
+  primaryContactId: z.string().uuid(),
+  duplicateContactId: z.string().uuid(),
+  /** Optional explicit role reconciliation when both Contacts occur in the same Project: { [projectId]: resolvedRole } */
+  resolvedProjectRoles: z.record(z.string().max(160)).default({}),
+  /** Optional explicit field overrides for conflicting ordinary fields */
+  resolvedFields: z.record(z.unknown()).default({})
+});
+export type MergeContactsRequest = z.infer<typeof MergeContactsRequestSchema>;
+
+// ============================================================================
+// Phase 12 — Tasks (Single Task Identity, Comments, Following, Reminders, Prefs)
+// ============================================================================
+
+export const TaskStatusSchema = z.enum(['open', 'in_progress', 'completed', 'cancelled']);
+/** Clients built before Phase 12 may still send the retired values; they map onto the accepted four. */
+export const TaskPrioritySchema = z.preprocess(
+  (value) => (value === 'normal' ? 'none' : value === 'urgent' ? 'high' : value),
+  z.enum(['none', 'low', 'medium', 'high'])
+);
+
+export const CreateWorkTaskRequestSchema = z.object({
+  idempotencyKey: z.string().trim().min(1).max(120).optional(),
+  title: z.string().trim().min(1, 'Title is required').max(300),
+  status: TaskStatusSchema.default('open'),
+  priority: TaskPrioritySchema.default('none'),
+  projectId: z.string().uuid().nullable().optional(),
+  assigneeMembershipIds: z.array(z.string().uuid()).max(50).default([]),
+  assigneeTeamIds: z.array(z.string().uuid()).max(20).default([]),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  description: z.string().max(10000).default('')
+});
+export type CreateWorkTaskRequest = z.infer<typeof CreateWorkTaskRequestSchema>;
+
+export const UpdateTaskRequestSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(300).optional(),
+  status: TaskStatusSchema.optional(),
+  priority: TaskPrioritySchema.optional(),
+  projectId: z.string().uuid().nullable().optional(),
+  assigneeMembershipIds: z.array(z.string().uuid()).max(50).optional(),
+  assigneeTeamIds: z.array(z.string().uuid()).max(20).optional(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  description: z.string().max(10000).optional(),
+  expectedRevision: z.number().int().positive(),
+  /** Lets unrelated concurrent field edits merge; Project and Assignee changes still need the exact revision. */
+  baseFieldRevisions: z.record(z.number().int().positive()).optional()
+});
+export type UpdateTaskRequest = z.infer<typeof UpdateTaskRequestSchema>;
+
+/** Fields an offline Task edit may carry through sync; Project and Assignee changes need live authority. */
+export const SyncTaskPatchSchema = UpdateTaskRequestSchema.pick({
+  title: true,
+  status: true,
+  priority: true,
+  startDate: true,
+  dueDate: true,
+  description: true
+});
+
+export const CreateTaskCommentRequestSchema = z.object({
+  idempotencyKey: z.string().uuid().optional(),
+  body: z.string().trim().min(1, 'Comment cannot be empty').max(5000),
+  parentCommentId: z.string().uuid().nullable().optional(),
+  mentionMembershipIds: z.array(z.string().uuid()).max(30).default([]),
+  mentionTeamIds: z.array(z.string().uuid()).max(15).default([])
+});
+export type CreateTaskCommentRequest = z.infer<typeof CreateTaskCommentRequestSchema>;
+
+export const UpdateTaskCommentRequestSchema = z.object({
+  body: z.string().trim().min(1, 'Comment cannot be empty').max(5000)
+});
+export type UpdateTaskCommentRequest = z.infer<typeof UpdateTaskCommentRequestSchema>;
+
+export const ToggleTaskFollowRequestSchema = z.object({
+  isFollowing: z.boolean()
+});
+export type ToggleTaskFollowRequest = z.infer<typeof ToggleTaskFollowRequestSchema>;
+
+export const CreateTaskReminderRequestSchema = z.object({
+  reminderKind: z.enum(['fixed', 'relative']),
+  remindAt: z.string().datetime().optional(),
+  relativeField: z.enum(['start_date', 'due_date']).optional(),
+  relativeOffsetDays: z.number().int().min(-365).max(365).optional(),
+  /** Task dates have no clock time, so a relative reminder always states one, with its zone. */
+  wallTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  timeZone: z.string().min(1).max(80).optional()
+});
+export type CreateTaskReminderRequest = z.infer<typeof CreateTaskReminderRequestSchema>;
+
+export const RequestTaskReassignmentSchema = z.object({
+  note: z.string().trim().max(1000).default('')
+});
+export type RequestTaskReassignmentRequest = z.infer<typeof RequestTaskReassignmentSchema>;
+
+export const UpdateTaskViewPreferencesSchema = z.object({
+  scope: z.enum(['my_work', 'project']),
+  groupBy: z.enum(['status', 'project', 'assignee', 'priority', 'none']).optional(),
+  sortBy: z.enum(['due_date', 'priority', 'updated_at', 'title']).optional(),
+  showCompleted: z.boolean().optional(),
+  visibleColumns: z
+    .object({
+      status: z.boolean(),
+      project: z.boolean(),
+      assignee: z.boolean(),
+      due: z.boolean(),
+      priority: z.boolean()
+    })
+    .optional(),
+  filters: z
+    .object({
+      assigneeIds: z.array(z.string().max(80)).max(50),
+      projectIds: z.array(z.string().max(80)).max(50),
+      priorities: z.array(z.enum(['none', 'low', 'medium', 'high'])),
+      due: z.enum(['all', 'overdue', 'due_today', 'upcoming', 'no_due']),
+      statuses: z.array(TaskStatusSchema)
+    })
+    .optional()
+});
+export type UpdateTaskViewPreferencesRequest = z.infer<typeof UpdateTaskViewPreferencesSchema>;

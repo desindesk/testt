@@ -876,6 +876,7 @@ export class IdentityService {
       membership_id: string;
       org_id: string;
       org_name: string;
+      authorization_epoch: string;
       logo_url: string | null;
       org_lifecycle: OrganisationLifecycle;
       role: OrganisationRole;
@@ -887,6 +888,7 @@ export class IdentityService {
       `SELECT m.id AS membership_id,
               m.org_id,
               o.display_name AS org_name,
+              o.authorization_epoch::text,
               o.logo_url,
               o.lifecycle AS org_lifecycle,
               m.role,
@@ -907,6 +909,7 @@ export class IdentityService {
           orgId: activeRow.org_id,
           orgName: activeRow.org_name,
           orgLogoUrl: activeRow.logo_url,
+          authorizationEpoch: Number(activeRow.authorization_epoch),
           orgLifecycle: activeRow.org_lifecycle,
           role: activeRow.role,
           isPrimaryOwner: activeRow.primary_owner_membership_id === activeRow.membership_id,
@@ -1122,7 +1125,10 @@ export class IdentityService {
     }
 
     if (sanitizedPath.startsWith('/org-settings')) {
-      const allowed = activeMembership.role === 'owner' || activeMembership.role === 'admin';
+      const requiresOwner = /^\/org-settings\/management(?:[/?]|$)/.test(sanitizedPath);
+      const allowed = requiresOwner
+        ? activeMembership.role === 'owner'
+        : activeMembership.role === 'owner' || activeMembership.role === 'admin';
       return {
         authorized: allowed,
         sanitizedPath: allowed ? sanitizedPath : null,

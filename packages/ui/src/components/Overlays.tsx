@@ -26,7 +26,11 @@ export const PopoverMenu: React.FC<{
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        const triggerBtn = containerRef.current?.querySelector('button');
+        setOpen(false);
+        triggerBtn?.focus();
+      }
     };
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);

@@ -4,6 +4,7 @@ const e2ePort = Number(process.env.CWOS_E2E_PORT ?? 4173);
 
 export default defineConfig({
   testDir: './tests/e2e',
+  workers: 1,
   timeout: 45_000,
   retries: 0,
   use: {

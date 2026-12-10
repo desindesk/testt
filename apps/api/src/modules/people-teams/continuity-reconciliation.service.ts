@@ -14,6 +14,7 @@ import { AuthenticatedRequestContext } from '../../common/auth/auth-context.guar
 import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { TaskCoreModule, TaskCoreService, TaskNotificationCategory } from '../tasks/task-core.service';
 
 export interface OffboardingImpactSummary {
   membershipId: string;
@@ -28,7 +29,12 @@ export interface OffboardingImpactSummary {
 
 export interface ConsolidatedNotificationItem {
   id: string;
-  category: 'member_offboarded' | 'team_impact' | 'ownership_governance' | 'mandatory_security';
+  category:
+    | 'member_offboarded'
+    | 'team_impact'
+    | 'ownership_governance'
+    | 'mandatory_security'
+    | TaskNotificationCategory;
   title: string;
   body: string;
   targetKind: string | null;
@@ -44,7 +50,8 @@ export class ContinuityReconciliationService {
   constructor(
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
-    private readonly auditJobs: AuditJobsService
+    private readonly auditJobs: AuditJobsService,
+    private readonly taskCore: TaskCoreService
   ) {}
 
   /**
@@ -235,29 +242,22 @@ export class ContinuityReconciliationService {
       [orgId, targetMembershipId, gen]
     );
 
-    const unfinishedTasks = await this.db.query<{
-      id: string;
-      assigned_team_id: string | null;
-      other_active_individual_count: string;
-      other_active_team_member_count: string;
-    }>(
+    const unfinishedTasks = await this.db.query<{ id: string; stays_assigned: boolean }>(
       `SELECT t.id,
-              t.assigned_team_id,
               (
-                SELECT count(*)
-                  FROM continuity_task_assignees cta2
-                 WHERE cta2.task_id = t.id AND cta2.is_active = true
-                   AND NOT (cta2.membership_id = $2 AND cta2.member_generation = $3)
-              )::text AS other_active_individual_count,
-              (
-                SELECT count(*)
-                  FROM team_memberships tm
-                  JOIN org_teams ot ON ot.id = tm.team_id AND ot.archived_at IS NULL
-                 WHERE t.assigned_team_id IS NOT NULL
-                   AND tm.team_id = t.assigned_team_id
-                   AND tm.is_active = true
-                   AND tm.membership_id <> $2
-              )::text AS other_active_team_member_count
+                EXISTS (
+                  SELECT 1 FROM continuity_task_assignees other
+                  JOIN memberships m
+                    ON m.id = other.membership_id AND m.state = 'active'
+                   AND m.activation_generation = other.member_generation
+                   WHERE other.task_id = t.id AND other.is_active = true AND other.membership_id <> $2
+                )
+                OR EXISTS (
+                  SELECT 1 FROM continuity_task_team_assignees tta
+                  JOIN org_teams ot ON ot.id = tta.team_id AND ot.archived_at IS NULL
+                   WHERE tta.task_id = t.id AND tta.is_active = true
+                )
+              ) AS stays_assigned
          FROM continuity_task_records t
          JOIN continuity_task_assignees cta ON cta.task_id = t.id
         WHERE t.org_id = $1
@@ -272,9 +272,7 @@ export class ContinuityReconciliationService {
     let unassignedTaskCount = 0;
     let preservedMultiAssigneeTaskCount = 0;
     for (const t of unfinishedTasks.rows) {
-      const otherInd = Number(t.other_active_individual_count);
-      const otherTeam = Number(t.other_active_team_member_count);
-      if (otherInd === 0 && otherTeam === 0) {
+      if (!t.stays_assigned) {
         unassignedTaskCount += 1;
       } else {
         preservedMultiAssigneeTaskCount += 1;
@@ -520,24 +518,9 @@ export class ContinuityReconciliationService {
     // 4. Task Continuity (Product §6.1.2, Tech §21.1):
     // - Only unfinished shared/Org tasks ('open', 'in_progress', is_private=false)
     // - Remove departed person's individual assignment; preserve other assignees & Team links
-    // - Sole assignee with no remaining active Team members becomes Unassigned
+    // - A Task left with no Member or Team assignment becomes Unassigned; nothing is reassigned
     // - Completed/cancelled tasks and private tasks remain strictly untouched!
-    const activeTasksRes = await tx.query<{
-      id: string;
-      assigned_team_id: string | null;
-    }>(
-      `SELECT DISTINCT t.id, t.assigned_team_id
-         FROM continuity_task_records t
-         JOIN continuity_task_assignees cta ON cta.task_id = t.id
-        WHERE t.org_id = $1
-          AND t.is_private = false
-          AND t.status IN ('open', 'in_progress')
-          AND cta.membership_id = $2
-          AND cta.is_active = true`,
-      [orgId, targetMembershipId]
-    );
-
-    await tx.query(
+    const endedAssignments = await tx.query<{ task_id: string }>(
       `UPDATE continuity_task_assignees cta
           SET is_active = false, removed_at = now()
          FROM continuity_task_records t
@@ -546,43 +529,14 @@ export class ContinuityReconciliationService {
           AND t.is_private = false
           AND t.status IN ('open', 'in_progress')
           AND cta.membership_id = $2
-          AND cta.is_active = true`,
+          AND cta.is_active = true
+        RETURNING cta.task_id`,
       [orgId, targetMembershipId]
     );
-
-    let unassignedTaskCount = 0;
-    let preservedMultiAssigneeTaskCount = 0;
-    for (const t of activeTasksRes.rows) {
-      const remInd = await tx.query<{ count: string }>(
-        `SELECT count(*)::text AS count
-           FROM continuity_task_assignees
-          WHERE task_id = $1 AND is_active = true`,
-        [t.id]
-      );
-      let activeTeamMembers = 0;
-      if (t.assigned_team_id) {
-        const remTeam = await tx.query<{ count: string }>(
-          `SELECT count(*)::text AS count
-             FROM team_memberships tm
-             JOIN org_teams ot ON ot.id = tm.team_id
-            WHERE tm.team_id = $1 AND tm.is_active = true AND ot.archived_at IS NULL`,
-          [t.assigned_team_id]
-        );
-        activeTeamMembers = Number(remTeam.rows[0]?.count ?? '0');
-      }
-
-      if (Number(remInd.rows[0]?.count ?? '0') === 0 && activeTeamMembers === 0) {
-        await tx.query(
-          `UPDATE continuity_task_records
-              SET assignment_state = 'unassigned', row_revision = row_revision + 1, updated_at = now()
-            WHERE id = $1`,
-          [t.id]
-        );
-        unassignedTaskCount += 1;
-      } else {
-        preservedMultiAssigneeTaskCount += 1;
-      }
-    }
+    const affectedTaskIds = Array.from(new Set(endedAssignments.rows.map((r) => r.task_id)));
+    const { unassigned } = await this.taskCore.reconcileAssignments(tx, orgId, affectedTaskIds);
+    const unassignedTaskCount = unassigned.length;
+    const preservedMultiAssigneeTaskCount = affectedTaskIds.length - unassigned.length;
 
     // 5. Schedule / Meeting Continuity (Product §6.1.2, Tech §21.1):
     // - Preserve all future Meeting/Schedule items, agendas, and external calendar state
@@ -847,6 +801,28 @@ export class ContinuityReconciliationService {
       if (row.category === 'ownership_governance' && role !== 'owner') {
         continue;
       }
+      if (row.target_kind === 'task') {
+        const shown = await this.taskCore.presentNotification(auth, {
+          targetId: row.target_id,
+          metadata: row.metadata,
+          title: row.title,
+          body: row.body
+        });
+        if (!shown) continue;
+        visible.push({
+          id: row.id,
+          category: row.category,
+          title: shown.title,
+          body: shown.body,
+          targetKind: shown.targetId ? 'task' : null,
+          targetId: shown.targetId,
+          projectId: shown.projectId,
+          metadata: {},
+          readAt: row.read_at,
+          createdAt: row.created_at
+        });
+        continue;
+      }
       if (row.project_id) {
         try {
           const access = await this.policy.resolveEffectiveProjectAccess(null, auth, row.project_id);
@@ -916,7 +892,7 @@ export class ContinuityReconciliationService {
 
 @Global()
 @Module({
-  imports: [PolicyModule, AuditJobsModule],
+  imports: [PolicyModule, AuditJobsModule, TaskCoreModule],
   providers: [ContinuityReconciliationService],
   exports: [ContinuityReconciliationService]
 })

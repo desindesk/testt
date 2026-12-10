@@ -114,6 +114,87 @@ async function main() {
       return;
     }
 
+    if (req.method === 'POST' && reqUrl.pathname === '/__test/update-org-identity') {
+      const { orgId, displayName, logoUrl } = body as unknown as {
+        orgId: string;
+        displayName?: string;
+        logoUrl?: string | null;
+      };
+      await db.query(
+        `UPDATE organisations
+            SET display_name = COALESCE($2, display_name),
+                logo_url = CASE WHEN $3::boolean THEN $4 ELSE logo_url END,
+                updated_at = now()
+          WHERE id = $1`,
+        [orgId, displayName ?? null, logoUrl !== undefined, logoUrl ?? null]
+      );
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (req.method === 'POST' && reqUrl.pathname === '/__test/set-org-lifecycle') {
+      const { orgId, lifecycle } = body as unknown as {
+        orgId: string;
+        lifecycle: 'active' | 'restricted';
+      };
+      await db.query(
+        `UPDATE organisations SET lifecycle = $2, updated_at = now() WHERE id = $1`,
+        [orgId, lifecycle]
+      );
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (req.method === 'POST' && reqUrl.pathname === '/__test/seed-notification') {
+      const { orgId, recipientEmail, title, body: msgBody, projectId, targetKind, category } = body as unknown as {
+        orgId: string;
+        recipientEmail: string;
+        title: string;
+        body: string;
+        projectId?: string | null;
+        targetKind?: string | null;
+        category?: string;
+      };
+      const memberRes = await db.query<{ membership_id: string; account_id: string }>(
+        `SELECT m.id AS membership_id, m.account_id
+           FROM memberships m
+           JOIN accounts a ON a.id = m.account_id
+          WHERE m.org_id = $1 AND a.canonical_email = $2 AND m.state = 'active'
+          LIMIT 1`,
+        [orgId, recipientEmail.toLowerCase()]
+      );
+      const member = memberRes.rows[0];
+      if (!member) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Recipient membership not found' }));
+        return;
+      }
+      const inserted = await db.query<{ id: string }>(
+        `INSERT INTO in_app_notifications (
+           org_id, recipient_membership_id, recipient_account_id, category,
+           dedupe_key, title, body, target_kind, project_id, metadata
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, '{}'::jsonb)
+         RETURNING id`,
+        [
+          orgId,
+          member.membership_id,
+          member.account_id,
+          category ?? 'mandatory_security',
+          `test_${crypto.randomUUID()}`,
+          title,
+          msgBody,
+          targetKind ?? (projectId ? 'project' : null),
+          projectId ?? null
+        ]
+      );
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: inserted.rows[0]!.id }));
+      return;
+    }
+
     if (req.method === 'POST' && reqUrl.pathname === '/dbconnections/signup') {
       const email = (body.email ?? '').toLowerCase();
       if (usersByEmail.has(email)) {

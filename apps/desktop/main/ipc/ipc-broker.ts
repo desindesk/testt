@@ -1,17 +1,35 @@
 import { z } from 'zod';
 import {
+  AuthorizeCloudProviderInputSchema,
+  CancelFileActionInputSchema,
+  ConnectCloudSourceInputSchema,
   ConnectSourceInputSchema,
   DESKTOP_IPC_CHANNELS,
   DesktopIpcChannel,
+  DiscardSourceMetadataInputSchema,
+  DisconnectSourceInputSchema,
   ExecuteFileActionInputSchema,
+  GetPhysicalOpStateInputSchema,
   GetSourceStatusInputSchema,
+  ListSourceConnectionsInputSchema,
+  ListSourceEntriesInputSchema,
+  LocateSourceInputSchema,
+  MultiFileSelectionTicketResult,
   ObserveSourceInputSchema,
   OpenVerifiedSourceInputSchema,
   PrepareFileActionInputSchema,
   QuarantineOpInputSchema,
+  ReconnectSourceInputSchema,
+  RemoveInclusionInputSchema,
+  RevokeCloudProviderInputSchema,
   SaveLocalDraftAndEnqueueInputSchema,
+  SelectSourceFilesInputSchema,
+  SetFileClipboardInputSchema,
+  SetSourceVisibilityInputSchema,
+  ShowInFolderInputSchema,
   SourceSelectionTicket,
-  StartDesktopAuthInputSchema
+  StartDesktopAuthInputSchema,
+  UpdateSourceMetadataInputSchema
 } from '@cwos/desktop-contracts';
 import { DomainError } from '@cwos/domain';
 import { DesktopAuthService } from '../auth/desktop-auth-service';
@@ -51,7 +69,9 @@ export class DesktopIpcBroker {
     private readonly operationsBroker: FileOperationsBroker,
     private readonly osPlatformActions: {
       promptFolderSelection: (contextId: string) => Promise<{ cancelled: boolean; folderPath?: string }>;
+      promptFilesSelection?: (contextId: string) => Promise<{ cancelled: boolean; filePaths?: string[] }>;
       openPathWithOs: (verifiedPath: string) => Promise<{ opened: boolean; reason?: string }>;
+      showItemInFolder?: (verifiedPath: string) => Promise<{ shown: boolean; reason?: string }>;
     },
     private readonly authService?: DesktopAuthService,
     private readonly syncClient?: DesktopSyncClient
@@ -72,17 +92,49 @@ export class DesktopIpcBroker {
         return {
           selectionToken: '00000000-0000-4000-8000-000000000000',
           label: '',
+          selectionKind: 'folder',
           providerKind: 'local_fs',
           cancelled: true
         } satisfies SourceSelectionTicket;
       }
-      const ticket = this.sourceRegistry.issueSelectionTicket(input.contextId, picked.folderPath);
+      const ticket = this.sourceRegistry.issueSelectionTicket(
+        input.contextId,
+        picked.folderPath,
+        'folder'
+      );
       return {
         selectionToken: ticket.selectionToken,
         label: ticket.resolvedPath.split(/[\\/]/).filter(Boolean).pop() ?? 'Selected Folder',
+        selectionKind: 'folder',
         providerKind: ticket.providerKind,
         cancelled: false
       } satisfies SourceSelectionTicket;
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SELECT_SOURCE_FILES, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = SelectSourceFilesInputSchema.parse(raw);
+      if (!this.osPlatformActions.promptFilesSelection) {
+        return { tickets: [], cancelled: true } satisfies MultiFileSelectionTicketResult;
+      }
+      const picked = await this.osPlatformActions.promptFilesSelection(input.contextId);
+      if (picked.cancelled || !picked.filePaths || picked.filePaths.length === 0) {
+        return { tickets: [], cancelled: true } satisfies MultiFileSelectionTicketResult;
+      }
+      const issued = this.sourceRegistry.issueMultiSelectionTickets(
+        input.contextId,
+        picked.filePaths
+      );
+      return {
+        cancelled: false,
+        tickets: issued.map((t) => ({
+          selectionToken: t.selectionToken,
+          label: t.resolvedPath.split(/[\\/]/).filter(Boolean).pop() ?? 'Selected File',
+          selectionKind: 'files',
+          providerKind: t.providerKind,
+          cancelled: false
+        }))
+      } satisfies MultiFileSelectionTicketResult;
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.CONNECT_SOURCE, async (_caller, raw) => {
@@ -90,18 +142,231 @@ export class DesktopIpcBroker {
       const input = ConnectSourceInputSchema.parse(raw);
       this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
       const conn = await this.sourceRegistry.connectFromSelectionToken(input);
-      return { connectionId: conn.connectionId };
+      return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.AUTHORIZE_CLOUD_PROVIDER, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = AuthorizeCloudProviderInputSchema.parse(raw);
+      this.localStore.saveCloudProviderToken({
+        connectionId: input.connectionId,
+        providerKind: input.providerKind,
+        providerAccountRef: input.providerAccountRef,
+        accessToken: input.accessToken,
+        refreshToken: input.refreshToken,
+        scope: input.scope,
+        expiresAt: input.expiresAt ?? null
+      });
+      return { authorized: true, connectionId: input.connectionId };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.CONNECT_CLOUD_SOURCE, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = ConnectCloudSourceInputSchema.parse(raw);
+      this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
+      const conn = await this.sourceRegistry.connectCloudSource(input);
+      return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.REVOKE_CLOUD_PROVIDER, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = RevokeCloudProviderInputSchema.parse(raw);
+      this.localStore.deleteCloudProviderToken(input.connectionId);
+      try {
+        await this.sourceRegistry.observeConnection(input.connectionId);
+      } catch {
+        // Connection may not be active yet in memory
+      }
+      return { revoked: true, connectionId: input.connectionId };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.DISCONNECT_SOURCE, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = DisconnectSourceInputSchema.parse(raw);
+      const conn = this.sourceRegistry.getConnection(input.connectionId);
+      this.operationsBroker.authorizeConnectSource(conn.contextId, conn.sectionScope);
+      return this.sourceRegistry.disconnectConnection(input.connectionId, input.confirmDisconnect);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.RECONNECT_SOURCE, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = ReconnectSourceInputSchema.parse(raw);
+      const conn = this.sourceRegistry.getConnection(input.connectionId);
+      this.operationsBroker.authorizeConnectSource(conn.contextId, conn.sectionScope);
+      return this.sourceRegistry.reconnectConnection(input.connectionId, input.selectionToken);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.REMOVE_INCLUSION, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = RemoveInclusionInputSchema.parse(raw);
+      const inc = this.sourceRegistry.getInclusion(input.inclusionId);
+      if (inc.contextId !== input.contextId) {
+        throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+      }
+      const access = this.localStore.resolveEffectiveProjectAccess(inc.contextId, inc.sectionScope);
+      if (access !== 'edit' && access !== 'full') {
+        throw new DomainError('FORBIDDEN', 'Removing source inclusion requires Edit or Full Access');
+      }
+      return this.sourceRegistry.removeInclusion(input.inclusionId, input.contextId);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SET_SOURCE_VISIBILITY, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = SetSourceVisibilityInputSchema.parse(raw);
+      const inc = this.sourceRegistry.getInclusion(input.inclusionId);
+      if (inc.contextId !== input.contextId) {
+        throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+      }
+      const access = this.localStore.resolveEffectiveProjectAccess(inc.contextId, inc.sectionScope);
+      if (access !== 'edit' && access !== 'full') {
+        throw new DomainError('FORBIDDEN', 'Hiding or showing sources requires Edit or Full Access');
+      }
+      return this.sourceRegistry.setInclusionVisibility(
+        input.inclusionId,
+        input.contextId,
+        input.hiddenFromSection
+      );
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.LOCATE_SOURCE, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = LocateSourceInputSchema.parse(raw);
+      const resolved = this.sourceRegistry.resolveVerifiedSourcePath(input.sourceIdentityId);
+      const access = this.localStore.resolveEffectiveProjectAccess(
+        resolved.connection.contextId,
+        resolved.connection.sectionScope
+      );
+      if (access !== 'edit' && access !== 'full') {
+        throw new DomainError('FORBIDDEN', 'Relocating a source requires Project Edit or Full Access');
+      }
+      return this.sourceRegistry.locateSource(input);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.LIST_SOURCE_ENTRIES, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = ListSourceEntriesInputSchema.parse(raw);
+      const access = this.localStore.resolveEffectiveProjectAccess(
+        input.contextId,
+        input.sectionScope
+      );
+      if (access === 'none') {
+        throw new DomainError('FORBIDDEN', 'No Project access for requested section sources');
+      }
+      return this.sourceRegistry.listSectionEntries(input);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.LIST_SOURCE_CONNECTIONS, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = ListSourceConnectionsInputSchema.parse(raw);
+      const access = this.localStore.resolveEffectiveProjectAccess(
+        input.contextId,
+        input.sectionScope
+      );
+      if (access === 'none') {
+        throw new DomainError('FORBIDDEN', 'No Project access for requested source connections');
+      }
+      return { connections: this.sourceRegistry.listConnections(input) };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.UPDATE_SOURCE_METADATA, async (_caller, raw) => {
+      const session = this.localStore.getActiveSession();
+      if (session.orgLifecycle !== 'active') {
+        throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot modify Work Space metadata while read-only');
+      }
+      const input = UpdateSourceMetadataInputSchema.parse(raw);
+      const inc = this.sourceRegistry.getInclusion(input.inclusionId);
+      if (inc.sectionScope === 'project_documents') {
+        throw new DomainError(
+          'FORBIDDEN',
+          'Project Documents does not support user-maintained metadata'
+        );
+      }
+      if (
+        (inc.sectionScope === 'organisation_library' || inc.sectionScope === 'project_library') &&
+        inc.isFolderRoot &&
+        typeof input.description === 'string' &&
+        input.description.trim().length > 0
+      ) {
+        throw new DomainError(
+          'VALIDATION_ERROR',
+          'Library descriptions are file-only; folders cannot have descriptions'
+        );
+      }
+      if (inc.contextId !== input.contextId) {
+        throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+      }
+      const access = this.localStore.resolveEffectiveProjectAccess(inc.contextId, inc.sectionScope);
+      if (access !== 'edit' && access !== 'full') {
+        throw new DomainError('FORBIDDEN', 'Updating Work Space metadata requires Edit or Full Access');
+      }
+      const updated = this.sourceRegistry.setSectionMetadata(input.inclusionId, input.contextId, {
+        description: input.description,
+        stage: input.stage,
+        progress: input.progress,
+        referenceNumber: input.referenceNumber,
+        expectedRevision: input.expectedRevision,
+        baseFieldRevisions: input.baseFieldRevisions
+      });
+      this.localStore.saveSectionSourceMetadata({
+        inclusionId: input.inclusionId,
+        projectId: input.contextId,
+        sectionScope: inc.sectionScope,
+        metadata: {
+          description: updated.description,
+          stage: updated.stage,
+          progress: updated.progress,
+          referenceNumber: updated.referenceNumber,
+          rowRevision: updated.rowRevision,
+          fieldRevisions: updated.fieldRevisions
+        },
+        isDisconnected: inc.isDisconnected
+      });
+      return {
+        inclusionId: input.inclusionId,
+        updated: true,
+        rowRevision: updated.rowRevision,
+        fieldRevisions: updated.fieldRevisions
+      };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SHOW_IN_FOLDER, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = ShowInFolderInputSchema.parse(raw);
+      const verifiedPath = await this.operationsBroker.authorizeAndVerifyOpen({
+        sourceIdentityId: input.sourceIdentityId,
+        contextId: input.contextId
+      });
+      if (!this.osPlatformActions.showItemInFolder) {
+        return { shown: false, reason: 'Show in Folder handler unavailable' };
+      }
+      return this.osPlatformActions.showItemInFolder(verifiedPath);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.DISCARD_SOURCE_METADATA, async (_caller, raw) => {
+      const input = DiscardSourceMetadataInputSchema.parse(raw);
+      this.operationsBroker.authorizeDiscardPreservedMetadata(input.inclusionId, input.contextId);
+      const res = this.sourceRegistry.discardPreservedMetadata(input.inclusionId, input.contextId);
+      this.localStore.deleteSectionSourceMetadata(input.inclusionId);
+      return res;
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.GET_SOURCE_STATUS, async (_caller, raw) => {
       this.localStore.getActiveSession();
       const input = GetSourceStatusInputSchema.parse(raw);
       const conn = this.sourceRegistry.getConnection(input.connectionId);
+      const access = this.localStore.resolveEffectiveProjectAccess(
+        conn.contextId,
+        conn.sectionScope
+      );
+      if (access === 'none') {
+        throw new DomainError('FORBIDDEN', 'No Project access for requested source connection');
+      }
       return {
         connectionId: conn.connectionId,
         state: conn.state,
         observedEntryCount: conn.entriesByIdentityId.size,
-        lastCheckedAt: conn.lastCheckedAt
+        lastCheckedAt: conn.lastCheckedAt,
+        diagnosticMessage: conn.diagnosticMessage
       };
     });
 
@@ -118,8 +383,20 @@ export class DesktopIpcBroker {
     this.handlers.set(DESKTOP_IPC_CHANNELS.OBSERVE_SOURCE, async (_caller, raw) => {
       this.localStore.getActiveSession();
       const input = ObserveSourceInputSchema.parse(raw);
+      const conn = this.sourceRegistry.getConnection(input.connectionId);
+      const access = this.localStore.resolveEffectiveProjectAccess(
+        conn.contextId,
+        conn.sectionScope
+      );
+      if (access === 'none') {
+        throw new DomainError('FORBIDDEN', 'No Project access for requested source connection');
+      }
       const res = await this.sourceRegistry.observeConnection(input.connectionId);
-      return { jobId: input.connectionId, entryCount: res.entryCount, ambiguousCount: 0 };
+      return {
+        jobId: input.connectionId,
+        entryCount: res.entryCount,
+        ambiguousCount: res.ambiguousCount
+      };
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.PREPARE_FILE_ACTION, async (_caller, raw) => {
@@ -130,6 +407,27 @@ export class DesktopIpcBroker {
     this.handlers.set(DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, async (_caller, raw) => {
       const input = ExecuteFileActionInputSchema.parse(raw);
       return this.operationsBroker.executePreparedAction(input.preparedActionId, input.confirmationId);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.CANCEL_FILE_ACTION, async (_caller, raw) => {
+      const input = CancelFileActionInputSchema.parse(raw);
+      return this.operationsBroker.cancelPreparedAction(input.preparedActionId);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.GET_PHYSICAL_OP_STATE, async (_caller, raw) => {
+      const input = GetPhysicalOpStateInputSchema.parse(raw);
+      return this.operationsBroker.getPhysicalOperationState(input.preparedActionId);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SET_FILE_CLIPBOARD, async (_caller, raw) => {
+      const input = SetFileClipboardInputSchema.parse(raw);
+      const intent = this.operationsBroker.setClipboardIntent(input);
+      return { set: true, intent: intent.intent };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.CLEAR_FILE_CLIPBOARD, async () => {
+      this.operationsBroker.clearClipboardIntent();
+      return { cleared: true };
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.GET_LOCAL_SYNC_STATUS, async () => {

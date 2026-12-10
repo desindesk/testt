@@ -49,6 +49,7 @@ import { DatabaseService, SqlExecutor } from '../../common/database/database.ser
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { TaskCoreModule, TaskCoreService } from '../tasks/task-core.service';
 import {
   ContinuityReconciliationService,
   PeopleGovernanceSharedModule
@@ -75,7 +76,8 @@ export class PeopleTeamsService {
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
     private readonly auditJobs: AuditJobsService,
-    private readonly continuity: ContinuityReconciliationService
+    private readonly continuity: ContinuityReconciliationService,
+    private readonly taskCore: TaskCoreService
   ) {}
 
   async listTeams(
@@ -506,12 +508,7 @@ export class PeopleTeamsService {
       );
     }
 
-    const activeTasksCountRes = await exec.query<{ count: string }>(
-      `SELECT count(*)::text AS count
-         FROM continuity_task_records
-        WHERE org_id = $1 AND assigned_team_id = $2 AND is_private = false AND status IN ('open', 'in_progress')`,
-      [orgId, teamId]
-    );
+    const activeTeamTaskCount = await this.taskCore.countActiveTeamTasks(exec, orgId, teamId);
     const futureSchedCountRes = await exec.query<{ count: string }>(
       `SELECT count(*)::text AS count
          FROM continuity_schedule_items
@@ -537,7 +534,7 @@ export class PeopleTeamsService {
       projectDirectGrantsByProject,
       projectLinkedTeamsByProject,
       teamMembershipsByMember,
-      activeTeamTaskCount: Number(activeTasksCountRes.rows[0]?.count ?? '0'),
+      activeTeamTaskCount,
       futureTeamScheduleCount: Number(futureSchedCountRes.rows[0]?.count ?? '0')
     });
   }
@@ -604,6 +601,14 @@ export class PeopleTeamsService {
         uniqueIds
       );
 
+      const existingRes = await tx.query<{ membership_id: string }>(
+        `SELECT tm.membership_id FROM team_memberships tm
+          JOIN memberships m ON m.id = tm.membership_id AND m.activation_generation = tm.member_generation
+          WHERE tm.org_id = $1 AND tm.team_id = $2 AND tm.is_active = true`,
+        [actor.orgId, teamId]
+      );
+      const alreadyInTeam = new Set(existingRes.rows.map((r) => r.membership_id));
+
       for (const m of memRes.rows) {
         const gen = Number(m.activation_generation);
         await tx.query(
@@ -614,6 +619,15 @@ export class PeopleTeamsService {
           [actor.orgId, teamId, m.id, gen]
         );
       }
+
+      await this.taskCore.notifyTeamResponsibilityChange(tx, {
+        orgId: actor.orgId,
+        teamId,
+        teamName: teamRes.rows[0]!.name,
+        membershipIds: memRes.rows.filter((m) => !alreadyInTeam.has(m.id)).map((m) => m.id),
+        change: 'joined',
+        actorAccountId: auth.accountId
+      });
 
       await tx.query(
         `UPDATE organisations SET authorization_epoch = authorization_epoch + 1, updated_at = now() WHERE id = $1`,
@@ -747,12 +761,23 @@ export class PeopleTeamsService {
         );
       }
 
-      await tx.query(
+      const endedMembership = await tx.query<{ id: string }>(
         `UPDATE team_memberships
             SET is_active = false, removed_at = now()
-          WHERE org_id = $1 AND team_id = $2 AND membership_id = $3 AND is_active = true`,
+          WHERE org_id = $1 AND team_id = $2 AND membership_id = $3 AND is_active = true
+          RETURNING id`,
         [actor.orgId, teamId, targetMembershipId]
       );
+      if (endedMembership.rows.length > 0) {
+        await this.taskCore.notifyTeamResponsibilityChange(tx, {
+          orgId: actor.orgId,
+          teamId,
+          teamName: teamRes.rows[0]!.name,
+          membershipIds: [targetMembershipId],
+          change: 'left',
+          actorAccountId: auth.accountId
+        });
+      }
 
       // Remove from Project Groups ONLY on projects where Member no longer has ANY active Project Team path
       const projectsWithTeam = await tx.query<{ project_id: string }>(
@@ -908,29 +933,17 @@ export class PeopleTeamsService {
         }
       }
 
-      // Clear unfinished Task Team assignments & mark unassigned if zero individual assignees remain;
-      // completed tasks stay untouched, and restoring Team later does NOT silently re-assign them.
-      const teamTasks = await tx.query<{ id: string }>(
-        `UPDATE continuity_task_records
-            SET assigned_team_id = NULL,
-                row_revision = row_revision + 1,
-                updated_at = now()
-          WHERE org_id = $1 AND assigned_team_id = $2 AND is_private = false AND status IN ('open', 'in_progress')
-          RETURNING id`,
-        [actor.orgId, teamId]
-      );
-      for (const t of teamTasks.rows) {
-        const ind = await tx.query<{ count: string }>(
-          `SELECT count(*)::text AS count FROM continuity_task_assignees WHERE task_id = $1 AND is_active = true`,
-          [t.id]
-        );
-        if (Number(ind.rows[0]?.count ?? '0') === 0) {
-          await tx.query(
-            `UPDATE continuity_task_records SET assignment_state = 'unassigned' WHERE id = $1`,
-            [t.id]
-          );
-        }
-      }
+      // End every Task assignment this Team holds. Finished Tasks keep the Team's name as history only,
+      // so restoring the Team can never revive a former assignment.
+      await this.taskCore.notifyTeamResponsibilityChange(tx, {
+        orgId: actor.orgId,
+        teamId,
+        teamName: teamRes.rows[0]!.name,
+        membershipIds: activeTeamMembers.rows.map((m) => m.membership_id),
+        change: 'archived',
+        actorAccountId: auth.accountId
+      });
+      await this.taskCore.endTeamAssignments(tx, actor.orgId, teamId);
 
       // Flag future scheduled Team Meetings/Events for organiser review without cancelling/rescheduling;
       // detach assigned_team_id so restoring the Team later will NEVER silently reinstate old Schedule links.
@@ -1128,7 +1141,7 @@ export class PeopleTeamsController {
 }
 
 @Module({
-  imports: [PolicyModule, AuditJobsModule, PeopleGovernanceSharedModule],
+  imports: [PolicyModule, AuditJobsModule, TaskCoreModule, PeopleGovernanceSharedModule],
   controllers: [
     PeopleTeamsController,
     PeopleController,

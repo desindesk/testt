@@ -1,21 +1,39 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  net,
+  safeStorage,
+  session,
+  shell,
+  utilityProcess
+} from 'electron';
 import { OfflineWorkspaceLease } from '@cwos/domain';
-import { DesktopAuthBackendClient, DesktopAuthService, DesktopEstablishedSession } from './auth/desktop-auth-service';
+import {
+  DesktopAuthBackendClient,
+  DesktopAuthService,
+  DesktopEstablishedMembership,
+  DesktopEstablishedSession
+} from './auth/desktop-auth-service';
 import { EphemeralTestKeyProvider, SafeStorageKeyProvider } from './auth/key-provider';
 import { DesktopIpcBroker } from './ipc/ipc-broker';
 import {
   PRODUCTION_CONTENT_SECURITY_POLICY,
+  configureSessionPermissions,
   createSecureBrowserWindowOptions,
   isTrustedNavigationUrl
 } from './lifecycle/window-security';
 import { LocalSqliteStore } from './local-data/sqlite-store';
 import { FileOperationsBroker } from './operations/file-operations-broker';
+import { createStorageProviderAdapter } from './providers/storage-providers';
 import { SourceCapabilityRegistry } from './source-registry/capability-registry';
 import { DesktopSyncClient } from './sync/desktop-sync-client';
 import { HttpSyncTransport } from './sync/http-sync-transport';
+import { UtilityWorkerCoordinator } from './utility/utility-runner';
 
 export * from './auth/desktop-auth-service';
 export * from './auth/key-provider';
@@ -23,9 +41,11 @@ export * from './ipc/ipc-broker';
 export * from './lifecycle/window-security';
 export * from './local-data/sqlite-store';
 export * from './operations/file-operations-broker';
+export * from './providers/storage-providers';
 export * from './source-registry/capability-registry';
 export * from './sync/desktop-sync-client';
 export * from './sync/http-sync-transport';
+export * from './utility/utility-runner';
 
 const STATIC_MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -91,8 +111,25 @@ async function bootstrapDesktopApp(): Promise<void> {
       : new EphemeralTestKeyProvider();
 
   const localStore = new LocalSqliteStore(dbPath, keyProvider);
-  const sourceRegistry = new SourceCapabilityRegistry();
-  const operationsBroker = new FileOperationsBroker(sourceRegistry, localStore);
+  const utilityWorker = new UtilityWorkerCoordinator(
+    path.resolve(__dirname, '../utility/worker-entry.js'),
+    {
+      fork: (modulePath, args, opts) => utilityProcess.fork(modulePath, args, opts)
+    }
+  );
+  const sourceRegistry = new SourceCapabilityRegistry(utilityWorker, (connectionId, providerKind) =>
+    createStorageProviderAdapter(providerKind, {
+      cloud: {
+        tokenResolver: () => localStore.getCloudProviderToken(connectionId)?.accessToken ?? null
+      }
+    })
+  );
+  const operationsBroker = new FileOperationsBroker(sourceRegistry, localStore, {
+    trashItemFn: async (targetPath: string) => {
+      await shell.trashItem(targetPath);
+    },
+    utilityWorker
+  });
 
   const rendererDistDir = path.resolve(__dirname, '../../../web/dist');
   let rendererServer: { origin: string; close: () => void } | null = null;
@@ -230,16 +267,31 @@ async function bootstrapDesktopApp(): Promise<void> {
         }
         return { cancelled: false, folderPath: res.filePaths[0] };
       },
+      promptFilesSelection: async () => {
+        if (!mainWindow) return { cancelled: true };
+        const res = await dialog.showOpenDialog(mainWindow, {
+          properties: ['openFile', 'multiSelections']
+        });
+        if (res.canceled || res.filePaths.length === 0) {
+          return { cancelled: true };
+        }
+        return { cancelled: false, filePaths: res.filePaths };
+      },
       openPathWithOs: async (verifiedPath: string) => {
         const errMsg = await shell.openPath(verifiedPath);
         return errMsg ? { opened: false, reason: errMsg } : { opened: true };
+      },
+      showItemInFolder: async (verifiedPath: string) => {
+        shell.showItemInFolder(verifiedPath);
+        return { shown: true };
       }
     },
     desktopAuth,
     syncClient ?? undefined
   );
 
-  // Strict CSP header enforcement on Electron defaultSession
+  // Strict CSP header & default-deny Chromium permission handlers on Electron defaultSession
+  configureSessionPermissions(session.defaultSession);
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
@@ -254,6 +306,65 @@ async function bootstrapDesktopApp(): Promise<void> {
     ipcMain.handle(channel, async (event, payload) => {
       const senderOriginUrl = event.senderFrame?.url ?? '';
       return ipcBroker.dispatch(channel, { senderOriginUrl }, payload);
+    });
+  }
+
+  // Intercept bundled renderer API calls within Electron's session. The public loopback
+  // static server never receives a credential and cannot act as an authenticated proxy.
+  if (rendererServer) {
+    const origin = rendererServer.origin;
+    session.defaultSession.protocol.handle('http', async request => {
+      const url = new URL(request.url);
+      if (url.origin !== origin || !url.pathname.startsWith('/v1/')) {
+        return net.fetch(request, { bypassCustomProtocolHandlers: true });
+      }
+      if (!request.referrer || new URL(request.referrer).origin !== origin ||
+          !['GET', 'POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method)) {
+        return new Response(null, { status: 403 });
+      }
+      const authRoute = url.pathname.startsWith('/v1/auth/');
+      const emailLogin = ['/v1/auth/login/email', '/v1/auth/signup/email'].includes(url.pathname);
+      const allowedAuth = ['/v1/auth/bootstrap', '/v1/auth/sign-out', '/v1/auth/verify-email',
+        '/v1/auth/resend-verification', '/v1/auth/reset-password', '/v1/auth/forgot-password'];
+      if (authRoute ? !emailLogin && !allowedAuth.includes(url.pathname) :
+          !/^\/v1\/(orgs|invitations|projects|navigation|profile|people|teams|notifications|sync|search|sources|preferences|contacts|tasks)(\/|$)/.test(url.pathname)) {
+        return new Response(null, { status: 404 });
+      }
+      const current = desktopAuth.getActiveSessionForMainProcess();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      if (current && !emailLogin) headers.Authorization = 'Bearer ' + current.sessionToken;
+      try {
+        const response = await fetch(apiBaseUrl + url.pathname + url.search, {
+          method: request.method, headers, redirect: 'error',
+          body: request.method === 'GET' ? undefined : await request.text()
+        });
+        if (current && url.pathname === '/v1/auth/bootstrap' && response.ok) {
+          const data = (await response.json()) as {
+            account?: {
+              displayName?: string | null;
+              providerIdentity?: string | null;
+            };
+            activeMembership?: DesktopEstablishedMembership | null;
+          };
+          await desktopAuth.refreshBackendMembership(
+            current.sessionToken,
+            data.activeMembership ?? null,
+            data.account
+          );
+          return Response.json(data, { headers: { 'Cache-Control': 'no-store' } });
+        }
+        if (emailLogin && response.ok) {
+          const established = (await response.json()) as Awaited<
+            ReturnType<DesktopAuthBackendClient['completePkceCallback']>
+          >;
+          await desktopAuth.acceptBackendSession(established);
+          return Response.json({ expiresAt: established.expiresAt, bootstrap: established.bootstrap });
+        }
+        return new Response(response.body, { status: response.status,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      } catch {
+        return Response.json({ message: 'Workspace service unavailable.' }, { status: 503 });
+      }
     });
   }
 
@@ -278,6 +389,7 @@ async function bootstrapDesktopApp(): Promise<void> {
   }
 
   app.on('before-quit', () => {
+    void utilityWorker.shutdown();
     void desktopAuth.closeCallbackServer();
     rendererServer?.close();
     localStore.close();

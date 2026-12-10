@@ -10,6 +10,8 @@ import type {
   TeamImpactSummaryView,
   UpdateMemberProfilePayload
 } from '@cwos/ui';
+import type { TaskSummaryRecord, TaskViewPreferences } from '@cwos/domain';
+import type { TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
 import {
   AcceptInvitationRequest,
   CreateOrganisationRequest,
@@ -83,7 +85,17 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const webApiClient = {
   queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal) {
-    return apiFetch<{ answer?: string; evidence: Array<{ sourceRecordId: string; citableExcerptOrField?: string }> }>(
+    return apiFetch<{
+      answer?: string;
+      nasDefaultPolicy?: string;
+      evidence: Array<{
+        sourceType: string;
+        sourceRecordId: string;
+        projectId?: string;
+        sourceTitle?: string;
+        citableExcerptOrField?: string | null;
+      }>;
+    }>(
       ask ? '/v1/search/ask' : '/v1/search',
       { method: 'POST', body: JSON.stringify({ query, projectId }), signal }
     );
@@ -173,10 +185,15 @@ export const webApiClient = {
       name: string;
       sectionId?: string | null;
       subsectionId?: string | null;
+      thumbnailUrl?: string | null;
       aboutContent?: string;
       aboutRevision?: number;
       hierarchyRevision?: number;
       lifecycle: string;
+      trashedAt?: string | null;
+      scheduledPurgeAt?: string | null;
+      previousSectionId?: string | null;
+      previousSubsectionId?: string | null;
       rowRevision?: number;
       effectiveAccess?: 'view' | 'edit' | 'full';
     }>;
@@ -184,8 +201,30 @@ export const webApiClient = {
     return apiFetch('/v1/projects', { method: 'GET' });
   },
 
+  getProject(projectId: string): Promise<{
+    id: string;
+    orgId: string;
+    name: string;
+    sectionId: string | null;
+    subsectionId: string | null;
+    thumbnailUrl?: string | null;
+    aboutContent: string;
+    aboutRevision: number;
+    hierarchyRevision: number;
+    lifecycle: string;
+    trashedAt?: string | null;
+    scheduledPurgeAt?: string | null;
+    rowRevision: number;
+    effectiveAccess: 'view' | 'edit' | 'full';
+    personallyInvolved?: boolean;
+    provenance: string;
+  }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}`, { method: 'GET' });
+  },
+
   createProject(body: {
     idempotencyKey: string;
+    projectId?: string;
     name: string;
     sectionId?: string;
     subsectionId?: string;
@@ -194,6 +233,7 @@ export const webApiClient = {
     name: string;
     sectionId: string | null;
     subsectionId: string | null;
+    thumbnailUrl?: string | null;
     rowRevision: number;
     hierarchyRevision: number;
   }> {
@@ -386,6 +426,10 @@ export const webApiClient = {
       category: string;
       title: string;
       body: string;
+      targetKind: string | null;
+      targetId: string | null;
+      projectId: string | null;
+      metadata: Record<string, unknown>;
       readAt: string | null;
       createdAt: string;
     }>;
@@ -395,6 +439,20 @@ export const webApiClient = {
 
   markNotificationRead(notificationId: string): Promise<{ read: true }> {
     return apiFetch(`/v1/notifications/${encodeURIComponent(notificationId)}/read`, {
+      method: 'POST',
+      body: '{}'
+    });
+  },
+
+  markAllNotificationsRead(): Promise<{ updatedCount: number }> {
+    return apiFetch('/v1/notifications/read-all', {
+      method: 'POST',
+      body: '{}'
+    });
+  },
+
+  clearReadNotifications(): Promise<{ clearedCount: number }> {
+    return apiFetch('/v1/notifications/clear-read', {
       method: 'POST',
       body: '{}'
     });
@@ -440,7 +498,10 @@ export const webApiClient = {
     return apiFetch('/v1/sync/conflicts', { method: 'GET' });
   },
 
-  resolveSyncConflict(conflictId: string, body: ResolveSyncConflictRequest): Promise<unknown> {
+  resolveSyncConflict(
+    conflictId: string,
+    body: ResolveSyncConflictRequest
+  ): Promise<{ resolved: boolean; result?: { rejectionReason?: string } }> {
     return apiFetch(`/v1/sync/conflicts/${encodeURIComponent(conflictId)}/resolve`, {
       method: 'POST',
       body: JSON.stringify(body)
@@ -470,6 +531,16 @@ export const webApiClient = {
     });
   },
 
+  updateProjectSection(
+    sectionId: string,
+    body: { name?: string; sortOrder?: number; expectedRevision?: number }
+  ): Promise<{ id: string; name: string; sortOrder: number; rowRevision: number }> {
+    return apiFetch(`/v1/projects/hierarchy/sections/${encodeURIComponent(sectionId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
   deleteProjectSection(sectionId: string): Promise<{ deleted: true; movedToUngroupedCount: number }> {
     return apiFetch(`/v1/projects/hierarchy/sections/${encodeURIComponent(sectionId)}`, {
       method: 'DELETE'
@@ -486,9 +557,30 @@ export const webApiClient = {
     });
   },
 
+  updateProjectSubsection(
+    subsectionId: string,
+    body: { name?: string; sortOrder?: number; expectedRevision?: number }
+  ): Promise<{ id: string; sectionId: string; name: string; sortOrder: number; rowRevision: number }> {
+    return apiFetch(`/v1/projects/hierarchy/subsections/${encodeURIComponent(subsectionId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
   deleteProjectSubsection(subsectionId: string): Promise<{ deleted: true; movedToParentSectionCount: number }> {
     return apiFetch(`/v1/projects/hierarchy/subsections/${encodeURIComponent(subsectionId)}`, {
       method: 'DELETE'
+    });
+  },
+
+  reorderProjectHierarchy(body: {
+    sectionIds?: string[];
+    sectionId?: string;
+    subsectionIds?: string[];
+  }): Promise<{ reordered: true }> {
+    return apiFetch('/v1/projects/hierarchy/reorder', {
+      method: 'POST',
+      body: JSON.stringify(body)
     });
   },
 
@@ -513,6 +605,1354 @@ export const webApiClient = {
   ): Promise<{ projectId: string; aboutContent: string; aboutRevision: number }> {
     return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/about`, {
       method: 'PUT',
+      body: JSON.stringify(body)
+    });
+  },
+
+  archiveProject(projectId: string): Promise<{
+    projectId: string;
+    lifecycle: string;
+    rowRevision: number;
+    sectionId: string | null;
+    subsectionId: string | null;
+  }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/archive`, { method: 'POST' });
+  },
+
+  trashProject(projectId: string): Promise<{
+    projectId: string;
+    lifecycle: string;
+    rowRevision: number;
+    sectionId: string | null;
+    subsectionId: string | null;
+  }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/trash`, { method: 'POST' });
+  },
+
+  restoreProject(projectId: string): Promise<{
+    projectId: string;
+    lifecycle: string;
+    rowRevision: number;
+    sectionId: string | null;
+    subsectionId: string | null;
+  }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/restore`, { method: 'POST' });
+  },
+
+  getProjectTeam(projectId: string): Promise<{
+    projectId: string;
+    effectiveAccess: 'view' | 'edit' | 'full';
+    creatorMembershipId: string | null;
+    members: Array<{
+      membershipId: string;
+      accountId: string;
+      displayName: string;
+      email: string | null;
+      orgRole: string;
+      effectiveAccess: 'view' | 'edit' | 'full';
+      directGrantLevel: 'view' | 'edit' | 'full' | null;
+      grantOrigin: string | null;
+      orgTeams: Array<{ id: string; name: string }>;
+    }>;
+    linkedTeams: Array<{
+      teamId: string;
+      name: string;
+      description: string;
+      level: 'view' | 'edit';
+      memberCount: number;
+      members: Array<{
+        membershipId: string;
+        accountId: string;
+        displayName: string;
+        email: string | null;
+      }>;
+    }>;
+    groups: Array<{
+      id: string;
+      name: string;
+      participants: Array<{
+        membershipId: string;
+        displayName: string;
+        email: string | null;
+      }>;
+    }>;
+    projectTeamParticipants: Array<{
+      membershipId: string;
+      displayName: string;
+      email: string | null;
+    }>;
+    accessGrants: Array<{
+      membershipId: string;
+      accountId: string;
+      displayName: string;
+      email: string | null;
+      orgRole: string;
+      isPrimaryOwner: boolean;
+      isOrgAdminOrOwner: boolean;
+      effectiveAccess: 'view' | 'edit' | 'full' | 'none';
+      provenance: string;
+      directGrantLevel: 'view' | 'edit' | 'full' | null;
+      grantOrigin: string | null;
+      isProjectTeamParticipant: boolean;
+      orgTeams: Array<{ id: string; name: string }>;
+    }>;
+    availableOrgMembers: Array<{
+      membershipId: string;
+      displayName: string;
+      email: string | null;
+      orgRole: string;
+    }>;
+    availableOrgTeams: Array<{
+      teamId: string;
+      name: string;
+      description: string;
+      memberCount: number;
+    }>;
+  }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/team`, { method: 'GET' });
+  },
+
+  addProjectTeamMembers(
+    projectId: string,
+    body: { membershipIds: string[]; level?: 'view' | 'edit' | 'full'; preserveExistingDirectGrants?: boolean }
+  ): Promise<{ addedMembershipIds: string[]; skippedExistingGrants: string[] }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/team/members`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  previewRemoveProjectTeamMemberImpact(
+    projectId: string,
+    membershipId: string
+  ): Promise<{
+    membershipId: string;
+    displayName: string;
+    willLoseProjectAccess: boolean;
+    remainingAccessSources: {
+      directAccessLevel: 'view' | 'edit' | 'full' | null;
+      activeLinkedTeams: Array<{ teamId: string; name: string; level: 'view' | 'edit' }>;
+      orgRoleInherent: boolean;
+    };
+    groupMembershipsToRemove: Array<{ id: string; name: string }>;
+  }> {
+    return apiFetch(
+      `/v1/projects/${encodeURIComponent(projectId)}/team/members/${encodeURIComponent(membershipId)}/remove-impact`,
+      { method: 'GET' }
+    );
+  },
+
+  removeProjectTeamMember(projectId: string, membershipId: string): Promise<{ removed: true }> {
+    return apiFetch(
+      `/v1/projects/${encodeURIComponent(projectId)}/team/members/${encodeURIComponent(membershipId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  setProjectDirectGrant(
+    projectId: string,
+    membershipId: string,
+    level: 'view' | 'edit' | 'full'
+  ): Promise<{ granted: true; level: string }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/direct-grants/${encodeURIComponent(membershipId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ level })
+    });
+  },
+
+  removeProjectDirectGrant(projectId: string, membershipId: string): Promise<{ revoked: true }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/direct-grants/${encodeURIComponent(membershipId)}`, {
+      method: 'DELETE'
+    });
+  },
+
+  setProjectLinkedTeam(
+    projectId: string,
+    teamId: string,
+    level: 'view' | 'edit'
+  ): Promise<{ linked: true; level: 'view' | 'edit' }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/linked-teams/${encodeURIComponent(teamId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ level })
+    });
+  },
+
+  unlinkProjectTeam(projectId: string, teamId: string): Promise<{ unlinked: true }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/linked-teams/${encodeURIComponent(teamId)}`, {
+      method: 'DELETE'
+    });
+  },
+
+  createProjectGroup(
+    projectId: string,
+    body: { name: string; memberIds?: string[] }
+  ): Promise<{ id: string; projectId: string; name: string }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/groups`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  renameProjectGroup(
+    projectId: string,
+    groupId: string,
+    name: string
+  ): Promise<{ id: string; projectId: string; name: string }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/groups/${encodeURIComponent(groupId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name })
+    });
+  },
+
+  deleteProjectGroup(projectId: string, groupId: string): Promise<{ deleted: true }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/groups/${encodeURIComponent(groupId)}`, {
+      method: 'DELETE'
+    });
+  },
+
+  addProjectGroupMember(projectId: string, groupId: string, membershipId: string): Promise<{ added: true }> {
+    return apiFetch(
+      `/v1/projects/${encodeURIComponent(projectId)}/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}`,
+      { method: 'PUT' }
+    );
+  },
+
+  removeProjectGroupMember(projectId: string, groupId: string, membershipId: string): Promise<{ removed: true }> {
+    return apiFetch(
+      `/v1/projects/${encodeURIComponent(projectId)}/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  // Phase 07 Work Space, Sources, Stage & Preferences
+  getProjectWorkSpace(projectId: string, includeHidden = false) {
+    const q = includeHidden ? '?includeHidden=true' : '';
+    return apiFetch<{
+      entries: Array<{
+        primaryInclusionId: string;
+        physicalIdentityId: string;
+        overlappingInclusionIds: string[];
+        connectionId: string;
+        connectionDisplayName: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        relativePath: string;
+        parentRelativePath: string;
+        isDirectory: boolean;
+        isFolderRoot: boolean;
+        displayName: string;
+        availability:
+          | 'available'
+          | 'temporarily_unavailable'
+          | 'storage_unavailable'
+          | 'reauth_required'
+          | 'permission_revoked'
+          | 'provider_permission_revoked'
+          | 'disconnected'
+          | 'physically_deleted'
+          | 'identity_ambiguous'
+          | 'unindexed_unsupported';
+        hiddenFromSection: boolean;
+        detectedApplication: string;
+        lastModifiedAt: string | null;
+        storageLocationLabel: string | null;
+        pinned: boolean;
+        contextMetadata: {
+          description: string | null;
+          stage: string | null;
+          progress: 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete' | null;
+          referenceNumber: string | null;
+          rowRevision: number;
+          fieldRevisions: Record<string, number>;
+        } | null;
+      }>;
+      connections: Array<{
+        connectionId: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        displayName: string;
+        state: string;
+        entryCount: number;
+        isFolderRoot: boolean;
+        disconnectedAt: string | null;
+      }>;
+      approvedStages: Array<{ id: string; label: string; sortOrder: number }>;
+      dashboardSummary?: {
+        totalVisibleFiles: number;
+        byStage: Array<{ label: string; count: number }>;
+        byProgress: Array<{
+          label: 'Not set' | 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete';
+          count: number;
+        }>;
+      };
+      needsAttentionConnectionCount: number;
+    }>(`/v1/sources/projects/${encodeURIComponent(projectId)}/work-space${q}`, { method: 'GET' });
+  },
+
+  updateInclusionMetadata(
+    inclusionId: string,
+    body: {
+      description?: string | null;
+      stage?: string | null;
+      progress?: 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete' | null;
+      referenceNumber?: string | null;
+      expectedRevision?: number;
+      baseFieldRevisions?: Record<string, number>;
+    }
+  ) {
+    return apiFetch<{
+      inclusionId: string;
+      updated: boolean;
+      rowRevision: number;
+      fieldRevisions: Record<string, number>;
+    }>(`/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/metadata`, {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  setInclusionVisibility(inclusionId: string, hiddenFromSection: boolean) {
+    return apiFetch<{ inclusionId: string; hiddenFromSection: boolean }>(
+      `/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/visibility`,
+      { method: 'PATCH', body: JSON.stringify({ hiddenFromSection }) }
+    );
+  },
+
+  removeSourceInclusion(inclusionId: string) {
+    return apiFetch<{ removed: boolean; physicalFilesDeleted: false }>(
+      `/v1/sources/inclusions/${encodeURIComponent(inclusionId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  disconnectSourceConnection(connectionId: string) {
+    return apiFetch<{ disconnected: boolean; physicalFilesDeleted: false }>(
+      `/v1/sources/connections/${encodeURIComponent(connectionId)}/disconnect`,
+      { method: 'POST', body: JSON.stringify({ confirmDisconnect: true }) }
+    );
+  },
+
+  reconnectSourceConnection(connectionId: string) {
+    return apiFetch<{ reconnected: boolean; connectionId: string }>(
+      `/v1/sources/connections/${encodeURIComponent(connectionId)}/reconnect`,
+      { method: 'POST' }
+    );
+  },
+
+  discardInclusionMetadata(inclusionId: string) {
+    return apiFetch<{ discarded: boolean }>(
+      `/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/metadata`,
+      { method: 'DELETE' }
+    );
+  },
+
+  getWorkSpacePreferences() {
+    return apiFetch<{
+      showFolderCounts: boolean;
+      sortBy: 'name' | 'stage' | 'progress' | 'application';
+      columnOrder: Array<'description' | 'stage' | 'progress' | 'referenceNumber' | 'application'>;
+      columnWidths: Record<string, number>;
+      expandedFolderKeys: string[];
+    }>('/v1/sources/preferences/work-space', { method: 'GET' });
+  },
+
+  saveWorkSpacePreferences(body: {
+    showFolderCounts: boolean;
+    sortBy: 'name' | 'stage' | 'progress' | 'application';
+    columnOrder: Array<'description' | 'stage' | 'progress' | 'referenceNumber' | 'application'>;
+    columnWidths: Record<string, number>;
+    expandedFolderKeys: string[];
+  }) {
+    return apiFetch<typeof body>('/v1/sources/preferences/work-space', {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  setUserPin(body: {
+    targetKind: 'project' | 'project_note' | 'board' | 'task' | 'source_inclusion';
+    targetId: string;
+    projectId?: string;
+  }) {
+    return apiFetch<{ pinned: true; targetKind: string; targetId: string }>('/v1/my-work/pins', {
+      method: 'PUT',
+      body: JSON.stringify(body)
+    });
+  },
+
+  removeUserPin(targetKind: string, targetId: string) {
+    return apiFetch<{ removed: true }>(
+      `/v1/my-work/pins/${encodeURIComponent(targetKind)}/${encodeURIComponent(targetId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  listUserPins() {
+    return apiFetch<{
+      pins: Array<{
+        id: string;
+        targetKind: string;
+        targetId: string;
+        projectId: string | null;
+        labelSnapshot: string;
+        status?: 'active' | 'unavailable';
+        createdAt: string;
+      }>;
+    }>('/v1/my-work/pins', { method: 'GET' });
+  },
+
+  getOrgWorkSpaceStages(includeInactive = false) {
+    const q = includeInactive ? '?includeInactive=true' : '';
+    return apiFetch<{
+      stages: Array<{ id: string; label: string; sortOrder: number; isActive: boolean }>;
+    }>(`/v1/sources/orgs/stages${q}`, { method: 'GET' });
+  },
+
+  updateOrgWorkSpaceStages(stages: Array<{ label: string; sortOrder: number; isActive: boolean }>) {
+    return apiFetch<{
+      stages: Array<{ id: string; label: string; sortOrder: number; isActive: boolean }>;
+    }>('/v1/sources/orgs/stages', {
+      method: 'POST',
+      body: JSON.stringify({ stages })
+    });
+  },
+
+  listConnectionsByScope(scope: 'organisation' | 'personal' = 'organisation') {
+    return apiFetch<{
+      connections: Array<{
+        connectionId: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        displayName: string;
+        providerAccountRef: string;
+        state: string;
+        scopeOwnership: 'personal' | 'organisation';
+        affectedProjectCount: number;
+        disconnectedAt: string | null;
+      }>;
+    }>(`/v1/sources/connections?scope=${scope}`, { method: 'GET' });
+  },
+
+  authorizeCloudConnection(connectionId: string, providerAccountRef: string) {
+    return apiFetch<{ authorized: boolean; connectionId: string; connectionState: string }>(
+      `/v1/sources/connections/${encodeURIComponent(connectionId)}/authorize`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ providerAccountRef })
+      }
+    );
+  },
+
+  // Phase 08 — Overview, About, Project Notes, Categories, Attachments & Preferences
+  getProjectOverview(projectId: string) {
+    return apiFetch<{
+      project: {
+        id: string;
+        name: string;
+        aboutContent: string;
+        aboutRevision: number;
+        aboutUpdatedAt: string | null;
+        lifecycle: 'active' | 'archived' | 'trashed';
+        effectiveAccess: 'view' | 'edit' | 'full';
+      };
+      notesPreview: Array<{
+        id: string;
+        projectId: string;
+        title: string;
+        content: string;
+        categoryId: string | null;
+        categoryName: string | null;
+        lifecycle: 'active' | 'trashed';
+        rowRevision: number;
+        updatedAt: string;
+        trashedAt: string | null;
+        attachmentCount: number;
+      }>;
+      totalActiveNotes: number;
+      categories: Array<{ id: string; projectId: string; name: string; noteCount: number }>;
+      documentsPreview: Array<{
+        inclusionId: string;
+        physicalIdentityId: string;
+        connectionId: string;
+        connectionDisplayName: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        displayName: string;
+        isDirectory: boolean;
+        relativePath: string;
+        availability:
+          | 'available'
+          | 'temporarily_unavailable'
+          | 'storage_unavailable'
+          | 'reauth_required'
+          | 'permission_revoked'
+          | 'provider_permission_revoked'
+          | 'disconnected'
+          | 'physically_deleted'
+          | 'identity_ambiguous'
+          | 'unindexed_unsupported';
+        storageLocationLabel: string | null;
+        hasDuplicateName: boolean;
+      }>;
+      totalDocumentsEntries: number;
+      preferences: {
+        sortBy: 'last_edited_desc' | 'name_asc' | 'category_asc';
+        showCategory: boolean;
+        showLastEdited: boolean;
+      };
+      attachmentDefault: {
+        connectionId: string;
+        destinationRelativePath: string;
+        connectionDisplayName: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+      } | null;
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/overview`, { method: 'GET' });
+  },
+
+  registerPhysicalIdentity(body: {
+    providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+    providerObjectId: string;
+    lastVerifiedName: string;
+    isDirectory: boolean;
+  }) {
+    return apiFetch<{ physicalIdentityId?: string; identityId?: string; id?: string }>(
+      '/v1/sources/identities',
+      {
+        method: 'POST',
+        body: JSON.stringify(body)
+      }
+    );
+  },
+
+  listProjectNotes(projectId: string, lifecycle: 'active' | 'trashed' = 'active') {
+    return apiFetch<{
+      notes: Array<{
+        id: string;
+        orgId: string;
+        projectId: string;
+        title: string;
+        content: string;
+        categoryId: string | null;
+        categoryName: string | null;
+        lifecycle: 'active' | 'trashed';
+        rowRevision: number;
+        contentRevisionId: string;
+        updatedByAccountId: string;
+        updatedAt: string;
+        trashedAt: string | null;
+        attachmentCount: number;
+      }>;
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes?lifecycle=${lifecycle}`, { method: 'GET' });
+  },
+
+  createProjectNote(
+    projectId: string,
+    body: { id?: string; title: string; content: string; categoryId?: string | null }
+  ) {
+    return apiFetch<{
+      id: string;
+      orgId: string;
+      projectId: string;
+      title: string;
+      content: string;
+      categoryId: string | null;
+      categoryName: string | null;
+      lifecycle: 'active' | 'trashed';
+      rowRevision: number;
+      updatedAt: string;
+      trashedAt: string | null;
+      attachmentCount: number;
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  updateProjectNote(
+    projectId: string,
+    noteId: string,
+    body: { title?: string; content?: string; categoryId?: string | null; expectedRevision: number }
+  ) {
+    return apiFetch<{
+      id: string;
+      orgId: string;
+      projectId: string;
+      title: string;
+      content: string;
+      categoryId: string | null;
+      categoryName: string | null;
+      lifecycle: 'active' | 'trashed';
+      rowRevision: number;
+      updatedAt: string;
+      trashedAt: string | null;
+      attachmentCount: number;
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  trashProjectNote(projectId: string, noteId: string) {
+    return apiFetch<{ noteId: string; lifecycle: 'trashed'; trashedAt: string }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/trash`,
+      { method: 'POST' }
+    );
+  },
+
+  restoreProjectNote(projectId: string, noteId: string) {
+    return apiFetch<{
+      id: string;
+      projectId: string;
+      title: string;
+      content: string;
+      categoryId: string | null;
+      categoryName: string | null;
+      lifecycle: 'active' | 'trashed';
+      rowRevision: number;
+      updatedAt: string;
+      trashedAt: string | null;
+      attachmentCount: number;
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/restore`, {
+      method: 'POST'
+    });
+  },
+
+  listNoteCategories(projectId: string) {
+    return apiFetch<{
+      categories: Array<{ id: string; projectId: string; name: string; noteCount: number }>;
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/note-categories`, { method: 'GET' });
+  },
+
+  createNoteCategory(projectId: string, name: string) {
+    return apiFetch<{ id: string; projectId: string; name: string; noteCount: number }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/note-categories`,
+      { method: 'POST', body: JSON.stringify({ name }) }
+    );
+  },
+
+  renameNoteCategory(projectId: string, categoryId: string, name: string) {
+    return apiFetch<{ id: string; projectId: string; name: string; noteCount: number }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/note-categories/${encodeURIComponent(categoryId)}`,
+      { method: 'PATCH', body: JSON.stringify({ name }) }
+    );
+  },
+
+  deleteNoteCategory(projectId: string, categoryId: string) {
+    return apiFetch<{ deletedCategoryId: string; uncategorisedNotesCount: number }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/note-categories/${encodeURIComponent(categoryId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  listNoteAttachments(projectId: string, noteId: string) {
+    return apiFetch<{
+      attachments: Array<{
+        id: string;
+        noteId: string;
+        projectId: string;
+        sourceInclusionId: string;
+        physicalIdentityId: string;
+        connectionId: string;
+        connectionDisplayName: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        attachmentMode: 'linked' | 'uploaded';
+        operationId: string | null;
+        displayName: string;
+        relativePath: string;
+        availability:
+          | 'available'
+          | 'temporarily_unavailable'
+          | 'reauth_required'
+          | 'permission_revoked'
+          | 'disconnected';
+        collaboratorWarning: string | null;
+        createdAt: string;
+      }>;
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments`, {
+      method: 'GET'
+    });
+  },
+
+  linkNoteAttachment(
+    projectId: string,
+    noteId: string,
+    body: { connectionId: string; physicalIdentityId: string; displayName: string; relativePath?: string }
+  ) {
+    return apiFetch<{
+      id: string;
+      noteId: string;
+      projectId: string;
+      sourceInclusionId: string;
+      physicalIdentityId: string;
+      connectionId: string;
+      connectionDisplayName: string;
+      providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+      attachmentMode: 'linked' | 'uploaded';
+      operationId: string | null;
+      displayName: string;
+      relativePath: string;
+      availability:
+        | 'available'
+        | 'temporarily_unavailable'
+        | 'reauth_required'
+        | 'permission_revoked'
+        | 'disconnected';
+      collaboratorWarning: string | null;
+      createdAt: string;
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments/link`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  uploadNoteAttachment(
+    projectId: string,
+    noteId: string,
+    body: {
+      operationId: string;
+      connectionId: string;
+      physicalIdentityId: string;
+      displayName: string;
+      destinationRelativePath?: string;
+      rememberAsProjectDefault?: boolean;
+      transferVerified?: boolean;
+    }
+  ) {
+    return apiFetch<{
+      id: string;
+      noteId: string;
+      projectId: string;
+      sourceInclusionId: string;
+      physicalIdentityId: string;
+      connectionId: string;
+      connectionDisplayName: string;
+      providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+      attachmentMode: 'linked' | 'uploaded';
+      operationId: string | null;
+      displayName: string;
+      relativePath: string;
+      availability:
+        | 'available'
+        | 'temporarily_unavailable'
+        | 'reauth_required'
+        | 'permission_revoked'
+        | 'disconnected';
+      collaboratorWarning: string | null;
+      createdAt: string;
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments/upload`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  removeNoteAttachment(projectId: string, noteId: string, attachmentId: string) {
+    return apiFetch<{ removedAttachmentId: string; physicalFileDeleted: false }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments/${encodeURIComponent(attachmentId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  getNotesViewPreferences() {
+    return apiFetch<{
+      sortBy: 'last_edited_desc' | 'name_asc' | 'category_asc';
+      showCategory: boolean;
+      showLastEdited: boolean;
+    }>('/v1/preferences/notes-view', { method: 'GET' });
+  },
+
+  updateNotesViewPreferences(body: {
+    sortBy?: 'last_edited_desc' | 'name_asc' | 'category_asc';
+    showCategory?: boolean;
+    showLastEdited?: boolean;
+  }) {
+    return apiFetch<{
+      sortBy: 'last_edited_desc' | 'name_asc' | 'category_asc';
+      showCategory: boolean;
+      showLastEdited: boolean;
+    }>('/v1/preferences/notes-view', {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  getProjectDocuments(projectId: string, includeHidden = false) {
+    const q = includeHidden ? '?includeHidden=true' : '';
+    return apiFetch<{
+      entries: Array<{
+        primaryInclusionId: string;
+        physicalIdentityId: string;
+        overlappingInclusionIds: string[];
+        connectionId: string;
+        connectionDisplayName: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        relativePath: string;
+        parentRelativePath: string;
+        isDirectory: boolean;
+        isFolderRoot: boolean;
+        displayName: string;
+        availability:
+          | 'available'
+          | 'temporarily_unavailable'
+          | 'storage_unavailable'
+          | 'reauth_required'
+          | 'permission_revoked'
+          | 'provider_permission_revoked'
+          | 'disconnected'
+          | 'physically_deleted'
+          | 'identity_ambiguous'
+          | 'unindexed_unsupported';
+        hiddenFromSection: boolean;
+        fileSizeBytes: number | null;
+        fileType: string | null;
+        lastModifiedAt: string | null;
+        storageLocationLabel: string | null;
+      }>;
+      connections: Array<{
+        connectionId: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        displayName: string;
+        state: string;
+        entryCount: number;
+        isFolderRoot: boolean;
+        disconnectedAt: string | null;
+      }>;
+    }>(`/v1/sources/projects/${encodeURIComponent(projectId)}/documents${q}`, { method: 'GET' });
+  },
+
+  getProjectDocumentsPreferences() {
+    return apiFetch<{
+      sortBy: 'name_asc' | 'name_za' | 'last_modified_desc';
+      expandedFolderKeys: string[];
+    }>('/v1/sources/preferences/project-documents', { method: 'GET' });
+  },
+
+  updateProjectDocumentsPreferences(body: {
+    sortBy?: 'name_asc' | 'name_za' | 'last_modified_desc';
+    expandedFolderKeys?: string[];
+  }) {
+    return apiFetch<{
+      sortBy: 'name_asc' | 'name_za' | 'last_modified_desc';
+      expandedFolderKeys: string[];
+    }>('/v1/sources/preferences/project-documents', {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  // Phase 10 — Organisation Library & Project Library
+  getOrganisationLibrary(includeHidden = false) {
+    const q = includeHidden ? '?includeHidden=true' : '';
+    return apiFetch<{
+      entries: Array<{
+        primaryInclusionId: string;
+        physicalIdentityId: string;
+        overlappingInclusionIds: string[];
+        connectionId: string;
+        connectionDisplayName: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        relativePath: string;
+        parentRelativePath: string;
+        isDirectory: boolean;
+        isFolderRoot: boolean;
+        displayName: string;
+        availability:
+          | 'available'
+          | 'temporarily_unavailable'
+          | 'storage_unavailable'
+          | 'reauth_required'
+          | 'permission_revoked'
+          | 'provider_permission_revoked'
+          | 'disconnected'
+          | 'physically_deleted'
+          | 'identity_ambiguous'
+          | 'unindexed_unsupported';
+        hiddenFromSection: boolean;
+        fileSizeBytes: number | null;
+        fileType: string | null;
+        lastModifiedAt: string | null;
+        storageLocationLabel: string | null;
+        contextMetadata: {
+          description: string | null;
+          rowRevision: number;
+          updatedAt?: string | null;
+        } | null;
+      }>;
+      connections: Array<{
+        connectionId: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        displayName: string;
+        state: string;
+        entryCount: number;
+        isFolderRoot: boolean;
+        disconnectedAt: string | null;
+      }>;
+      needsAttentionConnectionCount: number;
+    }>(`/v1/sources/organisation-library${q}`, { method: 'GET' });
+  },
+
+  getProjectLibrary(projectId: string, includeHidden = false) {
+    const q = includeHidden ? '?includeHidden=true' : '';
+    return apiFetch<{
+      entries: Array<{
+        primaryInclusionId: string;
+        physicalIdentityId: string;
+        overlappingInclusionIds: string[];
+        connectionId: string;
+        connectionDisplayName: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        relativePath: string;
+        parentRelativePath: string;
+        isDirectory: boolean;
+        isFolderRoot: boolean;
+        displayName: string;
+        availability:
+          | 'available'
+          | 'temporarily_unavailable'
+          | 'storage_unavailable'
+          | 'reauth_required'
+          | 'permission_revoked'
+          | 'provider_permission_revoked'
+          | 'disconnected'
+          | 'physically_deleted'
+          | 'identity_ambiguous'
+          | 'unindexed_unsupported';
+        hiddenFromSection: boolean;
+        fileSizeBytes: number | null;
+        fileType: string | null;
+        lastModifiedAt: string | null;
+        storageLocationLabel: string | null;
+        contextMetadata: {
+          description: string | null;
+          rowRevision: number;
+          updatedAt?: string | null;
+        } | null;
+      }>;
+      connections: Array<{
+        connectionId: string;
+        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        displayName: string;
+        state: string;
+        entryCount: number;
+        isFolderRoot: boolean;
+        disconnectedAt: string | null;
+      }>;
+    }>(`/v1/sources/projects/${encodeURIComponent(projectId)}/library${q}`, { method: 'GET' });
+  },
+
+  getLibraryPreferences(scope: 'organisation_library' | 'project_library') {
+    const seg = scope === 'organisation_library' ? 'organisation-library' : 'project-library';
+    return apiFetch<{
+      layout: 'list' | 'gallery';
+      sortBy: 'name_asc' | 'name_za' | 'date_modified' | 'file_type';
+      showDescriptions: boolean;
+      expandedFolderKeys: string[];
+    }>(`/v1/sources/preferences/${seg}`, { method: 'GET' });
+  },
+
+  updateLibraryPreferences(
+    scope: 'organisation_library' | 'project_library',
+    body: {
+      layout?: 'list' | 'gallery';
+      sortBy?: 'name_asc' | 'name_za' | 'date_modified' | 'file_type';
+      showDescriptions?: boolean;
+      expandedFolderKeys?: string[];
+    }
+  ) {
+    const seg = scope === 'organisation_library' ? 'organisation-library' : 'project-library';
+    return apiFetch<{
+      layout: 'list' | 'gallery';
+      sortBy: 'name_asc' | 'name_za' | 'date_modified' | 'file_type';
+      showDescriptions: boolean;
+      expandedFolderKeys: string[];
+    }>(`/v1/sources/preferences/${seg}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  copyLibraryToProject(body: {
+    sourceInclusionId: string;
+    destinationProjectId: string;
+    destinationSectionScope: 'project_library' | 'work_space';
+    destinationConnectionId: string;
+    newPhysicalIdentityId: string;
+    displayName: string;
+    relativePath?: string;
+    parentRelativePath?: string;
+  }) {
+    return apiFetch<{
+      inclusionId: string;
+      destinationProjectId: string;
+      destinationSectionScope: 'project_library' | 'work_space';
+      copiedDescription: string | null;
+    }>('/v1/sources/library/copy-to-project', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  // Phase 11 — Organisation Contacts & Project Contacts
+  listContactPeople(lifecycle: 'active' | 'archived' = 'active') {
+    return apiFetch<{
+      people: Array<{
+        id: string;
+        name: string;
+        designation: string;
+        companyId: string | null;
+        companyName: string | null;
+        companyLifecycle: 'active' | 'archived' | null;
+        emails: string[];
+        phones: string[];
+        lifecycle: 'active' | 'archived';
+        rowRevision: number;
+      }>;
+    }>(`/v1/contacts/people?lifecycle=${lifecycle}`, { method: 'GET' });
+  },
+
+  getPersonContactDetails(personId: string) {
+    return apiFetch<{
+      person: {
+        id: string;
+        name: string;
+        designation: string;
+        companyId: string | null;
+        companyName: string | null;
+        companyLifecycle: 'active' | 'archived' | null;
+        emails: string[];
+        phones: string[];
+        lifecycle: 'active' | 'archived';
+        archivedAt: string | null;
+        rowRevision: number;
+        updatedAt: string;
+      };
+      projectsAssociated: Array<{
+        associationId: string;
+        projectId: string;
+        projectName: string;
+        projectRole: string;
+      }>;
+      totalDirectProjectLinks: number;
+    }>(`/v1/contacts/people/${encodeURIComponent(personId)}`, { method: 'GET' });
+  },
+
+  createPersonContact(body: {
+    name: string;
+    designation?: string;
+    companyId?: string | null;
+    provisionalCompany?: {
+      name: string;
+      description?: string;
+      website?: string;
+      generalEmail?: string;
+      phone?: string;
+      address?: string;
+    };
+    emails?: string[];
+    phones?: string[];
+    addToProject?: { projectId: string; projectRole?: string };
+  }) {
+    return apiFetch<{
+      person: { id: string; name: string };
+      createdCompanyId: string | null;
+      projectAssociationId: string | null;
+    }>('/v1/contacts/people', { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  updatePersonContact(
+    personId: string,
+    body: {
+      name?: string;
+      designation?: string;
+      companyId?: string | null;
+      emails?: string[];
+      phones?: string[];
+      expectedRevision: number;
+    }
+  ) {
+    return apiFetch<{ id: string; rowRevision: number }>(
+      `/v1/contacts/people/${encodeURIComponent(personId)}`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  archivePersonContact(personId: string) {
+    return apiFetch<{ id: string; lifecycle: 'archived' }>(
+      `/v1/contacts/people/${encodeURIComponent(personId)}/archive`,
+      { method: 'POST' }
+    );
+  },
+
+  restorePersonContact(personId: string) {
+    return apiFetch<{ id: string; lifecycle: 'active' }>(
+      `/v1/contacts/people/${encodeURIComponent(personId)}/restore`,
+      { method: 'POST' }
+    );
+  },
+
+  deletePersonContact(personId: string) {
+    return apiFetch<{ deletedId: string }>(
+      `/v1/contacts/people/${encodeURIComponent(personId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  listContactCompanies(lifecycle: 'active' | 'archived' = 'active') {
+    return apiFetch<{
+      companies: Array<{
+        id: string;
+        name: string;
+        description: string;
+        website: string;
+        generalEmail: string;
+        phone: string;
+        address: string;
+        lifecycle: 'active' | 'archived';
+        rowRevision: number;
+      }>;
+    }>(`/v1/contacts/companies?lifecycle=${lifecycle}`, { method: 'GET' });
+  },
+
+  getCompanyContactDetails(companyId: string) {
+    return apiFetch<{
+      company: {
+        id: string;
+        name: string;
+        description: string;
+        website: string;
+        generalEmail: string;
+        phone: string;
+        address: string;
+        lifecycle: 'active' | 'archived';
+        archivedAt: string | null;
+        rowRevision: number;
+        updatedAt: string;
+      };
+      linkedPeople: Array<{
+        id: string;
+        name: string;
+        designation: string;
+        lifecycle: 'active' | 'archived';
+      }>;
+      projectsAssociated: Array<{
+        associationId: string;
+        projectId: string;
+        projectName: string;
+        projectRole: string;
+      }>;
+      totalDirectProjectLinks: number;
+    }>(`/v1/contacts/companies/${encodeURIComponent(companyId)}`, { method: 'GET' });
+  },
+
+  createCompanyContact(body: {
+    name: string;
+    description?: string;
+    website?: string;
+    generalEmail?: string;
+    phone?: string;
+    address?: string;
+    addToProject?: { projectId: string; projectRole?: string };
+  }) {
+    return apiFetch<{ company: { id: string; name: string }; projectAssociationId: string | null }>(
+      '/v1/contacts/companies',
+      { method: 'POST', body: JSON.stringify(body) }
+    );
+  },
+
+  updateCompanyContact(
+    companyId: string,
+    body: {
+      name?: string;
+      description?: string;
+      website?: string;
+      generalEmail?: string;
+      phone?: string;
+      address?: string;
+      expectedRevision: number;
+    }
+  ) {
+    return apiFetch<{ id: string; rowRevision: number }>(
+      `/v1/contacts/companies/${encodeURIComponent(companyId)}`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  archiveCompanyContact(companyId: string) {
+    return apiFetch<{ id: string; lifecycle: 'archived' }>(
+      `/v1/contacts/companies/${encodeURIComponent(companyId)}/archive`,
+      { method: 'POST' }
+    );
+  },
+
+  restoreCompanyContact(companyId: string) {
+    return apiFetch<{ id: string; lifecycle: 'active' }>(
+      `/v1/contacts/companies/${encodeURIComponent(companyId)}/restore`,
+      { method: 'POST' }
+    );
+  },
+
+  deleteCompanyContact(companyId: string) {
+    return apiFetch<{ deletedId: string }>(
+      `/v1/contacts/companies/${encodeURIComponent(companyId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  listProjectContacts(projectId: string) {
+    return apiFetch<{
+      people: Array<{
+        associationId: string;
+        projectId: string;
+        contactKind: 'person';
+        contactId: string;
+        name: string;
+        projectRole: string;
+        designation: string;
+        companyId: string | null;
+        companyName: string | null;
+        companyLifecycle: 'active' | 'archived' | null;
+        contactLifecycle: 'active' | 'archived';
+      }>;
+      companies: Array<{
+        associationId: string;
+        projectId: string;
+        contactKind: 'company';
+        contactId: string;
+        name: string;
+        projectRole: string;
+        designation: string;
+        companyId: string | null;
+        companyName: string | null;
+        companyLifecycle: 'active' | 'archived' | null;
+        contactLifecycle: 'active' | 'archived';
+      }>;
+      roleSuggestions: string[];
+    }>(`/v1/projects/${encodeURIComponent(projectId)}/contacts`, { method: 'GET' });
+  },
+
+  addProjectContact(
+    projectId: string,
+    body: { contactKind: 'person' | 'company'; contactId: string; projectRole?: string }
+  ) {
+    return apiFetch<{ associationId: string }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/contacts`,
+      { method: 'POST', body: JSON.stringify(body) }
+    );
+  },
+
+  updateProjectContactRole(projectId: string, associationId: string, projectRole: string) {
+    return apiFetch<{ associationId: string; projectRole: string }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/contacts/${encodeURIComponent(associationId)}`,
+      { method: 'PATCH', body: JSON.stringify({ projectRole }) }
+    );
+  },
+
+  removeProjectContact(projectId: string, associationId: string) {
+    return apiFetch<{ removedAssociationId: string; organisationContactPreserved: true }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/contacts/${encodeURIComponent(associationId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  // ===== Phase 12 — Tasks =====
+  listMyWorkTasks(includeTrashed = false) {
+    return apiFetch<{ tasks: TaskSummaryRecord[] }>(
+      `/v1/tasks${includeTrashed ? '?includeTrashed=true' : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  listProjectTasks(projectId: string, includeTrashed = false) {
+    return apiFetch<{ tasks: TaskSummaryRecord[] }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/tasks${includeTrashed ? '?includeTrashed=true' : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  getTaskDetails(taskId: string) {
+    return apiFetch<TaskDetailsPayload>(`/v1/tasks/${encodeURIComponent(taskId)}`, { method: 'GET' });
+  },
+
+  listTaskMentionable(taskId: string) {
+    return apiFetch<TaskMentionable>(`/v1/tasks/${encodeURIComponent(taskId)}/mentionable`, { method: 'GET' });
+  },
+
+  createTask(body: Record<string, unknown>) {
+    return apiFetch<{ task: TaskSummaryRecord; idempotentReplay: boolean }>('/v1/tasks', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  updateTask(taskId: string, body: Record<string, unknown>) {
+    return apiFetch<{ task: TaskSummaryRecord | null; accessEnded: boolean }>(`/v1/tasks/${encodeURIComponent(taskId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  trashTask(taskId: string) {
+    return apiFetch<{ id: string }>(`/v1/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' });
+  },
+
+  restoreTask(taskId: string) {
+    return apiFetch<{ id: string }>(`/v1/tasks/${encodeURIComponent(taskId)}/restore`, {
+      method: 'POST',
+      body: '{}'
+    });
+  },
+
+  addTaskComment(taskId: string, body: Record<string, unknown>) {
+    return apiFetch<{ id: string }>(`/v1/tasks/${encodeURIComponent(taskId)}/comments`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  updateTaskComment(taskId: string, commentId: string, body: string) {
+    return apiFetch<{ id: string }>(
+      `/v1/tasks/${encodeURIComponent(taskId)}/comments/${encodeURIComponent(commentId)}`,
+      { method: 'PATCH', body: JSON.stringify({ body }) }
+    );
+  },
+
+  deleteTaskComment(taskId: string, commentId: string) {
+    return apiFetch<{ id: string }>(
+      `/v1/tasks/${encodeURIComponent(taskId)}/comments/${encodeURIComponent(commentId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  setTaskFollowing(taskId: string, isFollowing: boolean) {
+    return apiFetch<{ taskId: string; isFollowing: boolean }>(
+      `/v1/tasks/${encodeURIComponent(taskId)}/follow`,
+      { method: 'PUT', body: JSON.stringify({ isFollowing }) }
+    );
+  },
+
+  requestTaskReassignment(taskId: string, note: string) {
+    return apiFetch<{ id: string }>(
+      `/v1/tasks/${encodeURIComponent(taskId)}/request-reassignment`,
+      { method: 'POST', body: JSON.stringify({ note }) }
+    );
+  },
+
+  addTaskReminder(taskId: string, body: Record<string, unknown>) {
+    return apiFetch<{ id: string }>(`/v1/tasks/${encodeURIComponent(taskId)}/reminders`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  dismissTaskReminder(taskId: string, reminderId: string) {
+    return apiFetch<{ id: string }>(
+      `/v1/tasks/${encodeURIComponent(taskId)}/reminders/${encodeURIComponent(reminderId)}/dismiss`,
+      { method: 'POST', body: '{}' }
+    );
+  },
+
+  getTaskViewPreferences(scope: 'my_work' | 'project') {
+    return apiFetch<TaskViewPreferences>(`/v1/tasks/preferences/${scope}`, { method: 'GET' });
+  },
+
+  updateTaskViewPreferences(body: Record<string, unknown>) {
+    return apiFetch<TaskViewPreferences>('/v1/tasks/preferences', {
+      method: 'PATCH',
       body: JSON.stringify(body)
     });
   }

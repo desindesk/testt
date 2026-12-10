@@ -1,3 +1,4 @@
+import type { TaskScalarPatch, TaskSummaryRecord } from '@cwos/domain';
 import {
   SyncBootstrapResponse,
   SyncConflictDetail,
@@ -21,15 +22,25 @@ export interface BrowserDraftRecord {
   orgId: string;
   id: string;
   projectId: string;
-  recordKind: 'project' | 'project_note' | 'project_about' | 'task';
+  recordKind: 'project' | 'project_note' | 'project_about' | 'task' | 'section_file_context';
   title: string;
   content: string;
+  categoryId?: string | null;
+  categoryName?: string | null;
+  stage?: string | null;
+  progress?: 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete' | null;
+  referenceNumber?: string | null;
   sectionId?: string | null;
   subsectionId?: string | null;
   dueDate?: string | null;
-  priority?: 'low' | 'normal' | 'high' | 'urgent';
+  priority?: 'none' | 'low' | 'medium' | 'high';
+  /** Tasks only: the permission-filtered copy shown offline, including not-yet-synced local edits. */
+  task?: TaskSummaryRecord;
   status?: 'open' | 'in_progress' | 'completed' | 'cancelled';
   fieldRevisions?: Record<string, number>;
+  lifecycle?: 'active' | 'archived' | 'trashed';
+  thumbnailUrl?: string | null;
+  trashedAt?: string | null;
   effectiveAccess?: 'view' | 'edit' | 'full';
   personallyInvolved?: boolean;
   isProvisionalCreator?: boolean;
@@ -226,6 +237,8 @@ export async function saveBrowserDraftAndEnqueueOp(params: {
   content: string;
   rowRevision: number;
   recordKind?: 'project' | 'project_note' | 'project_about' | 'task';
+  categoryId?: string | null;
+  categoryName?: string | null;
   sectionId?: string | null;
   subsectionId?: string | null;
   dependsOn?: string[];
@@ -262,7 +275,12 @@ export async function saveBrowserDraftAndEnqueueOp(params: {
         ? { projectId: params.projectId, content: params.content }
         : recordKind === 'task'
           ? { projectId: params.projectId, title: params.title, description: params.content }
-          : { projectId: params.projectId, title: params.title, content: params.content };
+          : {
+              projectId: params.projectId,
+              title: params.title,
+              content: params.content,
+              ...(params.categoryId !== undefined ? { categoryId: params.categoryId } : {})
+            };
 
   const payloadDigest = computePayloadDigest(payload);
   const envelope: SyncOperationEnvelope = {
@@ -291,6 +309,8 @@ export async function saveBrowserDraftAndEnqueueOp(params: {
     recordKind,
     title: params.title,
     content: params.content,
+    categoryId: params.categoryId ?? null,
+    categoryName: params.categoryName ?? null,
     sectionId: params.sectionId ?? null,
     subsectionId: params.subsectionId ?? null,
     effectiveAccess: recordKind === 'project' ? 'full' : undefined,
@@ -438,6 +458,27 @@ export async function applyBrowserSyncPushResults(params: {
             } satisfies BrowserConflictRecord);
           }
 
+          if (rec?.recordKind === 'task') {
+            // A later edit may still be queued; only the last outcome decides the cached Task's state.
+            const allOpsReq = opStore.getAll();
+            allOpsReq.onsuccess = () => {
+              const queued = (allOpsReq.result as BrowserPendingOperation[]).some(
+                (o) =>
+                  o.key === op.key &&
+                  o.opId !== op.opId &&
+                  (o.state === 'pending_local' || o.state === 'retryable_failure')
+              );
+              if (queued) return;
+              const accepted = (res.resolvedContent as { summary?: TaskSummaryRecord } | undefined)?.summary;
+              recStore.put(
+                res.status === 'server_accepted' && accepted
+                  ? taskRecord(scope, accepted, 'server_accepted')
+                  : { ...rec, syncState: res.status, updatedAt: nowIso }
+              );
+            };
+            return;
+          }
+
           if (rec) {
             rec.syncState = res.status;
             if (res.status === 'server_accepted' && res.serverRevision !== undefined) {
@@ -531,6 +572,8 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
               : op.projectId;
           const effectiveAccess = params.projectAccessByProjectId[targetProjectId] ?? 'none';
           if (
+            // Task authority can come from assignment or ownership, so only the server can decide it.
+            env.recordKind !== 'task' &&
             env.operationType !== 'project_create' &&
             effectiveAccess !== 'edit' &&
             effectiveAccess !== 'full'
@@ -543,6 +586,7 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
           opStore.put(op);
           qStore.delete(params.opId);
 
+          if (env.recordKind === 'task') return;
           const p = env.payload;
           recStore.put({
             key: scopedKey(scope, env.recordId),
@@ -608,76 +652,149 @@ export async function applyBrowserBootstrapSnapshot(
   const deviceId = getBrowserDeviceId();
 
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction([STORE_RECORDS, STORE_PENDING_OPS, STORE_META], 'readwrite');
+    const stores = [STORE_RECORDS, STORE_PENDING_OPS, STORE_META];
+    if (db.objectStoreNames.contains(STORE_QUARANTINE)) {
+      stores.push(STORE_QUARANTINE);
+    }
+    const tx = db.transaction(stores, 'readwrite');
     const recStore = tx.objectStore(STORE_RECORDS);
     const opStore = tx.objectStore(STORE_PENDING_OPS);
     const metaStore = tx.objectStore(STORE_META);
+    const quarantineStore = stores.includes(STORE_QUARANTINE)
+      ? tx.objectStore(STORE_QUARANTINE)
+      : null;
+
+    const allowedProjectIds = new Set(
+      snapshot.projects.filter((p) => p.lifecycle !== 'trashed').map((p) => p.id)
+    );
+    const allowedWriteProjectIds = new Set(
+      snapshot.projects.filter((p) => p.lifecycle === 'active').map((p) => p.id)
+    );
 
     const reqAllOps = opStore.getAll();
     reqAllOps.onsuccess = () => {
-      const activePendingRecordIds = new Set(
-        (reqAllOps.result as BrowserPendingOperation[])
-          .filter(
-            (o) =>
-              o.accountId === scope.accountId &&
-              o.orgId === scope.orgId &&
-              (o.state === 'pending_local' ||
-                o.state === 'sending' ||
-                o.state === 'retryable_failure' ||
-                o.state === 'auth_expired' ||
-                o.state === 'conflict')
-          )
+      const scopedOps = (reqAllOps.result as BrowserPendingOperation[]).filter(
+        (o) =>
+          o.accountId === scope.accountId &&
+          o.orgId === scope.orgId &&
+          (o.state === 'pending_local' ||
+            o.state === 'sending' ||
+            o.state === 'retryable_failure' ||
+            o.state === 'auth_expired' ||
+            o.state === 'conflict')
+      );
+
+      const provisionalOfflineProjectIds = new Set(
+        scopedOps
+          .filter((o) => o.envelope?.operationType === 'project_create')
           .map((o) => o.recordId)
       );
 
-      for (const proj of snapshot.projects) {
-        if (proj.lifecycle !== 'active') {
-          recStore.delete(scopedKey(scope, proj.id));
-          continue;
-        }
-        if (!activePendingRecordIds.has(proj.id)) {
-          recStore.put({
-            key: scopedKey(scope, proj.id),
+      const snapshotTaskIds = new Set((snapshot.tasks ?? []).map((t) => t.id));
+      const activePendingRecordIds = new Set<string>();
+      for (const op of scopedOps) {
+        const projectPermitted =
+          allowedWriteProjectIds.has(op.projectId) || provisionalOfflineProjectIds.has(op.projectId);
+        const isTask = op.envelope?.recordKind === 'task';
+        const permitted = isTask
+          ? snapshotTaskIds.has(op.recordId) ||
+            (op.envelope?.operationType === 'task_create' && (op.projectId === '' || projectPermitted))
+          : projectPermitted;
+        if (!permitted) {
+          // Keep the held Task edit itself so a later permitted retry can still send it.
+          if (isTask) opStore.put({ ...op, state: 'held_revoked' } satisfies BrowserPendingOperation);
+          else opStore.delete(op.opId);
+          quarantineStore?.put({
+            opId: op.opId,
             accountId: scope.accountId,
             orgId: scope.orgId,
-            id: proj.id,
-            projectId: proj.id,
-            recordKind: 'project',
-            title: proj.name,
-            content: proj.aboutContent ?? '',
-            sectionId: proj.sectionId ?? null,
-            subsectionId: proj.subsectionId ?? null,
-            effectiveAccess: proj.effectiveAccess,
-            personallyInvolved: proj.personallyInvolved,
-            isProvisionalCreator: false,
-            rowRevision: proj.rowRevision,
-            syncState: 'server_accepted',
-            updatedAt: nowIso
-          } satisfies BrowserDraftRecord);
+            recordKind: op.envelope?.recordKind ?? 'record',
+            recordId: op.recordId,
+            reason: isTask ? 'This Task is no longer available to you' : 'Project access revoked or Project trashed',
+            quarantinedAt: nowIso
+          } satisfies BrowserQuarantineRecord);
+        } else {
+          activePendingRecordIds.add(op.recordId);
         }
       }
 
-      for (const note of snapshot.notes) {
-        if (note.lifecycle !== 'active') {
-          recStore.delete(scopedKey(scope, note.id));
-          continue;
+      const reqAllRecs = recStore.getAll();
+      reqAllRecs.onsuccess = () => {
+        for (const rec of reqAllRecs.result as BrowserDraftRecord[]) {
+          if (rec.accountId !== scope.accountId || rec.orgId !== scope.orgId) {
+            continue;
+          }
+          const keep =
+            rec.recordKind === 'task'
+              ? activePendingRecordIds.has(rec.id)
+              : allowedProjectIds.has(rec.projectId) || provisionalOfflineProjectIds.has(rec.projectId);
+          if (!keep) {
+            recStore.delete(rec.key);
+          }
         }
-        if (!activePendingRecordIds.has(note.id)) {
-          recStore.put({
-            key: scopedKey(scope, note.id),
-            accountId: scope.accountId,
-            orgId: scope.orgId,
-            id: note.id,
-            projectId: note.projectId,
-            recordKind: 'project_note',
-            title: note.title,
-            content: note.content,
-            rowRevision: note.rowRevision,
-            syncState: 'server_accepted',
-            updatedAt: nowIso
-          } satisfies BrowserDraftRecord);
+
+        for (const proj of snapshot.projects) {
+          if (proj.lifecycle === 'trashed') {
+            recStore.delete(scopedKey(scope, proj.id));
+            continue;
+          }
+          if (!activePendingRecordIds.has(proj.id)) {
+            recStore.put({
+              key: scopedKey(scope, proj.id),
+              accountId: scope.accountId,
+              orgId: scope.orgId,
+              id: proj.id,
+              projectId: proj.id,
+              recordKind: 'project',
+              title: proj.name,
+              content: proj.aboutContent ?? '',
+              sectionId: proj.sectionId ?? null,
+              subsectionId: proj.subsectionId ?? null,
+              lifecycle: proj.lifecycle,
+              thumbnailUrl: proj.thumbnailUrl ?? null,
+              trashedAt: proj.trashedAt ?? null,
+              effectiveAccess: proj.effectiveAccess,
+              personallyInvolved: proj.personallyInvolved,
+              isProvisionalCreator: false,
+              rowRevision: proj.rowRevision,
+              syncState: 'server_accepted',
+              updatedAt: nowIso
+            } satisfies BrowserDraftRecord);
+          }
         }
-      }
+
+        for (const t of snapshot.tasks ?? []) {
+          if (t.summary && !activePendingRecordIds.has(t.id)) {
+            recStore.put(taskRecord(scope, t.summary, 'server_accepted'));
+          }
+        }
+
+        for (const note of snapshot.notes) {
+          if (note.lifecycle !== 'active') {
+            recStore.delete(scopedKey(scope, note.id));
+            continue;
+          }
+          if (!activePendingRecordIds.has(note.id)) {
+            recStore.put({
+              key: scopedKey(scope, note.id),
+              accountId: scope.accountId,
+              orgId: scope.orgId,
+              id: note.id,
+              projectId: note.projectId,
+              recordKind: 'project_note',
+              title: note.title,
+              content: note.content,
+              categoryId: note.categoryId ?? null,
+              categoryName: note.categoryName ?? null,
+              lifecycle: note.lifecycle,
+              trashedAt: note.trashedAt ?? null,
+              rowRevision: note.rowRevision,
+              syncState: 'server_accepted',
+              updatedAt: note.updatedAt ?? nowIso
+            } satisfies BrowserDraftRecord);
+          }
+        }
+      };
 
       metaStore.put({
         key: metaKey(scope),
@@ -735,6 +852,10 @@ export async function applyBrowserPullDeltas(entries: SyncDeltaEntry[]): Promise
       continue;
     }
     const payload = (entry.payload ?? {}) as Record<string, unknown>;
+    if (entry.recordKind === 'task') {
+      if (payload.summary) await cacheBrowserTasks([payload.summary as TaskSummaryRecord]);
+      continue;
+    }
     const projectId =
       typeof payload.projectId === 'string'
         ? payload.projectId
@@ -815,6 +936,126 @@ async function deleteScopedRecord(
   });
 }
 
+function taskRecord(
+  scope: BrowserOfflineScope,
+  task: TaskSummaryRecord,
+  syncState: SyncOperationState
+): BrowserDraftRecord {
+  return {
+    key: scopedKey(scope, task.id),
+    accountId: scope.accountId,
+    orgId: scope.orgId,
+    id: task.id,
+    projectId: task.projectId ?? '',
+    recordKind: 'task',
+    title: task.title,
+    content: task.description,
+    status: task.status,
+    dueDate: task.dueDate,
+    priority: task.priority,
+    fieldRevisions: task.fieldRevisions,
+    lifecycle: task.lifecycle,
+    rowRevision: task.rowRevision,
+    syncState,
+    updatedAt: task.updatedAt,
+    task
+  };
+}
+
+/** Commits a Task and its queued change together; resolves only once both are durable in this browser. */
+export async function saveBrowserTaskAndEnqueueOp(params: {
+  task: TaskSummaryRecord;
+  operationType: 'task_create' | 'task_update';
+  payload: TaskScalarPatch & {
+    projectId?: string | null;
+    assigneeMembershipIds?: string[];
+    assigneeTeamIds?: string[];
+  };
+  baseFieldRevisions?: Record<string, number>;
+}): Promise<void> {
+  const scope = requireScope();
+  const db = await openBrowserDb();
+  const nowIso = new Date().toISOString();
+  const opId = crypto.randomUUID();
+  const payload = params.payload as Record<string, unknown>;
+  const payloadDigest = computePayloadDigest(payload);
+  const record = taskRecord(scope, params.task, 'pending_local');
+  const op: BrowserPendingOperation = {
+    opId,
+    key: record.key,
+    accountId: scope.accountId,
+    orgId: scope.orgId,
+    recordId: params.task.id,
+    projectId: record.projectId,
+    payloadDigest,
+    state: 'pending_local',
+    envelope: {
+      opId,
+      deviceId: getBrowserDeviceId(),
+      actorAccountId: scope.accountId,
+      orgId: scope.orgId,
+      activationGeneration: scope.activationGeneration ?? 1,
+      recordKind: 'task',
+      recordId: params.task.id,
+      baseRevision: params.operationType === 'task_create' ? 0 : params.task.rowRevision,
+      ...(params.baseFieldRevisions ? { baseFieldRevisions: params.baseFieldRevisions } : {}),
+      operationType: params.operationType,
+      payload,
+      payloadDigest,
+      dependsOn: [],
+      schemaVersion: 1,
+      clientCreatedAt: nowIso
+    },
+    seq: Date.now() * 1000 + (++pendingOpSeqCounter % 1000),
+    createdAt: nowIso
+  };
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE_RECORDS, STORE_PENDING_OPS], 'readwrite');
+      tx.objectStore(STORE_RECORDS).put(record);
+      tx.objectStore(STORE_PENDING_OPS).put(op);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('This Task could not be saved on this device'));
+      tx.onabort = () => reject(tx.error ?? new Error('This Task could not be saved on this device'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** Refreshes the offline copies of Tasks just read online, never replacing one with a queued local edit. */
+export async function cacheBrowserTasks(tasks: readonly TaskSummaryRecord[]): Promise<void> {
+  const scope = requireScope();
+  const db = await openBrowserDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE_RECORDS], 'readwrite');
+      const store = tx.objectStore(STORE_RECORDS);
+      for (const task of tasks) {
+        const key = scopedKey(scope, task.id);
+        const existing = store.get(key);
+        existing.onsuccess = () => {
+          const current = existing.result as BrowserDraftRecord | undefined;
+          if (current && current.syncState !== 'server_accepted') return;
+          if (task.lifecycle === 'active') store.put(taskRecord(scope, task, 'server_accepted'));
+          else store.delete(key);
+        };
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB write failed'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function removeBrowserTask(taskId: string): Promise<void> {
+  const scope = requireScope();
+  const db = await openBrowserDb();
+  await deleteScopedRecord(db, scope, 'task', taskId);
+  db.close();
+}
+
 export async function clearBrowserOfflineDataOnSignOut(): Promise<void> {
   const db = await openBrowserDb();
   const stores = [
@@ -834,4 +1075,145 @@ export async function clearBrowserOfflineDataOnSignOut(): Promise<void> {
   });
   db.close();
   clearBrowserOfflineScope();
+}
+
+export async function saveLocalWorkSpaceMetadataDraftAndQueueSync(params: {
+  inclusionId: string;
+  projectId: string;
+  displayName: string;
+  description: string | null;
+  stage: string | null;
+  progress: 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete' | null;
+  referenceNumber: string | null;
+  baseRevision: number;
+  baseFieldRevisions: Record<string, number>;
+}): Promise<{ opId: string; record: BrowserDraftRecord }> {
+  const scope = requireScope();
+  const deviceId = activeDeviceId ?? crypto.randomUUID();
+  const db = await openBrowserDb();
+  const opId = crypto.randomUUID();
+  const nowIso = new Date().toISOString();
+
+  const payload: Record<string, unknown> = {
+    projectId: params.projectId,
+    description: params.description,
+    stage: params.stage,
+    progress: params.progress,
+    referenceNumber: params.referenceNumber
+  };
+
+  const envelope: SyncOperationEnvelope = {
+    opId,
+    deviceId,
+    actorAccountId: scope.accountId,
+    orgId: scope.orgId,
+    activationGeneration: scope.activationGeneration ?? 1,
+    recordKind: 'section_file_context',
+    recordId: params.inclusionId,
+    baseRevision: params.baseRevision,
+    baseFieldRevisions: params.baseFieldRevisions,
+    operationType: 'section_file_context_update',
+    payload,
+    payloadDigest: computePayloadDigest(payload),
+    dependsOn: [],
+    schemaVersion: 1,
+    clientCreatedAt: nowIso
+  };
+
+  const record: BrowserDraftRecord = {
+    key: scopedKey(scope, params.inclusionId),
+    accountId: scope.accountId,
+    orgId: scope.orgId,
+    id: params.inclusionId,
+    projectId: params.projectId,
+    recordKind: 'section_file_context',
+    title: params.displayName,
+    content: params.description ?? '',
+    stage: params.stage,
+    progress: params.progress,
+    referenceNumber: params.referenceNumber,
+    fieldRevisions: params.baseFieldRevisions,
+    rowRevision: params.baseRevision,
+    syncState: 'pending_local',
+    updatedAt: nowIso
+  };
+
+  pendingOpSeqCounter += 1;
+  const pendingOp: BrowserPendingOperation = {
+    opId,
+    key: scopedKey(scope, params.inclusionId),
+    accountId: scope.accountId,
+    orgId: scope.orgId,
+    recordId: params.inclusionId,
+    projectId: params.projectId,
+    payloadDigest: envelope.payloadDigest,
+    state: 'pending_local',
+    envelope,
+    seq: pendingOpSeqCounter,
+    createdAt: nowIso
+  };
+
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([STORE_RECORDS, STORE_PENDING_OPS], 'readwrite');
+    tx.objectStore(STORE_RECORDS).put(record);
+    tx.objectStore(STORE_PENDING_OPS).put(pendingOp);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to queue Work Space metadata draft'));
+  });
+  db.close();
+  return { opId, record };
+}
+
+export interface LocalUntitledNoteDraft {
+  draftId: string;
+  projectId: string;
+  content: string;
+  categoryId: string | null;
+  updatedAt: string;
+}
+
+function untitledDraftStorageKey(scope: BrowserOfflineScope, projectId: string): string {
+  return `cwos:untitled-note-draft:${scope.accountId}:${scope.orgId}:${projectId}`;
+}
+
+export function saveLocalUntitledNoteDraft(draft: LocalUntitledNoteDraft): void {
+  if (!activeScope || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(
+      untitledDraftStorageKey(activeScope, draft.projectId),
+      JSON.stringify(draft)
+    );
+  } catch {
+    // Storage quota unavailable
+  }
+}
+
+export function loadLocalUntitledNoteDraft(projectId: string): LocalUntitledNoteDraft | null {
+  if (!activeScope || typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(untitledDraftStorageKey(activeScope, projectId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LocalUntitledNoteDraft>;
+    if (typeof parsed.draftId !== 'string' || typeof parsed.content !== 'string') {
+      return null;
+    }
+    return {
+      draftId: parsed.draftId,
+      projectId,
+      content: parsed.content,
+      categoryId: typeof parsed.categoryId === 'string' ? parsed.categoryId : null,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString()
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearLocalUntitledNoteDraft(projectId: string): void {
+  if (!activeScope || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(untitledDraftStorageKey(activeScope, projectId));
+  } catch {
+    // Ignore
+  }
 }

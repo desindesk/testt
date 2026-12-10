@@ -93,7 +93,9 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
 
     // Delete Section "Civic Work" -> Project moves to Ungrouped without losing access!
     await page.getByTestId('home-dest-projects').click();
-    await page.getByRole('button', { name: 'Remove section Civic Work' }).click();
+    await page.getByRole('button', { name: 'Section actions for Civic Work' }).click();
+    await page.getByRole('menuitem', { name: 'Remove Section' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove Section' }).click();
     await expect(page.getByTestId('shared-hierarchy-sections')).toHaveCount(0);
     const syncedProjRow = page
       .locator('[data-testid^="project-row-"]')

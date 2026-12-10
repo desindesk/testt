@@ -1,49 +1,167 @@
 import crypto from 'node:crypto';
-import { constants as fsConstants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   DomainError,
+  PhysicalOperationState,
   ProjectAccessLevel,
   SectionScopeKind,
-  canPerformPhysicalStorageAction
+  StorageProviderKind,
+  canPerformPhysicalStorageAction,
+  evaluateLibraryOperationPolicy,
+  transitionPhysicalOpState
 } from '@cwos/domain';
 import {
   ExecutedFileActionResult,
+  PhysicalOpStateSummary,
   PrepareFileActionInput,
   PreparedFileActionResult
 } from '@cwos/desktop-contracts';
-import { executeSafeFileOperation } from '../../utility/file-operations/executor';
 import { LocalSqliteStore } from '../local-data/sqlite-store';
+import {
+  CloudStorageProviderKind,
+  StorageProviderAdapter,
+  createStorageProviderAdapter
+} from '../providers/storage-providers';
 import { SourceCapabilityRegistry } from '../source-registry/capability-registry';
+import { SafeFileOperationOutcome } from '../../utility/file-operations/executor';
+import { UtilityWorkerCoordinator } from '../utility/utility-runner';
 
 interface PendingPreparedAction {
   preparedActionId: string;
   confirmationId: string;
+  actorAccountId: string;
+  orgId: string;
+  deviceId: string;
+  activationGeneration: number;
   input: PrepareFileActionInput;
   sourceFullPath: string;
+  sourceConnectionId?: string;
+  sourceContextId: string;
+  sourceSectionScope: SectionScopeKind;
   destinationRootPath: string;
+  destinationContextId: string;
+  destinationSectionScope: SectionScopeKind;
+  isCrossProvider: boolean;
+  requiresDestructiveConfirm: boolean;
+  state: PhysicalOperationState;
   expiresAtMs: number;
   executed: boolean;
+  cancelled: boolean;
+}
+
+export interface SessionClipboardIntent {
+  intent: 'cut' | 'copy';
+  sourceIdentityId: string;
+  sourceConnectionId: string;
+  sourceContextId: string;
+  createdAt: string;
 }
 
 export class FileOperationsBroker {
   private readonly preparedActions = new Map<string, PendingPreparedAction>();
+  private activeClipboard: SessionClipboardIntent | null = null;
 
   constructor(
     private readonly registry: SourceCapabilityRegistry,
-    private readonly localStore: LocalSqliteStore
-  ) {}
+    private readonly localStore: LocalSqliteStore,
+    private readonly options?: {
+      trashItemFn?: (targetPath: string) => Promise<void>;
+      utilityWorker?: UtilityWorkerCoordinator;
+      cloudAdapterFactory?: (
+        connectionId: string,
+        providerKind: CloudStorageProviderKind
+      ) => StorageProviderAdapter;
+    }
+  ) {
+    this.localStore.onSessionLocked(() => {
+      this.clearClipboardIntent();
+      for (const action of this.preparedActions.values()) {
+        if (!action.executed && !action.cancelled) {
+          action.cancelled = true;
+          action.state = 'cancelled';
+        }
+      }
+    });
+  }
+
+  private isCloudKind(kind: StorageProviderKind): kind is CloudStorageProviderKind {
+    return kind === 'google_drive' || kind === 'onedrive' || kind === 'dropbox';
+  }
+
+  private createAdapterForConnection(
+    connectionId: string,
+    providerKind: StorageProviderKind
+  ): StorageProviderAdapter {
+    if (this.isCloudKind(providerKind)) {
+      if (this.options?.cloudAdapterFactory) {
+        return this.options.cloudAdapterFactory(connectionId, providerKind);
+      }
+      return createStorageProviderAdapter(providerKind, {
+        trashItemFn: this.options?.trashItemFn,
+        cloud: {
+          tokenResolver: () => this.localStore.getCloudProviderToken(connectionId)?.accessToken ?? null
+        }
+      });
+    }
+    return createStorageProviderAdapter(providerKind, this.options?.trashItemFn);
+  }
 
   private resolveAccessForScope(
     contextId: string,
-    sectionScope: SectionScopeKind,
-    explicitOverride?: ProjectAccessLevel | 'none'
+    sectionScope: SectionScopeKind
   ): ProjectAccessLevel | 'none' {
-    if (explicitOverride !== undefined) {
-      return explicitOverride;
-    }
     return this.localStore.resolveEffectiveProjectAccess(contextId, sectionScope);
+  }
+
+  setClipboardIntent(params: {
+    intent: 'cut' | 'copy';
+    sourceIdentityId: string;
+    sourceConnectionId: string;
+    sourceContextId: string;
+  }): SessionClipboardIntent {
+    this.localStore.getActiveSession();
+    const resolved = this.registry.resolveVerifiedSourcePath(
+      params.sourceIdentityId,
+      params.sourceContextId
+    );
+    if (resolved.connection.connectionId !== params.sourceConnectionId) {
+      throw new DomainError('FORBIDDEN', 'Clipboard source connection binding mismatch');
+    }
+    const access = this.resolveAccessForScope(
+      resolved.connection.contextId,
+      resolved.connection.sectionScope
+    );
+    if (access === 'none') {
+      throw new DomainError('FORBIDDEN', 'No Project access for clipboard source');
+    }
+    if (params.intent === 'cut' && access === 'view') {
+      throw new DomainError('FORBIDDEN', 'Cut requires Project Edit or Full Access on source');
+    }
+    if (
+      params.intent === 'cut' &&
+      resolved.connection.sectionScope === 'organisation_library'
+    ) {
+      throw new DomainError(
+        'FORBIDDEN',
+        'Organisation Library masters cannot be cut/moved; copy instead'
+      );
+    }
+
+    const intent: SessionClipboardIntent = {
+      ...params,
+      createdAt: new Date().toISOString()
+    };
+    this.activeClipboard = intent;
+    return intent;
+  }
+
+  getClipboardIntent(): SessionClipboardIntent | null {
+    return this.activeClipboard;
+  }
+
+  clearClipboardIntent(): void {
+    this.activeClipboard = null;
   }
 
   authorizeConnectSource(contextId: string, sectionScope: SectionScopeKind): void {
@@ -69,20 +187,47 @@ export class FileOperationsBroker {
     }
   }
 
+  authorizeDiscardPreservedMetadata(inclusionId: string, contextId: string): void {
+    const session = this.localStore.getActiveSession();
+    if (session.orgLifecycle !== 'active') {
+      throw new DomainError('FORBIDDEN', 'Discarding preserved metadata requires active organisation');
+    }
+    const inc = this.registry.getInclusion(inclusionId);
+    if (inc.contextId !== contextId) {
+      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+    }
+    const access = this.resolveAccessForScope(inc.contextId, inc.sectionScope);
+    if (access !== 'full') {
+      throw new DomainError('FORBIDDEN', 'Discarding preserved source metadata requires Project Full Access');
+    }
+  }
+
   async authorizeAndVerifyOpen(input: {
     sourceIdentityId: string;
     contextId: string;
   }): Promise<string> {
     const session = this.localStore.getActiveSession();
-    const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId);
+    const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
+    if (resolved.connection.contextId !== input.contextId) {
+      throw new DomainError('FORBIDDEN', 'Source does not belong to requested Project context');
+    }
     const effectiveProjectAccess = this.resolveAccessForScope(
       resolved.connection.contextId,
       resolved.connection.sectionScope
     );
+    const adapter = this.createAdapterForConnection(
+      resolved.connection.connectionId,
+      resolved.connection.providerKind
+    );
+    const providerAuthority = await adapter.inspectAuthority({
+      targetPath: resolved.fullPath,
+      operation: 'open',
+      connected: resolved.connection.state === 'connected' || resolved.connection.state === 'unindexed_unsupported'
+    });
     const decision = canPerformPhysicalStorageAction({
       effectiveProjectAccess,
       orgLifecycle: session.orgLifecycle,
-      providerAuthority: { providerConnected: true, canRead: true, canWrite: false, canDelete: false },
+      providerAuthority,
       operation: 'open'
     });
     if (!decision.allowed) {
@@ -94,90 +239,274 @@ export class FileOperationsBroker {
   async prepareAction(
     input: PrepareFileActionInput,
     options?: {
-      effectiveProjectAccess?: ProjectAccessLevel | 'none';
       canDeleteProvider?: boolean;
       canWriteProvider?: boolean;
     }
   ): Promise<PreparedFileActionResult> {
     const session = this.localStore.getActiveSession();
-    const destConn = this.registry.getConnection(input.destinationConnectionId);
-
-    // Fail-closed Project access resolution via localStore (never fall back to 'edit')
-    const effectiveProjectAccess = this.resolveAccessForScope(
-      destConn.contextId,
-      destConn.sectionScope,
-      options?.effectiveProjectAccess
-    );
-
-    let canWriteDest = options?.canWriteProvider;
-    if (canWriteDest === undefined) {
-      if (destConn.providerKind === 'local_fs' || destConn.providerKind === 'nas_smb') {
-        try {
-          await fs.access(destConn.rootPath, fsConstants.W_OK);
-          canWriteDest = true;
-        } catch {
-          canWriteDest = false;
-        }
-      } else {
-        canWriteDest = false;
-      }
+    const { status: leaseStatus, lease } = this.localStore.evaluateCurrentOfflineLease();
+    if (lease && !leaseStatus.valid) {
+      throw new DomainError('FORBIDDEN', `Offline workspace lease invalid: ${leaseStatus.reason}`);
     }
 
-    const providerAuthority = {
-      providerConnected: destConn.state === 'connected',
-      canRead: true,
-      canWrite: canWriteDest,
-      canDelete: options?.canDeleteProvider ?? false
-    };
+    const destConn = this.registry.getConnection(input.destinationConnectionId);
+    const destAdapter = this.createAdapterForConnection(destConn.connectionId, destConn.providerKind);
+    if (!destAdapter.assessment.implemented) {
+      throw new DomainError(
+        'PRECONDITION_FAILED',
+        destAdapter.assessment.unavailableReason ?? 'Destination storage provider unavailable'
+      );
+    }
 
-    const decision = canPerformPhysicalStorageAction({
-      effectiveProjectAccess,
-      orgLifecycle: session.orgLifecycle,
-      providerAuthority,
-      operation: input.operation
+    // Fail-closed authoritative Project access resolution from localStore (NO renderer/mock override)
+    const destProjectAccess = this.resolveAccessForScope(destConn.contextId, destConn.sectionScope);
+    const destProviderAuthority = await destAdapter.inspectAuthority({
+      targetPath: destConn.rootPath,
+      destinationDir: destConn.rootPath,
+      operation: input.operation === 'delete_from_storage' ? 'delete_from_storage' : input.operation,
+      connected: destConn.state === 'connected'
     });
-
-    if (!decision.allowed) {
-      throw new DomainError('FORBIDDEN', decision.reason);
+    if (options?.canWriteProvider !== undefined) {
+      destProviderAuthority.canWrite = options.canWriteProvider;
+    }
+    if (options?.canDeleteProvider !== undefined) {
+      destProviderAuthority.canDelete = options.canDeleteProvider;
     }
 
     let sourceFullPath = destConn.rootPath;
+    let sourceConnectionId: string | undefined;
+    let sourceContextId = destConn.contextId;
+    let sourceSectionScope: SectionScopeKind = destConn.sectionScope;
+    let isCrossProvider = false;
+
     if (input.operation !== 'create_folder') {
       const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId);
-      const sourceAccess = this.resolveAccessForScope(
-        resolved.connection.contextId,
-        resolved.connection.sectionScope,
-        options?.effectiveProjectAccess
+      const srcAdapter = this.createAdapterForConnection(
+        resolved.connection.connectionId,
+        resolved.connection.providerKind
       );
+      if (!srcAdapter.assessment.implemented) {
+        throw new DomainError(
+          'PRECONDITION_FAILED',
+          srcAdapter.assessment.unavailableReason ?? 'Source storage provider unavailable'
+        );
+      }
+
+      sourceFullPath = resolved.fullPath;
+      sourceConnectionId = resolved.connection.connectionId;
+      sourceContextId = resolved.connection.contextId;
+      sourceSectionScope = resolved.connection.sectionScope;
+      isCrossProvider =
+        resolved.connection.providerKind !== destConn.providerKind ||
+        (input.operation === 'move' &&
+          resolved.connection.connectionId !== destConn.connectionId &&
+          resolved.connection.providerKind === 'nas_smb');
+
+      const sourceAccess = this.resolveAccessForScope(sourceContextId, sourceSectionScope);
       if (sourceAccess === 'none') {
         throw new DomainError('FORBIDDEN', 'No Project access for source item');
       }
-      if (input.operation === 'move' && sourceAccess === 'view') {
-        throw new DomainError('FORBIDDEN', 'Moving a source requires Edit or Full access on source context');
+
+      const libDecision = evaluateLibraryOperationPolicy({
+        actorRole: session.role ?? 'member',
+        sourceSection: sourceSectionScope,
+        destinationSection: destConn.sectionScope,
+        sourceProjectId: sourceContextId,
+        destinationProjectId: destConn.contextId,
+        operation: input.operation
+      });
+      if (!libDecision.allowed) {
+        throw new DomainError('FORBIDDEN', libDecision.reason ?? 'Library transfer policy rejected');
       }
-      sourceFullPath = resolved.fullPath;
+
+      const itemOperational =
+        resolved.connection.state !== 'disconnected' &&
+        resolved.connection.state !== 'permission_revoked' &&
+        resolved.connection.state !== 'storage_unavailable' &&
+        resolved.connection.state !== 'temporarily_unavailable' &&
+        resolved.inclusion.availability !== 'identity_ambiguous' &&
+        resolved.inclusion.availability !== 'physically_deleted';
+
+      const srcProviderAuthority = await srcAdapter.inspectAuthority({
+        targetPath: sourceFullPath,
+        destinationDir: destConn.rootPath,
+        operation: input.operation,
+        connected: itemOperational
+      });
+      if (options?.canDeleteProvider !== undefined) {
+        srcProviderAuthority.canDelete = options.canDeleteProvider;
+      }
+
+      if (input.operation === 'delete_from_storage') {
+        const srcDecision = canPerformPhysicalStorageAction({
+          effectiveProjectAccess: sourceAccess,
+          orgLifecycle: session.orgLifecycle,
+          providerAuthority: srcProviderAuthority,
+          operation: 'delete_from_storage'
+        });
+        if (!srcDecision.allowed) {
+          throw new DomainError('FORBIDDEN', srcDecision.reason);
+        }
+        if (input.confirmDeleteFromStorage !== true) {
+          throw new DomainError(
+            'PRECONDITION_FAILED',
+            'Delete from Storage requires explicit physical-deletion confirmation'
+          );
+        }
+      } else if (input.operation === 'move') {
+        if (isCrossProvider) {
+          // Cross-provider move requires Full Access + actual source delete permission (§20)
+          if (sourceAccess !== 'full') {
+            throw new DomainError(
+              'FORBIDDEN',
+              'Cross-provider Move requires Project Full Access on source to authorise deletion; use Copy instead'
+            );
+          }
+          if (!srcProviderAuthority.canDelete) {
+            throw new DomainError(
+              'FORBIDDEN',
+              'Source provider delete authority is required for cross-provider Move'
+            );
+          }
+          if (input.crossProviderApproved !== true) {
+            throw new DomainError(
+              'PRECONDITION_FAILED',
+              'Cross-provider Move requires explicit copy-verify-delete confirmation'
+            );
+          }
+        } else if (sourceAccess === 'view') {
+          throw new DomainError('FORBIDDEN', 'Moving a source requires Edit or Full access on source context');
+        }
+        if (!srcProviderAuthority.canDelete) {
+          throw new DomainError('FORBIDDEN', 'OS/provider move/delete permission denied on source');
+        }
+      } else if (input.operation === 'rename') {
+        if (sourceAccess === 'view') {
+          throw new DomainError('FORBIDDEN', 'Rename requires Project Edit or Full Access');
+        }
+        if (!srcProviderAuthority.canDelete) {
+          throw new DomainError('FORBIDDEN', 'OS/provider write permission denied on source');
+        }
+      }
+    } else {
+      const libDecision = evaluateLibraryOperationPolicy({
+        actorRole: session.role ?? 'member',
+        sourceSection: destConn.sectionScope,
+        destinationSection: destConn.sectionScope,
+        destinationProjectId: destConn.contextId,
+        operation: 'create_folder'
+      });
+      if (!libDecision.allowed) {
+        throw new DomainError('FORBIDDEN', libDecision.reason ?? 'Library policy denied');
+      }
+      // If sourceIdentityId resolves to an existing connected subfolder inside destConn, create inside that folder!
+      try {
+        const parentResolved = this.registry.resolveVerifiedSourcePath(
+          input.sourceIdentityId,
+          destConn.contextId
+        );
+        if (
+          parentResolved.entry.isDirectory &&
+          parentResolved.connection.connectionId === destConn.connectionId
+        ) {
+          sourceFullPath = parentResolved.fullPath;
+        }
+      } catch {
+        // Fallback cleanly to destination root when creating a root-level folder
+      }
     }
 
-    const targetCandidate = path.join(destConn.rootPath, input.targetName);
+    const destDecision = canPerformPhysicalStorageAction({
+      effectiveProjectAccess: destProjectAccess,
+      orgLifecycle: session.orgLifecycle,
+      providerAuthority: destProviderAuthority,
+      operation: input.operation
+    });
+    if (!destDecision.allowed) {
+      throw new DomainError('FORBIDDEN', destDecision.reason);
+    }
+
+    const destBaseDir =
+      input.operation === 'rename'
+        ? this.isCloudKind(destConn.providerKind)
+          ? destConn.rootPath
+          : path.dirname(sourceFullPath)
+        : input.operation === 'create_folder'
+          ? sourceFullPath
+          : destConn.rootPath;
     let collisionDetected = false;
-    try {
-      await fs.access(targetCandidate);
-      collisionDetected = true;
-    } catch {
-      collisionDetected = false;
+    if (this.isCloudKind(destConn.providerKind)) {
+      if (destAdapter.listChildren && destBaseDir) {
+        const children = await destAdapter.listChildren(destBaseDir).catch(() => ({ items: [] }));
+        collisionDetected = children.items.some((c) => c.name === input.targetName);
+      }
+    } else {
+      const targetCandidate = path.join(destBaseDir, input.targetName);
+      try {
+        await fs.access(targetCandidate);
+        collisionDetected = true;
+      } catch {
+        collisionDetected = false;
+      }
+    }
+
+    if (collisionDetected && input.collisionPolicy === 'replace' && input.confirmReplace !== true) {
+      throw new DomainError(
+        'PRECONDITION_FAILED',
+        'Replace collision policy requires explicit destructive confirmation'
+      );
     }
 
     const preparedActionId = crypto.randomUUID();
     const confirmationId = crypto.randomUUID();
 
-    this.preparedActions.set(preparedActionId, {
+    let state: PhysicalOperationState = 'proposed';
+    state = transitionPhysicalOpState(state, 'precondition_checked');
+    state = transitionPhysicalOpState(state, 'approved');
+
+    const requiresDestructiveConfirm =
+      input.operation === 'delete_from_storage' ||
+      (collisionDetected && input.collisionPolicy === 'replace') ||
+      (isCrossProvider && input.operation === 'move');
+
+    const pending: PendingPreparedAction = {
       preparedActionId,
       confirmationId,
+      actorAccountId: session.accountId,
+      orgId: session.orgId,
+      deviceId: session.deviceId,
+      activationGeneration: session.activationGeneration,
       input,
       sourceFullPath,
-      destinationRootPath: destConn.rootPath,
+      sourceConnectionId,
+      sourceContextId,
+      sourceSectionScope,
+      destinationRootPath: input.operation === 'create_folder' ? sourceFullPath : destConn.rootPath,
+      destinationContextId: destConn.contextId,
+      destinationSectionScope: destConn.sectionScope,
+      isCrossProvider,
+      requiresDestructiveConfirm,
+      state,
       expiresAtMs: Date.now() + 5 * 60 * 1000,
-      executed: false
+      executed: false,
+      cancelled: false
+    };
+    this.preparedActions.set(preparedActionId, pending);
+
+    this.localStore.recordPhysicalOperation({
+      opId: preparedActionId,
+      operationKind: input.operation,
+      sourceIdentityId: input.sourceIdentityId,
+      destinationConnectionId: input.destinationConnectionId,
+      state,
+      details: {
+        actorAccountId: session.accountId,
+        sourceContextId,
+        destinationContextId: destConn.contextId,
+        targetName: input.targetName,
+        collisionPolicy: input.collisionPolicy,
+        isCrossProvider
+      }
     });
 
     return {
@@ -186,6 +515,8 @@ export class FileOperationsBroker {
       operation: input.operation,
       collisionDetected,
       resolvedCollisionPolicy: input.collisionPolicy,
+      isCrossProvider,
+      requiresDestructiveConfirm,
       summary: `${input.operation} '${input.targetName}' (${collisionDetected ? 'collision detected' : 'no collision'})`
     };
   }
@@ -198,35 +529,443 @@ export class FileOperationsBroker {
     if (!pending || pending.confirmationId !== confirmationId) {
       throw new DomainError('FORBIDDEN', 'Invalid or mismatched physical-operation confirmation token');
     }
+    if (pending.cancelled) {
+      throw new DomainError('CONFLICT', 'Physical operation was cancelled');
+    }
     if (pending.executed) {
       throw new DomainError('CONFLICT', 'Physical operation confirmation has already been consumed');
     }
     if (Date.now() > pending.expiresAtMs) {
+      pending.state = transitionPhysicalOpState(pending.state, 'failed_precondition');
       throw new DomainError('PRECONDITION_FAILED', 'Physical operation confirmation expired');
     }
 
-    pending.executed = true;
+    // CRITICAL §14 & §16: Pre-execution revalidation immediately before storage mutation
+    const currentSession = this.localStore.getActiveSession();
+    if (
+      currentSession.accountId !== pending.actorAccountId ||
+      currentSession.orgId !== pending.orgId ||
+      currentSession.deviceId !== pending.deviceId ||
+      currentSession.activationGeneration !== pending.activationGeneration
+    ) {
+      pending.state = transitionPhysicalOpState(pending.state, 'blocked');
+      this.persistOpTransition(pending, 'Actor session changed or membership re-activated after prepare');
+      throw new DomainError('FORBIDDEN', 'Session identity or activation generation changed before execution');
+    }
 
-    const outcome = await executeSafeFileOperation({
+    const { status: leaseStatus, lease } = this.localStore.evaluateCurrentOfflineLease();
+    if (lease && !leaseStatus.valid) {
+      pending.state = transitionPhysicalOpState(pending.state, 'blocked');
+      this.persistOpTransition(pending, `Lease invalid at execution boundary: ${leaseStatus.reason}`);
+      throw new DomainError('FORBIDDEN', 'Offline lease expired before physical execution');
+    }
+
+    const destConn = this.registry.getConnection(pending.input.destinationConnectionId);
+    const destAdapter = this.createAdapterForConnection(destConn.connectionId, destConn.providerKind);
+    const destAccess = this.resolveAccessForScope(destConn.contextId, destConn.sectionScope);
+    const destProviderAuth = await destAdapter.inspectAuthority({
+      targetPath: destConn.rootPath,
+      destinationDir: destConn.rootPath,
       operation: pending.input.operation,
-      sourcePath: pending.sourceFullPath,
-      destinationDir: pending.destinationRootPath,
-      targetName: pending.input.targetName,
-      collisionPolicy: pending.input.collisionPolicy
+      connected: destConn.state === 'connected'
     });
+    const destDecision = canPerformPhysicalStorageAction({
+      effectiveProjectAccess: destAccess,
+      orgLifecycle: currentSession.orgLifecycle,
+      providerAuthority: destProviderAuth,
+      operation: pending.input.operation
+    });
+    if (!destDecision.allowed) {
+      pending.state = transitionPhysicalOpState(pending.state, 'blocked');
+      this.persistOpTransition(pending, destDecision.reason);
+      throw new DomainError('FORBIDDEN', `Pre-execution revalidation denied: ${destDecision.reason}`);
+    }
 
-    const mappedState: ExecutedFileActionResult['state'] =
+    if (pending.input.operation !== 'create_folder') {
+      let resolved;
+      try {
+        resolved = this.registry.resolveVerifiedSourcePath(
+          pending.input.sourceIdentityId,
+          pending.sourceContextId
+        );
+      } catch (err) {
+        pending.state = transitionPhysicalOpState(pending.state, 'blocked');
+        this.persistOpTransition(
+          pending,
+          err instanceof Error ? err.message : 'Source no longer bound'
+        );
+        throw err;
+      }
+
+      if (resolved.fullPath !== pending.sourceFullPath) {
+        pending.state = transitionPhysicalOpState(pending.state, 'blocked');
+        this.persistOpTransition(pending, 'Source identity relocated after prepare; re-prepare required');
+        throw new DomainError('CONFLICT', 'Source path changed after prepare; please retry');
+      }
+
+      const sourceAccess = this.resolveAccessForScope(
+        resolved.connection.contextId,
+        resolved.connection.sectionScope
+      );
+      const srcAdapter = this.createAdapterForConnection(
+        resolved.connection.connectionId,
+        resolved.connection.providerKind
+      );
+      const itemOperational =
+        resolved.connection.state !== 'disconnected' &&
+        resolved.connection.state !== 'permission_revoked' &&
+        resolved.connection.state !== 'storage_unavailable' &&
+        resolved.connection.state !== 'temporarily_unavailable' &&
+        resolved.inclusion.availability !== 'identity_ambiguous' &&
+        resolved.inclusion.availability !== 'physically_deleted';
+
+      const srcAuth = await srcAdapter.inspectAuthority({
+        targetPath: resolved.fullPath,
+        destinationDir: destConn.rootPath,
+        operation: pending.input.operation,
+        connected: itemOperational
+      });
+
+      const libDecision = evaluateLibraryOperationPolicy({
+        actorRole: currentSession.role ?? 'member',
+        sourceSection: resolved.connection.sectionScope,
+        destinationSection: destConn.sectionScope,
+        sourceProjectId: resolved.connection.contextId,
+        destinationProjectId: destConn.contextId,
+        operation: pending.input.operation
+      });
+      if (!libDecision.allowed) {
+        pending.state = transitionPhysicalOpState(pending.state, 'blocked');
+        this.persistOpTransition(pending, libDecision.reason ?? 'Library policy blocked execution');
+        throw new DomainError('FORBIDDEN', libDecision.reason ?? 'Library policy blocked execution');
+      }
+
+      if (pending.input.operation === 'delete_from_storage') {
+        const srcDelDecision = canPerformPhysicalStorageAction({
+          effectiveProjectAccess: sourceAccess,
+          orgLifecycle: currentSession.orgLifecycle,
+          providerAuthority: srcAuth,
+          operation: 'delete_from_storage'
+        });
+        if (!srcDelDecision.allowed) {
+          pending.state = transitionPhysicalOpState(pending.state, 'blocked');
+          this.persistOpTransition(pending, srcDelDecision.reason);
+          throw new DomainError(
+            'FORBIDDEN',
+            `Pre-execution revalidation denied: ${srcDelDecision.reason}`
+          );
+        }
+      } else if (
+        sourceAccess === 'none' ||
+        (pending.input.operation === 'move' &&
+          (pending.isCrossProvider ? sourceAccess !== 'full' : sourceAccess === 'view')) ||
+        (pending.input.operation === 'rename' && sourceAccess === 'view') ||
+        ((pending.input.operation === 'move' || pending.input.operation === 'rename') &&
+          !srcAuth.canDelete)
+      ) {
+        pending.state = transitionPhysicalOpState(pending.state, 'blocked');
+        this.persistOpTransition(pending, 'Source permission revoked or downgraded after prepare');
+        throw new DomainError(
+          'FORBIDDEN',
+          'Pre-execution revalidation denied: source access revoked or insufficient'
+        );
+      }
+    }
+
+    pending.executed = true;
+    pending.state = transitionPhysicalOpState(pending.state, 'executing');
+    this.persistOpTransition(pending, 'Executing real storage action');
+
+    const destDirForExec =
+      pending.input.operation === 'rename'
+        ? this.isCloudKind(destConn.providerKind)
+          ? destConn.rootPath
+          : path.dirname(pending.sourceFullPath)
+        : pending.destinationRootPath;
+
+    let outcome: SafeFileOperationOutcome = {
+      state: 'failed_precondition',
+      verifiedSha256Match: false,
+      sourceStillExists: true,
+      message: 'Unresolved operation state'
+    };
+    const srcConn = pending.sourceConnectionId ? this.registry.getConnection(pending.sourceConnectionId) : null;
+    const involvesCloud =
+      this.isCloudKind(destConn.providerKind) || (srcConn !== null && this.isCloudKind(srcConn.providerKind));
+
+    if (
+      involvesCloud &&
+      pending.isCrossProvider &&
+      (pending.input.operation === 'copy' || pending.input.operation === 'move') &&
+      srcConn
+    ) {
+      const srcAdapter = this.createAdapterForConnection(srcConn.connectionId, srcConn.providerKind);
+      if (!srcAdapter.downloadBytes || !destAdapter.uploadBytes) {
+        throw new DomainError(
+          'PRECONDITION_FAILED',
+          'Cross-provider transfer requires streaming byte upload/download support'
+        );
+      }
+      const downloaded = await srcAdapter.downloadBytes(pending.sourceFullPath);
+      const sourceSha = crypto.createHash('sha256').update(downloaded.bytes).digest('hex');
+
+      let resolvedTargetName = pending.input.targetName;
+      if (this.isCloudKind(destConn.providerKind) && destAdapter.listChildren) {
+        const destChildren = await destAdapter.listChildren(destDirForExec).catch(() => ({ items: [] }));
+        const hasCollision = destChildren.items.some((c) => c.name === resolvedTargetName);
+        if (hasCollision) {
+          if (pending.input.collisionPolicy === 'skip') {
+            outcome = {
+              state: 'cancelled',
+              destinationPath: destDirForExec,
+              verifiedSha256Match: true,
+              sourceStillExists: true,
+              message: 'Skipped cross-provider transfer due to collision'
+            };
+            resolvedTargetName = '';
+          } else if (pending.input.collisionPolicy === 'keep_both') {
+            const names = new Set(destChildren.items.map((c) => c.name));
+            const dot = resolvedTargetName.lastIndexOf('.');
+            let i = 1;
+            let candidate =
+              dot > 0
+                ? `${resolvedTargetName.slice(0, dot)} (${i})${resolvedTargetName.slice(dot)}`
+                : `${resolvedTargetName} (${i})`;
+            while (names.has(candidate)) {
+              i += 1;
+              candidate =
+                dot > 0
+                  ? `${resolvedTargetName.slice(0, dot)} (${i})${resolvedTargetName.slice(dot)}`
+                  : `${resolvedTargetName} (${i})`;
+            }
+            resolvedTargetName = candidate;
+          }
+        }
+      } else if (!this.isCloudKind(destConn.providerKind)) {
+        const candidatePath = path.join(destDirForExec, resolvedTargetName);
+        const existsLocal = await fs.access(candidatePath).then(() => true).catch(() => false);
+        if (existsLocal) {
+          if (pending.input.collisionPolicy === 'skip') {
+            outcome = {
+              state: 'cancelled',
+              destinationPath: candidatePath,
+              verifiedSha256Match: true,
+              sourceStillExists: true,
+              message: 'Skipped cross-provider transfer due to collision'
+            };
+            resolvedTargetName = '';
+          } else if (pending.input.collisionPolicy === 'keep_both') {
+            const dot = resolvedTargetName.lastIndexOf('.');
+            let i = 1;
+            let candidate =
+              dot > 0
+                ? `${resolvedTargetName.slice(0, dot)} (${i})${resolvedTargetName.slice(dot)}`
+                : `${resolvedTargetName} (${i})`;
+            while (await fs.access(path.join(destDirForExec, candidate)).then(() => true).catch(() => false)) {
+              i += 1;
+              candidate =
+                dot > 0
+                  ? `${resolvedTargetName.slice(0, dot)} (${i})${resolvedTargetName.slice(dot)}`
+                  : `${resolvedTargetName} (${i})`;
+            }
+            resolvedTargetName = candidate;
+          }
+        }
+      }
+
+      if (resolvedTargetName) {
+        try {
+          const uploaded = await destAdapter.uploadBytes({
+            parentRef: destDirForExec,
+            fileName: resolvedTargetName,
+            bytes: downloaded.bytes,
+            replaceExisting:
+              pending.input.collisionPolicy === 'replace' && pending.input.confirmReplace === true
+          });
+          if (uploaded.sha256.toLowerCase() !== sourceSha.toLowerCase()) {
+            outcome = {
+              state: 'partial_requires_review',
+              destinationPath: uploaded.resultPath,
+              verifiedSha256Match: false,
+              sourceStillExists: true,
+              message: 'Destination SHA-256 verification mismatch; source preserved intact'
+            };
+          } else if (pending.input.operation === 'move') {
+            await srcAdapter.executePhysicalAction({
+              operation: 'delete_from_storage',
+              sourcePath: pending.sourceFullPath,
+              targetName: pending.input.targetName,
+              collisionPolicy: pending.input.collisionPolicy,
+              confirmReplace: true
+            });
+            outcome = {
+              state: 'confirmed',
+              destinationPath: uploaded.resultPath,
+              verifiedSha256Match: true,
+              sourceStillExists: false,
+              usedTrash: srcAdapter.assessment.supportsTrash,
+              message: 'Cross-provider copy-verify-delete Move completed with SHA-256 verification'
+            };
+          } else {
+            outcome = {
+              state: 'confirmed',
+              destinationPath: uploaded.resultPath,
+              verifiedSha256Match: true,
+              sourceStillExists: true,
+              message: 'Cross-provider Copy completed with SHA-256 verification'
+            };
+          }
+        } catch (err) {
+          outcome = {
+            state: 'partial_requires_review',
+            verifiedSha256Match: false,
+            sourceStillExists: true,
+            message: err instanceof Error ? err.message : 'Cross-provider transfer requires review'
+          };
+        }
+      }
+    } else if (involvesCloud) {
+      outcome = await destAdapter.executePhysicalAction({
+        operation: pending.input.operation,
+        sourcePath: pending.sourceFullPath,
+        destinationDir: destDirForExec,
+        targetName: pending.input.targetName,
+        collisionPolicy: pending.input.collisionPolicy,
+        confirmReplace: pending.input.confirmReplace
+      });
+    } else {
+      outcome = await (destAdapter.assessment.supportsTrash &&
+      pending.input.operation === 'delete_from_storage' &&
+      this.options?.trashItemFn
+        ? destAdapter.executePhysicalAction({
+            operation: pending.input.operation,
+            sourcePath: pending.sourceFullPath,
+            destinationDir: destDirForExec,
+            targetName: pending.input.targetName,
+            collisionPolicy: pending.input.collisionPolicy,
+            confirmReplace: pending.input.confirmReplace
+          })
+        : this.options?.utilityWorker
+          ? this.options.utilityWorker.executeFileOp({
+              operation: pending.input.operation,
+              sourcePath: pending.sourceFullPath,
+              destinationDir: destDirForExec,
+              targetName: pending.input.targetName,
+              collisionPolicy: pending.input.collisionPolicy
+            })
+          : destAdapter.executePhysicalAction({
+              operation: pending.input.operation,
+              sourcePath: pending.sourceFullPath,
+              destinationDir: destDirForExec,
+              targetName: pending.input.targetName,
+              collisionPolicy: pending.input.collisionPolicy,
+              confirmReplace: pending.input.confirmReplace
+            }));
+    }
+
+    pending.state = transitionPhysicalOpState(pending.state, 'verifying');
+    const finalState: ExecutedFileActionResult['state'] =
       outcome.state === 'confirmed'
         ? 'confirmed'
         : outcome.state === 'partial_requires_review'
           ? 'partial_requires_review'
-          : 'failed_precondition';
+          : outcome.state === 'uncertain'
+            ? 'uncertain'
+            : outcome.state === 'blocked'
+              ? 'blocked'
+              : outcome.state === 'cancelled'
+                ? 'cancelled'
+                : 'failed_precondition';
+
+    if (finalState === 'confirmed' || finalState === 'partial_requires_review' || finalState === 'uncertain') {
+      pending.state = transitionPhysicalOpState(pending.state, finalState);
+    }
+    this.persistOpTransition(pending, outcome.message);
+
+    if (finalState === 'confirmed') {
+      if (
+        this.activeClipboard?.intent === 'cut' &&
+        this.activeClipboard.sourceIdentityId === pending.input.sourceIdentityId &&
+        pending.input.operation === 'move'
+      ) {
+        this.clearClipboardIntent();
+      }
+      if (pending.input.collisionPolicy === 'replace' && outcome.destinationPath) {
+        await this.registry.refreshEntryAfterAuthorizedWrite(
+          pending.input.destinationConnectionId,
+          outcome.destinationPath
+        );
+      }
+      if (pending.sourceConnectionId) {
+        await this.registry.observeConnection(pending.sourceConnectionId).catch(() => undefined);
+      }
+      await this.registry.observeConnection(pending.input.destinationConnectionId).catch(() => undefined);
+    }
 
     return {
       preparedActionId,
-      state: mappedState,
+      state: finalState,
       verifiedIdentityMatch: outcome.verifiedSha256Match,
+      reconciliationRequired: finalState === 'partial_requires_review' || finalState === 'uncertain',
+      usedTrash: outcome.usedTrash,
       message: outcome.message
     };
+  }
+
+  cancelPreparedAction(preparedActionId: string): { cancelled: boolean } {
+    this.localStore.getActiveSession();
+    const pending = this.preparedActions.get(preparedActionId);
+    if (!pending || pending.executed) {
+      return { cancelled: false };
+    }
+    if (!pending.cancelled) {
+      pending.cancelled = true;
+      pending.state = transitionPhysicalOpState(pending.state, 'cancelled');
+      this.persistOpTransition(pending, 'Cancelled before physical execution');
+    }
+    return { cancelled: true };
+  }
+
+  getPhysicalOperationState(preparedActionId: string): PhysicalOpStateSummary {
+    this.localStore.getActiveSession();
+    const mem = this.preparedActions.get(preparedActionId);
+    if (mem) {
+      return {
+        preparedActionId,
+        operation: mem.input.operation,
+        state: mem.state,
+        updatedAt: new Date().toISOString()
+      };
+    }
+    const stored = this.localStore.getPhysicalOperation(preparedActionId);
+    if (!stored) {
+      throw new DomainError('NOT_FOUND', 'Unknown physical operation ID');
+    }
+    return {
+      preparedActionId: stored.opId,
+      operation: stored.operationKind as PhysicalOpStateSummary['operation'],
+      state: stored.state as PhysicalOpStateSummary['state'],
+      diagnosticMessage: typeof stored.details.message === 'string' ? stored.details.message : undefined,
+      updatedAt: stored.updatedAt
+    };
+  }
+
+  private persistOpTransition(pending: PendingPreparedAction, message: string): void {
+    try {
+      this.localStore.recordPhysicalOperation({
+        opId: pending.preparedActionId,
+        operationKind: pending.input.operation,
+        sourceIdentityId: pending.input.sourceIdentityId,
+        destinationConnectionId: pending.input.destinationConnectionId,
+        state: pending.state,
+        details: {
+          actorAccountId: pending.actorAccountId,
+          targetName: pending.input.targetName,
+          message
+        }
+      });
+    } catch {
+      // Session may already be locked cleanly when recording cancellation
+    }
   }
 }

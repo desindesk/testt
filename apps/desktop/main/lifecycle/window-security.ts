@@ -23,5 +23,38 @@ export function createSecureBrowserWindowOptions(preloadPath: string): BrowserWi
 }
 
 export function isTrustedNavigationUrl(targetUrl: string, allowedOrigins: readonly string[]): boolean {
-  return allowedOrigins.some((origin) => targetUrl.startsWith(origin));
+  try {
+    const target = new URL(targetUrl);
+    return allowedOrigins.some(origin => new URL(origin).origin === target.origin);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Default-deny Electron Chromium permission requests/checks so bundled renderer code
+ * cannot acquire OS/browser permissions outside allowlisted IPC brokers (§40 / T-DESK-01).
+ */
+export function isAllowedSessionPermission(_permission: string): boolean {
+  return false;
+}
+
+export function configureSessionPermissions(targetSession: {
+  setPermissionRequestHandler: (
+    handler: (
+      webContents: unknown,
+      permission: string,
+      callback: (permissionGranted: boolean) => void
+    ) => void
+  ) => void;
+  setPermissionCheckHandler: (
+    handler: (webContents: unknown, permission: string) => boolean
+  ) => void;
+}): void {
+  targetSession.setPermissionCheckHandler((_webContents, permission) =>
+    isAllowedSessionPermission(permission)
+  );
+  targetSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(isAllowedSessionPermission(permission));
+  });
 }

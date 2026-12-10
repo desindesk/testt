@@ -60,6 +60,40 @@ export type ProjectAccessProvenance =
   | 'explicit_direct_grant'
   | 'linked_org_team';
 
+export type ProjectGrantOrigin = 'direct_access' | 'project_team' | 'project_creator';
+
+export interface MeaningfulProjectInvolvementInput {
+  effectiveAccess: ProjectAccessLevel | 'none';
+  projectLifecycle: ProjectLifecycle;
+  isProjectTeamMember: boolean;
+  isViaActiveLinkedTeam: boolean;
+  isActiveCreatorWithAccess: boolean;
+  hasActiveTaskInvolvement: boolean;
+  hasActiveScheduleInvolvement: boolean;
+}
+
+/**
+ * Evaluates My Projects meaningful involvement strictly per Product §§5, 8.2, 22.2 and UX §20:
+ * - Excludes archived and trashed Projects (active only).
+ * - Excludes Admin/Owner inherent Full Access and independent general Project access (Manage Project Access).
+ * - Excludes Pins and private Boards (resolved outside My Projects inclusion).
+ * - Includes: active Project Team membership, active Linked Org Team membership,
+ *   active Project creator provenance holding current access, active Project Task responsibility,
+ *   and active Project Schedule/Meeting organizer/participant involvement.
+ */
+export function computeMeaningfulProjectInvolvement(input: MeaningfulProjectInvolvementInput): boolean {
+  if (input.projectLifecycle !== 'active' || input.effectiveAccess === 'none') {
+    return false;
+  }
+  return Boolean(
+    input.isProjectTeamMember ||
+    input.isViaActiveLinkedTeam ||
+    input.isActiveCreatorWithAccess ||
+    input.hasActiveTaskInvolvement ||
+    input.hasActiveScheduleInvolvement
+  );
+}
+
 export interface EffectiveProjectAccessResult {
   personallyInvolved?: boolean;
   level: ProjectAccessLevel | 'none';

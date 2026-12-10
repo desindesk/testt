@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { TaskSummaryRecord } from '@cwos/domain';
 import { SyncOperationStateSchema } from '@cwos/sync-contracts';
 
 /**
@@ -7,12 +8,30 @@ import { SyncOperationStateSchema } from '@cwos/sync-contracts';
  */
 export const DESKTOP_IPC_CHANNELS = {
   SELECT_SOURCE_FOLDER: 'cwos:source:select-folder',
+  SELECT_SOURCE_FILES: 'cwos:source:select-files',
   CONNECT_SOURCE: 'cwos:source:connect',
+  AUTHORIZE_CLOUD_PROVIDER: 'cwos:source:authorize-cloud',
+  CONNECT_CLOUD_SOURCE: 'cwos:source:connect-cloud',
+  REVOKE_CLOUD_PROVIDER: 'cwos:source:revoke-cloud',
+  DISCONNECT_SOURCE: 'cwos:source:disconnect',
+  RECONNECT_SOURCE: 'cwos:source:reconnect',
+  REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
+  SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
+  LOCATE_SOURCE: 'cwos:source:locate',
+  LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
+  LIST_SOURCE_CONNECTIONS: 'cwos:source:list-connections',
+  UPDATE_SOURCE_METADATA: 'cwos:source:update-metadata',
+  SHOW_IN_FOLDER: 'cwos:source:show-in-folder',
+  DISCARD_SOURCE_METADATA: 'cwos:source:discard-metadata',
   GET_SOURCE_STATUS: 'cwos:source:get-status',
   OPEN_VERIFIED_SOURCE: 'cwos:source:open-verified',
   OBSERVE_SOURCE: 'cwos:source:observe',
   PREPARE_FILE_ACTION: 'cwos:file-op:prepare',
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
+  CANCEL_FILE_ACTION: 'cwos:file-op:cancel',
+  GET_PHYSICAL_OP_STATE: 'cwos:file-op:get-state',
+  SET_FILE_CLIPBOARD: 'cwos:file-op:set-clipboard',
+  CLEAR_FILE_CLIPBOARD: 'cwos:file-op:clear-clipboard',
   GET_LOCAL_SYNC_STATUS: 'cwos:sync:get-status',
   GET_OFFLINE_LEASE_STATE: 'cwos:auth:get-offline-lease',
   START_DESKTOP_AUTH: 'cwos:auth:start',
@@ -45,8 +64,83 @@ const SafeLabelSchema = z
   .max(200)
   .refine((val) => !val.includes('\0') && !val.includes('..'), 'Unsafe characters rejected');
 
+export const SelectSourceFilesInputSchema = z.object({
+  contextId: SafeNonEmptyIdSchema
+});
+
 export const ConnectSourceInputSchema = z.object({
   selectionToken: SafeNonEmptyIdSchema,
+  contextId: SafeNonEmptyIdSchema,
+  sectionScope: z.enum([
+    'work_space',
+    'project_documents',
+    'organisation_library',
+    'project_library',
+    'note_attachment'
+  ]),
+  scopeOwnership: z.enum(['personal', 'organisation']).default('organisation')
+});
+export type ConnectSourceInput = z.infer<typeof ConnectSourceInputSchema>;
+
+export const DisconnectSourceInputSchema = z.object({
+  connectionId: SafeNonEmptyIdSchema,
+  confirmDisconnect: z.boolean()
+});
+
+export const ReconnectSourceInputSchema = z.object({
+  connectionId: SafeNonEmptyIdSchema,
+  selectionToken: SafeNonEmptyIdSchema
+});
+
+export const RemoveInclusionInputSchema = z.object({
+  inclusionId: SafeNonEmptyIdSchema,
+  contextId: SafeNonEmptyIdSchema
+});
+
+export const SetSourceVisibilityInputSchema = z.object({
+  inclusionId: SafeNonEmptyIdSchema,
+  contextId: SafeNonEmptyIdSchema,
+  hiddenFromSection: z.boolean()
+});
+
+export const LocateSourceInputSchema = z.object({
+  sourceIdentityId: SafeNonEmptyIdSchema,
+  selectionToken: SafeNonEmptyIdSchema,
+  confirmUseAsReplacement: z.boolean().default(false)
+});
+
+export const ListSourceEntriesInputSchema = z.object({
+  contextId: SafeNonEmptyIdSchema,
+  sectionScope: z.enum([
+    'work_space',
+    'project_documents',
+    'organisation_library',
+    'project_library',
+    'note_attachment'
+  ]),
+  includeHidden: z.boolean().default(false),
+  offset: z.number().int().nonnegative().default(0),
+  limit: z.number().int().min(1).max(500).default(200)
+});
+
+export const DiscardSourceMetadataInputSchema = z.object({
+  inclusionId: SafeNonEmptyIdSchema,
+  contextId: SafeNonEmptyIdSchema
+});
+
+export const UpdateSourceMetadataInputSchema = z.object({
+  inclusionId: SafeNonEmptyIdSchema,
+  contextId: SafeNonEmptyIdSchema,
+  description: z.string().max(4000).nullable().optional(),
+  stage: z.string().max(120).nullable().optional(),
+  progress: z.enum(['Not Started', 'In Progress', 'Nearly Complete', 'Complete']).nullable().optional(),
+  referenceNumber: z.string().max(120).nullable().optional(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  baseFieldRevisions: z.record(z.number().int().nonnegative()).optional()
+});
+export type UpdateSourceMetadataInput = z.infer<typeof UpdateSourceMetadataInputSchema>;
+
+export const ListSourceConnectionsInputSchema = z.object({
   contextId: SafeNonEmptyIdSchema,
   sectionScope: z.enum([
     'work_space',
@@ -55,7 +149,63 @@ export const ConnectSourceInputSchema = z.object({
     'project_library'
   ])
 });
-export type ConnectSourceInput = z.infer<typeof ConnectSourceInputSchema>;
+
+export const ShowInFolderInputSchema = z.object({
+  sourceIdentityId: SafeNonEmptyIdSchema,
+  contextId: SafeNonEmptyIdSchema
+});
+
+export const AuthorizeCloudProviderInputSchema = z.object({
+  connectionId: SafeNonEmptyIdSchema,
+  providerKind: z.enum(['google_drive', 'onedrive', 'dropbox']),
+  providerAccountRef: SafeLabelSchema,
+  accessToken: z.string().min(8).max(4096),
+  refreshToken: z.string().min(8).max(4096).optional(),
+  scope: z.string().max(1000).optional(),
+  expiresAt: z.string().datetime().nullable().optional()
+});
+export type AuthorizeCloudProviderInput = z.infer<typeof AuthorizeCloudProviderInputSchema>;
+
+export const ConnectCloudSourceInputSchema = z.object({
+  connectionId: SafeNonEmptyIdSchema,
+  contextId: SafeNonEmptyIdSchema,
+  providerKind: z.enum(['google_drive', 'onedrive', 'dropbox']),
+  rootObjectId: SafeLabelSchema.refine(
+    (v) => !v.includes('\0') && !v.includes('..'),
+    'Unsafe cloud object identifier'
+  ),
+  displayName: SafeLabelSchema,
+  providerAccountRef: SafeLabelSchema,
+  sectionScope: z.enum([
+    'work_space',
+    'project_documents',
+    'organisation_library',
+    'project_library',
+    'note_attachment'
+  ]),
+  scopeOwnership: z.enum(['personal', 'organisation']).default('organisation'),
+  isFolderRoot: z.boolean().default(true)
+});
+export type ConnectCloudSourceInput = z.infer<typeof ConnectCloudSourceInputSchema>;
+
+export const RevokeCloudProviderInputSchema = z.object({
+  connectionId: SafeNonEmptyIdSchema
+});
+
+export const SetFileClipboardInputSchema = z.object({
+  intent: z.enum(['cut', 'copy']),
+  sourceIdentityId: SafeNonEmptyIdSchema,
+  sourceConnectionId: SafeNonEmptyIdSchema,
+  sourceContextId: SafeNonEmptyIdSchema
+});
+
+export const CancelFileActionInputSchema = z.object({
+  preparedActionId: SafeNonEmptyIdSchema
+});
+
+export const GetPhysicalOpStateInputSchema = z.object({
+  preparedActionId: SafeNonEmptyIdSchema
+});
 
 export const GetSourceStatusInputSchema = z.object({
   connectionId: SafeNonEmptyIdSchema
@@ -79,7 +229,11 @@ export const PrepareFileActionInputSchema = z.object({
     (name) => !name.includes('/') && !name.includes('\\'),
     'Target name must not contain path separators'
   ),
-  collisionPolicy: z.enum(['keep_both', 'skip', 'replace']).default('keep_both')
+  collisionPolicy: z.enum(['keep_both', 'skip', 'replace']).default('keep_both'),
+  confirmReplace: z.boolean().optional(),
+  confirmDeleteFromStorage: z.boolean().optional(),
+  crossProviderApproved: z.boolean().optional(),
+  bulkApplyToAll: z.boolean().optional()
 });
 export type PrepareFileActionInput = z.infer<typeof PrepareFileActionInputSchema>;
 
@@ -93,17 +247,44 @@ export const QuarantineOpInputSchema = z.object({
 });
 export type QuarantineOpInput = z.infer<typeof QuarantineOpInputSchema>;
 
+const LocalTaskDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
+
+/** The exact Task fields a device may queue offline; the server validates and authorises them again. */
+export const LocalTaskPayloadSchema = z
+  .object({
+    title: z.string().trim().min(1).max(300).optional(),
+    description: z.string().max(10_000).optional(),
+    status: z.enum(['open', 'in_progress', 'completed', 'cancelled']).optional(),
+    priority: z.enum(['none', 'low', 'medium', 'high']).optional(),
+    startDate: LocalTaskDateSchema.optional(),
+    dueDate: LocalTaskDateSchema.optional(),
+    projectId: SafeNonEmptyIdSchema.nullable().optional(),
+    assigneeMembershipIds: z.array(SafeNonEmptyIdSchema).max(50).optional(),
+    assigneeTeamIds: z.array(SafeNonEmptyIdSchema).max(20).optional()
+  })
+  .strict();
+
 export const SaveLocalDraftAndEnqueueInputSchema = z.object({
   recordKind: z.enum(['project', 'project_note', 'project_about', 'task']),
   recordId: SafeNonEmptyIdSchema,
   orgId: SafeNonEmptyIdSchema.optional(),
   projectId: SafeNonEmptyIdSchema,
-  title: z.string().trim().min(1).max(240),
+  title: z.string().trim().min(1).max(300),
   content: z.string().max(250_000).default(''),
+  /** Tasks: the queued change and the resulting local copy. A standalone Task uses its own id as projectId. */
+  task: z
+    .object({
+      payload: LocalTaskPayloadSchema,
+      summary: z.custom<TaskSummaryRecord>(
+        (v) => typeof v === 'object' && v !== null && typeof (v as { id?: unknown }).id === 'string'
+      )
+    })
+    .optional(),
+  categoryId: SafeNonEmptyIdSchema.nullable().optional(),
   sectionId: SafeNonEmptyIdSchema.nullable().optional(),
   subsectionId: SafeNonEmptyIdSchema.nullable().optional(),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
+  priority: z.enum(['none', 'low', 'medium', 'high']).optional(),
   status: z.enum(['open', 'in_progress', 'completed', 'cancelled']).optional(),
   baseRevision: z.number().int().nonnegative(),
   baseFieldRevisions: z.record(z.number().int().nonnegative()).optional(),
@@ -114,16 +295,85 @@ export type SaveLocalDraftAndEnqueueInput = z.infer<typeof SaveLocalDraftAndEnqu
 export interface SourceSelectionTicket {
   selectionToken: string;
   label: string;
+  selectionKind?: 'folder' | 'files';
   providerKind: 'local_fs' | 'nas_smb';
+  cancelled: boolean;
+}
+
+export interface MultiFileSelectionTicketResult {
+  tickets: SourceSelectionTicket[];
   cancelled: boolean;
 }
 
 export interface DesktopSourceStatus {
   connectionId: string;
-  state: 'connected' | 'temporarily_unavailable' | 'permission_revoked' | 'disconnected';
+  state:
+    | 'connected'
+    | 'temporarily_unavailable'
+    | 'storage_unavailable'
+    | 'reauth_required'
+    | 'permission_revoked'
+    | 'disconnected'
+    | 'physically_deleted'
+    | 'identity_ambiguous'
+    | 'unindexed_unsupported';
   observedEntryCount: number;
   lastCheckedAt: string;
   diagnosticMessage?: string;
+}
+
+export interface DesktopSourceEntrySummary {
+  sourceIdentityId: string;
+  primaryInclusionId: string;
+  overlappingInclusionIds: string[];
+  connectionId: string;
+  connectionRootName?: string;
+  displayName: string;
+  relativePath: string;
+  parentRelativePath?: string;
+  isDirectory: boolean;
+  isFolderRoot?: boolean;
+  availability:
+    | 'available'
+    | 'temporarily_unavailable'
+    | 'storage_unavailable'
+    | 'reauth_required'
+    | 'permission_revoked'
+    | 'provider_permission_revoked'
+    | 'disconnected'
+    | 'physically_deleted'
+    | 'identity_ambiguous'
+    | 'unindexed_unsupported';
+  hiddenFromSection: boolean;
+  sizeBytes?: number;
+  lastModifiedAt?: string | null;
+  textIndexSupported: boolean;
+  description?: string | null;
+  stage?: string | null;
+  progress?: 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete' | null;
+  referenceNumber?: string | null;
+  detectedApplication?: string;
+  storageLocationLabel?: string;
+  rowRevision?: number;
+  fieldRevisions?: Record<string, number>;
+}
+
+export interface DesktopSourceConnectionSummary {
+  connectionId: string;
+  providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+  displayName: string;
+  sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'note_attachment';
+  isFolderRoot: boolean;
+  state: DesktopSourceStatus['state'];
+  entryCount: number;
+  lastCheckedAt: string;
+  diagnosticMessage?: string;
+}
+
+export interface ListSourceEntriesResult {
+  entries: DesktopSourceEntrySummary[];
+  totalCount: number;
+  nextOffset: number | null;
 }
 
 export interface PreparedFileActionResult {
@@ -132,14 +382,46 @@ export interface PreparedFileActionResult {
   operation: 'create_folder' | 'rename' | 'copy' | 'move' | 'delete_from_storage';
   collisionDetected: boolean;
   resolvedCollisionPolicy: 'keep_both' | 'skip' | 'replace';
+  isCrossProvider?: boolean;
+  requiresDestructiveConfirm?: boolean;
   summary: string;
 }
 
 export interface ExecutedFileActionResult {
   preparedActionId: string;
-  state: 'confirmed' | 'partial_requires_review' | 'failed_precondition';
+  state:
+    | 'confirmed'
+    | 'partial_requires_review'
+    | 'failed_precondition'
+    | 'uncertain'
+    | 'needs_reconciliation'
+    | 'cancelled'
+    | 'blocked';
   verifiedIdentityMatch: boolean;
+  destinationIdentityId?: string;
+  reconciliationRequired?: boolean;
+  usedTrash?: boolean;
   message: string;
+}
+
+export interface PhysicalOpStateSummary {
+  preparedActionId: string;
+  operation: 'create_folder' | 'rename' | 'copy' | 'move' | 'delete_from_storage';
+  state:
+    | 'proposed'
+    | 'precondition_checked'
+    | 'approved'
+    | 'executing'
+    | 'verifying'
+    | 'confirmed'
+    | 'partial_requires_review'
+    | 'uncertain'
+    | 'needs_reconciliation'
+    | 'blocked'
+    | 'failed_precondition'
+    | 'cancelled';
+  diagnosticMessage?: string;
+  updatedAt: string;
 }
 
 export interface LocalSyncStatusSummary {
@@ -159,9 +441,15 @@ export interface LocalRecordSummary {
   sectionId?: string | null;
   subsectionId?: string | null;
   dueDate?: string | null;
-  priority?: 'low' | 'normal' | 'high' | 'urgent';
+  priority?: 'none' | 'low' | 'medium' | 'high';
   status?: 'open' | 'in_progress' | 'completed' | 'cancelled';
   fieldRevisions?: Record<string, number>;
+  lifecycle?: 'active' | 'archived' | 'trashed';
+  personallyInvolved?: boolean;
+  effectiveAccess?: 'view' | 'edit' | 'full';
+  thumbnailUrl?: string | null;
+  /** Present on Tasks: the permission-filtered copy used to show them offline. */
+  summary?: TaskSummaryRecord;
   rowRevision: number;
   syncState: z.infer<typeof SyncOperationStateSchema>;
   updatedAt: string;
@@ -185,7 +473,12 @@ export interface LocalConflictSummary {
 export interface LocalHierarchySummary {
   sections: Array<{ id: string; name: string; sortOrder: number; rowRevision: number }>;
   subsections: Array<{ id: string; sectionId: string; name: string; sortOrder: number; rowRevision: number }>;
-  projectAccess: Array<{ projectId: string; effectiveAccess: 'view' | 'edit' | 'full'; isProvisional: boolean }>;
+  projectAccess: Array<{
+    projectId: string;
+    effectiveAccess: 'view' | 'edit' | 'full';
+    personallyInvolved?: boolean;
+    isProvisional: boolean;
+  }>;
 }
 
 export interface LocalBoardsAndPinsSummary {
@@ -207,7 +500,7 @@ export interface LocalBoardsAndPinsSummary {
   }>;
   pins: Array<{
     id: string;
-    targetKind: 'project' | 'project_note' | 'board' | 'task';
+    targetKind: 'project' | 'project_note' | 'board' | 'task' | 'source_inclusion';
     targetId: string;
     projectId: string | null;
     labelSnapshot: string;
@@ -256,10 +549,21 @@ export const StartDesktopAuthInputSchema = z.object({
 export type StartDesktopAuthInput = z.infer<typeof StartDesktopAuthInputSchema>;
 
 export interface DesktopAuthStateSummary {
+  organisation?: {
+    orgId: string;
+    membershipId: string;
+    orgName: string;
+    orgLogoUrl?: string | null;
+    orgLifecycle: 'active' | 'restricted' | 'pending_deletion' | 'deleted';
+    role?: 'member' | 'admin' | 'owner';
+    isPrimaryOwner?: boolean;
+  } | null;
   status: 'idle' | 'awaiting_browser' | 'authenticated' | 'cancelled' | 'expired' | 'error';
   authenticated: boolean;
   accountId: string | null;
   canonicalEmail: string | null;
+  displayName?: string | null;
+  providerIdentity?: string | null;
   emailVerified: boolean;
   expiresAt: string | null;
   pendingDeepLinkPath: string | null;
@@ -277,12 +581,30 @@ export interface DesktopOfflineAuthFallback {
  */
 export interface CreativeWorkDesktopApi {
   selectSourceFolder(contextId: string): Promise<SourceSelectionTicket>;
-  connectSource(input: ConnectSourceInput): Promise<{ connectionId: string }>;
+  selectSourceFiles(contextId: string): Promise<MultiFileSelectionTicketResult>;
+  connectSource(input: ConnectSourceInput): Promise<{ connectionId: string; inclusionId: string }>;
+  authorizeCloudProvider(input: AuthorizeCloudProviderInput): Promise<{ authorized: boolean; connectionId: string }>;
+  connectCloudSource(input: ConnectCloudSourceInput): Promise<{ connectionId: string; inclusionId: string }>;
+  revokeCloudProvider(input: { connectionId: string }): Promise<{ revoked: boolean; connectionId: string }>;
+  disconnectSource(input: { connectionId: string; confirmDisconnect: boolean }): Promise<{ disconnected: boolean }>;
+  reconnectSource(input: { connectionId: string; selectionToken: string }): Promise<{ reconnected: boolean; state: DesktopSourceStatus['state'] }>;
+  removeInclusion(input: { inclusionId: string; contextId: string }): Promise<{ removed: boolean; survivingInclusionCount: number }>;
+  setSourceVisibility(input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }): Promise<{ updated: boolean; hiddenFromSection: boolean }>;
+  locateSource(input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }): Promise<{ resolved: boolean; identityMatch: 'certain' | 'ambiguous'; availability: DesktopSourceEntrySummary['availability'] }>;
+  listSourceEntries(input: { contextId: string; sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library'; includeHidden?: boolean; offset?: number; limit?: number }): Promise<ListSourceEntriesResult>;
+  listSourceConnections(input: { contextId: string; sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' }): Promise<{ connections: DesktopSourceConnectionSummary[] }>;
+  updateSourceMetadata(input: UpdateSourceMetadataInput): Promise<{ inclusionId: string; updated: boolean; rowRevision: number; fieldRevisions: Record<string, number> }>;
+  showInFolder(input: { sourceIdentityId: string; contextId: string }): Promise<{ shown: boolean; reason?: string }>;
+  discardSourceMetadata(input: { inclusionId: string; contextId: string }): Promise<{ discarded: boolean }>;
   getSourceStatus(connectionId: string): Promise<DesktopSourceStatus>;
   openVerifiedSource(input: { sourceIdentityId: string; contextId: string }): Promise<{ opened: boolean; reason?: string }>;
   observeSource(input: { connectionId: string; checkpoint?: string }): Promise<{ jobId: string; entryCount: number; ambiguousCount: number }>;
   prepareFileAction(input: PrepareFileActionInput): Promise<PreparedFileActionResult>;
   executeFileAction(input: { preparedActionId: string; confirmationId: string }): Promise<ExecutedFileActionResult>;
+  cancelFileAction(input: { preparedActionId: string }): Promise<{ cancelled: boolean }>;
+  getPhysicalOpState(input: { preparedActionId: string }): Promise<PhysicalOpStateSummary>;
+  setFileClipboard(input: { intent: 'cut' | 'copy'; sourceIdentityId: string; sourceConnectionId: string; sourceContextId: string }): Promise<{ set: boolean; intent: 'cut' | 'copy' }>;
+  clearFileClipboard(): Promise<{ cleared: boolean }>;
   getLocalSyncStatus(): Promise<LocalSyncStatusSummary>;
   getOfflineLeaseState(): Promise<OfflineLeaseUiSummary>;
   startDesktopAuth(input: StartDesktopAuthInput): Promise<DesktopAuthStateSummary>;

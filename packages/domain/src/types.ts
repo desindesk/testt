@@ -51,6 +51,9 @@ export type SourceConnectionState =
 export type SourceAvailabilityState =
   | 'available'
   | 'temporarily_unavailable'
+  | 'storage_unavailable'
+  | 'reauth_required'
+  | 'permission_revoked'
   | 'provider_permission_revoked'
   | 'disconnected'
   | 'physically_deleted'
@@ -73,6 +76,9 @@ export type PhysicalOperationState =
   | 'verifying'
   | 'confirmed'
   | 'partial_requires_review'
+  | 'uncertain'
+  | 'needs_reconciliation'
+  | 'blocked'
   | 'failed_precondition'
   | 'cancelled';
 

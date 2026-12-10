@@ -1,0 +1,300 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import {
+  AskSearchComposer,
+  ContextualState,
+  GlobalHeader,
+  HomeHub,
+  NonHomeShell,
+  ProjectShell
+} from '@cwos/ui';
+import { MobileAppShell } from '../../apps/mobile/src/App';
+
+describe('Phase 04 — Global Shell, Home Variants, Role Visibility & Non-Home Navigation Rules', () => {
+  it('renders Organisation identity without placeholders, respects user name -> provider identity -> email fallback, hides role beside name, and places capped unread badge before user', () => {
+    const htmlWithProviderFallback = renderToStaticMarkup(
+      React.createElement(GlobalHeader, {
+        orgName: 'Atelier North',
+        orgLogoUrl: null,
+        showPersistentTopNav: false,
+        isOffline: false,
+        unreadNotificationsCount: 105,
+        onOpenNotifications: () => undefined,
+        userDisplayName: '',
+        userProviderIdentity: 'Google (aisha@atelier.test)',
+        userEmail: 'aisha@atelier.test',
+        userRole: 'owner',
+        orgLifecycle: 'active',
+        onOpenProfile: () => undefined,
+        onOpenHelp: () => undefined,
+        onSignOut: () => undefined
+      })
+    );
+
+    expect(htmlWithProviderFallback).toContain('Atelier North');
+    expect(htmlWithProviderFallback).not.toContain('Add logo');
+    expect(htmlWithProviderFallback).not.toContain('<img');
+    expect(htmlWithProviderFallback).toContain('Google (aisha@atelier.test)');
+    expect(htmlWithProviderFallback).toContain('99+');
+    expect(htmlWithProviderFallback).not.toContain('Primary Owner');
+    expect(htmlWithProviderFallback).not.toContain('Role:');
+    expect(htmlWithProviderFallback).not.toContain('global-offline-indicator');
+    expect(htmlWithProviderFallback).not.toContain('aria-label="Primary"');
+    expect(htmlWithProviderFallback).toContain('aria-haspopup="dialog"');
+    expect(htmlWithProviderFallback).toContain('aria-expanded="false"');
+    expect(htmlWithProviderFallback).toContain('>AI<');
+    expect(htmlWithProviderFallback).not.toContain('>G(<');
+
+    // Notifications bell sits strictly BEFORE user account menu button in the header
+    const bellIdx = htmlWithProviderFallback.indexOf('data-testid="global-notifications-button"');
+    const accountIdx = htmlWithProviderFallback.indexOf('aria-label="Account menu');
+    expect(bellIdx).toBeGreaterThan(-1);
+    expect(accountIdx).toBeGreaterThan(bellIdx);
+
+    // Email fallback when both usable display name and provider identity are absent
+    const htmlWithEmailFallback = renderToStaticMarkup(
+      React.createElement(GlobalHeader, {
+        orgName: 'Atelier North',
+        orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
+        showPersistentTopNav: false,
+        isOffline: true,
+        unreadNotificationsCount: 4,
+        onOpenNotifications: () => undefined,
+        userDisplayName: ' ',
+        userProviderIdentity: null,
+        userEmail: 'member@atelier.test',
+        userRole: 'member',
+        orgLifecycle: 'active',
+        onOpenProfile: () => undefined,
+        onOpenHelp: () => undefined,
+        onSignOut: () => undefined
+      })
+    );
+
+    expect(htmlWithEmailFallback).toContain('<img');
+    expect(htmlWithEmailFallback).toContain('member@atelier.test');
+    expect(htmlWithEmailFallback).toContain('data-testid="global-offline-indicator"');
+    expect(htmlWithEmailFallback).toContain('>4<');
+  });
+
+  it('enforces Home destination ordering and omits Organisation Settings & prohibited widgets for Members while rendering Admin/Owner uniformly', () => {
+    const memberHome = renderToStaticMarkup(
+      React.createElement(HomeHub, {
+        role: 'member',
+        orgLifecycle: 'active',
+        onNavigate: () => undefined,
+        onSubmitAskSearch: () => undefined
+      })
+    );
+
+    const destLabelsMember = [...memberHome.matchAll(/<button[^>]*data-testid="home-dest-[^"]+"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/g)].map(
+      (m) => m[1]
+    );
+    expect(destLabelsMember).toEqual(['My Work', 'Projects', 'Library', 'People', 'Contacts']);
+    expect(memberHome).not.toContain('Organisation Settings');
+    expect(memberHome).not.toContain('<h1');
+    expect(memberHome).not.toContain('Needs Attention');
+    expect(memberHome).not.toContain('+ New Project');
+    expect(memberHome).not.toContain('Good morning');
+    expect(memberHome).not.toContain('Welcome back');
+    expect(memberHome).not.toContain('Catch Me Up');
+
+    const adminHome = renderToStaticMarkup(
+      React.createElement(HomeHub, {
+        role: 'admin',
+        orgLifecycle: 'active',
+        onNavigate: () => undefined,
+        onSubmitAskSearch: () => undefined
+      })
+    );
+    const destLabelsAdmin = [...adminHome.matchAll(/<button[^>]*data-testid="home-dest-[^"]+"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/g)].map(
+      (m) => m[1]
+    );
+    expect(destLabelsAdmin).toEqual([
+      'My Work',
+      'Projects',
+      'Library',
+      'People',
+      'Contacts',
+      'Organisation Settings'
+    ]);
+
+    // Restricted Home banner omits Review subscription for Members and shows it for Admin/Owner
+    const restrictedMember = renderToStaticMarkup(
+      React.createElement(HomeHub, {
+        role: 'member',
+        orgLifecycle: 'restricted',
+        onNavigate: () => undefined,
+        onReviewSubscription: () => undefined,
+        onSubmitAskSearch: () => undefined
+      })
+    );
+    expect(restrictedMember).toContain('This organisation is read-only. You can still view and search existing work.');
+    expect(restrictedMember).not.toContain('Review subscription');
+
+    const restrictedOwner = renderToStaticMarkup(
+      React.createElement(HomeHub, {
+        role: 'owner',
+        orgLifecycle: 'restricted',
+        onNavigate: () => undefined,
+        onReviewSubscription: () => undefined,
+        onSubmitAskSearch: () => undefined
+      })
+    );
+    expect(restrictedOwner).toContain('This organisation is read-only. You can still view and search existing work.');
+    expect(restrictedOwner).toContain('Review subscription');
+  });
+
+  it('enforces Non-Home text-only top nav, ordered personal sidebar, and Project Dashboard composer exception', () => {
+    const nonHomeHeader = renderToStaticMarkup(
+      React.createElement(GlobalHeader, {
+        orgName: 'Atelier North',
+        showPersistentTopNav: true,
+        activeTopNav: 'projects',
+        onNavigateTopNav: () => undefined,
+        isOffline: false,
+        unreadNotificationsCount: 0,
+        onOpenNotifications: () => undefined,
+        userDisplayName: 'Nadia Patel',
+        userEmail: 'nadia@atelier.test',
+        userRole: 'admin',
+        orgLifecycle: 'active',
+        onOpenProfile: () => undefined,
+        onOpenHelp: () => undefined,
+        onSignOut: () => undefined
+      })
+    );
+    const navMatch = nonHomeHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
+    expect(navMatch).toBeTruthy();
+    expect(navMatch![0]).not.toContain('<svg');
+    expect(navMatch![0]).toContain('Home');
+    expect(navMatch![0]).toContain('My Work');
+    expect(navMatch![0]).toContain('Projects');
+    expect(navMatch![0]).toContain('Library');
+
+    // Bottom composer appears normally in NonHomeShell, hidden when Dashboard overrides it
+    const nonHomeNormal = renderToStaticMarkup(
+      React.createElement(
+        NonHomeShell,
+        {
+          sidebarOpen: true,
+          onToggleSidebar: () => undefined,
+          activeSidebarSection: 'my_projects',
+          onSelectSidebarSection: () => undefined,
+          myProjectsHierarchy: [],
+          onSelectProject: () => undefined,
+          orgLifecycle: 'active',
+          role: 'member',
+          onSubmitAskSearch: () => undefined
+        },
+        React.createElement('div', null, 'Workspace body')
+      )
+    );
+    const sidebarLabels = [...nonHomeNormal.matchAll(/<button[^>]*data-testid="sidebar-[^"]+"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/g)].map(
+      (m) => m[1]
+    );
+    expect(sidebarLabels).toEqual(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Pinned']);
+    expect(nonHomeNormal).toContain('cw-bottom-composer-bar');
+
+    const nonHomeDashboardMode = renderToStaticMarkup(
+      React.createElement(
+        NonHomeShell,
+        {
+          sidebarOpen: true,
+          onToggleSidebar: () => undefined,
+          activeSidebarSection: null,
+          onSelectSidebarSection: () => undefined,
+          myProjectsHierarchy: [],
+          onSelectProject: () => undefined,
+          orgLifecycle: 'active',
+          role: 'member',
+          hideBottomAskSearch: true,
+          onSubmitAskSearch: () => undefined
+        },
+        React.createElement(
+          ProjectShell,
+          {
+            projectName: 'Harbour Gallery',
+            activeDestination: 'work_space',
+            dashboardOpen: true,
+            onOpenDashboard: () => undefined,
+            onCloseDashboard: () => undefined,
+            onSelectDestination: () => undefined,
+            onSubmitProjectAskSearch: () => undefined,
+            dashboardContent: null
+          },
+          React.createElement('div', null, 'Work Space view')
+        )
+      )
+    );
+    expect(nonHomeDashboardMode).not.toContain('cw-bottom-composer-bar');
+    expect(nonHomeDashboardMode).toContain('Ask or search this Project…');
+    expect(nonHomeDashboardMode).toContain('Up Next');
+    expect(nonHomeDashboardMode).toContain('Tasks + Responsibility');
+    expect(nonHomeDashboardMode).not.toContain('aria-label="Project destinations"');
+
+    // Composer placeholder validation
+    const homeComposer = renderToStaticMarkup(
+      React.createElement(AskSearchComposer, {
+        variant: 'home',
+        onSubmitQuery: () => undefined
+      })
+    );
+    expect(homeComposer).toContain('Ask anything or search your workspace...');
+
+    // ContextualState heading semantics remain opt-in so Resting Home stays heading-free
+    const headingState = renderToStaticMarkup(
+      React.createElement(ContextualState, {
+        kind: 'unavailable',
+        headingLevel: 1,
+        title: 'Destination unavailable',
+        message: 'No access'
+      })
+    );
+    expect(headingState).toContain('<h1');
+    expect(headingState).toContain('Destination unavailable');
+
+    const defaultState = renderToStaticMarkup(
+      React.createElement(ContextualState, {
+        kind: 'empty',
+        title: 'Empty panel',
+        message: 'Nothing here'
+      })
+    );
+    expect(defaultState).not.toContain('<h1');
+    expect(defaultState).toContain('<strong');
+
+    // MobileAppShell enforces role-aware Home destinations and simultaneous Offline + Restricted states
+    const mobileMember = renderToStaticMarkup(
+      React.createElement(MobileAppShell, {
+        initialSignedIn: true,
+        orgName: 'Atelier North',
+        userDisplayName: 'Studio Member',
+        userEmail: 'member@atelier.test',
+        userRole: 'member',
+        orgLifecycle: 'active',
+        isOffline: false
+      })
+    );
+    expect(mobileMember).toContain('home-dest-my_work');
+    expect(mobileMember).toContain('home-dest-contacts');
+    expect(mobileMember).not.toContain('home-dest-org_settings');
+
+    const mobileRestrictedOfflineAdmin = renderToStaticMarkup(
+      React.createElement(MobileAppShell, {
+        initialSignedIn: true,
+        orgName: 'Atelier North',
+        userDisplayName: 'Studio Admin',
+        userEmail: 'admin@atelier.test',
+        userRole: 'admin',
+        orgLifecycle: 'restricted',
+        isOffline: true
+      })
+    );
+    expect(mobileRestrictedOfflineAdmin).toContain('global-offline-indicator');
+    expect(mobileRestrictedOfflineAdmin).toContain('restricted-home-banner');
+    expect(mobileRestrictedOfflineAdmin).toContain('Review subscription');
+    expect(mobileRestrictedOfflineAdmin).toContain('home-dest-org_settings');
+  });
+});

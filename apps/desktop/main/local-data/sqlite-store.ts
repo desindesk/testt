@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { TaskSummaryRecord } from '@cwos/domain';
 import {
   DomainError,
   OfflineLeaseEvaluationInput,
@@ -82,6 +83,7 @@ export class LocalSqliteStore {
   private activeSession: LocalStoreSession | null = null;
   private locked = true;
   private lastMonotonicClockMs = 0;
+  private clipboardListeners = new Set<() => void>();
 
   constructor(
     dbPath: string,
@@ -272,6 +274,44 @@ export class LocalSqliteStore {
         created_at TEXT NOT NULL,
         PRIMARY KEY (account_id, org_id, conflict_id)
       );
+
+      CREATE TABLE IF NOT EXISTS local_physical_operations (
+        op_id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        operation_kind TEXT NOT NULL,
+        source_identity_id TEXT NOT NULL,
+        destination_connection_id TEXT NOT NULL,
+        state TEXT NOT NULL,
+        encrypted_details TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS local_source_metadata (
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        inclusion_id TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        section_scope TEXT NOT NULL,
+        encrypted_metadata TEXT NOT NULL,
+        is_disconnected INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (account_id, org_id, inclusion_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS local_cloud_provider_tokens (
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        connection_id TEXT NOT NULL,
+        provider_kind TEXT NOT NULL,
+        provider_account_ref TEXT NOT NULL,
+        encrypted_token_json TEXT NOT NULL,
+        expires_at TEXT,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (account_id, org_id, connection_id)
+      );
     `);
 
     this.db
@@ -289,6 +329,16 @@ export class LocalSqliteStore {
         `INSERT OR IGNORE INTO local_schema_migrations (version, applied_at) VALUES ('0003_phase03_materialisation', ?)`
       )
       .run(new Date().toISOString());
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO local_schema_migrations (version, applied_at) VALUES ('0004_phase06_physical_ops_and_sources', ?)`
+      )
+      .run(new Date().toISOString());
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO local_schema_migrations (version, applied_at) VALUES ('0005_cloud_provider_oauth_vault', ?)`
+      )
+      .run(new Date().toISOString());
   }
 
   unlockSession(session: LocalStoreSession): void {
@@ -300,6 +350,13 @@ export class LocalSqliteStore {
     this.recoverInflightSendingOps(session.accountId);
   }
 
+  onSessionLocked(listener: () => void): () => void {
+    this.clipboardListeners.add(listener);
+    return () => {
+      this.clipboardListeners.delete(listener);
+    };
+  }
+
   lockSession(): void {
     if (this.activeSession) {
       this.keyProvider.lockAccountKey(this.activeSession.accountId);
@@ -308,6 +365,9 @@ export class LocalSqliteStore {
     }
     this.activeSession = null;
     this.locked = true;
+    for (const listener of this.clipboardListeners) {
+      listener();
+    }
   }
 
   isLocked(): boolean {
@@ -614,7 +674,9 @@ export class LocalSqliteStore {
           }
         : input.recordKind === 'project_about'
           ? { projectId: input.projectId, content: input.content }
-          : input.recordKind === 'task'
+          : input.recordKind === 'task' && input.task
+            ? input.task.payload
+            : input.recordKind === 'task'
             ? {
                 projectId: input.projectId,
                 title: input.title,
@@ -653,7 +715,10 @@ export class LocalSqliteStore {
       dueDate: input.dueDate ?? null,
       priority: input.priority,
       status: input.status,
-      fieldRevisions: input.baseFieldRevisions
+      fieldRevisions: input.baseFieldRevisions,
+      ...(input.task ? this.localTaskFields(input.task.summary) : {}),
+      lifecycle: 'active' as const,
+      personallyInvolved: input.recordKind === 'project' ? true : undefined
     };
     const encryptedRecord = encryptPayloadAesGcm(
       key,
@@ -765,6 +830,57 @@ export class LocalSqliteStore {
     }
   }
 
+  private localTaskFields(summary: TaskSummaryRecord) {
+    return {
+      title: summary.title,
+      content: summary.description,
+      projectId: summary.projectId,
+      status: summary.status,
+      startDate: summary.startDate,
+      dueDate: summary.dueDate,
+      priority: summary.priority,
+      fieldRevisions: summary.fieldRevisions,
+      lifecycle: summary.lifecycle,
+      summary
+    };
+  }
+
+  private hasOtherPendingOperation(
+    session: LocalStoreSession,
+    recordKind: string,
+    recordId: string,
+    exceptOpId: string
+  ): boolean {
+    return Boolean(
+      this.db
+        .prepare(
+          `SELECT 1 FROM local_sync_operations
+            WHERE account_id = ? AND org_id = ? AND record_kind = ? AND record_id = ? AND op_id <> ?
+              AND state IN ('pending_local', 'sending', 'retryable_failure') LIMIT 1`
+        )
+        .get(session.accountId, session.orgId, recordKind, recordId, exceptOpId)
+    );
+  }
+
+  /**
+   * The server keeps the rejected local values of a Task conflict, so once its current version arrives the
+   * device stops presenting the conflicting copy as its own.
+   */
+  private settleTaskConflict(session: LocalStoreSession, taskId: string): void {
+    this.db
+      .prepare(
+        `DELETE FROM local_sync_operations
+          WHERE account_id = ? AND org_id = ? AND record_kind = 'task' AND record_id = ? AND state = 'conflict'`
+      )
+      .run(session.accountId, session.orgId, taskId);
+    this.db
+      .prepare(
+        `UPDATE local_conflicts SET status = 'resolved'
+          WHERE account_id = ? AND org_id = ? AND record_kind = 'task' AND record_id = ? AND status = 'open'`
+      )
+      .run(session.accountId, session.orgId, taskId);
+  }
+
   getOperationEnvelope(opId: string): SyncOperationEnvelope | null {
     const { session, key } = this.getSessionKey();
     const row = this.db
@@ -779,13 +895,14 @@ export class LocalSqliteStore {
     ) as SyncOperationEnvelope;
   }
 
-  listPendingOperations(): SyncOperationEnvelope[] {    const { session, key } = this.getSessionKey();
+  listPendingOperations(): SyncOperationEnvelope[] {
+    const { session, key } = this.getSessionKey();
     const rows = this.db
       .prepare(
         `SELECT op_id, encrypted_envelope
            FROM local_sync_operations
           WHERE account_id = ? AND org_id = ? AND state IN ('pending_local', 'retryable_failure')
-          ORDER BY created_at ASC`
+          ORDER BY created_at ASC, rowid ASC`
       )
       .all(session.accountId, session.orgId) as Array<{ op_id: string; encrypted_envelope: string }>;
 
@@ -845,7 +962,14 @@ export class LocalSqliteStore {
         )
         .run(params.state, params.rejectionReason ?? null, nowIso, params.opId, session.accountId);
 
-      if (params.state === 'server_accepted' && params.serverRevision !== undefined) {
+      // A later local edit of the same Task is still queued: keep showing it, not the older accepted state.
+      const keepNewerLocalTask =
+        row.record_kind === 'task' &&
+        this.hasOtherPendingOperation(session, 'task', row.record_id, row.op_id);
+
+      if (keepNewerLocalTask) {
+        // The queued operation's own outcome will settle the record.
+      } else if (params.state === 'server_accepted' && params.serverRevision !== undefined) {
         if (params.resolvedContent) {
           const existingRec = this.db
             .prepare(
@@ -1095,6 +1219,12 @@ export class LocalSqliteStore {
               WHERE account_id = ? AND org_id = ? AND project_id = ?`
           )
           .run(session.accountId, session.orgId, recordId);
+        this.db
+          .prepare(
+            `DELETE FROM local_source_metadata
+              WHERE account_id = ? AND org_id = ? AND project_id = ?`
+          )
+          .run(session.accountId, session.orgId, recordId);
       }
 
       this.db.exec('COMMIT;');
@@ -1137,9 +1267,14 @@ export class LocalSqliteStore {
         sectionId?: string | null;
         subsectionId?: string | null;
         dueDate?: string | null;
-        priority?: 'low' | 'normal' | 'high' | 'urgent';
+        priority?: 'none' | 'low' | 'medium' | 'high';
+        summary?: TaskSummaryRecord;
         status?: 'open' | 'in_progress' | 'completed' | 'cancelled';
         fieldRevisions?: Record<string, number>;
+        lifecycle?: 'active' | 'archived' | 'trashed';
+        personallyInvolved?: boolean;
+        effectiveAccess?: 'view' | 'edit' | 'full';
+        thumbnailUrl?: string | null;
       };
 
       return {
@@ -1154,6 +1289,11 @@ export class LocalSqliteStore {
         priority: dec.priority,
         status: dec.status,
         fieldRevisions: dec.fieldRevisions,
+        lifecycle: dec.lifecycle,
+        personallyInvolved: dec.personallyInvolved,
+        effectiveAccess: dec.effectiveAccess,
+        thumbnailUrl: dec.thumbnailUrl ?? null,
+        ...(dec.summary ? { summary: dec.summary } : {}),
         rowRevision: r.row_revision,
         syncState: r.sync_state,
         updatedAt: r.updated_at
@@ -1632,6 +1772,7 @@ export class LocalSqliteStore {
           if (this.hasNewerPendingLocalRecord(session, entry.recordKind, entry.recordId, entry.rowRevision)) {
             break;
           }
+          if (entry.recordKind === 'task') this.settleTaskConflict(session, entry.recordId);
           const recordPayload = this.normalizeRecordPayload(entry.recordKind, entry.recordId, payload);
           this.writeMaterialisedRecord(
             session,
@@ -1673,6 +1814,18 @@ export class LocalSqliteStore {
       (bootstrap.projects ?? []).filter((p) => p.lifecycle === 'active').map((p) => p.id)
     );
 
+    // Task authority can come from assignment or standalone ownership, so it is not derived from Projects.
+    const visibleTaskIds = new Set((bootstrap.tasks ?? []).map((t) => t.id));
+    const isTaskOpPermitted = (
+      recordId: string,
+      operationType: string,
+      projectId: unknown,
+      provisional: ReadonlySet<string>
+    ) =>
+      visibleTaskIds.has(recordId) ||
+      (operationType === 'task_create' &&
+        (typeof projectId !== 'string' || allowedProjectIds.has(projectId) || provisional.has(projectId)));
+
     session.orgLifecycle = bootstrap.orgLifecycle;
     session.authorizationEpoch = bootstrap.authorizationEpoch;
 
@@ -1697,6 +1850,18 @@ export class LocalSqliteStore {
       for (const op of pendingOpsRows) {
         if (op.operation_type === 'project_create') {
           provisionalOfflineProjectIds.add(op.record_id);
+        }
+      }
+      const permittedPendingTaskIds = new Set<string>();
+      for (const op of pendingOpsRows) {
+        if (op.record_kind !== 'task') continue;
+        const env = JSON.parse(
+          decryptPayloadAesGcm(key, `op:${op.op_id}`, op.encrypted_envelope)
+        ) as SyncOperationEnvelope;
+        if (
+          isTaskOpPermitted(op.record_id, op.operation_type, env.payload.projectId, provisionalOfflineProjectIds)
+        ) {
+          permittedPendingTaskIds.add(op.record_id);
         }
       }
 
@@ -1733,8 +1898,14 @@ export class LocalSqliteStore {
       }
 
       for (const rec of preservedPendingRecords) {
+        if (rec.record_kind === 'task' && rec.sync_state === 'conflict') {
+          this.settleTaskConflict(session, rec.record_id);
+          continue;
+        }
         const stillPermitted =
-          allowedProjectIds.has(rec.project_id) || provisionalOfflineProjectIds.has(rec.project_id);
+          rec.record_kind === 'task'
+            ? permittedPendingTaskIds.has(rec.record_id)
+            : allowedProjectIds.has(rec.project_id) || provisionalOfflineProjectIds.has(rec.project_id);
         if (stillPermitted) {
           pendingRecordKeys.add(`${rec.record_kind}:${rec.record_id}`);
           this.db
@@ -1780,7 +1951,13 @@ export class LocalSqliteStore {
             : typeof env.payload.projectId === 'string'
               ? env.payload.projectId
               : null;
-        if (targetProjId && !allowedProjectIds.has(targetProjId) && !provisionalOfflineProjectIds.has(targetProjId)) {
+        const accessLost =
+          op.record_kind === 'task'
+            ? !permittedPendingTaskIds.has(op.record_id)
+            : targetProjId !== null &&
+              !allowedProjectIds.has(targetProjId) &&
+              !provisionalOfflineProjectIds.has(targetProjId);
+        if (accessLost) {
           const qEnc = encryptPayloadAesGcm(
             key,
             `quarantine:${session.accountId}:${op.op_id}`,
@@ -1816,6 +1993,10 @@ export class LocalSqliteStore {
               sectionId: project.sectionId ?? null,
               subsectionId: project.subsectionId ?? null,
               lifecycle: project.lifecycle,
+              trashedAt: project.trashedAt ?? null,
+              thumbnailUrl: project.thumbnailUrl ?? null,
+              personallyInvolved: project.personallyInvolved ?? false,
+              effectiveAccess: project.effectiveAccess,
               aboutRevision: project.aboutRevision ?? 1,
               hierarchyRevision: project.hierarchyRevision ?? 1
             },
@@ -1897,10 +2078,12 @@ export class LocalSqliteStore {
             content: task.description,
             projectId: task.projectId,
             status: task.status,
+            startDate: task.startDate ?? null,
             dueDate: task.dueDate,
             priority: task.priority,
             lifecycle: task.lifecycle,
-            fieldRevisions: task.fieldRevisions
+            fieldRevisions: task.fieldRevisions,
+            ...(task.summary ? { summary: task.summary } : {})
           },
           task.rowRevision,
           'server_accepted',
@@ -2280,6 +2463,8 @@ export class LocalSqliteStore {
       | undefined;
     if (!row) return false;
     const pending = row.sync_state === 'pending_local' || row.sync_state === 'sending' || row.sync_state === 'retryable_failure';
+    // A queued Task edit is merged field by field on the server; until then the local copy stands.
+    if (recordKind === 'task') return pending;
     return pending && row.row_revision >= incomingRevision;
   }
 
@@ -2296,6 +2481,16 @@ export class LocalSqliteStore {
         sectionId: payload.sectionId ?? null,
         subsectionId: payload.subsectionId ?? null,
         lifecycle: payload.lifecycle ?? 'active',
+        trashedAt: payload.trashedAt ?? null,
+        thumbnailUrl: payload.thumbnailUrl ?? null,
+        personallyInvolved:
+          typeof payload.personallyInvolved === 'boolean' ? payload.personallyInvolved : undefined,
+        effectiveAccess:
+          payload.effectiveAccess === 'view' ||
+          payload.effectiveAccess === 'edit' ||
+          payload.effectiveAccess === 'full'
+            ? payload.effectiveAccess
+            : undefined,
         aboutRevision: payload.aboutRevision ?? 1,
         hierarchyRevision: payload.hierarchyRevision ?? 1,
         nameRevision: payload.nameRevision ?? 1
@@ -2315,10 +2510,12 @@ export class LocalSqliteStore {
         content: String(payload.description ?? payload.content ?? ''),
         projectId: payload.projectId ?? null,
         status: payload.status ?? 'open',
+        startDate: payload.startDate ?? null,
         dueDate: payload.dueDate ?? null,
-        priority: payload.priority ?? 'normal',
+        priority: payload.priority ?? 'none',
         lifecycle: payload.lifecycle ?? 'active',
-        fieldRevisions: payload.fieldRevisions ?? {}
+        fieldRevisions: payload.fieldRevisions ?? {},
+        ...(payload.summary ? { summary: payload.summary } : {})
       };
     }
     return {
@@ -2699,6 +2896,258 @@ export class LocalSqliteStore {
          ON CONFLICT(account_id, org_id) DO UPDATE SET cursor = excluded.cursor, updated_at = excluded.updated_at`
       )
       .run(session.accountId, session.orgId, cursor, new Date().toISOString());
+  }
+
+  recordPhysicalOperation(entry: {
+    opId: string;
+    operationKind: string;
+    sourceIdentityId: string;
+    destinationConnectionId: string;
+    state: string;
+    details: Record<string, unknown>;
+  }): void {
+    const { session, key } = this.getSessionKey();
+    const nowIso = new Date().toISOString();
+    const encryptedDetails = encryptPayloadAesGcm(
+      key,
+      `physop:${session.accountId}:${entry.opId}`,
+      JSON.stringify(entry.details)
+    );
+    this.db
+      .prepare(
+        `INSERT INTO local_physical_operations (
+           op_id, account_id, org_id, device_id, operation_kind, source_identity_id,
+           destination_connection_id, state, encrypted_details, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(op_id) DO UPDATE SET
+           state = excluded.state,
+           encrypted_details = excluded.encrypted_details,
+           updated_at = excluded.updated_at`
+      )
+      .run(
+        entry.opId,
+        session.accountId,
+        session.orgId,
+        session.deviceId,
+        entry.operationKind,
+        entry.sourceIdentityId,
+        entry.destinationConnectionId,
+        entry.state,
+        encryptedDetails,
+        nowIso,
+        nowIso
+      );
+  }
+
+  getPhysicalOperation(opId: string): {
+    opId: string;
+    operationKind: string;
+    state: string;
+    details: Record<string, unknown>;
+    updatedAt: string;
+  } | null {
+    const { session, key } = this.getSessionKey();
+    const row = this.db
+      .prepare(
+        `SELECT op_id, operation_kind, state, encrypted_details, updated_at
+           FROM local_physical_operations
+          WHERE op_id = ? AND account_id = ? AND org_id = ?`
+      )
+      .get(opId, session.accountId, session.orgId) as
+      | {
+          op_id: string;
+          operation_kind: string;
+          state: string;
+          encrypted_details: string;
+          updated_at: string;
+        }
+      | undefined;
+    if (!row) return null;
+    const details = JSON.parse(
+      decryptPayloadAesGcm(key, `physop:${session.accountId}:${row.op_id}`, row.encrypted_details)
+    ) as Record<string, unknown>;
+    return {
+      opId: row.op_id,
+      operationKind: row.operation_kind,
+      state: row.state,
+      details,
+      updatedAt: row.updated_at
+    };
+  }
+
+  saveSectionSourceMetadata(entry: {
+    inclusionId: string;
+    projectId: string;
+    sectionScope: SectionScopeKind;
+    metadata: Record<string, unknown>;
+    isDisconnected?: boolean;
+  }): void {
+    const { session, key } = this.getSessionKey();
+    const nowIso = new Date().toISOString();
+    const encrypted = encryptPayloadAesGcm(
+      key,
+      `srcmeta:${session.accountId}:${entry.inclusionId}`,
+      JSON.stringify(entry.metadata)
+    );
+    this.db
+      .prepare(
+        `INSERT INTO local_source_metadata (
+           account_id, org_id, inclusion_id, project_id, section_scope,
+           encrypted_metadata, is_disconnected, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(account_id, org_id, inclusion_id) DO UPDATE SET
+           encrypted_metadata = excluded.encrypted_metadata,
+           is_disconnected = excluded.is_disconnected,
+           updated_at = excluded.updated_at`
+      )
+      .run(
+        session.accountId,
+        session.orgId,
+        entry.inclusionId,
+        entry.projectId,
+        entry.sectionScope,
+        encrypted,
+        entry.isDisconnected ? 1 : 0,
+        nowIso
+      );
+  }
+
+  deleteSectionSourceMetadata(inclusionId: string): void {
+    const { session } = this.getSessionKey();
+    this.db
+      .prepare(
+        `DELETE FROM local_source_metadata WHERE account_id = ? AND org_id = ? AND inclusion_id = ?`
+      )
+      .run(session.accountId, session.orgId, inclusionId);
+  }
+
+  saveCloudProviderToken(entry: {
+    connectionId: string;
+    providerKind: 'google_drive' | 'onedrive' | 'dropbox';
+    providerAccountRef: string;
+    accessToken: string;
+    refreshToken?: string;
+    scope?: string;
+    expiresAt?: string | null;
+  }): void {
+    const { session, key } = this.getSessionKey();
+    const nowIso = new Date().toISOString();
+    const encrypted = encryptPayloadAesGcm(
+      key,
+      `cloudtok:${session.accountId}:${entry.connectionId}`,
+      JSON.stringify({
+        accessToken: entry.accessToken,
+        refreshToken: entry.refreshToken ?? null,
+        scope: entry.scope ?? null
+      })
+    );
+    this.db
+      .prepare(
+        `INSERT INTO local_cloud_provider_tokens (
+           account_id, org_id, connection_id, provider_kind, provider_account_ref,
+           encrypted_token_json, expires_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(account_id, org_id, connection_id) DO UPDATE SET
+           provider_kind = excluded.provider_kind,
+           provider_account_ref = excluded.provider_account_ref,
+           encrypted_token_json = excluded.encrypted_token_json,
+           expires_at = excluded.expires_at,
+           updated_at = excluded.updated_at`
+      )
+      .run(
+        session.accountId,
+        session.orgId,
+        entry.connectionId,
+        entry.providerKind,
+        entry.providerAccountRef,
+        encrypted,
+        entry.expiresAt ?? null,
+        nowIso
+      );
+  }
+
+  getCloudProviderToken(connectionId: string): {
+    connectionId: string;
+    providerKind: 'google_drive' | 'onedrive' | 'dropbox';
+    providerAccountRef: string;
+    accessToken: string;
+    refreshToken: string | null;
+    scope: string | null;
+    expiresAt: string | null;
+  } | null {
+    const { session, key } = this.getSessionKey();
+    const row = this.db
+      .prepare(
+        `SELECT connection_id, provider_kind, provider_account_ref, encrypted_token_json, expires_at
+           FROM local_cloud_provider_tokens
+          WHERE account_id = ? AND org_id = ? AND connection_id = ?`
+      )
+      .get(session.accountId, session.orgId, connectionId) as
+      | {
+          connection_id: string;
+          provider_kind: 'google_drive' | 'onedrive' | 'dropbox';
+          provider_account_ref: string;
+          encrypted_token_json: string;
+          expires_at: string | null;
+        }
+      | undefined;
+    if (!row) return null;
+    const parsed = JSON.parse(
+      decryptPayloadAesGcm(
+        key,
+        `cloudtok:${session.accountId}:${row.connection_id}`,
+        row.encrypted_token_json
+      )
+    ) as { accessToken: string; refreshToken: string | null; scope: string | null };
+    return {
+      connectionId: row.connection_id,
+      providerKind: row.provider_kind,
+      providerAccountRef: row.provider_account_ref,
+      accessToken: parsed.accessToken,
+      refreshToken: parsed.refreshToken,
+      scope: parsed.scope,
+      expiresAt: row.expires_at
+    };
+  }
+
+  listCloudProviderTokens(): Array<{
+    connectionId: string;
+    providerKind: 'google_drive' | 'onedrive' | 'dropbox';
+    providerAccountRef: string;
+    expiresAt: string | null;
+    updatedAt: string;
+  }> {
+    const { session } = this.getSessionKey();
+    const rows = this.db
+      .prepare(
+        `SELECT connection_id, provider_kind, provider_account_ref, expires_at, updated_at
+           FROM local_cloud_provider_tokens
+          WHERE account_id = ? AND org_id = ?`
+      )
+      .all(session.accountId, session.orgId) as Array<{
+      connection_id: string;
+      provider_kind: 'google_drive' | 'onedrive' | 'dropbox';
+      provider_account_ref: string;
+      expires_at: string | null;
+      updated_at: string;
+    }>;
+    return rows.map((r) => ({
+      connectionId: r.connection_id,
+      providerKind: r.provider_kind,
+      providerAccountRef: r.provider_account_ref,
+      expiresAt: r.expires_at,
+      updatedAt: r.updated_at
+    }));
+  }
+
+  deleteCloudProviderToken(connectionId: string): void {
+    const { session } = this.getSessionKey();
+    this.db
+      .prepare(
+        `DELETE FROM local_cloud_provider_tokens
+          WHERE account_id = ? AND org_id = ? AND connection_id = ?`
+      )
+      .run(session.accountId, session.orgId, connectionId);
   }
 
   close(): void {

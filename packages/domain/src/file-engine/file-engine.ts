@@ -4,6 +4,8 @@ import {
   SourceInclusionId
 } from '../identities';
 import {
+  OrganisationRole,
+  PhysicalOperationState,
   SectionScopeKind,
   SourceAvailabilityState,
   StorageProviderKind,
@@ -18,6 +20,7 @@ export interface PhysicalIdentityEvidence {
   sizeBytes?: number;
   headerSha256?: string;
   observedName: string;
+  lastModifiedAt?: string;
 }
 
 export interface SourceInclusionRecord {
@@ -167,4 +170,345 @@ export function isLibraryTransferAllowed(params: {
   }
 
   return { allowed: true };
+}
+
+export interface ProviderCapabilityAssessment {
+  providerKind: StorageProviderKind;
+  implemented: boolean;
+  isCloudProvider: boolean;
+  isSharedNetwork: boolean;
+  supportsTrash: boolean;
+  requiresPerDeviceMapping: boolean;
+  requiresExplicitOAuth?: boolean;
+  unavailableReason?: string;
+}
+
+/**
+ * Declares storage provider capabilities across OS-native (Local/NAS SMB) and HTTP OAuth cloud adapters
+ * (`google_drive`, `onedrive`, `dropbox`) while keeping login identity separate from storage consent (Phase 06 §7).
+ */
+export function assessProviderCapabilities(providerKind: StorageProviderKind): ProviderCapabilityAssessment {
+  switch (providerKind) {
+    case 'local_fs':
+      return {
+        providerKind,
+        implemented: true,
+        isCloudProvider: false,
+        isSharedNetwork: false,
+        supportsTrash: true,
+        requiresPerDeviceMapping: true,
+        requiresExplicitOAuth: false
+      };
+    case 'nas_smb':
+      return {
+        providerKind,
+        implemented: true,
+        isCloudProvider: false,
+        isSharedNetwork: true,
+        supportsTrash: false,
+        requiresPerDeviceMapping: true,
+        requiresExplicitOAuth: false
+      };
+    case 'google_drive':
+    case 'onedrive':
+    case 'dropbox':
+      return {
+        providerKind,
+        implemented: true,
+        isCloudProvider: true,
+        isSharedNetwork: true,
+        supportsTrash: true,
+        requiresPerDeviceMapping: false,
+        requiresExplicitOAuth: true
+      };
+  }
+}
+
+export const PHYSICAL_OP_ALLOWED_TRANSITIONS: Record<
+  PhysicalOperationState,
+  readonly PhysicalOperationState[]
+> = {
+  proposed: ['precondition_checked', 'blocked', 'failed_precondition', 'cancelled'],
+  precondition_checked: ['approved', 'blocked', 'failed_precondition', 'cancelled'],
+  approved: ['executing', 'blocked', 'failed_precondition', 'cancelled'],
+  executing: ['verifying', 'partial_requires_review', 'uncertain', 'needs_reconciliation', 'cancelled'],
+  verifying: ['confirmed', 'partial_requires_review', 'uncertain', 'needs_reconciliation'],
+  confirmed: [],
+  partial_requires_review: ['needs_reconciliation', 'confirmed', 'cancelled'],
+  uncertain: ['needs_reconciliation', 'confirmed', 'partial_requires_review'],
+  needs_reconciliation: ['confirmed', 'partial_requires_review', 'cancelled'],
+  blocked: [],
+  failed_precondition: [],
+  cancelled: []
+};
+
+export function transitionPhysicalOpState(
+  current: PhysicalOperationState,
+  next: PhysicalOperationState
+): PhysicalOperationState {
+  if (current === next) return current;
+  const allowed = PHYSICAL_OP_ALLOWED_TRANSITIONS[current] ?? [];
+  if (!allowed.includes(next)) {
+    throw new Error(`Invalid physical operation transition: ${current} -> ${next}`);
+  }
+  return next;
+}
+
+/**
+ * Returns true if derived preview/search/index caches MUST be invalidated immediately (Phase 06 §24).
+ */
+export function shouldInvalidateDerivedArtifacts(params: {
+  availability: SourceAvailabilityState;
+  hiddenFromSection?: boolean;
+  disconnected?: boolean;
+}): boolean {
+  if (params.hiddenFromSection || params.disconnected) {
+    return true;
+  }
+  return (
+    params.availability === 'disconnected' ||
+    params.availability === 'permission_revoked' ||
+    params.availability === 'provider_permission_revoked' ||
+    params.availability === 'physically_deleted' ||
+    params.availability === 'identity_ambiguous' ||
+    params.availability === 'reauth_required'
+  );
+}
+
+/**
+ * Enforces Organisation Library master write protection alongside Section transfer rules (Product §22, §12).
+ */
+export function evaluateLibraryOperationPolicy(params: {
+  actorRole: OrganisationRole;
+  sourceSection: SectionScopeKind;
+  destinationSection: SectionScopeKind;
+  sourceProjectId?: string;
+  destinationProjectId?: string;
+  operation: 'create_folder' | 'rename' | 'copy' | 'move' | 'delete_from_storage';
+}): { allowed: boolean; reason?: string } {
+  const { actorRole, sourceSection, destinationSection, sourceProjectId, destinationProjectId, operation } =
+    params;
+
+  if (destinationSection === 'organisation_library' && actorRole === 'member') {
+    return {
+      allowed: false,
+      reason: 'Organisation Library master storage is read-only for ordinary Members'
+    };
+  }
+
+  if (
+    sourceSection === 'organisation_library' &&
+    (operation === 'rename' || operation === 'delete_from_storage') &&
+    actorRole === 'member'
+  ) {
+    return {
+      allowed: false,
+      reason: 'Ordinary Members cannot rename or delete Organisation Library masters'
+    };
+  }
+
+  if (operation === 'copy' || operation === 'move') {
+    return isLibraryTransferAllowed({
+      sourceSection,
+      destinationSection,
+      sourceProjectId,
+      destinationProjectId,
+      operation
+    });
+  }
+
+  return { allowed: true };
+}
+
+export type WorkSpaceSortBy = 'name' | 'stage' | 'progress' | 'application';
+
+export type WorkSpaceMetadataColumnKey =
+  | 'description'
+  | 'stage'
+  | 'progress'
+  | 'referenceNumber'
+  | 'application';
+
+export const DEFAULT_WORK_SPACE_COLUMN_ORDER: readonly WorkSpaceMetadataColumnKey[] = [
+  'description',
+  'stage',
+  'progress',
+  'referenceNumber',
+  'application'
+];
+
+export interface WorkSpaceFilterCriteria {
+  stage?: string | '__UNSET__';
+  progress?: WorkSpaceProgress | '__UNSET__';
+  application?: string;
+}
+
+export interface WorkSpaceApplicationDetection {
+  detectedApplication: string;
+  textExtractionSupported: boolean;
+  /** Phase 07 §18: Extension inference never proves app installation or binary content understanding */
+  contentUnderstood: boolean;
+}
+
+const STUDIO_EXTENSION_APPS: ReadonlyArray<{
+  extensions: readonly string[];
+  app: string;
+  textSupported: boolean;
+}> = [
+  { extensions: ['.dwg'], app: 'AutoCAD', textSupported: false },
+  { extensions: ['.dxf'], app: 'CAD Exchange', textSupported: false },
+  { extensions: ['.rvt', '.rfa', '.rte'], app: 'Autodesk Revit', textSupported: false },
+  { extensions: ['.skp', '.skb'], app: 'SketchUp', textSupported: false },
+  { extensions: ['.3dm'], app: 'Rhino 3D', textSupported: false },
+  { extensions: ['.ifc'], app: 'BIM IFC', textSupported: false },
+  { extensions: ['.psd', '.psb'], app: 'Adobe Photoshop', textSupported: false },
+  { extensions: ['.ai', '.eps'], app: 'Adobe Illustrator', textSupported: false },
+  { extensions: ['.indd', '.idml'], app: 'Adobe InDesign', textSupported: false },
+  { extensions: ['.shp', '.qgs', '.qgz', '.geojson', '.kml', '.kmz', '.gpkg'], app: 'GIS', textSupported: false },
+  { extensions: ['.pdf'], app: 'PDF Document', textSupported: true },
+  { extensions: ['.png', '.jpg', '.jpeg', '.tif', '.tiff', '.exr', '.webp', '.bmp'], app: 'Render / Image', textSupported: false },
+  { extensions: ['.docx', '.doc'], app: 'Word Document', textSupported: true },
+  { extensions: ['.xlsx', '.xls', '.csv'], app: 'Excel Spreadsheet', textSupported: true },
+  { extensions: ['.pptx', '.ppt'], app: 'PowerPoint Presentation', textSupported: true },
+  { extensions: ['.txt'], app: 'Plain Text', textSupported: true },
+  { extensions: ['.md'], app: 'Markdown', textSupported: true }
+];
+
+export function detectApplicationFromFileName(fileName: string): WorkSpaceApplicationDetection {
+  const dotIdx = fileName.lastIndexOf('.');
+  const ext = dotIdx >= 0 ? fileName.slice(dotIdx).toLowerCase() : '';
+  for (const item of STUDIO_EXTENSION_APPS) {
+    if (item.extensions.includes(ext)) {
+      return {
+        detectedApplication: item.app,
+        textExtractionSupported: item.textSupported,
+        contentUnderstood: item.textSupported
+      };
+    }
+  }
+  return {
+    detectedApplication: 'Other File',
+    textExtractionSupported: false,
+    contentUnderstood: false
+  };
+}
+
+export interface SortableWorkSpaceFileRow {
+  name: string;
+  stage?: string | null;
+  progress?: WorkSpaceProgress | null;
+  application?: string | null;
+}
+
+const PROGRESS_SORT_RANK: Record<WorkSpaceProgress, number> = {
+  'Not Started': 1,
+  'In Progress': 2,
+  'Nearly Complete': 3,
+  Complete: 4
+};
+
+export function sortWorkSpaceFiles<T extends SortableWorkSpaceFileRow>(
+  files: readonly T[],
+  sortBy: WorkSpaceSortBy = 'name'
+): T[] {
+  return [...files].sort((a, b) => {
+    if (sortBy === 'stage') {
+      const sa = a.stage?.trim() || '\uffff';
+      const sb = b.stage?.trim() || '\uffff';
+      const cmp = sa.localeCompare(sb, undefined, { sensitivity: 'base' });
+      if (cmp !== 0) return cmp;
+    } else if (sortBy === 'progress') {
+      const pa = a.progress ? PROGRESS_SORT_RANK[a.progress] : 99;
+      const pb = b.progress ? PROGRESS_SORT_RANK[b.progress] : 99;
+      if (pa !== pb) return pa - pb;
+    } else if (sortBy === 'application') {
+      const aa = a.application?.trim() || '\uffff';
+      const ab = b.application?.trim() || '\uffff';
+      const cmp = aa.localeCompare(ab, undefined, { sensitivity: 'base' });
+      if (cmp !== 0) return cmp;
+    }
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  });
+}
+
+export function filterWorkSpaceFiles<T extends SortableWorkSpaceFileRow>(
+  files: readonly T[],
+  filter: WorkSpaceFilterCriteria
+): T[] {
+  return files.filter((row) => {
+    if (filter.stage) {
+      if (filter.stage === '__UNSET__') {
+        if (row.stage && row.stage.trim().length > 0) return false;
+      } else if ((row.stage ?? '') !== filter.stage) {
+        return false;
+      }
+    }
+    if (filter.progress) {
+      if (filter.progress === '__UNSET__') {
+        if (row.progress) return false;
+      } else if (row.progress !== filter.progress) {
+        return false;
+      }
+    }
+    if (filter.application) {
+      if ((row.application ?? '') !== filter.application) return false;
+    }
+    return true;
+  });
+}
+
+export interface WorkSpaceDashboardSummary {
+  totalVisibleFiles: number;
+  byStage: Array<{ label: string; count: number }>;
+  byProgress: Array<{
+    label: 'Not set' | WorkSpaceProgress;
+    count: number;
+  }>;
+}
+
+/**
+ * Exposes authorised Stage & Progress file aggregates for the Project Dashboard hook (§28).
+ * Distinctly represents missing Stage or Progress as 'Not set' (NEVER merges unset Progress into Not Started).
+ */
+export function computeProjectWorkSpaceDashboardSummary(
+  visibleNonDirectoryFiles: ReadonlyArray<{
+    stage?: string | null;
+    progress?: WorkSpaceProgress | null;
+    hiddenFromSection?: boolean;
+  }>
+): WorkSpaceDashboardSummary {
+  const stageCounts = new Map<string, number>();
+  const progressCounts = new Map<'Not set' | WorkSpaceProgress, number>([
+    ['Not set', 0],
+    ['Not Started', 0],
+    ['In Progress', 0],
+    ['Nearly Complete', 0],
+    ['Complete', 0]
+  ]);
+
+  let totalVisibleFiles = 0;
+  for (const file of visibleNonDirectoryFiles) {
+    if (file.hiddenFromSection) continue;
+    totalVisibleFiles += 1;
+
+    const stageLabel = file.stage && file.stage.trim().length > 0 ? file.stage.trim() : 'Not set';
+    stageCounts.set(stageLabel, (stageCounts.get(stageLabel) ?? 0) + 1);
+
+    const progressLabel: 'Not set' | WorkSpaceProgress = file.progress ?? 'Not set';
+    progressCounts.set(progressLabel, (progressCounts.get(progressLabel) ?? 0) + 1);
+  }
+
+  return {
+    totalVisibleFiles,
+    byStage: Array.from(stageCounts.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => {
+        if (a.label === 'Not set') return 1;
+        if (b.label === 'Not set') return -1;
+        return a.label.localeCompare(b.label);
+      }),
+    byProgress: Array.from(progressCounts.entries())
+      .filter(([, count]) => count > 0 || totalVisibleFiles === 0)
+      .map(([label, count]) => ({ label, count }))
+  };
 }

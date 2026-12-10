@@ -1,53 +1,219 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { DomainError } from '@cwos/domain';
-import { DesktopSourceStatus } from '@cwos/desktop-contracts';
-import { ObservedFileEntry } from '../../utility/file-identity/file-identity';
+import {
+  DomainError,
+  PhysicalIdentityEvidence,
+  SectionScopeKind,
+  SourceAvailabilityState,
+  SourceInclusionRecord,
+  StorageProviderKind,
+  WorkSpaceProgress,
+  asBrand,
+  deduplicateSectionInclusions,
+  detectApplicationFromFileName,
+  evaluatePhysicalIdentityConfidence,
+  evaluateWorkSpaceMetadataFieldMerge,
+  shouldInvalidateDerivedArtifacts
+} from '@cwos/domain';
+import {
+  DesktopSourceConnectionSummary,
+  DesktopSourceEntrySummary,
+  DesktopSourceStatus,
+  ListSourceEntriesResult
+} from '@cwos/desktop-contracts';
+import {
+  ObservedFileEntry,
+  extractFileIdentityEvidence,
+  matchObservedIdentity
+} from '../../utility/file-identity/file-identity';
+import { LocalFileMetadataSummary, inspectMetadataOnly } from '../../utility/indexing/metadata-indexer';
 import { scanDirectoryBounded } from '../../utility/scanning/scanner';
+import {
+  CloudStorageProviderKind,
+  StorageProviderAdapter,
+  createStorageProviderAdapter
+} from '../providers/storage-providers';
+import { UtilityWorkerCoordinator } from '../utility/utility-runner';
 
 export interface BoundSelectionTicket {
   selectionToken: string;
   contextId: string;
   resolvedPath: string;
+  selectionKind: 'folder' | 'files';
   providerKind: 'local_fs' | 'nas_smb';
   expiresAtMs: number;
   consumed: boolean;
+}
+
+export interface BoundConnectionEntry {
+  fullPath: string;
+  entry: ObservedFileEntry;
+  inclusionId: string;
+  availability: SourceAvailabilityState;
 }
 
 export interface BoundConnectionRecord {
   connectionId: string;
   contextId: string;
   rootPath: string;
-  providerKind: 'local_fs' | 'nas_smb';
-  sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
-  entriesByIdentityId: Map<string, { fullPath: string; entry: ObservedFileEntry }>;
+  displayName?: string;
+  providerAccountRef?: string;
+  providerKind: StorageProviderKind;
+  sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'note_attachment';
+  scopeOwnership: 'personal' | 'organisation';
+  isFolderRoot: boolean;
+  entriesByIdentityId: Map<string, BoundConnectionEntry>;
   lastCheckedAt: string;
+  lastCheckpoint?: string;
   state: DesktopSourceStatus['state'];
+  diagnosticMessage?: string;
+}
+
+export interface PhysicalIdentityRecord {
+  physicalIdentityId: string;
+  providerKind: StorageProviderKind;
+  evidence: PhysicalIdentityEvidence;
+  sourceRevision: number;
+  isDirectory: boolean;
+  lastKnownFullPath: string;
+}
+
+export interface BoundInclusionState {
+  inclusionId: string;
+  connectionId: string;
+  contextId: string;
+  sectionScope: SectionScopeKind;
+  physicalIdentityId: string;
+  isFolderRoot: boolean;
+  displayName: string;
+  relativePath: string;
+  availability: SourceAvailabilityState;
+  hiddenFromSection: boolean;
+  isDisconnected: boolean;
+}
+
+export interface SectionMetadataEntry {
+  inclusionId: string;
+  sectionScope: SectionScopeKind;
+  description?: string;
+  stage?: string;
+  progress?: WorkSpaceProgress;
+  referenceNumber?: string;
+  detectedApplication?: string;
+  rowRevision: number;
+  fieldRevisions: Record<'description' | 'stage' | 'progress' | 'referenceNumber', number>;
+  updatedAt: string;
 }
 
 export function isNetworkUncOrSmbPath(targetPath: string): boolean {
   const t = targetPath.trim();
-  return t.startsWith('\\\\') || t.startsWith('//') || t.startsWith('smb://');
+  return (
+    t.startsWith('\\\\') ||
+    t.startsWith('//') ||
+    t.startsWith('smb://') ||
+    /^\/mnt\/nas/i.test(t)
+  );
 }
 
 /**
- * Capability registry owned exclusively by Electron main process (Tech Spec §40.3):
- * Renderer receives opaque UUID capability tokens (`selectionToken`, `connectionId`, `sourceIdentityId`),
- * NEVER arbitrary raw OS filesystem paths!
+ * Capability registry owned exclusively by Electron main process (Phase 06 §5–12; Tech Spec §40.3):
+ * - Separates physical source identity, connection/source inclusion, and per-section context metadata.
+ * - Supports folder roots and individually selected existing files without parent folder connection.
+ * - Deduplicates overlapping inclusions visually while preserving independent surviving connections.
+ * - Never auto-relinks ambiguous identities by filename/path alone.
+ * - Never exposes raw filesystem paths across IPC.
  */
 export class SourceCapabilityRegistry {
   private readonly selectionTickets = new Map<string, BoundSelectionTicket>();
   private readonly connections = new Map<string, BoundConnectionRecord>();
-  private readonly identityToConnection = new Map<string, string>();
+  private readonly physicalIdentities = new Map<string, PhysicalIdentityRecord>();
+  private readonly inclusions = new Map<string, BoundInclusionState>();
+  private readonly sectionMetadata = new Map<string, SectionMetadataEntry>();
+  private readonly derivedIndexCache = new Map<string, LocalFileMetadataSummary>();
+  private readonly identityToConnections = new Map<string, Set<string>>();
 
-  issueSelectionTicket(contextId: string, selectedPath: string): BoundSelectionTicket {
+  constructor(
+    private readonly utilityWorker?: UtilityWorkerCoordinator,
+    private readonly cloudAdapterFactory?: (
+      connectionId: string,
+      providerKind: CloudStorageProviderKind
+    ) => StorageProviderAdapter
+  ) {}
+
+  private isCloudKind(kind: StorageProviderKind): kind is CloudStorageProviderKind {
+    return kind === 'google_drive' || kind === 'onedrive' || kind === 'dropbox';
+  }
+
+  private getCloudAdapter(connectionId: string, providerKind: CloudStorageProviderKind): StorageProviderAdapter {
+    if (this.cloudAdapterFactory) {
+      return this.cloudAdapterFactory(connectionId, providerKind);
+    }
+    return createStorageProviderAdapter(providerKind);
+  }
+
+  async connectCloudSource(params: {
+    connectionId?: string;
+    contextId: string;
+    providerKind: CloudStorageProviderKind;
+    rootObjectId: string;
+    displayName: string;
+    providerAccountRef: string;
+    sectionScope: BoundConnectionRecord['sectionScope'];
+    scopeOwnership?: 'personal' | 'organisation';
+    isFolderRoot?: boolean;
+  }): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
+    const connectionId = params.connectionId ?? crypto.randomUUID();
+    const adapter = this.getCloudAdapter(connectionId, params.providerKind);
+    const isFolder = params.isFolderRoot ?? true;
+    const avail = await adapter.probeAvailability(params.rootObjectId, isFolder);
+    if (avail === 'reauth_required') {
+      throw new DomainError(
+        'UNAUTHENTICATED',
+        `Cloud source '${params.providerKind}' requires explicit OAuth authorisation before connecting`
+      );
+    }
+    if (avail === 'permission_revoked' || avail === 'provider_permission_revoked') {
+      throw new DomainError('FORBIDDEN', `Provider denied read access to cloud root '${params.displayName}'`);
+    }
+    if (avail === 'physically_deleted') {
+      throw new DomainError('NOT_FOUND', `Cloud source '${params.displayName}' was not found`);
+    }
+
+    const record: BoundConnectionRecord = {
+      connectionId,
+      contextId: params.contextId,
+      rootPath: params.rootObjectId,
+      displayName: params.displayName,
+      providerAccountRef: params.providerAccountRef,
+      providerKind: params.providerKind,
+      sectionScope: params.sectionScope,
+      scopeOwnership: params.scopeOwnership ?? 'organisation',
+      isFolderRoot: isFolder,
+      entriesByIdentityId: new Map(),
+      lastCheckedAt: new Date().toISOString(),
+      state: 'connected'
+    };
+    this.connections.set(connectionId, record);
+    await this.observeConnection(connectionId);
+    const firstInclusionId =
+      Array.from(record.entriesByIdentityId.values())[0]?.inclusionId ?? crypto.randomUUID();
+    return Object.assign(record, { rootInclusionId: firstInclusionId });
+  }
+
+  issueSelectionTicket(
+    contextId: string,
+    selectedPath: string,
+    selectionKind: 'folder' | 'files' = 'folder',
+    providerKindOverride?: 'local_fs' | 'nas_smb'
+  ): BoundSelectionTicket {
     const normalized = path.resolve(selectedPath);
     const ticket: BoundSelectionTicket = {
       selectionToken: crypto.randomUUID(),
       contextId,
       resolvedPath: normalized,
-      providerKind: isNetworkUncOrSmbPath(selectedPath) ? 'nas_smb' : 'local_fs',
+      selectionKind,
+      providerKind: providerKindOverride ?? (isNetworkUncOrSmbPath(selectedPath) ? 'nas_smb' : 'local_fs'),
       expiresAtMs: Date.now() + 5 * 60 * 1000,
       consumed: false
     };
@@ -55,20 +221,36 @@ export class SourceCapabilityRegistry {
     return ticket;
   }
 
-  async connectFromSelectionToken(params: {
-    selectionToken: string;
-    contextId: string;
-    sectionScope: BoundConnectionRecord['sectionScope'];
-  }): Promise<BoundConnectionRecord> {
-    const ticket = this.selectionTickets.get(params.selectionToken);
-    if (!ticket || ticket.consumed || ticket.contextId !== params.contextId) {
+  issueMultiSelectionTickets(
+    contextId: string,
+    selectedPaths: readonly string[]
+  ): BoundSelectionTicket[] {
+    return selectedPaths.map((p) => this.issueSelectionTicket(contextId, p, 'files'));
+  }
+
+  private consumeValidTicket(selectionToken: string, expectedContextId?: string): BoundSelectionTicket {
+    const ticket = this.selectionTickets.get(selectionToken);
+    if (!ticket || ticket.consumed) {
+      throw new DomainError('FORBIDDEN', 'Invalid or consumed source selection capability token');
+    }
+    if (expectedContextId && ticket.contextId !== expectedContextId) {
       throw new DomainError('FORBIDDEN', 'Invalid or consumed source selection capability token');
     }
     if (Date.now() > ticket.expiresAtMs) {
       throw new DomainError('PRECONDITION_FAILED', 'Source selection ticket expired');
     }
-
     ticket.consumed = true;
+    return ticket;
+  }
+
+  async connectFromSelectionToken(params: {
+    selectionToken: string;
+    contextId: string;
+    sectionScope: BoundConnectionRecord['sectionScope'];
+    scopeOwnership?: 'personal' | 'organisation';
+  }): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
+    const ticket = this.consumeValidTicket(params.selectionToken, params.contextId);
+
     const connectionId = crypto.randomUUID();
     const record: BoundConnectionRecord = {
       connectionId,
@@ -76,6 +258,8 @@ export class SourceCapabilityRegistry {
       rootPath: ticket.resolvedPath,
       providerKind: ticket.providerKind,
       sectionScope: params.sectionScope,
+      scopeOwnership: params.scopeOwnership ?? 'organisation',
+      isFolderRoot: ticket.selectionKind === 'folder',
       entriesByIdentityId: new Map(),
       lastCheckedAt: new Date().toISOString(),
       state: 'connected'
@@ -83,7 +267,10 @@ export class SourceCapabilityRegistry {
 
     this.connections.set(connectionId, record);
     await this.observeConnection(connectionId);
-    return record;
+
+    const firstInclusionId =
+      Array.from(record.entriesByIdentityId.values())[0]?.inclusionId ?? crypto.randomUUID();
+    return Object.assign(record, { rootInclusionId: firstInclusionId });
   }
 
   getConnection(connectionId: string): BoundConnectionRecord {
@@ -94,57 +281,804 @@ export class SourceCapabilityRegistry {
     return conn;
   }
 
-  resolveVerifiedSourcePath(sourceIdentityId: string): {
+  getInclusion(inclusionId: string): BoundInclusionState {
+    const inc = this.inclusions.get(inclusionId);
+    if (!inc) {
+      throw new DomainError('NOT_FOUND', 'Unknown source inclusion');
+    }
+    return inc;
+  }
+
+  private linkIdentityToConnection(identityId: string, connectionId: string): void {
+    let set = this.identityToConnections.get(identityId);
+    if (!set) {
+      set = new Set();
+      this.identityToConnections.set(identityId, set);
+    }
+    set.add(connectionId);
+  }
+
+  resolveVerifiedSourcePath(
+    sourceIdentityId: string,
+    preferredContextId?: string
+  ): {
     connection: BoundConnectionRecord;
     fullPath: string;
     entry: ObservedFileEntry;
+    inclusion: BoundInclusionState;
   } {
-    const connectionId = this.identityToConnection.get(sourceIdentityId);
-    if (!connectionId) {
+    const connIds = this.identityToConnections.get(sourceIdentityId);
+    if (!connIds || connIds.size === 0) {
       throw new DomainError('FORBIDDEN', 'Unbound or unverified source identity');
     }
-    const connection = this.getConnection(connectionId);
-    const match = connection.entriesByIdentityId.get(sourceIdentityId);
-    if (!match) {
-      throw new DomainError('NOT_FOUND', 'Source identity no longer present in connection');
+
+    const candidates: Array<{
+      connection: BoundConnectionRecord;
+      match: BoundConnectionEntry;
+      inclusion: BoundInclusionState;
+    }> = [];
+
+    for (const cid of connIds) {
+      const conn = this.connections.get(cid);
+      if (!conn || conn.state === 'disconnected') continue;
+      const match = conn.entriesByIdentityId.get(sourceIdentityId);
+      if (!match) continue;
+      const inc = this.inclusions.get(match.inclusionId);
+      if (!inc || inc.isDisconnected) continue;
+      candidates.push({ connection: conn, match, inclusion: inc });
     }
-    return { connection, fullPath: match.fullPath, entry: match.entry };
+
+    if (candidates.length === 0) {
+      throw new DomainError('NOT_FOUND', 'Source identity no longer active in any connected source');
+    }
+
+    const chosen = preferredContextId
+      ? candidates.find((c) => c.connection.contextId === preferredContextId) ?? candidates[0]!
+      : candidates[0]!;
+
+    return {
+      connection: chosen.connection,
+      fullPath: chosen.match.fullPath,
+      entry: chosen.match.entry,
+      inclusion: chosen.inclusion
+    };
   }
 
-  async observeConnection(connectionId: string): Promise<{ entryCount: number; state: DesktopSourceStatus['state'] }> {
-    const conn = this.getConnection(connectionId);
-    const scan = await scanDirectoryBounded({
-      rootPath: conn.rootPath,
-      providerKind: conn.providerKind
+  private findOrCreatePhysicalIdentity(params: {
+    observed: ObservedFileEntry;
+    fullPath: string;
+    providerKind: StorageProviderKind;
+    priorEntriesInConnection: Map<string, BoundConnectionEntry>;
+  }): string {
+    // 1. Check same connection's prior entries first (verified rename/move within root)
+    for (const [existingId] of params.priorEntriesInConnection) {
+      const existingPhys = this.physicalIdentities.get(existingId);
+      if (
+        existingPhys &&
+        evaluatePhysicalIdentityConfidence(existingPhys.evidence, params.observed.evidence) === 'certain'
+      ) {
+        existingPhys.evidence = params.observed.evidence;
+        existingPhys.lastKnownFullPath = params.fullPath;
+        existingPhys.sourceRevision += 1;
+        return existingId;
+      }
+    }
+
+    // 2. Check all tracked physical identities for verified overlap (e.g. parent folder + individual file)
+    for (const [existingId, existingPhys] of this.physicalIdentities) {
+      if (
+        evaluatePhysicalIdentityConfidence(existingPhys.evidence, params.observed.evidence) === 'certain'
+      ) {
+        existingPhys.evidence = params.observed.evidence;
+        existingPhys.lastKnownFullPath = params.fullPath;
+        return existingId;
+      }
+    }
+
+    // 3. Otherwise mint new stable physical identity UUID
+    const newId = crypto.randomUUID();
+    this.physicalIdentities.set(newId, {
+      physicalIdentityId: newId,
+      providerKind: params.providerKind,
+      evidence: params.observed.evidence,
+      sourceRevision: 1,
+      isDirectory: params.observed.isDirectory,
+      lastKnownFullPath: params.fullPath
     });
+    return newId;
+  }
+
+  private async scanCloudConnection(
+    conn: BoundConnectionRecord,
+    providerKind: CloudStorageProviderKind
+  ): Promise<{
+    entries: Array<ObservedFileEntry & { cloudObjectId: string }>;
+    unavailableCode?: string;
+    unavailableReason?: string;
+  }> {
+    const adapter = this.getCloudAdapter(conn.connectionId, providerKind);
+    const rootAvail = await adapter.probeAvailability(conn.rootPath, conn.isFolderRoot);
+    if (rootAvail !== 'available') {
+      return {
+        entries: [],
+        unavailableCode: rootAvail,
+        unavailableReason: `Cloud source unavailable (${rootAvail})`
+      };
+    }
+
+    const discovered: Array<ObservedFileEntry & { cloudObjectId: string }> = [];
+    const maxEntries = 2000;
+    const maxDepth = 12;
+
+    if (!conn.isFolderRoot) {
+      discovered.push({
+        cloudObjectId: conn.rootPath,
+        relativePath: '',
+        name: conn.displayName ?? conn.rootPath,
+        isDirectory: false,
+        evidence: {
+          providerKind,
+          providerObjectId: conn.rootPath,
+          observedName: conn.displayName ?? conn.rootPath,
+          lastModifiedAt: new Date().toISOString()
+        }
+      });
+    } else if (adapter.listChildren) {
+      const queue: Array<{ folderId: string; prefix: string; depth: number }> = [
+        { folderId: conn.rootPath, prefix: '', depth: 0 }
+      ];
+      while (queue.length > 0 && discovered.length < maxEntries) {
+        const cur = queue.shift()!;
+        if (cur.depth >= maxDepth) continue;
+        let pageToken: string | undefined;
+        do {
+          const page = await adapter.listChildren(cur.folderId, pageToken);
+          for (const item of page.items) {
+            if (discovered.length >= maxEntries) break;
+            const rel = cur.prefix ? `${cur.prefix}/${item.name}` : item.name;
+            discovered.push({
+              cloudObjectId: item.providerObjectId,
+              relativePath: rel,
+              name: item.name,
+              isDirectory: item.isDirectory,
+              evidence: {
+                providerKind,
+                providerObjectId: item.providerObjectId,
+                sizeBytes: item.sizeBytes,
+                headerSha256: item.headerSha256,
+                observedName: item.name,
+                lastModifiedAt: item.lastModifiedAt
+              }
+            });
+            if (item.isDirectory) {
+              queue.push({ folderId: item.providerObjectId, prefix: rel, depth: cur.depth + 1 });
+            }
+          }
+          pageToken = page.nextPageToken;
+        } while (pageToken && discovered.length < maxEntries);
+      }
+      if (adapter.observeChanges) {
+        try {
+          const delta = await adapter.observeChanges(conn.lastCheckpoint);
+          if (delta.checkpoint) conn.lastCheckpoint = delta.checkpoint;
+        } catch {
+          // Optional checkpoint update failure does not break bounded child scan
+        }
+      }
+    }
+    return { entries: discovered };
+  }
+
+  async observeConnection(
+    connectionId: string
+  ): Promise<{ entryCount: number; ambiguousCount: number; state: DesktopSourceStatus['state'] }> {
+    const conn = this.getConnection(connectionId);
+    if (conn.state === 'disconnected') {
+      return { entryCount: 0, ambiguousCount: 0, state: 'disconnected' };
+    }
+
+    let scanEntries: ObservedFileEntry[] = [];
+    let cloudObjectIdByEntry: Map<ObservedFileEntry, string> | undefined;
+    let unavailableReason: string | undefined;
+    let unavailableCode: string | undefined;
+
+    if (this.isCloudKind(conn.providerKind)) {
+      try {
+        const cloudScan = await this.scanCloudConnection(conn, conn.providerKind);
+        scanEntries = cloudScan.entries;
+        cloudObjectIdByEntry = new Map(cloudScan.entries.map((e) => [e, e.cloudObjectId]));
+        unavailableReason = cloudScan.unavailableReason;
+        unavailableCode = cloudScan.unavailableCode;
+      } catch (err) {
+        unavailableReason = err instanceof Error ? err.message : 'Cloud observation failed';
+        unavailableCode = err instanceof DomainError && err.code === 'UNAUTHENTICATED' ? 'reauth_required' : 'temporarily_unavailable';
+      }
+    } else {
+      const scan = this.utilityWorker
+        ? await this.utilityWorker.scanBounded({
+            rootPath: conn.rootPath,
+            providerKind: conn.providerKind
+          })
+        : await scanDirectoryBounded({
+            rootPath: conn.rootPath,
+            providerKind: conn.providerKind
+          });
+      scanEntries = scan.entries;
+      unavailableReason = scan.unavailableReason;
+      unavailableCode = scan.unavailableCode;
+    }
 
     conn.lastCheckedAt = new Date().toISOString();
-    if (scan.unavailableReason) {
-      conn.state = 'temporarily_unavailable';
-      return { entryCount: 0, state: conn.state };
+
+    if (unavailableReason) {
+      if (
+        unavailableCode === 'EACCES' ||
+        unavailableCode === 'EPERM' ||
+        unavailableCode === 'permission_revoked' ||
+        unavailableCode === 'provider_permission_revoked'
+      ) {
+        conn.state = 'permission_revoked';
+      } else if (unavailableCode === 'reauth_required') {
+        conn.state = 'reauth_required';
+      } else if (unavailableCode === 'physically_deleted') {
+        conn.state = 'physically_deleted';
+      } else if (unavailableCode === 'identity_ambiguous') {
+        conn.state = 'identity_ambiguous';
+      } else if (unavailableCode === 'ENOENT' || unavailableCode === 'ENOTDIR') {
+        conn.state = conn.providerKind === 'nas_smb' ? 'storage_unavailable' : 'temporarily_unavailable';
+      } else {
+        conn.state = 'temporarily_unavailable';
+      }
+      conn.diagnosticMessage = unavailableReason;
+
+      // Retain permitted last-known hierarchy as stale rather than classifying inaccessible storage as deleted (§10, §12)
+      for (const item of conn.entriesByIdentityId.values()) {
+        item.availability =
+          unavailableCode === 'provider_permission_revoked'
+            ? 'provider_permission_revoked'
+            : conn.state;
+        const inc = this.inclusions.get(item.inclusionId);
+        if (inc) {
+          inc.availability = item.availability;
+        }
+      }
+      if (conn.state === 'permission_revoked' || conn.state === 'reauth_required') {
+        for (const id of conn.entriesByIdentityId.keys()) {
+          this.derivedIndexCache.delete(id);
+        }
+      }
+      return { entryCount: conn.entriesByIdentityId.size, ambiguousCount: 0, state: conn.state };
     }
 
+    const priorEntries = new Map(conn.entriesByIdentityId);
+    const nextEntries = new Map<string, BoundConnectionEntry>();
+    let ambiguousCount = 0;
+
+    // Step A: Reconcile prior entries for rename, ambiguous swap, or deletion
+    for (const [identityId, priorItem] of priorEntries) {
+      const phys = this.physicalIdentities.get(identityId);
+      if (!phys) continue;
+      const matchRes = matchObservedIdentity(phys.evidence, scanEntries);
+      if (matchRes.status === 'ambiguous') {
+        ambiguousCount += 1;
+        // Preserve prior identity & metadata, mark identity_ambiguous — NEVER auto-retarget to same filename!
+        const updatedItem: BoundConnectionEntry = {
+          ...priorItem,
+          availability: 'identity_ambiguous'
+        };
+        nextEntries.set(identityId, updatedItem);
+        const inc = this.inclusions.get(priorItem.inclusionId);
+        if (inc) inc.availability = 'identity_ambiguous';
+        this.derivedIndexCache.delete(identityId);
+      } else if (matchRes.status === 'absent') {
+        const updatedItem: BoundConnectionEntry = {
+          ...priorItem,
+          availability: 'physically_deleted'
+        };
+        nextEntries.set(identityId, updatedItem);
+        const inc = this.inclusions.get(priorItem.inclusionId);
+        if (inc) inc.availability = 'physically_deleted';
+        this.derivedIndexCache.delete(identityId);
+      }
+    }
+
+    // Step B: Populate all currently scanned entries using verified physical identity matching
+    for (const entry of scanEntries) {
+      const fullPath =
+        cloudObjectIdByEntry?.get(entry) ??
+        (entry.relativePath ? path.join(conn.rootPath, entry.relativePath) : conn.rootPath);
+      const identityId = this.findOrCreatePhysicalIdentity({
+        observed: entry,
+        fullPath,
+        providerKind: conn.providerKind,
+        priorEntriesInConnection: priorEntries
+      });
+
+      const priorMatch = priorEntries.get(identityId);
+      const inclusionId = priorMatch?.inclusionId ?? crypto.randomUUID();
+
+      const meta = inspectMetadataOnly(fullPath, {
+        providerKind: conn.providerKind,
+        evidence: entry.evidence
+      });
+      const entryAvailability: SourceAvailabilityState =
+        meta.availability === 'unindexed_unsupported' ? 'unindexed_unsupported' : 'available';
+
+      nextEntries.set(identityId, {
+        fullPath,
+        entry,
+        inclusionId,
+        availability: entryAvailability
+      });
+      this.linkIdentityToConnection(identityId, connectionId);
+
+      const existingInc = this.inclusions.get(inclusionId);
+      this.inclusions.set(inclusionId, {
+        inclusionId,
+        connectionId,
+        contextId: conn.contextId,
+        sectionScope: conn.sectionScope,
+        physicalIdentityId: identityId,
+        isFolderRoot: conn.isFolderRoot && entry.isDirectory && entry.relativePath === '',
+        displayName: entry.name,
+        relativePath: entry.relativePath || entry.name,
+        availability: entryAvailability,
+        hiddenFromSection: existingInc?.hiddenFromSection ?? false,
+        isDisconnected: false
+      });
+
+      if (!existingInc?.hiddenFromSection) {
+        this.derivedIndexCache.set(identityId, meta);
+      }
+    }
+
+    conn.entriesByIdentityId = nextEntries;
+    conn.diagnosticMessage = undefined;
+    conn.state = ambiguousCount > 0 ? 'identity_ambiguous' : 'connected';
+    return { entryCount: conn.entriesByIdentityId.size, ambiguousCount, state: conn.state };
+  }
+
+  disconnectConnection(connectionId: string, confirmDisconnect: boolean): { disconnected: boolean } {
+    if (!confirmDisconnect) {
+      throw new DomainError('PRECONDITION_FAILED', 'Disconnecting a source requires explicit confirmation');
+    }
+    const conn = this.getConnection(connectionId);
+    conn.state = 'disconnected';
+    conn.lastCheckedAt = new Date().toISOString();
+
+    for (const [identityId, entry] of conn.entriesByIdentityId) {
+      const inc = this.inclusions.get(entry.inclusionId);
+      if (inc) {
+        inc.isDisconnected = true;
+        inc.availability = 'disconnected';
+      }
+      entry.availability = 'disconnected';
+      const hasSurvivingInclusion = Array.from(this.inclusions.values()).some(
+        (candidate) =>
+          candidate.physicalIdentityId === identityId &&
+          !candidate.isDisconnected &&
+          !candidate.hiddenFromSection
+      );
+      if (
+        !hasSurvivingInclusion &&
+        shouldInvalidateDerivedArtifacts({ availability: 'disconnected', disconnected: true })
+      ) {
+        this.derivedIndexCache.delete(identityId);
+      }
+    }
+    return { disconnected: true };
+  }
+
+  async refreshEntryAfterAuthorizedWrite(connectionId: string, fullPath: string): Promise<void> {
+    const conn = this.connections.get(connectionId);
+    if (!conn) return;
+    if (this.isCloudKind(conn.providerKind)) {
+      await this.observeConnection(connectionId).catch(() => undefined);
+      return;
+    }
+    try {
+      const fresh = await extractFileIdentityEvidence(fullPath, conn.providerKind);
+      for (const [identityId, item] of conn.entriesByIdentityId) {
+        if (path.resolve(item.fullPath) === path.resolve(fullPath)) {
+          const phys = this.physicalIdentities.get(identityId);
+          if (phys) {
+            phys.evidence = fresh;
+            phys.sourceRevision += 1;
+          }
+          item.entry = {
+            ...item.entry,
+            evidence: fresh
+          };
+          item.availability = 'available';
+        }
+      }
+    } catch {
+      // Ignore if path no longer exists
+    }
+  }
+
+  async reconnectConnection(
+    connectionId: string,
+    selectionToken: string
+  ): Promise<{ reconnected: boolean; state: DesktopSourceStatus['state'] }> {
+    const conn = this.getConnection(connectionId);
+    const ticket = this.consumeValidTicket(selectionToken, conn.contextId);
+    conn.rootPath = ticket.resolvedPath;
+    conn.providerKind = ticket.providerKind;
     conn.state = 'connected';
-    conn.entriesByIdentityId.clear();
+    for (const entry of conn.entriesByIdentityId.values()) {
+      const inc = this.inclusions.get(entry.inclusionId);
+      if (inc) inc.isDisconnected = false;
+    }
+    const obs = await this.observeConnection(connectionId);
+    return { reconnected: true, state: obs.state };
+  }
 
-    for (const entry of scan.entries) {
-      const fullPath = path.join(conn.rootPath, entry.relativePath);
-      const id = crypto
-        .createHash('sha256')
-        .update(`${connectionId}:${entry.evidence.osDeviceId ?? ''}:${entry.evidence.osInode ?? entry.relativePath}`)
-        .digest('hex');
-      const formattedUuid = `${id.slice(0, 8)}-${id.slice(8, 12)}-4${id.slice(13, 16)}-8${id.slice(17, 20)}-${id.slice(20, 32)}`;
-      conn.entriesByIdentityId.set(formattedUuid, { fullPath, entry });
-      this.identityToConnection.set(formattedUuid, connectionId);
+  removeInclusion(
+    inclusionId: string,
+    contextId: string
+  ): { removed: boolean; survivingInclusionCount: number } {
+    const inc = this.getInclusion(inclusionId);
+    if (inc.contextId !== contextId) {
+      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+    }
+    inc.isDisconnected = true;
+    inc.availability = 'disconnected';
+    const conn = this.connections.get(inc.connectionId);
+    if (conn) {
+      conn.entriesByIdentityId.delete(inc.physicalIdentityId);
     }
 
-    return { entryCount: conn.entriesByIdentityId.size, state: conn.state };
+    const surviving = Array.from(this.inclusions.values()).filter(
+      (candidate) =>
+        candidate.physicalIdentityId === inc.physicalIdentityId &&
+        candidate.contextId === inc.contextId &&
+        candidate.sectionScope === inc.sectionScope &&
+        !candidate.isDisconnected
+    );
+    if (surviving.length === 0) {
+      this.derivedIndexCache.delete(inc.physicalIdentityId);
+    }
+    return { removed: true, survivingInclusionCount: surviving.length };
+  }
+
+  setInclusionVisibility(
+    inclusionId: string,
+    contextId: string,
+    hiddenFromSection: boolean
+  ): { updated: boolean; hiddenFromSection: boolean } {
+    const inc = this.getInclusion(inclusionId);
+    if (inc.contextId !== contextId) {
+      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+    }
+    inc.hiddenFromSection = hiddenFromSection;
+    if (hiddenFromSection) {
+      this.derivedIndexCache.delete(inc.physicalIdentityId);
+    }
+    return { updated: true, hiddenFromSection };
+  }
+
+  async locateSource(params: {
+    sourceIdentityId: string;
+    selectionToken: string;
+    confirmUseAsReplacement?: boolean;
+  }): Promise<{ resolved: boolean; identityMatch: 'certain' | 'ambiguous'; availability: SourceAvailabilityState }> {
+    const phys = this.physicalIdentities.get(params.sourceIdentityId);
+    if (!phys) {
+      throw new DomainError('NOT_FOUND', 'Unknown physical source identity');
+    }
+    const ticket = this.consumeValidTicket(params.selectionToken);
+    const observed = await extractFileIdentityEvidence(ticket.resolvedPath, ticket.providerKind);
+    const confidence = evaluatePhysicalIdentityConfidence(phys.evidence, observed);
+
+    if (confidence === 'ambiguous' && !params.confirmUseAsReplacement) {
+      return {
+        resolved: false,
+        identityMatch: 'ambiguous',
+        availability: 'identity_ambiguous'
+      };
+    }
+
+    phys.evidence = observed;
+    phys.lastKnownFullPath = ticket.resolvedPath;
+    phys.sourceRevision += 1;
+
+    const connIds = this.identityToConnections.get(params.sourceIdentityId) ?? new Set();
+    for (const cid of connIds) {
+      const conn = this.connections.get(cid);
+      const existing = conn?.entriesByIdentityId.get(params.sourceIdentityId);
+      if (conn && existing) {
+        existing.fullPath = ticket.resolvedPath;
+        existing.entry = {
+          relativePath: path.relative(conn.rootPath, ticket.resolvedPath) || observed.observedName,
+          name: observed.observedName,
+          isDirectory: false,
+          evidence: observed
+        };
+        existing.availability = 'available';
+        const inc = this.inclusions.get(existing.inclusionId);
+        if (inc) {
+          inc.displayName = observed.observedName;
+          inc.availability = 'available';
+        }
+      }
+    }
+
+    return {
+      resolved: true,
+      identityMatch: confidence,
+      availability: 'available'
+    };
+  }
+
+  setSectionMetadata(
+    inclusionId: string,
+    contextId: string,
+    updates: {
+      description?: string | null;
+      stage?: string | null;
+      progress?: WorkSpaceProgress | null;
+      referenceNumber?: string | null;
+      detectedApplication?: string;
+      expectedRevision?: number;
+      baseFieldRevisions?: Record<string, number>;
+    }
+  ): SectionMetadataEntry {
+    const inc = this.getInclusion(inclusionId);
+    if (inc.contextId !== contextId) {
+      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+    }
+    const existing = this.sectionMetadata.get(inclusionId);
+    const currentFieldRevs = existing?.fieldRevisions ?? {
+      description: 1,
+      stage: 1,
+      progress: 1,
+      referenceNumber: 1
+    };
+    const curRev = existing?.rowRevision ?? 1;
+
+    if (updates.expectedRevision !== undefined || updates.baseFieldRevisions !== undefined) {
+      const merge = evaluateWorkSpaceMetadataFieldMerge({
+        current: {
+          description: existing?.description ?? null,
+          stage: existing?.stage ?? null,
+          progress: existing?.progress ?? null,
+          referenceNumber: existing?.referenceNumber ?? null,
+          fieldRevisions: currentFieldRevs
+        },
+        patch: {
+          description: updates.description,
+          stage: updates.stage,
+          progress: updates.progress,
+          referenceNumber: updates.referenceNumber
+        },
+        baseFieldRevisions: (updates.baseFieldRevisions ?? {}) as Record<string, number>,
+        fallbackBaseRevision: updates.expectedRevision ?? curRev
+      });
+      if (merge.outcome === 'conflict') {
+        throw new DomainError(
+          'CONFLICT',
+          `Concurrent Work Space edit conflict on field(s): ${merge.conflictingFields.join(', ')}`
+        );
+      }
+      const next: SectionMetadataEntry = {
+        inclusionId,
+        sectionScope: inc.sectionScope,
+        description: merge.mergedState.description ?? undefined,
+        stage: merge.mergedState.stage ?? undefined,
+        progress: merge.mergedState.progress ?? undefined,
+        referenceNumber: merge.mergedState.referenceNumber ?? undefined,
+        detectedApplication: updates.detectedApplication ?? existing?.detectedApplication,
+        rowRevision: curRev + 1,
+        fieldRevisions: merge.mergedState.fieldRevisions,
+        updatedAt: new Date().toISOString()
+      };
+      this.sectionMetadata.set(inclusionId, next);
+      return next;
+    }
+
+    const nextFieldRevisions = { ...currentFieldRevs };
+    if (updates.description !== undefined) nextFieldRevisions.description += 1;
+    if (updates.stage !== undefined) nextFieldRevisions.stage += 1;
+    if (updates.progress !== undefined) nextFieldRevisions.progress += 1;
+    if (updates.referenceNumber !== undefined) nextFieldRevisions.referenceNumber += 1;
+
+    const next: SectionMetadataEntry = {
+      inclusionId,
+      sectionScope: inc.sectionScope,
+      description:
+        updates.description === null ? undefined : (updates.description ?? existing?.description),
+      stage: updates.stage === null ? undefined : (updates.stage ?? existing?.stage),
+      progress: updates.progress === null ? undefined : (updates.progress ?? existing?.progress),
+      referenceNumber:
+        updates.referenceNumber === null
+          ? undefined
+          : (updates.referenceNumber ?? existing?.referenceNumber),
+      detectedApplication: updates.detectedApplication ?? existing?.detectedApplication,
+      rowRevision: existing ? curRev + 1 : 1,
+      fieldRevisions: nextFieldRevisions,
+      updatedAt: new Date().toISOString()
+    };
+    this.sectionMetadata.set(inclusionId, next);
+    return next;
+  }
+
+  getSectionMetadata(inclusionId: string): SectionMetadataEntry | undefined {
+    return this.sectionMetadata.get(inclusionId);
+  }
+
+  listConnections(params: {
+    contextId: string;
+    sectionScope: SectionScopeKind;
+  }): DesktopSourceConnectionSummary[] {
+    const res: DesktopSourceConnectionSummary[] = [];
+    for (const conn of this.connections.values()) {
+      if (conn.contextId !== params.contextId || conn.sectionScope !== params.sectionScope) continue;
+      res.push({
+        connectionId: conn.connectionId,
+        providerKind: conn.providerKind,
+        displayName: conn.displayName ?? (path.basename(conn.rootPath) || conn.rootPath),
+        sectionScope: conn.sectionScope,
+        isFolderRoot: conn.isFolderRoot,
+        state: conn.state,
+        entryCount: conn.entriesByIdentityId.size,
+        lastCheckedAt: conn.lastCheckedAt,
+        diagnosticMessage: conn.diagnosticMessage
+      });
+    }
+    return res;
+  }
+
+  discardPreservedMetadata(inclusionId: string, contextId: string): { discarded: boolean } {
+    const inc = this.getInclusion(inclusionId);
+    if (inc.contextId !== contextId) {
+      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+    }
+    if (!inc.isDisconnected && inc.availability !== 'physically_deleted') {
+      throw new DomainError(
+        'PRECONDITION_FAILED',
+        'Preserved metadata can only be permanently discarded after disconnection or confirmed deletion'
+      );
+    }
+    const existed = this.sectionMetadata.delete(inclusionId);
+    this.derivedIndexCache.delete(inc.physicalIdentityId);
+    return { discarded: existed };
+  }
+
+  getDerivedIndexEntry(sourceIdentityId: string): LocalFileMetadataSummary | undefined {
+    return this.derivedIndexCache.get(sourceIdentityId);
+  }
+
+  listSectionEntries(params: {
+    contextId: string;
+    sectionScope: SectionScopeKind;
+    includeHidden?: boolean;
+    offset?: number;
+    limit?: number;
+  }): ListSourceEntriesResult {
+    const matchingInclusions: SourceInclusionRecord[] = [];
+    for (const inc of this.inclusions.values()) {
+      if (inc.contextId !== params.contextId || inc.sectionScope !== params.sectionScope) continue;
+      matchingInclusions.push({
+        inclusionId: asBrand(inc.inclusionId),
+        connectionId: asBrand(inc.connectionId),
+        physicalIdentityId: asBrand(inc.physicalIdentityId),
+        sectionScope: inc.sectionScope,
+        isFolderRoot: inc.isFolderRoot,
+        displayName: inc.displayName,
+        availability: inc.availability,
+        hiddenFromSection: inc.hiddenFromSection,
+        isDisconnected: inc.isDisconnected
+      });
+    }
+
+    const deduped = deduplicateSectionInclusions(matchingInclusions, params.sectionScope).filter(
+      (entry) => params.includeHidden || !entry.hiddenFromSection
+    );
+
+    const offset = params.offset ?? 0;
+    const limit = params.limit ?? 200;
+    const sliced = deduped.slice(offset, offset + limit);
+
+    const entries: DesktopSourceEntrySummary[] = sliced.map((d) => {
+      const inc = this.inclusions.get(d.primaryInclusionId)!;
+      const conn = this.connections.get(inc.connectionId);
+      const phys = this.physicalIdentities.get(d.physicalIdentityId);
+      const idx = this.derivedIndexCache.get(d.physicalIdentityId);
+      const meta = this.sectionMetadata.get(d.primaryInclusionId);
+      const normalizedRel = inc.relativePath.replace(/\\/g, '/');
+      const slashIdx = normalizedRel.lastIndexOf('/');
+      const parentRelativePath = slashIdx > 0 ? normalizedRel.slice(0, slashIdx) : '';
+      const rootLabel = conn ? (conn.displayName ?? (path.basename(conn.rootPath) || conn.rootPath)) : '';
+      const appDetection =
+        phys?.isDirectory
+          ? { detectedApplication: 'Folder', textExtractionSupported: false }
+          : detectApplicationFromFileName(d.displayName);
+
+      return {
+        sourceIdentityId: d.physicalIdentityId,
+        primaryInclusionId: d.primaryInclusionId,
+        overlappingInclusionIds: d.overlappingInclusionIds,
+        connectionId: inc.connectionId,
+        connectionRootName: rootLabel,
+        displayName: d.displayName,
+        relativePath: normalizedRel,
+        parentRelativePath,
+        isDirectory: phys?.isDirectory ?? false,
+        isFolderRoot: conn?.isFolderRoot ?? d.isFolderRoot,
+        availability: d.availability,
+        hiddenFromSection: d.hiddenFromSection,
+        sizeBytes: phys?.evidence.sizeBytes,
+        lastModifiedAt: phys?.evidence.lastModifiedAt ?? null,
+        textIndexSupported: idx?.textExtractionSupported ?? appDetection.textExtractionSupported,
+        description:
+          inc.sectionScope === 'project_documents' ? null : (meta?.description ?? null),
+        stage: inc.sectionScope === 'project_documents' ? null : (meta?.stage ?? null),
+        progress: inc.sectionScope === 'project_documents' ? null : (meta?.progress ?? null),
+        referenceNumber:
+          inc.sectionScope === 'project_documents' ? null : (meta?.referenceNumber ?? null),
+        detectedApplication: idx?.detectedApplication ?? appDetection.detectedApplication,
+        storageLocationLabel:
+          d.availability === 'permission_revoked' || d.availability === 'provider_permission_revoked'
+            ? undefined
+            : conn?.isFolderRoot
+              ? `${rootLabel}/${normalizedRel}`.replace(/\/+/g, '/')
+              : d.displayName,
+        rowRevision: meta?.rowRevision ?? 1,
+        fieldRevisions: meta?.fieldRevisions ?? {
+          description: 1,
+          stage: 1,
+          progress: 1,
+          referenceNumber: 1
+        }
+      };
+    });
+
+    return {
+      entries,
+      totalCount: deduped.length,
+      nextOffset: offset + entries.length < deduped.length ? offset + entries.length : null
+    };
+  }
+
+  redactContext(contextId: string): void {
+    for (const [cid, conn] of this.connections) {
+      if (conn.contextId === contextId) {
+        for (const identityId of conn.entriesByIdentityId.keys()) {
+          this.derivedIndexCache.delete(identityId);
+          this.identityToConnections.get(identityId)?.delete(cid);
+        }
+        conn.state = 'permission_revoked';
+        conn.entriesByIdentityId.clear();
+        this.connections.delete(cid);
+      }
+    }
+    for (const [incId, inc] of this.inclusions) {
+      if (inc.contextId === contextId) {
+        this.derivedIndexCache.delete(inc.physicalIdentityId);
+        this.inclusions.delete(incId);
+      }
+    }
   }
 
   async verifyReadableForOpen(sourceIdentityId: string, expectedContextId: string): Promise<string> {
-    const resolved = this.resolveVerifiedSourcePath(sourceIdentityId);
+    const resolved = this.resolveVerifiedSourcePath(sourceIdentityId, expectedContextId);
     if (resolved.connection.contextId !== expectedContextId) {
       throw new DomainError('FORBIDDEN', 'Source does not belong to requested Project context');
+    }
+    if (this.isCloudKind(resolved.connection.providerKind)) {
+      const adapter = this.getCloudAdapter(
+        resolved.connection.connectionId,
+        resolved.connection.providerKind
+      );
+      const avail = await adapter.probeAvailability(resolved.fullPath);
+      if (avail !== 'available') {
+        throw new DomainError(
+          avail === 'reauth_required' ? 'UNAUTHENTICATED' : 'FORBIDDEN',
+          `Cloud source is currently ${avail}`
+        );
+      }
+      return resolved.fullPath;
     }
     await fs.access(resolved.fullPath);
     return resolved.fullPath;

@@ -8,7 +8,7 @@ import {
 } from '../types';
 
 export interface SearchEvidenceRecord {
-  sourceType: 'project' | 'project_note' | 'file_metadata' | 'file_content';
+  sourceType: 'task' | 'project' | 'project_about' | 'project_note' | 'note_attachment' | 'file_metadata' | 'file_content';
   sourceRecordId: string;
   projectId?: string;
   sourceTitle?: string;

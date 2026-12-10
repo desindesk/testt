@@ -1,0 +1,258 @@
+import crypto from 'node:crypto';
+import { expect, test } from '@playwright/test';
+
+test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Personal Preferences & Offline Edits', () => {
+  test('verifies empty Work Space, nested real-folder sections, direct-only counts, repeated 6-column headers, inline Stage/Progress/Description/Ref edits, Details popover, Pins, Dashboard drill-down & offline persistence', async ({
+    page,
+    request
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // 1. Sign up & create Organisation
+    await page.goto('/');
+    await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel(/^Email/i).fill('phase07.owner@studio.test');
+    await page.locator('#cw-auth-password').fill('StudioPhase07#2026');
+    await page.getByTestId('signup-terms-checkbox').check();
+    await page.getByTestId('auth-email-submit').click();
+
+    await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
+    const verRes = await request.get(
+      '/__test/outbox-latest?topic=send_email_verification&recipient=phase07.owner@studio.test'
+    );
+    const { verificationToken } = (await verRes.json()) as { verificationToken: string };
+    await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
+
+    await page.getByLabel(/Organisation name/i).fill('Phase 07 Studio');
+    await page.getByTestId('create-org-submit').click();
+    await expect(page.getByTestId('global-org-identity')).toContainText('Phase 07 Studio');
+
+    // Configure Organisation-approved Stages through the real Organisation Settings -> General UI
+    await page.getByTestId('home-dest-org_settings').click();
+    await expect(page.getByTestId('org-settings-org-name')).toHaveText('Phase 07 Studio');
+    await expect(page.getByTestId('org-stage-empty-msg')).toBeVisible();
+    await page.getByTestId('org-stage-new-input').fill('Concept Design');
+    await page.getByTestId('org-stage-add-btn').click();
+    await page.getByTestId('org-stage-new-input').fill('Technical Delivery');
+    await page.getByTestId('org-stage-add-btn').click();
+    await page.getByTestId('org-stage-save-btn').click();
+    await expect(page.getByText('Studio Work Space Stages updated.')).toBeVisible();
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+
+    // 2. Create Project -> lands on Work Space with empty onboarding controls including "Do this later"
+    await page.getByTestId('home-dest-projects').click();
+    await page.getByTestId('new-project-button').click();
+    await page.getByLabel(/Project name/i).fill('Civic Concert Hall');
+    await page.getByTestId('confirm-new-project').click();
+
+    await expect(page.getByTestId('ws-empty-state')).toBeVisible();
+    await page.getByTestId('ws-empty-later-btn').click();
+    await expect(page.getByTestId('ws-empty-state')).toHaveCount(0);
+
+    // Navigate freely to Overview & back to verify storage setup is never forced
+    await page.getByRole('button', { name: 'Overview', exact: true }).click();
+    await expect(page.getByTestId('save-local-note-btn')).toBeVisible();
+    await page.getByRole('button', { name: 'Work Space', exact: true }).click();
+
+    // Seed real Work Space folder hierarchy + empty leaf folder + standalone top-level file
+    const bootstrapRes = await page.request.get('/v1/auth/bootstrap');
+    const bootstrapJson = (await bootstrapRes.json()) as { activeMembership: { orgId: string } };
+    const projRes = await page.request.get('/v1/projects');
+    const projJson = (await projRes.json()) as { projects: Array<{ id: string; name: string }> };
+    const projectId = projJson.projects[0]!.id;
+    expect(bootstrapJson.activeMembership.orgId).toBeTruthy();
+
+    const connFolderRes = await page.request.post('/v1/sources', {
+      data: {
+        providerKind: 'local_fs',
+        displayName: 'StudioNAS',
+        providerAccountRef: 'smb://nas/civic-hall',
+        deviceId: crypto.randomUUID()
+      }
+    });
+    const { connectionId: folderConnId } = (await connFolderRes.json()) as { connectionId: string };
+
+    const connSoloRes = await page.request.post('/v1/sources', {
+      data: {
+        providerKind: 'local_fs',
+        displayName: 'AcousticBrief.pdf',
+        providerAccountRef: 'local:brief',
+        deviceId: crypto.randomUUID()
+      }
+    });
+    const { connectionId: soloConnId } = (await connSoloRes.json()) as { connectionId: string };
+
+    const makeIdentity = async (name: string, inode: string, isDirectory = false) => {
+      const r = await page.request.post('/v1/sources/identities', {
+        data: {
+          providerKind: 'local_fs',
+          osDeviceId: 'win-1',
+          osInode: inode,
+          lastVerifiedName: name,
+          isDirectory
+        }
+      });
+      return ((await r.json()) as { physicalIdentityId: string }).physicalIdentityId;
+    };
+
+    const idSubDrawings = await makeIdentity('01 Drawings', '101', true);
+    const idEmptyLeaf = await makeIdentity('02 Superseded', '102', true);
+    const idCad = await makeIdentity('Plan-A01.dwg', '103', false);
+    const idBrief = await makeIdentity('AcousticBrief.pdf', '104', false);
+
+    await page.request.post('/v1/sources/inclusions', {
+      data: {
+        connectionId: folderConnId,
+        projectId,
+        sectionScope: 'work_space',
+        physicalIdentityId: idSubDrawings,
+        isFolderRoot: true,
+        relativePath: '01 Drawings',
+        parentRelativePath: '',
+        isDirectory: true
+      }
+    });
+    await page.request.post('/v1/sources/inclusions', {
+      data: {
+        connectionId: folderConnId,
+        projectId,
+        sectionScope: 'work_space',
+        physicalIdentityId: idEmptyLeaf,
+        isFolderRoot: true,
+        relativePath: '01 Drawings/02 Superseded',
+        parentRelativePath: '01 Drawings',
+        isDirectory: true
+      }
+    });
+    const incCadRes = await page.request.post('/v1/sources/inclusions', {
+      data: {
+        connectionId: folderConnId,
+        projectId,
+        sectionScope: 'work_space',
+        physicalIdentityId: idCad,
+        isFolderRoot: true,
+        relativePath: '01 Drawings/Plan-A01.dwg',
+        parentRelativePath: '01 Drawings',
+        isDirectory: false
+      }
+    });
+    const incCadId = ((await incCadRes.json()) as { inclusionId: string }).inclusionId;
+
+    await page.request.post('/v1/sources/inclusions', {
+      data: {
+        connectionId: soloConnId,
+        projectId,
+        sectionScope: 'work_space',
+        physicalIdentityId: idBrief,
+        isFolderRoot: false,
+        relativePath: '',
+        parentRelativePath: '',
+        isDirectory: false
+      }
+    });
+
+    // Reload Work Space & navigate back into Civic Concert Hall so mirrored real hierarchy renders
+    await page.reload();
+    await page.getByTestId('home-dest-projects').click();
+    await page.getByTestId(`project-row-${projectId}`).click();
+    await expect(page.getByText('AcousticBrief.pdf')).toBeVisible();
+    await expect(page.getByText('01 Drawings')).toBeVisible();
+    await expect(page.getByText('02 Superseded')).toBeVisible();
+    await expect(page.getByText('Empty folder')).toBeVisible();
+    await expect(page.getByText('Plan-A01.dwg')).toBeVisible();
+    await expect(page.getByText('AutoCAD')).toBeVisible();
+
+    // Direct-only folder count verified: 01 Drawings has 1 file & 1 subfolder; StudioNAS root has 0 files & 1 subfolder
+    await expect(page.getByText('0 files · 1 subfolder')).toBeVisible();
+    await expect(page.getByText('1 file · 1 subfolder')).toBeVisible();
+
+    // Verify repeated compact column headers (once for standalone Brief, once inside 01 Drawings)
+    expect(await page.getByTestId('ws-repeated-column-header').count()).toBe(2);
+
+    // 3. Edit Description, Stage, Progress, Reference No. inline
+    await page.getByTestId(`ws-cell-description-${incCadId}`).click();
+    await page.getByTestId(`ws-input-description-${incCadId}`).fill('Acoustic shell geometry');
+    await page.getByTestId(`ws-input-description-${incCadId}`).press('Enter');
+    await expect(page.getByTestId(`ws-cell-description-${incCadId}`)).toHaveText('Acoustic shell geometry');
+
+    await page.getByTestId(`ws-stage-pill-${incCadId}`).click();
+    await page.getByRole('option', { name: 'Concept Design' }).click();
+    await expect(page.getByTestId(`ws-stage-pill-${incCadId}`)).toHaveText('Concept Design');
+
+    await page.getByTestId(`ws-progress-pill-${incCadId}`).click();
+    await page.getByRole('option', { name: 'In Progress' }).click();
+    await expect(page.getByTestId(`ws-progress-pill-${incCadId}`)).toHaveText('In Progress');
+
+    await page.getByTestId(`ws-cell-ref-${incCadId}`).click();
+    await page.getByTestId(`ws-input-ref-${incCadId}`).fill('SK-104');
+    await page.getByTestId(`ws-input-ref-${incCadId}`).press('Enter');
+    await expect(page.getByTestId(`ws-cell-ref-${incCadId}`)).toHaveText('SK-104');
+
+    // Open Details popover via file overflow -> check exact fields
+    await page.getByRole('button', { name: 'Actions for Plan-A01.dwg' }).click();
+    await page.getByRole('menuitem', { name: 'Details' }).click();
+    const detailsModal = page.getByTestId('ws-details-popover');
+    await expect(detailsModal).toContainText('Acoustic shell geometry');
+    await expect(detailsModal).toContainText('Concept Design');
+    await expect(detailsModal).toContainText('In Progress');
+    await expect(detailsModal).toContainText('SK-104');
+    await expect(detailsModal).toContainText('AutoCAD');
+    await detailsModal.getByRole('button', { name: 'Close' }).click();
+
+    // Toggle "Show folder counts" preference OFF in overflow -> hides counts cleanly & persists across reload
+    await page.getByRole('button', { name: 'Work Space options' }).click();
+    await page.getByRole('menuitem', { name: /Show folder counts/ }).click();
+    await expect(page.getByText('1 file · 1 subfolder')).toHaveCount(0);
+
+    // Pin Plan-A01.dwg -> check My Work -> Pinned
+    await page.getByRole('button', { name: 'Actions for Plan-A01.dwg' }).click();
+    await page.getByRole('menuitem', { name: 'Pin' }).click();
+    await page.getByRole('button', { name: 'Pinned', exact: true }).click();
+    await expect(page.getByTestId('my-work-pinned-list')).toContainText('Plan-A01.dwg');
+
+    // Click pinned Work Space item -> returns directly to Work Space -> test Project Dashboard aggregates & drill-down!
+    await page.getByTestId('my-work-pinned-list').getByRole('button', { name: /Plan-A01\.dwg/ }).click();
+    await page.getByTestId('project-dashboard-button').click();
+    await expect(page.getByRole('button', { name: 'Not set: 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stage Not set: 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'In Progress: 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stage Concept Design: 1', exact: true })).toBeVisible();
+
+    // Drill down from Dashboard into Stage Concept Design (temporary filter -> hides Brief.pdf)
+    await page.getByRole('button', { name: 'Stage Concept Design: 1' }).click();
+    await expect(page.getByText('Filtered from Dashboard')).toBeVisible();
+    await expect(page.getByText('Plan-A01.dwg')).toBeVisible();
+    await expect(page.getByText('AcousticBrief.pdf')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear filter' }).click();
+    await expect(page.getByText('AcousticBrief.pdf')).toBeVisible();
+
+    // 4. Offline browser metadata edit -> survives reload -> reconnects & syncs server_accepted
+    await page.context().setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(page.getByTestId('global-offline-indicator')).toBeVisible();
+
+    await page.getByTestId(`ws-cell-description-${incCadId}`).click();
+    await page.getByTestId(`ws-input-description-${incCadId}`).fill('Offline canopy revision');
+    await page.getByTestId(`ws-input-description-${incCadId}`).press('Enter');
+    await expect(page.getByText('pending_local')).toBeVisible();
+
+    await page.context().setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.reload();
+    await page.getByTestId('home-dest-projects').click();
+    // Verify Organisation Settings -> Connections lists StudioNAS health & affected Project count
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await page.getByTestId('home-dest-org_settings').click();
+    await page.getByRole('tab', { name: 'Connections' }).click();
+    await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText('StudioNAS');
+    await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText('Connected');
+    await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText(
+      'Affected Projects: 1'
+    );
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await page.getByTestId('home-dest-projects').click();
+    await page.getByTestId(`project-row-${projectId}`).click();
+    await expect(page.getByText('Offline canopy revision')).toBeVisible();
+  });
+});

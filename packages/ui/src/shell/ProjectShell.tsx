@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button } from '../components/Button';
 import { PopoverMenu } from '../components/Overlays';
+import { WorkSpaceDashboardSummaryView, WorkSpaceProgressValue } from '../projects/WorkSpaceTypes';
 import { AskSearchComposer } from './AskSearchComposer';
 
 export type ProjectDestination =
@@ -21,6 +22,11 @@ export interface ProjectShellProps {
   onCloseDashboard: () => void;
   onSelectDestination: (dest: ProjectDestination) => void;
   onSubmitProjectAskSearch: (query: string) => void;
+  workSpaceSummary?: WorkSpaceDashboardSummaryView;
+  onDrillDownWorkSpaceFilter?: (filter: {
+    stage?: string;
+    progress?: WorkSpaceProgressValue | '__UNSET__';
+  }) => void;
   dashboardContent: React.ReactNode;
   children: React.ReactNode;
 }
@@ -48,6 +54,8 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
   onCloseDashboard,
   onSelectDestination,
   onSubmitProjectAskSearch,
+  workSpaceSummary,
+  onDrillDownWorkSpaceFilter,
   dashboardContent,
   children
 }) => (
@@ -106,9 +114,66 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
             }}
           >
             <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Work Space</h2>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              Open Work Space or Overview to inspect Project files and Notes.
-            </p>
+            {workSpaceSummary && workSpaceSummary.totalVisibleFiles > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+                <div style={{ color: 'var(--cw-text-secondary)' }}>
+                  {workSpaceSummary.totalVisibleFiles} visible{' '}
+                  {workSpaceSummary.totalVisibleFiles === 1 ? 'file' : 'files'}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {workSpaceSummary.byProgress.map((item) => (
+                    <button
+                      key={`prog-${item.label}`}
+                      type="button"
+                      onClick={() =>
+                        onDrillDownWorkSpaceFilter?.({
+                          progress: item.label === 'Not set' ? '__UNSET__' : item.label
+                        })
+                      }
+                      style={{
+                        border: '1px solid var(--cw-border-subtle)',
+                        borderRadius: 'var(--cw-radius-pill)',
+                        background: 'var(--cw-bg-subtle)',
+                        color: 'var(--cw-text-primary)',
+                        padding: '2px 8px',
+                        fontSize: '11px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {item.label}: {item.count}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {workSpaceSummary.byStage.map((item) => (
+                    <button
+                      key={`stage-${item.label}`}
+                      type="button"
+                      onClick={() =>
+                        onDrillDownWorkSpaceFilter?.({
+                          stage: item.label === 'Not set' ? '__UNSET__' : item.label
+                        })
+                      }
+                      style={{
+                        border: '1px solid var(--cw-border-subtle)',
+                        borderRadius: 'var(--cw-radius-pill)',
+                        background: 'transparent',
+                        color: 'var(--cw-text-secondary)',
+                        padding: '2px 8px',
+                        fontSize: '11px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Stage {item.label}: {item.count}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+                Open Work Space or Overview to inspect Project files and Notes.
+              </p>
+            )}
           </div>
           <div
             style={{

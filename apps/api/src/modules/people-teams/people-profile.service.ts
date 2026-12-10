@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Injectable,
   Param,
   Patch,
@@ -597,7 +599,8 @@ export class ProfileController {
 export class NotificationsController {
   constructor(
     private readonly continuity: ContinuityReconciliationService,
-    private readonly db: DatabaseService
+    private readonly db: DatabaseService,
+    private readonly policy: PolicyService
   ) {}
 
   @Get('consolidated')
@@ -606,6 +609,7 @@ export class NotificationsController {
   }
 
   @Post('read-all')
+  @HttpCode(HttpStatus.OK)
   async markAllRead(@CurrentAuth() auth: AuthenticatedRequestContext) {
     if (!auth.activeMembership) {
       throw new DomainError('FORBIDDEN', 'Active Organisation membership required');
@@ -626,6 +630,7 @@ export class NotificationsController {
   }
 
   @Post('clear-read')
+  @HttpCode(HttpStatus.OK)
   async clearRead(@CurrentAuth() auth: AuthenticatedRequestContext) {
     if (!auth.activeMembership) {
       throw new DomainError('FORBIDDEN', 'Active Organisation membership required');
@@ -646,6 +651,7 @@ export class NotificationsController {
   }
 
   @Post(':notificationId/read')
+  @HttpCode(HttpStatus.OK)
   async markRead(
     @CurrentAuth() auth: AuthenticatedRequestContext,
     @Param('notificationId') notificationId: string
@@ -654,6 +660,9 @@ export class NotificationsController {
       throw new DomainError('FORBIDDEN', 'Active Organisation membership required');
     }
     this.policy.assertOrgAction(auth, auth.activeMembership.orgId, 'view_workspace');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(notificationId)) {
+      throw new DomainError('VALIDATION_ERROR', 'Invalid notification identifier');
+    }
     await this.db.query(
       `UPDATE in_app_notifications
           SET read_at = COALESCE(read_at, now())

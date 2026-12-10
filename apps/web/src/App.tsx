@@ -1,23 +1,42 @@
-import { WorkspaceConversation } from './WorkspaceConversation';
-import { Notifications } from './Notifications';
-import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ConversationThread,
+  ConversationTurn,
+  WorkspaceConversation
+} from './WorkspaceConversation';
+import { ConsolidatedNotice, Notifications } from './Notifications';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { InvitationLookupResponse, PostAuthBootstrapResponse } from '@cwos/api-contracts';
 import type { CreativeWorkDesktopApi } from '@cwos/desktop-contracts';
 import {
   AuthEntryIntent,
   AuthEntryMethod,
+  CompanyContactSummary,
+  DEFAULT_LIBRARY_VIEW_PREFERENCES,
+  DEFAULT_NOTES_VIEW_PREFERENCES,
+  DEFAULT_PROJECT_DOCUMENTS_PREFERENCES,
+  LibraryConnectionSummary,
+  LibraryEntry,
+  LibraryViewPreferences,
+  NotesViewPreferences,
   OrganisationLifecycle,
   OrganisationRole,
+  OverviewDocumentPreviewItem,
+  PersonContactSummary,
+  ProjectContactItem,
+  ProjectDocumentEntry,
+  ProjectDocumentsViewPreferences,
+  computeProjectWorkSpaceDashboardSummary,
   extractProjectIdFromDeepLink,
   sanitizeProtectedDeepLinkPath
 } from '@cwos/domain';
 import {
   AskSearchComposer,
-  HierarchyTree,
   AppearanceMode,
   AuthEntryView,
   Button,
+  CompanyDetailsData,
   ConfirmDialog,
+  ContactsWorkspace,
   ContextualState,
   CreateOrganisationView,
   Dialog,
@@ -27,22 +46,54 @@ import {
   HomeDestination,
   HomeHub,
   InvitationAcceptanceView,
+  LibraryView,
   MemberDetailsViewModel,
   MyWorkSection,
   NonHomeShell,
+  OrgManagedConnectionItem,
+  OrgSettingsConnectionsPanel,
+  OrgSettingsGeneralPanel,
+  OrgStageConfigItem,
+  OverviewAttachmentDefaultDestination,
+  OverviewLinkableFileOption,
+  OverviewNoteAttachmentItem,
+  OverviewNoteCategoryItem,
+  OverviewNoteItem,
+  OverviewStorageDestinationOption,
+  OverviewUntitledDraft,
   PasswordRecoveryView,
   PeopleWorkspace,
+  PersonDetailsData,
   PreHomePendingInviteItem,
   PreHomeShell,
+  ProjectContactsWorkspace,
   ProjectDestination,
+  ProjectDocumentsBrowserView,
+  ProjectDocumentsConnectionItem,
+  ProjectLifecycleState,
+  ProjectOverviewView,
   ProjectShell,
+  ProjectTeamViewData,
+  ProjectTeamWorkspace,
+  ProjectsBrowserView,
+  SaveSyncStatus,
   StatusPill,
   StructuredFormWrapper,
   Tabs,
   TextField,
+  WorkSpaceApprovedStage,
+  WorkSpaceConflictPrompt,
+  WorkSpaceConnectionSummary,
+  WorkSpaceDashboardSummaryView,
+  WorkSpaceEntryItem,
+  WorkSpaceFilterState,
+  WorkSpaceView,
+  WorkSpaceViewPreferences,
   applyAppearanceTheme
 } from '@cwos/ui';
 import { ApiClientError, EstablishSessionApiResponse, webApiClient } from './api/client';
+import { TasksDestination } from './tasks/TasksDestination';
+import { createTaskLocalStore } from './tasks/taskLocalStore';
 import {
   BrowserConflictRecord,
   BrowserDraftRecord,
@@ -51,13 +102,17 @@ import {
   applyBrowserBootstrapSnapshot,
   applyBrowserSyncPushResults,
   clearBrowserOfflineDataOnSignOut,
+  clearLocalUntitledNoteDraft,
   discardBrowserQuarantinedOp,
   getBrowserDeviceId,
   listBrowserDrafts,
+  loadLocalUntitledNoteDraft,
   markBrowserConflictResolved,
   probeBrowserPersistenceDiagnostics,
   retryBrowserQuarantinedOpIfPermitted,
   saveBrowserDraftAndEnqueueOp,
+  saveLocalUntitledNoteDraft,
+  saveLocalWorkSpaceMetadataDraftAndQueueSync,
   setBrowserOfflineScope
 } from './offline/indexedDbStore';
 
@@ -94,6 +149,10 @@ interface LocalProject {
   name: string;
   sectionId?: string | null;
   subsectionId?: string | null;
+  thumbnailUrl?: string | null;
+  lifecycle?: ProjectLifecycleState;
+  trashedAt?: string | null;
+  scheduledPurgeAt?: string | null;
   aboutContent?: string;
   aboutRevision?: number;
   hierarchyRevision?: number;
@@ -121,6 +180,7 @@ interface OfflineSessionHint {
   accountId: string;
   orgId: string;
   orgName: string;
+  orgLogoUrl?: string | null;
   membershipId: string;
   role: OrganisationRole;
   isPrimaryOwner: boolean;
@@ -128,6 +188,7 @@ interface OfflineSessionHint {
   activationGeneration: number;
   canonicalEmail: string;
   displayName: string;
+  providerIdentity?: string | null;
   leaseExpiresAt: string;
 }
 
@@ -146,7 +207,7 @@ function loadOfflineSessionHint(): OfflineSessionHint | null {
     const raw = sessionStorage.getItem(OFFLINE_SESSION_HINT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as OfflineSessionHint;
-    if (!parsed.accountId || !parsed.orgId || Date.parse(parsed.leaseExpiresAt) <= Date.now()) {
+    if (!parsed.accountId || !parsed.orgId || !(Date.parse(parsed.leaseExpiresAt) > Date.now())) {
       sessionStorage.removeItem(OFFLINE_SESSION_HINT_KEY);
       return null;
     }
@@ -165,6 +226,118 @@ function clearOfflineSessionHint(): void {
 }
 
 const PKCE_STORAGE_KEY = 'cwos_pending_pkce_v1';
+
+interface HelpTopic {
+  id: string;
+  category: string;
+  title: string;
+  summary: string;
+  roles?: OrganisationRole[];
+  targetRoute?: WorkspaceRoute;
+  targetLabel?: string;
+}
+
+const HELP_GUIDE_TOPICS: HelpTopic[] = [
+  {
+    id: 'quick_start_owner',
+    category: 'Quick Start (Optional)',
+    title: 'Studio Admin / Owner Setup Overview',
+    summary:
+      'Create Projects in Projects -> New Project, invite Members in People -> Manage Members, and configure Organisation policies in Organisation Settings.',
+    roles: ['admin', 'owner'],
+    targetRoute: { view: 'org_settings', tab: 'general' },
+    targetLabel: 'Open Organisation Settings'
+  },
+  {
+    id: 'quick_start_member',
+    category: 'Quick Start (Optional)',
+    title: 'Getting Oriented in Your Workspace',
+    summary:
+      'Use My Work to track Projects you are involved in, Boards, Tasks, Schedule, Meetings, and Pinned items. Completing guides is always optional.',
+    targetRoute: { view: 'my_work', section: 'my_projects' },
+    targetLabel: 'Open My Work'
+  },
+  {
+    id: 'projects_workspace',
+    category: 'Projects & Work Space',
+    title: 'Creating Projects and Managing Views',
+    summary:
+      'Projects require only a Project Name to create under Home -> Projects. Entering a Project opens Work Space first unless a direct deep link targets another view.',
+    targetRoute: { view: 'projects_browser' },
+    targetLabel: 'Open Projects'
+  },
+  {
+    id: 'tasks_schedule_reminders',
+    category: 'Tasks, Schedule & Reminders',
+    title: 'Personal Schedule, Meetings, and Reminders',
+    summary:
+      'Schedule holds Calendar and personal Reminders tabs inside Schedule. Tasks and Meetings stay scoped to your personal involvement or the active Project.'
+  },
+  {
+    id: 'people_permissions',
+    category: 'People, Teams & Permissions',
+    title: 'Organisation Role vs Project Access',
+    summary:
+      'Organisation Role (Member, Admin, Owner) is managed in People -> Manage Members and governs studio administration, while Project access controls per-Project visibility.',
+    targetRoute: { view: 'people' },
+    targetLabel: 'Open People'
+  },
+  {
+    id: 'storage_libraries',
+    category: 'Files, Libraries & Storage',
+    title: 'Customer-Controlled Storage & Physical Rights',
+    summary:
+      'Creative Work OS connects to existing customer-controlled storage (Google Drive, OneDrive/SharePoint, NAS) without duplicating authoritative creative files or bypassing provider permissions.'
+  },
+  {
+    id: 'search_ai_evidence',
+    category: 'Search & AI',
+    title: 'Ask / Search Evidence & Privacy Boundaries',
+    summary:
+      'Ask / Search is private to your account, respects Project and provider permissions, covers supported accessible Creative Work OS records only (never external Gmail or Outlook mailboxes), and discloses incomplete coverage honestly.'
+  }
+];
+
+function privateThreadHistory(scopes: Record<string, ConversationThread[]>): Record<string, ConversationThread[]> {
+  return Object.fromEntries(Object.entries(scopes).map(([scope, list]) => [scope, list.map(thread => ({
+    ...thread, turns: thread.turns.map(({ id, query }) => ({
+      id, query, status: 'history' as const, askRequested: false, evidence: []
+    }))
+  }))]));
+}
+
+function getAskScopeKey(r: WorkspaceRoute): string {
+  if (r.view === 'project') return `project:${r.projectId}`;
+  if (r.view === 'my_work') return `my_work:${r.section}`;
+  return r.view;
+}
+
+function formatOriginBackLabel(r: WorkspaceRoute, projectName?: string): string {
+  switch (r.view) {
+    case 'home':
+      return 'Back to Home';
+    case 'my_work':
+      return '← Back to My Work';
+    case 'projects_browser':
+      return '← Back to Projects';
+    case 'project':
+      return `← Back to ${projectName ?? 'Project'}`;
+    case 'library':
+      return '← Back to Library';
+    case 'people':
+      return '← Back to People';
+    case 'contacts':
+      return '← Back to Contacts';
+    case 'org_settings':
+      return '← Back to Organisation Settings';
+    case 'profile':
+      return '← Back to Profile';
+    case 'notifications':
+      return '← Back to Notifications';
+    case 'help':
+      return '← Back to Help & Guides';
+  }
+}
 
 function getDesktopBridge(): CreativeWorkDesktopApi | null {
   const w = window as unknown as { creativeWorkDesktop?: CreativeWorkDesktopApi };
@@ -261,6 +434,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   // Authenticated workspace state resolved from backend bootstrap
   const [orgName, setOrgName] = useState<string | null>(null);
+  const [orgLogoUrl, setOrgLogoUrl] = useState<string | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
   const [membershipId, setMembershipId] = useState<string | null>(null);
   const [orgLifecycle, setOrgLifecycle] = useState<OrganisationLifecycle>('active');
@@ -272,7 +446,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [isOffline, setIsOffline] = useState<boolean>(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
-  const [appearance, setAppearance] = useState<AppearanceMode>('system');
+  const [accountIdState, setAccountIdState] = useState<string | null>(null);
+  const [appearance, setAppearance] = useState<AppearanceMode>(() => {
+    try {
+      const saved = localStorage.getItem('cwos-appearance-preference');
+      if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+    } catch {
+      // Optional preference
+    }
+    return 'system';
+  });
   const [route, updateRoute] = useState<WorkspaceRoute>({ view: 'home' });
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   const [desktopSidebar, setDesktopSidebar] = useState(true);
@@ -295,12 +478,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     return () => media.removeEventListener('change', change);
   }, []);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [consolidatedNotices, setConsolidatedNotices] = useState<
-    Awaited<ReturnType<typeof webApiClient.listConsolidatedNotifications>>['notifications'] | null>(null);
+  const [consolidatedNotices, setConsolidatedNotices] = useState<ConsolidatedNotice[] | null>(null);
   const unreadCount = consolidatedNotices?.filter(n => !n.readAt).length ?? 0;
   const panel = React.useRef<HTMLDivElement>(null);
   const [myProfile, setMyProfile] = useState<MemberDetailsViewModel | null>(null);
   const [profileName, setProfileName] = useState('');
+  const [profileProviderIdentity, setProfileProviderIdentity] = useState<string | null>(null);
   const [profileDesignation, setProfileDesignation] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [draftName, setDraftName] = useState('');
@@ -311,36 +494,160 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [profileError, setProfileError] = useState<string | null>(null);
   const [leaveOrgConfirmOpen, setLeaveOrgConfirmOpen] = useState(false);
   const [leaveOrgError, setLeaveOrgError] = useState<string | null>(null);
+  const [helpSearchQuery, setHelpSearchQuery] = useState('');
 
-  const [askQuery, setAskQuery] = useState<string | null>(null);
-  const [threads, setThreads] = useState<Record<string, string[][]>>({});
-  const [threadIndex, setThreadIndex] = useState(0);
-  const routeKey = JSON.stringify(route);
-  const scopeThreads = threads[routeKey] ?? [];
-  const questions = scopeThreads[threadIndex] ?? [];
+  const [askOpen, setAskOpen] = useState(false);
+  const [threadsByScope, setThreadsByScope] = useState<Record<string, ConversationThread[]>>({});
+  const [activeThreadIdByScope, setActiveThreadIdByScope] = useState<Record<string, string | null>>({});
+  const scopeKey = getAskScopeKey(route);
+  const scopeThreads = threadsByScope[scopeKey] ?? [];
+  const activeThreadId = scopeKey in activeThreadIdByScope ? activeThreadIdByScope[scopeKey] : scopeThreads[0]?.id;
+  const activeThread = scopeThreads.find((t) => t.id === activeThreadId) ?? null;
+
+  const updateTurnInScope = useCallback(
+    (targetScopeKey: string, threadId: string, turnId: string, updater: (turn: ConversationTurn) => ConversationTurn) => {
+      setThreadsByScope((prev) => {
+        const list = prev[targetScopeKey] ?? [];
+        const updatedList = list.map((thread) =>
+          thread.id === threadId
+            ? {
+                ...thread,
+                updatedAt: new Date().toISOString(),
+                turns: thread.turns.map((turn) => (turn.id === turnId ? updater(turn) : turn))
+              }
+            : thread
+        );
+        return { ...prev, [targetScopeKey]: updatedList };
+      });
+    },
+    []
+  );
+
+  const searchGeneration = React.useRef(0);
+  const knownAuthority = React.useRef('');
+  const runSearchForTurn = useCallback(
+    async (params: {
+      targetScopeKey: string;
+      threadId: string;
+      turnId: string;
+      query: string;
+      projectId?: string;
+      askRequested: boolean;
+    }) => {
+      const { targetScopeKey, threadId, turnId, query, projectId, askRequested } = params;
+      if (isOffline) {
+        updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
+          ...t,
+          askRequested,
+          status: 'offline'
+        }));
+        return;
+      }
+      if (askRequested && orgLifecycle === 'restricted') {
+        updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
+          ...t,
+          askRequested: true,
+          status: 'restricted_ai'
+        }));
+        return;
+      }
+
+      const generation = searchGeneration.current;
+      const controller = new AbortController();
+      try {
+        const result = await webApiClient.queryWorkspace(query, projectId, askRequested, controller.signal);
+        if (generation !== searchGeneration.current) return;
+        updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
+          ...t,
+          askRequested,
+          status: 'ready',
+          answer: result.answer ?? t.answer,
+          evidence: result.evidence,
+          nasDefaultPolicy: result.nasDefaultPolicy ?? t.nasDefaultPolicy,
+          errorMessage: undefined
+        }));
+      } catch (err) {
+        if (generation !== searchGeneration.current) return;
+        if (err instanceof ApiClientError && err.code === 'RESTRICTED_READ_ONLY') {
+          updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
+            ...t,
+            askRequested: true,
+            status: 'restricted_ai'
+          }));
+          return;
+        }
+        updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
+          ...t,
+          askRequested,
+          status: 'error',
+          errorMessage: err instanceof Error ? err.message : 'Workspace search is unavailable.'
+        }));
+      }
+    },
+    [isOffline, orgLifecycle, updateTurnInScope]
+  );
+
   const submitQuery = (q: string) => {
-    const index = askQuery === null ? scopeThreads.length : threadIndex;
-    setThreads(prev => {
-      const list = [...(prev[routeKey] ?? [])];
-      list[index] = [...(list[index] ?? []), q];
-      return { ...prev, [routeKey]: list };
+    const targetScopeKey = getAskScopeKey(route);
+    const projectId = route.view === 'project' ? route.projectId : undefined;
+    const turnId = crypto.randomUUID();
+    const newTurn: ConversationTurn = {
+      id: turnId,
+      query: q,
+      askRequested: false,
+      status: isOffline ? 'offline' : 'loading',
+      evidence: []
+    };
+
+    let targetThreadId = askOpen ? (activeThreadIdByScope[targetScopeKey] ?? null) : null;
+    if (!targetThreadId) {
+      targetThreadId = crypto.randomUUID();
+      const createdThread: ConversationThread = {
+        id: targetThreadId,
+        title: q.length > 42 ? `${q.slice(0, 42)}…` : q,
+        scopeKey: targetScopeKey,
+        updatedAt: new Date().toISOString(),
+        turns: [newTurn]
+      };
+      setThreadsByScope((prev) => ({
+        ...prev,
+        [targetScopeKey]: [createdThread, ...(prev[targetScopeKey] ?? [])]
+      }));
+      setActiveThreadIdByScope((prev) => ({ ...prev, [targetScopeKey]: targetThreadId }));
+    } else {
+      setThreadsByScope((prev) => ({
+        ...prev,
+        [targetScopeKey]: (prev[targetScopeKey] ?? []).map((th) =>
+          th.id === targetThreadId
+            ? { ...th, updatedAt: new Date().toISOString(), turns: [...th.turns, newTurn] }
+            : th
+        )
+      }));
+    }
+
+    setAskOpen(true);
+    void runSearchForTurn({
+      targetScopeKey,
+      threadId: targetThreadId,
+      turnId,
+      query: q,
+      projectId,
+      askRequested: false
     });
-    setThreadIndex(index);
-    setAskQuery(q);
   };
   const historyScope = React.useRef(crypto.randomUUID());
   const setRoute = (next: WorkspaceRoute) => {
-    if (stage === 'workspace' && JSON.stringify(next) !== routeKey) {
+    if (stage === 'workspace' && JSON.stringify(next) !== JSON.stringify(route)) {
       history.pushState({ workspace: historyScope.current, route: next }, '');
     } else if (stage !== 'workspace') {
       history.replaceState({ workspace: historyScope.current, route: next }, '');
     }
-    setAskQuery(null); setDrawerOpen(false); setNotificationsOpen(false); updateRoute(next);
+    setAskOpen(false); setDrawerOpen(false); setNotificationsOpen(false); updateRoute(next);
   };
   useEffect(() => {
     if (stage !== 'workspace') return;
     const back = (e: PopStateEvent) => {
-      setAskQuery(null); setDrawerOpen(false); setNotificationsOpen(false);
+      setAskOpen(false); setDrawerOpen(false); setNotificationsOpen(false);
       updateRoute(e.state?.workspace === historyScope.current ? e.state.route : { view: 'home' });
     };
     window.addEventListener('popstate', back);
@@ -349,25 +656,220 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [newProjectSectionId, setNewProjectSectionId] = useState('');
+  const [newProjectSubsectionId, setNewProjectSubsectionId] = useState('');
+  const [newProjectDraftId, setNewProjectDraftId] = useState<string>(() => crypto.randomUUID());
+  const [newProjectIdemKey, setNewProjectIdemKey] = useState<string>(() => crypto.randomUUID());
+  const [newProjectSubmitting, setNewProjectSubmitting] = useState(false);
+  const [newProjectError, setNewProjectError] = useState<string | null>(null);
   const [projects, setProjects] = useState<LocalProject[]>([]);
   const [sections, setSections] = useState<HierarchySectionItem[]>([]);
   const [subsections, setSubsections] = useState<HierarchySubsectionItem[]>([]);
-  const [newSectionName, setNewSectionName] = useState('');
+  const [projectsLifecycleFilter, setProjectsLifecycleFilter] =
+    useState<ProjectLifecycleState>('active');
+  const [expandedHierarchySections, setExpandedHierarchySections] = useState<
+    Record<string, boolean>
+  >({});
+  const [expandedHierarchySubsections, setExpandedHierarchySubsections] = useState<
+    Record<string, boolean>
+  >({});
+  const [projectTeamData, setProjectTeamData] = useState<ProjectTeamViewData | null>(null);
+  const [projectTeamLoading, setProjectTeamLoading] = useState(false);
+  const [projectTeamError, setProjectTeamError] = useState<string | null>(null);
+  const [projectActionError, setProjectActionError] = useState<string | null>(null);
 
-  const [noteTitle, setNoteTitle] = useState('');
-  const [noteContent, setNoteContent] = useState('');
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [editingNoteRevision, setEditingNoteRevision] = useState(0);
+  const DEFAULT_WS_PREFS: WorkSpaceViewPreferences = {
+    showFolderCounts: true,
+    sortBy: 'name',
+    columnOrder: ['description', 'stage', 'progress', 'referenceNumber', 'application'],
+    columnWidths: {},
+    expandedFolderKeys: []
+  };
+  const [workSpaceEntries, setWorkSpaceEntries] = useState<WorkSpaceEntryItem[]>([]);
+  const [workSpaceConnections, setWorkSpaceConnections] = useState<WorkSpaceConnectionSummary[]>([]);
+  const [workSpaceApprovedStages, setWorkSpaceApprovedStages] = useState<WorkSpaceApprovedStage[]>([]);
+  const [orgStageSettings, setOrgStageSettings] = useState<OrgStageConfigItem[]>([]);
+  const [orgStageSettingsLoading, setOrgStageSettingsLoading] = useState(false);
+  const [orgManagedConnections, setOrgManagedConnections] = useState<OrgManagedConnectionItem[]>([]);
+  const [orgConnectionsLoading, setOrgConnectionsLoading] = useState(false);
+  const [workSpaceDashboardSummary, setWorkSpaceDashboardSummary] = useState<
+    WorkSpaceDashboardSummaryView | undefined
+  >(undefined);
+  const [workSpaceLoading, setWorkSpaceLoading] = useState(false);
+  const [workSpaceActionError, setWorkSpaceActionError] = useState<string | null>(null);
+  const [workSpaceIncludeHidden, setWorkSpaceIncludeHidden] = useState(false);
+  const [workSpaceConflict, setWorkSpaceConflict] = useState<WorkSpaceConflictPrompt | null>(null);
+  const [workSpaceClipboard, setWorkSpaceClipboard] = useState<{
+    intent: 'cut' | 'copy';
+    sourceIdentityId: string;
+    connectionId: string;
+    displayName: string;
+  } | null>(null);
+  const [workSpacePreferences, setWorkSpacePreferences] =
+    useState<WorkSpaceViewPreferences>(DEFAULT_WS_PREFS);
+  const [temporaryDashboardFilter, setTemporaryDashboardFilter] =
+    useState<WorkSpaceFilterState | null>(null);
+  const [userPins, setUserPins] = useState<
+    Array<{
+      id: string;
+      targetKind: string;
+      targetId: string;
+      projectId: string | null;
+      labelSnapshot: string;
+      status?: 'active' | 'unavailable';
+    }>
+  >([]);
+
+  const refreshOrgSettingsData = useCallback(async () => {
+    if (isOffline || (role !== 'admin' && role !== 'owner')) return;
+    setOrgStageSettingsLoading(true);
+    setOrgConnectionsLoading(true);
+    try {
+      const [stagesRes, connsRes] = await Promise.all([
+        webApiClient.getOrgWorkSpaceStages(true),
+        webApiClient.listConnectionsByScope('organisation')
+      ]);
+      setOrgStageSettings(stagesRes.stages);
+      setWorkSpaceApprovedStages(
+        stagesRes.stages
+          .filter((s) => s.isActive)
+          .map((s) => ({ id: s.id, label: s.label, sortOrder: s.sortOrder }))
+      );
+      setOrgManagedConnections(connsRes.connections);
+    } catch {
+      // Optional refresh failure leaves current panel state cleanly intact
+    } finally {
+      setOrgStageSettingsLoading(false);
+      setOrgConnectionsLoading(false);
+    }
+  }, [isOffline, role]);
+
+  useEffect(() => {
+    if (stage === 'workspace' && route.view === 'org_settings') {
+      void refreshOrgSettingsData();
+    }
+  }, [stage, route, refreshOrgSettingsData]);
+
+  const openNewProjectDialog = useCallback(() => {
+    setNewProjectName('');
+    setNewProjectSectionId('');
+    setNewProjectSubsectionId('');
+    setNewProjectDraftId(crypto.randomUUID());
+    setNewProjectIdemKey(crypto.randomUUID());
+    setNewProjectError(null);
+    setNewProjectSubmitting(false);
+    setNewProjectOpen(true);
+  }, []);
+
   const [savedDrafts, setSavedDrafts] = useState<BrowserDraftRecord[]>([]);
   const [syncConflicts, setSyncConflicts] = useState<BrowserConflictRecord[]>([]);
   const [quarantinedItems, setQuarantinedItems] = useState<BrowserQuarantineRecord[]>([]);
   const [persistenceDiag, setPersistenceDiag] = useState<BrowserPersistenceDiagnostics | null>(null);
   const [quarantineError, setQuarantineError] = useState<string | null>(null);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [, setSaveMessage] = useState<string | null>(null);
+
+  // Phase 08 Overview, About & Project Notes state
+  const [overviewCategoriesByProj, setOverviewCategoriesByProj] = useState<
+    Record<string, OverviewNoteCategoryItem[]>
+  >({});
+  const [overviewTrashedNotesByProj, setOverviewTrashedNotesByProj] = useState<
+    Record<string, OverviewNoteItem[]>
+  >({});
+  const [overviewAttachmentsByNote, setOverviewAttachmentsByNote] = useState<
+    Record<string, OverviewNoteAttachmentItem[]>
+  >({});
+  const [overviewDocsPreviewByProj, setOverviewDocsPreviewByProj] = useState<
+    Record<string, OverviewDocumentPreviewItem[]>
+  >({});
+  const [overviewAllDocsByProj, setOverviewAllDocsByProj] = useState<
+    Record<string, OverviewDocumentPreviewItem[]>
+  >({});
+  const [projectDocumentsEntriesByProj, setProjectDocumentsEntriesByProj] = useState<
+    Record<string, ProjectDocumentEntry[]>
+  >({});
+  const [projectDocumentsConnsByProj, setProjectDocumentsConnsByProj] = useState<
+    Record<string, ProjectDocumentsConnectionItem[]>
+  >({});
+  const [projectDocumentsPrefs, setProjectDocumentsPrefs] =
+    useState<ProjectDocumentsViewPreferences>(DEFAULT_PROJECT_DOCUMENTS_PREFERENCES);
+
+  // Phase 10 Organisation Library & Project Library state (independent preferences!)
+  const [orgLibraryEntries, setOrgLibraryEntries] = useState<LibraryEntry[]>([]);
+  const [orgLibraryConnections, setOrgLibraryConnections] = useState<LibraryConnectionSummary[]>([]);
+  const [orgLibraryPrefs, setOrgLibraryPrefs] = useState<LibraryViewPreferences>(
+    DEFAULT_LIBRARY_VIEW_PREFERENCES
+  );
+  const [projectLibraryEntriesByProj, setProjectLibraryEntriesByProj] = useState<
+    Record<string, LibraryEntry[]>
+  >({});
+  const [projectLibraryConnsByProj, setProjectLibraryConnsByProj] = useState<
+    Record<string, LibraryConnectionSummary[]>
+  >({});
+  const [projectLibraryPrefs, setProjectLibraryPrefs] = useState<LibraryViewPreferences>(
+    DEFAULT_LIBRARY_VIEW_PREFERENCES
+  );
+
+  // Phase 11 Organisation Contacts & Project Contacts state
+  const [contactPeople, setContactPeople] = useState<PersonContactSummary[]>([]);
+  const [archivedContactPeople, setArchivedContactPeople] = useState<PersonContactSummary[]>([]);
+  const [contactCompanies, setContactCompanies] = useState<CompanyContactSummary[]>([]);
+  const [archivedContactCompanies, setArchivedContactCompanies] = useState<CompanyContactSummary[]>([]);
+  const [selectedPersonDetails, setSelectedPersonDetails] = useState<PersonDetailsData | null>(null);
+  const [selectedCompanyDetails, setSelectedCompanyDetails] = useState<CompanyDetailsData | null>(null);
+  const [projectContactsByProj, setProjectContactsByProj] = useState<
+    Record<string, { people: ProjectContactItem[]; companies: ProjectContactItem[]; roleSuggestions: string[] }>
+  >({});
+  // A Task to open after navigation, from a link, notification or search result.
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const clearOpenTask = useCallback(() => setOpenTaskId(null), []);
+  const taskStore = useMemo(() => createTaskLocalStore(desktopBridge), [desktopBridge]);
+  const [overviewAttachDefaultByProj, setOverviewAttachDefaultByProj] = useState<
+    Record<string, OverviewAttachmentDefaultDestination | null>
+  >({});
+  const [overviewStorageDestinations, setOverviewStorageDestinations] = useState<
+    OverviewStorageDestinationOption[]
+  >([]);
+  const [overviewLinkableFiles, setOverviewLinkableFiles] = useState<OverviewLinkableFileOption[]>([]);
+  const [notesViewPreferences, setNotesViewPreferences] = useState<NotesViewPreferences>(
+    DEFAULT_NOTES_VIEW_PREFERENCES
+  );
+  const [aboutSaveStatus, setAboutSaveStatus] = useState<SaveSyncStatus>('idle');
+  const [aboutStatusMessage, setAboutStatusMessage] = useState<string | null>(null);
+  const [noteSaveStatus, setNoteSaveStatus] = useState<SaveSyncStatus>('idle');
+  const [noteStatusMessage, setNoteStatusMessage] = useState<string | null>(null);
+  const [untitledNoteDraft, setUntitledNoteDraft] = useState<OverviewUntitledDraft | null>(null);
 
   useEffect(() => {
     applyAppearanceTheme(appearance);
+    try {
+      localStorage.setItem('cwos-appearance-preference', appearance);
+    } catch {
+      // Optional preference
+    }
   }, [appearance]);
+
+  useEffect(() => {
+    if (!accountIdState || !orgId || stage !== 'workspace') return;
+    const storageKey = `cwos_ask_threads_v1:${accountIdState}:${orgId}`;
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Record<string, ConversationThread[]>;
+        setThreadsByScope(privateThreadHistory(parsed));
+      }
+    } catch {
+      // Optional personal history cache
+    }
+  }, [accountIdState, orgId, stage]);
+
+  useEffect(() => {
+    if (!accountIdState || !orgId || stage !== 'workspace') return;
+    const storageKey = `cwos_ask_threads_v1:${accountIdState}:${orgId}`;
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(privateThreadHistory(threadsByScope)));
+    } catch {
+      // Optional storage quota
+    }
+  }, [accountIdState, orgId, stage, threadsByScope]);
 
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
@@ -394,21 +896,26 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         setSections(state.metadata.sections);
         setSubsections(state.metadata.subsections);
       }
-      const cachedProjects = state.records
-        .filter((r) => r.recordKind === 'project')
+      const cachedProjects: LocalProject[] = state.records
+        .filter((r) => r.recordKind === 'project' && r.lifecycle !== 'trashed')
         .map((r) => ({
           id: r.id,
           name: r.title,
           sectionId: r.sectionId ?? null,
           subsectionId: r.subsectionId ?? null,
+          thumbnailUrl: r.thumbnailUrl ?? null,
+          lifecycle: r.lifecycle ?? 'active',
+          trashedAt: r.trashedAt ?? null,
           rowRevision: r.rowRevision,
           personallyInvolved: r.personallyInvolved || r.isProvisionalCreator,
           effectiveAccess: r.effectiveAccess ?? 'full',
           syncState: r.syncState
         }));
-      if (cachedProjects.length > 0) {
+      if (state.metadata || cachedProjects.length > 0) {
         setProjects((prev) => {
-          const byId = new Map(prev.map((p) => [p.id, p]));
+          const byId = new Map<string, LocalProject>(
+            state.metadata && isOffline ? [] : prev.map((p) => [p.id, p])
+          );
           for (const cp of cachedProjects) {
             if (!byId.has(cp.id) || cp.syncState !== 'server_accepted') {
               byId.set(cp.id, cp);
@@ -420,15 +927,40 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     } catch {
       // Browser scope not established or IndexedDB unavailable
     }
-  }, []);
+  }, [isOffline]);
 
   const syncWorkspaceState = useCallback(async () => {
     if (desktopBridge) {
+      if (!isOffline) {
+        await desktopBridge.syncNow().catch(() => undefined);
+      }
       await desktopBridge
         .listLocalHierarchy()
         .then((h) => {
           setSections(h.sections);
           setSubsections(h.subsections);
+        })
+        .catch(() => undefined);
+      await desktopBridge
+        .listLocalRecords()
+        .then((recs) => {
+          const localProjects: LocalProject[] = recs
+            .filter((r) => r.recordKind === 'project' && r.lifecycle !== 'trashed')
+            .map((r) => ({
+              id: r.recordId,
+              name: r.title,
+              sectionId: r.sectionId ?? null,
+              subsectionId: r.subsectionId ?? null,
+              thumbnailUrl: r.thumbnailUrl ?? null,
+              lifecycle: r.lifecycle ?? 'active',
+              rowRevision: r.rowRevision,
+              personallyInvolved: r.personallyInvolved ?? r.syncState !== 'server_accepted',
+              effectiveAccess: r.effectiveAccess ?? 'full',
+              syncState: r.syncState
+            }));
+          if (localProjects.length > 0 || isOffline) {
+            setProjects(localProjects);
+          }
         })
         .catch(() => undefined);
       await desktopBridge
@@ -487,21 +1019,22 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           }))
         );
         setProjects(
-          snap.projects
-            .filter((p) => p.lifecycle === 'active')
-            .map((p) => ({
-              id: p.id,
-              name: p.name,
-              sectionId: p.sectionId ?? null,
-              subsectionId: p.subsectionId ?? null,
-              aboutContent: p.aboutContent,
-              aboutRevision: p.aboutRevision,
-              hierarchyRevision: p.hierarchyRevision,
-              rowRevision: p.rowRevision,
-              personallyInvolved: p.personallyInvolved,
-              effectiveAccess: p.effectiveAccess,
-              syncState: 'server_accepted'
-            }))
+          snap.projects.map((p) => ({
+            id: p.id,
+            name: p.name,
+            sectionId: p.sectionId ?? null,
+            subsectionId: p.subsectionId ?? null,
+            thumbnailUrl: p.thumbnailUrl ?? null,
+            lifecycle: p.lifecycle,
+            trashedAt: p.trashedAt ?? null,
+            aboutContent: p.aboutContent,
+            aboutRevision: p.aboutRevision,
+            hierarchyRevision: p.hierarchyRevision,
+            rowRevision: p.rowRevision,
+            personallyInvolved: p.personallyInvolved,
+            effectiveAccess: p.effectiveAccess,
+            syncState: 'server_accepted'
+          }))
         );
       }
     } catch {
@@ -510,6 +1043,262 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
     await hydrateFromBrowserStore();
   }, [desktopBridge, hydrateFromBrowserStore, isOffline]);
+
+  const refreshProjectTeam = useCallback(
+    async (projectId: string) => {
+      if (isOffline) return;
+      setProjectTeamLoading(true);
+      setProjectTeamError(null);
+      try {
+        const res = await webApiClient.getProjectTeam(projectId);
+        setProjectTeamData(res);
+      } catch (err) {
+        if (err instanceof ApiClientError && [403, 404].includes(err.statusCode)) {
+          setProjects((prev) => prev.filter((p) => p.id !== projectId));
+          setProjectTeamData(null);
+        } else {
+          setProjectTeamError(err instanceof Error ? err.message : 'Unable to load Project Team');
+        }
+      } finally {
+        setProjectTeamLoading(false);
+      }
+    },
+    [isOffline]
+  );
+
+  useEffect(() => {
+    if (route.view !== 'projects_browser' && projectsLifecycleFilter !== 'active') {
+      setProjectsLifecycleFilter('active');
+    }
+    setProjectActionError(null);
+  }, [route.view, projectsLifecycleFilter]);
+
+  useEffect(() => {
+    if (!accountIdState || !orgId || stage !== 'workspace') return;
+    const prefKey = `cwos_ws_prefs_v1:${accountIdState}:${orgId}`;
+    try {
+      const saved = localStorage.getItem(prefKey);
+      if (saved) {
+        setWorkSpacePreferences(JSON.parse(saved) as WorkSpaceViewPreferences);
+      }
+    } catch {
+      // Ignore storage error
+    }
+    if (!isOffline) {
+      void webApiClient
+        .getWorkSpacePreferences()
+        .then((remote) => {
+          setWorkSpacePreferences((prev) => ({
+            ...prev,
+            ...remote
+          }));
+        })
+        .catch(() => undefined);
+      void webApiClient
+        .listUserPins()
+        .then((res) => setUserPins(res.pins))
+        .catch(() => undefined);
+    }
+  }, [accountIdState, orgId, stage, isOffline]);
+
+  const handleUpdateWorkSpacePreferences = useCallback(
+    (next: WorkSpaceViewPreferences) => {
+      setWorkSpacePreferences(next);
+      if (accountIdState && orgId) {
+        try {
+          localStorage.setItem(`cwos_ws_prefs_v1:${accountIdState}:${orgId}`, JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+      }
+      if (!isOffline) {
+        void webApiClient.saveWorkSpacePreferences(next).catch(() => undefined);
+      }
+    },
+    [accountIdState, orgId, isOffline]
+  );
+
+  const refreshProjectWorkSpace = useCallback(
+    async (projectId: string, incHidden = workSpaceIncludeHidden) => {
+      setWorkSpaceLoading(true);
+      setWorkSpaceActionError(null);
+      try {
+        if (desktopBridge) {
+          const [entryRes, connRes, remoteRes] = await Promise.all([
+            desktopBridge.listSourceEntries({
+              contextId: projectId,
+              sectionScope: 'work_space',
+              includeHidden: incHidden
+            }),
+            desktopBridge.listSourceConnections({
+              contextId: projectId,
+              sectionScope: 'work_space'
+            }),
+            !isOffline
+              ? webApiClient.getProjectWorkSpace(projectId, incHidden).catch(() => null)
+              : Promise.resolve(null)
+          ]);
+          const pinnedIds = new Set(
+            userPins.filter((p) => p.targetKind === 'source_inclusion').map((p) => p.targetId)
+          );
+          const mappedEntries: WorkSpaceEntryItem[] = entryRes.entries.map((e) => {
+            const rel = e.relativePath.replace(/\\/g, '/');
+            const parentRel =
+              e.parentRelativePath ?? (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
+            return {
+              inclusionId: e.primaryInclusionId,
+              sourceIdentityId: e.sourceIdentityId,
+              overlappingInclusionIds: e.overlappingInclusionIds,
+              connectionId: e.connectionId,
+              connectionDisplayName: e.connectionRootName ?? 'Storage Root',
+              providerKind: 'local_fs',
+              relativePath: rel,
+              parentRelativePath: parentRel,
+              isDirectory: e.isDirectory,
+              isFolderRoot: e.isFolderRoot ?? false,
+              displayName: e.displayName,
+              availability: e.availability,
+              hiddenFromSection: e.hiddenFromSection,
+              detectedApplication: e.detectedApplication ?? 'Other File',
+              description: e.description ?? null,
+              stage: e.stage ?? null,
+              progress: e.progress ?? null,
+              referenceNumber: e.referenceNumber ?? null,
+              rowRevision: e.rowRevision ?? 1,
+              fieldRevisions: e.fieldRevisions ?? {
+                description: 1,
+                stage: 1,
+                progress: 1,
+                referenceNumber: 1
+              },
+              lastModifiedAt: e.lastModifiedAt ?? null,
+              storageLocationLabel: e.storageLocationLabel ?? null,
+              pinned: pinnedIds.has(e.primaryInclusionId)
+            };
+          });
+          setWorkSpaceEntries(mappedEntries);
+          setWorkSpaceConnections(
+            connRes.connections.map((c) => ({
+              connectionId: c.connectionId,
+              providerKind: c.providerKind,
+              displayName: c.displayName,
+              state: c.state,
+              entryCount: c.entryCount,
+              isFolderRoot: c.isFolderRoot,
+              disconnectedAt: null,
+              diagnosticMessage: c.diagnosticMessage
+            }))
+          );
+          if (remoteRes) {
+            setWorkSpaceApprovedStages(remoteRes.approvedStages);
+          }
+          setWorkSpaceDashboardSummary(
+            computeProjectWorkSpaceDashboardSummary(
+              mappedEntries
+                .filter((e) => !e.isDirectory)
+                .map((e) => ({
+                  stage: e.stage,
+                  progress: e.progress,
+                  hiddenFromSection: e.hiddenFromSection
+                }))
+            )
+          );
+          return;
+        }
+
+        if (!isOffline) {
+          const remote = await webApiClient.getProjectWorkSpace(projectId, incHidden);
+          const draftMap = new Map(
+            savedDrafts
+              .filter((d) => d.recordKind === 'section_file_context' && d.projectId === projectId)
+              .map((d) => [d.id, d])
+          );
+          const mapped: WorkSpaceEntryItem[] = remote.entries.map((e) => {
+            const pendingDraft = draftMap.get(e.primaryInclusionId);
+            return {
+              inclusionId: e.primaryInclusionId,
+              sourceIdentityId: e.physicalIdentityId,
+              overlappingInclusionIds: e.overlappingInclusionIds,
+              connectionId: e.connectionId,
+              connectionDisplayName: e.connectionDisplayName,
+              providerKind: e.providerKind,
+              relativePath: e.relativePath,
+              parentRelativePath: e.parentRelativePath,
+              isDirectory: e.isDirectory,
+              isFolderRoot: e.isFolderRoot,
+              displayName: e.displayName,
+              availability: e.availability,
+              hiddenFromSection: e.hiddenFromSection,
+              detectedApplication: e.detectedApplication,
+              description: pendingDraft ? pendingDraft.content : (e.contextMetadata?.description ?? null),
+              stage: pendingDraft?.stage !== undefined ? pendingDraft.stage : (e.contextMetadata?.stage ?? null),
+              progress:
+                pendingDraft?.progress !== undefined
+                  ? pendingDraft.progress
+                  : (e.contextMetadata?.progress ?? null),
+              referenceNumber:
+                pendingDraft?.referenceNumber !== undefined
+                  ? pendingDraft.referenceNumber
+                  : (e.contextMetadata?.referenceNumber ?? null),
+              rowRevision: e.contextMetadata?.rowRevision ?? 1,
+              fieldRevisions: e.contextMetadata?.fieldRevisions ?? {
+                description: 1,
+                stage: 1,
+                progress: 1,
+                referenceNumber: 1
+              },
+              lastModifiedAt: e.lastModifiedAt,
+              storageLocationLabel: e.storageLocationLabel,
+              pinned: e.pinned,
+              syncState: pendingDraft?.syncState ?? 'server_accepted'
+            };
+          });
+          setWorkSpaceEntries(mapped);
+          setWorkSpaceConnections(remote.connections);
+          setWorkSpaceApprovedStages(remote.approvedStages);
+          setWorkSpaceDashboardSummary(
+            computeProjectWorkSpaceDashboardSummary(
+              mapped
+                .filter((e) => !e.isDirectory)
+                .map((e) => ({
+                  stage: e.stage,
+                  progress: e.progress,
+                  hiddenFromSection: e.hiddenFromSection
+                }))
+            )
+          );
+        }
+      } catch (err) {
+        setWorkSpaceActionError(err instanceof Error ? err.message : 'Unable to load Work Space');
+      } finally {
+        setWorkSpaceLoading(false);
+      }
+    },
+    [desktopBridge, isOffline, workSpaceIncludeHidden, savedDrafts, userPins]
+  );
+
+  useEffect(() => {
+    if (stage !== 'workspace' || route.view !== 'project') {
+      setProjectTeamData(null);
+      setProjectTeamError(null);
+      setWorkSpaceEntries([]);
+      setWorkSpaceConnections([]);
+      setTemporaryDashboardFilter(null);
+      return;
+    }
+    if (!isOffline) {
+      void webApiClient.getProject(route.projectId).catch((err) => {
+        if (err instanceof ApiClientError && [403, 404].includes(err.statusCode)) {
+          setProjects((prev) => prev.filter((p) => p.id !== route.projectId));
+        }
+      });
+    }
+    if (route.destination === 'team') {
+      void refreshProjectTeam(route.projectId);
+    } else if (route.destination === 'work_space' || route.dashboardOpen) {
+      void refreshProjectWorkSpace(route.projectId);
+    }
+  }, [stage, route, isOffline, refreshProjectTeam, refreshProjectWorkSpace]);
 
   useEffect(() => {
     if (stage === 'workspace' && orgId && !isOffline) {
@@ -521,8 +1310,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     (data: PostAuthBootstrapResponse, deepLinkOverride?: string | null) => {
       const m = data.activeMembership;
       if (m) {
+        knownAuthority.current = [m.membershipId, m.activationGeneration, m.role, m.authorizationEpoch].join('/');
         setOrgId(m.orgId);
         setOrgName(m.orgName);
+        setOrgLogoUrl(m.orgLogoUrl ?? null);
         setMembershipId(m.membershipId);
         setOrgLifecycle(m.orgLifecycle);
         setRole(m.role);
@@ -541,13 +1332,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           accountId: data.account.accountId,
           orgId: m.orgId,
           orgName: m.orgName,
+          orgLogoUrl: m.orgLogoUrl ?? null,
           membershipId: m.membershipId,
           role: m.role,
           isPrimaryOwner: m.isPrimaryOwner,
           orgLifecycle: m.orgLifecycle,
           activationGeneration: m.activationGeneration,
           canonicalEmail: data.account.canonicalEmail,
-          displayName: data.account.displayName || data.account.canonicalEmail,
+          displayName: data.account.displayName ?? '',
+          providerIdentity: data.account.providerIdentity ?? null,
           leaseExpiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString()
         });
         void hydrateFromBrowserStore();
@@ -556,8 +1349,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         setSyncConflicts([]);
         setQuarantinedItems([]);
       }
+      setAccountIdState(data.account.accountId);
       setUserEmail(data.account.canonicalEmail);
-      setProfileName(data.account.displayName || data.account.canonicalEmail);
+      setProfileName(data.account.displayName ?? '');
+      setProfileProviderIdentity(data.account.providerIdentity ?? null);
 
       void webApiClient
         .getMyProfile()
@@ -573,18 +1368,64 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       if (data.nextDestination === 'deep_link_authorized' && targetPath) {
         const projId = extractProjectIdFromDeepLink(targetPath);
         if (projId) {
+          const subMatch = /^\/projects\/[^/]+\/([^/?#]+)/i.exec(targetPath)?.[1]?.toLowerCase();
+          const destination: ProjectDestination =
+            subMatch === 'overview' || subMatch === 'dashboard'
+              ? 'overview'
+              : subMatch === 'tasks' || subMatch === 'project_tasks' || subMatch === 'project-tasks'
+                ? 'project_tasks'
+                : subMatch === 'schedule' || subMatch === 'project_schedule' || subMatch === 'project-schedule'
+                  ? 'project_schedule'
+                  : subMatch === 'meetings' || subMatch === 'project_meetings' || subMatch === 'project-meetings'
+                    ? 'project_meetings'
+                    : subMatch === 'library' || subMatch === 'project_library' || subMatch === 'project-library'
+                      ? 'project_library'
+                      : subMatch === 'team'
+                        ? 'team'
+                        : subMatch === 'contacts'
+                          ? 'contacts'
+                          : 'work_space';
           setRoute({
             view: 'project',
+            origin: 'projects',
             projectId: projId,
-            destination: 'work_space',
+            destination,
             dashboardOpen: false
           });
         } else if (targetPath.startsWith('/projects')) {
           setRoute({ view: 'projects_browser' });
         } else if (targetPath.startsWith('/my-work')) {
-          setRoute({ view: 'my_work', section: 'my_projects' });
+          const sectionMatch = /^\/my-work\/(my_projects|boards|tasks|schedule|meetings|pinned)/i.exec(targetPath);
+          setOpenTaskId(/^\/my-work\/tasks\/([0-9a-f-]{36})$/i.exec(targetPath)?.[1] ?? null);
+          setRoute({
+            view: 'my_work',
+            section: (sectionMatch?.[1]?.toLowerCase() as MyWorkSection) ?? 'my_projects'
+          });
         } else if (targetPath.startsWith('/library')) {
           setRoute({ view: 'library' });
+        } else if (targetPath.startsWith('/people')) {
+          setRoute({ view: 'people' });
+        } else if (targetPath.startsWith('/contacts')) {
+          setRoute({ view: 'contacts' });
+        } else if (targetPath.startsWith('/org-settings')) {
+          const settingsTab = /^\/org-settings\/(billing|subscription-and-billing)(?:[/?]|$)/.test(targetPath)
+            ? 'billing'
+            : /^\/org-settings\/connections(?:[/?]|$)/.test(targetPath)
+              ? 'connections'
+              : /^\/org-settings\/management(?:[/?]|$)/.test(targetPath) && m?.role === 'owner'
+                ? 'management'
+                : 'general';
+          setRoute({ view: 'org_settings', tab: settingsTab });
+        } else if (targetPath.startsWith('/profile')) {
+          const tabMatch = /^\/profile\/(info|security|preferences)/i.exec(targetPath);
+          setRoute({
+            view: 'profile',
+            tab: (tabMatch?.[1]?.toLowerCase() as 'info' | 'security' | 'preferences') ?? 'info'
+          });
+        } else if (targetPath.startsWith('/notifications')) {
+          setRoute({ view: 'notifications' });
+        } else if (targetPath.startsWith('/help')) {
+          setRoute({ view: 'help' });
         } else {
           setRoute({ view: 'home' });
         }
@@ -601,8 +1442,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const applyBootstrap = useCallback(
     async (data: PostAuthBootstrapResponse, inviteOverride?: string | null) => {
       setBootstrap(data);
+      setAccountIdState(data.account.accountId);
       setUserEmail(data.account.canonicalEmail);
-      setProfileName(data.account.displayName || data.account.canonicalEmail);
+      setProfileName(data.account.displayName ?? '');
+      setProfileProviderIdentity(data.account.providerIdentity ?? null);
 
       if (data.nextDestination === 'verification_required') {
         setStage('verification_required');
@@ -625,6 +1468,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           return;
         }
       }
+      if (!data.activeMembership || !['active', 'restricted'].includes(data.activeMembership.orgLifecycle)) clearOfflineSessionHint();
       if (data.nextDestination === 'no_active_org') {
         setOrgId(null);
         setOrgName(null);
@@ -645,6 +1489,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         if (data.activeMembership) {
           setOrgId(data.activeMembership.orgId);
           setOrgName(data.activeMembership.orgName);
+          setOrgLogoUrl(data.activeMembership.orgLogoUrl ?? null);
           setOrgLifecycle(data.activeMembership.orgLifecycle);
           setRole(data.activeMembership.role);
           setIsPrimaryOwner(data.activeMembership.isPrimaryOwner);
@@ -659,7 +1504,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       // Refresh project list silently for active workspace
       void webApiClient
         .listProjects()
-        .then((res) => setProjects(res.projects.filter(p => p.lifecycle === 'active').map(p => ({ ...p, id: p.projectId }))))
+        .then((res) =>
+          setProjects(
+            res.projects.map((p) => ({
+              ...p,
+              id: p.projectId,
+              lifecycle: (p.lifecycle as ProjectLifecycleState) ?? 'active',
+              syncState: 'server_accepted'
+            }))
+          )
+        )
         .catch(() => undefined);
 
       routeToAuthorizedWorkspace(data);
@@ -682,19 +1536,61 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           active = false;
           clearOfflineSessionHint();
           setStage('loading');
+          if (desktopBridge) await desktopBridge.lockLocalSession().catch(() => undefined);
           await clearBrowserOfflineDataOnSignOut().catch(() => undefined);
           resetSession();
           return;
         }
-        setBootstrap(data); setOrgName(m.orgName); setRole(m.role);
-        setIsPrimaryOwner(m.isPrimaryOwner); setOrgLifecycle(m.orgLifecycle);
+        setBootstrap(data);
+        setOrgName(m.orgName);
+        setOrgLogoUrl(m.orgLogoUrl ?? null);
+        const authority = [m.membershipId, m.activationGeneration, m.role, m.authorizationEpoch].join('/');
+        if (knownAuthority.current && knownAuthority.current !== authority) {
+          searchGeneration.current++;
+          setThreadsByScope(privateThreadHistory);
+          setProjects([]);
+          setConsolidatedNotices(null);
+        }
+        knownAuthority.current = authority;
+        setRole(m.role);
+        setIsPrimaryOwner(m.isPrimaryOwner);
+        setOrgLifecycle(m.orgLifecycle);
+        setProfileProviderIdentity(data.account.providerIdentity ?? null);
         const hint = loadOfflineSessionHint();
-        if (hint?.membershipId === m.membershipId) saveOfflineSessionHint({ ...hint, orgName: m.orgName,
-          role: m.role, isPrimaryOwner: m.isPrimaryOwner, orgLifecycle: m.orgLifecycle });
+        if (hint?.membershipId === m.membershipId) {
+          saveOfflineSessionHint({
+            ...hint,
+            orgName: m.orgName,
+            orgLogoUrl: m.orgLogoUrl ?? null,
+            role: m.role,
+            isPrimaryOwner: m.isPrimaryOwner,
+            orgLifecycle: m.orgLifecycle,
+            providerIdentity: data.account.providerIdentity ?? null
+          });
+        }
+        void webApiClient
+          .listProjects()
+          .then((res) => {
+            if (!active || request !== latest) return;
+            const permitted: LocalProject[] = res.projects.map((p) => ({
+              ...p,
+              id: p.projectId,
+              lifecycle: (p.lifecycle as ProjectLifecycleState) ?? 'active',
+              syncState: 'server_accepted'
+            }));
+            setProjects((previous) => [
+              ...permitted,
+              ...previous.filter(
+                (p) => p.syncState === 'pending_local' && !permitted.some((server) => server.id === p.id)
+              )
+            ]);
+          })
+          .catch(() => undefined);
       } catch (err) {
         if (active && request === latest && err instanceof ApiClientError && [401, 403].includes(err.statusCode)) {
           active = false;
           setStage('loading'); clearOfflineSessionHint();
+          setThreadsByScope({});
           if (desktopBridge) await desktopBridge.signOutDesktop().catch(() => undefined);
           await clearBrowserOfflineDataOnSignOut().catch(() => undefined);
           resetSession();
@@ -708,22 +1604,47 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }, [stage, isOffline, membershipId, desktopBridge, resetSession]);
 
   useEffect(() => {
+    if (route.view === 'org_settings' && route.tab === 'management' && role !== 'owner') {
+      updateRoute({ view: 'org_settings', tab: 'general' });
+    }
+    if (orgLifecycle === 'restricted' && newProjectOpen) {
+      setNewProjectOpen(false);
+    }
+  }, [route, role, orgLifecycle, newProjectOpen]);
+
+  useEffect(() => {
     let active = true;
-    setConsolidatedNotices(null);
-    if (stage === 'workspace' && !isOffline) {
-      void webApiClient.listConsolidatedNotifications().then(res => {
-        if (active) setConsolidatedNotices(res.notifications);
-      }).catch(() => undefined);
+    if (stage !== 'workspace' || isOffline) {
+      setConsolidatedNotices(null);
+      return;
+    }
+    if (!isOffline) {
+      void webApiClient
+        .listConsolidatedNotifications()
+        .then((res) => {
+          if (active) setConsolidatedNotices(res.notifications);
+        })
+        .catch(() => {
+          if (active) setConsolidatedNotices(null);
+        });
     }
     return () => { active = false; };
-  }, [stage, membershipId, isOffline, notificationsOpen, role]);
+  }, [stage, membershipId, isOffline, notificationsOpen, role, bootstrap?.activeMembership?.authorizationEpoch]);
   useEffect(() => {
     if (!notificationsOpen) return;
-    const trigger = document.activeElement as HTMLElement | null;
+    const trigger = document.querySelector<HTMLElement>('[data-testid="global-notifications-button"]');
     panel.current?.querySelector('button')?.focus();
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setNotificationsOpen(false); trigger?.focus(); } };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNotificationsOpen(false);
+        trigger?.focus();
+      }
+    };
     const outside = (e: PointerEvent) => {
-      if (!panel.current?.contains(e.target as Node) && !trigger?.contains(e.target as Node)) setNotificationsOpen(false);
+      const target = e.target as HTMLElement | null;
+      if (!panel.current?.contains(target) && !target?.closest('[data-testid="global-notifications-button"]')) {
+        setNotificationsOpen(false);
+      }
     };
     document.addEventListener('keydown', escape); document.addEventListener('pointerdown', outside);
     return () => { document.removeEventListener('keydown', escape); document.removeEventListener('pointerdown', outside); };
@@ -837,6 +1758,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           return;
         }
 
+        if (sessionStorage.getItem('cwos_local_signout')) {
+          try {
+            await webApiClient.signOut();
+            sessionStorage.removeItem('cwos_local_signout');
+          } catch { /* The local workspace stays locked while the server is unreachable. */ }
+          if (active) setStage('entry');
+          return;
+        }
+
         // 4. Check backend session cookie/credentials first (authoritative!)
         try {
           const b = await webApiClient.getBootstrap(initialIntent.deepLinkPath ?? undefined);
@@ -852,14 +1782,17 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             const hint = loadOfflineSessionHint();
             if (hint && !initialIntent.inviteToken) {
               if (!active) return;
+              setAccountIdState(hint.accountId);
               setOrgId(hint.orgId);
               setOrgName(hint.orgName);
+              setOrgLogoUrl(hint.orgLogoUrl ?? null);
               setMembershipId(hint.membershipId);
               setOrgLifecycle(hint.orgLifecycle);
-              setRole('member');
-              setIsPrimaryOwner(false);
+              setRole(hint.role);
+              setIsPrimaryOwner(hint.isPrimaryOwner);
               setUserEmail(hint.canonicalEmail);
               setProfileName(hint.displayName);
+              setProfileProviderIdentity(hint.providerIdentity ?? null);
               setIsOffline(true);
               setBrowserOfflineScope({
                 accountId: hint.accountId,
@@ -874,6 +1807,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }
 
         // 5. If invitation token is present while signed out, fetch non-confidential lookup
+        if (initialIntent.inviteToken && new URLSearchParams(location.search).has('signin')) {
+          setStage('entry');
+          return;
+        }
         if (initialIntent.inviteToken) {
           const lookup = await webApiClient.lookupInvitation(initialIntent.inviteToken);
           if (!active) return;
@@ -891,7 +1828,19 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           if (deskAuth.authenticated && deskAuth.emailVerified && leaseState?.valid && !leaseState.locked) {
             if (!active) return;
             setUserEmail(deskAuth.canonicalEmail ?? '');
-            setProfileName(deskAuth.canonicalEmail ?? 'Studio User');
+            const identity = deskAuth.organisation;
+            if (!identity || !['active', 'restricted'].includes(identity.orgLifecycle)) { setStage('entry'); return; }
+            setOrgId(identity.orgId);
+            setOrgName(identity.orgName);
+            setOrgLogoUrl(identity.orgLogoUrl ?? null);
+            setMembershipId(identity.membershipId);
+            setAccountIdState(deskAuth.accountId);
+            setOrgLifecycle(identity.orgLifecycle);
+            setRole(identity.role ?? 'member');
+            setIsPrimaryOwner(Boolean(identity.isPrimaryOwner));
+            setIsOffline(true);
+            setProfileName(deskAuth.displayName ?? '');
+            setProfileProviderIdentity(deskAuth.providerIdentity ?? null);
             setStage('workspace');
             return;
           }
@@ -916,13 +1865,21 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setSubmitting(true);
       setAwaitingBrowserAuth(true);
       try {
-        const res = await desktopBridge.startDesktopAuth({
+        let res = await desktopBridge.startDesktopAuth({
           provider: method,
           mode: authMode,
           deepLinkPath: pendingDeepLink ?? undefined,
           inviteToken: pendingInviteToken ?? undefined
         });
-        if (res.status === 'cancelled' || res.status === 'error') {
+        const deadline = Date.now() + 5 * 60_000;
+        while (res.status === 'awaiting_browser' && Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+          res = await desktopBridge.getDesktopAuthState();
+        }
+        if (res.status === 'awaiting_browser') {
+          await desktopBridge.cancelDesktopAuth();
+          setAuthError('Sign-in expired. Please try again.');
+        } else if (res.status === 'cancelled' || res.status === 'error') {
           setAuthError(res.errorMessage ?? 'Sign-in cancelled.');
         } else if (res.authenticated) {
           const b = await webApiClient.getBootstrap(pendingDeepLink ?? undefined);
@@ -1021,27 +1978,40 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
   };
 
-  const handleSignOut = async () => {
+  const handleSignOut = async (switchInvite?: string) => {
     setSubmitting(true);
     try {
-      await webApiClient.signOut().catch(() => undefined);
+      sessionStorage.setItem('cwos_local_signout', '1');
+      await webApiClient.signOut().then(() => sessionStorage.removeItem('cwos_local_signout')).catch(() => undefined);
       if (desktopBridge) {
         await desktopBridge.signOutDesktop().catch(() => undefined);
       } else {
         await clearBrowserOfflineDataOnSignOut().catch(() => undefined);
       }
       clearOfflineSessionHint();
+      if (accountIdState && orgId) {
+        try {
+          sessionStorage.removeItem(`cwos_ask_threads_v1:${accountIdState}:${orgId}`);
+        } catch {
+          // Ignore storage error
+        }
+      }
     } finally {
       setBootstrap(null);
+      setAccountIdState(null);
       setOrgId(null);
       setOrgName(null);
       setMembershipId(null);
       setUserEmail('');
       setMyProfile(null);
       setProfileName('');
+      setProfileProviderIdentity(null);
       setProfileDesignation('');
       setProfilePhone('');
       setConsolidatedNotices(null);
+      setThreadsByScope({});
+      setActiveThreadIdByScope({});
+      setAskOpen(false);
 
       setProjects([]);
       setSections([]);
@@ -1049,9 +2019,18 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setSavedDrafts([]);
       setSyncConflicts([]);
       setQuarantinedItems([]);
+      setWorkSpaceEntries([]);
+      setWorkSpaceConnections([]);
+      setWorkSpaceApprovedStages([]);
+      setOrgStageSettings([]);
+      setOrgManagedConnections([]);
+      setWorkSpaceDashboardSummary(undefined);
+      setWorkSpaceConflict(null);
+      setTemporaryDashboardFilter(null);
+      setUserPins([]);
       setAuthError(null);
       setPendingDeepLink(null);
-      window.history.replaceState(null, '', '/');
+      window.history.replaceState(null, '', switchInvite ? '/?invite=' + encodeURIComponent(switchInvite) + '&signin=1' : '/');
       setStage('entry');
       setSubmitting(false);
       resetSession();
@@ -1111,45 +2090,524 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
   };
 
-  const handleSaveNoteDraft = async (projectId: string) => {
-    const trimmedTitle = noteTitle.trim();
-    if (!trimmedTitle) return;
+  const refreshProjectDocuments = useCallback(
+    async (projectId: string, includeHidden = false) => {
+      if (isOffline) return;
+      try {
+        const [docsRes, prefsRes] = await Promise.all([
+          webApiClient.getProjectDocuments(projectId, includeHidden),
+          webApiClient.getProjectDocumentsPreferences().catch(() => DEFAULT_PROJECT_DOCUMENTS_PREFERENCES)
+        ]);
+        setProjectDocumentsPrefs(prefsRes);
+        setProjectDocumentsConnsByProj((prev) => ({
+          ...prev,
+          [projectId]: docsRes.connections
+        }));
+        setProjectDocumentsEntriesByProj((prev) => ({
+          ...prev,
+          [projectId]: docsRes.entries.map((e) => ({
+            inclusionId: e.primaryInclusionId,
+            physicalIdentityId: e.physicalIdentityId,
+            overlappingInclusionIds: e.overlappingInclusionIds,
+            connectionId: e.connectionId,
+            connectionDisplayName: e.connectionDisplayName,
+            providerKind: e.providerKind,
+            displayName: e.displayName,
+            isDirectory: e.isDirectory,
+            isFolderRoot: e.isFolderRoot,
+            relativePath: e.relativePath,
+            parentRelativePath: e.parentRelativePath,
+            availability: e.availability,
+            hiddenFromSection: e.hiddenFromSection,
+            isDisconnected: e.availability === 'disconnected',
+            storageLocationLabel: e.storageLocationLabel,
+            fileSizeBytes: e.fileSizeBytes,
+            lastModifiedAt: e.lastModifiedAt,
+            fileType: e.fileType
+          }))
+        }));
+        setOverviewAllDocsByProj((prev) => ({
+          ...prev,
+          [projectId]: docsRes.entries.map((e) => ({
+            inclusionId: e.primaryInclusionId,
+            physicalIdentityId: e.physicalIdentityId,
+            connectionId: e.connectionId,
+            connectionDisplayName: e.connectionDisplayName,
+            providerKind: e.providerKind,
+            displayName: e.displayName,
+            isDirectory: e.isDirectory,
+            relativePath: e.relativePath,
+            availability: e.availability,
+            storageLocationLabel: e.storageLocationLabel,
+            hasDuplicateName: false
+          }))
+        }));
+      } catch {
+        // Keep existing cached entries offline/restricted
+      }
+    },
+    [isOffline]
+  );
 
-    const noteId = editingNoteId ?? crypto.randomUUID();
-    const baseRevision = editingNoteId ? editingNoteRevision : 0;
+  const refreshProjectOverview = useCallback(
+    async (projectId: string) => {
+      setUntitledNoteDraft(loadLocalUntitledNoteDraft(projectId));
+      if (isOffline) return;
+      try {
+        const [overviewRes, docsRes, connRes, docPrefsRes] = await Promise.all([
+          webApiClient.getProjectOverview(projectId),
+          webApiClient.getProjectDocuments(projectId, false).catch(() => ({ entries: [], connections: [] })),
+          webApiClient.listConnectionsByScope('organisation').catch(() => ({ connections: [] })),
+          webApiClient.getProjectDocumentsPreferences().catch(() => DEFAULT_PROJECT_DOCUMENTS_PREFERENCES)
+        ]);
+        setProjectDocumentsPrefs(docPrefsRes);
+        setProjectDocumentsConnsByProj((prev) => ({
+          ...prev,
+          [projectId]: docsRes.connections
+        }));
+        setProjectDocumentsEntriesByProj((prev) => ({
+          ...prev,
+          [projectId]: docsRes.entries.map((e) => ({
+            inclusionId: e.primaryInclusionId,
+            physicalIdentityId: e.physicalIdentityId,
+            overlappingInclusionIds: e.overlappingInclusionIds,
+            connectionId: e.connectionId,
+            connectionDisplayName: e.connectionDisplayName,
+            providerKind: e.providerKind,
+            displayName: e.displayName,
+            isDirectory: e.isDirectory,
+            isFolderRoot: e.isFolderRoot,
+            relativePath: e.relativePath,
+            parentRelativePath: e.parentRelativePath,
+            availability: e.availability,
+            hiddenFromSection: e.hiddenFromSection,
+            isDisconnected: e.availability === 'disconnected',
+            storageLocationLabel: e.storageLocationLabel,
+            fileSizeBytes: e.fileSizeBytes,
+            lastModifiedAt: e.lastModifiedAt,
+            fileType: e.fileType
+          }))
+        }));
+
+        setProjects((prev) =>
+          prev.map((p) =>
+            p.id === projectId
+              ? {
+                  ...p,
+                  aboutContent: overviewRes.project.aboutContent,
+                  aboutRevision: overviewRes.project.aboutRevision
+                }
+              : p
+          )
+        );
+        setOverviewCategoriesByProj((prev) => ({
+          ...prev,
+          [projectId]: overviewRes.categories
+        }));
+        setOverviewDocsPreviewByProj((prev) => ({
+          ...prev,
+          [projectId]: overviewRes.documentsPreview
+        }));
+        setOverviewAllDocsByProj((prev) => ({
+          ...prev,
+          [projectId]: docsRes.entries.map((e) => ({
+            inclusionId: e.primaryInclusionId,
+            physicalIdentityId: e.physicalIdentityId,
+            connectionId: e.connectionId,
+            connectionDisplayName: e.connectionDisplayName,
+            providerKind: e.providerKind,
+            displayName: e.displayName,
+            isDirectory: e.isDirectory,
+            relativePath: e.relativePath,
+            availability: e.availability,
+            storageLocationLabel: e.storageLocationLabel,
+            hasDuplicateName: false
+          }))
+        }));
+        setNotesViewPreferences(overviewRes.preferences);
+        setOverviewAttachDefaultByProj((prev) => ({
+          ...prev,
+          [projectId]: overviewRes.attachmentDefault
+        }));
+        setOverviewStorageDestinations(
+          connRes.connections
+            .filter((c) => !c.disconnectedAt)
+            .map((c) => ({
+              connectionId: c.connectionId,
+              displayName: c.displayName,
+              providerKind: c.providerKind,
+              state: c.state,
+              scopeOwnership: c.scopeOwnership
+            }))
+        );
+        const linkables: OverviewLinkableFileOption[] = docsRes.entries
+          .filter((e) => !e.isDirectory)
+          .map((e) => ({
+            connectionId: e.connectionId,
+            connectionDisplayName: e.connectionDisplayName,
+            providerKind: e.providerKind,
+            physicalIdentityId: e.physicalIdentityId,
+            displayName: e.displayName,
+            relativePath: e.relativePath
+          }));
+        setOverviewLinkableFiles(linkables);
+      } catch {
+        // Offline or restricted — keep local cache intact
+      }
+    },
+    [isOffline]
+  );
+
+  const refreshOrgLibrary = useCallback(
+    async (includeHidden = false) => {
+      if (isOffline) return;
+      try {
+        const [res, prefs] = await Promise.all([
+          webApiClient.getOrganisationLibrary(includeHidden),
+          webApiClient.getLibraryPreferences('organisation_library').catch(() => DEFAULT_LIBRARY_VIEW_PREFERENCES)
+        ]);
+        setOrgLibraryPrefs(prefs);
+        setOrgLibraryConnections(res.connections);
+        setOrgLibraryEntries(
+          res.entries.map((e) => ({
+            inclusionId: e.primaryInclusionId,
+            physicalIdentityId: e.physicalIdentityId,
+            overlappingInclusionIds: e.overlappingInclusionIds,
+            connectionId: e.connectionId,
+            connectionDisplayName: e.connectionDisplayName,
+            providerKind: e.providerKind,
+            sectionScope: 'organisation_library',
+            displayName: e.displayName,
+            isDirectory: e.isDirectory,
+            isFolderRoot: e.isFolderRoot,
+            relativePath: e.relativePath,
+            parentRelativePath: e.parentRelativePath,
+            availability: e.availability,
+            hiddenFromSection: e.hiddenFromSection,
+            isDisconnected: e.availability === 'disconnected',
+            storageLocationLabel: e.storageLocationLabel,
+            fileSizeBytes: e.fileSizeBytes,
+            lastModifiedAt: e.lastModifiedAt,
+            fileType: e.fileType,
+            description: e.isDirectory ? null : (e.contextMetadata?.description ?? null),
+            descriptionRowRevision: e.contextMetadata?.rowRevision ?? 1,
+            descriptionUpdatedAt: e.contextMetadata?.updatedAt ?? null
+          }))
+        );
+      } catch {
+        // Keep last-known cached state offline
+      }
+    },
+    [isOffline]
+  );
+
+  const refreshProjectLibrary = useCallback(
+    async (projectId: string, includeHidden = false) => {
+      if (isOffline) return;
+      try {
+        const [res, prefs] = await Promise.all([
+          webApiClient.getProjectLibrary(projectId, includeHidden),
+          webApiClient.getLibraryPreferences('project_library').catch(() => DEFAULT_LIBRARY_VIEW_PREFERENCES)
+        ]);
+        setProjectLibraryPrefs(prefs);
+        setProjectLibraryConnsByProj((prev) => ({ ...prev, [projectId]: res.connections }));
+        setProjectLibraryEntriesByProj((prev) => ({
+          ...prev,
+          [projectId]: res.entries.map((e) => ({
+            inclusionId: e.primaryInclusionId,
+            physicalIdentityId: e.physicalIdentityId,
+            overlappingInclusionIds: e.overlappingInclusionIds,
+            connectionId: e.connectionId,
+            connectionDisplayName: e.connectionDisplayName,
+            providerKind: e.providerKind,
+            sectionScope: 'project_library',
+            displayName: e.displayName,
+            isDirectory: e.isDirectory,
+            isFolderRoot: e.isFolderRoot,
+            relativePath: e.relativePath,
+            parentRelativePath: e.parentRelativePath,
+            availability: e.availability,
+            hiddenFromSection: e.hiddenFromSection,
+            isDisconnected: e.availability === 'disconnected',
+            storageLocationLabel: e.storageLocationLabel,
+            fileSizeBytes: e.fileSizeBytes,
+            lastModifiedAt: e.lastModifiedAt,
+            fileType: e.fileType,
+            description: e.isDirectory ? null : (e.contextMetadata?.description ?? null),
+            descriptionRowRevision: e.contextMetadata?.rowRevision ?? 1,
+            descriptionUpdatedAt: e.contextMetadata?.updatedAt ?? null
+          }))
+        }));
+      } catch {
+        // Keep last-known cached state offline
+      }
+    },
+    [isOffline]
+  );
+
+  const refreshContactsDirectory = useCallback(async () => {
+    if (isOffline) return;
+    try {
+      const [activeP, archP, activeC, archC] = await Promise.all([
+        webApiClient.listContactPeople('active'),
+        webApiClient.listContactPeople('archived'),
+        webApiClient.listContactCompanies('active'),
+        webApiClient.listContactCompanies('archived')
+      ]);
+      setContactPeople(activeP.people);
+      setArchivedContactPeople(archP.people);
+      setContactCompanies(activeC.companies);
+      setArchivedContactCompanies(archC.companies);
+    } catch {
+      // Keep last-known contacts state offline
+    }
+  }, [isOffline]);
+
+  const refreshProjectContacts = useCallback(
+    async (projectId: string) => {
+      if (isOffline) return;
+      try {
+        const [projRes] = await Promise.all([
+          webApiClient.listProjectContacts(projectId),
+          refreshContactsDirectory()
+        ]);
+        setProjectContactsByProj((prev) => ({ ...prev, [projectId]: projRes }));
+      } catch {
+        // Keep last-known state
+      }
+    },
+    [isOffline, refreshContactsDirectory]
+  );
+
+  const taskProjects = projects
+    .filter((p) => (p.lifecycle ?? 'active') === 'active')
+    .map((p) => ({
+      projectId: p.id,
+      name: p.name,
+      canEdit: p.effectiveAccess === 'edit' || p.effectiveAccess === 'full'
+    }));
+
+  /** Opens a Task in its Project when that Project is accessible, otherwise in My Work. */
+  const openTask = (taskId: string, projectId: string | null) => {
+    setOpenTaskId(taskId);
+    setRoute(
+      projectId && projects.some((p) => p.id === projectId)
+        ? { view: 'project', origin: 'projects', projectId, destination: 'project_tasks', dashboardOpen: false }
+        : { view: 'my_work', section: 'tasks' }
+    );
+  };
+
+  const renderTasks = (scope: 'my_work' | 'project', proj?: LocalProject) =>
+    accountIdState && membershipId && orgId ? (
+      <>
+        <TasksDestination
+          key={scope === 'project' ? proj!.id : 'my_work'}
+          scope={scope}
+          project={
+            proj
+              ? {
+                  id: proj.id,
+                  name: proj.name,
+                  canEdit:
+                    (proj.lifecycle ?? 'active') === 'active' &&
+                    (proj.effectiveAccess === 'edit' || proj.effectiveAccess === 'full')
+                }
+              : undefined
+          }
+          projects={taskProjects}
+          viewer={{ accountId: accountIdState, membershipId, orgId }}
+          orgLifecycle={orgLifecycle}
+          isOffline={isOffline}
+          store={taskStore}
+          onSync={syncWorkspaceState}
+          openTaskId={openTaskId}
+          onOpenTaskHandled={clearOpenTask}
+        />
+        {quarantineNotice}
+      </>
+    ) : null;
+
+  useEffect(() => {
+    if (stage === 'workspace' && route.view === 'contacts') {
+      void refreshContactsDirectory();
+    } else if (stage === 'workspace' && route.view === 'project' && route.destination === 'contacts') {
+      void refreshProjectContacts(route.projectId);
+    }
+  }, [stage, route, refreshContactsDirectory, refreshProjectContacts]);
+
+  useEffect(() => {
+    if (stage === 'workspace' && route.view === 'library') {
+      void refreshOrgLibrary(false);
+    } else if (stage === 'workspace' && route.view === 'project' && route.destination === 'project_library') {
+      void refreshProjectLibrary(route.projectId, false);
+    }
+  }, [stage, route, refreshOrgLibrary, refreshProjectLibrary]);
+
+  useEffect(() => {
+    if (stage === 'workspace' && route.view === 'project' && route.destination === 'overview') {
+      void refreshProjectOverview(route.projectId);
+    }
+  }, [stage, route, refreshProjectOverview]);
+
+  const handleAutosaveProjectAbout = async (projectId: string, projectName: string, nextHtml: string, baseRevision: number) => {
+    setAboutSaveStatus('saving_local');
+    setAboutStatusMessage(null);
+    setProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, aboutContent: nextHtml } : p))
+    );
+
+    if (desktopBridge) {
+      await desktopBridge.saveLocalDraftAndEnqueueOp({
+        recordKind: 'project_about',
+        recordId: projectId,
+        orgId: orgId ?? '11111111-1111-4111-8111-111111111111',
+        projectId,
+        title: projectName,
+        content: nextHtml,
+        baseRevision,
+        dependsOn: []
+      });
+      setAboutSaveStatus('saved_local');
+      setAboutStatusMessage('Saved locally (Desktop encrypted SQLite)');
+      return;
+    }
+
+    await saveBrowserDraftAndEnqueueOp({
+      id: projectId,
+      projectId,
+      recordKind: 'project_about',
+      title: projectName,
+      content: nextHtml,
+      rowRevision: baseRevision
+    });
+    setAboutSaveStatus('saved_local');
+
+    if (!isOffline) {
+      setAboutSaveStatus('syncing');
+      try {
+        await syncWorkspaceState();
+        const refreshed = await listBrowserDrafts();
+        const hasConflict = refreshed.conflicts.some(
+          (c) => c.recordKind === 'project_about' && c.recordId === projectId && c.status === 'open'
+        );
+        const hasQuarantine = refreshed.quarantine.some(
+          (q) => q.recordKind === 'project_about' && q.recordId === projectId
+        );
+        if (hasConflict) {
+          setAboutSaveStatus('conflict');
+        } else if (hasQuarantine) {
+          setAboutSaveStatus('held_revoked');
+        } else {
+          setAboutSaveStatus('synced');
+        }
+      } catch {
+        setAboutSaveStatus('retryable_failure');
+      }
+    }
+  };
+
+  const handleCreateOrUpdateNoteLocalFirst = async (params: {
+    id: string;
+    projectId: string;
+    title: string;
+    content: string;
+    categoryId: string | null;
+    baseRevision: number;
+  }): Promise<OverviewNoteItem | null> => {
+    const trimmedTitle = params.title.trim();
+    if (!trimmedTitle) return null;
+    const catName =
+      (overviewCategoriesByProj[params.projectId] ?? []).find((c) => c.id === params.categoryId)?.name ?? null;
+
+    setNoteSaveStatus('saving_local');
+    setNoteStatusMessage(null);
 
     if (desktopBridge) {
       await desktopBridge.saveLocalDraftAndEnqueueOp({
         recordKind: 'project_note',
-        recordId: noteId,
+        recordId: params.id,
         orgId: orgId ?? '11111111-1111-4111-8111-111111111111',
-        projectId,
+        projectId: params.projectId,
         title: trimmedTitle,
-        content: noteContent,
-        baseRevision,
+        content: params.content,
+        categoryId: params.categoryId,
+        baseRevision: params.baseRevision,
         dependsOn: []
       });
-      setEditingNoteId(null);
-      setEditingNoteRevision(0);
-      setSaveMessage('Saved locally (Desktop encrypted SQLite)');
-      return;
+      setNoteSaveStatus('saved_local');
+      setNoteStatusMessage('Saved locally (Desktop encrypted SQLite)');
+      return {
+        id: params.id,
+        projectId: params.projectId,
+        title: trimmedTitle,
+        content: params.content,
+        categoryId: params.categoryId,
+        categoryName: catName,
+        lifecycle: 'active',
+        rowRevision: params.baseRevision,
+        updatedAt: new Date().toISOString(),
+        syncState: 'pending_local'
+      };
     }
 
     const res = await saveBrowserDraftAndEnqueueOp({
-      id: noteId,
-      projectId,
+      id: params.id,
+      projectId: params.projectId,
       recordKind: 'project_note',
       title: trimmedTitle,
-      content: noteContent,
-      rowRevision: baseRevision
+      content: params.content,
+      categoryId: params.categoryId,
+      categoryName: catName,
+      rowRevision: params.baseRevision
     });
-    setEditingNoteId(null);
-    setEditingNoteRevision(0);
     setSavedDrafts((prev) => [res.record, ...prev.filter((d) => d.id !== res.record.id)]);
-    setSaveMessage('Saved locally (Browser IndexedDB pending sync)');
+    setNoteSaveStatus('saved_local');
+
+    let resultingRevision = params.baseRevision;
+    let resultingSyncState: string = 'pending_local';
+
     if (!isOffline) {
-      void syncWorkspaceState();
+      setNoteSaveStatus('syncing');
+      try {
+        await syncWorkspaceState();
+        const refreshed = await listBrowserDrafts();
+        const latestRec = refreshed.records.find(
+          (r) => r.recordKind === 'project_note' && r.id === params.id
+        );
+        if (latestRec) {
+          resultingRevision = latestRec.rowRevision;
+          resultingSyncState = latestRec.syncState;
+        }
+        const hasConflict = refreshed.conflicts.some(
+          (c) => c.recordKind === 'project_note' && c.recordId === params.id && c.status === 'open'
+        );
+        const hasQuarantine = refreshed.quarantine.some(
+          (q) => q.recordKind === 'project_note' && q.recordId === params.id
+        );
+        if (hasConflict) {
+          setNoteSaveStatus('conflict');
+        } else if (hasQuarantine) {
+          setNoteSaveStatus('held_revoked');
+        } else {
+          setNoteSaveStatus('synced');
+        }
+      } catch {
+        setNoteSaveStatus('retryable_failure');
+      }
     }
+
+    return {
+      id: params.id,
+      projectId: params.projectId,
+      title: trimmedTitle,
+      content: params.content,
+      categoryId: params.categoryId,
+      categoryName: catName,
+      lifecycle: 'active',
+      rowRevision: resultingRevision,
+      updatedAt: res.record.updatedAt,
+      syncState: resultingSyncState
+    };
   };
 
   const handleResolveBrowserConflict = async (
@@ -1158,11 +2616,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   ) => {
     const deviceId = getBrowserDeviceId();
     const newOpId = crypto.randomUUID();
-    await webApiClient.resolveSyncConflict(conflict.conflictId, {
+    const outcome = await webApiClient.resolveSyncConflict(conflict.conflictId, {
       resolution,
       newOpId,
       deviceId
     });
+    if (!outcome.resolved) {
+      throw new Error(outcome.result?.rejectionReason ?? 'This version can no longer be applied.');
+    }
     await markBrowserConflictResolved(conflict.conflictId);
     await syncWorkspaceState();
   };
@@ -1192,7 +2653,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   };
 
   const buildMyProjectsHierarchy = (): HierarchyNode[] => {
-    const visibleProjects = projects.filter(p => p.personallyInvolved);
+    const visibleProjects = projects.filter(
+      (p) => (p.lifecycle ?? 'active') === 'active' && Boolean(p.personallyInvolved)
+    );
     const nodes: HierarchyNode[] = [];
     for (const sec of sections) {
       const subNodes: HierarchyNode[] = [];
@@ -1396,7 +2859,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 : undefined
             }
             onSwitchAccount={async () => {
-              await handleSignOut();
+              await handleSignOut(pendingInviteToken ?? undefined);
             }}
             onSignIn={() => {
               setAuthMode('signin');
@@ -1451,8 +2914,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               onClick={() => {
                 setPendingDeepLink(null);
                 window.history.replaceState(null, '', '/');
-                setRoute({ view: 'home' });
-                setStage('workspace');
+                setStage('loading');
+                void webApiClient.getBootstrap().then(data => applyBootstrap(data, null)).catch(() => setStage('entry'));
               }}
             >
               Go to Home
@@ -1487,7 +2950,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }
 
   const handleNavigateHomeDest = (dest: HomeDestination) => {
-    setAskQuery(null);
+    setAskOpen(false);
     switch (dest) {
       case 'my_work':
         setRoute({ view: 'my_work', section: 'my_projects' });
@@ -1522,254 +2985,540 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             : undefined;
 
   const isDashboard = route.view === 'project' && route.dashboardOpen;
-  const conversation = <>
-    <WorkspaceConversation key={routeKey + threadIndex + questions.length + role}
-      questions={questions} offline={isOffline} restricted={orgLifecycle === 'restricted'}
-      projectId={route.view === 'project' ? route.projectId : undefined}
-      backLabel={route.view === 'home' ? 'Back to Home' : 'Back to origin'}
-      onBack={() => setAskQuery(null)} onNew={() => { setThreadIndex(scopeThreads.length); setAskQuery(''); }} />
-    {scopeThreads.length > 1 && <details className="cw-conversation"><summary>Previous conversations</summary>
-      {scopeThreads.map((thread, i) => <Button key={i} onClick={() => { setThreadIndex(i); setAskQuery(thread.at(-1) ?? ''); }}>{thread[0]}</Button>)}
-    </details>}
-  </>;
-  const notificationList = (compact: boolean) => <Notifications notices={consolidatedNotices}
-    onRead={async id => {
-      await webApiClient.markNotificationRead(id);
-      setConsolidatedNotices(prev => prev?.map(n => n.id === id ? { ...n, readAt: new Date().toISOString() } : n) ?? null);
-    }}
-    onViewAll={compact ? () => setRoute({ view: 'notifications' }) : undefined} />;
+  const activeProjectRecord =
+    route.view === 'project' ? projects.find((p) => p.id === route.projectId) : undefined;
+  const currentProjectId = route.view === 'project' ? route.projectId : undefined;
+  const conversation = (
+    <WorkspaceConversation
+      key={scopeKey}
+      activeThread={activeThread}
+      threads={scopeThreads}
+      projectId={currentProjectId}
+      offline={isOffline}
+      restricted={orgLifecycle === 'restricted'}
+      backLabel={formatOriginBackLabel(route, activeProjectRecord?.name)}
+      onBack={() => setAskOpen(false)}
+      onNew={() => {
+        setActiveThreadIdByScope((prev) => ({ ...prev, [scopeKey]: null }));
+        setAskOpen(true);
+      }}
+      onResumeThread={(threadId) => {
+        setActiveThreadIdByScope((prev) => ({ ...prev, [scopeKey]: threadId }));
+        setAskOpen(true);
+      }}
+      onRenameThread={(threadId, nextTitle) => {
+        setThreadsByScope((prev) => ({
+          ...prev,
+          [scopeKey]: (prev[scopeKey] ?? []).map((t) =>
+            t.id === threadId ? { ...t, title: nextTitle } : t
+          )
+        }));
+      }}
+      onDeleteThread={(threadId) => {
+        setThreadsByScope((prev) => {
+          const remaining = (prev[scopeKey] ?? []).filter((t) => t.id !== threadId);
+          return { ...prev, [scopeKey]: remaining };
+        });
+        setActiveThreadIdByScope((prev) => ({
+          ...prev,
+          [scopeKey]: prev[scopeKey] === threadId ? null : prev[scopeKey] ?? null
+        }));
+      }}
+      onAskTurnAi={(threadId, turnId, query, scopeProjectId) => {
+        updateTurnInScope(scopeKey, threadId, turnId, (t) => ({
+          ...t,
+          askRequested: true,
+          status: 'loading'
+        }));
+        void runSearchForTurn({
+          targetScopeKey: scopeKey,
+          threadId,
+          turnId,
+          query,
+          projectId: scopeProjectId,
+          askRequested: true
+        });
+      }}
+      onOpenTask={openTask}
+      onOpenProjectSource={(targetProjectId) => {
+        if (!projects.some((p) => p.id === targetProjectId)) {
+          setDeepLinkMessage('This item is unavailable or you no longer have access.');
+          setStage('deep_link_unavailable');
+          return;
+        }
+        setRoute({
+          view: 'project',
+          origin: 'projects',
+          projectId: targetProjectId,
+          destination: 'work_space',
+          dashboardOpen: false
+        });
+      }}
+    />
+  );
+
+  const handleOpenNotificationTarget = (notice: ConsolidatedNotice) => {
+    setNotificationsOpen(false);
+    if (notice.targetKind === 'task' && notice.targetId) {
+      openTask(notice.targetId, notice.projectId);
+      return;
+    }
+    if (notice.targetKind === 'my_work_tasks') {
+      setRoute({ view: 'my_work', section: 'tasks' });
+      return;
+    }
+    if (notice.projectId) {
+      if (!projects.some((p) => p.id === notice.projectId)) {
+        setDeepLinkMessage('This item is unavailable or you no longer have access.');
+        setStage('deep_link_unavailable');
+        return;
+      }
+      setRoute({
+        view: 'project',
+        origin: 'projects',
+        projectId: notice.projectId,
+        destination: 'work_space',
+        dashboardOpen: false
+      });
+      return;
+    }
+    if (notice.targetKind === 'org_team' || notice.targetKind === 'membership') {
+      setRoute({ view: 'people' });
+      return;
+    }
+    if (notice.targetKind === 'subscription' || notice.targetKind === 'billing') {
+      if (role === 'admin' || role === 'owner') {
+        setRoute({ view: 'org_settings', tab: 'billing' });
+      }
+    }
+  };
+
+  const notificationList = (compact: boolean) => (
+    <Notifications
+      notices={consolidatedNotices}
+      offline={isOffline}
+      onRead={async (id) => {
+        await webApiClient.markNotificationRead(id);
+        setConsolidatedNotices(
+          (prev) =>
+            prev?.map((n) => (n.id === id ? { ...n, readAt: n.readAt ?? new Date().toISOString() } : n)) ?? null
+        );
+      }}
+      onMarkAllRead={async () => {
+        await webApiClient.markAllNotificationsRead();
+        const nowIso = new Date().toISOString();
+        setConsolidatedNotices((prev) => prev?.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })) ?? null);
+      }}
+      onClearRead={async () => {
+        await webApiClient.clearReadNotifications();
+        setConsolidatedNotices((prev) => prev?.filter((n) => !n.readAt) ?? null);
+      }}
+      onOpenTarget={handleOpenNotificationTarget}
+      onViewAll={compact ? () => setRoute({ view: 'notifications' }) : undefined}
+    />
+  );
+
   const openPersonalProject = (projectId: string) => setRoute({
     view: 'project', projectId, origin: 'my_work', destination: 'work_space', dashboardOpen: false
   });
+  const quarantineNotice = quarantinedItems.length > 0 ? (
+    <div
+      data-testid="held-quarantine-notice"
+      style={{
+        padding: '10px 12px',
+        borderRadius: 'var(--cw-radius-md)',
+        border: '1px solid var(--cw-border-strong)',
+        fontSize: '12px',
+        color: 'var(--cw-text-secondary)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px'
+      }}
+    >
+      <strong>{quarantinedItems.length} offline edit(s) held in isolated quarantine</strong>
+      {quarantinedItems.map((q) => (
+        <div key={q.opId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <span>
+            {q.recordKind}: {q.reason}
+          </span>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid={`quarantine-retry-${q.opId}`}
+              onClick={() => void handleRetryQuarantinedItem(q)}
+            >
+              Retry if permitted
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              data-testid={`quarantine-discard-${q.opId}`}
+              onClick={() => void handleDiscardQuarantinedItem(q.opId)}
+            >
+              Discard
+            </Button>
+          </div>
+        </div>
+      ))}
+      {quarantineError ? (
+        <span data-testid="quarantine-error-msg" style={{ color: 'var(--cw-text-danger, #b91c1c)' }}>
+          {quarantineError}
+        </span>
+      ) : null}
+    </div>
+  ) : null;
   const renderMainNonHomeContent = () => {
-    if (route.view === 'project' && !projects.some(p => p.id === route.projectId)) return <p>Destination unavailable.</p>;
-    if (route.view === 'org_settings' && role === 'member') return <p>Destination unavailable.</p>;
-    if (askQuery !== null && !isDashboard) return conversation;
+    if (route.view === 'project') {
+      const currentProj = projects.find((p) => p.id === route.projectId);
+      if (!currentProj || currentProj.lifecycle === 'trashed') {
+        return (
+          <>
+            <ContextualState
+              kind="unavailable"
+              headingLevel={1}
+              title="Destination unavailable"
+              message="This destination is unavailable or you no longer have access."
+              action={
+                <Button variant="secondary" size="sm" onClick={() => setRoute({ view: 'projects_browser' })}>
+                  Back to Projects
+                </Button>
+              }
+            />
+            {quarantineNotice}
+          </>
+        );
+      }
+    }
+    if (route.view === 'org_settings' && role === 'member') {
+      return (
+        <ContextualState
+          kind="unavailable"
+          headingLevel={1}
+          title="Destination unavailable"
+          message="This destination is unavailable for your current access."
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setRoute({ view: 'home' })}>
+              Go to Home
+            </Button>
+          }
+        />
+      );
+    }
+    if (askOpen && !isDashboard) return conversation;
     switch (route.view) {
       case 'notifications': return notificationList(false);
       case 'my_work':
+        if (route.section === 'my_projects') {
+          return (
+            <ProjectsBrowserView
+              mode="my_projects"
+              projects={projects}
+              sections={sections}
+              subsections={subsections}
+              canCreateProject={false}
+              canManageHierarchy={false}
+              readOnlyOrg={orgLifecycle === 'restricted'}
+              expandedSections={expandedHierarchySections}
+              onToggleSection={(sectionId) =>
+                setExpandedHierarchySections((prev) => ({
+                  ...prev,
+                  [sectionId]: !(prev[sectionId] ?? true)
+                }))
+              }
+              expandedSubsections={expandedHierarchySubsections}
+              onToggleSubsection={(subsectionId) =>
+                setExpandedHierarchySubsections((prev) => ({
+                  ...prev,
+                  [subsectionId]: !(prev[subsectionId] ?? true)
+                }))
+              }
+              onOpenProject={openPersonalProject}
+              onMoveProject={(projectId, sectionId, subsectionId, expectedHierarchyRevision) =>
+                webApiClient
+                  .moveProjectHierarchy(projectId, {
+                    sectionId,
+                    subsectionId,
+                    expectedHierarchyRevision
+                  })
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Move failed');
+                  })
+              }
+              onArchiveProject={(projectId) =>
+                webApiClient
+                  .archiveProject(projectId)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Archive failed');
+                  })
+              }
+              onTrashProject={(projectId) =>
+                webApiClient
+                  .trashProject(projectId)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Delete failed');
+                  })
+              }
+            />
+          );
+        }
+        if (route.section === 'pinned') {
+          return (
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+              <h1 style={{ margin: 0, fontSize: '20px' }}>Pinned</h1>
+              {userPins.length === 0 ? (
+                <ContextualState
+                  kind="empty"
+                  title="Starts empty"
+                  message="Pin Projects, Notes, Tasks, Work Space files, or real folders for quick personal access."
+                />
+              ) : (
+                <div
+                  data-testid="my-work-pinned-list"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    border: '1px solid var(--cw-border-subtle)',
+                    borderRadius: 'var(--cw-radius-lg)',
+                    background: 'var(--cw-bg-surface)'
+                  }}
+                >
+                  {userPins.map((pin) => (
+                    <div
+                      key={pin.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '10px 12px',
+                        borderBottom: '1px solid var(--cw-border-subtle)'
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (pin.projectId) {
+                            setRoute({
+                              view: 'project',
+                              origin: 'my_work',
+                              projectId: pin.projectId,
+                              destination: pin.targetKind === 'source_inclusion' ? 'work_space' : 'work_space',
+                              dashboardOpen: false
+                            });
+                          }
+                        }}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          padding: 0,
+                          textAlign: 'left',
+                          font: 'inherit',
+                          fontWeight: 500,
+                          color: 'var(--cw-text-primary)',
+                          cursor: pin.projectId ? 'pointer' : 'default'
+                        }}
+                      >
+                        {pin.labelSnapshot}
+                        <span style={{ marginLeft: '8px', fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
+                          {pin.targetKind === 'source_inclusion' ? 'Work Space' : pin.targetKind}
+                        </span>
+                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        {pin.status === 'unavailable' ? (
+                          <StatusPill tone="warning">Unavailable</StatusPill>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            void webApiClient
+                              .removeUserPin(pin.targetKind, pin.targetId)
+                              .then(() =>
+                                setUserPins((prev) => prev.filter((item) => item.id !== pin.id))
+                              )
+                          }
+                        >
+                          Unpin
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        }
+        if (route.section === 'tasks') {
+          return renderTasks('my_work');
+        }
         return (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
             <h1 style={{ margin: 0, fontSize: '20px' }}>
-              {route.section === 'my_projects'
-                ? 'My Projects'
-                : route.section === 'boards'
-                  ? 'Boards'
-                  : route.section === 'tasks'
-                    ? 'Tasks'
-                    : route.section === 'schedule'
-                      ? 'Schedule'
-                      : route.section === 'meetings'
-                        ? 'Meetings'
-                        : 'Pinned'}
+              {route.section === 'boards'
+                ? 'Boards'
+                : route.section === 'schedule'
+                  ? 'Schedule'
+                  : 'Meetings'}
             </h1>
-            {route.section === 'my_projects' && buildMyProjectsHierarchy().length ?
-              <HierarchyTree nodes={buildMyProjectsHierarchy()} onSelectProject={openPersonalProject} /> :
-              <ContextualState kind="empty" title="Starts empty" message="Your work will appear here." />}
+            <ContextualState kind="empty" title="Starts empty" message="Your work will appear here." />
           </section>
         );
 
       case 'projects_browser':
         return (
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <h1 style={{ margin: 0, fontSize: '20px' }}>Projects</h1>
-              {orgLifecycle !== 'restricted' ? (
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  {(role === 'admin' || role === 'owner') && !isOffline ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!newSectionName.trim()) return;
-                        void webApiClient
-                          .createProjectSection(newSectionName.trim())
-                          .then(async () => {
-                            setNewSectionName('');
-                            await syncWorkspaceState();
-                          });
-                      }}
-                      style={{ display: 'flex', gap: '6px', alignItems: 'center' }}
-                    >
-                      <input
-                        aria-label="New section name"
-                        placeholder="New section..."
-                        value={newSectionName}
-                        onChange={(e) => setNewSectionName(e.target.value)}
-                        style={{
-                          padding: '6px 8px',
-                          borderRadius: 'var(--cw-radius-sm)',
-                          border: '1px solid var(--cw-border-strong)',
-                          background: 'var(--cw-bg-surface)',
-                          color: 'var(--cw-text-primary)'
-                        }}
-                      />
-                      <Button type="submit" variant="secondary" size="sm" data-testid="add-section-btn">
-                        Add Section
-                      </Button>
-                    </form>
-                  ) : null}
-                  <Button
-                    variant="primary"
-                    data-testid="new-project-button"
-                    onClick={() => setNewProjectOpen(true)}
-                  >
-                    + New Project
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-
-            {sections.length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+            {projectActionError ? (
               <div
-                data-testid="shared-hierarchy-sections"
+                role="alert"
                 style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '8px',
-                  alignItems: 'center'
+                  padding: '8px 12px',
+                  borderRadius: 'var(--cw-radius-md)',
+                  border: '1px solid var(--cw-status-danger-border)',
+                  background: 'var(--cw-status-danger-bg)',
+                  color: 'var(--cw-status-danger-text)',
+                  fontSize: '13px'
                 }}
               >
-                {sections.map((sec) => (
-                  <div
-                    key={sec.id}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '4px 10px',
-                      borderRadius: 'var(--cw-radius-pill)',
-                      border: '1px solid var(--cw-border-subtle)',
-                      background: 'var(--cw-bg-surface)',
-                      fontSize: '12px'
-                    }}
-                  >
-                    <span>{sec.name}</span>
-                    {(role === 'admin' || role === 'owner') && orgLifecycle !== 'restricted' && !isOffline ? (
-                      <button
-                        type="button"
-                        aria-label={`Remove section ${sec.name}`}
-                        onClick={() => {
-                          void webApiClient
-                            .deleteProjectSection(sec.id)
-                            .then(() => syncWorkspaceState());
-                        }}
-                        style={{
-                          border: 'none',
-                          background: 'transparent',
-                          color: 'var(--cw-text-secondary)',
-                          cursor: 'pointer',
-                          padding: '0 2px'
-                        }}
-                      >
-                        ×
-                      </button>
-                    ) : null}
-                  </div>
-                ))}
+                {projectActionError}
               </div>
             ) : null}
-
-            {projects.length === 0 ? (
-              <ContextualState
-                kind="empty"
-                title="No Projects yet"
-                message="Create a Project using only a name; storage connections and Team structure remain optional."
-              />
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {projects.map((p) => {
-                  const secLabel = sections.find((s) => s.id === p.sectionId)?.name;
-                  return (
-                    <div
-                      key={p.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '10px',
-                        padding: '12px 14px',
-                        background: 'var(--cw-bg-surface)',
-                        border: '1px solid var(--cw-border-subtle)',
-                        borderRadius: 'var(--cw-radius-md)'
-                      }}
-                    >
-                      <button
-                        type="button"
-                        data-testid={`project-row-${p.id}`}
-                        onClick={() =>
-                          setRoute({
-                            view: 'project',
-                            projectId: p.id,
-                            destination: 'work_space',
-                            dashboardOpen: false
-                          })
-                        }
-                        style={{
-                          flex: 1,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          background: 'transparent',
-                          border: 'none',
-                          color: 'var(--cw-text-primary)',
-                          font: 'inherit',
-                          fontWeight: 500,
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          padding: 0
-                        }}
-                      >
-                        <span>{p.name}</span>
-                        {secLabel ? (
-                          <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                            · {secLabel}
-                          </span>
-                        ) : null}
-                      </button>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {p.effectiveAccess === 'full' && sections.length > 0 && orgLifecycle !== 'restricted' && !isOffline ? (
-                          <select
-                            aria-label={`Section for ${p.name}`}
-                            value={p.sectionId ?? ''}
-                            onChange={(e) => {
-                              const nextSec = e.target.value || null;
-                              void webApiClient
-                                .moveProjectHierarchy(p.id, {
-                                  sectionId: nextSec,
-                                  subsectionId: null,
-                                  expectedHierarchyRevision: p.hierarchyRevision
-                                })
-                                .then(() => syncWorkspaceState());
-                            }}
-                            style={{ fontSize: '12px', padding: '4px 6px' }}
-                          >
-                            <option value="">Ungrouped</option>
-                            {sections.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name}
-                              </option>
-                            ))}
-                          </select>
-                        ) : null}
-                        {p.syncState && p.syncState !== 'server_accepted' ? (
-                          <StatusPill tone="warning">{p.syncState}</StatusPill>
-                        ) : (
-                          <StatusPill tone="neutral">Open Work Space</StatusPill>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+            <ProjectsBrowserView
+              mode="global"
+              projects={projects}
+              sections={sections}
+              subsections={subsections}
+              lifecycleFilter={projectsLifecycleFilter}
+              onChangeLifecycleFilter={setProjectsLifecycleFilter}
+              canCreateProject={orgLifecycle !== 'restricted'}
+              canManageHierarchy={(role === 'admin' || role === 'owner') && !isOffline}
+              readOnlyOrg={orgLifecycle === 'restricted' || isOffline}
+              expandedSections={expandedHierarchySections}
+              onToggleSection={(sectionId) =>
+                setExpandedHierarchySections((prev) => ({
+                  ...prev,
+                  [sectionId]: !(prev[sectionId] ?? true)
+                }))
+              }
+              expandedSubsections={expandedHierarchySubsections}
+              onToggleSubsection={(subsectionId) =>
+                setExpandedHierarchySubsections((prev) => ({
+                  ...prev,
+                  [subsectionId]: !(prev[subsectionId] ?? true)
+                }))
+              }
+              onOpenNewProject={openNewProjectDialog}
+              onOpenProject={(projectId) =>
+                setRoute({
+                  view: 'project',
+                  origin: 'projects',
+                  projectId,
+                  destination: 'work_space',
+                  dashboardOpen: false
+                })
+              }
+              onCreateSection={(name) =>
+                webApiClient
+                  .createProjectSection(name)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to create Section');
+                  })
+              }
+              onRenameSection={(sectionId, name, expectedRevision) =>
+                webApiClient
+                  .updateProjectSection(sectionId, { name, expectedRevision })
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Section');
+                  })
+              }
+              onDeleteSection={(sectionId) =>
+                webApiClient
+                  .deleteProjectSection(sectionId)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Section');
+                  })
+              }
+              onCreateSubsection={(sectionId, name) =>
+                webApiClient
+                  .createProjectSubsection(sectionId, name)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to create Subsection');
+                  })
+              }
+              onRenameSubsection={(subsectionId, name, expectedRevision) =>
+                webApiClient
+                  .updateProjectSubsection(subsectionId, { name, expectedRevision })
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Subsection');
+                  })
+              }
+              onDeleteSubsection={(subsectionId) =>
+                webApiClient
+                  .deleteProjectSubsection(subsectionId)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Subsection');
+                  })
+              }
+              onReorderHierarchy={(payload) =>
+                webApiClient
+                  .reorderProjectHierarchy(payload)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to reorder hierarchy');
+                  })
+              }
+              onMoveProject={(projectId, sectionId, subsectionId, expectedHierarchyRevision) =>
+                webApiClient
+                  .moveProjectHierarchy(projectId, {
+                    sectionId,
+                    subsectionId,
+                    expectedHierarchyRevision
+                  })
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to move Project');
+                  })
+              }
+              onArchiveProject={(projectId) =>
+                webApiClient
+                  .archiveProject(projectId)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to archive Project');
+                  })
+              }
+              onTrashProject={(projectId) =>
+                webApiClient
+                  .trashProject(projectId)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to delete Project');
+                  })
+              }
+              onRestoreProject={(projectId) =>
+                webApiClient
+                  .restoreProject(projectId)
+                  .then(() => syncWorkspaceState())
+                  .catch((err) => {
+                    setProjectActionError(err instanceof Error ? err.message : 'Unable to restore Project');
+                  })
+              }
+            />
+          </div>
         );
 
       case 'project': {
-        const proj = projects.find((p) => p.id === route.projectId) ?? {
-          id: route.projectId,
-          name: 'Project'
-        };
+        const proj = projects.find((p) => p.id === route.projectId)!;
+        const isArchivedProject = proj.lifecycle === 'archived';
         return (
           <ProjectShell
             projectName={proj.name}
@@ -1777,204 +3526,554 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             dashboardOpen={route.dashboardOpen}
             onOpenDashboard={() => setRoute({ ...route, dashboardOpen: true })}
             onCloseDashboard={() => setRoute({ ...route, dashboardOpen: false })}
-            onSelectDestination={(dest) => setRoute({ ...route, destination: dest })}
+            onSelectDestination={(dest) => {
+              setTemporaryDashboardFilter(null);
+              setRoute({ ...route, destination: dest });
+            }}
             onSubmitProjectAskSearch={submitQuery}
-            dashboardContent={askQuery !== null ? conversation : null}
+            workSpaceSummary={workSpaceDashboardSummary}
+            onDrillDownWorkSpaceFilter={(filter) => {
+              setTemporaryDashboardFilter(filter);
+              setRoute({ ...route, dashboardOpen: false, destination: 'work_space' });
+            }}
+            dashboardContent={askOpen ? conversation : null}
           >
-            {route.destination === 'overview' ? (
+            {isArchivedProject ? (
+              <div
+                data-testid="project-archived-banner"
+                style={{
+                  marginBottom: '12px',
+                  padding: '8px 12px',
+                  borderRadius: 'var(--cw-radius-md)',
+                  border: '1px solid var(--cw-status-warning-border)',
+                  background: 'var(--cw-status-warning-bg)',
+                  color: 'var(--cw-status-warning-text)',
+                  fontSize: '13px'
+                }}
+              >
+                This Project is archived and read-only.
+              </div>
+            ) : null}
+            {route.destination === 'team' ? (
+              <ProjectTeamWorkspace
+                projectName={proj.name}
+                data={projectTeamData}
+                loading={projectTeamLoading}
+                error={projectTeamError}
+                readOnlyProject={isArchivedProject || orgLifecycle === 'restricted' || isOffline}
+                onAddMembers={async ({ membershipIds, level }) => {
+                  await webApiClient.addProjectTeamMembers(proj.id, {
+                    membershipIds,
+                    level,
+                    preserveExistingDirectGrants: true
+                  });
+                  await refreshProjectTeam(proj.id);
+                  await syncWorkspaceState();
+                }}
+                onPreviewRemoveMember={(memberId) =>
+                  webApiClient.previewRemoveProjectTeamMemberImpact(proj.id, memberId)
+                }
+                onConfirmRemoveMember={async (memberId) => {
+                  await webApiClient.removeProjectTeamMember(proj.id, memberId);
+                  await refreshProjectTeam(proj.id);
+                  await syncWorkspaceState();
+                }}
+                onLinkTeam={async (teamId, level) => {
+                  await webApiClient.setProjectLinkedTeam(proj.id, teamId, level);
+                  await refreshProjectTeam(proj.id);
+                  await syncWorkspaceState();
+                }}
+                onUpdateLinkedTeamLevel={async (teamId, level) => {
+                  await webApiClient.setProjectLinkedTeam(proj.id, teamId, level);
+                  await refreshProjectTeam(proj.id);
+                  await syncWorkspaceState();
+                }}
+                onUnlinkTeam={async (teamId) => {
+                  await webApiClient.unlinkProjectTeam(proj.id, teamId);
+                  await refreshProjectTeam(proj.id);
+                  await syncWorkspaceState();
+                }}
+                onCreateGroup={async (name, memberIds) => {
+                  await webApiClient.createProjectGroup(proj.id, { name, memberIds });
+                  await refreshProjectTeam(proj.id);
+                }}
+                onRenameGroup={async (groupId, name) => {
+                  await webApiClient.renameProjectGroup(proj.id, groupId, name);
+                  await refreshProjectTeam(proj.id);
+                }}
+                onDeleteGroup={async (groupId) => {
+                  await webApiClient.deleteProjectGroup(proj.id, groupId);
+                  await refreshProjectTeam(proj.id);
+                }}
+                onAddGroupMember={async (groupId, memberId) => {
+                  await webApiClient.addProjectGroupMember(proj.id, groupId, memberId);
+                  await refreshProjectTeam(proj.id);
+                }}
+                onRemoveGroupMember={async (groupId, memberId) => {
+                  await webApiClient.removeProjectGroupMember(proj.id, groupId, memberId);
+                  await refreshProjectTeam(proj.id);
+                }}
+                onSetDirectGrant={async (memberId, level) => {
+                  await webApiClient.setProjectDirectGrant(proj.id, memberId, level);
+                  await refreshProjectTeam(proj.id);
+                  await syncWorkspaceState();
+                }}
+                onRemoveDirectGrant={async (memberId) => {
+                  await webApiClient.removeProjectDirectGrant(proj.id, memberId);
+                  await refreshProjectTeam(proj.id);
+                  await syncWorkspaceState();
+                }}
+              />
+            ) : route.destination === 'overview' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-                <h2 style={{ margin: 0, fontSize: '16px' }}>Overview — Project Notes</h2>
-                <div
-                  style={{
-                    background: 'var(--cw-bg-surface)',
-                    border: '1px solid var(--cw-border-subtle)',
-                    borderRadius: 'var(--cw-radius-lg)',
-                    padding: 'var(--cw-space-4)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 'var(--cw-space-3)'
+                <ProjectOverviewView
+                  projectId={proj.id}
+                  projectName={proj.name}
+                  projectLifecycle={proj.lifecycle ?? 'active'}
+                  effectiveAccess={proj.effectiveAccess ?? 'view'}
+                  orgRestricted={orgLifecycle === 'restricted'}
+                  aboutContent={proj.aboutContent ?? ''}
+                  aboutRevision={proj.aboutRevision ?? 1}
+                  aboutSaveStatus={aboutSaveStatus}
+                  aboutStatusMessage={aboutStatusMessage}
+                  onAutosaveAbout={(nextHtml, baseRev) =>
+                    handleAutosaveProjectAbout(proj.id, proj.name, nextHtml, baseRev)
+                  }
+                  notes={savedDrafts
+                    .filter(
+                      (d) =>
+                        d.projectId === proj.id &&
+                        d.recordKind === 'project_note' &&
+                        d.lifecycle !== 'trashed'
+                    )
+                    .map((d) => ({
+                      id: d.id,
+                      projectId: d.projectId,
+                      title: d.title,
+                      content: d.content,
+                      categoryId: d.categoryId ?? null,
+                      categoryName:
+                        d.categoryName ??
+                        (overviewCategoriesByProj[proj.id] ?? []).find((c) => c.id === d.categoryId)
+                          ?.name ??
+                        null,
+                      lifecycle: 'active' as const,
+                      rowRevision: d.rowRevision,
+                      updatedAt: d.updatedAt,
+                      trashedAt: d.trashedAt ?? null,
+                      syncState: d.syncState
+                    }))}
+                  trashedNotes={overviewTrashedNotesByProj[proj.id] ?? []}
+                  categories={overviewCategoriesByProj[proj.id] ?? []}
+                  preferences={notesViewPreferences}
+                  noteSaveStatus={noteSaveStatus}
+                  noteStatusMessage={noteStatusMessage}
+                  untitledDraft={untitledNoteDraft}
+                  onSaveUntitledDraft={(draft) => {
+                    setUntitledNoteDraft(draft);
+                    if (draft) {
+                      saveLocalUntitledNoteDraft(draft);
+                    } else {
+                      clearLocalUntitledNoteDraft(proj.id);
+                    }
                   }}
-                >
-                  <TextField
-                    label="Note Title"
-                    placeholder="Untitled Note"
-                    value={noteTitle}
-                    onChange={(e) => setNoteTitle(e.target.value)}
-                  />
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 500 }}>
-                    Content
-                    <textarea
-                      rows={3}
-                      value={noteContent}
-                      onChange={(e) => setNoteContent(e.target.value)}
-                      placeholder="Write project context..."
-                      style={{
-                        padding: '8px 10px',
-                        borderRadius: 'var(--cw-radius-md)',
-                        border: '1px solid var(--cw-border-strong)',
-                        background: 'var(--cw-bg-surface)',
-                        color: 'var(--cw-text-primary)',
-                        font: 'inherit'
+                  onCreateNote={(input) =>
+                    handleCreateOrUpdateNoteLocalFirst({
+                      id: input.id,
+                      projectId: proj.id,
+                      title: input.title,
+                      content: input.content,
+                      categoryId: input.categoryId,
+                      baseRevision: 0
+                    })
+                  }
+                  onUpdateNote={(input) =>
+                    handleCreateOrUpdateNoteLocalFirst({
+                      id: input.noteId,
+                      projectId: proj.id,
+                      title: input.title,
+                      content: input.content,
+                      categoryId: input.categoryId,
+                      baseRevision: input.expectedRevision
+                    })
+                  }
+                  onTrashNote={async (noteId) => {
+                    await webApiClient.trashProjectNote(proj.id, noteId);
+                    setSavedDrafts((prev) => prev.filter((d) => d.id !== noteId));
+                    await refreshProjectOverview(proj.id);
+                    await syncWorkspaceState();
+                  }}
+                  onRestoreNote={async (noteId) => {
+                    await webApiClient.restoreProjectNote(proj.id, noteId);
+                    const trashedRes = await webApiClient.listProjectNotes(proj.id, 'trashed');
+                    setOverviewTrashedNotesByProj((prev) => ({
+                      ...prev,
+                      [proj.id]: trashedRes.notes
+                    }));
+                    await refreshProjectOverview(proj.id);
+                    await syncWorkspaceState();
+                  }}
+                  onLoadTrashedNotes={async () => {
+                    if (isOffline) return;
+                    const trashedRes = await webApiClient.listProjectNotes(proj.id, 'trashed');
+                    setOverviewTrashedNotesByProj((prev) => ({
+                      ...prev,
+                      [proj.id]: trashedRes.notes
+                    }));
+                  }}
+                  onCreateCategory={async (name) => {
+                    const created = await webApiClient.createNoteCategory(proj.id, name);
+                    setOverviewCategoriesByProj((prev) => ({
+                      ...prev,
+                      [proj.id]: [...(prev[proj.id] ?? []), created]
+                    }));
+                    return created;
+                  }}
+                  onRenameCategory={async (categoryId, name) => {
+                    const renamed = await webApiClient.renameNoteCategory(proj.id, categoryId, name);
+                    setOverviewCategoriesByProj((prev) => ({
+                      ...prev,
+                      [proj.id]: (prev[proj.id] ?? []).map((c) => (c.id === categoryId ? renamed : c))
+                    }));
+                    setSavedDrafts((prev) =>
+                      prev.map((d) =>
+                        d.projectId === proj.id && d.categoryId === categoryId
+                          ? { ...d, categoryName: renamed.name }
+                          : d
+                      )
+                    );
+                  }}
+                  onDeleteCategory={async (categoryId) => {
+                    await webApiClient.deleteNoteCategory(proj.id, categoryId);
+                    setOverviewCategoriesByProj((prev) => ({
+                      ...prev,
+                      [proj.id]: (prev[proj.id] ?? []).filter((c) => c.id !== categoryId)
+                    }));
+                    setSavedDrafts((prev) =>
+                      prev.map((d) =>
+                        d.projectId === proj.id && d.categoryId === categoryId
+                          ? { ...d, categoryId: null, categoryName: null }
+                          : d
+                      )
+                    );
+                  }}
+                  onUpdatePreferences={async (patch) => {
+                    const next = { ...notesViewPreferences, ...patch };
+                    setNotesViewPreferences(next);
+                    if (!isOffline) {
+                      try {
+                        const saved = await webApiClient.updateNotesViewPreferences(patch);
+                        setNotesViewPreferences(saved);
+                      } catch {
+                        // Retain personal UI state
+                      }
+                    }
+                  }}
+                  attachmentsByNoteId={overviewAttachmentsByNote}
+                  onLoadNoteAttachments={async (noteId) => {
+                    if (isOffline) return;
+                    try {
+                      const res = await webApiClient.listNoteAttachments(proj.id, noteId);
+                      setOverviewAttachmentsByNote((prev) => ({
+                        ...prev,
+                        [noteId]: res.attachments
+                      }));
+                    } catch {
+                      // Keep existing state
+                    }
+                  }}
+                  linkableFiles={overviewLinkableFiles}
+                  storageDestinations={overviewStorageDestinations}
+                  attachmentDefault={overviewAttachDefaultByProj[proj.id] ?? null}
+                  onLinkExistingAttachment={async (noteId, file) => {
+                    const linked = await webApiClient.linkNoteAttachment(proj.id, noteId, {
+                      connectionId: file.connectionId,
+                      physicalIdentityId: file.physicalIdentityId,
+                      displayName: file.displayName,
+                      relativePath: file.relativePath
+                    });
+                    setOverviewAttachmentsByNote((prev) => ({
+                      ...prev,
+                      [noteId]: [...(prev[noteId] ?? []), linked]
+                    }));
+                    return linked;
+                  }}
+                  onUploadNewAttachment={async (noteId, input) => {
+                    try {
+                      for (const file of input.files) {
+                        const operationId = crypto.randomUUID();
+                        const destPath = input.destinationRelativePath
+                          ? `${input.destinationRelativePath.replace(/\/+$/, '')}/${file.name}`
+                          : file.name;
+                        const destConn = overviewStorageDestinations.find(
+                          (d) => d.connectionId === input.connectionId
+                        );
+                        const physRes = await webApiClient.registerPhysicalIdentity({
+                          providerKind: destConn?.providerKind ?? 'nas_smb',
+                          providerObjectId: `upload:${operationId}:${file.name}`,
+                          lastVerifiedName: file.name,
+                          isDirectory: false
+                        });
+                        const uploaded = await webApiClient.uploadNoteAttachment(proj.id, noteId, {
+                          operationId,
+                          connectionId: input.connectionId,
+                          physicalIdentityId:
+                            physRes.physicalIdentityId ?? physRes.identityId ?? physRes.id ?? '',
+                          displayName: file.name,
+                          destinationRelativePath: destPath,
+                          rememberAsProjectDefault: input.rememberAsProjectDefault,
+                          transferVerified: true
+                        });
+                        setOverviewAttachmentsByNote((prev) => ({
+                          ...prev,
+                          [noteId]: [...(prev[noteId] ?? []), uploaded]
+                        }));
+                      }
+                      await refreshProjectOverview(proj.id);
+                      return { ok: true };
+                    } catch (err) {
+                      return {
+                        ok: false,
+                        error:
+                          err instanceof Error
+                            ? err.message
+                            : 'Upload destination failed. Select another destination.'
+                      };
+                    }
+                  }}
+                  onRemoveAttachment={async (noteId, attachmentId) => {
+                    await webApiClient.removeNoteAttachment(proj.id, noteId, attachmentId);
+                    setOverviewAttachmentsByNote((prev) => ({
+                      ...prev,
+                      [noteId]: (prev[noteId] ?? []).filter((a) => a.id !== attachmentId)
+                    }));
+                  }}
+                  onOpenAttachment={async (att) => {
+                    if (desktopBridge) {
+                      await desktopBridge.openVerifiedSource({
+                        sourceIdentityId: att.physicalIdentityId,
+                        contextId: proj.id
+                      });
+                    }
+                  }}
+                  documentsPreview={overviewDocsPreviewByProj[proj.id] ?? []}
+                  allDocumentsEntries={overviewAllDocsByProj[proj.id] ?? []}
+                  onOpenDocumentFile={async (entry) => {
+                    if (desktopBridge) {
+                      await desktopBridge.openVerifiedSource({
+                        sourceIdentityId: entry.physicalIdentityId,
+                        contextId: proj.id
+                      });
+                    }
+                  }}
+                  renderDocumentsBrowser={({ focusedFolderPath, onClearFocusedFolder, onBackToOverview }) => (
+                    <ProjectDocumentsBrowserView
+                      projectId={proj.id}
+                      projectName={proj.name}
+                      effectiveAccess={proj.effectiveAccess ?? 'view'}
+                      orgLifecycle={orgLifecycle}
+                      projectLifecycle={proj.lifecycle ?? 'active'}
+                      isOffline={isOffline}
+                      hasDesktopCompanion={Boolean(desktopBridge)}
+                      entries={projectDocumentsEntriesByProj[proj.id] ?? []}
+                      connections={projectDocumentsConnsByProj[proj.id] ?? []}
+                      preferences={projectDocumentsPrefs}
+                      focusedFolderPath={focusedFolderPath}
+                      onClearFocusedFolder={onClearFocusedFolder}
+                      onBackToOverview={onBackToOverview}
+                      onUpdatePreferences={async (patch) => {
+                        const next = { ...projectDocumentsPrefs, ...patch };
+                        setProjectDocumentsPrefs(next);
+                        if (!isOffline) {
+                          try {
+                            const saved = await webApiClient.updateProjectDocumentsPreferences(patch);
+                            setProjectDocumentsPrefs(saved);
+                          } catch {
+                            // Retain personal preference locally
+                          }
+                        }
+                      }}
+                      onReloadDocuments={(includeHidden) =>
+                        refreshProjectDocuments(proj.id, includeHidden)
+                      }
+                      onAddFiles={async () => {
+                        if (!desktopBridge) return;
+                        const picked = await desktopBridge.selectSourceFiles(proj.id);
+                        if (picked.cancelled) return;
+                        for (const ticket of picked.tickets) {
+                          await desktopBridge.connectSource({
+                            selectionToken: ticket.selectionToken,
+                            contextId: proj.id,
+                            sectionScope: 'project_documents',
+                            scopeOwnership: 'organisation'
+                          });
+                        }
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onAddFolder={async () => {
+                        if (!desktopBridge) return;
+                        const picked = await desktopBridge.selectSourceFolder(proj.id);
+                        if (picked.cancelled || !picked.selectionToken) return;
+                        await desktopBridge.connectSource({
+                          selectionToken: picked.selectionToken,
+                          contextId: proj.id,
+                          sectionScope: 'project_documents',
+                          scopeOwnership: 'organisation'
+                        });
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onNewFolder={async ({ destinationConnectionId, parentIdentityId, folderName }) => {
+                        if (!desktopBridge) return;
+                        const prepared = await desktopBridge.prepareFileAction({
+                          operation: 'create_folder',
+                          sourceIdentityId: parentIdentityId ?? crypto.randomUUID(),
+                          destinationConnectionId,
+                          targetName: folderName,
+                          collisionPolicy: 'keep_both'
+                        });
+                        await desktopBridge.executeFileAction({
+                          preparedActionId: prepared.preparedActionId,
+                          confirmationId: prepared.confirmationId
+                        });
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onOpenFile={async (entry) => {
+                        if (desktopBridge) {
+                          await desktopBridge.openVerifiedSource({
+                            sourceIdentityId: entry.physicalIdentityId,
+                            contextId: proj.id
+                          });
+                        }
+                      }}
+                      onRenameEntry={async ({ entry, targetName, collisionPolicy, confirmReplace }) => {
+                        if (!desktopBridge) return;
+                        const prepared = await desktopBridge.prepareFileAction({
+                          operation: 'rename',
+                          sourceIdentityId: entry.physicalIdentityId,
+                          destinationConnectionId: entry.connectionId,
+                          targetName,
+                          collisionPolicy,
+                          confirmReplace
+                        });
+                        await desktopBridge.executeFileAction({
+                          preparedActionId: prepared.preparedActionId,
+                          confirmationId: prepared.confirmationId
+                        });
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onMoveOrCopyEntry={async ({
+                        operation,
+                        entry,
+                        destinationConnectionId,
+                        targetName,
+                        collisionPolicy,
+                        confirmReplace,
+                        crossProviderApproved
+                      }) => {
+                        if (!desktopBridge) return;
+                        const prepared = await desktopBridge.prepareFileAction({
+                          operation,
+                          sourceIdentityId: entry.physicalIdentityId,
+                          destinationConnectionId,
+                          targetName,
+                          collisionPolicy,
+                          confirmReplace,
+                          crossProviderApproved
+                        });
+                        await desktopBridge.executeFileAction({
+                          preparedActionId: prepared.preparedActionId,
+                          confirmationId: prepared.confirmationId
+                        });
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onRemoveInclusion={async (inclusionId) => {
+                        await webApiClient.removeSourceInclusion(inclusionId);
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onSetVisibility={async (inclusionId, hiddenFromSection) => {
+                        await webApiClient.setInclusionVisibility(inclusionId, hiddenFromSection);
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onDeleteFromStorage={async (entry) => {
+                        if (!desktopBridge) return;
+                        const prepared = await desktopBridge.prepareFileAction({
+                          operation: 'delete_from_storage',
+                          sourceIdentityId: entry.physicalIdentityId,
+                          destinationConnectionId: entry.connectionId,
+                          targetName: entry.displayName,
+                          collisionPolicy: 'keep_both',
+                          confirmDeleteFromStorage: true
+                        });
+                        await desktopBridge.executeFileAction({
+                          preparedActionId: prepared.preparedActionId,
+                          confirmationId: prepared.confirmationId
+                        });
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onDisconnectSource={async (connectionId) => {
+                        await webApiClient.disconnectSourceConnection(connectionId);
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onReconnectSource={async (connectionId) => {
+                        await webApiClient.reconnectSourceConnection(connectionId);
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onLocateSource={async (sourceIdentityId, confirmUseAsReplacement) => {
+                        if (!desktopBridge) return;
+                        const picked = await desktopBridge.selectSourceFiles(proj.id);
+                        if (picked.cancelled || picked.tickets.length === 0) return;
+                        await desktopBridge.locateSource({
+                          sourceIdentityId,
+                          selectionToken: picked.tickets[0]!.selectionToken,
+                          confirmUseAsReplacement
+                        });
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onDiscardDisconnectedMetadata={async (inclusionId) => {
+                        await webApiClient.discardInclusionMetadata(inclusionId);
+                        await refreshProjectOverview(proj.id);
+                      }}
+                      onSetClipboard={async (intent, entry) => {
+                        if (desktopBridge) {
+                          await desktopBridge.setFileClipboard({
+                            intent,
+                            sourceIdentityId: entry.physicalIdentityId,
+                            sourceConnectionId: entry.connectionId,
+                            sourceContextId: proj.id
+                          });
+                        }
+                      }}
+                      onClearClipboard={async () => {
+                        if (desktopBridge) {
+                          await desktopBridge.clearFileClipboard();
+                        }
                       }}
                     />
-                  </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <Button
-                      variant="primary"
-                      data-testid="save-local-note-btn"
-                      disabled={orgLifecycle === 'restricted' || !noteTitle.trim()}
-                      onClick={() => void handleSaveNoteDraft(proj.id)}
-                    >
-                      Save locally
-                    </Button>
-                    {saveMessage ? (
-                      <span data-testid="local-save-status" style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                        {saveMessage}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
+                  )}
+                  conflicts={syncConflicts
+                    .filter(
+                      (c) =>
+                        c.projectId === proj.id &&
+                        (c.recordKind === 'project_about' || c.recordKind === 'project_note')
+                    )
+                    .map((c) => ({
+                      conflictId: c.conflictId,
+                      recordKind: c.recordKind,
+                      recordId: c.recordId,
+                      authoritativeRevision: c.detail.authoritativeRevision,
+                      authoritativeContent: c.detail.authoritativeContent,
+                      localContent: c.localPayload
+                    }))}
+                  onResolveConflict={async (conflictId, resolution) => {
+                    const target = syncConflicts.find((c) => c.conflictId === conflictId);
+                    if (target) {
+                      await handleResolveBrowserConflict(target, resolution);
+                      await refreshProjectOverview(proj.id);
+                    }
+                  }}
+                />
 
-                {savedDrafts.filter((d) => d.projectId === proj.id).length > 0 ? (
-                  <div data-testid="persisted-local-drafts" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {savedDrafts
-                      .filter((d) => d.projectId === proj.id)
-                      .map((d) => (
-                        <div
-                          key={d.id}
-                          style={{
-                            padding: '10px 12px',
-                            background: 'var(--cw-bg-surface)',
-                            border: '1px solid var(--cw-border-subtle)',
-                            borderRadius: 'var(--cw-radius-md)',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            gap: '8px'
-                          }}
-                        >
-                          <div style={{ flex: 1 }}>
-                            <strong>{d.title}</strong>
-                            <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{d.content}</div>
-                          </div>
-                          {orgLifecycle !== 'restricted' ? (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              data-testid={`edit-note-${d.id}`}
-                              onClick={() => {
-                                setEditingNoteId(d.id);
-                                setEditingNoteRevision(d.rowRevision);
-                                setNoteTitle(d.title);
-                                setNoteContent(d.content);
-                              }}
-                            >
-                              Edit
-                            </Button>
-                          ) : null}
-                          <StatusPill tone={d.syncState === 'server_accepted' ? 'neutral' : 'warning'}>
-                            {d.syncState}
-                          </StatusPill>
-                        </div>
-                      ))}
-                  </div>
-                ) : null}
-
-                {syncConflicts.length > 0 ? (
-                  <div data-testid="sync-conflict-panel" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <h3 style={{ margin: 0, fontSize: '14px' }}>Conflicting Changes</h3>
-                    {syncConflicts.map((c) => (
-                      <div
-                        key={c.conflictId}
-                        style={{
-                          padding: '12px',
-                          borderRadius: 'var(--cw-radius-md)',
-                          border: '1px solid var(--cw-border-strong)',
-                          background: 'var(--cw-bg-subtle)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '8px'
-                        }}
-                      >
-                        <div style={{ fontSize: '13px', fontWeight: 600 }}>
-                          Conflict on {c.recordKind} (server rev {c.detail.authoritativeRevision})
-                        </div>
-                        <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                          Server version: {JSON.stringify(c.detail.authoritativeContent)}
-                        </div>
-                        <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                          Your local version: {JSON.stringify(c.localPayload)}
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            data-testid={`conflict-keep-auth-${c.conflictId}`}
-                            onClick={() => void handleResolveBrowserConflict(c, 'keep_authoritative')}
-                          >
-                            Keep server version
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            data-testid={`conflict-apply-local-${c.conflictId}`}
-                            onClick={() => void handleResolveBrowserConflict(c, 'apply_local')}
-                          >
-                            Apply my local draft
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-
-                {quarantinedItems.length > 0 ? (
-                  <div
-                    data-testid="held-quarantine-notice"
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: 'var(--cw-radius-md)',
-                      border: '1px solid var(--cw-border-strong)',
-                      fontSize: '12px',
-                      color: 'var(--cw-text-secondary)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px'
-                    }}
-                  >
-                    <strong>{quarantinedItems.length} offline edit(s) held in isolated quarantine</strong>
-                    {quarantinedItems.map((q) => (
-                      <div key={q.opId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                        <span>
-                          {q.recordKind}: {q.reason}
-                        </span>
-                        <div style={{ display: 'flex', gap: '6px' }}>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            data-testid={`quarantine-retry-${q.opId}`}
-                            onClick={() => void handleRetryQuarantinedItem(q)}
-                          >
-                            Retry if permitted
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            data-testid={`quarantine-discard-${q.opId}`}
-                            onClick={() => void handleDiscardQuarantinedItem(q.opId)}
-                          >
-                            Discard
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                    {quarantineError ? (
-                      <span data-testid="quarantine-error-msg" style={{ color: 'var(--cw-text-danger, #b91c1c)' }}>
-                        {quarantineError}
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
+                {quarantineNotice}
 
                 {persistenceDiag ? (
                   <p style={{ margin: 0, fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
@@ -1982,6 +4081,721 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   </p>
                 ) : null}
               </div>
+            ) : route.destination === 'work_space' ? (
+              <WorkSpaceView
+                projectId={proj.id}
+                projectName={proj.name}
+                effectiveAccess={proj.effectiveAccess ?? 'view'}
+                orgLifecycle={orgLifecycle}
+                projectLifecycle={proj.lifecycle ?? 'active'}
+                isOffline={isOffline}
+                hasDesktopCompanion={Boolean(desktopBridge)}
+                entries={workSpaceEntries}
+                connections={workSpaceConnections}
+                approvedStages={workSpaceApprovedStages}
+                preferences={workSpacePreferences}
+                temporaryDashboardFilter={temporaryDashboardFilter}
+                includeHidden={workSpaceIncludeHidden}
+                clipboardItem={workSpaceClipboard}
+                loading={workSpaceLoading}
+                actionError={workSpaceActionError}
+                pendingConflict={workSpaceConflict}
+                onDismissError={() => setWorkSpaceActionError(null)}
+                onOpenStageSettings={
+                  role === 'admin' || role === 'owner'
+                    ? () => setRoute({ view: 'org_settings', tab: 'general' })
+                    : undefined
+                }
+                onUpdatePreferences={handleUpdateWorkSpacePreferences}
+                onClearDashboardFilter={() => setTemporaryDashboardFilter(null)}
+                onToggleIncludeHidden={(next) => {
+                  setWorkSpaceIncludeHidden(next);
+                  void refreshProjectWorkSpace(proj.id, next);
+                }}
+                onAddFiles={async () => {
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError(
+                      'Selecting real OS or NAS files requires the Creative Work OS Desktop Companion app.'
+                    );
+                    return;
+                  }
+                  const picked = await desktopBridge.selectSourceFiles(proj.id);
+                  if (picked.cancelled) return;
+                  for (const ticket of picked.tickets) {
+                    await desktopBridge.connectSource({
+                      selectionToken: ticket.selectionToken,
+                      contextId: proj.id,
+                      sectionScope: 'work_space',
+                      scopeOwnership: 'organisation'
+                    });
+                  }
+                  await refreshProjectWorkSpace(proj.id);
+                }}
+                onAddFolder={async () => {
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError(
+                      'Connecting real storage folders requires the Creative Work OS Desktop Companion app.'
+                    );
+                    return;
+                  }
+                  const picked = await desktopBridge.selectSourceFolder(proj.id);
+                  if (picked.cancelled) return;
+                  await desktopBridge.connectSource({
+                    selectionToken: picked.selectionToken,
+                    contextId: proj.id,
+                    sectionScope: 'work_space',
+                    scopeOwnership: 'organisation'
+                  });
+                  await refreshProjectWorkSpace(proj.id);
+                }}
+                onCreateFolder={async ({
+                  folderName,
+                  destinationConnectionId,
+                  parentFolderIdentityId,
+                  pickNewRootPath
+                }) => {
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError(
+                      'Creating physical folders on customer storage requires the Desktop Companion app.'
+                    );
+                    return;
+                  }
+                  try {
+                    let targetConnId = destinationConnectionId;
+                    if (pickNewRootPath || !targetConnId) {
+                      const ticket = await desktopBridge.selectSourceFolder(proj.id);
+                      if (ticket.cancelled) return;
+                      const conn = await desktopBridge.connectSource({
+                        selectionToken: ticket.selectionToken,
+                        contextId: proj.id,
+                        sectionScope: 'work_space',
+                        scopeOwnership: 'organisation'
+                      });
+                      targetConnId = conn.connectionId;
+                    }
+                    const prep = await desktopBridge.prepareFileAction({
+                      operation: 'create_folder',
+                      sourceIdentityId: parentFolderIdentityId ?? crypto.randomUUID(),
+                      destinationConnectionId: targetConnId,
+                      targetName: folderName,
+                      collisionPolicy: 'keep_both'
+                    });
+                    await desktopBridge.executeFileAction({
+                      preparedActionId: prep.preparedActionId,
+                      confirmationId: prep.confirmationId
+                    });
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(
+                      err instanceof Error ? err.message : 'Unable to create folder on storage'
+                    );
+                  }
+                }}
+                onOpenFile={async (entry) => {
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError(
+                      'Opening verified local/NAS files requires the Desktop Companion app.'
+                    );
+                    return;
+                  }
+                  try {
+                    await desktopBridge.openVerifiedSource({
+                      sourceIdentityId: entry.sourceIdentityId,
+                      contextId: proj.id
+                    });
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Unable to open file');
+                  }
+                }}
+                onShowInFolder={async (entry) => {
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError('Show in Folder requires the Desktop Companion app.');
+                    return;
+                  }
+                  await desktopBridge
+                    .showInFolder({ sourceIdentityId: entry.sourceIdentityId, contextId: proj.id })
+                    .catch((err) =>
+                      setWorkSpaceActionError(err instanceof Error ? err.message : 'Unable to locate in storage')
+                    );
+                }}
+                onRenameEntry={async (entry, nextName) => {
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError('Renaming physical files requires the Desktop Companion app.');
+                    return;
+                  }
+                  try {
+                    const prep = await desktopBridge.prepareFileAction({
+                      operation: 'rename',
+                      sourceIdentityId: entry.sourceIdentityId,
+                      destinationConnectionId: entry.connectionId,
+                      targetName: nextName,
+                      collisionPolicy: 'keep_both'
+                    });
+                    await desktopBridge.executeFileAction({
+                      preparedActionId: prep.preparedActionId,
+                      confirmationId: prep.confirmationId
+                    });
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Rename failed');
+                  }
+                }}
+                onCopyOrMoveEntry={async ({
+                  operation,
+                  entry,
+                  destinationConnectionId,
+                  collisionPolicy,
+                  confirmReplace,
+                  crossProviderApproved
+                }) => {
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError('Copy/Move operations require the Desktop Companion app.');
+                    return;
+                  }
+                  try {
+                    const prep = await desktopBridge.prepareFileAction({
+                      operation,
+                      sourceIdentityId: entry.sourceIdentityId,
+                      destinationConnectionId,
+                      targetName: entry.displayName,
+                      collisionPolicy,
+                      confirmReplace,
+                      crossProviderApproved
+                    });
+                    await desktopBridge.executeFileAction({
+                      preparedActionId: prep.preparedActionId,
+                      confirmationId: prep.confirmationId
+                    });
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : `${operation} failed`);
+                  }
+                }}
+                onDeleteFromStorage={async (entry) => {
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError(
+                      'Deleting physical files from storage requires the Desktop Companion app.'
+                    );
+                    return;
+                  }
+                  try {
+                    const prep = await desktopBridge.prepareFileAction({
+                      operation: 'delete_from_storage',
+                      sourceIdentityId: entry.sourceIdentityId,
+                      destinationConnectionId: entry.connectionId,
+                      targetName: entry.displayName,
+                      collisionPolicy: 'keep_both',
+                      confirmDeleteFromStorage: true
+                    });
+                    await desktopBridge.executeFileAction({
+                      preparedActionId: prep.preparedActionId,
+                      confirmationId: prep.confirmationId
+                    });
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Delete failed');
+                  }
+                }}
+                onSetClipboard={async (intent, entry) => {
+                  if (desktopBridge) {
+                    await desktopBridge
+                      .setFileClipboard({
+                        intent,
+                        sourceIdentityId: entry.sourceIdentityId,
+                        sourceConnectionId: entry.connectionId,
+                        sourceContextId: proj.id
+                      })
+                      .catch((err) =>
+                        setWorkSpaceActionError(err instanceof Error ? err.message : 'Clipboard failed')
+                      );
+                  }
+                  setWorkSpaceClipboard({
+                    intent,
+                    sourceIdentityId: entry.sourceIdentityId,
+                    connectionId: entry.connectionId,
+                    displayName: entry.displayName
+                  });
+                }}
+                onPasteIntoFolder={async (targetFolder) => {
+                  if (!workSpaceClipboard) return;
+                  const srcEntry = workSpaceEntries.find(
+                    (e) => e.sourceIdentityId === workSpaceClipboard.sourceIdentityId
+                  );
+                  if (!srcEntry) return;
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError('Paste onto real storage requires the Desktop Companion app.');
+                    return;
+                  }
+                  try {
+                    const prep = await desktopBridge.prepareFileAction({
+                      operation: workSpaceClipboard.intent === 'cut' ? 'move' : 'copy',
+                      sourceIdentityId: srcEntry.sourceIdentityId,
+                      destinationConnectionId: targetFolder.connectionId,
+                      targetName: srcEntry.displayName,
+                      collisionPolicy: 'keep_both',
+                      crossProviderApproved: workSpaceClipboard.intent === 'cut'
+                    });
+                    await desktopBridge.executeFileAction({
+                      preparedActionId: prep.preparedActionId,
+                      confirmationId: prep.confirmationId
+                    });
+                    if (workSpaceClipboard.intent === 'cut') setWorkSpaceClipboard(null);
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Paste failed');
+                  }
+                }}
+                onSetVisibility={async (entry, hidden) => {
+                  try {
+                    if (desktopBridge) {
+                      await desktopBridge.setSourceVisibility({
+                        inclusionId: entry.inclusionId,
+                        contextId: proj.id,
+                        hiddenFromSection: hidden
+                      });
+                    } else {
+                      await webApiClient.setInclusionVisibility(entry.inclusionId, hidden);
+                    }
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Visibility update failed');
+                  }
+                }}
+                onRemoveInclusion={async (entry) => {
+                  try {
+                    if (desktopBridge) {
+                      await desktopBridge.removeInclusion({
+                        inclusionId: entry.inclusionId,
+                        contextId: proj.id
+                      });
+                    } else {
+                      await webApiClient.removeSourceInclusion(entry.inclusionId);
+                    }
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Remove failed');
+                  }
+                }}
+                onTogglePin={async (entry) => {
+                  try {
+                    if (entry.pinned) {
+                      await webApiClient.removeUserPin('source_inclusion', entry.inclusionId);
+                    } else {
+                      await webApiClient.setUserPin({
+                        targetKind: 'source_inclusion',
+                        targetId: entry.inclusionId,
+                        projectId: proj.id
+                      });
+                    }
+                    const pinsRes = await webApiClient.listUserPins().catch(() => null);
+                    if (pinsRes) setUserPins(pinsRes.pins);
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Pin update failed');
+                  }
+                }}
+                onDisconnectConnection={async (conn) => {
+                  try {
+                    if (desktopBridge) {
+                      await desktopBridge.disconnectSource({
+                        connectionId: conn.connectionId,
+                        confirmDisconnect: true
+                      });
+                    } else {
+                      await webApiClient.disconnectSourceConnection(conn.connectionId);
+                    }
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Disconnect failed');
+                  }
+                }}
+                onReconnectConnection={async (conn) => {
+                  try {
+                    if (desktopBridge) {
+                      const pick = await desktopBridge.selectSourceFolder(proj.id);
+                      if (pick.cancelled) return;
+                      await desktopBridge.reconnectSource({
+                        connectionId: conn.connectionId,
+                        selectionToken: pick.selectionToken
+                      });
+                    } else {
+                      await webApiClient.reconnectSourceConnection(conn.connectionId);
+                    }
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Reconnect failed');
+                  }
+                }}
+                onDiscardConnectionMetadata={async (conn) => {
+                  try {
+                    const related = workSpaceEntries.filter((e) => e.connectionId === conn.connectionId);
+                    for (const item of related) {
+                      if (desktopBridge) {
+                        await desktopBridge.discardSourceMetadata({
+                          inclusionId: item.inclusionId,
+                          contextId: proj.id
+                        });
+                      } else {
+                        await webApiClient.discardInclusionMetadata(item.inclusionId);
+                      }
+                    }
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Discard metadata failed');
+                  }
+                }}
+                onLocateEntry={async (entry) => {
+                  if (!desktopBridge) {
+                    setWorkSpaceActionError('Locate File requires the Desktop Companion app.');
+                    return;
+                  }
+                  const pick = await desktopBridge.selectSourceFiles(proj.id);
+                  if (pick.cancelled || !pick.tickets[0]) return;
+                  const res = await desktopBridge.locateSource({
+                    sourceIdentityId: entry.sourceIdentityId,
+                    selectionToken: pick.tickets[0].selectionToken,
+                    confirmUseAsReplacement: false
+                  });
+                  if (!res.resolved) {
+                    setWorkSpaceActionError(
+                      'Selected file did not match original physical identity; confirmation required for replacement.'
+                    );
+                  }
+                  await refreshProjectWorkSpace(proj.id);
+                }}
+                onUpdateMetadata={async (entry, patch) => {
+                  setWorkSpaceActionError(null);
+                  try {
+                    if (desktopBridge) {
+                      await desktopBridge.updateSourceMetadata({
+                        inclusionId: entry.inclusionId,
+                        contextId: proj.id,
+                        ...patch,
+                        expectedRevision: entry.rowRevision,
+                        baseFieldRevisions: entry.fieldRevisions
+                      });
+                    }
+                    if (isOffline && !desktopBridge) {
+                      await saveLocalWorkSpaceMetadataDraftAndQueueSync({
+                        inclusionId: entry.inclusionId,
+                        projectId: proj.id,
+                        displayName: entry.displayName,
+                        description:
+                          patch.description !== undefined ? patch.description : entry.description,
+                        stage: patch.stage !== undefined ? patch.stage : entry.stage,
+                        progress: patch.progress !== undefined ? patch.progress : entry.progress,
+                        referenceNumber:
+                          patch.referenceNumber !== undefined
+                            ? patch.referenceNumber
+                            : entry.referenceNumber,
+                        baseRevision: entry.rowRevision,
+                        baseFieldRevisions: entry.fieldRevisions
+                      });
+                      await hydrateFromBrowserStore();
+                      setWorkSpaceEntries((prev) =>
+                        prev.map((item) =>
+                          item.inclusionId === entry.inclusionId
+                            ? {
+                                ...item,
+                                description:
+                                  patch.description !== undefined ? patch.description : item.description,
+                                stage: patch.stage !== undefined ? patch.stage : item.stage,
+                                progress: patch.progress !== undefined ? patch.progress : item.progress,
+                                referenceNumber:
+                                  patch.referenceNumber !== undefined
+                                    ? patch.referenceNumber
+                                    : item.referenceNumber,
+                                syncState: 'pending_local'
+                              }
+                            : item
+                        )
+                      );
+                      return;
+                    }
+                    if (!isOffline) {
+                      await webApiClient.updateInclusionMetadata(entry.inclusionId, {
+                        ...patch,
+                        expectedRevision: entry.rowRevision,
+                        baseFieldRevisions: entry.fieldRevisions
+                      });
+                    }
+                    await refreshProjectWorkSpace(proj.id);
+                  } catch (err) {
+                    if (err instanceof ApiClientError && err.statusCode === 409 && err.details) {
+                      setWorkSpaceConflict({
+                        inclusionId: entry.inclusionId,
+                        fileName: entry.displayName,
+                        conflictingFields: (err.details.conflictingFields as string[]) ?? ['metadata'],
+                        authoritativeRevision: Number(err.details.authoritativeRevision ?? entry.rowRevision),
+                        authoritativeContent: err.details.authoritativeContent as WorkSpaceConflictPrompt['authoritativeContent'],
+                        localPatch: patch
+                      });
+                    } else {
+                      setWorkSpaceActionError(
+                        err instanceof Error ? err.message : 'Unable to save Work Space metadata'
+                      );
+                    }
+                  }
+                }}
+                onResolveMetadataConflict={async (resolution) => {
+                  if (!workSpaceConflict) return;
+                  const conflict = workSpaceConflict;
+                  setWorkSpaceConflict(null);
+                  if (resolution === 'keep_authoritative') {
+                    await refreshProjectWorkSpace(proj.id);
+                    return;
+                  }
+                  await webApiClient.updateInclusionMetadata(conflict.inclusionId, {
+                    ...conflict.localPatch,
+                    expectedRevision: conflict.authoritativeRevision,
+                    baseFieldRevisions: conflict.authoritativeContent.fieldRevisions
+                  });
+                  await refreshProjectWorkSpace(proj.id);
+                }}
+              />
+            ) : route.destination === 'project_library' ? (
+              <LibraryView
+                scope="project_library"
+                projectId={proj.id}
+                title="Project Library"
+                orgRole={role}
+                orgLifecycle={orgLifecycle}
+                projectAccess={proj.effectiveAccess ?? 'view'}
+                projectLifecycle={proj.lifecycle ?? 'active'}
+                isOffline={isOffline}
+                entries={projectLibraryEntriesByProj[proj.id] ?? []}
+                connections={projectLibraryConnsByProj[proj.id] ?? []}
+                preferences={projectLibraryPrefs}
+                editableProjects={[{ projectId: proj.id, projectName: proj.name }]}
+                onUpdatePreferences={async (patch) => {
+                  setProjectLibraryPrefs((prev) => ({ ...prev, ...patch }));
+                  if (!isOffline) {
+                    const saved = await webApiClient
+                      .updateLibraryPreferences('project_library', patch)
+                      .catch(() => null);
+                    if (saved) setProjectLibraryPrefs(saved);
+                  }
+                }}
+                onReload={(incHidden) => refreshProjectLibrary(proj.id, incHidden)}
+                onAddFiles={async () => {
+                  if (!desktopBridge) return;
+                  const picked = await desktopBridge.selectSourceFiles(proj.id);
+                  if (picked.cancelled) return;
+                  for (const ticket of picked.tickets) {
+                    await desktopBridge.connectSource({
+                      selectionToken: ticket.selectionToken,
+                      contextId: proj.id,
+                      sectionScope: 'project_library',
+                      scopeOwnership: 'organisation'
+                    });
+                  }
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onAddFolder={async () => {
+                  if (!desktopBridge) return;
+                  const picked = await desktopBridge.selectSourceFolder(proj.id);
+                  if (picked.cancelled || !picked.selectionToken) return;
+                  await desktopBridge.connectSource({
+                    selectionToken: picked.selectionToken,
+                    contextId: proj.id,
+                    sectionScope: 'project_library',
+                    scopeOwnership: 'organisation'
+                  });
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onNewFolder={async ({ destinationConnectionId, parentIdentityId, folderName }) => {
+                  if (!desktopBridge) return;
+                  const prepared = await desktopBridge.prepareFileAction({
+                    operation: 'create_folder',
+                    sourceIdentityId: parentIdentityId ?? crypto.randomUUID(),
+                    destinationConnectionId,
+                    targetName: folderName,
+                    collisionPolicy: 'keep_both'
+                  });
+                  await desktopBridge.executeFileAction({
+                    preparedActionId: prepared.preparedActionId,
+                    confirmationId: prepared.confirmationId
+                  });
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onOpenFile={async (entry) => {
+                  if (desktopBridge) {
+                    await desktopBridge.openVerifiedSource({
+                      sourceIdentityId: entry.physicalIdentityId,
+                      contextId: proj.id
+                    });
+                  }
+                }}
+                onSaveDescription={async ({ entry, description }) => {
+                  await webApiClient.updateInclusionMetadata(entry.inclusionId, {
+                    description,
+                    expectedRevision: entry.descriptionRowRevision
+                  });
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onCopyToProject={async ({ entry, destinationProjectId, destinationSectionScope, destinationConnectionId, targetName }) => {
+                  if (!desktopBridge) return;
+                  const prepared = await desktopBridge.prepareFileAction({
+                    operation: 'copy',
+                    sourceIdentityId: entry.physicalIdentityId,
+                    destinationConnectionId,
+                    targetName,
+                    collisionPolicy: 'keep_both'
+                  });
+                  await desktopBridge.executeFileAction({
+                    preparedActionId: prepared.preparedActionId,
+                    confirmationId: prepared.confirmationId
+                  });
+                  const phys = await webApiClient.registerPhysicalIdentity({
+                    providerKind: entry.providerKind,
+                    providerObjectId: `copy:${crypto.randomUUID()}:${targetName}`,
+                    lastVerifiedName: targetName,
+                    isDirectory: entry.isDirectory
+                  });
+                  await webApiClient.copyLibraryToProject({
+                    sourceInclusionId: entry.inclusionId,
+                    destinationProjectId,
+                    destinationSectionScope,
+                    destinationConnectionId,
+                    newPhysicalIdentityId: phys.physicalIdentityId ?? phys.identityId ?? phys.id ?? '',
+                    displayName: targetName
+                  });
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onRenameEntry={async ({ entry, targetName, collisionPolicy, confirmReplace }) => {
+                  if (!desktopBridge) return;
+                  const prepared = await desktopBridge.prepareFileAction({
+                    operation: 'rename',
+                    sourceIdentityId: entry.physicalIdentityId,
+                    destinationConnectionId: entry.connectionId,
+                    targetName,
+                    collisionPolicy,
+                    confirmReplace
+                  });
+                  await desktopBridge.executeFileAction({
+                    preparedActionId: prepared.preparedActionId,
+                    confirmationId: prepared.confirmationId
+                  });
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onMoveOrCopyEntry={async ({ operation, entry, destinationConnectionId, targetName, collisionPolicy, confirmReplace }) => {
+                  if (!desktopBridge) return;
+                  const prepared = await desktopBridge.prepareFileAction({
+                    operation,
+                    sourceIdentityId: entry.physicalIdentityId,
+                    destinationConnectionId,
+                    targetName,
+                    collisionPolicy,
+                    confirmReplace
+                  });
+                  await desktopBridge.executeFileAction({
+                    preparedActionId: prepared.preparedActionId,
+                    confirmationId: prepared.confirmationId
+                  });
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onRemoveInclusion={async (inclusionId) => {
+                  await webApiClient.removeSourceInclusion(inclusionId);
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onSetVisibility={async (inclusionId, hidden) => {
+                  await webApiClient.setInclusionVisibility(inclusionId, hidden);
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onDeleteFromStorage={async (entry) => {
+                  if (!desktopBridge) return;
+                  const prepared = await desktopBridge.prepareFileAction({
+                    operation: 'delete_from_storage',
+                    sourceIdentityId: entry.physicalIdentityId,
+                    destinationConnectionId: entry.connectionId,
+                    targetName: entry.displayName,
+                    collisionPolicy: 'keep_both',
+                    confirmDeleteFromStorage: true
+                  });
+                  await desktopBridge.executeFileAction({
+                    preparedActionId: prepared.preparedActionId,
+                    confirmationId: prepared.confirmationId
+                  });
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onDisconnectSource={async (connectionId) => {
+                  await webApiClient.disconnectSourceConnection(connectionId);
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onReconnectSource={async (connectionId) => {
+                  await webApiClient.reconnectSourceConnection(connectionId);
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onLocateSource={async (sourceIdentityId, confirmUseAsReplacement) => {
+                  if (!desktopBridge) return;
+                  const picked = await desktopBridge.selectSourceFiles(proj.id);
+                  if (picked.cancelled || picked.tickets.length === 0) return;
+                  await desktopBridge.locateSource({
+                    sourceIdentityId,
+                    selectionToken: picked.tickets[0]!.selectionToken,
+                    confirmUseAsReplacement
+                  });
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onDiscardDisconnectedMetadata={async (inclusionId) => {
+                  await webApiClient.discardInclusionMetadata(inclusionId);
+                  await refreshProjectLibrary(proj.id);
+                }}
+              />
+            ) : route.destination === 'project_tasks' ? (
+              renderTasks('project', proj)
+            ) : route.destination === 'contacts' ? (
+              <ProjectContactsWorkspace
+                projectId={proj.id}
+                effectiveAccess={proj.effectiveAccess ?? 'view'}
+                orgLifecycle={orgLifecycle}
+                projectLifecycle={proj.lifecycle ?? 'active'}
+                people={projectContactsByProj[proj.id]?.people ?? []}
+                companies={projectContactsByProj[proj.id]?.companies ?? []}
+                roleSuggestions={projectContactsByProj[proj.id]?.roleSuggestions ?? []}
+                directoryPeople={contactPeople}
+                directoryCompanies={contactCompanies}
+                onAddExistingContact={async (input) => {
+                  await webApiClient.addProjectContact(proj.id, input);
+                  await refreshProjectContacts(proj.id);
+                }}
+                onCreateAndAddPerson={async (input) => {
+                  await webApiClient.createPersonContact({
+                    name: input.name,
+                    designation: input.designation,
+                    companyId: input.companyId,
+                    emails: input.emails,
+                    phones: input.phones,
+                    addToProject: { projectId: proj.id, projectRole: input.projectRole }
+                  });
+                  await refreshProjectContacts(proj.id);
+                }}
+                onCreateAndAddCompany={async (input) => {
+                  await webApiClient.createCompanyContact({
+                    name: input.name,
+                    website: input.website,
+                    generalEmail: input.generalEmail,
+                    addToProject: { projectId: proj.id, projectRole: input.projectRole }
+                  });
+                  await refreshProjectContacts(proj.id);
+                }}
+                onUpdateProjectRole={async (associationId, projectRole) => {
+                  await webApiClient.updateProjectContactRole(proj.id, associationId, projectRole);
+                  await refreshProjectContacts(proj.id);
+                }}
+                onRemoveProjectContact={async (item) => {
+                  await webApiClient.removeProjectContact(proj.id, item.associationId);
+                  await refreshProjectContacts(proj.id);
+                }}
+                onOpenContactDetails={(kind, contactId) => {
+                  setRoute({ view: 'contacts' });
+                  if (kind === 'person') {
+                    void webApiClient.getPersonContactDetails(contactId).then(setSelectedPersonDetails);
+                  } else {
+                    void webApiClient.getCompanyContactDetails(contactId).then(setSelectedCompanyDetails);
+                  }
+                }}
+              />
             ) : (
               <ContextualState
                 kind="empty"
@@ -1998,11 +4812,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           return (
             <ContextualState
               kind="error"
+              headingLevel={1}
               title="Unavailable"
               message="Organisation Settings is restricted to active Organisation Admins and Owners."
             />
           );
         }
+        const safeTab = role !== 'owner' && route.tab === 'management' ? 'general' : route.tab;
         const settingsTabs = [
           { id: 'general', label: 'General' },
           { id: 'connections', label: 'Connections' },
@@ -2015,7 +4831,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             <Tabs
               ariaLabel="Organisation Settings sections"
               items={settingsTabs}
-              activeId={route.tab}
+              activeId={safeTab}
               onSelect={(id) =>
                 setRoute({
                   view: 'org_settings',
@@ -2023,23 +4839,57 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 })
               }
             />
-            <ContextualState
-              kind="empty"
-              title={
-                route.tab === 'billing'
-                  ? 'Subscription & Billing'
-                  : route.tab === 'management'
-                    ? `Organisation Management (${isPrimaryOwner ? 'Primary Owner' : 'Owners only'})`
-                    : route.tab === 'connections'
-                      ? 'Connections'
-                      : 'General'
-              }
-              message={
-                route.tab === 'billing'
-                  ? '30-day full trial · Active Member bands 1 / 5 / 10 / 20 / 21–50 · 51+ Contact us (PROD-BILL-50).'
-                  : 'Governance and Organisation settings unlock in subsequent phases.'
-              }
-            />
+            {safeTab === 'general' ? (
+              <OrgSettingsGeneralPanel
+                orgName={orgName ?? ''}
+                orgLifecycle={orgLifecycle}
+                isOffline={isOffline}
+                stages={orgStageSettings}
+                loading={orgStageSettingsLoading}
+                onSaveStages={async (stagesToSave) => {
+                  const updated = await webApiClient.updateOrgWorkSpaceStages(stagesToSave);
+                  setOrgStageSettings(updated.stages);
+                  setWorkSpaceApprovedStages(
+                    updated.stages
+                      .filter((s) => s.isActive)
+                      .map((s) => ({ id: s.id, label: s.label, sortOrder: s.sortOrder }))
+                  );
+                }}
+              />
+            ) : safeTab === 'connections' ? (
+              <OrgSettingsConnectionsPanel
+                orgLifecycle={orgLifecycle}
+                isOffline={isOffline}
+                connections={orgManagedConnections}
+                loading={orgConnectionsLoading}
+                onAuthorizeConnection={async (connectionId, providerAccountRef) => {
+                  await webApiClient.authorizeCloudConnection(connectionId, providerAccountRef);
+                  await refreshOrgSettingsData();
+                }}
+                onReconnectConnection={async (connectionId) => {
+                  await webApiClient.reconnectSourceConnection(connectionId);
+                  await refreshOrgSettingsData();
+                }}
+                onDisconnectConnection={async (connectionId) => {
+                  await webApiClient.disconnectSourceConnection(connectionId);
+                  await refreshOrgSettingsData();
+                }}
+              />
+            ) : (
+              <ContextualState
+                kind="empty"
+                title={
+                  safeTab === 'billing'
+                    ? 'Subscription & Billing'
+                    : `Organisation Management (${isPrimaryOwner ? 'Primary Owner' : 'Owners only'})`
+                }
+                message={
+                  safeTab === 'billing'
+                    ? '30-day full trial · Active Member bands 1 / 5 / 10 / 20 / 21–50 · 51+ Contact us (PROD-BILL-50).'
+                    : 'Governance and Organisation settings unlock in subsequent phases.'
+                }
+              />
+            )}
           </section>
         );
       }
@@ -2225,18 +5075,36 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 </section>
               </div>
             ) : route.tab === 'preferences' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <strong style={{ fontSize: '14px' }}>Appearance</strong>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  {(['light', 'dark', 'system'] as const).map((mode) => (
-                    <Button
-                      key={mode}
-                      variant={appearance === mode ? 'primary' : 'secondary'}
-                      onClick={() => setAppearance(mode)}
-                    >
-                      {mode === 'system' ? 'System Default' : mode[0]!.toUpperCase() + mode.slice(1)}
-                    </Button>
-                  ))}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <strong style={{ fontSize: '14px' }}>Appearance</strong>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {(['light', 'dark', 'system'] as const).map((mode) => (
+                      <Button
+                        key={mode}
+                        variant={appearance === mode ? 'primary' : 'secondary'}
+                        onClick={() => setAppearance(mode)}
+                      >
+                        {mode === 'system' ? 'System Default' : mode[0]!.toUpperCase() + mode.slice(1)}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                <div
+                  style={{
+                    border: '1px solid var(--cw-border-subtle)',
+                    borderRadius: 'var(--cw-radius-lg)',
+                    padding: 'var(--cw-space-4)',
+                    background: 'var(--cw-bg-surface)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px'
+                  }}
+                >
+                  <strong style={{ fontSize: '14px' }}>Notifications</strong>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+                    In-app notifications are managed globally from the Notifications bell. Mandatory account security, ownership governance, and subscription restrictions remain active even if optional notification delivery controls are customised in later phases.
+                  </p>
                 </div>
                 {persistenceDiag ? (
                   <ContextualState
@@ -2260,10 +5128,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     fontSize: '14px'
                   }}
                 >
-                  <strong style={{ fontSize: '15px' }}>Canonical Verified Email</strong>
+                  <strong style={{ fontSize: '15px' }}>Canonical Verified Email & Identity</strong>
                   <div>{userEmail} · Verified (visible to active Organisation Members)</div>
+                  <div>
+                    <strong>Current Organisation Role:</strong>{' '}
+                    {role === 'owner' ? (isPrimaryOwner ? 'Primary Owner' : 'Owner') : role === 'admin' ? 'Admin' : 'Member'}
+                  </div>
                   <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                    Full Change Email, sign-in method linking, Connected Services, Active Sessions, and Export My Data panels follow in their dedicated Account & Security phase.
+                    Sign-in is identity verification only and never grants email or storage access. Full Change Email, sign-in method linking, Connected Services, Active Sessions, and Export My Data panels follow in their dedicated Account & Security phase.
                   </p>
                 </div>
 
@@ -2325,6 +5197,17 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                         }
                         setMyProfile(null);
                         setConsolidatedNotices(null);
+                        setThreadsByScope({});
+                        setActiveThreadIdByScope({});
+                        setAskOpen(false);
+                        clearOfflineSessionHint();
+                        if (accountIdState && orgId) {
+                          try {
+                            sessionStorage.removeItem(`cwos_ask_threads_v1:${accountIdState}:${orgId}`);
+                          } catch {
+                            // Ignore storage error
+                          }
+                        }
 
                         setMembershipId(null);
                         const freshBoot = await webApiClient.getBootstrap();
@@ -2342,22 +5225,361 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           </section>
         );
 
-      case 'help':
+      case 'help': {
+        const needle = helpSearchQuery.trim().toLowerCase();
+        const visibleTopics = HELP_GUIDE_TOPICS.filter((topic) => {
+          if (topic.roles && !topic.roles.includes(role)) return false;
+          if (!needle) return true;
+          return (
+            topic.title.toLowerCase().includes(needle) ||
+            topic.summary.toLowerCase().includes(needle) ||
+            topic.category.toLowerCase().includes(needle)
+          );
+        });
         return (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
             <h1 style={{ margin: 0, fontSize: '20px' }}>Help & Guides</h1>
-            <ContextualState
-              kind="empty"
-              title="Quick Start (Optional)"
-              message="Creative Work OS organises Projects, Notes, Tasks, Schedule, and Meetings around your existing customer-controlled storage without uploading authoritative files."
-            />
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+              Optional, reopenable guidance for MVP workflows in Creative Work OS. Guide topics never block workspace entry or change permissions.
+            </p>
+            <div style={{ maxWidth: '420px' }}>
+              <TextField
+                label="Search Help & Guides"
+                placeholder="Filter help topics (e.g. storage, projects, search)..."
+                value={helpSearchQuery}
+                onChange={(e) => setHelpSearchQuery(e.target.value)}
+              />
+            </div>
+            {visibleTopics.length === 0 ? (
+              <ContextualState
+                kind="empty"
+                title="No matching help topics"
+                message="Try another keyword or clear the filter to browse all shipped topics."
+              />
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {visibleTopics.map((topic) => (
+                  <article
+                    key={topic.id}
+                    style={{
+                      border: '1px solid var(--cw-border-subtle)',
+                      borderRadius: 'var(--cw-radius-lg)',
+                      background: 'var(--cw-bg-surface)',
+                      padding: 'var(--cw-space-4)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
+                  >
+                    <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-text-muted)', textTransform: 'uppercase' }}>
+                      {topic.category}
+                    </span>
+                    <strong style={{ fontSize: '15px' }}>{topic.title}</strong>
+                    <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>{topic.summary}</p>
+                    {topic.targetRoute && topic.targetLabel ? (
+                      <div style={{ marginTop: '4px' }}>
+                        <Button variant="secondary" size="sm" onClick={() => setRoute(topic.targetRoute!)}>
+                          {topic.targetLabel}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         );
+      }
+
+      case 'library': {
+        const editableProjOptions = projects
+          .filter((p) => p.lifecycle === 'active' && (p.effectiveAccess === 'edit' || p.effectiveAccess === 'full'))
+          .map((p) => ({ projectId: p.id, projectName: p.name }));
+        const orgCtxId = orgId ?? '11111111-1111-4111-8111-111111111111';
+        return (
+          <LibraryView
+            scope="organisation_library"
+            title="Library"
+            orgRole={role}
+            orgLifecycle={orgLifecycle}
+            isOffline={isOffline}
+            entries={orgLibraryEntries}
+            connections={orgLibraryConnections}
+            preferences={orgLibraryPrefs}
+            editableProjects={editableProjOptions}
+            onUpdatePreferences={async (patch) => {
+              setOrgLibraryPrefs((prev) => ({ ...prev, ...patch }));
+              if (!isOffline) {
+                const saved = await webApiClient
+                  .updateLibraryPreferences('organisation_library', patch)
+                  .catch(() => null);
+                if (saved) setOrgLibraryPrefs(saved);
+              }
+            }}
+            onReload={(incHidden) => refreshOrgLibrary(incHidden)}
+            onAddFiles={async () => {
+              if (!desktopBridge) return;
+              const picked = await desktopBridge.selectSourceFiles(orgCtxId);
+              if (picked.cancelled) return;
+              for (const ticket of picked.tickets) {
+                await desktopBridge.connectSource({
+                  selectionToken: ticket.selectionToken,
+                  contextId: orgCtxId,
+                  sectionScope: 'organisation_library',
+                  scopeOwnership: 'organisation'
+                });
+              }
+              await refreshOrgLibrary();
+            }}
+            onAddFolder={async () => {
+              if (!desktopBridge) return;
+              const picked = await desktopBridge.selectSourceFolder(orgCtxId);
+              if (picked.cancelled || !picked.selectionToken) return;
+              await desktopBridge.connectSource({
+                selectionToken: picked.selectionToken,
+                contextId: orgCtxId,
+                sectionScope: 'organisation_library',
+                scopeOwnership: 'organisation'
+              });
+              await refreshOrgLibrary();
+            }}
+            onNewFolder={async ({ destinationConnectionId, parentIdentityId, folderName }) => {
+              if (!desktopBridge) return;
+              const prepared = await desktopBridge.prepareFileAction({
+                operation: 'create_folder',
+                sourceIdentityId: parentIdentityId ?? crypto.randomUUID(),
+                destinationConnectionId,
+                targetName: folderName,
+                collisionPolicy: 'keep_both'
+              });
+              await desktopBridge.executeFileAction({
+                preparedActionId: prepared.preparedActionId,
+                confirmationId: prepared.confirmationId
+              });
+              await refreshOrgLibrary();
+            }}
+            onOpenFile={async (entry) => {
+              if (desktopBridge) {
+                await desktopBridge.openVerifiedSource({
+                  sourceIdentityId: entry.physicalIdentityId,
+                  contextId: orgCtxId
+                });
+              }
+            }}
+            onSaveDescription={async ({ entry, description }) => {
+              await webApiClient.updateInclusionMetadata(entry.inclusionId, {
+                description,
+                expectedRevision: entry.descriptionRowRevision
+              });
+              await refreshOrgLibrary();
+            }}
+            onCopyToProject={async ({ entry, destinationProjectId, destinationSectionScope, destinationConnectionId, targetName }) => {
+              if (!desktopBridge) return;
+              const prepared = await desktopBridge.prepareFileAction({
+                operation: 'copy',
+                sourceIdentityId: entry.physicalIdentityId,
+                destinationConnectionId,
+                targetName,
+                collisionPolicy: 'keep_both'
+              });
+              await desktopBridge.executeFileAction({
+                preparedActionId: prepared.preparedActionId,
+                confirmationId: prepared.confirmationId
+              });
+              const phys = await webApiClient.registerPhysicalIdentity({
+                providerKind: entry.providerKind,
+                providerObjectId: `copy:${crypto.randomUUID()}:${targetName}`,
+                lastVerifiedName: targetName,
+                isDirectory: entry.isDirectory
+              });
+              await webApiClient.copyLibraryToProject({
+                sourceInclusionId: entry.inclusionId,
+                destinationProjectId,
+                destinationSectionScope,
+                destinationConnectionId,
+                newPhysicalIdentityId: phys.physicalIdentityId ?? phys.identityId ?? phys.id ?? '',
+                displayName: targetName
+              });
+              await refreshOrgLibrary();
+            }}
+            onRenameEntry={async ({ entry, targetName, collisionPolicy, confirmReplace }) => {
+              if (!desktopBridge) return;
+              const prepared = await desktopBridge.prepareFileAction({
+                operation: 'rename',
+                sourceIdentityId: entry.physicalIdentityId,
+                destinationConnectionId: entry.connectionId,
+                targetName,
+                collisionPolicy,
+                confirmReplace
+              });
+              await desktopBridge.executeFileAction({
+                preparedActionId: prepared.preparedActionId,
+                confirmationId: prepared.confirmationId
+              });
+              await refreshOrgLibrary();
+            }}
+            onMoveOrCopyEntry={async ({ operation, entry, destinationConnectionId, targetName, collisionPolicy, confirmReplace }) => {
+              if (!desktopBridge) return;
+              const prepared = await desktopBridge.prepareFileAction({
+                operation,
+                sourceIdentityId: entry.physicalIdentityId,
+                destinationConnectionId,
+                targetName,
+                collisionPolicy,
+                confirmReplace
+              });
+              await desktopBridge.executeFileAction({
+                preparedActionId: prepared.preparedActionId,
+                confirmationId: prepared.confirmationId
+              });
+              await refreshOrgLibrary();
+            }}
+            onRemoveInclusion={async (inclusionId) => {
+              await webApiClient.removeSourceInclusion(inclusionId);
+              await refreshOrgLibrary();
+            }}
+            onSetVisibility={async (inclusionId, hidden) => {
+              await webApiClient.setInclusionVisibility(inclusionId, hidden);
+              await refreshOrgLibrary();
+            }}
+            onDeleteFromStorage={async (entry) => {
+              if (!desktopBridge) return;
+              const prepared = await desktopBridge.prepareFileAction({
+                operation: 'delete_from_storage',
+                sourceIdentityId: entry.physicalIdentityId,
+                destinationConnectionId: entry.connectionId,
+                targetName: entry.displayName,
+                collisionPolicy: 'keep_both',
+                confirmDeleteFromStorage: true
+              });
+              await desktopBridge.executeFileAction({
+                preparedActionId: prepared.preparedActionId,
+                confirmationId: prepared.confirmationId
+              });
+              await refreshOrgLibrary();
+            }}
+            onDisconnectSource={async (connectionId) => {
+              await webApiClient.disconnectSourceConnection(connectionId);
+              await refreshOrgLibrary();
+            }}
+            onReconnectSource={async (connectionId) => {
+              await webApiClient.reconnectSourceConnection(connectionId);
+              await refreshOrgLibrary();
+            }}
+            onLocateSource={async (sourceIdentityId, confirmUseAsReplacement) => {
+              if (!desktopBridge) return;
+              const picked = await desktopBridge.selectSourceFiles(orgCtxId);
+              if (picked.cancelled || picked.tickets.length === 0) return;
+              await desktopBridge.locateSource({
+                sourceIdentityId,
+                selectionToken: picked.tickets[0]!.selectionToken,
+                confirmUseAsReplacement
+              });
+              await refreshOrgLibrary();
+            }}
+            onDiscardDisconnectedMetadata={async (inclusionId) => {
+              await webApiClient.discardInclusionMetadata(inclusionId);
+              await refreshOrgLibrary();
+            }}
+          />
+        );
+      }
+
+      case 'contacts': {
+        return (
+          <ContactsWorkspace
+            orgRole={role}
+            orgLifecycle={orgLifecycle}
+            people={contactPeople}
+            archivedPeople={archivedContactPeople}
+            companies={contactCompanies}
+            archivedCompanies={archivedContactCompanies}
+            selectedPersonDetails={selectedPersonDetails}
+            selectedCompanyDetails={selectedCompanyDetails}
+            onSelectPerson={async (personId) => {
+              setSelectedCompanyDetails(null);
+              const details = await webApiClient.getPersonContactDetails(personId);
+              setSelectedPersonDetails(details);
+            }}
+            onSelectCompany={async (companyId) => {
+              setSelectedPersonDetails(null);
+              const details = await webApiClient.getCompanyContactDetails(companyId);
+              setSelectedCompanyDetails(details);
+            }}
+            onClearSelection={() => {
+              setSelectedPersonDetails(null);
+              setSelectedCompanyDetails(null);
+            }}
+            onCreatePerson={async (input) => {
+              await webApiClient.createPersonContact(input);
+              await refreshContactsDirectory();
+            }}
+            onUpdatePerson={async (personId, input) => {
+              await webApiClient.updatePersonContact(personId, input);
+              await refreshContactsDirectory();
+              if (selectedPersonDetails?.person.id === personId) {
+                setSelectedPersonDetails(await webApiClient.getPersonContactDetails(personId));
+              }
+            }}
+            onArchivePerson={async (personId) => {
+              await webApiClient.archivePersonContact(personId);
+              await refreshContactsDirectory();
+              if (selectedPersonDetails?.person.id === personId) {
+                setSelectedPersonDetails(await webApiClient.getPersonContactDetails(personId));
+              }
+            }}
+            onRestorePerson={async (personId) => {
+              await webApiClient.restorePersonContact(personId);
+              await refreshContactsDirectory();
+              if (selectedPersonDetails?.person.id === personId) {
+                setSelectedPersonDetails(await webApiClient.getPersonContactDetails(personId));
+              }
+            }}
+            onDeletePerson={async (personId) => {
+              await webApiClient.deletePersonContact(personId);
+              await refreshContactsDirectory();
+            }}
+            onCreateCompany={async (input) => {
+              await webApiClient.createCompanyContact(input);
+              await refreshContactsDirectory();
+            }}
+            onUpdateCompany={async (companyId, input) => {
+              await webApiClient.updateCompanyContact(companyId, input);
+              await refreshContactsDirectory();
+              if (selectedCompanyDetails?.company.id === companyId) {
+                setSelectedCompanyDetails(await webApiClient.getCompanyContactDetails(companyId));
+              }
+            }}
+            onArchiveCompany={async (companyId) => {
+              await webApiClient.archiveCompanyContact(companyId);
+              await refreshContactsDirectory();
+              if (selectedCompanyDetails?.company.id === companyId) {
+                setSelectedCompanyDetails(await webApiClient.getCompanyContactDetails(companyId));
+              }
+            }}
+            onRestoreCompany={async (companyId) => {
+              await webApiClient.restoreCompanyContact(companyId);
+              await refreshContactsDirectory();
+              if (selectedCompanyDetails?.company.id === companyId) {
+                setSelectedCompanyDetails(await webApiClient.getCompanyContactDetails(companyId));
+              }
+            }}
+            onDeleteCompany={async (companyId) => {
+              await webApiClient.deleteCompanyContact(companyId);
+              await refreshContactsDirectory();
+            }}
+            onOpenProjectContacts={(projectId) => {
+              setRoute({ view: 'project', projectId, destination: 'contacts', dashboardOpen: false });
+            }}
+          />
+        );
+      }
 
       default:
         return (
           <ContextualState
             kind="empty"
+            headingLevel={1}
             title={route.view.toUpperCase()}
             message="Workspace boundary active; full module workflows follow in subsequent implementation phases."
           />
@@ -2369,12 +5591,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <GlobalHeader
         orgName={orgName ?? ''}
-        orgLogoUrl={bootstrap?.activeMembership?.orgLogoUrl}
+        orgLogoUrl={orgLogoUrl ?? bootstrap?.activeMembership?.orgLogoUrl ?? (isOffline && !desktopBridge ? loadOfflineSessionHint()?.orgLogoUrl : null)}
         userAvatarUrl={myProfile?.avatarUrl}
         showPersistentTopNav={route.view !== 'home'}
         activeTopNav={activeTopNav}
         onNavigateTopNav={(dest) => {
-          setAskQuery(null);
+          setAskOpen(false);
           if (dest === 'home') setRoute({ view: 'home' });
           if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
           if (dest === 'projects') setRoute({ view: 'projects_browser' });
@@ -2382,8 +5604,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }}
         isOffline={isOffline}
         unreadNotificationsCount={unreadCount}
+        notificationsOpen={notificationsOpen}
         onOpenNotifications={() => setNotificationsOpen((prev) => !prev)}
         userDisplayName={profileName}
+        userProviderIdentity={profileProviderIdentity}
         userEmail={userEmail}
         userRole={role}
         orgLifecycle={orgLifecycle}
@@ -2393,15 +5617,41 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         onToggleMobileSidebar={toggleSidebar}
       />
 
-      {notificationsOpen && <div className="cw-panel" ref={panel}>{notificationList(true)}</div>}
+      {notificationsOpen && (
+        <div className="cw-panel" ref={panel} role="dialog" aria-label="Notifications">
+          {notificationList(true)}
+        </div>
+      )}
 
       {route.view === 'home' ? (
-        askQuery !== null ? (
-          <main>{conversation}<AskSearchComposer variant="home" onSubmitQuery={submitQuery} /></main>
+        askOpen ? (
+          <main
+            style={{
+              maxWidth: '960px',
+              width: '100%',
+              margin: '0 auto',
+              padding: 'var(--cw-space-6)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'var(--cw-space-4)'
+            }}
+          >
+            {conversation}
+            <AskSearchComposer variant="home" onSubmitQuery={submitQuery} />
+          </main>
         ) : (
           <HomeHub
             role={role}
             orgLifecycle={orgLifecycle}
+            recentThreadTitle={scopeThreads[0]?.title ?? null}
+            onResumeRecent={
+              scopeThreads[0]
+                ? () => {
+                    setActiveThreadIdByScope((prev) => ({ ...prev, home: scopeThreads[0]!.id }));
+                    setAskOpen(true);
+                  }
+                : undefined
+            }
             onNavigate={handleNavigateHomeDest}
             onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
             onSubmitAskSearch={submitQuery}
@@ -2415,7 +5665,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           composerPlaceholder={route.view === 'project' ? 'Ask or search this Project.' : undefined}
           activeSidebarSection={route.view === 'my_work' ? route.section : route.view === 'project' && route.origin === 'my_work' ? 'my_projects' : null}
           onSelectSidebarSection={(section) => {
-            setAskQuery(null);
+            setAskOpen(false);
             setRoute({ view: 'my_work', section });
           }}
           myProjectsHierarchy={buildMyProjectsHierarchy()}
@@ -2440,90 +5690,123 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!newProjectName.trim() || orgLifecycle === 'restricted') return;
+            if (!newProjectName.trim() || orgLifecycle === 'restricted' || newProjectSubmitting) return;
             const trimmed = newProjectName.trim();
             const chosenSection = newProjectSectionId || null;
+            const chosenSubsection = chosenSection && newProjectSubsectionId ? newProjectSubsectionId : null;
+            setNewProjectSubmitting(true);
+            setNewProjectError(null);
             void (async () => {
-              let id: string = crypto.randomUUID();
+              let id: string = newProjectDraftId;
               let syncState = 'server_accepted';
-              if (desktopBridge) {
-                await desktopBridge.saveLocalDraftAndEnqueueOp({
-                  recordKind: 'project',
-                  recordId: id,
-                  orgId: orgId ?? '11111111-1111-4111-8111-111111111111',
-                  projectId: id,
-                  title: trimmed,
-                  content: '',
-                  sectionId: chosenSection,
-                  baseRevision: 0,
-                  dependsOn: []
-                });
-                syncState = 'pending_local';
-              } else if (isOffline) {
-                await saveBrowserDraftAndEnqueueOp({
-                  id,
-                  projectId: id,
-                  recordKind: 'project',
-                  title: trimmed,
-                  content: '',
-                  sectionId: chosenSection,
-                  rowRevision: 0
-                });
-                syncState = 'pending_local';
-                setSaveMessage('Project saved locally (Browser IndexedDB pending sync)');
-              } else {
-                try {
-                  const created = await webApiClient.createProject({
-                    idempotencyKey: crypto.randomUUID(),
-                    name: trimmed,
-                    ...(chosenSection ? { sectionId: chosenSection } : {})
+              try {
+                if (desktopBridge) {
+                  await desktopBridge.saveLocalDraftAndEnqueueOp({
+                    recordKind: 'project',
+                    recordId: id,
+                    orgId: orgId ?? '11111111-1111-4111-8111-111111111111',
+                    projectId: id,
+                    title: trimmed,
+                    content: '',
+                    sectionId: chosenSection,
+                    subsectionId: chosenSubsection,
+                    baseRevision: 0,
+                    dependsOn: []
                   });
-                  id = created.projectId;
-                } catch (err) {
-                  if (!(err instanceof ApiClientError)) {
-                    await saveBrowserDraftAndEnqueueOp({
-                      id,
+                  syncState = 'pending_local';
+                } else if (isOffline) {
+                  await saveBrowserDraftAndEnqueueOp({
+                    id,
+                    projectId: id,
+                    recordKind: 'project',
+                    title: trimmed,
+                    content: '',
+                    sectionId: chosenSection,
+                    subsectionId: chosenSubsection,
+                    rowRevision: 0
+                  });
+                  syncState = 'pending_local';
+                  setSaveMessage('Project saved locally (Browser IndexedDB pending sync)');
+                } else {
+                  try {
+                    const created = await webApiClient.createProject({
+                      idempotencyKey: newProjectIdemKey,
                       projectId: id,
-                      recordKind: 'project',
-                      title: trimmed,
-                      content: '',
-                      sectionId: chosenSection,
-                      rowRevision: 0
+                      name: trimmed,
+                      ...(chosenSection ? { sectionId: chosenSection } : {}),
+                      ...(chosenSubsection ? { subsectionId: chosenSubsection } : {})
                     });
-                    syncState = 'pending_local';
-                    setSaveMessage('Project saved locally (Browser IndexedDB pending sync)');
-                  } else {
-                    return;
+                    id = created.projectId;
+                  } catch (err) {
+                    if (!(err instanceof ApiClientError)) {
+                      await saveBrowserDraftAndEnqueueOp({
+                        id,
+                        projectId: id,
+                        recordKind: 'project',
+                        title: trimmed,
+                        content: '',
+                        sectionId: chosenSection,
+                        subsectionId: chosenSubsection,
+                        rowRevision: 0
+                      });
+                      syncState = 'pending_local';
+                      setSaveMessage('Project saved locally (Browser IndexedDB pending sync)');
+                    } else {
+                      setNewProjectError(err.message);
+                      return;
+                    }
                   }
                 }
+                setProjects((prev) => [
+                  {
+                    id,
+                    name: trimmed,
+                    personallyInvolved: true,
+                    sectionId: chosenSection,
+                    subsectionId: chosenSubsection,
+                    lifecycle: 'active',
+                    effectiveAccess: 'full',
+                    rowRevision: syncState === 'pending_local' ? 0 : 1,
+                    hierarchyRevision: 1,
+                    syncState
+                  },
+                  ...prev.filter((existing) => existing.id !== id)
+                ]);
+                setNewProjectName('');
+                setNewProjectSectionId('');
+                setNewProjectSubsectionId('');
+                setNewProjectDraftId(crypto.randomUUID());
+                setNewProjectIdemKey(crypto.randomUUID());
+                setNewProjectOpen(false);
+                setRoute({
+                  view: 'project',
+                  origin: 'projects',
+                  projectId: id,
+                  destination: 'work_space',
+                  dashboardOpen: false
+                });
+              } finally {
+                setNewProjectSubmitting(false);
               }
-              setProjects((prev) => [
-                {
-                  id,
-                  name: trimmed,
-                  personallyInvolved: true,
-                  sectionId: chosenSection,
-                  subsectionId: null,
-                  effectiveAccess: 'full',
-                  rowRevision: syncState === 'pending_local' ? 0 : 1,
-                  hierarchyRevision: 1,
-                  syncState
-                },
-                ...prev
-              ]);
-              setNewProjectName('');
-              setNewProjectSectionId('');
-              setNewProjectOpen(false);
-              setRoute({
-                view: 'project',
-                projectId: id,
-                destination: 'work_space',
-                dashboardOpen: false
-              });
             })();
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
         >
+          {newProjectError ? (
+            <div
+              role="alert"
+              style={{
+                padding: '8px 10px',
+                borderRadius: 'var(--cw-radius-sm)',
+                background: 'var(--cw-status-danger-bg)',
+                border: '1px solid var(--cw-status-danger-border)',
+                color: 'var(--cw-status-danger-text)',
+                fontSize: '12px'
+              }}
+            >
+              {newProjectError}
+            </div>
+          ) : null}
           <TextField
             label="Project name"
             required
@@ -2531,34 +5814,72 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             onChange={(e) => setNewProjectName(e.target.value)}
           />
           {sections.length > 0 ? (
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 500 }}>
-              Section (optional)
-              <select
-                value={newProjectSectionId}
-                onChange={(e) => setNewProjectSectionId(e.target.value)}
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 'var(--cw-radius-md)',
-                  border: '1px solid var(--cw-border-strong)',
-                  background: 'var(--cw-bg-surface)',
-                  color: 'var(--cw-text-primary)'
-                }}
-              >
-                <option value="">Ungrouped</option>
-                {sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 500 }}>
+                Section (optional)
+                <select
+                  aria-label="Section (optional)"
+                  value={newProjectSectionId}
+                  onChange={(e) => {
+                    setNewProjectSectionId(e.target.value);
+                    setNewProjectSubsectionId('');
+                  }}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 'var(--cw-radius-md)',
+                    border: '1px solid var(--cw-border-strong)',
+                    background: 'var(--cw-bg-surface)',
+                    color: 'var(--cw-text-primary)'
+                  }}
+                >
+                  <option value="">Ungrouped</option>
+                  {sections.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {newProjectSectionId &&
+              subsections.some((sub) => sub.sectionId === newProjectSectionId) ? (
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 500 }}>
+                  Subsection (optional)
+                  <select
+                    aria-label="Subsection (optional)"
+                    value={newProjectSubsectionId}
+                    onChange={(e) => setNewProjectSubsectionId(e.target.value)}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 'var(--cw-radius-md)',
+                      border: '1px solid var(--cw-border-strong)',
+                      background: 'var(--cw-bg-surface)',
+                      color: 'var(--cw-text-primary)'
+                    }}
+                  >
+                    <option value="">Direct in Section</option>
+                    {subsections
+                      .filter((sub) => sub.sectionId === newProjectSectionId)
+                      .map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ) : null}
+            </>
           ) : null}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button variant="secondary" onClick={() => setNewProjectOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" data-testid="confirm-new-project">
-              Create Project
+            <Button
+              type="submit"
+              variant="primary"
+              data-testid="confirm-new-project"
+              disabled={newProjectSubmitting || !newProjectName.trim()}
+            >
+              {newProjectSubmitting ? 'Creating…' : 'Create Project'}
             </Button>
           </div>
         </form>

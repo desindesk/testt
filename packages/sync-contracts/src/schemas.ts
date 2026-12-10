@@ -1,3 +1,4 @@
+import type { TaskSummaryRecord } from '@cwos/domain';
 import { z } from 'zod';
 
 export const SYNC_OPERATION_STATES = [
@@ -25,7 +26,8 @@ export const SYNC_RECORD_KINDS = [
   'task',
   'board',
   'board_placement',
-  'user_pin'
+  'user_pin',
+  'section_file_context'
 ] as const;
 export type SyncRecordKind = (typeof SYNC_RECORD_KINDS)[number];
 export const SyncRecordKindSchema = z.enum(SYNC_RECORD_KINDS);
@@ -34,6 +36,7 @@ export const SYNC_OPERATION_TYPES = [
   'project_create',
   'project_rename',
   'project_about_update',
+  'project_about_resolve_conflict',
   'project_move_hierarchy',
   'project_section_upsert',
   'project_section_delete',
@@ -51,6 +54,8 @@ export const SYNC_OPERATION_TYPES = [
   'board_resolve_conflict',
   'user_pin_set',
   'user_pin_remove',
+  'section_file_context_update',
+  'section_file_context_resolve_conflict',
   // Explicitly recognized online-only action identifiers so admission fails closed instead of silent schema drop
   'grant_project_access',
   'revoke_project_access',
@@ -199,6 +204,8 @@ export const SyncBootstrapResponseSchema = z.object({
       aboutRevision: z.number().int().positive().optional(),
       hierarchyRevision: z.number().int().positive().optional(),
       lifecycle: z.enum(['active', 'archived', 'trashed']),
+      trashedAt: z.string().nullable().optional(),
+      thumbnailUrl: z.string().nullable().optional(),
       rowRevision: z.number().int().positive(),
       effectiveAccess: z.enum(['view', 'edit', 'full']),
       personallyInvolved: z.boolean().optional(),
@@ -212,9 +219,14 @@ export const SyncBootstrapResponseSchema = z.object({
       projectId: z.string().uuid(),
       title: z.string(),
       content: z.string(),
+      categoryId: z.string().uuid().nullable().optional(),
+      categoryName: z.string().nullable().optional(),
       lifecycle: z.enum(['active', 'archived', 'trashed']),
+      trashedAt: z.string().nullable().optional(),
+      thumbnailUrl: z.string().nullable().optional(),
       rowRevision: z.number().int().positive(),
-      contentRevisionId: z.string().uuid()
+      contentRevisionId: z.string().uuid(),
+      updatedAt: z.string().optional()
     })
   ),
   tasks: z
@@ -226,11 +238,14 @@ export const SyncBootstrapResponseSchema = z.object({
         title: z.string(),
         description: z.string(),
         status: z.enum(['open', 'in_progress', 'completed', 'cancelled']),
+        startDate: z.string().nullable().optional(),
         dueDate: z.string().nullable(),
-        priority: z.enum(['low', 'normal', 'high', 'urgent']),
+        priority: z.enum(['none', 'low', 'medium', 'high']),
         lifecycle: z.enum(['active', 'archived', 'trashed']),
         rowRevision: z.number().int().positive(),
-        fieldRevisions: z.record(z.number().int().positive())
+        fieldRevisions: z.record(z.number().int().positive()),
+        /** The viewer's permission-filtered TaskSummaryRecord, so cached Tasks render offline. */
+        summary: z.custom<TaskSummaryRecord>((v) => typeof v === 'object' && v !== null).optional()
       })
     )
     .optional(),
@@ -264,7 +279,7 @@ export const SyncBootstrapResponseSchema = z.object({
     .array(
       z.object({
         id: z.string().uuid(),
-        targetKind: z.enum(['project', 'project_note', 'board', 'task']),
+        targetKind: z.enum(['project', 'project_note', 'board', 'task', 'source_inclusion']),
         targetId: z.string().uuid(),
         projectId: z.string().uuid().nullable(),
         labelSnapshot: z.string(),
@@ -304,7 +319,8 @@ export const ResolveSyncConflictRequestSchema = z.object({
   deviceId: z.string().uuid(),
   mergedTitle: z.string().trim().min(1).max(240).optional(),
   mergedContent: z.string().max(250_000).optional(),
-  mergedTaskPatch: z.record(z.unknown()).optional()
+  mergedTaskPatch: z.record(z.unknown()).optional(),
+  mergedWorkSpaceMetadataPatch: z.record(z.unknown()).optional()
 });
 
 export type ResolveSyncConflictRequest = z.infer<typeof ResolveSyncConflictRequestSchema>;

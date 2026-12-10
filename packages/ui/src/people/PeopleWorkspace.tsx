@@ -173,6 +173,12 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   );
 
   useEffect(() => {
+    if (mainTab === 'manage' && !isAdminOrOwner) {
+      setMainTab('members');
+    }
+  }, [mainTab, isAdminOrOwner]);
+
+  useEffect(() => {
     if (mainTab === 'members') {
       void loadActiveMembers(memberSearch);
     } else if (mainTab === 'teams') {

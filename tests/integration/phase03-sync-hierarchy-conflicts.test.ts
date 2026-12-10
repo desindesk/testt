@@ -331,8 +331,8 @@ describe('Phase 03 Local-First Sync, Hierarchy, Conflicts & Invalidation (SYNC-0
       baseRevision: 1,
       baseFieldRevisions: { dueDate: 1, priority: 1 },
       operationType: 'task_update' as const,
-      payload: { projectId, dueDate: '2026-12-20', priority: 'urgent' },
-      payloadDigest: computePayloadDigest({ projectId, dueDate: '2026-12-20', priority: 'urgent' }),
+      payload: { projectId, dueDate: '2026-12-20', priority: 'high' },
+      payloadDigest: computePayloadDigest({ projectId, dueDate: '2026-12-20', priority: 'high' }),
       dependsOn: [],
       schemaVersion: 1,
       clientCreatedAt: new Date().toISOString()
@@ -348,7 +348,7 @@ describe('Phase 03 Local-First Sync, Hierarchy, Conflicts & Invalidation (SYNC-0
     expect(taskPush2.results[0].mergedFields).toEqual(expect.arrayContaining(['dueDate', 'priority']));
     expect(taskPush2.results[0].resolvedContent.title).toBe('Structural Concept Brief');
     expect(taskPush2.results[0].resolvedContent.dueDate).toBe('2026-12-20');
-    expect(taskPush2.results[0].resolvedContent.priority).toBe('urgent');
+    expect(taskPush2.results[0].resolvedContent.priority).toBe('high');
 
     // Concurrent edit to SAME Task field (`title`) -> explicit conflict (NEVER silent LWW)
     const sameFieldConflictOp = {

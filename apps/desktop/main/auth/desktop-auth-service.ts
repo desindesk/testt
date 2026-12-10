@@ -38,6 +38,8 @@ export interface DesktopAuthBackendClient {
         accountId: string;
         canonicalEmail: string;
         emailVerified: boolean;
+        displayName?: string | null;
+        providerIdentity?: string | null;
       };
       activeMembership?: DesktopEstablishedMembership | null;
     };
@@ -49,6 +51,7 @@ export interface DesktopEstablishedMembership {
   membershipId: string;
   orgId: string;
   orgName: string;
+  orgLogoUrl?: string | null;
   orgLifecycle: 'active' | 'restricted' | 'pending_deletion' | 'deleted';
   role: 'member' | 'admin' | 'owner';
   isPrimaryOwner: boolean;
@@ -68,6 +71,8 @@ interface PersistedDesktopAuthSession {
   sessionToken: string;
   accountId: string;
   canonicalEmail: string;
+  displayName?: string | null;
+  providerIdentity?: string | null;
   emailVerified: boolean;
   expiresAt: string;
   deviceId: string;
@@ -192,8 +197,19 @@ export class DesktopAuthService {
     return {
       status: active ? 'authenticated' : this.status,
       authenticated: Boolean(active),
+      organisation: active?.activeMembership ? {
+        orgId: active.activeMembership.orgId,
+        membershipId: active.activeMembership.membershipId,
+        orgName: active.activeMembership.orgName,
+        orgLogoUrl: active.activeMembership.orgLogoUrl ?? null,
+        orgLifecycle: active.activeMembership.orgLifecycle,
+        role: active.activeMembership.role,
+        isPrimaryOwner: active.activeMembership.isPrimaryOwner
+      } : null,
       accountId: active?.accountId ?? null,
       canonicalEmail: active?.canonicalEmail ?? null,
+      displayName: active?.displayName ?? null,
+      providerIdentity: active?.providerIdentity ?? null,
       emailVerified: active?.emailVerified ?? false,
       expiresAt: active?.expiresAt ?? null,
       pendingDeepLinkPath: this.pendingAttempt?.pendingDeepLinkPath ?? this.lastPendingDeepLinkPath,
@@ -368,10 +384,61 @@ export class DesktopAuthService {
       deepLinkPath: attempt.pendingDeepLinkPath ?? undefined
     });
 
+    await this.acceptBackendSession(established, deviceId);
+    await this.closeCallbackServer();
+    return this.getSanitizedAuthState();
+  }
+
+  async refreshBackendMembership(
+    sessionToken: string,
+    membership: DesktopEstablishedMembership | null,
+    account?: { displayName?: string | null; providerIdentity?: string | null }
+  ): Promise<void> {
+    const current = this.activeSession;
+    if (!current || current.sessionToken !== sessionToken) return;
+    const prev = current.activeMembership ?? null;
+    const nextDisplayName = account?.displayName !== undefined ? account.displayName : (current.displayName ?? null);
+    const nextProviderIdentity =
+      account?.providerIdentity !== undefined ? account.providerIdentity : (current.providerIdentity ?? null);
+    const scopeChanged =
+      (prev?.orgId ?? null) !== (membership?.orgId ?? null) ||
+      (prev?.membershipId ?? null) !== (membership?.membershipId ?? null) ||
+      (prev?.role ?? null) !== (membership?.role ?? null) ||
+      (prev?.isPrimaryOwner ?? null) !== (membership?.isPrimaryOwner ?? null) ||
+      (prev?.orgLifecycle ?? null) !== (membership?.orgLifecycle ?? null) ||
+      (prev?.activationGeneration ?? null) !== (membership?.activationGeneration ?? null) ||
+      (prev?.authorizationEpoch ?? null) !== (membership?.authorizationEpoch ?? null);
+    const metadataChanged =
+      JSON.stringify(prev) !== JSON.stringify(membership) ||
+      (current.displayName ?? null) !== (nextDisplayName ?? null) ||
+      (current.providerIdentity ?? null) !== (nextProviderIdentity ?? null);
+    if (!metadataChanged) return;
+
+    current.displayName = nextDisplayName;
+    current.providerIdentity = nextProviderIdentity;
+    if (scopeChanged) {
+      this.options.onLockLocalWorkspace();
+      current.activeMembership = membership;
+      this.persistSessionEncrypted(current);
+      if (membership && ['active', 'restricted'].includes(membership.orgLifecycle)) {
+        await this.options.onEstablishedSession?.({ ...current, activeMembership: membership });
+      }
+      return;
+    }
+
+    current.activeMembership = membership;
+    this.persistSessionEncrypted(current);
+  }
+
+  // Only called in main after a successful response from the configured identity backend.
+  async acceptBackendSession(established: Awaited<ReturnType<DesktopAuthBackendClient['completePkceCallback']>>,
+    deviceId = crypto.randomUUID() as string): Promise<void> {
     const newSession: PersistedDesktopAuthSession = {
       sessionToken: established.sessionToken,
       accountId: established.bootstrap.account.accountId,
       canonicalEmail: established.bootstrap.account.canonicalEmail,
+      displayName: established.bootstrap.account.displayName ?? null,
+      providerIdentity: established.bootstrap.account.providerIdentity ?? null,
       emailVerified: established.bootstrap.account.emailVerified,
       expiresAt: established.expiresAt,
       deviceId,
@@ -394,9 +461,6 @@ export class DesktopAuthService {
       expiresAt: newSession.expiresAt,
       activeMembership: newSession.activeMembership ?? null
     });
-
-    await this.closeCallbackServer();
-    return this.getSanitizedAuthState();
   }
 
   /**

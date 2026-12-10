@@ -40,7 +40,8 @@ export async function extractFileIdentityEvidence(
     osInode: String(stat.ino),
     sizeBytes: stat.size,
     headerSha256,
-    observedName: name
+    observedName: name,
+    lastModifiedAt: stat.mtime.toISOString()
   };
 }
 
@@ -77,10 +78,24 @@ export function matchObservedIdentity(
  * Normalizes Windows UNC/backslash and macOS/POSIX share-relative paths into comparable segments
  * for cross-companion observation correlation without inferring identity from path alone.
  */
-export function normalizeCrossOsRelativePath(inputPath: string): string {
-  return inputPath
-    .replace(/\\/g, '/')
-    .replace(/^(?:smb:\/\/[^/]+\/[^/]+|\/\/[^/]+\/[^/]+|\/Volumes\/[^/]+|\/mnt\/[^/]+)/i, '')
+export function normalizeCrossOsRelativePath(
+  inputPath: string,
+  shareBasePrefix?: string
+): string {
+  let normalized = inputPath.replace(/\\/g, '/');
+  if (shareBasePrefix) {
+    const cleanPrefix = shareBasePrefix.replace(/\\/g, '/').replace(/\/+$/, '');
+    const lowerNorm = normalized.toLowerCase();
+    const lowerPrefix = cleanPrefix.toLowerCase();
+    if (lowerNorm === lowerPrefix) {
+      return '';
+    }
+    if (lowerNorm.startsWith(`${lowerPrefix}/`)) {
+      normalized = normalized.slice(cleanPrefix.length);
+    }
+  }
+  return normalized
+    .replace(/^(?:smb:\/\/[^/]+\/[^/]+|\/\/[^/]+\/[^/]+|\/Volumes\/[^/]+|\/mnt\/[^/]+|[A-Za-z]:)/i, '')
     .replace(/\/+/g, '/')
     .replace(/^\/+/, '');
 }

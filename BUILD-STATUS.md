@@ -1,0 +1,96 @@
+# Build status
+
+## Repository baseline · 2026-12-09
+
+Inspected the local working tree on `main` at `6846653`. The assigned task was repository intake. Existing work includes 50 modified tracked files plus untracked migrations, UI, desktop services and tests. Those changes predate this intake.
+
+## Authority
+
+Apply [AGENTS.md](AGENTS.md) on each assignment. Read the relevant sections in this order.
+
+1. [Product Revision 5](doc/Creative-Work-OS-Product-Spec-2026-11-17-v5.md) governs behaviour and permissions, including §29 edge cases.
+2. [UX Revision 5](doc/Creative-Work-OS-UX-Spec-2026-11-17-v5.md) governs interactions and presentation.
+3. [Technical Draft v4 (Electron)](doc/Creative-Work-OS-Master-Technical-Build-Spec-2026-11-17-Draft-v4-Electron.md) governs engineering and verification. Accepted later decisions in §§32–40 take precedence.
+
+## Implementation evidence
+
+- The npm workspaces contain API, worker, desktop, web and mobile apps, shared domain, API, sync, desktop contract and UI packages, and the database workspace.
+- `apps/api/src/app.module.ts` registers Projects and Sync. The web entry component in `apps/web/src/App.tsx` holds route state and calls the workspace query client. Electron's main and preload entry points are under `apps/desktop/`.
+- Phase-labelled artifacts extend through Phase 07. Examples include the Phase 03 local-first sync and Phase 04 Home shell E2E tests, and migrations 0008–0010 covering Project/Team access, file connections and Work Space stage progress. Phase 07 has unit, API/sync, native and E2E test files. Phase acceptance remains unverified in this intake.
+
+## Development and verification
+
+Commands come from [package.json](package.json) and [CI](.github/workflows/ci.yml). CI uses Node 24 and `npm ci`. The manifest requires Node >=22.13.0.
+
+- Start an application with `npm run dev:api`, `dev:worker`, `dev:web` or `dev:desktop` (each via `npm run`).
+- Environment and database scripts include `doctor`, `verify:auth0`, `db:migrate` and `db:seed:dev`. Use an isolated database for development verification.
+- Static and build checks are `npm run lint`, `npm run typecheck` and `npm run build`. Test scripts include `test:unit`, `test:integration`, `test:security`, `test:native`, `test:sandbox` and `test:e2e`. CI configures PostgreSQL 17, Playwright Chromium and separate Windows/macOS native jobs.
+- Intake evidence came from source, manifest, CI and Git inspection. The existing Playwright last-run file reports a pass without identifying scope or revision. No fresh application tests or builds ran for this documentation task.
+
+Next action is to take the next assigned development task, trace its production entry points and verify the applicable criteria against this working tree.
+
+## Phase 08 — Overview, About & Project Notes · 2026-12-10
+
+- **Implemented:**
+  - Migration `0011_phase08_overview_notes_categories_attachments.sql`: `project_note_categories`, `project_notes.category_id` & `trashed_at`, `project_note_attachments`, `project_note_attachment_defaults`, and `projects_about_fts_idx`. Audit confirmed `projects` already uses `about_content`/`about_revision` (migration 0006) with no legacy Project Description or structured Project Information columns, so no legacy data migration was needed.
+  - Domain (`packages/domain/src/overview-notes/overview-notes.ts`): rich-text HTML sanitisation & URL validation, About collapse threshold, untitled/blank-title Note draft evaluation, Notes sorting/filtering/Overview 5-item preview, Documents 5-item folders-first A–Z Overview preview (strictly `project_documents`, never mirroring `work_space`), and collaborator storage warning.
+  - API & Sync (`apps/api/src/modules/notes/notes.module.ts`, `projects.module.ts`, `sync.module.ts`, `search-ai.module.ts`): full Overview, About sanitisation/conflict resolution, Notes CRUD + Trash/Restore (with parent-Project trashed guard), flat Project Note Categories (rename does not bump Note `updated_at`; delete preserves Notes), Note Attachments (Link Existing File + idempotent Upload New File + optional remembered default + non-destructive Remove), personal Notes view preferences, and authorised Search exposure for About, Notes, Categories, and accessible attachments.
+  - Desktop (`packages/desktop-contracts`, `apps/desktop/main/source-registry/capability-registry.ts`): added `note_attachment` scope support to the File Connection Engine.
+  - UI & Web (`packages/ui/src/projects/ProjectOverviewView.tsx`, `RichTextEditor.tsx`, `OverviewTypes.ts`, `apps/web/src/App.tsx`, `client.ts`, `indexedDbStore.ts`): 3-section Overview (`About · Project Notes · Project Documents`), Edit/Done autosave for About, full Notes list with Categories/View/Recently deleted, full main Note editor with untitled-draft guard & Attachments section, and Documents preview with honest Phase 09 browser boundary.
+- **Verified:**
+  - `npm.cmd run lint` (exit 0), `npm.cmd run typecheck` (exit 0), `npm.cmd run build` (exit 0).
+  - `npm.cmd run test:unit`: 9 files, 50/50 passed (including 13 Phase 08 unit tests).
+  - `vitest run tests/unit/phase08-overview-notes-domain-and-ui.test.ts tests/integration/phase08-overview-notes-api-sync.test.ts tests/integration/adapter-protocols.test.ts tests/native/phase08-note-attachments-fs.test.ts`: 4 files, 22/22 passed (exit 0).
+- **Remaining:**
+  - Full Playwright E2E browser run and pre-existing Electron-binary-importing test suites (blocked locally because `node_modules/electron` binary was not downloaded during sandboxed/allowScripts `npm ci`).
+  - Full Project Documents browser actions remain Phase 09 scope.
+
+## Phase 09 — Project Documents · 2026-12-10
+
+- **Implemented:**
+  - Domain (`packages/domain/src/project-documents/project-documents.ts`): real nested folder tree builder (`buildProjectDocumentsTree`) preserving empty folders and root files with folder-first sorting (`name_asc`, `name_za`, `last_modified_desc`), centralised permission-aware action policy (`resolveProjectDocumentAllowedActions`), provider privacy masking (`maskProtectedDocumentEntry`), and physical destination validation (`isValidDocumentPhysicalDestination`).
+  - API & Search (`apps/api/src/modules/sources/sources.module.ts`, `search-ai.module.ts`, `packages/api-contracts/src/schemas.ts`): personal `GET/PATCH /v1/sources/preferences/project-documents` (and non-clobbering JSONB merge for `user_workspace_preferences`), `includeHidden` query support + `fileSizeBytes`/`fileType` + provider-revocation privacy masking on `GET /v1/sources/projects/:projectId/documents`, explicit 403 rejection of user-maintained metadata (`PATCH /v1/sources/inclusions/:id/metadata`) on `project_documents`, and authorised `project_documents` filename search (`file_metadata`, partial coverage).
+  - Desktop security & IPC (`apps/desktop/main/index.ts`, `apps/desktop/main/ipc/ipc-broker.ts`): verified Section 30 fail-closed production permission wiring (`LocalSqliteStore.resolveEffectiveProjectAccess` has no hardcoded Edit fallback; `FileOperationsBroker` revalidates before execution), added `UPDATE_SOURCE_METADATA` rejection on `project_documents`, and added `preferences` to Electron's renderer proxy allowlist.
+  - UI & Web (`packages/ui/src/projects/ProjectDocumentsBrowserView.tsx`, `ProjectOverviewView.tsx`, `apps/web/src/App.tsx`, `client.ts`): full filename-only expandable real-folder browser within Overview (`+ Add ▾ · + New Folder · Sort ▾ · ⋯`), desktop/touch selection & drag/cut/copy/paste, read-only `Details` modal, Undo for reversible inclusion changes, explicit physical `Delete from Storage` confirmation, and `Manage Sources` (Disconnect, Reconnect, Locate with Use as Replacement, Full Access metadata discard).
+- **Verified:**
+  - `npm.cmd run lint` (exit 0), `npm.cmd run typecheck` (exit 0), `npm.cmd run build` (exit 0).
+  - `npm.cmd run test:unit`: 10 files, 54/54 passed (including 4 Phase 09 unit tests).
+  - Phase 09 integration & Section 30 native permission/FS tests: 3 files, 7/7 passed (exit 0).
+
+## Phase 10 — Organisation Library & Project Library · 2026-12-10
+
+- **Implemented:**
+  - Domain (`packages/domain/src/library/library.ts`): continuous vertically scrolling real-folder hierarchy (`buildLibraryTree`, folder-first sort by Name A–Z / Name Z–A / Date Modified / File Type, file-only descriptions stripped on folders), full-library search (`searchLibraryEntries`, including collapsed descendants), actionable `Needs Attention (n)` issue aggregation (`computeLibraryNeedsAttention`, 1 issue per broken connection), provider-revocation masking (`maskProtectedLibraryEntry`), and permission-aware action resolution (`resolveLibraryAllowedActions`).
+  - API & Search (`apps/api/src/modules/sources/sources.module.ts`, `search-ai.module.ts`, `packages/api-contracts/src/schemas.ts`): `GET /v1/sources/organisation-library`, `includeHidden` on `GET /v1/sources/projects/:projectId/library`, independent personal preferences `GET/PATCH /v1/sources/preferences/organisation-library` and `/project-library`, protected Organisation Library master inclusion guard (`409 CONFLICT` on direct Project Library reference), file-only description enforcement (`422` on folders), `POST /v1/sources/library/copy-to-project` (copy-first with initial independent description copy and cross-Project Library transfer denial), and authorised Library filename + description Search.
+  - Desktop IPC (`apps/desktop/main/ipc/ipc-broker.ts`): rejected folder descriptions in `UPDATE_SOURCE_METADATA` for Libraries.
+  - UI & Web (`packages/ui/src/projects/LibraryView.tsx`, `apps/web/src/App.tsx`, `client.ts`): shared real-folder Library browser powering both Home/Top Nav → `Library` and Project → `Project Library` with List (default, ~44px thumbnails + inline autosave file descriptions with Escape cancel) and Gallery (single predictable larger card size), `Search Library…`, conditional `Needs Attention (n)`, `View ▾`, `Copy to Project Library…` / `Copy to Work Space…`, `Details`, `Manage Sources`, and full desktop/touch file interactions.
+- **Verified:**
+  - `npm.cmd run lint` (exit 0), `npm.cmd run typecheck` (exit 0), `npm.cmd run build` (exit 0).
+  - `npm.cmd run test:unit`: 11 files, 57/57 passed (includes 3 Phase 10 unit tests).
+  - Phase 10 unit, integration, and native master-protection/FS tests: 3 files, 5/5 passed (exit 0).
+
+## Phase 11 — Contacts & Project Contacts · 2026-12-10
+
+- **Implemented:**
+  - Migration `0012_phase11_contacts_and_project_contacts.sql`: `company_contacts`, `person_contacts`, `project_contacts` (with partial unique indexes enforcing one direct association per Contact identity per Project and CHECK constraint enforcing Person or Company), and `contact_duplicate_flags`.
+  - Domain (`packages/domain/src/contacts/contacts.ts`): unobtrusive Person/Company duplicate suggestions (`findPersonDuplicateSuggestions`, `findCompanyDuplicateSuggestions`), archive eligibility (`evaluateContactArchiveEligibility`: any Member for unused, Owner/Admin for used; Company unused requires 0 direct Project links and 0 linked People including archived), permanent delete eligibility (`evaluateContactPermanentDeleteEligibility`: Owner/Admin only AND strictly unused), Person merge eligibility (`evaluatePersonMergeEligibility`: Owner/Admin only AND strictly same Company context), and flat Project Contacts filtering/sorting (`filterAndSortProjectContacts`).
+  - API & Search (`apps/api/src/modules/contacts/contacts.module.ts`, `app.module.ts`, `search-ai.module.ts`, `packages/api-contracts/src/schemas.ts`, `apps/desktop/main/index.ts`): full `/v1/contacts` (People & Companies CRUD, atomic provisional Company + Person + Project creation, Archive/Restore, Permanent Delete, Duplicate Flagging, Owner/Admin Merge with Project Role conflict reconciliation and no cross-employer Person merges / no auto-merging of linked People on Company merge), `/v1/projects/:projectId/contacts` (flat People/Companies lists, Project View read-only vs Project Edit/Full Access mutations, prior Role suggestions), permission-filtered direct `Projects Associated` (no Company↔Person Project inheritance), active Contact exposure in `/v1/search` without leaking inaccessible Project names, and Electron renderer proxy allowlist update.
+  - UI & Web (`packages/ui/src/contacts/ContactsWorkspace.tsx`, `ProjectContactsWorkspace.tsx`, `apps/web/src/api/client.ts`, `apps/web/src/App.tsx`): `Home → Contacts` (People/Companies tabs, Active/Archived toggle, Person/Company Details, structured `Edit → Save / Cancel` with Organisation-wide edit disclosure, Company searchable autocomplete + provisional `+ Create New Company`, archived Company Restore prompt, non-blocking duplicate suggestions with `Use Existing Contact`, Owner/Admin Permanent Delete) and `Project → More → Contacts` (flat People first, Companies second, prominent Project Role, search + multi-select Role/Company filters + Name/Project Role sort, empty sections hidden when filtered, inline `Create & Add` with shared-directory disclosure, `Edit Project Role`, and `Remove from Project` with Undo).
+- **Verified:**
+  - `npm.cmd run lint` (exit 0), `npm.cmd run typecheck` (exit 0), `npm.cmd run build` (exit 0).
+  - `npm.cmd run test:unit`: 12 files, 63/63 passed (includes 6 Phase 11 domain unit tests).
+  - `vitest run tests/unit/phase11-contacts-domain.test.ts tests/integration/phase11-contacts-api.test.ts`: 2 files, 8/8 passed (exit 0).
+- **Remaining:**
+  - Playwright browser E2E tests were not executed in this session.
+
+## Phase 12 — Tasks · 2026-12-10
+
+Audited the partial Phase 12 work already in the tree, then completed it. Product §§16, 20, 22–24; UX §§14.1, 20C, 24; Tech §§21, 23, 25, 28, 35.
+
+- **One authority:** `apps/api/src/modules/tasks/task-core.service.ts` (`TaskCoreService`) is the only path that reads or changes Tasks for REST, sync push/pull/bootstrap, Search, notifications, offboarding and Team changes. `tasks.module.ts` adds comments, following, reminders, reassignment requests and view preferences. The legacy Project Task routes in `projects.module.ts`, which shadowed the Phase 12 ones, are gone.
+- **Migrations:** `0013_phase12_tasks.sql` (existing) and `0014_phase12_task_integrity.sql` (accepted Priority values only, Start in field revisions, unique creation key, permanent end of archived-Team assignments, reminder wall time and zone, one open reassignment request).
+- **Clients:** `packages/ui/src/tasks/` (list, View, creation, detail, conflicts, Recently deleted), `apps/web/src/tasks/` (online and offline orchestration), IndexedDB and encrypted Electron SQLite persistence.
+- **Defects fixed in the earlier work:** sync authorised Task edits against a client-supplied `projectId`; online edits skipped field revisions and the change log, so a stale device could overwrite them; an idempotent retry deadlocked its own transaction; mentions sent comment text to people without access; Team archive ignored all but the first assigned Team; assignees without Project access never saw their alerts; `notification.*` outbox jobs had no handler and dead-lettered; relative reminders invented 09:00 UTC; "today" used UTC instead of the viewer's date.
+- **Evidence:** `npm run lint`, `typecheck`, `build` exit 0. Unit 74/74, integration 61/61, security 11/11, native 19/19. Playwright `phase12-tasks.spec.ts` passes in Chromium. Migration 0014 checked against legacy rows.
+- **Boundaries:** reminder scheduling and delivery are Phase 15, notification email/push Phase 20, Trash purge Phase 24. Meetings will reference these Task ids. Comments, reminders, following, assignment and Project changes need a connection; creation and field edits work offline.
+- **Not verified:** see Phase 12 in [known issues](KNOWN-ISSUES.md).

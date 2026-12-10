@@ -17,6 +17,8 @@ export interface HomeHubProps {
   onNavigate: (dest: HomeDestination) => void;
   onReviewSubscription?: () => void;
   onSubmitAskSearch: (query: string) => void;
+  recentThreadTitle?: string | null;
+  onResumeRecent?: () => void;
 }
 
 const CORE_HOME_DESTINATIONS: Array<{ id: HomeDestination; label: string }> = [
@@ -38,7 +40,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   orgLifecycle,
   onNavigate,
   onReviewSubscription,
-  onSubmitAskSearch
+  onSubmitAskSearch,
+  recentThreadTitle,
+  onResumeRecent
 }) => {
   const canSeeOrgSettings = role === 'admin' || role === 'owner';
   const destinations = canSeeOrgSettings
@@ -94,7 +98,12 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
       ) : null}
 
-      <AskSearchComposer variant="home" onSubmitQuery={onSubmitAskSearch} />
+      <AskSearchComposer
+        variant="home"
+        recentThreadTitle={recentThreadTitle}
+        onResumeRecent={onResumeRecent}
+        onSubmitQuery={onSubmitAskSearch}
+      />
 
       <nav aria-label="Workspace destinations" className="cw-home-dock">
         {destinations.map((dest) => (

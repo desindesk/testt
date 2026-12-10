@@ -15,28 +15,50 @@ import {
 } from '@nestjs/common';
 import crypto from 'node:crypto';
 import {
+  AddProjectTeamMembersRequest,
+  AddProjectTeamMembersRequestSchema,
+  CreateProjectGroupRequest,
+  CreateProjectGroupRequestSchema,
   CreateProjectRequest,
   CreateProjectRequestSchema,
   CreateProjectSectionRequest,
   CreateProjectSectionRequestSchema,
   CreateProjectSubsectionRequest,
   CreateProjectSubsectionRequestSchema,
-  CreateTaskRequest,
-  CreateTaskRequestSchema,
   MoveProjectHierarchyRequest,
   MoveProjectHierarchyRequestSchema,
+  ReorderProjectHierarchyRequest,
+  ReorderProjectHierarchyRequestSchema,
   SetProjectDirectGrantRequest,
   SetProjectDirectGrantRequestSchema,
   SetProjectLinkedTeamRequest,
   SetProjectLinkedTeamRequestSchema,
   UpdateProjectAboutRequest,
   UpdateProjectAboutRequestSchema,
+  UpdateProjectGroupRequest,
+  UpdateProjectGroupRequestSchema,
   UpdateProjectSectionRequest,
   UpdateProjectSectionRequestSchema,
   UpdateProjectSubsectionRequest,
   UpdateProjectSubsectionRequestSchema
 } from '@cwos/api-contracts';
-import { DomainError, computeProjectRestoreHierarchyTarget } from '@cwos/domain';
+import {
+  AccountId,
+  DomainError,
+  LinkedTeamGrantInput,
+  sanitizeRichTextHtml,
+  MembershipId,
+  OrgTeamId,
+  OrganisationId,
+  OrganisationRole,
+  ProjectAccessLevel,
+  ProjectDirectGrantInput,
+  ProjectId,
+  TeamMembershipInput,
+  asBrand,
+  computeProjectRestoreHierarchyTarget,
+  evaluateEffectiveProjectAccess
+} from '@cwos/domain';
 import {
   AuthContextGuard,
   AuthenticatedRequestContext,
@@ -46,6 +68,20 @@ import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+
+const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+function computeScheduledPurgeAt(trashedAt: string | null): string | null {
+  if (!trashedAt) {
+    return null;
+  }
+  const ms = new Date(trashedAt).getTime();
+  return Number.isNaN(ms) ? null : new Date(ms + TRASH_RETENTION_MS).toISOString();
+}
+
+function isPgUniqueViolation(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'code' in err && (err as { code?: unknown }).code === '23505';
+}
 
 @Injectable()
 export class ProjectsService {
@@ -63,6 +99,7 @@ export class ProjectsService {
     name: string;
     sectionId: string | null;
     subsectionId: string | null;
+    thumbnailUrl: string | null;
     rowRevision: number;
     hierarchyRevision: number;
     effectiveAccess: 'full';
@@ -74,16 +111,143 @@ export class ProjectsService {
       throw new DomainError('VALIDATION_ERROR', 'subsectionId requires sectionId');
     }
 
-    return this.db.withTransaction(async (tx) => {
-      const existing = await tx.query<{
+    const executeCreate = () =>
+      this.db.withTransaction(async (tx) => {
+        const existing = await tx.query<{
+          id: string;
+          name: string;
+          section_id: string | null;
+          subsection_id: string | null;
+          thumbnail_url: string | null;
+          row_revision: string;
+          hierarchy_revision: string;
+          create_idempotency_key: string | null;
+        }>(
+          `SELECT id, name, section_id, subsection_id, thumbnail_url, row_revision::text, hierarchy_revision::text, create_idempotency_key
+             FROM projects
+            WHERE org_id = $1 AND (create_idempotency_key = $2 OR ($3::uuid IS NOT NULL AND id = $3::uuid))`,
+          [actor.orgId, input.idempotencyKey, input.projectId ?? null]
+        );
+        if (existing.rows.length > 0) {
+          const row = existing.rows[0]!;
+          if (row.create_idempotency_key !== input.idempotencyKey && input.projectId === row.id) {
+            throw new DomainError('CONFLICT', 'Project identifier already exists with a different operation');
+          }
+          return {
+            projectId: row.id,
+            name: row.name,
+            sectionId: row.section_id,
+            subsectionId: row.subsection_id,
+            thumbnailUrl: row.thumbnail_url,
+            rowRevision: Number(row.row_revision),
+            hierarchyRevision: Number(row.hierarchy_revision),
+            effectiveAccess: 'full' as const
+          };
+        }
+
+        if (input.sectionId) {
+          const secRes = await tx.query<{ id: string }>(
+            `SELECT id FROM project_sections WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`,
+            [input.sectionId, actor.orgId]
+          );
+          if (secRes.rows.length === 0) {
+            throw new DomainError('NOT_FOUND', 'Target Project Section not found');
+          }
+        }
+        if (input.subsectionId) {
+          const subRes = await tx.query<{ id: string }>(
+            `SELECT id FROM project_subsections
+              WHERE id = $1 AND section_id = $2 AND org_id = $3 AND deleted_at IS NULL`,
+            [input.subsectionId, input.sectionId!, actor.orgId]
+          );
+          if (subRes.rows.length === 0) {
+            throw new DomainError('NOT_FOUND', 'Target Project Subsection not found in Section');
+          }
+        }
+
+        const projectId = input.projectId ?? crypto.randomUUID();
+        const name = input.name.trim();
+        await tx.query(
+          `INSERT INTO projects (
+             id, org_id, name, section_id, subsection_id, lifecycle, creator_membership_id, create_idempotency_key, row_revision
+           ) VALUES ($1, $2, $3, $4, $5, 'active', $6, $7, 1)`,
+          [
+            projectId,
+            actor.orgId,
+            name,
+            input.sectionId ?? null,
+            input.subsectionId ?? null,
+            actor.membershipId,
+            input.idempotencyKey
+          ]
+        );
+
+        // Creator automatically receives explicit Full Access with creator provenance (Product §8, §22.2)
+        await tx.query(
+          `INSERT INTO project_direct_grants (org_id, project_id, membership_id, member_generation, level, grant_origin, is_active)
+           VALUES ($1, $2, $3, $4, 'full', 'project_creator', true)
+           ON CONFLICT (project_id, membership_id, member_generation)
+           DO UPDATE SET level = 'full', grant_origin = 'project_creator', is_active = true, updated_at = now()`,
+          [actor.orgId, projectId, actor.membershipId, actor.activationGeneration]
+        );
+
+        await tx.query(
+          `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+           VALUES ($1, 'org_shared', 'project', $2, 1, 'upsert', $3::jsonb)`,
+          [
+            actor.orgId,
+            projectId,
+            JSON.stringify({
+              id: projectId,
+              name,
+              sectionId: input.sectionId ?? null,
+              subsectionId: input.subsectionId ?? null,
+              thumbnailUrl: null,
+              aboutContent: '',
+              aboutRevision: 1,
+              hierarchyRevision: 1,
+              lifecycle: 'active'
+            })
+          ]
+        );
+
+        await this.auditJobs.appendAudit(tx, {
+          orgId: actor.orgId,
+          actorAccountId: actor.accountId,
+          targetKind: 'project',
+          targetId: projectId,
+          action: 'project_created',
+          rowRevision: 1
+        });
+
+        return {
+          projectId,
+          name,
+          sectionId: input.sectionId ?? null,
+          subsectionId: input.subsectionId ?? null,
+          thumbnailUrl: null,
+          rowRevision: 1,
+          hierarchyRevision: 1,
+          effectiveAccess: 'full' as const
+        };
+      });
+
+    try {
+      return await executeCreate();
+    } catch (err) {
+      if (!isPgUniqueViolation(err)) {
+        throw err;
+      }
+      const existing = await this.db.query<{
         id: string;
         name: string;
         section_id: string | null;
         subsection_id: string | null;
+        thumbnail_url: string | null;
         row_revision: string;
         hierarchy_revision: string;
       }>(
-        `SELECT id, name, section_id, subsection_id, row_revision::text, hierarchy_revision::text
+        `SELECT id, name, section_id, subsection_id, thumbnail_url, row_revision::text, hierarchy_revision::text
            FROM projects
           WHERE org_id = $1 AND create_idempotency_key = $2`,
         [actor.orgId, input.idempotencyKey]
@@ -95,94 +259,14 @@ export class ProjectsService {
           name: row.name,
           sectionId: row.section_id,
           subsectionId: row.subsection_id,
+          thumbnailUrl: row.thumbnail_url,
           rowRevision: Number(row.row_revision),
           hierarchyRevision: Number(row.hierarchy_revision),
           effectiveAccess: 'full'
         };
       }
-
-      if (input.sectionId) {
-        const secRes = await tx.query<{ id: string }>(
-          `SELECT id FROM project_sections WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`,
-          [input.sectionId, actor.orgId]
-        );
-        if (secRes.rows.length === 0) {
-          throw new DomainError('NOT_FOUND', 'Target Project Section not found');
-        }
-      }
-      if (input.subsectionId) {
-        const subRes = await tx.query<{ id: string }>(
-          `SELECT id FROM project_subsections
-            WHERE id = $1 AND section_id = $2 AND org_id = $3 AND deleted_at IS NULL`,
-          [input.subsectionId, input.sectionId!, actor.orgId]
-        );
-        if (subRes.rows.length === 0) {
-          throw new DomainError('NOT_FOUND', 'Target Project Subsection not found in Section');
-        }
-      }
-
-      const projectId = crypto.randomUUID();
-      const name = input.name.trim();
-      await tx.query(
-        `INSERT INTO projects (
-           id, org_id, name, section_id, subsection_id, lifecycle, creator_membership_id, create_idempotency_key, row_revision
-         ) VALUES ($1, $2, $3, $4, $5, 'active', $6, $7, 1)`,
-        [
-          projectId,
-          actor.orgId,
-          name,
-          input.sectionId ?? null,
-          input.subsectionId ?? null,
-          actor.membershipId,
-          input.idempotencyKey
-        ]
-      );
-
-      // Creator automatically receives explicit Full Access (Product §8, §22.2)
-      await tx.query(
-        `INSERT INTO project_direct_grants (org_id, project_id, membership_id, member_generation, level, is_active)
-         VALUES ($1, $2, $3, $4, 'full', true)`,
-        [actor.orgId, projectId, actor.membershipId, actor.activationGeneration]
-      );
-
-      await tx.query(
-        `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
-         VALUES ($1, 'org_shared', 'project', $2, 1, 'upsert', $3::jsonb)`,
-        [
-          actor.orgId,
-          projectId,
-          JSON.stringify({
-            id: projectId,
-            name,
-            sectionId: input.sectionId ?? null,
-            subsectionId: input.subsectionId ?? null,
-            aboutContent: '',
-            aboutRevision: 1,
-            hierarchyRevision: 1,
-            lifecycle: 'active'
-          })
-        ]
-      );
-
-      await this.auditJobs.appendAudit(tx, {
-        orgId: actor.orgId,
-        actorAccountId: actor.accountId,
-        targetKind: 'project',
-        targetId: projectId,
-        action: 'project_created',
-        rowRevision: 1
-      });
-
-      return {
-        projectId,
-        name,
-        sectionId: input.sectionId ?? null,
-        subsectionId: input.subsectionId ?? null,
-        rowRevision: 1,
-        hierarchyRevision: 1,
-        effectiveAccess: 'full'
-      };
-    });
+      throw err;
+    }
   }
 
   async listAccessibleProjects(auth: AuthenticatedRequestContext) {
@@ -193,14 +277,19 @@ export class ProjectsService {
       name: string;
       section_id: string | null;
       subsection_id: string | null;
+      thumbnail_url: string | null;
       about_content: string;
       about_revision: string;
       hierarchy_revision: string;
       lifecycle: string;
+      trashed_at: string | null;
+      previous_section_id: string | null;
+      previous_subsection_id: string | null;
       row_revision: string;
     }>(
-      `SELECT id, org_id, name, section_id, subsection_id, about_content,
-              about_revision::text, hierarchy_revision::text, lifecycle, row_revision::text
+      `SELECT id, org_id, name, section_id, subsection_id, thumbnail_url, about_content,
+              about_revision::text, hierarchy_revision::text, lifecycle,
+              trashed_at::text, previous_section_id, previous_subsection_id, row_revision::text
          FROM projects
         WHERE org_id = $1
         ORDER BY created_at DESC`,
@@ -210,24 +299,33 @@ export class ProjectsService {
     const accessible = [];
     for (const row of res.rows) {
       const { effective } = await this.policy.resolveEffectiveProjectAccess(null, auth, row.id);
-      if (effective.level !== 'none') {
-        accessible.push({
-          id: row.id,
-          projectId: row.id,
-          orgId: row.org_id,
-          name: row.name,
-          sectionId: row.section_id,
-          subsectionId: row.subsection_id,
-          aboutContent: row.about_content,
-          aboutRevision: Number(row.about_revision),
-          hierarchyRevision: Number(row.hierarchy_revision),
-          lifecycle: row.lifecycle,
-          rowRevision: Number(row.row_revision),
-          effectiveAccess: effective.level,
-          personallyInvolved: effective.personallyInvolved,
-          provenance: effective.provenance
-        });
+      if (effective.level === 'none') {
+        continue;
       }
+      if (row.lifecycle === 'trashed' && effective.level !== 'full') {
+        continue;
+      }
+      accessible.push({
+        id: row.id,
+        projectId: row.id,
+        orgId: row.org_id,
+        name: row.name,
+        sectionId: row.section_id,
+        subsectionId: row.subsection_id,
+        thumbnailUrl: row.thumbnail_url,
+        aboutContent: row.about_content,
+        aboutRevision: Number(row.about_revision),
+        hierarchyRevision: Number(row.hierarchy_revision),
+        lifecycle: row.lifecycle,
+        trashedAt: row.trashed_at,
+        scheduledPurgeAt: computeScheduledPurgeAt(row.trashed_at),
+        previousSectionId: row.previous_section_id,
+        previousSubsectionId: row.previous_subsection_id,
+        rowRevision: Number(row.row_revision),
+        effectiveAccess: effective.level,
+        personallyInvolved: effective.personallyInvolved,
+        provenance: effective.provenance
+      });
     }
     return { projects: accessible };
   }
@@ -277,6 +375,72 @@ export class ProjectsService {
       })),
       projects: projects.filter((p) => p.lifecycle !== 'trashed')
     };
+  }
+
+  async reorderHierarchy(
+    auth: AuthenticatedRequestContext,
+    input: ReorderProjectHierarchyRequest
+  ): Promise<{ reordered: true }> {
+    const actor = this.policy.toActorContext(auth);
+    this.policy.assertOrgAction(auth, actor.orgId, 'manage_project_hierarchy');
+
+    return this.db.withTransaction(async (tx) => {
+      if (input.sectionIds && input.sectionIds.length > 0) {
+        for (let idx = 0; idx < input.sectionIds.length; idx += 1) {
+          const secId = input.sectionIds[idx]!;
+          const updated = await tx.query<{ id: string; name: string; row_revision: string }>(
+            `UPDATE project_sections
+                SET sort_order = $1, row_revision = row_revision + 1, updated_at = now()
+              WHERE id = $2 AND org_id = $3 AND deleted_at IS NULL
+              RETURNING id, name, row_revision::text`,
+            [idx, secId, actor.orgId]
+          );
+          if (updated.rows.length === 0) {
+            throw new DomainError('NOT_FOUND', 'Project Section not found for reorder');
+          }
+          const row = updated.rows[0]!;
+          await tx.query(
+            `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+             VALUES ($1, 'org_shared', 'project_section', $2, $3, 'upsert', $4::jsonb)`,
+            [
+              actor.orgId,
+              row.id,
+              Number(row.row_revision),
+              JSON.stringify({ id: row.id, name: row.name, sortOrder: idx })
+            ]
+          );
+        }
+      }
+
+      if (input.sectionId && input.subsectionIds && input.subsectionIds.length > 0) {
+        for (let idx = 0; idx < input.subsectionIds.length; idx += 1) {
+          const subId = input.subsectionIds[idx]!;
+          const updated = await tx.query<{ id: string; name: string; section_id: string; row_revision: string }>(
+            `UPDATE project_subsections
+                SET sort_order = $1, row_revision = row_revision + 1, updated_at = now()
+              WHERE id = $2 AND section_id = $3 AND org_id = $4 AND deleted_at IS NULL
+              RETURNING id, name, section_id, row_revision::text`,
+            [idx, subId, input.sectionId, actor.orgId]
+          );
+          if (updated.rows.length === 0) {
+            throw new DomainError('NOT_FOUND', 'Project Subsection not found for reorder');
+          }
+          const row = updated.rows[0]!;
+          await tx.query(
+            `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+             VALUES ($1, 'org_shared', 'project_subsection', $2, $3, 'upsert', $4::jsonb)`,
+            [
+              actor.orgId,
+              row.id,
+              Number(row.row_revision),
+              JSON.stringify({ id: row.id, sectionId: row.section_id, name: row.name, sortOrder: idx })
+            ]
+          );
+        }
+      }
+
+      return { reordered: true as const };
+    });
   }
 
   async createSection(auth: AuthenticatedRequestContext, input: CreateProjectSectionRequest) {
@@ -719,16 +883,39 @@ export class ProjectsService {
       }
       const cur = projRes.rows[0]!;
       const curAboutRev = Number(cur.about_revision);
+      const sanitizedContent = sanitizeRichTextHtml(input.content);
 
       if (input.expectedAboutRevision !== curAboutRev) {
         const conflictCopyId = crypto.randomUUID();
+        const conflictId = crypto.randomUUID();
         await tx.query(
           `INSERT INTO project_about_revisions (id, org_id, project_id, author_account_id, base_revision, content, is_conflict_copy)
            VALUES ($1, $2, $3, $4, $5, $6, true)`,
-          [conflictCopyId, actor.orgId, projectId, actor.accountId, input.expectedAboutRevision, input.content]
+          [conflictCopyId, actor.orgId, projectId, actor.accountId, input.expectedAboutRevision, sanitizedContent]
+        );
+        await tx.query(
+          `INSERT INTO sync_conflicts (
+             id, org_id, op_id, actor_account_id, device_id, record_kind, record_id, project_id,
+             conflict_kind, authoritative_revision, authoritative_snapshot, local_base_revision,
+             local_snapshot, recoverable_revision_id
+           ) VALUES ($1, $2, $3, $4, $5, 'project_about', $6, $6, 'about_body_conflict', $7, $8::jsonb, $9, $10::jsonb, $11)`,
+          [
+            conflictId,
+            actor.orgId,
+            crypto.randomUUID(),
+            actor.accountId,
+            crypto.randomUUID(),
+            projectId,
+            curAboutRev,
+            JSON.stringify({ content: cur.about_content }),
+            input.expectedAboutRevision,
+            JSON.stringify({ content: sanitizedContent }),
+            conflictCopyId
+          ]
         );
         throw new DomainError('CONFLICT', 'Project About updated concurrently; conflicting draft preserved', {
           details: {
+            conflictId,
             authoritativeRevision: curAboutRev,
             authoritativeContent: cur.about_content,
             recoverableLocalRevisionId: conflictCopyId
@@ -747,12 +934,12 @@ export class ProjectsService {
                 row_revision = $4,
                 updated_at = now()
           WHERE id = $5 AND org_id = $6`,
-        [input.content, nextAboutRev, actor.accountId, nextRowRev, projectId, actor.orgId]
+        [sanitizedContent, nextAboutRev, actor.accountId, nextRowRev, projectId, actor.orgId]
       );
       await tx.query(
         `INSERT INTO project_about_revisions (org_id, project_id, author_account_id, base_revision, content, is_conflict_copy)
          VALUES ($1, $2, $3, $4, $5, false)`,
-        [actor.orgId, projectId, actor.accountId, curAboutRev, input.content]
+        [actor.orgId, projectId, actor.accountId, curAboutRev, sanitizedContent]
       );
       await tx.query(
         `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
@@ -761,109 +948,12 @@ export class ProjectsService {
           actor.orgId,
           projectId,
           nextRowRev,
-          JSON.stringify({ projectId, content: input.content, aboutRevision: nextAboutRev })
+          JSON.stringify({ projectId, content: sanitizedContent, aboutRevision: nextAboutRev })
         ]
       );
 
-      return { projectId, aboutContent: input.content, aboutRevision: nextAboutRev };
+      return { projectId, aboutContent: sanitizedContent, aboutRevision: nextAboutRev };
     });
-  }
-
-  async createProjectTask(auth: AuthenticatedRequestContext, projectId: string, input: CreateTaskRequest) {
-    const actor = this.policy.toActorContext(auth);
-    await this.policy.assertProjectAction(null, auth, projectId, 'edit_content');
-
-    return this.db.withTransaction(async (tx) => {
-      const id = crypto.randomUUID();
-      const title = input.title.trim();
-      const fieldRevisions = { title: 1, description: 1, status: 1, dueDate: 1, priority: 1 };
-      await tx.query(
-        `INSERT INTO continuity_task_records (
-           id, org_id, project_id, title, description, due_date, priority, status,
-           is_private, owner_account_id, assignment_state, lifecycle, row_revision, field_revisions
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', false, $8, 'unassigned', 'active', 1, $9::jsonb)`,
-        [
-          id,
-          actor.orgId,
-          projectId,
-          title,
-          input.description ?? '',
-          input.dueDate ?? null,
-          input.priority ?? 'normal',
-          actor.accountId,
-          JSON.stringify(fieldRevisions)
-        ]
-      );
-      await tx.query(
-        `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
-         VALUES ($1, 'org_shared', 'task', $2, 1, 'upsert', $3::jsonb)`,
-        [
-          actor.orgId,
-          id,
-          JSON.stringify({
-            id,
-            projectId,
-            title,
-            description: input.description ?? '',
-            dueDate: input.dueDate ?? null,
-            priority: input.priority ?? 'normal',
-            status: 'open',
-            fieldRevisions
-          })
-        ]
-      );
-
-      return {
-        id,
-        projectId,
-        title,
-        description: input.description ?? '',
-        dueDate: input.dueDate ?? null,
-        priority: input.priority ?? 'normal',
-        status: 'open' as const,
-        rowRevision: 1,
-        fieldRevisions
-      };
-    });
-  }
-
-  async listProjectTasks(auth: AuthenticatedRequestContext, projectId: string) {
-    const actor = this.policy.toActorContext(auth);
-    await this.policy.assertProjectAction(null, auth, projectId, 'view_project');
-
-    const res = await this.db.query<{
-      id: string;
-      project_id: string;
-      title: string;
-      description: string;
-      due_date: string | null;
-      priority: 'low' | 'normal' | 'high' | 'urgent';
-      status: 'open' | 'in_progress' | 'completed' | 'cancelled';
-      lifecycle: string;
-      row_revision: string;
-      field_revisions: Record<string, number>;
-    }>(
-      `SELECT id, project_id, title, description, due_date::text, priority, status,
-              lifecycle, row_revision::text, field_revisions
-         FROM continuity_task_records
-        WHERE org_id = $1 AND project_id = $2 AND is_private = false
-        ORDER BY created_at DESC`,
-      [actor.orgId, projectId]
-    );
-    return {
-      tasks: res.rows.map((t) => ({
-        id: t.id,
-        projectId: t.project_id,
-        title: t.title,
-        description: t.description,
-        dueDate: t.due_date,
-        priority: t.priority,
-        status: t.status,
-        lifecycle: t.lifecycle,
-        rowRevision: Number(t.row_revision),
-        fieldRevisions: t.field_revisions
-      }))
-    };
   }
 
   async getProject(auth: AuthenticatedRequestContext, projectId: string) {
@@ -874,14 +964,16 @@ export class ProjectsService {
       name: string;
       section_id: string | null;
       subsection_id: string | null;
+      thumbnail_url: string | null;
       about_content: string;
       about_revision: string;
       hierarchy_revision: string;
       lifecycle: string;
+      trashed_at: string | null;
       row_revision: string;
     }>(
-      `SELECT id, org_id, name, section_id, subsection_id, about_content,
-              about_revision::text, hierarchy_revision::text, lifecycle, row_revision::text
+      `SELECT id, org_id, name, section_id, subsection_id, thumbnail_url, about_content,
+              about_revision::text, hierarchy_revision::text, lifecycle, trashed_at::text, row_revision::text
          FROM projects WHERE id = $1`,
       [projectId]
     );
@@ -892,12 +984,16 @@ export class ProjectsService {
       name: row.name,
       sectionId: row.section_id,
       subsectionId: row.subsection_id,
+      thumbnailUrl: row.thumbnail_url,
       aboutContent: row.about_content,
       aboutRevision: Number(row.about_revision),
       hierarchyRevision: Number(row.hierarchy_revision),
       lifecycle: row.lifecycle,
+      trashedAt: row.trashed_at,
+      scheduledPurgeAt: computeScheduledPurgeAt(row.trashed_at),
       rowRevision: Number(row.row_revision),
       effectiveAccess: effective.level,
+      personallyInvolved: effective.personallyInvolved ?? false,
       provenance: effective.provenance
     };
   }
@@ -912,23 +1008,48 @@ export class ProjectsService {
     await this.policy.assertProjectAction(null, auth, projectId, 'manage_project_access');
 
     return this.db.withTransaction(async (tx) => {
-      const memRes = await tx.query<{ activation_generation: string; state: string }>(
-        `SELECT activation_generation::text, state
-           FROM memberships
-          WHERE id = $1 AND org_id = $2
-          FOR UPDATE`,
+      const memRes = await tx.query<{
+        activation_generation: string;
+        state: string;
+        role: OrganisationRole;
+        is_primary_owner: boolean;
+      }>(
+        `SELECT m.activation_generation::text, m.state, m.role,
+                (o.primary_owner_membership_id = m.id) AS is_primary_owner
+           FROM memberships m
+           JOIN organisations o ON o.id = m.org_id
+          WHERE m.id = $1 AND m.org_id = $2
+          FOR UPDATE OF m`,
         [targetMembershipId, actor.orgId]
       );
       if (memRes.rows.length === 0 || memRes.rows[0]!.state !== 'active') {
         throw new DomainError('PRECONDITION_FAILED', 'Target membership must be active in this Organisation');
       }
-      const gen = Number(memRes.rows[0]!.activation_generation);
+      const targetMem = memRes.rows[0]!;
+      if (
+        (targetMem.role === 'admin' || targetMem.role === 'owner' || targetMem.is_primary_owner) &&
+        input.level !== 'full'
+      ) {
+        throw new DomainError(
+          'VALIDATION_ERROR',
+          'Organisation Admins and Owners retain Full Access and cannot be lowered'
+        );
+      }
+      const gen = Number(targetMem.activation_generation);
 
       await tx.query(
-        `INSERT INTO project_direct_grants (org_id, project_id, membership_id, member_generation, level, is_active)
-         VALUES ($1, $2, $3, $4, $5, true)
+        `INSERT INTO project_direct_grants (
+           org_id, project_id, membership_id, member_generation, level, grant_origin, is_active
+         ) VALUES ($1, $2, $3, $4, $5, 'direct_access', true)
          ON CONFLICT (project_id, membership_id, member_generation)
-         DO UPDATE SET level = EXCLUDED.level, is_active = true, updated_at = now()`,
+         DO UPDATE SET
+           level = EXCLUDED.level,
+           grant_origin = CASE
+             WHEN project_direct_grants.grant_origin = 'project_creator' THEN 'project_creator'
+             ELSE 'direct_access'
+           END,
+           is_active = true,
+           updated_at = now()`,
         [actor.orgId, projectId, targetMembershipId, gen, input.level]
       );
 
@@ -1060,6 +1181,32 @@ export class ProjectsService {
         [actor.orgId, projectId, teamId]
       );
 
+      // Removing a Team link removes Project Group participation for members with no remaining Project Team path.
+      await tx.query(
+        `DELETE FROM project_group_members pgm
+          WHERE pgm.org_id = $1 AND pgm.project_id = $2
+            AND NOT EXISTS (
+              SELECT 1 FROM project_team_members ptm
+              JOIN memberships m ON m.id = ptm.membership_id AND m.org_id = ptm.org_id
+               WHERE ptm.org_id = $1 AND ptm.project_id = $2
+                 AND ptm.membership_id = pgm.membership_id
+                 AND ptm.member_generation = m.activation_generation
+                 AND ptm.is_active = true AND m.state = 'active'
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM project_linked_teams plt
+              JOIN org_teams ot ON ot.id = plt.team_id AND ot.org_id = plt.org_id
+              JOIN team_memberships tm ON tm.org_id = plt.org_id AND tm.team_id = plt.team_id
+              JOIN memberships m ON m.id = tm.membership_id AND m.org_id = tm.org_id
+               WHERE plt.org_id = $1 AND plt.project_id = $2 AND plt.is_active = true
+                 AND ot.archived_at IS NULL
+                 AND tm.membership_id = pgm.membership_id
+                 AND tm.member_generation = m.activation_generation
+                 AND tm.is_active = true AND m.state = 'active'
+            )`,
+        [actor.orgId, projectId]
+      );
+
       await tx.query(
         `UPDATE organisations SET authorization_epoch = authorization_epoch + 1, updated_at = now() WHERE id = $1`,
         [actor.orgId]
@@ -1082,6 +1229,746 @@ export class ProjectsService {
 
       return { unlinked: true as const };
     });
+  }
+
+  async getProjectTeam(auth: AuthenticatedRequestContext, projectId: string) {
+    const actor = this.policy.toActorContext(auth);
+    const effective = await this.policy.assertProjectAction(null, auth, projectId, 'view_project');
+
+    const projMetaRes = await this.db.query<{ creator_membership_id: string | null }>(
+      `SELECT creator_membership_id FROM projects WHERE id = $1 AND org_id = $2`,
+      [projectId, actor.orgId]
+    );
+    const creatorMembershipId = projMetaRes.rows[0]?.creator_membership_id ?? null;
+
+    const orgMemRes = await this.db.query<{
+      membership_id: string;
+      account_id: string;
+      display_name: string | null;
+      canonical_email: string;
+      role: OrganisationRole;
+      activation_generation: string;
+      is_primary_owner: boolean;
+    }>(
+      `SELECT m.id AS membership_id, m.account_id,
+              a.display_name, a.canonical_email::text AS canonical_email,
+              m.role, m.activation_generation::text,
+              (o.primary_owner_membership_id = m.id) AS is_primary_owner
+         FROM memberships m
+         JOIN organisations o ON o.id = m.org_id
+         JOIN accounts a ON a.id = m.account_id
+        WHERE m.org_id = $1 AND m.state = 'active'
+        ORDER BY COALESCE(NULLIF(btrim(a.display_name), ''), a.canonical_email::text) ASC`,
+      [actor.orgId]
+    );
+
+    const ptmRes = await this.db.query<{ membership_id: string; member_generation: string }>(
+      `SELECT membership_id, member_generation::text
+         FROM project_team_members
+        WHERE org_id = $1 AND project_id = $2 AND is_active = true`,
+      [actor.orgId, projectId]
+    );
+    const ptmByMem = new Map(ptmRes.rows.map((r) => [r.membership_id, Number(r.member_generation)]));
+
+    const directGrantRes = await this.db.query<{
+      membership_id: string;
+      member_generation: string;
+      level: ProjectAccessLevel;
+      grant_origin: string;
+      is_active: boolean;
+    }>(
+      `SELECT membership_id, member_generation::text, level, grant_origin, is_active
+         FROM project_direct_grants
+        WHERE org_id = $1 AND project_id = $2`,
+      [actor.orgId, projectId]
+    );
+
+    const linkedTeamRes = await this.db.query<{
+      team_id: string;
+      name: string;
+      level: 'view' | 'edit';
+      archived_at: string | null;
+      is_active: boolean;
+    }>(
+      `SELECT plt.team_id, ot.name, plt.level, ot.archived_at::text, plt.is_active
+         FROM project_linked_teams plt
+         JOIN org_teams ot ON ot.id = plt.team_id AND ot.org_id = plt.org_id
+        WHERE plt.org_id = $1 AND plt.project_id = $2`,
+      [actor.orgId, projectId]
+    );
+
+    const allTeamMemRes = await this.db.query<{
+      team_id: string;
+      team_name: string;
+      archived_at: string | null;
+      membership_id: string;
+      member_generation: string;
+    }>(
+      `SELECT tm.team_id, ot.name AS team_name, ot.archived_at::text, tm.membership_id, tm.member_generation::text
+         FROM team_memberships tm
+         JOIN org_teams ot ON ot.id = tm.team_id AND ot.org_id = tm.org_id
+        WHERE tm.org_id = $1 AND tm.is_active = true AND ot.archived_at IS NULL`,
+      [actor.orgId]
+    );
+
+    const orgTeamsRes = await this.db.query<{ id: string; name: string }>(
+      `SELECT id, name
+         FROM org_teams
+        WHERE org_id = $1 AND archived_at IS NULL
+        ORDER BY name ASC`,
+      [actor.orgId]
+    );
+
+    const directGrantsInput: ProjectDirectGrantInput[] = directGrantRes.rows.map((r) => ({
+      projectId: asBrand<ProjectId>(projectId),
+      orgId: asBrand<OrganisationId>(actor.orgId),
+      membershipId: asBrand<MembershipId>(r.membership_id),
+      memberGeneration: Number(r.member_generation),
+      level: r.level,
+      isActive: r.is_active
+    }));
+
+    const linkedTeamsInput: LinkedTeamGrantInput[] = linkedTeamRes.rows.map((r) => ({
+      projectId: asBrand<ProjectId>(projectId),
+      orgId: asBrand<OrganisationId>(actor.orgId),
+      teamId: asBrand<OrgTeamId>(r.team_id),
+      teamArchived: r.archived_at !== null,
+      level: r.level,
+      isActive: r.is_active
+    }));
+
+    const activeOrgTeamsByMember = new Map<string, Array<{ id: string; name: string }>>();
+    const teamMembershipsByMember = new Map<string, TeamMembershipInput[]>();
+    const activeMembersByTeam = new Map<string, Array<{
+      membershipId: string;
+      accountId: string;
+      displayName: string;
+      email: string | null;
+    }>>();
+
+    const activeMemberById = new Map(orgMemRes.rows.map((m) => [m.membership_id, m]));
+    const memberDisplayName = (m: (typeof orgMemRes.rows)[number]): string =>
+      m.display_name?.trim() || m.canonical_email || 'Member';
+
+    for (const tm of allTeamMemRes.rows) {
+      const mem = activeMemberById.get(tm.membership_id);
+      if (!mem || Number(tm.member_generation) !== Number(mem.activation_generation)) {
+        continue;
+      }
+      const orgList = activeOrgTeamsByMember.get(tm.membership_id) ?? [];
+      orgList.push({ id: tm.team_id, name: tm.team_name });
+      activeOrgTeamsByMember.set(tm.membership_id, orgList);
+
+      const tmInputs = teamMembershipsByMember.get(tm.membership_id) ?? [];
+      tmInputs.push({
+        orgId: asBrand<OrganisationId>(actor.orgId),
+        teamId: asBrand<OrgTeamId>(tm.team_id),
+        membershipId: asBrand<MembershipId>(tm.membership_id),
+        memberGeneration: Number(tm.member_generation),
+        isActive: true
+      });
+      teamMembershipsByMember.set(tm.membership_id, tmInputs);
+
+      const teamList = activeMembersByTeam.get(tm.team_id) ?? [];
+      teamList.push({
+        membershipId: mem.membership_id,
+        accountId: mem.account_id,
+        displayName: memberDisplayName(mem),
+        email: mem.canonical_email
+      });
+      activeMembersByTeam.set(tm.team_id, teamList);
+    }
+
+    const activeLinkedTeamIds = new Set(
+      linkedTeamRes.rows.filter((lt) => lt.is_active && lt.archived_at === null).map((lt) => lt.team_id)
+    );
+    const activeDirectGrantByMem = new Map(
+      directGrantRes.rows
+        .filter((g) => {
+          const m = activeMemberById.get(g.membership_id);
+          return g.is_active && m && Number(g.member_generation) === Number(m.activation_generation);
+        })
+        .map((g) => [g.membership_id, g])
+    );
+
+    const projectTeamParticipantIds = new Set<string>();
+    const members: Array<{
+      membershipId: string;
+      accountId: string;
+      displayName: string;
+      email: string | null;
+      orgRole: OrganisationRole;
+      effectiveAccess: ProjectAccessLevel;
+      directGrantLevel: ProjectAccessLevel | null;
+      grantOrigin: string | null;
+      orgTeams: Array<{ id: string; name: string }>;
+    }> = [];
+
+    const resolveMemberAccess = (m: (typeof orgMemRes.rows)[number]) =>
+      evaluateEffectiveProjectAccess({
+        actor: {
+          accountId: asBrand<AccountId>(m.account_id),
+          orgId: asBrand<OrganisationId>(actor.orgId),
+          membershipId: asBrand<MembershipId>(m.membership_id),
+          role: m.role,
+          membershipState: 'active',
+          activationGeneration: Number(m.activation_generation),
+          isPrimaryOwner: m.is_primary_owner,
+          recentlyReauthenticated: false
+        },
+        orgLifecycle: auth.activeMembership!.orgLifecycle,
+        projectId: asBrand<ProjectId>(projectId),
+        projectOrgId: asBrand<OrganisationId>(actor.orgId),
+        directGrants: directGrantsInput.filter((g) => g.membershipId === m.membership_id),
+        linkedTeams: linkedTeamsInput,
+        teamMemberships: teamMembershipsByMember.get(m.membership_id) ?? []
+      });
+
+    for (const m of orgMemRes.rows) {
+      const gen = Number(m.activation_generation);
+      const isIndividualTeamMember = ptmByMem.get(m.membership_id) === gen;
+      const memberOrgTeams = activeOrgTeamsByMember.get(m.membership_id) ?? [];
+      const isViaLinkedTeam = memberOrgTeams.some((t) => activeLinkedTeamIds.has(t.id));
+      if (isIndividualTeamMember || isViaLinkedTeam) {
+        projectTeamParticipantIds.add(m.membership_id);
+      }
+      if (!isIndividualTeamMember) {
+        continue;
+      }
+      const eff = resolveMemberAccess(m);
+      const activeGrant = activeDirectGrantByMem.get(m.membership_id);
+      members.push({
+        membershipId: m.membership_id,
+        accountId: m.account_id,
+        displayName: memberDisplayName(m),
+        email: m.canonical_email,
+        orgRole: m.role,
+        effectiveAccess: eff.level === 'none' ? 'view' : eff.level,
+        directGrantLevel: activeGrant?.level ?? null,
+        grantOrigin: activeGrant?.grant_origin ?? null,
+        orgTeams: memberOrgTeams
+      });
+    }
+
+    const linkedTeams = linkedTeamRes.rows
+      .filter((lt) => lt.is_active && lt.archived_at === null)
+      .map((lt) => {
+        const teamMembers = activeMembersByTeam.get(lt.team_id) ?? [];
+        return {
+          teamId: lt.team_id,
+          name: lt.name,
+          description: '',
+          level: lt.level,
+          memberCount: teamMembers.length,
+          members: teamMembers
+        };
+      });
+
+    const groupsRes = await this.db.query<{ id: string; name: string }>(
+      `SELECT id, name FROM project_groups WHERE org_id = $1 AND project_id = $2 ORDER BY name ASC`,
+      [actor.orgId, projectId]
+    );
+    const groupMembersRes = await this.db.query<{ group_id: string; membership_id: string }>(
+      `SELECT group_id, membership_id FROM project_group_members WHERE org_id = $1 AND project_id = $2`,
+      [actor.orgId, projectId]
+    );
+
+    const groups = groupsRes.rows.map((g) => {
+      const participants = groupMembersRes.rows
+        .filter((gm) => gm.group_id === g.id && projectTeamParticipantIds.has(gm.membership_id))
+        .map((gm) => {
+          const mem = activeMemberById.get(gm.membership_id)!;
+          return {
+            membershipId: mem.membership_id,
+            displayName: memberDisplayName(mem),
+            email: mem.canonical_email
+          };
+        });
+      return {
+        id: g.id,
+        name: g.name,
+        participants
+      };
+    });
+
+    const projectTeamParticipants = orgMemRes.rows
+      .filter((m) => projectTeamParticipantIds.has(m.membership_id))
+      .map((m) => ({
+        membershipId: m.membership_id,
+        displayName: memberDisplayName(m),
+        email: m.canonical_email
+      }));
+
+    const isFull = effective.level === 'full';
+    const accessGrants = isFull
+      ? orgMemRes.rows.map((m) => {
+          const eff = resolveMemberAccess(m);
+          const grant = activeDirectGrantByMem.get(m.membership_id);
+          return {
+            membershipId: m.membership_id,
+            accountId: m.account_id,
+            displayName: memberDisplayName(m),
+            email: m.canonical_email,
+            orgRole: m.role,
+            isPrimaryOwner: m.is_primary_owner,
+            isOrgAdminOrOwner: m.role === 'admin' || m.role === 'owner' || m.is_primary_owner,
+            effectiveAccess: eff.level,
+            provenance: eff.provenance,
+            directGrantLevel: grant?.level ?? null,
+            grantOrigin: grant?.grant_origin ?? null,
+            isProjectTeamParticipant: projectTeamParticipantIds.has(m.membership_id),
+            orgTeams: activeOrgTeamsByMember.get(m.membership_id) ?? []
+          };
+        })
+      : [];
+
+    const availableOrgMembers = isFull
+      ? orgMemRes.rows
+          .filter((m) => ptmByMem.get(m.membership_id) !== Number(m.activation_generation))
+          .map((m) => ({
+            membershipId: m.membership_id,
+            displayName: memberDisplayName(m),
+            email: m.canonical_email,
+            orgRole: m.role
+          }))
+      : [];
+
+    const availableOrgTeams = isFull
+      ? orgTeamsRes.rows
+          .filter((t) => !activeLinkedTeamIds.has(t.id))
+          .map((t) => ({
+            teamId: t.id,
+            name: t.name,
+            description: '',
+            memberCount: (activeMembersByTeam.get(t.id) ?? []).length
+          }))
+      : [];
+
+    return {
+      projectId,
+      effectiveAccess: effective.level,
+      creatorMembershipId,
+      members,
+      linkedTeams,
+      groups,
+      projectTeamParticipants,
+      accessGrants,
+      availableOrgMembers,
+      availableOrgTeams
+    };
+  }
+
+  async addProjectTeamMembers(
+    auth: AuthenticatedRequestContext,
+    projectId: string,
+    input: AddProjectTeamMembersRequest
+  ): Promise<{ addedMembershipIds: string[]; skippedExistingGrants: string[] }> {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'manage_project_team');
+
+    const uniqueIds = [...new Set(input.membershipIds)];
+    return this.db.withTransaction(async (tx) => {
+      const addedMembershipIds: string[] = [];
+      const skippedExistingGrants: string[] = [];
+
+      for (const targetId of uniqueIds) {
+        const memRes = await tx.query<{
+          activation_generation: string;
+          state: string;
+          role: OrganisationRole;
+          is_primary_owner: boolean;
+        }>(
+          `SELECT m.activation_generation::text, m.state, m.role,
+                  (o.primary_owner_membership_id = m.id) AS is_primary_owner
+             FROM memberships m
+             JOIN organisations o ON o.id = m.org_id
+            WHERE m.id = $1 AND m.org_id = $2
+            FOR UPDATE OF m`,
+          [targetId, actor.orgId]
+        );
+        if (memRes.rows.length === 0 || memRes.rows[0]!.state !== 'active') {
+          throw new DomainError(
+            'PRECONDITION_FAILED',
+            'Only active Organisation Members can be added to a Project Team'
+          );
+        }
+        const gen = Number(memRes.rows[0]!.activation_generation);
+
+        await tx.query(
+          `INSERT INTO project_team_members (org_id, project_id, membership_id, member_generation, is_active)
+           VALUES ($1, $2, $3, $4, true)
+           ON CONFLICT (project_id, membership_id, member_generation)
+           DO UPDATE SET is_active = true`,
+          [actor.orgId, projectId, targetId, gen]
+        );
+
+        const existingGrantRes = await tx.query<{
+          level: ProjectAccessLevel;
+          grant_origin: string;
+          is_active: boolean;
+        }>(
+          `SELECT level, grant_origin, is_active
+             FROM project_direct_grants
+            WHERE org_id = $1 AND project_id = $2 AND membership_id = $3 AND member_generation = $4`,
+          [actor.orgId, projectId, targetId, gen]
+        );
+        const existingGrant = existingGrantRes.rows[0];
+        if (existingGrant && existingGrant.is_active && input.preserveExistingDirectGrants !== false) {
+          skippedExistingGrants.push(targetId);
+        } else {
+          await tx.query(
+            `INSERT INTO project_direct_grants (
+               org_id, project_id, membership_id, member_generation, level, grant_origin, is_active
+             ) VALUES ($1, $2, $3, $4, $5, 'project_team', true)
+             ON CONFLICT (project_id, membership_id, member_generation)
+             DO UPDATE SET
+               level = EXCLUDED.level,
+               grant_origin = CASE
+                 WHEN project_direct_grants.grant_origin = 'project_creator' THEN 'project_creator'
+                 ELSE 'project_team'
+               END,
+               is_active = true,
+               updated_at = now()`,
+            [actor.orgId, projectId, targetId, gen, input.level ?? 'edit']
+          );
+        }
+        addedMembershipIds.push(targetId);
+      }
+
+      await tx.query(
+        `UPDATE organisations SET authorization_epoch = authorization_epoch + 1, updated_at = now() WHERE id = $1`,
+        [actor.orgId]
+      );
+
+      await this.policy.reconcileAccessInvalidationInTx(tx, {
+        orgId: actor.orgId,
+        projectIds: [projectId],
+        membershipIds: addedMembershipIds,
+        reason: 'project_team_members_added'
+      });
+
+      await this.auditJobs.appendAudit(tx, {
+        orgId: actor.orgId,
+        actorAccountId: actor.accountId,
+        targetKind: 'project_team',
+        targetId: projectId,
+        action: 'project_team_members_added',
+        metadata: { membershipIds: addedMembershipIds, level: input.level ?? 'edit' }
+      });
+
+      return { addedMembershipIds, skippedExistingGrants };
+    });
+  }
+
+  async getRemoveProjectTeamMemberImpact(
+    auth: AuthenticatedRequestContext,
+    projectId: string,
+    targetMembershipId: string
+  ) {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'manage_project_team');
+
+    const memRes = await this.db.query<{
+      display_name: string | null;
+      canonical_email: string;
+      role: OrganisationRole;
+      activation_generation: string;
+      is_primary_owner: boolean;
+    }>(
+      `SELECT a.display_name, a.canonical_email::text AS canonical_email,
+              m.role, m.activation_generation::text,
+              (o.primary_owner_membership_id = m.id) AS is_primary_owner
+         FROM memberships m
+         JOIN organisations o ON o.id = m.org_id
+         JOIN accounts a ON a.id = m.account_id
+        WHERE m.id = $1 AND m.org_id = $2`,
+      [targetMembershipId, actor.orgId]
+    );
+    if (memRes.rows.length === 0) {
+      throw new DomainError('NOT_FOUND', 'Organisation Member not found');
+    }
+    const mem = memRes.rows[0]!;
+    const gen = Number(mem.activation_generation);
+    const displayName = mem.display_name?.trim() || mem.canonical_email || 'Member';
+
+    const directRes = await this.db.query<{ level: ProjectAccessLevel; grant_origin: string }>(
+      `SELECT level, grant_origin
+         FROM project_direct_grants
+        WHERE org_id = $1 AND project_id = $2 AND membership_id = $3 AND member_generation = $4 AND is_active = true`,
+      [actor.orgId, projectId, targetMembershipId, gen]
+    );
+    const directGrant = directRes.rows[0];
+    const remainingDirectAccess =
+      directGrant && directGrant.grant_origin !== 'project_team' ? directGrant.level : null;
+
+    const remainingLinkedTeamsRes = await this.db.query<{ team_id: string; name: string; level: 'view' | 'edit' }>(
+      `SELECT plt.team_id, ot.name, plt.level
+         FROM project_linked_teams plt
+         JOIN org_teams ot ON ot.id = plt.team_id AND ot.org_id = plt.org_id
+         JOIN team_memberships tm ON tm.org_id = plt.org_id AND tm.team_id = plt.team_id
+        WHERE plt.org_id = $1 AND plt.project_id = $2 AND plt.is_active = true
+          AND ot.archived_at IS NULL
+          AND tm.membership_id = $3 AND tm.member_generation = $4 AND tm.is_active = true`,
+      [actor.orgId, projectId, targetMembershipId, gen]
+    );
+
+    const groupsToRemoveRes =
+      remainingLinkedTeamsRes.rows.length > 0
+        ? { rows: [] as Array<{ id: string; name: string }> }
+        : await this.db.query<{ id: string; name: string }>(
+            `SELECT pg.id, pg.name
+               FROM project_group_members pgm
+               JOIN project_groups pg ON pg.id = pgm.group_id AND pg.org_id = pgm.org_id
+              WHERE pgm.org_id = $1 AND pgm.project_id = $2 AND pgm.membership_id = $3`,
+            [actor.orgId, projectId, targetMembershipId]
+          );
+
+    const orgRoleInherent = mem.role === 'admin' || mem.role === 'owner' || mem.is_primary_owner;
+    const willLoseProjectAccess =
+      !orgRoleInherent && !remainingDirectAccess && remainingLinkedTeamsRes.rows.length === 0;
+
+    return {
+      membershipId: targetMembershipId,
+      displayName,
+      willLoseProjectAccess,
+      remainingAccessSources: {
+        directAccessLevel: remainingDirectAccess,
+        activeLinkedTeams: remainingLinkedTeamsRes.rows.map((t) => ({
+          teamId: t.team_id,
+          name: t.name,
+          level: t.level
+        })),
+        orgRoleInherent
+      },
+      groupMembershipsToRemove: groupsToRemoveRes.rows
+    };
+  }
+
+  async removeProjectTeamMember(
+    auth: AuthenticatedRequestContext,
+    projectId: string,
+    targetMembershipId: string
+  ): Promise<{ removed: true }> {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'manage_project_team');
+
+    return this.db.withTransaction(async (tx) => {
+      await tx.query(
+        `UPDATE project_team_members
+            SET is_active = false
+          WHERE org_id = $1 AND project_id = $2 AND membership_id = $3 AND is_active = true`,
+        [actor.orgId, projectId, targetMembershipId]
+      );
+
+      // Clear only Project-Team-derived grants; preserve independent direct_access / project_creator grants and Org Teams.
+      await tx.query(
+        `UPDATE project_direct_grants
+            SET is_active = false, updated_at = now()
+          WHERE org_id = $1 AND project_id = $2 AND membership_id = $3
+            AND grant_origin = 'project_team' AND is_active = true`,
+        [actor.orgId, projectId, targetMembershipId]
+      );
+
+      await tx.query(
+        `DELETE FROM project_group_members pgm
+          WHERE pgm.org_id = $1 AND pgm.project_id = $2 AND pgm.membership_id = $3
+            AND NOT EXISTS (
+              SELECT 1 FROM project_linked_teams plt
+              JOIN org_teams ot ON ot.id = plt.team_id AND ot.org_id = plt.org_id
+              JOIN team_memberships tm ON tm.org_id = plt.org_id AND tm.team_id = plt.team_id
+              JOIN memberships m ON m.id = tm.membership_id AND m.org_id = tm.org_id
+               WHERE plt.org_id = $1 AND plt.project_id = $2 AND plt.is_active = true
+                 AND ot.archived_at IS NULL
+                 AND tm.membership_id = pgm.membership_id
+                 AND tm.member_generation = m.activation_generation
+                 AND tm.is_active = true AND m.state = 'active'
+            )`,
+        [actor.orgId, projectId, targetMembershipId]
+      );
+
+      await tx.query(
+        `UPDATE organisations SET authorization_epoch = authorization_epoch + 1, updated_at = now() WHERE id = $1`,
+        [actor.orgId]
+      );
+
+      await this.policy.reconcileAccessInvalidationInTx(tx, {
+        orgId: actor.orgId,
+        projectIds: [projectId],
+        membershipIds: [targetMembershipId],
+        reason: 'project_team_member_removed'
+      });
+
+      await this.auditJobs.appendAudit(tx, {
+        orgId: actor.orgId,
+        actorAccountId: actor.accountId,
+        targetKind: 'project_team',
+        targetId: projectId,
+        action: 'project_team_member_removed',
+        metadata: { targetMembershipId }
+      });
+
+      return { removed: true as const };
+    });
+  }
+
+  private async assertProjectTeamParticipantInTx(
+    tx: Parameters<Parameters<DatabaseService['withTransaction']>[0]>[0],
+    orgId: string,
+    projectId: string,
+    membershipId: string
+  ): Promise<void> {
+    const res = await tx.query<{ eligible: boolean }>(
+      `SELECT (
+         EXISTS (
+           SELECT 1 FROM project_team_members ptm
+           JOIN memberships m ON m.id = ptm.membership_id AND m.org_id = ptm.org_id
+            WHERE ptm.org_id = $1 AND ptm.project_id = $2 AND ptm.membership_id = $3
+              AND ptm.member_generation = m.activation_generation
+              AND ptm.is_active = true AND m.state = 'active'
+         )
+         OR EXISTS (
+           SELECT 1 FROM project_linked_teams plt
+           JOIN org_teams ot ON ot.id = plt.team_id AND ot.org_id = plt.org_id
+           JOIN team_memberships tm ON tm.org_id = plt.org_id AND tm.team_id = plt.team_id
+           JOIN memberships m ON m.id = tm.membership_id AND m.org_id = tm.org_id
+            WHERE plt.org_id = $1 AND plt.project_id = $2 AND plt.is_active = true
+              AND ot.archived_at IS NULL
+              AND tm.membership_id = $3 AND tm.member_generation = m.activation_generation
+              AND tm.is_active = true AND m.state = 'active'
+         )
+       ) AS eligible`,
+      [orgId, projectId, membershipId]
+    );
+    if (!res.rows[0]?.eligible) {
+      throw new DomainError(
+        'PRECONDITION_FAILED',
+        'Only current Project Team participants can be added to a Project Group'
+      );
+    }
+  }
+
+  async createProjectGroup(
+    auth: AuthenticatedRequestContext,
+    projectId: string,
+    input: CreateProjectGroupRequest
+  ) {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'manage_project_groups');
+
+    return this.db.withTransaction(async (tx) => {
+      const id = crypto.randomUUID();
+      const name = input.name.trim();
+      await tx.query(
+        `INSERT INTO project_groups (id, org_id, project_id, name) VALUES ($1, $2, $3, $4)`,
+        [id, actor.orgId, projectId, name]
+      );
+
+      for (const memberId of [...new Set(input.memberIds ?? [])]) {
+        await this.assertProjectTeamParticipantInTx(tx, actor.orgId, projectId, memberId);
+        await tx.query(
+          `INSERT INTO project_group_members (org_id, project_id, group_id, membership_id)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (group_id, membership_id) DO NOTHING`,
+          [actor.orgId, projectId, id, memberId]
+        );
+      }
+
+      await this.auditJobs.appendAudit(tx, {
+        orgId: actor.orgId,
+        actorAccountId: actor.accountId,
+        targetKind: 'project_group',
+        targetId: id,
+        action: 'project_group_created',
+        metadata: { projectId, name }
+      });
+
+      return { id, projectId, name };
+    });
+  }
+
+  async updateProjectGroup(
+    auth: AuthenticatedRequestContext,
+    projectId: string,
+    groupId: string,
+    input: UpdateProjectGroupRequest
+  ) {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'manage_project_groups');
+
+    const name = input.name.trim();
+    const res = await this.db.query<{ id: string }>(
+      `UPDATE project_groups SET name = $1 WHERE id = $2 AND project_id = $3 AND org_id = $4 RETURNING id`,
+      [name, groupId, projectId, actor.orgId]
+    );
+    if (res.rows.length === 0) {
+      throw new DomainError('NOT_FOUND', 'Project Group not found');
+    }
+    return { id: groupId, projectId, name };
+  }
+
+  async deleteProjectGroup(auth: AuthenticatedRequestContext, projectId: string, groupId: string) {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'manage_project_groups');
+
+    return this.db.withTransaction(async (tx) => {
+      await tx.query(
+        `DELETE FROM project_group_members WHERE group_id = $1 AND project_id = $2 AND org_id = $3`,
+        [groupId, projectId, actor.orgId]
+      );
+      const del = await tx.query<{ id: string }>(
+        `DELETE FROM project_groups WHERE id = $1 AND project_id = $2 AND org_id = $3 RETURNING id`,
+        [groupId, projectId, actor.orgId]
+      );
+      if (del.rows.length === 0) {
+        throw new DomainError('NOT_FOUND', 'Project Group not found');
+      }
+      return { deleted: true as const };
+    });
+  }
+
+  async addProjectGroupMember(
+    auth: AuthenticatedRequestContext,
+    projectId: string,
+    groupId: string,
+    targetMembershipId: string
+  ) {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'manage_project_groups');
+
+    return this.db.withTransaction(async (tx) => {
+      const grp = await tx.query<{ id: string }>(
+        `SELECT id FROM project_groups WHERE id = $1 AND project_id = $2 AND org_id = $3`,
+        [groupId, projectId, actor.orgId]
+      );
+      if (grp.rows.length === 0) {
+        throw new DomainError('NOT_FOUND', 'Project Group not found');
+      }
+      await this.assertProjectTeamParticipantInTx(tx, actor.orgId, projectId, targetMembershipId);
+      await tx.query(
+        `INSERT INTO project_group_members (org_id, project_id, group_id, membership_id)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (group_id, membership_id) DO NOTHING`,
+        [actor.orgId, projectId, groupId, targetMembershipId]
+      );
+      return { added: true as const };
+    });
+  }
+
+  async removeProjectGroupMember(
+    auth: AuthenticatedRequestContext,
+    projectId: string,
+    groupId: string,
+    targetMembershipId: string
+  ) {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'manage_project_groups');
+
+    await this.db.query(
+      `DELETE FROM project_group_members
+        WHERE group_id = $1 AND project_id = $2 AND org_id = $3 AND membership_id = $4`,
+      [groupId, projectId, actor.orgId, targetMembershipId]
+    );
+    return { removed: true as const };
   }
 
   async transitionLifecycle(
@@ -1178,6 +2065,11 @@ export class ProjectsService {
             lifecycle: target
           })
         ]
+      );
+
+      await tx.query(
+        `UPDATE organisations SET authorization_epoch = authorization_epoch + 1, updated_at = now() WHERE id = $1`,
+        [actor.orgId]
       );
 
       await this.policy.reconcileAccessInvalidationInTx(tx, {
@@ -1281,9 +2173,101 @@ export class ProjectsController {
     return this.projectsService.deleteSubsection(auth, subsectionId);
   }
 
+  @Post('hierarchy/reorder')
+  @HttpCode(HttpStatus.OK)
+  reorderHierarchy(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Body(new ZodValidationPipe(ReorderProjectHierarchyRequestSchema)) body: ReorderProjectHierarchyRequest
+  ) {
+    return this.projectsService.reorderHierarchy(auth, body);
+  }
+
   @Get(':projectId')
   getOne(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('projectId') projectId: string) {
     return this.projectsService.getProject(auth, projectId);
+  }
+
+  @Get(':projectId/team')
+  getProjectTeam(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('projectId') projectId: string) {
+    return this.projectsService.getProjectTeam(auth, projectId);
+  }
+
+  @Post(':projectId/team/members')
+  addTeamMembers(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Body(new ZodValidationPipe(AddProjectTeamMembersRequestSchema)) body: AddProjectTeamMembersRequest
+  ) {
+    return this.projectsService.addProjectTeamMembers(auth, projectId, body);
+  }
+
+  @Get(':projectId/team/members/:membershipId/remove-impact')
+  getRemoveTeamMemberImpact(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Param('membershipId') membershipId: string
+  ) {
+    return this.projectsService.getRemoveProjectTeamMemberImpact(auth, projectId, membershipId);
+  }
+
+  @Delete(':projectId/team/members/:membershipId')
+  @HttpCode(HttpStatus.OK)
+  removeTeamMember(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Param('membershipId') membershipId: string
+  ) {
+    return this.projectsService.removeProjectTeamMember(auth, projectId, membershipId);
+  }
+
+  @Post(':projectId/groups')
+  createGroup(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Body(new ZodValidationPipe(CreateProjectGroupRequestSchema)) body: CreateProjectGroupRequest
+  ) {
+    return this.projectsService.createProjectGroup(auth, projectId, body);
+  }
+
+  @Patch(':projectId/groups/:groupId')
+  updateGroup(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Param('groupId') groupId: string,
+    @Body(new ZodValidationPipe(UpdateProjectGroupRequestSchema)) body: UpdateProjectGroupRequest
+  ) {
+    return this.projectsService.updateProjectGroup(auth, projectId, groupId, body);
+  }
+
+  @Delete(':projectId/groups/:groupId')
+  @HttpCode(HttpStatus.OK)
+  deleteGroup(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Param('groupId') groupId: string
+  ) {
+    return this.projectsService.deleteProjectGroup(auth, projectId, groupId);
+  }
+
+  @Put(':projectId/groups/:groupId/members/:membershipId')
+  addGroupMember(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Param('groupId') groupId: string,
+    @Param('membershipId') membershipId: string
+  ) {
+    return this.projectsService.addProjectGroupMember(auth, projectId, groupId, membershipId);
+  }
+
+  @Delete(':projectId/groups/:groupId/members/:membershipId')
+  @HttpCode(HttpStatus.OK)
+  removeGroupMember(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Param('groupId') groupId: string,
+    @Param('membershipId') membershipId: string
+  ) {
+    return this.projectsService.removeProjectGroupMember(auth, projectId, groupId, membershipId);
   }
 
   @Post(':projectId/hierarchy/move')
@@ -1303,20 +2287,6 @@ export class ProjectsController {
     @Body(new ZodValidationPipe(UpdateProjectAboutRequestSchema)) body: UpdateProjectAboutRequest
   ) {
     return this.projectsService.updateProjectAbout(auth, projectId, body);
-  }
-
-  @Post(':projectId/tasks')
-  createTask(
-    @CurrentAuth() auth: AuthenticatedRequestContext,
-    @Param('projectId') projectId: string,
-    @Body(new ZodValidationPipe(CreateTaskRequestSchema)) body: CreateTaskRequest
-  ) {
-    return this.projectsService.createProjectTask(auth, projectId, { ...body, projectId });
-  }
-
-  @Get(':projectId/tasks')
-  listTasks(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('projectId') projectId: string) {
-    return this.projectsService.listProjectTasks(auth, projectId);
   }
 
   @Put(':projectId/direct-grants/:membershipId')

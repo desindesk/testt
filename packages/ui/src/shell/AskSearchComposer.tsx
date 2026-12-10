@@ -89,6 +89,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
               variant="ghost"
               size="sm"
               data-testid="home-resume-conversation-btn"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 setEngaged(false);
                 onResumeRecent();

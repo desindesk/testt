@@ -28,6 +28,7 @@ import {
   canPerformOrgAction,
   canPerformPhysicalStorageAction,
   canPerformProjectAction,
+  computeMeaningfulProjectInvolvement,
   evaluateEffectiveProjectAccess
 } from '@cwos/domain';
 import { SqlExecutor } from '@cwos/database';
@@ -102,7 +103,8 @@ export class PolicyService {
       actor,
       auth.activeMembership!.orgLifecycle,
       project.id,
-      project.org_id
+      project.org_id,
+      project.lifecycle
     );
 
     return {
@@ -117,7 +119,8 @@ export class PolicyService {
     actor: PolicyActorContext,
     orgLifecycle: OrganisationLifecycle,
     projectId: string,
-    projectOrgId: string
+    projectOrgId: string,
+    projectLifecycle: ProjectLifecycle = 'active'
   ): Promise<EffectiveProjectAccessResult> {
     const directRes = await executor.query<{
       project_id: string;
@@ -125,9 +128,10 @@ export class PolicyService {
       membership_id: string;
       member_generation: string;
       level: ProjectAccessLevel;
+      grant_origin: string;
       is_active: boolean;
     }>(
-      `SELECT project_id, org_id, membership_id, member_generation::text, level, is_active
+      `SELECT project_id, org_id, membership_id, member_generation::text, level, grant_origin, is_active
          FROM project_direct_grants
         WHERE project_id = $1 AND org_id = $2 AND membership_id = $3`,
       [projectId, projectOrgId, actor.membershipId]
@@ -197,11 +201,104 @@ export class PolicyService {
       teamMemberships
     };
     const effective = evaluateEffectiveProjectAccess(accessInput);
-    // Personal involvement uses direct and Team grants independently of inherent admin access.
-    const personal = effective.provenance === 'org_role_inherent'
-      ? evaluateEffectiveProjectAccess({ ...accessInput, actor: { ...actor, role: 'member', isPrimaryOwner: false } })
-      : effective;
-    return { ...effective, personallyInvolved: personal.level !== 'none' };
+    if (effective.level === 'none' || projectLifecycle !== 'active') {
+      return { ...effective, personallyInvolved: false };
+    }
+
+    const activeLinkedTeamIds = new Set(
+      linkedTeams.filter((lt) => lt.isActive && !lt.teamArchived).map((lt) => lt.teamId)
+    );
+    const isViaActiveLinkedTeam = teamMemberships.some(
+      (tm) =>
+        tm.isActive &&
+        tm.memberGeneration === actor.activationGeneration &&
+        activeLinkedTeamIds.has(tm.teamId)
+    );
+    const isActiveCreatorWithAccess = directRes.rows.some(
+      (r) =>
+        r.is_active &&
+        Number(r.member_generation) === actor.activationGeneration &&
+        r.grant_origin === 'project_creator'
+    );
+
+    const invRes = await executor.query<{
+      is_ptm: boolean;
+      has_task: boolean;
+      has_sched: boolean;
+    }>(
+      `SELECT
+         EXISTS (
+           SELECT 1 FROM project_team_members ptm
+            WHERE ptm.org_id = $1 AND ptm.project_id = $2
+              AND ptm.membership_id = $3 AND ptm.member_generation = $4 AND ptm.is_active = true
+         ) AS is_ptm,
+         EXISTS (
+           SELECT 1 FROM continuity_task_records ctr
+            WHERE ctr.org_id = $1 AND ctr.project_id = $2
+              AND ctr.lifecycle = 'active'
+              AND ctr.status IN ('open', 'in_progress') AND ctr.is_private = false
+              AND (
+                EXISTS (
+                  SELECT 1 FROM continuity_task_assignees cta
+                   WHERE cta.org_id = ctr.org_id AND cta.task_id = ctr.id
+                     AND cta.membership_id = $3 AND cta.member_generation = $4 AND cta.is_active = true
+                )
+                OR (
+                  ctr.assigned_team_id IS NOT NULL
+                  AND EXISTS (
+                    SELECT 1 FROM team_memberships tm
+                    JOIN org_teams ot ON ot.id = tm.team_id AND ot.org_id = tm.org_id
+                     WHERE tm.org_id = ctr.org_id AND tm.team_id = ctr.assigned_team_id
+                       AND tm.membership_id = $3 AND tm.member_generation = $4
+                       AND tm.is_active = true AND ot.archived_at IS NULL
+                  )
+                )
+                OR EXISTS (
+                  SELECT 1 FROM continuity_task_team_assignees tta
+                  JOIN org_teams ot ON ot.id = tta.team_id AND ot.org_id = tta.org_id AND ot.archived_at IS NULL
+                  JOIN team_memberships tm
+                    ON tm.team_id = ot.id AND tm.org_id = ot.org_id
+                   AND tm.membership_id = $3 AND tm.member_generation = $4 AND tm.is_active = true
+                   WHERE tta.org_id = ctr.org_id AND tta.task_id = ctr.id AND tta.is_active = true
+                )
+              )
+         ) AS has_task,
+         EXISTS (
+           SELECT 1 FROM continuity_schedule_items csi
+            WHERE csi.org_id = $1 AND csi.project_id = $2 AND csi.status = 'scheduled'
+              AND (
+                EXISTS (
+                  SELECT 1 FROM continuity_schedule_participants csp
+                   WHERE csp.org_id = csi.org_id AND csp.schedule_item_id = csi.id
+                     AND csp.membership_id = $3 AND csp.member_generation = $4 AND csp.is_active = true
+                )
+                OR (
+                  csi.assigned_team_id IS NOT NULL
+                  AND EXISTS (
+                    SELECT 1 FROM team_memberships tm
+                    JOIN org_teams ot ON ot.id = tm.team_id AND ot.org_id = tm.org_id
+                     WHERE tm.org_id = csi.org_id AND tm.team_id = csi.assigned_team_id
+                       AND tm.membership_id = $3 AND tm.member_generation = $4
+                       AND tm.is_active = true AND ot.archived_at IS NULL
+                  )
+                )
+              )
+         ) AS has_sched`,
+      [projectOrgId, projectId, actor.membershipId, actor.activationGeneration]
+    );
+
+    const inv = invRes.rows[0];
+    const personallyInvolved = computeMeaningfulProjectInvolvement({
+      effectiveAccess: effective.level,
+      projectLifecycle,
+      isProjectTeamMember: Boolean(inv?.is_ptm),
+      isViaActiveLinkedTeam,
+      isActiveCreatorWithAccess,
+      hasActiveTaskInvolvement: Boolean(inv?.has_task),
+      hasActiveScheduleInvolvement: Boolean(inv?.has_sched)
+    });
+
+    return { ...effective, personallyInvolved };
   }
 
   /**
@@ -288,7 +385,14 @@ export class PolicyService {
       };
 
       for (const proj of projRows.rows) {
-        const eff = await this.evaluateProjectAccessForActor(tx, actor, orgLifecycle, proj.id, params.orgId);
+        const eff = await this.evaluateProjectAccessForActor(
+          tx,
+          actor,
+          orgLifecycle,
+          proj.id,
+          params.orgId,
+          proj.lifecycle
+        );
 
         if (eff.level === 'none' || proj.lifecycle === 'trashed') {
           await tx.query(
@@ -306,7 +410,17 @@ export class PolicyService {
                     row_revision = row_revision + 1,
                     updated_at = now()
               WHERE org_id = $1 AND owner_account_id = $2
-                AND (project_id = $3 OR (target_kind = 'project' AND target_id = $3))
+                AND (
+                  project_id = $3
+                  OR (target_kind = 'project' AND target_id = $3)
+                  OR (
+                    target_kind = 'source_inclusion'
+                    AND EXISTS (
+                      SELECT 1 FROM source_inclusions si
+                       WHERE si.id = target_id AND si.org_id = $1 AND si.project_id = $3
+                    )
+                  )
+                )
                 AND status = 'active'`,
             [params.orgId, m.account_id, proj.id, params.reason]
           );

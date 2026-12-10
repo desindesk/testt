@@ -14,6 +14,7 @@ export interface GlobalHeaderProps {
   onNavigateTopNav?: (dest: TopNavDestination) => void;
   isOffline: boolean;
   unreadNotificationsCount: number;
+  notificationsOpen?: boolean;
   onOpenNotifications: () => void;
   userAvatarUrl?: string | null;
   userDisplayName: string;
@@ -48,12 +49,15 @@ function formatRoleLabel(role: OrganisationRole): string {
 }
 
 function initialsFrom(label: string, email: string): string {
-  const source = label.trim() || email.trim();
+  const raw = label.trim() || email.trim();
+  const providerInner = /^(?:Google|Microsoft)\s*\((.+)\)$/i.exec(raw)?.[1]?.trim();
+  const source = providerInner || raw;
   const parts = source.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
+    return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'CW';
   }
-  return source.slice(0, 2).toUpperCase() || 'CW';
+  const alnum = source.replace(/[^a-zA-Z0-9]/g, '');
+  return alnum.slice(0, 2).toUpperCase() || 'CW';
 }
 
 const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string }> = [
@@ -71,6 +75,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   onNavigateTopNav,
   isOffline,
   unreadNotificationsCount,
+  notificationsOpen = false,
   onOpenNotifications,
   userAvatarUrl,
   userDisplayName,
@@ -177,6 +182,8 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
         <button
           type="button"
           data-testid="global-notifications-button"
+          aria-haspopup="dialog"
+          aria-expanded={notificationsOpen}
           aria-label={
             unreadNotificationsCount > 0
               ? `Notifications (${badgeText} unread)`
@@ -254,7 +261,17 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               >
                 {userAvatarUrl ? <img src={userAvatarUrl} alt="" width={28} height={28} style={{ borderRadius: '50%', objectFit: 'cover' }} /> : initialsFrom(label, userEmail)}
               </span>
-              <span className="cw-user-name-label" style={{ fontSize: '13px', fontWeight: 500 }}>
+              <span
+                className="cw-user-name-label"
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  maxWidth: '180px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}
+              >
                 {label}
               </span>
             </span>
