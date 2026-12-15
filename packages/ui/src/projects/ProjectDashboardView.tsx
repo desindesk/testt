@@ -1,3 +1,4 @@
+import { CustomPanels } from '../components/CustomPanels';
 import React, { useState } from 'react';
 import {
   DashboardChartType,
@@ -182,7 +183,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
   return (
     <section
       aria-label={`${projectName} Dashboard`}
-      style={{ display: 'flex', flexDirection: 'column', gap: '20px', fontSize: '13px' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)', fontSize: '13px' }}
     >
       {isOffline ? (
         <SemanticBanner
@@ -192,18 +193,20 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         />
       ) : null}
 
-      {/* 1. Project Ask / Search (replaces bottom composer; Spectral Edge AI composer) */}
+      {/* 1. Project Ask / Search */}
       <AskSearchComposer
         variant="dashboard"
-        placeholder="Ask or search this Project…"
         aiAvailable={!isOffline}
         onSubmitQuery={(q) => {
           onSubmitAskQuery?.(q);
         }}
       />
 
-      {/* 2. Up Next (next 3 future active Project Events/Meetings; no Tasks/Reminders) */}
-      <div className="cw-dash-section cw-dash-section--info">
+      <CustomPanels
+        layoutKey="project_dashboard"
+        panels={[
+          { id: 'up_next', label: 'Up Next', content: (
+      <div className="cw-dash-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>Up Next</h2>
           {onOpenSchedule ? (
@@ -228,7 +231,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         {data.upNext.length === 0 ? (
           <div style={{ color: 'var(--cw-text-secondary)' }}>No upcoming Events or Meetings scheduled.</div>
         ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
             {data.upNext.map((item) => (
               <li
                 key={item.id}
@@ -243,11 +246,11 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
                   border: '1px solid var(--cw-border-subtle)'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                   <strong style={{ color: 'var(--cw-text-primary)' }}>{item.title}</strong>
                   {item.itemKind === 'meeting' ? <StatusTag tone="information">Meeting</StatusTag> : null}
                 </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', color: 'var(--cw-text-secondary)' }}>
+                <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center', color: 'var(--cw-text-secondary)' }}>
                   <span>{item.isAllDay ? item.startsAt.slice(0, 10) : item.startsAt.slice(0, 16).replace('T', ' ')}</span>
                   {item.itemKind === 'meeting' && onOpenMeeting ? (
                     <Button variant="secondary" size="sm" onClick={() => onOpenMeeting(item.id)}>
@@ -260,9 +263,9 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           </ul>
         )}
       </div>
-
-      {/* 3. Work Space (shared Pie / Horizontal Bar rule; independent collapse preserves exact counts) */}
-      <div className="cw-dash-section cw-dash-section--success">
+          ) },
+          { id: 'work_space', label: 'Work Space', content: (
+      <div className="cw-dash-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
             Work Space ({data.workSpace.totalFiles} files)
@@ -282,7 +285,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         {data.workSpace.totalFiles === 0 ? (
           <div style={{ color: 'var(--cw-text-secondary)' }}>No indexed Work Space files yet.</div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 'var(--cw-space-4)' }}>
             <DistributionChart
               title="Progress"
               buckets={data.workSpace.progressBuckets}
@@ -303,10 +306,9 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           </div>
         )}
       </div>
-
-      {/* 4. Tasks + Responsibility */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-        <div className="cw-dash-section cw-dash-section--tasks">
+          ) },
+          { id: 'tasks', label: 'Tasks', defaultHalf: true, content: (
+        <div className="cw-dash-section">
           <h2 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>Tasks</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {(
@@ -336,8 +338,9 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
             ))}
           </div>
         </div>
-
-        <div className="cw-dash-section cw-dash-section--team">
+          ) },
+          { id: 'responsibility', label: 'Responsibility', defaultHalf: true, content: (
+        <div className="cw-dash-section">
           <h2 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
             Responsibility · Project Team · {data.responsibility.projectTeamMemberCount} members
           </h2>
@@ -373,11 +376,9 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
             </div>
           )}
         </div>
-      </div>
-
-      {/* 5. Needs Attention — omitted completely when empty! */}
-      {data.needsAttention.length > 0 ? (
-        <div className="cw-dash-section cw-dash-section--warning">
+          ) },
+          ...(data.needsAttention.length > 0 ? [{ id: 'needs_attention', label: 'Needs Attention', required: true, content: (
+        <div className="cw-dash-section">
           <h2 style={{ margin: '0 0 8px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-warning)' }}>Needs Attention</h2>
           <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--cw-text-primary)' }}>
             {data.needsAttention.map((ex) => (
@@ -387,7 +388,9 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
             ))}
           </ul>
         </div>
-      ) : null}
+          ) }] : [])
+        ]}
+      />
     </section>
   );
 };

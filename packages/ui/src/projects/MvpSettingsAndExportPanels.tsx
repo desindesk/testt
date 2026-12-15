@@ -63,10 +63,10 @@ export const OrgSubscriptionBillingPanel: React.FC<{
         : '30-Day Full Trial / Active';
 
   return (
-    <div data-testid="org-subscription-billing-panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div data-testid="org-subscription-billing-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       {/* 1. Subscription */}
       <section style={cardStyle} aria-labelledby="billing-sec-subscription">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
           <div>
             <h2 id="billing-sec-subscription" style={{ margin: 0, fontSize: '15px' }}>1. Subscription</h2>
             <p style={{ margin: '4px 0 0', color: 'var(--cw-text-secondary)' }}>
@@ -86,7 +86,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
         <div>
           <strong>Billing cadence:</strong> Monthly / Annual (configured via Stripe BILL-01)
         </div>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap', marginTop: '4px' }}>
           <Button
             variant="primary"
             size="sm"
@@ -213,7 +213,7 @@ export const OrgManagementPanel: React.FC<{
   const [deleting, setDeleting] = useState(false);
 
   return (
-    <div data-testid="org-management-panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div data-testid="org-management-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       <section style={cardStyle}>
         <h2 style={{ margin: 0, fontSize: '15px' }}>Primary Ownership Governance</h2>
         <div>
@@ -224,7 +224,7 @@ export const OrgManagementPanel: React.FC<{
           Exactly one active Primary Owner is required per Organisation. Transferring Primary Ownership requires fresh security reauthentication and explicit acceptance by the receiving Owner.
         </p>
         {isPrimaryOwner ? (
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <div style={{ minWidth: '240px' }}>
               <TextField
                 label="Transfer Primary Ownership to Owner Email"
@@ -257,7 +257,7 @@ export const OrgManagementPanel: React.FC<{
           Deleting <strong>{orgName}</strong> starts a protected 30-day pending-deletion recovery window restricted to the Primary Owner. Customer-controlled physical files on local disks, NAS, or cloud storage are never deleted.
         </p>
         {isPrimaryOwner && orgLifecycle !== 'pending_deletion' ? (
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <div style={{ minWidth: '240px' }}>
               <TextField
                 label={`Type "${orgName}" to confirm`}
@@ -327,7 +327,7 @@ export const DataExportDialog: React.FC<{
 
   return (
     <Dialog open={open} onClose={onClose} title={scopeTitle}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', fontSize: '13px' }}>
         <div><strong>Scope:</strong> {targetLabel}</div>
         <div><strong>Included Native Records:</strong> {includedTypes}</div>
         <div><strong>Format:</strong> Openly readable ZIP archive (JSON, CSV, Markdown, and machine-readable Technical §27.2 manifest).</div>
@@ -339,7 +339,7 @@ export const DataExportDialog: React.FC<{
             Export scope validated. Background ZIP packaging worker &amp; limited-lifetime signed download storage require production worker/object-storage configuration (EXP-01 gate).
           </div>
         ) : null}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)', marginTop: '4px' }}>
           <Button variant="secondary" size="sm" onClick={onClose}>
             Close
           </Button>
@@ -378,7 +378,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
 
   return (
-    <div data-testid="profile-account-security-panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div data-testid="profile-account-security-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       {/* 1. Email Address & Verification */}
       <section style={cardStyle}>
         <h2 style={{ margin: 0, fontSize: '15px' }}>1. Email Address &amp; Verification</h2>
@@ -388,7 +388,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
         <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
           Other active Organisation Members can view this Email in authorised Member Details. Changing Email requires fresh reauthentication and verification of the new address before activation.
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ minWidth: '240px' }}>
             <TextField
               label="Proposed New Email"
@@ -418,7 +418,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
         <div style={{ color: 'var(--cw-text-secondary)' }}>
           Supported methods: Email &amp; Password, Google, Microsoft. Same-email credentials are never automatically linked; adding a method requires deliberate reauthentication.
         </div>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
           <Button
             variant="secondary"
             size="sm"
@@ -488,7 +488,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
       <section style={{ ...cardStyle, borderColor: 'var(--cw-danger-border)' }}>
         <h2 style={{ margin: 0, fontSize: '15px' }}>6. Account Management</h2>
         <div><strong>Current Organisation Role:</strong> {roleLabel}</div>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
           {orgName && onLeaveOrg ? (
             <Button variant="danger" size="sm" data-testid="leave-organisation-btn" disabled={isOffline} onClick={onLeaveOrg}>
               Leave {orgName}
@@ -582,7 +582,7 @@ export const ProfileNotificationPreferencesPanel: React.FC = () => {
       <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
         In-app and Email delivery channels are configured independently. Mandatory account security, ownership governance, and subscription notices remain active and cannot be disabled.
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginTop: '4px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--cw-space-4)', marginTop: '4px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <strong>In-app Notifications</strong>
           <label><input type="checkbox" checked={Boolean(inApp.tasks)} onChange={() => toggleInApp('tasks')} /> Task assignments &amp; updates</label>

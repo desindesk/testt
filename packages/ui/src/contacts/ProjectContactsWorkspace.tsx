@@ -10,10 +10,14 @@ import {
   filterAndSortProjectContacts
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { Dialog, PopoverMenu } from '../components/Overlays';
+import { SegmentedControl } from '../components/SegmentedControl';
 
 export interface ProjectContactsWorkspaceProps {
+  loadState?: ListLoadState;
+  onReload?: () => void;
   projectId: string;
   effectiveAccess: ProjectAccessLevel;
   orgLifecycle: OrganisationLifecycle;
@@ -54,6 +58,8 @@ export interface ProjectContactsWorkspaceProps {
  * Flat layout: People first (+ Add Person), Companies second (+ Add Company). Never nested!
  */
 export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> = ({
+  loadState = 'ready',
+  onReload,
   effectiveAccess,
   orgLifecycle,
   projectLifecycle,
@@ -222,7 +228,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
   return (
     <div data-testid="project-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       {/* Search, Filters & Sort */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
         <input
           type="search"
           aria-label="Search Project Contacts"
@@ -337,7 +343,9 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
               </Button>
             ) : null}
           </div>
-          {filtered.people.length === 0 ? (
+          {filtered.people.length === 0 && loadState !== 'ready' ? (
+            <ListStatus state={loadState} label="People" onRetry={onReload} />
+          ) : filtered.people.length === 0 ? (
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               No external People added to this Project yet.
             </p>
@@ -372,7 +380,9 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
               </Button>
             ) : null}
           </div>
-          {filtered.companies.length === 0 ? (
+          {filtered.companies.length === 0 && loadState !== 'ready' ? (
+            <ListStatus state={loadState} label="Companies" onRetry={onReload} />
+          ) : filtered.companies.length === 0 ? (
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               No external Companies added to this Project yet.
             </p>
@@ -390,23 +400,18 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         title={addModalKind === 'person' ? 'Add Person to Project' : 'Add Company to Project'}
         onClose={() => setAddModalKind(null)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <Button
-              size="sm"
-              variant={addMode === 'existing' ? 'primary' : 'ghost'}
-              onClick={() => setAddMode('existing')}
-            >
-              Choose Existing
-            </Button>
-            <Button
-              size="sm"
-              variant={addMode === 'create' ? 'primary' : 'ghost'}
-              onClick={() => setAddMode('create')}
-            >
-              Create New Contact
-            </Button>
-          </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+          <SegmentedControl
+            mode="group"
+            size="sm"
+            ariaLabel="Add contact mode"
+            value={addMode}
+            onChange={setAddMode}
+            options={[
+              { id: 'existing', label: 'Choose Existing' },
+              { id: 'create', label: 'Create New Contact' }
+            ]}
+          />
 
           {addMode === 'existing' ? (
             <select
@@ -502,7 +507,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
             ))}
           </datalist>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button size="sm" variant="ghost" onClick={() => setAddModalKind(null)}>
               Cancel
             </Button>
@@ -550,7 +555,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         title={`Edit Project Role — ${editingRoleItem?.name ?? ''}`}
         onClose={() => setEditingRoleItem(null)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <input
             type="text"
             list="cw-project-role-suggestions"
@@ -559,7 +564,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
             onChange={(e) => setEditRoleValue(e.target.value)}
             style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button size="sm" variant="ghost" onClick={() => setEditingRoleItem(null)}>
               Cancel
             </Button>

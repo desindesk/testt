@@ -1,3 +1,4 @@
+import { LoadingRows } from '../components/Loading';
 import React, { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { ImageAssetPicker } from '../components/ImageAssetPicker';
@@ -167,7 +168,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
       {/* Reading order per UX §10.2: Organisation Name -> value -> General */}
       <div
         style={{
-          padding: '16px',
+          padding: 'var(--cw-space-4)',
           border: '1px solid var(--cw-border-subtle)',
           borderRadius: 'var(--cw-radius-lg)',
           background: 'var(--cw-bg-surface)'
@@ -196,7 +197,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
       <div
         data-testid="org-settings-logo-section"
         style={{
-          padding: '16px',
+          padding: 'var(--cw-space-4)',
           border: '1px solid var(--cw-border-subtle)',
           borderRadius: 'var(--cw-radius-lg)',
           background: 'var(--cw-bg-surface)',
@@ -287,7 +288,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
         }}
       >
         {infoError ? (
-          <div role="alert" style={{ fontSize: '12px', color: 'var(--cw-status-danger-text)', marginBottom: '8px' }}>
+          <div role="alert" style={{ fontSize: '12px', color: 'var(--cw-status-danger-text)', marginBottom: 'var(--cw-space-2)' }}>
             {infoError}
           </div>
         ) : null}
@@ -312,14 +313,14 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
       {onOpenOrgExport ? (
         <div
           style={{
-            padding: '16px',
+            padding: 'var(--cw-space-4)',
             border: '1px solid var(--cw-border-subtle)',
             borderRadius: 'var(--cw-radius-lg)',
             background: 'var(--cw-bg-surface)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            gap: '12px',
+            gap: 'var(--cw-space-3)',
             flexWrap: 'wrap'
           }}
         >
@@ -342,13 +343,13 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
 
       <div
         style={{
-          padding: '16px',
+          padding: 'var(--cw-space-4)',
           border: '1px solid var(--cw-border-subtle)',
           borderRadius: 'var(--cw-radius-lg)',
           background: 'var(--cw-bg-surface)',
           display: 'flex',
           flexDirection: 'column',
-          gap: '12px'
+          gap: 'var(--cw-space-3)'
         }}
       >
         <div>
@@ -368,12 +369,12 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
         ) : null}
 
         {loading ? (
-          <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>Loading Stages…</div>
+          <LoadingRows label="Loading Stages" />
         ) : draftStages.length === 0 ? (
           <div
             data-testid="org-stage-empty-msg"
             style={{
-              padding: '12px',
+              padding: 'var(--cw-space-3)',
               borderRadius: 'var(--cw-radius-md)',
               background: 'var(--cw-bg-subtle)',
               fontSize: '13px',
@@ -401,14 +402,14 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: '8px',
+                  gap: 'var(--cw-space-2)',
                   padding: '8px 10px',
                   border: '1px solid var(--cw-border-subtle)',
                   borderRadius: 'var(--cw-radius-md)',
                   background: 'var(--cw-bg-surface)'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                   <span style={{ fontWeight: 500, fontSize: '13px' }}>{st.label}</span>
                   {!st.isActive ? <StatusPill tone="neutral">Inactive</StatusPill> : null}
                 </div>
@@ -446,28 +447,13 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
                   >
                     {st.isActive ? 'Deactivate' : 'Reactivate'}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={!canWrite}
-                    onClick={() => {
-                      setSavedNotice(null);
-                      setDraftStages((prev) =>
-                        prev
-                          .filter((_, i) => i !== idx)
-                          .map((item, nextIdx) => ({ ...item, sortOrder: nextIdx }))
-                      );
-                    }}
-                  >
-                    Remove
-                  </Button>
                 </div>
               </li>
             ))}
           </ul>
         )}
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
           <input
             type="text"
             aria-label="New Work Space Stage label"
@@ -572,7 +558,7 @@ export const OrgSettingsConnectionsPanel: React.FC<OrgSettingsConnectionsPanelPr
       ) : null}
 
       {loading ? (
-        <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>Loading connections…</div>
+        <LoadingRows label="Loading connections" rowHeight={44} />
       ) : connections.length === 0 ? (
         <ContextualState
           kind="empty"
@@ -580,7 +566,7 @@ export const OrgSettingsConnectionsPanel: React.FC<OrgSettingsConnectionsPanelPr
           message="Accounts can also be authorised when adding files or folders inside Work Space or Library. Google/Microsoft sign-in does not automatically authorise cloud storage."
         />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
           {connections.map((conn) => {
             const tone =
               conn.state === 'connected'
@@ -603,7 +589,7 @@ export const OrgSettingsConnectionsPanel: React.FC<OrgSettingsConnectionsPanelPr
                   flexWrap: 'wrap',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: '12px',
+                  gap: 'var(--cw-space-3)',
                   padding: '12px 14px',
                   border: '1px solid var(--cw-border-subtle)',
                   borderRadius: 'var(--cw-radius-md)',
@@ -611,7 +597,7 @@ export const OrgSettingsConnectionsPanel: React.FC<OrgSettingsConnectionsPanelPr
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                     <strong style={{ fontSize: '14px' }}>
                       {providerDisplayLabel(conn.providerKind)}
                     </strong>
@@ -624,7 +610,7 @@ export const OrgSettingsConnectionsPanel: React.FC<OrgSettingsConnectionsPanelPr
                     Account: {conn.providerAccountRef} · Affected Projects: {conn.affectedProjectCount}
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                   {conn.providerKind === 'google_drive' ||
                   conn.providerKind === 'onedrive' ||
                   conn.providerKind === 'dropbox' ? (
@@ -681,7 +667,7 @@ export const OrgSettingsConnectionsPanel: React.FC<OrgSettingsConnectionsPanelPr
         title={`Authorise ${authDialogConn ? providerDisplayLabel(authDialogConn.providerKind) : ''}`}
         onClose={() => setAuthDialogConn(null)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
             Confirm the authorised provider account reference for this storage connection. Sign-in
             identity is kept separate from cloud storage access.
@@ -699,7 +685,7 @@ export const OrgSettingsConnectionsPanel: React.FC<OrgSettingsConnectionsPanelPr
               fontSize: '13px'
             }}
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button type="button" variant="secondary" onClick={() => setAuthDialogConn(null)}>
               Cancel
             </Button>

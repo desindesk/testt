@@ -17,6 +17,7 @@ import type {
   BoardSectionItem,
   BoardSummaryItem,
   BoardTemplateDefinition,
+  PanelLayout,
   ReminderOccurrenceView,
   ScheduleItemSummary,
   ScheduleViewPreferences,
@@ -69,12 +70,13 @@ export interface EstablishSessionApiResponse {
   bootstrap: PostAuthBootstrapResponse;
 }
 
-async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     credentials: 'include',
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      // The browser sets the multipart boundary itself.
+      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
       ...(init?.headers ?? {})
     }
@@ -99,6 +101,41 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const webApiClient = {
+  getLayouts() {
+    return apiFetch<{ layouts: Record<string, PanelLayout> }>('/v1/preferences/layouts');
+  },
+
+  saveLayout(key: string, layout: PanelLayout) {
+    return apiFetch(`/v1/preferences/layouts/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify(layout) });
+  },
+
+  resetLayout(key: string) {
+    return apiFetch(`/v1/preferences/layouts/${encodeURIComponent(key)}`, { method: 'DELETE' });
+  },
+
+  getSearchCapabilities() {
+    return apiFetch<{
+      attachments: {
+        enabled: boolean; reason: string | null; providerName: string; accept: string[];
+        maxFiles: number; maxFileBytes: number; maxTotalBytes: number;
+      };
+    }>('/v1/search/capabilities');
+  },
+
+  askWithFiles(query: string, projectId: string | undefined, files: Array<{ file: File; inclusionId?: string }>, signal: AbortSignal) {
+    const data = new FormData();
+    data.append('query', query);
+    if (projectId) data.append('projectId', projectId);
+    const sources = files.flatMap((f, index) => (f.inclusionId ? [{ index, inclusionId: f.inclusionId }] : []));
+    if (sources.length) data.append('sources', JSON.stringify(sources));
+    for (const { file } of files) data.append('files', file);
+    return apiFetch<{
+      answer?: string;
+      nasDefaultPolicy?: string;
+      evidence: Array<{ sourceType: string; sourceRecordId: string; projectId?: string; sourceTitle?: string; citableExcerptOrField?: string | null }>;
+    }>('/v1/search/ask-files', { method: 'POST', body: data, signal });
+  },
+
   queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal) {
     return apiFetch<{
       answer?: string;
@@ -890,6 +927,7 @@ export const webApiClient = {
         disconnectedAt: string | null;
       }>;
       approvedStages: Array<{ id: string; label: string; sortOrder: number }>;
+      stageAliases?: Record<string, string>;
       dashboardSummary?: {
         totalVisibleFiles: number;
         byStage: Array<{ label: string; count: number }>;
@@ -1019,6 +1057,16 @@ export const webApiClient = {
     return apiFetch<{
       stages: Array<{ id: string; label: string; sortOrder: number; isActive: boolean }>;
     }>(`/v1/sources/orgs/stages${q}`, { method: 'GET' });
+  },
+
+  renameOrgWorkSpaceStage(id: string, expectedLabel: string, label: string) {
+    return apiFetch<{
+      stages: Array<{ id: string; label: string; sortOrder: number; isActive: boolean }>;
+      stageAliases: Record<string, string>;
+    }>(`/v1/sources/orgs/stages/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ expectedLabel, label })
+    });
   },
 
   updateOrgWorkSpaceStages(stages: Array<{ label: string; sortOrder: number; isActive: boolean }>) {

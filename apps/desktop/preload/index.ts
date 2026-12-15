@@ -35,6 +35,7 @@ const CHANNELS = {
   DISCARD_SOURCE_METADATA: 'cwos:source:discard-metadata',
   GET_SOURCE_STATUS: 'cwos:source:get-status',
   OPEN_VERIFIED_SOURCE: 'cwos:source:open-verified',
+  READ_SOURCE_FOR_ATTACHMENT: 'cwos:source:read-for-attachment',
   OBSERVE_SOURCE: 'cwos:source:observe',
   PREPARE_FILE_ACTION: 'cwos:file-op:prepare',
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
@@ -102,6 +103,8 @@ const desktopApi: CreativeWorkDesktopApi = {
     ipcRenderer.invoke(CHANNELS.DISCARD_SOURCE_METADATA, input),
   getSourceStatus: (connectionId: string) =>
     ipcRenderer.invoke(CHANNELS.GET_SOURCE_STATUS, { connectionId }),
+  readSourceForAttachment: (input: { sourceIdentityId: string; contextId: string }) =>
+    ipcRenderer.invoke(CHANNELS.READ_SOURCE_FOR_ATTACHMENT, input),
   openVerifiedSource: (input: { sourceIdentityId: string; contextId: string }) =>
     ipcRenderer.invoke(CHANNELS.OPEN_VERIFIED_SOURCE, input),
   observeSource: (input: { connectionId: string; checkpoint?: string }) =>

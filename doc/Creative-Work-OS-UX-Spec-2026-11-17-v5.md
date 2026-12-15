@@ -18,6 +18,12 @@ source_of_truth: true
 
 **Core product philosophy:** “The software adapts to the creative professional's way of working - not the other way around.”
 
+## Everyday interaction principles
+
+Make frequent actions direct and let users work by pointer, keyboard or touch using familiar conventions for the platform. Offer contextual actions for the current record and its effective permissions. Keep an accessible way to discover an action when removing redundant controls. Show essential options first and keep advanced options available on demand.
+
+Dismiss temporary menus on an outside pointer interaction or Escape when safe. Keep drafts and working context according to each feature's saving rules. Use concise, non-blocking feedback for routine actions and retain confirmation where the consequences warrant it. Reuse the official design system and shared interaction components, and keep Help & Guides aligned with the actions available in the application.
+
 # Document Authority
 
 This Markdown file is the canonical development copy of the UX Specification. This UX Specification is authoritative for how accepted Creative Work OS product behaviour is presented and interacted with. It does not redefine product rules. The Product Specification remains authoritative for product behaviour, permissions, lifecycle and scope. A future Technical / Build Specification will define implementation.
@@ -2300,3 +2306,7 @@ Explicitly approved product-owner UX revisions superseding earlier presentation 
 6. **Direct Profile Appearance Switcher**: Profile exposes an immediate segmented `Light · Dark · System Default` control with sun/moon/monitor icons, persisted account-scoped and reacting live to OS theme changes when `System Default` is selected.
 7. **Owner-Only Subscription Expiry Reminder Popup**: Owners (including Primary Owner) receive an additional compact in-app expiry reminder popup at the accepted 14/7/3/1/0-day milestones with `Manage Subscription` and persisted `Dismiss` actions; Admins and ordinary Members never see this popup, and existing mandatory Owner/Admin notifications remain unchanged.
 8. **Organisation Logo & Profile Photo File Picker**: Organisation Settings → General → Organisation Logo uses a real local image file picker (`PNG / JPEG / WebP`, <=2 MB, decoded-image validation, aspect-preserved preview, save/cancel/remove) persisted via `PATCH /v1/orgs/:orgId/settings/general` and reflected immediately in the global header; Profile Photo reuses the same validated picker as a separate asset.
+
+## Adaptive Profile and Work Space interaction
+
+Use the complete Profile control as the hover and expanded surface. Keep the label neutral, place Light, Dark and System in one inline Theme row and preserve natural dismissal. In Work Space, put Organisation Stage controls alongside the picker for users authorised to configure them. Show supported Home and Project search examples while the composer is empty and idle and show processing feedback within the conversation.

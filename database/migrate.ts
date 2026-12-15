@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { Pool, PoolClient } from 'pg';
+import { Client, Pool, PoolClient } from 'pg';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
@@ -19,7 +19,37 @@ export interface SqlExecutor {
 export interface DatabaseHandle extends SqlExecutor {
   engine: 'pg' | 'pglite';
   withTransaction<T>(fn: (tx: SqlExecutor) => Promise<T>): Promise<T>;
+  /** Receives NOTIFY payloads from every API instance on this database. Resolves with an unsubscribe function. */
+  listen(channel: string, onPayload: (payload: string) => void): Promise<() => Promise<void>>;
   close(): Promise<void>;
+}
+
+const LISTEN_RETRY_MS = 2000;
+
+/** Keeps one dedicated connection listening, and reconnects if it drops. */
+async function listenWithReconnect(connectionString: string, channel: string, onPayload: (payload: string) => void) {
+  let stopped = false;
+  let client: Client | null = null;
+  const connect = async (): Promise<void> => {
+    const next = new Client({ connectionString });
+    next.on('notification', (message) => onPayload(message.payload ?? ''));
+    next.on('error', () => undefined);
+    next.on('end', () => {
+      if (!stopped) setTimeout(() => void retry(), LISTEN_RETRY_MS).unref();
+    });
+    await next.connect();
+    await next.query(`LISTEN ${channel}`);
+    client = next;
+  };
+  const retry = async () => {
+    if (stopped) return;
+    await connect().catch(() => setTimeout(() => void retry(), LISTEN_RETRY_MS).unref());
+  };
+  await connect();
+  return async () => {
+    stopped = true;
+    await client?.end().catch(() => undefined);
+  };
 }
 
 export async function createDatabaseHandle(options?: {
@@ -63,6 +93,7 @@ export async function createDatabaseHandle(options?: {
           client.release();
         }
       },
+      listen: (channel, onPayload) => listenWithReconnect(databaseUrl, channel, onPayload),
       async close() {
         await pool.end();
       }
@@ -107,6 +138,7 @@ export async function createDatabaseHandle(options?: {
       );
       return run;
     },
+    listen: (channel, onPayload) => pglite.listen(channel, onPayload),
     async close() {
       await pglite.close();
     }

@@ -9,6 +9,10 @@
       "types": "./src/index.ts",
       "default": "./dist/index.js"
     },
+    "./chat": {
+      "types": "./src/chat/ChatWorkspace.tsx",
+      "default": "./dist/chat/ChatWorkspace.js"
+    },
     "./tokens.css": "./src/tokens/tokens.css"
   },
   "dependencies": {

@@ -1788,3 +1788,13 @@ packages/
 ---
 
 **End of Creative Work OS Master Technical/Build Specification — Draft v4 (Electron selected), 17 November 2026.**
+
+## Shared interaction implementation
+
+Register feature commands through the shared UI shortcut dispatcher. A feature exposes its existing command only in the same allowed scope as the visible control. Keep route, API, IPC and native execution checks in the command's existing path. Store optional bindings by account and platform and reject conflicts before saving. Protect editable controls, composition and blocking dialogs from accidental shortcut activation.
+
+Use the shared temporary overlay and context menu components for transient actions. Keep draft and destructive dialogs under their existing dismissal rules. Follow AGENTS.md for focused automated checks, available builds and owner manual acceptance.
+
+## Adaptive interaction contracts
+
+Keep contextual search prompts local to the renderer and stop their timers when obscured, editing or processing. Persist Theme through the existing preference scope. Inline Work Space Stage configuration uses the Organisation Stage API and retains Stage identifiers for unchanged labels. Stage assignment continues through the file metadata API with independent authorization.

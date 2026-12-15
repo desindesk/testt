@@ -1,3 +1,4 @@
+import type { ListLoadState } from '../components/Loading';
 import {
   NotesCategoryFilter,
   NotesSortOption,
@@ -109,6 +110,8 @@ export interface OverviewUntitledDraft {
 }
 
 export interface ProjectOverviewViewProps {
+  loadState?: ListLoadState;
+  onReload?: () => void;
   projectId: string;
   projectName: string;
   projectLifecycle: ProjectLifecycle;

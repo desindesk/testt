@@ -321,6 +321,49 @@ describe('Phase 16 Integration — Personal Boards & Pinned API', () => {
     };
     expect(listAfterRestore.pins.some((p) => p.targetId === projB)).toBe(false);
 
+    // Access control: rejects ineligible kinds, nonexistent source inclusions, and ungranted cross-project pin attempts
+    expect(
+      (
+        await req('/v1/pins', {
+          method: 'POST',
+          headers: owner.headers,
+          body: JSON.stringify({ targetKind: 'board', targetId: crypto.randomUUID(), labelSnapshot: 'No' })
+        })
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await req('/v1/pins', {
+          method: 'POST',
+          headers: member.headers,
+          body: JSON.stringify({ targetKind: 'project', targetId: projB, projectId: projB, labelSnapshot: 'No Access' })
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await req('/v1/pins', {
+          method: 'POST',
+          headers: member.headers,
+          body: JSON.stringify({ targetKind: 'work_space_file', targetId: projB, projectId: null, labelSnapshot: 'Spoof' })
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await req('/v1/pins', {
+          method: 'POST',
+          headers: owner.headers,
+          body: JSON.stringify({
+            targetKind: 'work_space_file',
+            targetId: crypto.randomUUID(),
+            projectId: projA,
+            labelSnapshot: 'Missing'
+          })
+        })
+      ).status
+    ).toBe(403);
+
     // Restricted mode: allows reading existing pins, blocks pin / unpin / reorder writes (403)
     await db.query(`UPDATE organisations SET lifecycle = 'restricted' WHERE id = $1`, [owner.orgId]);
     expect((await req('/v1/pins', { headers: owner.headers })).status).toBe(200);

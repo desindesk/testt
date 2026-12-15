@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { AddressInfo } from 'node:net';
 import { createServer as createViteServer } from 'vite';
@@ -298,6 +299,10 @@ async function main() {
   oidcBaseUrl = `http://127.0.0.1:${oidcAddr.port}`;
   const nestApp = await createConfiguredNestApp({
     databaseService: db,
+    chatOptions: {
+      storageDir: path.join(os.tmpdir(), `cwos-e2e-chat-${process.pid}`),
+      encryptionKey: crypto.randomBytes(32).toString('base64')
+    },
     auth0Options: {
       domain: `127.0.0.1:${oidcAddr.port}`,
       clientId: auth0ClientId,

@@ -13,8 +13,10 @@ import {
   CloseOutlined,
   ContactsOutlined,
   DashboardOutlined,
+  DeleteOutlined,
   DesktopOutlined,
   DownOutlined,
+  EditOutlined,
   EllipsisOutlined,
   ExportOutlined,
   FileFilled,
@@ -23,14 +25,20 @@ import {
   FileTextOutlined,
   FolderFilled as AntFolderFilled,
   FolderOutlined,
+  HolderOutlined,
   HomeFilled as AntHomeFilled,
   HomeOutlined,
   LayoutOutlined,
   MessageOutlined,
   MoonOutlined,
+  PaperClipOutlined,
+  SmileOutlined,
+  LogoutOutlined,
+  QuestionCircleOutlined,
   MoreOutlined,
   PlusOutlined,
   ProjectOutlined,
+  PushpinFilled,
   PushpinOutlined,
   RightOutlined,
   SearchOutlined,
@@ -73,6 +81,8 @@ export const TasksIcon = wrap(CheckSquareOutlined, 18);
 export const ScheduleIcon = wrap(CalendarOutlined, 18);
 export const MeetingsIcon = wrap(TeamOutlined, 18);
 export const PinIcon = wrap(PushpinOutlined, 18);
+export const PinnedIcon = wrap(PushpinFilled, 18);
+export const DeleteIcon = wrap(DeleteOutlined, 18);
 export const SearchIcon = wrap(SearchOutlined, 18);
 export const SendIcon = wrap(SendOutlined, 18);
 export const PanelIcon = wrap(LayoutOutlined, 18);
@@ -82,9 +92,18 @@ export const DashboardIcon = wrap(DashboardOutlined, 18);
 export const ArrowLeft = wrap(ArrowLeftOutlined, 18);
 export const MoreVertical = wrap(MoreOutlined, 18);
 export const ExternalSquare = wrap(ExportOutlined, 16);
+export const ProfileIcon = wrap(UserOutlined, 15);
+export const HelpIcon = wrap(QuestionCircleOutlined, 15);
+export const SignOutIcon = wrap(LogoutOutlined, 15);
+export const ProfileSettingsIcon = wrap(SettingOutlined, 15);
 export const SunIcon = wrap(SunOutlined, 15);
 export const MoonIcon = wrap(MoonOutlined, 15);
 export const MonitorIcon = wrap(DesktopOutlined, 15);
+export const EditIcon = wrap(EditOutlined, 14);
+export const DragHandleIcon = wrap(HolderOutlined, 14);
+export const AttachIcon = wrap(PaperClipOutlined, 18);
+export const EmojiIcon = wrap(SmileOutlined, 18);
+export const ChatIcon = wrap(MessageOutlined, 18);
 
 /* ── Product AI brand mark (custom SVG retained) ── */
 export const Sparkle = ({ size = 20, ...rest }: P) => (
@@ -174,8 +193,8 @@ export const DestinationIcon: FC<{
   const style: CSSProperties = { fontSize: size };
   switch (kind) {
     case 'my_work':
-    case 'my_projects':
       return <HomeOutlined style={style} aria-hidden="true" />;
+    case 'my_projects':
     case 'projects':
       return <FolderOutlined style={style} aria-hidden="true" />;
     case 'library':
@@ -193,7 +212,7 @@ export const DestinationIcon: FC<{
     case 'schedule':
       return <CalendarOutlined style={style} aria-hidden="true" />;
     case 'meetings':
-      return <MessageOutlined style={style} aria-hidden="true" />;
+      return <TeamOutlined style={style} aria-hidden="true" />;
     case 'pinned':
       return <PushpinOutlined style={style} aria-hidden="true" />;
   }

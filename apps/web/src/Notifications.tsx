@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, SemanticBanner } from '@cwos/ui';
+import { Button, SegmentedControl, SemanticBanner } from '@cwos/ui';
 import { webApiClient } from './api/client';
 
 export type ConsolidatedNotice = Awaited<
@@ -49,10 +49,10 @@ export function Notifications({
   return (
     <section
       aria-label="Notification Centre"
-      style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
           <h2 style={{ margin: 0, fontSize: onViewAll ? '14px' : '20px', letterSpacing: onViewAll ? '0.03em' : undefined }}>
             {onViewAll ? 'NOTIFICATIONS' : 'Notifications'}
           </h2>
@@ -105,14 +105,17 @@ export function Notifications({
         ) : null}
       </div>
 
-      <div style={{ display: 'flex', gap: '6px' }}>
-        <Button variant={!unreadOnly ? 'secondary' : 'ghost'} size="sm" aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>
-          All
-        </Button>
-        <Button variant={unreadOnly ? 'secondary' : 'ghost'} size="sm" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>
-          Unread
-        </Button>
-      </div>
+      <SegmentedControl
+        mode="group"
+        size="sm"
+        ariaLabel="Notification filter"
+        value={unreadOnly ? 'unread' : 'all'}
+        onChange={(next) => setUnreadOnly(next === 'unread')}
+        options={[
+          { id: 'all', label: 'All' },
+          { id: 'unread', label: 'Unread' }
+        ]}
+      />
 
       {!visible ? (
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
@@ -123,7 +126,7 @@ export function Notifications({
           {unreadOnly ? 'No unread notifications.' : 'No notifications.'}
         </p>
       ) : (
-        <ul className="cw-notification-feed" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <ul className="cw-notification-feed" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
           {visible.map((n) => {
             const isUnread = !n.readAt;
             return (
@@ -141,7 +144,7 @@ export function Notifications({
                   gap: '6px'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 'var(--cw-space-2)' }}>
                   <button
                     type="button"
                     onClick={() => {

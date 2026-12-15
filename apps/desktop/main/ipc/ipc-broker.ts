@@ -380,6 +380,12 @@ export class DesktopIpcBroker {
       return this.osPlatformActions.openPathWithOs(verifiedPath);
     });
 
+    this.handlers.set(DESKTOP_IPC_CHANNELS.READ_SOURCE_FOR_ATTACHMENT, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = OpenVerifiedSourceInputSchema.parse(raw);
+      return this.operationsBroker.readForAttachment({ sourceIdentityId: input.sourceIdentityId, contextId: input.contextId });
+    });
+
     this.handlers.set(DESKTOP_IPC_CHANNELS.OBSERVE_SOURCE, async (_caller, raw) => {
       this.localStore.getActiveSession();
       const input = ObserveSourceInputSchema.parse(raw);

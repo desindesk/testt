@@ -43,3 +43,30 @@ Full register: [docs/audit/01-FINDINGS-AND-FIXES.md](docs/audit/01-FINDINGS-AND-
 - **Lint exclusions / pre-existing noise:** `npm run lint` reports 8 pre-existing errors / 1 warning outside UI integration scope (`.claude/worktrees/creative-work-os-security-ee8b42/**`, `design system/**`, and unused imports in `apps/api/src/modules/boards-pins/visual-boards.service.ts`); scoped UI/apps/design-test ESLint passes with 0 errors.
 - **3 pre-existing E2E specs:** `phase04-home-and-shell.spec.ts` (truncated 8-byte PNG logo stub), `phase07-work-space.spec.ts` (strict-mode regex matching pin item + `cw-qa-more` button), and `web-shell.spec.ts` (`getByRole('searchbox')` vs `<textarea>` in `AskSearchComposer`) remain pre-existing test mismatches; all other E2E specs (`equilibrium-enhanced-verification`, `phase02-people`, `phase03-local-first-sync`, `phase05-projects-team-access`, `phase12-tasks`) pass.
 - **Electron packaging & verification environment:** Full NSIS packaging (`npm.cmd run package:desktop` and `-- --edition=local-demo`) and Playwright `_electron` verification runs require execution outside the Windows AppContainer sandbox (`BypassSandbox: true` / normal host shell) due to Chromium GPU/sandbox and `electron-builder` 7zip cache access. Both Standard and Local Demo EXEs & NSIS installers were rebuilt and verified in sync with `apps/web/dist` in Light & Dark mode.
+
+### Product-wide usability gates
+
+Module-wide coverage, global shortcut registration and preferences, contextual quick creation, runtime permission and offline workflows, native platform checks, and before/after performance measurements remain open. See docs/usability-evidence/REMAINING-BLOCKERS.md.
+
+The Windows installer still requires the unavailable NSIS dependency download. The unpacked x64 Windows build is available. This checkout has no Android or iOS native platform project or packaging script. Mobile TypeScript output is available. Product-wide review remains open for feature-specific overlays, direct-open and contextual behavior outside the exercised surfaces, and broader Project-aware capture. See docs/usability-evidence/OWNER-ACCEPTANCE.md for the owner handover.
+
+Native Project file pins are device-local and are shown only when the source can be resolved and read on the device. Packaged UI verification is pending.
+
+### Adaptive UI and interaction refinement · 2026-12-16
+
+- **Native mobile is not buildable here.** There is no Android or iOS project in the repository. Touch was checked by browser emulation only. macOS was not run.
+- **The mobile shell has no Work Space**, so Stage configuration is unavailable there. The mobile-width web app has it.
+- **Committed history does not compile at `bfea6c7`.** It imports `SpectralEdge`, which was never committed. The working tree removes the import.
+- **Two lint errors remain** in `apps/api/src/modules/boards-pins/visual-boards.service.ts` (unused type imports, pre-existing).
+- **`final-home-verification.spec.ts` (second test) fails.** It expects an unassigned Project Task in My Work, which My Work excludes.
+- **Search matches words, not questions.** "Show my pending tasks" finds nothing, so suggestions do not offer it.
+- **Saving the whole Stage list is last-write-wins.** If two Admins edit at once, a Stage missing from the later save is deactivated, not deleted, and can be reactivated. Rename detects conflicts.
+- **Work Space scrolling costs about 2 ms more main-thread work per frame** with 150 files than the earlier build (about 9.6 ms, still inside a 60 Hz frame).
+
+### Flexible workspace and Chat · 2026-12-16
+
+- **Three native tests fail on Linux**, identically on `bfea6c7` before this work: `electron-shell.test.ts` (Electron cannot start in the container), `file-connection-engine.test.ts` (rename identity) and `phase06-file-connection-engine.test.ts` (Trash preference). They were last recorded passing on Windows.
+- **The repository's Playwright version has no matching browser in the cloud container.** Runs here used the pre-installed Chromium through a temporary config that is not committed.
+- **Specifications do not yet describe Chat.** Product Revision 5, UX Revision 5 and Technical Draft v4 were not edited; the owner should approve the Chat, layout and attachment behaviour before it is written into them.
+- **Desktop installers were not rebuilt** for this work. Only the Web build ran.
+- **No native Android or iOS project exists**, so mobile builds are not possible.

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, SemanticBanner, Sparkle, TextField } from '@cwos/ui';
+import { Button, LoadingSpinner, SemanticBanner, Sparkle, TextField } from '@cwos/ui';
 
 export interface ConversationEvidenceItem {
   sourceType?: string;
@@ -13,7 +13,9 @@ export interface ConversationTurn {
   id: string;
   query: string;
   askRequested: boolean;
-  status: 'history' | 'loading' | 'ready' | 'offline' | 'restricted_ai' | 'error';
+  /** Names only. The files themselves are never kept with the conversation. */
+  fileNames?: string[];
+  status: 'history' | 'loading' | 'ready' | 'offline' | 'restricted_ai' | 'error' | 'cancelled';
   answer?: string;
   evidence: ConversationEvidenceItem[];
   nasDefaultPolicy?: string;
@@ -41,6 +43,8 @@ export function WorkspaceConversation({
   onRenameThread,
   onDeleteThread,
   onAskTurnAi,
+  onCancelTurn,
+  onRetryTurn,
   onOpenProjectSource,
   onOpenTask
 }: {
@@ -56,6 +60,8 @@ export function WorkspaceConversation({
   onRenameThread: (threadId: string, nextTitle: string) => void;
   onDeleteThread: (threadId: string) => void;
   onAskTurnAi: (threadId: string, turnId: string, query: string, scopeProjectId?: string) => void;
+  onCancelTurn: () => void;
+  onRetryTurn: (threadId: string, turn: ConversationTurn) => void;
   onOpenProjectSource?: (projectId: string) => void;
   onOpenTask?: (taskId: string, projectId: string | null) => void;
 }) {
@@ -64,7 +70,7 @@ export function WorkspaceConversation({
 
   return (
     <section className="cw-conversation" aria-label="Personal conversation" data-testid="ask-search-conversation">
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: 'var(--cw-space-4)' }}>
         <Button variant="ghost" size="sm" onClick={onBack}>
           {backLabel}
         </Button>
@@ -87,13 +93,13 @@ export function WorkspaceConversation({
             background: 'var(--cw-bg-surface)',
             fontSize: '13px',
             color: 'var(--cw-text-secondary)',
-            marginBottom: '16px'
+            marginBottom: 'var(--cw-space-4)'
           }}
         >
           Ask a question or search your accessible Creative Work OS workspace using the search bar. Conversations stay private to your signed-in account.
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)', marginBottom: 'var(--cw-space-4)' }}>
           {activeThread.turns.map((turn) => (
             <article
               key={turn.id}
@@ -101,7 +107,7 @@ export function WorkspaceConversation({
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '12px'
+                gap: 'var(--cw-space-3)'
               }}
             >
               <div
@@ -125,6 +131,7 @@ export function WorkspaceConversation({
                   }}
                 >
                   {turn.query}
+                  {turn.fileNames?.length ? <div style={{ fontWeight: 400, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{turn.fileNames.join(', ')}</div> : null}
                 </div>
               </div>
 
@@ -134,11 +141,23 @@ export function WorkspaceConversation({
                     Workspace search needs a connection for live server retrieval; offline access remains scoped to permitted local records only.
                   </SemanticBanner>
                 ) : turn.status === 'loading' ? (
-                  <span style={{ color: 'var(--cw-ai)' }}>Searching…</span>
+                  <span aria-live="polite" style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--cw-space-2)', color: 'var(--cw-ai)' }}>
+                    <LoadingSpinner size={13} label="Processing" />
+                    {turn.fileNames?.length ? 'Reading your files and preparing a response…' : turn.askRequested ? 'Preparing your response…' : projectId ? 'Searching this Project…' : 'Searching your workspace…'}
+                    <Button variant="ghost" size="sm" onClick={onCancelTurn}>Cancel</Button>
+                  </span>
+                ) : turn.status === 'cancelled' ? (
+                  <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
+                    Stopped before results arrived.
+                    <Button size="sm" disabled={offline} onClick={() => onRetryTurn(activeThread.id, turn)}>Search again</Button>
+                  </span>
                 ) : turn.status === 'error' ? (
-                  <SemanticBanner tone="error" title={turn.errorMessage ?? 'Workspace search is unavailable right now.'} />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
+                    <SemanticBanner tone="error" title={turn.errorMessage ?? 'Workspace search is unavailable right now.'} />
+                    <Button size="sm" disabled={offline} onClick={() => onRetryTurn(activeThread.id, turn)}>Try again</Button>
+                  </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
                     {turn.status === 'restricted_ai' ? (
                       <SemanticBanner
                         tone="advisory"
@@ -150,7 +169,7 @@ export function WorkspaceConversation({
                       <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         {turn.evidence.map((item) => (
                           <li key={item.sourceRecordId}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                               <span>{item.citableExcerptOrField ?? item.sourceTitle ?? item.sourceRecordId}</span>
                               {item.sourceType === 'task' && onOpenTask ? (
                                 <Button
@@ -187,11 +206,12 @@ export function WorkspaceConversation({
                 )}
               </div>
 
+              {turn.status === 'loading' || turn.status === 'error' || turn.status === 'cancelled' ? null : (
               <div>
                 <button
                   type="button"
                   className="cw-ai-chip"
-                  disabled={turn.askRequested || offline || turn.status === 'loading'}
+                  disabled={turn.askRequested || offline}
                   onClick={() => onAskTurnAi(activeThread.id, turn.id, turn.query, projectId)}
                 >
                   <Sparkle size={13} style={{ color: 'var(--cw-ai)' }} />
@@ -200,6 +220,7 @@ export function WorkspaceConversation({
                     : 'Ask about these results'}
                 </button>
               </div>
+              )}
             </article>
           ))}
         </div>
@@ -210,7 +231,7 @@ export function WorkspaceConversation({
           <summary style={{ cursor: 'pointer', fontSize: '13px', fontWeight: 500, color: 'var(--cw-text-secondary)' }}>
             Previous conversations ({threads.length})
           </summary>
-          <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
             {threads.map((thread) => (
               <li
                 key={thread.id}
@@ -223,7 +244,7 @@ export function WorkspaceConversation({
                   flexWrap: 'wrap',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: '8px'
+                  gap: 'var(--cw-space-2)'
                 }}
               >
                 {renamingId === thread.id ? (

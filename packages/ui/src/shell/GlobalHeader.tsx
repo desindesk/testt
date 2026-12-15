@@ -1,19 +1,29 @@
+import type { AppearanceMode } from '../design-system/appearance';
 import React from 'react';
 import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
-import { BellIcon } from '../components/Icons';
+import { BellIcon, ChevronDown, ChevronUp, HelpIcon, MonitorIcon, MoonIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
 import { PopoverMenu } from '../components/Overlays';
 import { StatusPill } from '../components/InputsAndPills';
 
-export type TopNavDestination = 'home' | 'my_work' | 'projects' | 'library';
+export type TopNavDestination =
+  | 'home'
+  | 'my_work'
+  | 'projects'
+  | 'chat'
+  | 'library'
+  | 'people'
+  | 'contacts'
+  | 'org_settings';
 
 export interface GlobalHeaderProps {
-  orgName: string;
+  orgName?: string;
   orgLogoUrl?: string | null;
-  showPersistentTopNav: boolean;
+  showPersistentTopNav?: boolean;
   activeTopNav?: TopNavDestination;
   onNavigateTopNav?: (dest: TopNavDestination) => void;
   isOffline: boolean;
   unreadNotificationsCount: number;
+  unreadChatCount?: number;
   notificationsOpen?: boolean;
   onOpenNotifications: () => void;
   userAvatarUrl?: string | null;
@@ -23,6 +33,9 @@ export interface GlobalHeaderProps {
   userRole: OrganisationRole;
   orgLifecycle: OrganisationLifecycle;
   onOpenProfile: () => void;
+  onOpenSettings?: () => void;
+  appearance?: AppearanceMode;
+  onChangeAppearance?: (mode: AppearanceMode) => void;
   onOpenHelp: () => void;
   onSignOut: () => void;
   onToggleMobileSidebar?: () => void;
@@ -42,12 +55,6 @@ function resolveUserIdentityLabel(displayName: string, providerIdentity: string 
   return trimmedEmail;
 }
 
-function formatRoleLabel(role: OrganisationRole): string {
-  if (role === 'owner') return 'Owner';
-  if (role === 'admin') return 'Admin';
-  return 'Member';
-}
-
 function initialsFrom(label: string, email: string): string {
   const raw = label.trim() || email.trim();
   const providerInner = /^(?:Google|Microsoft)\s*\((.+)\)$/i.exec(raw)?.[1]?.trim();
@@ -60,21 +67,24 @@ function initialsFrom(label: string, email: string): string {
   return alnum.slice(0, 2).toUpperCase() || 'CW';
 }
 
-const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string }> = [
+const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string; adminOnly?: boolean }> = [
   { id: 'home', label: 'Home' },
   { id: 'my_work', label: 'My Work' },
   { id: 'projects', label: 'Projects' },
-  { id: 'library', label: 'Library' }
+  { id: 'chat', label: 'Chat' },
+  { id: 'library', label: 'Library' },
+  { id: 'people', label: 'People' },
+  { id: 'contacts', label: 'Contacts' },
+  { id: 'org_settings', label: 'Organisation Settings', adminOnly: true }
 ];
 
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
-  orgName,
-  orgLogoUrl,
-  showPersistentTopNav,
+  showPersistentTopNav = true,
   activeTopNav,
   onNavigateTopNav,
   isOffline,
   unreadNotificationsCount,
+  unreadChatCount = 0,
   notificationsOpen = false,
   onOpenNotifications,
   userAvatarUrl,
@@ -82,18 +92,19 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   userProviderIdentity,
   userEmail,
   userRole,
-  onOpenProfile,
+  onOpenProfile, onOpenSettings, appearance, onChangeAppearance,
   onOpenHelp,
   onSignOut,
   onToggleMobileSidebar
 }) => {
   const badgeText = unreadNotificationsCount > 99 ? '99+' : String(unreadNotificationsCount);
   const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
-  const roleLabel = formatRoleLabel(userRole);
+  const canSeeOrgSettings = userRole === 'admin' || userRole === 'owner';
+  const visibleNavItems = TOP_NAV_ITEMS.filter((item) => !item.adminOnly || canSeeOrgSettings);
 
   return (
     <header className="cw-shell-header">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 auto' }}>
+      <div className="cw-header-left">
         {showPersistentTopNav && onToggleMobileSidebar ? (
           <button
             type="button"
@@ -114,52 +125,34 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           </button>
         ) : null}
 
-        {/* Organisation identity: prominent studio logo + name, never replaced by CWOS branding, no compulsory placeholder */}
-        <div
-          data-testid="global-org-identity"
-          className="cw-org-identity"
+        {/* Product branding: text-only product name without product logo, org logo, or org name */}
+        <span
+          data-testid="global-product-name"
+          className="cw-product-brand"
         >
-          {orgLogoUrl ? (
-            <img
-              src={orgLogoUrl}
-              alt=""
-              data-testid="global-org-logo"
-              className="cw-org-logo"
-            />
-          ) : null}
-          <span
-            data-testid="global-org-name"
-            className="cw-org-name"
-            title={orgName}
-          >
-            {orgName}
-          </span>
-        </div>
+          Creative Work OS
+        </span>
 
-        {/* Non-Home persistent navigation: text-only without destination icons (UX §18.1) */}
+        {/* Persistent global navigation: text-only, role-based visibility, Indigo pill selection */}
         {showPersistentTopNav ? (
-          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '12px', flexShrink: 0 }}>
-            {TOP_NAV_ITEMS.map((item) => {
+          <nav aria-label="Primary" className="cw-header-nav">
+            {visibleNavItems.map((item) => {
               const isActive = activeTopNav === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  className="cw-header-nav-btn"
+                  data-testid={`global-nav-${item.id}`}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => onNavigateTopNav?.(item.id)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    borderBottom: `2px solid ${isActive ? 'var(--cw-selection, #5046C8)' : 'transparent'}`,
-                    padding: '6px 10px',
-                    color: isActive ? 'var(--cw-selection, #5046C8)' : 'var(--cw-text-secondary)',
-                    font: 'inherit',
-                    fontWeight: isActive ? 600 : 500,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap'
-                  }}
                 >
                   {item.label}
+                  {item.id === 'chat' && unreadChatCount > 0 ? (
+                    <span className="cw-chat-badge" data-testid="chat-unread-badge" aria-label={`${unreadChatCount > 99 ? '99+' : unreadChatCount} unread`}>
+                      {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
@@ -190,8 +183,10 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
             position: 'relative',
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '6px',
-            padding: '6px 8px',
+            justifyContent: 'center',
+            width: '34px',
+            height: '34px',
+            padding: 0,
             border: '1px solid transparent',
             borderRadius: 'var(--cw-radius-md)',
             background: 'transparent',
@@ -204,14 +199,19 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
             <span
               data-testid="global-notifications-badge"
               style={{
-                minWidth: '18px',
-                height: '18px',
-                padding: '0 5px',
+                position: 'absolute',
+                top: '0px',
+                right: '-1px',
+                minWidth: '17px',
+                height: '17px',
+                padding: '0 4px',
                 borderRadius: 'var(--cw-radius-pill)',
-                background: 'var(--cw-notify-badge, #4385DE)',
+                background: 'var(--cw-danger, #A92E43)',
+                border: '1.5px solid var(--cw-bg-surface)',
                 color: '#FFFFFF',
-                fontSize: '11px',
-                fontWeight: 600,
+                fontSize: '10px',
+                fontWeight: 700,
+                lineHeight: 1,
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center'
@@ -224,20 +224,36 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
 
         <PopoverMenu
           ariaLabel={`Account menu for ${label}`}
+          triggerClassName="cw-profile-trigger"
+          triggerTitle={label}
+          menuWidth={272}
+          inlineAfter={onChangeAppearance ? {
+            id: onOpenSettings ? 'settings' : 'profile',
+            content: (
+              <div className="cw-profile-theme" role="group" aria-label="Theme">
+                <span>Theme</span>
+                {([
+                  ['light', 'Light', SunIcon], ['dark', 'Dark', MoonIcon], ['system', 'System', MonitorIcon]
+                ] as const).map(([mode, title, Icon]) => (
+                  <button className="cw-profile-theme-button" key={mode} type="button" role="menuitemradio" aria-label={title}
+                    aria-checked={appearance === mode} title={title} onClick={() => onChangeAppearance(mode)}>
+                    <Icon />
+                  </button>
+                ))}
+              </div>
+            )
+          } : undefined}
           header={
             <div data-testid="account-menu-identity" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>{label}</span>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-primary)', overflowWrap: 'anywhere' }}>{label}</span>
               {userEmail && userEmail !== label ? (
                 <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', wordBreak: 'break-word' }}>
                   {userEmail}
                 </span>
               ) : null}
-              <span style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>
-                Role: {roleLabel}
-              </span>
             </div>
           }
-          triggerLabel={
+          triggerLabel={(open) => (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
               <span
                 aria-hidden="true"
@@ -270,12 +286,14 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               >
                 {label}
               </span>
+              {open ? <ChevronUp /> : <ChevronDown />}
             </span>
-          }
+          )}
           items={[
-            { id: 'profile', label: 'Profile', onSelect: onOpenProfile },
-            { id: 'help', label: 'Help & Guides', onSelect: onOpenHelp },
-            { id: 'sign_out', label: 'Sign out', onSelect: onSignOut }
+            { id: 'profile', label: 'My Profile', icon: <ProfileIcon />, onSelect: onOpenProfile },
+            ...(onOpenSettings ? [{ id: 'settings', label: 'Settings', icon: <ProfileSettingsIcon />, onSelect: onOpenSettings }] : []),
+            { id: 'help', label: 'Help & Guide', icon: <HelpIcon />, onSelect: onOpenHelp },
+            { id: 'sign_out', label: 'Sign Out', icon: <SignOutIcon />, onSelect: onSignOut }
           ]}
         />
       </div>

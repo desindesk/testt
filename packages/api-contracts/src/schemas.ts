@@ -376,6 +376,12 @@ export const CreateSourceInclusionRequestSchema = z.object({
 });
 export type CreateSourceInclusionRequest = z.infer<typeof CreateSourceInclusionRequestSchema>;
 
+export const RenameOrgWorkSpaceStageRequestSchema = z.object({
+  expectedLabel: z.string().trim().min(1).max(80),
+  label: z.string().trim().min(1).max(80)
+});
+export type RenameOrgWorkSpaceStageRequest = z.infer<typeof RenameOrgWorkSpaceStageRequestSchema>;
+
 export const UpdateOrgWorkSpaceStagesRequestSchema = z.object({
   stages: z
     .array(
@@ -1533,3 +1539,78 @@ export const DeletePersonalAccountSchema = z.object({
   confirmDelete: z.literal(true)
 });
 export type DeletePersonalAccountRequest = z.infer<typeof DeletePersonalAccountSchema>;
+
+// Integrated Chat
+const ChatIdSchema = z.string().uuid();
+export const CreateChatConversationRequestSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('direct'), accountId: ChatIdSchema }),
+  z.object({ kind: z.literal('group'), title: z.string().trim().min(1).max(120), accountIds: z.array(ChatIdSchema).min(1).max(249) }),
+  z.object({ kind: z.literal('project'), projectId: ChatIdSchema }),
+  z.object({ kind: z.literal('team'), teamId: ChatIdSchema })
+]);
+export type CreateChatConversationRequest = z.infer<typeof CreateChatConversationRequestSchema>;
+
+export const SendChatMessageRequestSchema = z.object({
+  id: ChatIdSchema,
+  body: z.string().max(8000).default(''),
+  replyToId: ChatIdSchema.nullish(),
+  forwardMessageId: ChatIdSchema.nullish(),
+  mentions: z.array(ChatIdSchema).max(50).default([]),
+  attachmentIds: z.array(ChatIdSchema).max(10).default([]),
+  references: z.array(z.object({
+    kind: z.enum(['project', 'task', 'meeting', 'note', 'project_file', 'library_document']),
+    id: ChatIdSchema
+  })).max(10).default([])
+});
+export type SendChatMessageRequest = z.infer<typeof SendChatMessageRequestSchema>;
+
+export const EditChatMessageRequestSchema = z.object({
+  body: z.string().trim().min(1).max(8000),
+  mentions: z.array(ChatIdSchema).max(50).default([])
+});
+export type EditChatMessageRequest = z.infer<typeof EditChatMessageRequestSchema>;
+
+export const ChatReactionRequestSchema = z.object({ emoji: z.string().min(1).max(32), active: z.boolean() });
+export type ChatReactionRequest = z.infer<typeof ChatReactionRequestSchema>;
+
+export const ChatReceiptRequestSchema = z.object({
+  deliveredSeq: z.number().int().nonnegative().optional(),
+  readSeq: z.number().int().nonnegative().optional()
+});
+export type ChatReceiptRequest = z.infer<typeof ChatReceiptRequestSchema>;
+
+export const ChatPersonalStateRequestSchema = z.object({
+  muted: z.boolean().optional(), pinned: z.boolean().optional(), archived: z.boolean().optional()
+});
+export type ChatPersonalStateRequest = z.infer<typeof ChatPersonalStateRequestSchema>;
+
+export const ChatGroupUpdateRequestSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  addAccountIds: z.array(ChatIdSchema).max(249).default([]),
+  removeAccountIds: z.array(ChatIdSchema).max(249).default([])
+});
+export type ChatGroupUpdateRequest = z.infer<typeof ChatGroupUpdateRequestSchema>;
+
+export const ChatSettingsRequestSchema = z.object({
+  shareReadReceipts: z.boolean().optional(),
+  notify: z.enum(['all', 'mentions', 'none']).optional()
+});
+export type ChatSettingsRequest = z.infer<typeof ChatSettingsRequestSchema>;
+
+export const ChatOrgSettingsRequestSchema = z.object({
+  uploadsEnabled: z.boolean().optional(),
+  retentionDays: z.number().int().min(30).max(3650).nullable().optional()
+});
+export type ChatOrgSettingsRequest = z.infer<typeof ChatOrgSettingsRequestSchema>;
+
+export const ChatSummariseRequestSchema = z.object({
+  messageIds: z.array(ChatIdSchema).min(1).max(100),
+  mode: z.enum(['summary', 'tasks'])
+});
+export type ChatSummariseRequest = z.infer<typeof ChatSummariseRequestSchema>;
+
+// Personal layouts
+const PanelIdsSchema = z.array(z.string().regex(/^[a-z0-9_]{1,40}$/)).max(40);
+export const PanelLayoutSchema = z.object({
+  order: PanelIdsSchema, hidden: PanelIdsSchema, collapsed: PanelIdsSchema, half: PanelIdsSchema
+});

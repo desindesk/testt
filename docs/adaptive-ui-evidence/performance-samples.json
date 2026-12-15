@@ -1,0 +1,166 @@
+{
+  "rounds": 6,
+  "files": 150,
+  "summary": {
+    "before": {
+      "startupMs": 241.6,
+      "profileOpenMs": 55.7,
+      "idleHomeTaskMsPer8s": 21.4,
+      "projectLoadMs": 248.4,
+      "stageOpenMs": 107.8,
+      "scrollTaskMs": 455.1,
+      "resizeTaskMs": 259.6,
+      "heapMb": 18.6
+    },
+    "after": {
+      "startupMs": 237,
+      "profileOpenMs": 57,
+      "themeSwitchMs": 57.4,
+      "idleHomeTaskMsPer8s": 22,
+      "projectLoadMs": 304.4,
+      "stageOpenMs": 103,
+      "stageCreateMs": 83.8,
+      "scrollTaskMs": 575,
+      "resizeTaskMs": 229.6,
+      "heapMb": 19.2
+    }
+  },
+  "samples": {
+    "before": [
+      {
+        "startupMs": 243.67749999999796,
+        "profileOpenMs": 56.878399999994144,
+        "idleHomeTaskMsPer8s": 22.640000000000022,
+        "projectLoadMs": 265.51340000000346,
+        "stageOpenMs": 110.08430000000226,
+        "scrollTaskMs": 455.052,
+        "resizeTaskMs": 272.0889999999998,
+        "heapMb": 18.572068
+      },
+      {
+        "startupMs": 247.41979999999603,
+        "profileOpenMs": 53.22200000000157,
+        "idleHomeTaskMsPer8s": 3.3499999999999917,
+        "projectLoadMs": 242.79379999999946,
+        "stageOpenMs": 107.77669999999489,
+        "scrollTaskMs": 523.21,
+        "resizeTaskMs": 281.09399999999994,
+        "heapMb": 18.5666
+      },
+      {
+        "startupMs": 226.62360000000626,
+        "profileOpenMs": 48.39409999999043,
+        "idleHomeTaskMsPer8s": 23.96099999999998,
+        "projectLoadMs": 248.41169999999693,
+        "stageOpenMs": 92.5792999999976,
+        "scrollTaskMs": 420.28599999999994,
+        "resizeTaskMs": 254.69999999999993,
+        "heapMb": 18.576712
+      },
+      {
+        "startupMs": 224.43299999999,
+        "profileOpenMs": 55.70470000000205,
+        "idleHomeTaskMsPer8s": 21.359000000000016,
+        "projectLoadMs": 262.57540000000154,
+        "stageOpenMs": 95.74200000001292,
+        "scrollTaskMs": 416.5920000000001,
+        "resizeTaskMs": 241.68500000000003,
+        "heapMb": 18.571964
+      },
+      {
+        "startupMs": 229.97200000000885,
+        "profileOpenMs": 54.129000000000815,
+        "idleHomeTaskMsPer8s": 3.572999999999993,
+        "projectLoadMs": 243.6316000000079,
+        "stageOpenMs": 109.13359999998647,
+        "scrollTaskMs": 481.3059999999999,
+        "resizeTaskMs": 259.56,
+        "heapMb": 18.568788
+      },
+      {
+        "startupMs": 241.61089999999967,
+        "profileOpenMs": 57.75939999999537,
+        "idleHomeTaskMsPer8s": 21.049999999999986,
+        "projectLoadMs": 247.75370000000112,
+        "stageOpenMs": 87.57050000000163,
+        "scrollTaskMs": 410.312,
+        "resizeTaskMs": 240.1660000000001,
+        "heapMb": 18.574652
+      }
+    ],
+    "after": [
+      {
+        "startupMs": 237.47859999999855,
+        "profileOpenMs": 50.07840000000215,
+        "themeSwitchMs": 55.937300000001414,
+        "idleHomeTaskMsPer8s": 34.07100000000002,
+        "projectLoadMs": 304.36159999999654,
+        "stageOpenMs": 102.97329999999783,
+        "stageCreateMs": 83.83140000000276,
+        "scrollTaskMs": 575.04,
+        "resizeTaskMs": 279.83099999999996,
+        "heapMb": 19.205736
+      },
+      {
+        "startupMs": 249.01830000000336,
+        "profileOpenMs": 54.23420000000624,
+        "themeSwitchMs": 54.19249999999738,
+        "idleHomeTaskMsPer8s": 22.03999999999995,
+        "projectLoadMs": 307.2465999999986,
+        "stageOpenMs": 101.65099999999802,
+        "stageCreateMs": 78.82169999999314,
+        "scrollTaskMs": 638.2629999999999,
+        "resizeTaskMs": 228.62099999999995,
+        "heapMb": 19.092968
+      },
+      {
+        "startupMs": 230.88809999999648,
+        "profileOpenMs": 58.37019999999029,
+        "themeSwitchMs": 59.13520000000426,
+        "idleHomeTaskMsPer8s": 17.521000000000008,
+        "projectLoadMs": 274.98809999998775,
+        "stageOpenMs": 106.79499999999825,
+        "stageCreateMs": 94.39660000000731,
+        "scrollTaskMs": 466.516,
+        "resizeTaskMs": 244.76700000000017,
+        "heapMb": 19.208468
+      },
+      {
+        "startupMs": 228.43429999999353,
+        "profileOpenMs": 77.636599999998,
+        "themeSwitchMs": 61.36960000000545,
+        "idleHomeTaskMsPer8s": 20.309000000000022,
+        "projectLoadMs": 310.4059999999881,
+        "stageOpenMs": 107.56130000000121,
+        "stageCreateMs": 93.75699999999779,
+        "scrollTaskMs": 524.157,
+        "resizeTaskMs": 224.0570000000002,
+        "heapMb": 19.224988
+      },
+      {
+        "startupMs": 236.9832000000024,
+        "profileOpenMs": 55.10259999999835,
+        "themeSwitchMs": 57.442600000009406,
+        "idleHomeTaskMsPer8s": 17.867000000000022,
+        "projectLoadMs": 280.02440000000934,
+        "stageOpenMs": 98.62230000000272,
+        "stageCreateMs": 81.80879999999888,
+        "scrollTaskMs": 480.91700000000003,
+        "resizeTaskMs": 222.89199999999988,
+        "heapMb": 19.208544
+      },
+      {
+        "startupMs": 232.53850000002421,
+        "profileOpenMs": 57.04189999998198,
+        "themeSwitchMs": 46.57620000001043,
+        "idleHomeTaskMsPer8s": 38.243,
+        "projectLoadMs": 298.2149999999965,
+        "stageOpenMs": 97.67449999999371,
+        "stageCreateMs": 82.52799999999115,
+        "scrollTaskMs": 604.594,
+        "resizeTaskMs": 229.62700000000004,
+        "heapMb": 19.1642
+      }
+    ]
+  }
+}

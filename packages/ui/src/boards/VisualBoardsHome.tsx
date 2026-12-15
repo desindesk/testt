@@ -1,3 +1,4 @@
+import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useMemo, useState } from 'react';
 import {
   BoardSummaryItem,
@@ -5,6 +6,7 @@ import {
   VisualBoardMeta
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ListStatus, type ListLoadState } from '../components/Loading';
 import { Dialog } from '../components/Overlays';
 import { ContextualState } from '../components/StructureAndForms';
 
@@ -18,6 +20,8 @@ export interface VisualBoardSearchHit {
 }
 
 export interface VisualBoardsHomeProps {
+  loadState?: ListLoadState;
+  onReload?: () => void;
   boards: VisualBoardMeta[];
   trashedBoards?: BoardSummaryItem[];
   templates: BoardTemplateDefinition[];
@@ -33,6 +37,8 @@ export interface VisualBoardsHomeProps {
 }
 
 export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
+  loadState = 'ready',
+  onReload,
   boards,
   templates,
   isRestricted,
@@ -55,6 +61,8 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
   const [query, setQuery] = useState('');
   const [searchHits, setSearchHits] = useState<VisualBoardSearchHit[] | null>(null);
   const [creating, setCreating] = useState(false);
+  const openNewBoard = () => setNewOpen(true);
+  useWorkspaceShortcut('createBoard', !isRestricted && !newOpen && !trashOpen && !templatesOpen, openNewBoard);
 
   const rootBoards = useMemo(() => boards.filter((b) => !b.parentBoardId), [boards]);
   const childrenByParent = useMemo(() => {
@@ -122,7 +130,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
               <Button size="sm" variant="secondary" data-testid="boards-templates-btn" onClick={() => setTemplatesOpen(true)}>
                 Templates ({templates.length})
               </Button>
-              <Button size="sm" variant="primary" data-testid="boards-new-btn" onClick={() => setNewOpen(true)}>
+              <Button size="sm" variant="primary" data-testid="boards-new-btn" title={workspaceShortcutLabel('createBoard')} onClick={openNewBoard}>
                 + New Board
               </Button>
             </>
@@ -194,7 +202,9 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
       ) : null}
 
       {/* Boards Grid */}
-      {boards.length === 0 ? (
+      {boards.length === 0 && loadState !== 'ready' ? (
+        <ListStatus state={loadState} label="Boards" columns={3} rowHeight={120} onRetry={onReload} />
+      ) : boards.length === 0 ? (
         <ContextualState
           kind="empty"
           title="Create your first Visual Board"

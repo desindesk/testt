@@ -88,7 +88,7 @@ async function signUpStudioOwner(page: Page, request: APIRequestContext, email: 
     state: 'Create organisation',
   });
   await page.getByTestId('create-org-submit').click();
-  await expect(page.getByTestId('global-org-identity')).toContainText(orgName);
+  await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
   const org = (await (await page.request.get('/v1/orgs/current')).json()) as {
     activeOrganisation: { orgId: string };
   };
@@ -250,7 +250,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Reload Home after seeding data
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'My Work' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'My Work', exact: true })).toBeVisible();
     await capture(page, '04-home-light-1280.png', {
       screenId: 'HOME-LIGHT',
       module: 'Global Application',
@@ -271,7 +271,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await page.getByTestId('global-nav-projects').click().catch(async () => {
       await page.goto('/projects');
     });
-    await expect(page).toHaveURL(/\/projects/);
+    await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
 
     // Verify primary CTA buttons actually render Carbon (#182137 -> rgb(24, 33, 55)) in Light Mode
     const primaryBtnBg = await page
@@ -315,7 +315,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     expect(pinRes.ok()).toBe(true);
     await page.goto('/my-work');
     await expect(page.getByTestId('sidebar-pin-section')).toBeVisible();
-    await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pin');
+    await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pinned');
     await capture(page, '06-mywork-projects-pin-populated-light.png', {
       screenId: 'MYWORK-PROJECTS-PIN',
       module: 'My Work & Pin',

@@ -125,3 +125,34 @@ Requested: a single EXE with everything built in. Guide: [docs/LOCAL-DEMO-EDITIO
 - **Production Lock:** `<DesignSystemProvider allowDevOverrides={false}>` enforced in `apps/web/src/main.tsx` and `apps/mobile/src/App.tsx`; archived variants (`minimal`, `balanced`, `equilibrium`) disabled in production.
 - **Root Provider & Builds:** Synced `apps/web/dist` (`index-BL9ZY4Gb.css` + `index-DeHNsu0s.js` + Inter Variable fonts) with both Windows Desktop editions (`apps/desktop/release/win-unpacked/Creative Work OS.exe`, `apps/desktop/release/Creative Work OS Setup 0.1.0.exe`, `apps/desktop/release-local-demo/win-unpacked/Creative Work OS Local Demo.exe`, and `apps/desktop/release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe`) via `npm run build`, `npm run package:desktop`, and `npm run package:desktop -- --edition=local-demo`.
 - **Verification & Evidence:** Compiled deliverables archived in `creative-work-os-equilibrium-enhanced-integration.zip` alongside `DESIGN-SYSTEM-INTEGRATION-REPORT.md`, `DESIGN-SYSTEM-SCREEN-COVERAGE.csv`, `DESIGN-SYSTEM-COMPONENT-COMPLIANCE.csv`, `DESIGN-SYSTEM-REGRESSION-TEST-RESULTS.md`, `screenshot-manifest.csv`, `screenshot-index.html`, and 51 Web + Electron screenshots in `screenshots/`.
+
+### Product-wide usability refinement
+
+Implemented a focused shared-menu and Task interaction pass for request §§5–8, 12, 15, 31 and 49. Full workspace type checking passed. Product-wide acceptance remains open. Runtime evidence and outstanding scope are tracked in docs/usability-evidence.
+
+The isolated full-stack Chrome Tasks scenario passed, including outside-click, keyboard menu focus and dismissal, restricted menu visibility, deletion, recovery and offline synchronisation. Targeted lint and production build passed.
+
+Global Projects now opens its existing New Project form by keyboard. Searchable Help reads the binding from the registry. Workspace typecheck, targeted lint and the isolated full-stack Phase 05 Chrome test passed. Product-wide shortcut and capture coverage remain open.
+
+### Implementation-first usability follow-up
+
+Creation shortcuts are registered against existing Task, Meeting, Event, Reminder, Note, Project and Board forms. Profile Preferences saves optional account/platform bindings and Help & Guides reads effective mappings. Home and Help & Guides offer navigation shortcuts. Shared menu dismissal and file context actions are wired through the existing permission and action paths.
+
+Final automated checks for this pass passed: workspace typecheck, targeted ESLint, 11 focused unit tests, and the Projects, Work Space and Tasks scenarios in isolated Chrome. The Web build and Mobile TypeScript output were generated. The unpacked Windows x64 executable was generated with the same renderer asset as Web. The NSIS installer did not regenerate because an installer dependency download failed DNS resolution for github.com. Native owner acceptance remains pending.
+
+### Desktop Project file pins
+
+Personal pins for desktop-registered Project files now use device-local storage after live workspace and Project authorization and native source verification. Native Work Space tests passed, including account and Organisation isolation and restricted writes. The standard server permission policy remains in effect for server-registered items.
+
+### Adaptive Profile, Stages and AI & Search
+
+Implemented inline Organisation Stage addition, reordering and deactivation; compact Profile appearance controls; contextual Home and Project prompts; and scoped Work Space and AI processing feedback. Isolated Chrome Phase 04 and Phase 07 scenarios passed after preventing Stage input Enter from bubbling into file activation. Web build and unpacked Windows x64 Local Demo packaging passed.
+
+Completed on 2026-12-16 in the `claude/creative-work-os-ui-e59536` worktree, on top of the uncommitted work above: Stage rename and permission proof, viewport-aware menus, list loading/error/offline states, search cancel and retry, suggestions on every composer, pre-paint theme, touch targets, narrow-width fixes, removal of remaining accent edges, and Help & Guide topics. Evidence and statuses are in `docs/adaptive-ui-evidence/`. Open items are in KNOWN-ISSUES.md.
+
+## Flexible workspace, drag and drop, shortcuts and Chat · 2026-12-16
+
+- **Implemented:** integrated Chat (direct, group, Project and Team conversations; live stream with reconnect; ordered offline outbox; receipts, typing, edit within 24 h, delete, pin, reactions, message links, search; record sharing that hides names from people without access; Admin/Owner upload and retention settings) in `apps/api/src/modules/chat/`, `packages/ui/src/chat/`, `apps/web/src/chat/`, migration `0022_integrated_chat_and_layouts.sql`. Shared drag and drop (`useItemDrag`, `useFileDrop`), customisable Project panels and tabs synced per account (`CustomPanels`, `apps/api/src/modules/layouts/`), resizable sidebar, extended shortcut registry (`workspaceShortcuts.ts`), spacing tokens raised about 10%, AI & Search attachments analysed in memory with consent checks. Help & Guide now covers Chat, drag and drop, file drops, layout, sidebar, AI attachments and fixed keys.
+- **Fixed this session:** Home after creating an Organisation (hooks moved above the pre-workspace return; confirmed by `web-shell.spec.ts`). Tests updated for the new Chat navigation item; the Chat test picked a conversation by the wrong last sender. Video recording in two specs is now opt-in (`CWOS_E2E_VIDEO=1`).
+- **Evidence (Linux container):** typecheck and `eslint .` exit 0; `npm run build` exit 0; Vitest unit 170/170, integration 91/91, security 17/17, native 20/23 (3 fail identically on `bfea6c7`, see known issues). Playwright with the pre-installed Chromium: 18 of 19 pass; the remaining failure is the known My Work expectation in `final-home-verification.spec.ts`.
+- **Not done:** Windows and macOS packaging (not possible in this container); Product, UX and Technical specification text for Chat awaits the owner.

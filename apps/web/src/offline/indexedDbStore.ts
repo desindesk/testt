@@ -1,3 +1,4 @@
+import { clearChatOnSignOut } from '../chat/chatStorage';
 import type { TaskScalarPatch, TaskSummaryRecord } from '@cwos/domain';
 import {
   SyncBootstrapResponse,
@@ -1158,6 +1159,7 @@ export async function removeBrowserTask(taskId: string): Promise<void> {
 }
 
 export async function clearBrowserOfflineDataOnSignOut(): Promise<void> {
+  clearChatOnSignOut();
   const db = await openBrowserDb();
   const stores = [
     STORE_RECORDS,

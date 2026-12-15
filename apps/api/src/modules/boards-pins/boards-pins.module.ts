@@ -50,6 +50,18 @@ import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
 import { VisualBoardsController, VisualBoardsService } from './visual-boards.service';
 
+const ELIGIBLE_QUICK_ACCESS_PIN_KINDS = new Set([
+  'project',
+  'work_space_file',
+  'work_space_folder',
+  'project_library_item',
+  'organisation_library_item',
+  'project_document',
+  'source_inclusion'
+]);
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 @Injectable()
 export class BoardsPinsService {
   constructor(
@@ -73,7 +85,8 @@ export class BoardsPinsService {
     orgId: string,
     targetKind: string,
     targetId: string,
-    projectId: string | null
+    projectId: string | null,
+    options?: { allowLegacyUnlinkedSourceInclusion?: boolean }
   ): Promise<{
     accessible: boolean;
     liveLabel?: string;
@@ -117,40 +130,79 @@ export class BoardsPinsService {
     if (sourceBackedKinds.has(targetKind)) {
       try {
         const sRes = await this.db.query<{
+          project_id: string | null;
           section_scope: string;
           is_folder_root: boolean;
+          hidden_from_section: boolean;
           disconnected_at: string | null;
           last_verified_name: string;
         }>(
-          `SELECT si.section_scope, si.is_folder_root, si.disconnected_at::text, psi.last_verified_name
+          `SELECT si.project_id, si.section_scope, si.is_folder_root, si.hidden_from_section,
+                  si.disconnected_at::text,
+                  COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS last_verified_name
              FROM source_inclusions si
              JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
             WHERE si.id = $1 AND si.org_id = $2`,
           [targetId, orgId]
         );
         const row = sRes.rows[0];
-        if (row) {
-          let resolvedKind = targetKind;
-          if (targetKind === 'source_inclusion') {
-            if (row.section_scope === 'project_documents') resolvedKind = 'project_document';
-            else if (row.section_scope === 'project_library') resolvedKind = 'project_library_item';
-            else if (row.section_scope === 'organisation_library') resolvedKind = 'organisation_library_item';
-            else resolvedKind = row.is_folder_root ? 'work_space_folder' : 'work_space_file';
+        if (!row) {
+          if (
+            options?.allowLegacyUnlinkedSourceInclusion &&
+            targetKind === 'source_inclusion' &&
+            effectiveProjectId
+          ) {
+            return { accessible: true };
           }
-          return {
-            accessible: true,
-            liveLabel: row.last_verified_name,
-            resolvedKind,
-            sectionScope: row.section_scope,
-            isFolder: row.is_folder_root,
-            temporarilyUnavailable: row.disconnected_at !== null
-          };
+          return { accessible: false };
         }
+        if (projectId && row.project_id && row.project_id !== projectId) {
+          return { accessible: false };
+        }
+        const resolvedProjectId = row.project_id ?? projectId;
+        if (resolvedProjectId) {
+          const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
+            null,
+            auth,
+            resolvedProjectId
+          );
+          if (effective.level === 'none' || projectLifecycle === 'trashed') {
+            return { accessible: false };
+          }
+          if (row.hidden_from_section && effective.level === 'view') {
+            return { accessible: false };
+          }
+        } else if (row.section_scope !== 'organisation_library') {
+          return { accessible: false };
+        }
+
+        let resolvedKind = targetKind;
+        if (targetKind === 'source_inclusion') {
+          if (row.section_scope === 'project_documents') resolvedKind = 'project_document';
+          else if (row.section_scope === 'project_library') resolvedKind = 'project_library_item';
+          else if (row.section_scope === 'organisation_library') resolvedKind = 'organisation_library_item';
+          else resolvedKind = row.is_folder_root ? 'work_space_folder' : 'work_space_file';
+        }
+        return {
+          accessible: true,
+          liveLabel: row.last_verified_name,
+          resolvedKind,
+          sectionScope: row.section_scope,
+          isFolder: row.is_folder_root,
+          temporarilyUnavailable: row.disconnected_at !== null
+        };
       } catch {
-        // Non-UUID or local-only inclusion: preserve access if parent project check succeeded
+        // Non-UUID local-only desktop inclusion: allow only when parent project access succeeded
+        if (effectiveProjectId && !UUID_PATTERN.test(targetId)) {
+          return { accessible: true };
+        }
+        return { accessible: false };
       }
     }
 
+    if (targetKind === 'project' || !effectiveProjectId) {
+      return { accessible: false };
+    }
     return { accessible: true };
   }
 
@@ -1040,7 +1092,8 @@ export class BoardsPinsService {
         actor.orgId,
         p.target_kind,
         p.target_id,
-        p.project_id
+        p.project_id,
+        { allowLegacyUnlinkedSourceInclusion: true }
       );
       if (!access.accessible) {
         // Distinct from Boards: confirmed revocation/trash PERMANENTLY removes the Pin!
@@ -1049,16 +1102,7 @@ export class BoardsPinsService {
       }
       // Filter out ineligible legacy kinds (e.g. task, board, project_note) per Product §5.1
       const canonicalKind = access.resolvedKind ?? p.target_kind;
-      const eligibleQuickAccessKinds = new Set([
-        'project',
-        'work_space_file',
-        'work_space_folder',
-        'project_library_item',
-        'organisation_library_item',
-        'project_document',
-        'source_inclusion'
-      ]);
-      if (!eligibleQuickAccessKinds.has(canonicalKind)) {
+      if (!ELIGIBLE_QUICK_ACCESS_PIN_KINDS.has(canonicalKind)) {
         continue;
       }
       activePins.push({
@@ -1083,12 +1127,16 @@ export class BoardsPinsService {
     if (actor.orgLifecycle === 'restricted') {
       throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot pin items while organisation is read-only');
     }
+    if (!ELIGIBLE_QUICK_ACCESS_PIN_KINDS.has(input.targetKind)) {
+      throw new DomainError('VALIDATION_ERROR', 'This item type cannot be pinned');
+    }
     const access = await this.isSourceCurrentlyAccessible(
       auth,
       actor.orgId,
       input.targetKind,
       input.targetId,
-      input.projectId ?? null
+      input.projectId ?? null,
+      { allowLegacyUnlinkedSourceInclusion: false }
     );
     if (!access.accessible) {
       throw new DomainError('FORBIDDEN', 'You do not have access to pin this item');

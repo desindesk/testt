@@ -1,3 +1,5 @@
+import { anchorPanelEnd } from '../components/anchorPanel';
+import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BOARD_BROWSE_CATEGORIES,
@@ -11,6 +13,7 @@ import {
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Overlays';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState } from '../components/StructureAndForms';
 
 export interface BoardDetailsPayload {
@@ -323,6 +326,18 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
     }
   };
 
+  const openNewBoard = () => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const draft = JSON.parse(raw) as { description?: string };
+        setDraftDesc(draft.description ?? '');
+      }
+    } catch { /* optional draft */ }
+    setCreatingInline(true);
+  };
+  useWorkspaceShortcut('createBoard', !isRestricted && !activeBoard && !creatingInline && !trashMode, openNewBoard);
+
   // ===========================================================================
   // 1. DIRECT INLINE NEW BOARD CREATION (§6 — no creation modal)
   // ===========================================================================
@@ -617,6 +632,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               </Button>
               {cardMenuId === p.id ? (
                 <div
+                  ref={anchorPanelEnd}
                   role="menu"
                   data-testid={`card-menu-${p.id}`}
                   style={{
@@ -697,22 +713,19 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
             ← Back to Boards
           </Button>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div role="group" aria-label="Board layout" style={{ display: 'inline-flex', gap: '4px' }}>
-              {(['stacked', 'grid'] as BoardLayout[]).map((lyt) => (
-                <Button
-                  key={lyt}
-                  variant={board.layout === lyt ? 'primary' : 'secondary'}
-                  size="sm"
-                  data-testid={`board-layout-${lyt}`}
-                  disabled={isRestricted}
-                  onClick={() =>
-                    void onUpdateBoard(board.id, { layout: lyt, expectedRevision: board.rowRevision })
-                  }
-                >
-                  {lyt === 'stacked' ? 'Stacked' : 'Grid'}
-                </Button>
-              ))}
-            </div>
+            <SegmentedControl
+              mode="group"
+              size="sm"
+              ariaLabel="Board layout"
+              value={board.layout}
+              onChange={(lyt) =>
+                void onUpdateBoard(board.id, { layout: lyt, expectedRevision: board.rowRevision })
+              }
+              options={[
+                { id: 'stacked', label: 'Stacked', testId: 'board-layout-stacked', disabled: isRestricted },
+                { id: 'grid', label: 'Grid', testId: 'board-layout-grid', disabled: isRestricted }
+              ]}
+            />
             {!isRestricted ? (
               <>
                 <Button
@@ -1005,6 +1018,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                       </Button>
                       {sectionMenuId === sec.id ? (
                         <div
+                          ref={anchorPanelEnd}
                           role="menu"
                           style={{
                             position: 'absolute',
@@ -1256,6 +1270,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 </Button>
                 {viewMenuOpen ? (
                   <div
+                    ref={anchorPanelEnd}
                     role="menu"
                     data-testid="boards-view-menu"
                     style={{
@@ -1345,6 +1360,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 </Button>
                 {listOverflowOpen ? (
                   <div
+                    ref={anchorPanelEnd}
                     role="menu"
                     style={{
                       position: 'absolute',
@@ -1383,16 +1399,8 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                   variant="primary"
                   size="sm"
                   data-testid="new-board-btn"
-                  onClick={() => {
-                    try {
-                      const raw = localStorage.getItem(draftKey);
-                      if (raw) {
-                        const d = JSON.parse(raw) as { description?: string };
-                        setDraftDesc(d.description ?? '');
-                      }
-                    } catch { /* ignore */ }
-                    setCreatingInline(true);
-                  }}
+                  title={workspaceShortcutLabel('createBoard')}
+                  onClick={openNewBoard}
                 >
                   + New Board
                 </Button>
@@ -1577,6 +1585,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                     </Button>
                     {boardRowMenuId === b.id ? (
                       <div
+                        ref={anchorPanelEnd}
                         role="menu"
                         style={{
                           position: 'absolute',

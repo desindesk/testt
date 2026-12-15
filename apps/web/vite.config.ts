@@ -13,6 +13,7 @@ export default defineConfig({
       '@cwos/sync-contracts': path.resolve(import.meta.dirname, '../../packages/sync-contracts/src/index.ts'),
       '@cwos/desktop-contracts': path.resolve(import.meta.dirname, '../../packages/desktop-contracts/src/index.ts'),
       '@cwos/ui/tokens.css': path.resolve(import.meta.dirname, '../../packages/ui/src/tokens/tokens.css'),
+      '@cwos/ui/chat': path.resolve(import.meta.dirname, '../../packages/ui/src/chat/ChatWorkspace.tsx'),
       '@cwos/ui': path.resolve(import.meta.dirname, '../../packages/ui/src/index.ts')
     }
   },

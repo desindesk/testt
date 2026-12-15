@@ -233,8 +233,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: '8px',
-            padding: '8px',
+            gap: 'var(--cw-space-2)',
+            padding: 'var(--cw-space-2)',
             borderBottom: '1px solid var(--cw-border-subtle)',
             background: 'var(--cw-bg-canvas)'
           }}

@@ -319,6 +319,22 @@ export async function executeSafeFileOperation(
         message: permCheck.reason ?? 'OS permission denied on move source or descendant'
       };
     }
+    // On one disk a move is a rename: nothing is copied or deleted, and the file keeps its ID, so the app still
+    // recognises it. Replacing a file and moving between disks use copy, verify, delete below.
+    if (!input.simulateFaultAfterCopy && !(await pathExists(resolved.finalPath))) {
+      try {
+        await fs.rename(input.sourcePath, resolved.finalPath);
+        return {
+          state: 'confirmed',
+          destinationPath: resolved.finalPath,
+          verifiedSha256Match: true,
+          sourceStillExists: await pathExists(input.sourcePath),
+          message: 'Moved'
+        };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+      }
+    }
   }
 
   const sourceStat = await fs.stat(input.sourcePath);

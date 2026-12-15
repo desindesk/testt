@@ -31,6 +31,8 @@ import {
   ObserveSourceBackendRequestSchema,
   RegisterDeviceMappingRequest,
   RegisterDeviceMappingRequestSchema,
+  RenameOrgWorkSpaceStageRequest,
+  RenameOrgWorkSpaceStageRequestSchema,
   RegisterSourceRequest,
   RegisterSourceRequestSchema,
   SetInclusionVisibilityBackendRequest,
@@ -567,7 +569,12 @@ export class SourcesService {
         ORDER BY sort_order ASC, label ASC`,
       [actor.orgId, allowInactive]
     );
+    const history = await this.db.query<{ label: string; previous_labels: string[] }>(
+      `SELECT label, previous_labels FROM org_work_space_stages
+        WHERE org_id = $1 AND cardinality(previous_labels) > 0`, [actor.orgId]
+    );
     return {
+      stageAliases: Object.fromEntries(history.rows.flatMap((row) => row.previous_labels.map((old) => [old, row.label]))),
       stages: res.rows.map((r) => ({
         id: r.id,
         label: r.label,
@@ -577,17 +584,56 @@ export class SourcesService {
     };
   }
 
-  async updateOrgApprovedStages(
-    auth: AuthenticatedRequestContext,
-    input: UpdateOrgWorkSpaceStagesRequest
-  ) {
+  async renameOrgApprovedStage(auth: AuthenticatedRequestContext, stageId: string, input: RenameOrgWorkSpaceStageRequest) {
+    const actor = this.assertCanConfigureStages(auth);
+    const label = input.label.trim();
+    await this.db.withTransaction(async (tx) => {
+      await tx.query('SELECT id FROM organisations WHERE id = $1 FOR UPDATE', [actor.orgId]);
+      const result = await tx.query<{ label: string; previous_labels: string[] }>(
+        'SELECT label, previous_labels FROM org_work_space_stages WHERE id::text = $1 AND org_id = $2', [stageId, actor.orgId]
+      );
+      const stage = result.rows[0];
+      if (!stage) throw new DomainError('NOT_FOUND', 'Stage not found');
+      if (stage.label !== input.expectedLabel) throw new DomainError('CONFLICT', 'The Stage was renamed elsewhere. Reopen Stage configuration.');
+      if (stage.label === label) return;
+      const conflict = await tx.query(
+        `SELECT id FROM org_work_space_stages s WHERE org_id = $1 AND id::text <> $2
+          AND (lower(label) = lower($3) OR EXISTS (
+            SELECT 1 FROM unnest(s.previous_labels) AS previous(name) WHERE lower(previous.name) = lower($3)
+          ))`, [actor.orgId, stageId, label]
+      );
+      if (conflict.rows.length) throw new DomainError('VALIDATION_ERROR', 'A Stage already uses or previously used that label.');
+      const aliases = [...new Set([...stage.previous_labels, stage.label])].filter((old) => old !== label);
+      await tx.query(
+        'UPDATE org_work_space_stages SET label = $1, previous_labels = $2 WHERE id::text = $3 AND org_id = $4',
+        [label, aliases, stageId, actor.orgId]
+      );
+      await tx.query(
+        `UPDATE section_file_contexts SET stage = $1, row_revision = row_revision + 1,
+           field_revisions = jsonb_set(field_revisions, '{stage}', to_jsonb(COALESCE((field_revisions->>'stage')::int, 1) + 1)),
+           updated_at = now()
+         WHERE org_id = $2 AND stage = ANY($3::text[])`, [label, actor.orgId, aliases]
+      );
+    });
+    return this.listOrgApprovedStages(auth, true);
+  }
+
+  private assertCanConfigureStages(auth: AuthenticatedRequestContext) {
     const actor = this.policy.toActorContext(auth);
     if (actor.role !== 'admin' && actor.role !== 'owner') {
       throw new DomainError('FORBIDDEN', 'Only Organisation Admin or Owner may update approved Stages');
     }
-    if (auth.activeMembership!.orgLifecycle !== 'active') {
+    if (auth.activeMembership?.orgLifecycle !== 'active') {
       throw new DomainError('RESTRICTED_READ_ONLY', 'Organisation is read-only');
     }
+    return actor;
+  }
+
+  async updateOrgApprovedStages(
+    auth: AuthenticatedRequestContext,
+    input: UpdateOrgWorkSpaceStagesRequest
+  ) {
+    const actor = this.assertCanConfigureStages(auth);
     const seenLabels = new Set<string>();
     for (const s of input.stages) {
       const normalized = s.label.trim().toLowerCase();
@@ -600,12 +646,28 @@ export class SourcesService {
       seenLabels.add(normalized);
     }
     await this.db.withTransaction(async (tx) => {
-      await tx.query(`DELETE FROM org_work_space_stages WHERE org_id = $1`, [actor.orgId]);
+      await tx.query('SELECT id FROM organisations WHERE id = $1 FOR UPDATE', [actor.orgId]);
+      const labels = input.stages.map((stage) => stage.label.trim());
+      const reserved = await tx.query(
+        `SELECT id FROM org_work_space_stages s WHERE org_id = $1 AND EXISTS (
+          SELECT 1 FROM unnest(s.previous_labels) AS previous(name)
+          JOIN unnest($2::text[]) AS incoming(name) ON lower(previous.name) = lower(incoming.name)
+          WHERE lower(s.label) <> lower(incoming.name)
+        )`, [actor.orgId, labels]
+      );
+      if (reserved.rows.length) throw new DomainError('VALIDATION_ERROR', 'A Stage label is reserved by a previous rename.');
+      // Existing assignments can still refer to an omitted Stage on another device.
+      await tx.query(
+        `UPDATE org_work_space_stages SET is_active = false WHERE org_id = $1 AND NOT (label = ANY($2::text[]))`,
+        [actor.orgId, labels]
+      );
       for (let i = 0; i < input.stages.length; i += 1) {
         const s = input.stages[i]!;
         await tx.query(
           `INSERT INTO org_work_space_stages (org_id, label, sort_order, is_active)
-           VALUES ($1, $2, $3, $4)`,
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (org_id, label) DO UPDATE
+           SET sort_order = EXCLUDED.sort_order, is_active = EXCLUDED.is_active`,
           [actor.orgId, s.label.trim(), s.sortOrder ?? i, s.isActive ?? true]
         );
       }
@@ -1191,7 +1253,15 @@ export class SourcesService {
               EXISTS (
                 SELECT 1 FROM user_pins up
                  WHERE up.org_id = si.org_id AND up.owner_account_id = $4
-                   AND up.target_kind = 'source_inclusion' AND up.target_id = si.id
+                   AND up.target_kind IN (
+                     'source_inclusion',
+                     'work_space_file',
+                     'work_space_folder',
+                     'project_document',
+                     'project_library_item',
+                     'organisation_library_item'
+                   )
+                   AND up.target_id = si.id
               ) AS is_pinned
          FROM source_inclusions si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
@@ -1318,7 +1388,7 @@ export class SourcesService {
       };
     });
 
-    const { stages } = await this.listOrgApprovedStages(auth);
+    const { stages, stageAliases } = await this.listOrgApprovedStages(auth);
     const dashboardSummary =
       sectionScope === 'work_space'
         ? computeProjectWorkSpaceDashboardSummary(
@@ -1336,6 +1406,7 @@ export class SourcesService {
       entries: enrichedEntries,
       connections: Array.from(connSummaryMap.values()),
       approvedStages: stages,
+      stageAliases,
       dashboardSummary,
       needsAttentionConnectionCount: attentionConnections.size
     };
@@ -1394,21 +1465,17 @@ export class SourcesService {
       await this.policy.assertProjectAction(null, auth, inc.project_id, 'manage_sources');
     }
 
-    // Validate optional studio-defined Stage against Organisation-approved Stages (§15)
-    if (typeof input.stage === 'string' && input.stage.trim().length > 0) {
-      const stageRes = await this.db.query<{ id: string }>(
-        `SELECT id FROM org_work_space_stages WHERE org_id = $1 AND label = $2 AND is_active = true`,
-        [actor.orgId, input.stage.trim()]
-      );
-      if (stageRes.rows.length === 0) {
-        throw new DomainError(
-          'PRECONDITION_FAILED',
-          `Stage '${input.stage}' is not an active Organisation-approved Stage`
-        );
-      }
-    }
-
     return this.db.withTransaction(async (tx) => {
+      let canonicalStage = input.stage === undefined ? undefined : input.stage?.trim() || null;
+      if (canonicalStage) {
+        await tx.query('SELECT id FROM organisations WHERE id = $1 FOR SHARE', [actor.orgId]);
+        const stageRes = await tx.query<{ label: string }>(
+          `SELECT label FROM org_work_space_stages WHERE org_id = $1 AND is_active = true
+            AND (label = $2 OR $2 = ANY(previous_labels))`, [actor.orgId, canonicalStage]
+        );
+        if (!stageRes.rows[0]) throw new DomainError('PRECONDITION_FAILED', `Stage '${input.stage}' is not an active Organisation-approved Stage`);
+        canonicalStage = stageRes.rows[0].label;
+      }
       const curRes = await tx.query<{
         description: string | null;
         stage: string | null;
@@ -1445,7 +1512,7 @@ export class SourcesService {
         },
         patch: {
           description: input.description,
-          stage: input.stage !== undefined ? (input.stage?.trim() || null) : undefined,
+          stage: canonicalStage,
           progress: input.progress,
           referenceNumber: input.referenceNumber
         },
@@ -2029,6 +2096,15 @@ export class SourcesController {
     @Body(new ZodValidationPipe(UpdateOrgWorkSpaceStagesRequestSchema)) body: UpdateOrgWorkSpaceStagesRequest
   ) {
     return this.sourcesService.updateOrgApprovedStages(auth, body);
+  }
+
+  @Patch('orgs/stages/:stageId')
+  renameOrgStage(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('stageId') stageId: string,
+    @Body(new ZodValidationPipe(RenameOrgWorkSpaceStageRequestSchema)) body: RenameOrgWorkSpaceStageRequest
+  ) {
+    return this.sourcesService.renameOrgApprovedStage(auth, stageId, body);
   }
 
   @Get('preferences/work-space')

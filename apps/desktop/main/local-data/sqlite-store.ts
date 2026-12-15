@@ -374,6 +374,42 @@ export class LocalSqliteStore {
     return this.locked || !this.activeSession;
   }
 
+  private nativePinTable() {
+    this.db.exec(`CREATE TABLE IF NOT EXISTS native_project_pins (
+      account_id TEXT NOT NULL,
+      org_id TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (account_id, org_id, target_id)
+    )`);
+  }
+
+  listNativeProjectPins() {
+    const { accountId, orgId } = this.getActiveSession();
+    this.nativePinTable();
+    return this.db.prepare(`SELECT target_id AS targetId, project_id AS projectId, created_at AS createdAt
+      FROM native_project_pins WHERE account_id = ? AND org_id = ? ORDER BY created_at DESC`)
+      .all(accountId, orgId) as Array<{ targetId: string; projectId: string; createdAt: string }>;
+  }
+
+  setNativeProjectPin(targetId: string, projectId: string | null) {
+    const session = this.getActiveSession();
+    if (session.knownRevoked || session.orgLifecycle !== 'active') {
+      throw new DomainError('FORBIDDEN', 'Cannot change pins in this workspace session');
+    }
+    const { accountId, orgId } = session;
+    this.nativePinTable();
+    if (projectId) {
+      this.db.prepare(`INSERT OR IGNORE INTO native_project_pins
+        (account_id, org_id, target_id, project_id, created_at) VALUES (?, ?, ?, ?, ?)`)
+        .run(accountId, orgId, targetId, projectId, new Date().toISOString());
+    } else {
+      this.db.prepare('DELETE FROM native_project_pins WHERE account_id = ? AND org_id = ? AND target_id = ?')
+        .run(accountId, orgId, targetId);
+    }
+  }
+
   getActiveSession(): LocalStoreSession {
     if (this.locked || !this.activeSession) {
       throw new DomainError('UNAUTHENTICATED', 'Local workspace session is locked');

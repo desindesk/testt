@@ -110,25 +110,10 @@ export const HierarchyTree: React.FC<{
       <button
         key={node.id}
         type="button"
+        className="cw-sidebar-tree-btn"
         aria-current={active ? 'page' : undefined}
         onClick={() => onSelectProject(node.id)}
-        style={{
-          position: 'relative',
-          overflow: 'hidden',
-          display: 'block',
-          width: '100%',
-          padding: `5px 8px 5px ${depth * 12 + 18}px`,
-          border: active ? '1px solid var(--cw-selection-border)' : '1px solid transparent',
-          borderRadius: 'var(--cw-radius-sm)',
-          background: active ? 'var(--cw-selection-bg)' : 'transparent',
-          color: active ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
-          boxShadow: active ? 'inset 3px 0 0 var(--cw-selection)' : undefined,
-          font: 'inherit',
-          fontSize: '13px',
-          fontWeight: active ? 600 : 400,
-          textAlign: 'left',
-          cursor: 'pointer'
-        }}
+        style={{ paddingLeft: `${depth * 12 + 18}px` }}
       >
         {node.label}
       </button>
@@ -242,7 +227,7 @@ export const ToastUndoBanner: React.FC<{
       boxShadow: 'var(--cw-shadow-lg)',
       display: 'flex',
       alignItems: 'center',
-      gap: '12px',
+      gap: 'var(--cw-space-3)',
       zIndex: 60
     }}
   >
@@ -320,7 +305,7 @@ export const StructuredFormWrapper: React.FC<{
       </div>
       {children}
       {editing ? (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
           <Button
             variant="secondary"
             disabled={saving}
@@ -342,7 +327,7 @@ export const StructuredFormWrapper: React.FC<{
           announce
           title="You have unsaved changes."
           action={
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
               <Button size="sm" variant="secondary" onClick={() => setConfirmDiscard(false)}>
                 Stay
               </Button>
