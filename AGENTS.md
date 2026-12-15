@@ -69,3 +69,29 @@ Final report, concise and evidence-based:
 5. Remaining blockers and next in-scope step, if any.
 
 Final status: **COMPLETED AND VERIFIED**, **IMPLEMENTED — VERIFICATION INCOMPLETE**, or **PARTIALLY COMPLETED — BLOCKED**. Stop at the assigned boundary. Never claim production readiness without the applicable evidence.
+
+## Interaction standards
+
+Let users move between mouse, keyboard and touch using familiar platform conventions. Make common actions direct and discoverable. Reuse shared commands and context menus, keep advanced controls behind progressive disclosure, and retain accessible alternatives when removing redundant overflow menus. Default safe temporary interfaces to outside-pointer and Escape dismissal. Preserve drafts, selection and navigation context within the approved scope. Use non-blocking feedback and keep required confirmation for consequential actions.
+
+Enforce effective access at all command entry points and at execution. Reuse the official design system, measure representative workflows before performance changes, and update the existing Help & Guide with the interactions that actually ship.
+
+## Implementation handover
+
+Complete applicable implementation in the repository and run focused automated checks and available builds. The product owner performs manual UX acceptance, native platform review and manual synchronisation checks. Manual acceptance, benchmarks, screenshots and recordings are optional agent evidence and do not gate implementation handover. Report implementation, automated checks, generated builds, build blockers and owner acceptance separately. Preserve security and the official design system.
+
+## Adaptive interaction refinement
+
+**Profile trigger (approved, do not restore earlier designs).** Avatar, name and arrow are one pill. At rest it is transparent with a 1px transparent border. On hover and while the menu is open (`aria-expanded` is the source of truth) it has a 1px Carbon `#182137` outline and Lavender `#F2F0F9` fill; the name stays Carbon. Dark mode uses the primary text token for the outline. Never purple, never a ring around only the avatar, no size change between states, and hover never opens the menu. Keep the separate keyboard focus ring. The menu is 260 to 280px wide: name and email; My Profile, Settings, Theme (Light, Dark, System inline); Help & Guide, Sign Out. Theme applies at once and leaves the menu open.
+
+**Stages.** Organisation Stage management sits in the Work Space Stage picker, only for people who may configure Stages. Configuring and assigning are separate permissions, both enforced by the API. Rename keeps assignments through `previous_labels`. Never delete a Stage that may be assigned: deactivate it.
+
+**No decorative accent lines.** No coloured left or top edges on cards, alerts, schedule items or navigation, and no gradients or glow on borders. Use a uniform 1px border, tint, icon or label. This overrides older design-system text.
+
+**Menus and pickers.** Render the panel inside its trigger's wrapper and attach `anchorPanelStart` or `anchorPanelEnd` (`packages/ui/src/components/anchorPanel.ts`) for collision, height and resize handling. Use `useTemporaryOverlay` for dismissal. Unsaved input must survive an outside click.
+
+**Loading.** Lists take a `ListLoadState` and show `ListStatus` until records exist, so loading, offline and failed never look empty. Keep visible records during refresh. Every request ends in success, error or cancelled. Describe only the work actually happening.
+
+**AI & Search suggestions.** Advertise only lookups the search service can answer. It matches words; it does not interpret questions. Rotation is local, about every four seconds, and stops while focused, filled, processing, hidden or in the background.
+
+**Adaptive layout.** Toolbars wrap, selects may shrink, and only tables, Boards and calendars scroll sideways, inside their own area. Run `tests/e2e/adaptive-ui-responsive.spec.ts` after layout changes. Icons come from `components/Icons.tsx` (Ant Design only).

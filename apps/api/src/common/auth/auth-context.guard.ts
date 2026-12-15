@@ -782,12 +782,17 @@ export class AuthContextGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<RequestWithAuth>();
+    req.authContext = await this.authenticate(req);
+    return true;
+  }
+
+  /** Also used to re-check a long-lived connection. */
+  async authenticate(req: Request): Promise<AuthenticatedRequestContext> {
     const token = extractBearerOrSessionToken(req);
     if (!token) {
       throw new DomainError('UNAUTHENTICATED', 'Missing authentication credential');
     }
-    req.authContext = await resolveAuthenticatedContext(this.db, this.adapter, token);
-    return true;
+    return resolveAuthenticatedContext(this.db, this.adapter, token);
   }
 }
 

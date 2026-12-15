@@ -125,3 +125,27 @@ Requested: a single EXE with everything built in. Guide: [docs/LOCAL-DEMO-EDITIO
 - **Production Lock:** `<DesignSystemProvider allowDevOverrides={false}>` enforced in `apps/web/src/main.tsx` and `apps/mobile/src/App.tsx`; archived variants (`minimal`, `balanced`, `equilibrium`) disabled in production.
 - **Root Provider & Builds:** Synced `apps/web/dist` (`index-BL9ZY4Gb.css` + `index-DeHNsu0s.js` + Inter Variable fonts) with both Windows Desktop editions (`apps/desktop/release/win-unpacked/Creative Work OS.exe`, `apps/desktop/release/Creative Work OS Setup 0.1.0.exe`, `apps/desktop/release-local-demo/win-unpacked/Creative Work OS Local Demo.exe`, and `apps/desktop/release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe`) via `npm run build`, `npm run package:desktop`, and `npm run package:desktop -- --edition=local-demo`.
 - **Verification & Evidence:** Compiled deliverables archived in `creative-work-os-equilibrium-enhanced-integration.zip` alongside `DESIGN-SYSTEM-INTEGRATION-REPORT.md`, `DESIGN-SYSTEM-SCREEN-COVERAGE.csv`, `DESIGN-SYSTEM-COMPONENT-COMPLIANCE.csv`, `DESIGN-SYSTEM-REGRESSION-TEST-RESULTS.md`, `screenshot-manifest.csv`, `screenshot-index.html`, and 51 Web + Electron screenshots in `screenshots/`.
+
+### Product-wide usability refinement
+
+Implemented a focused shared-menu and Task interaction pass for request §§5–8, 12, 15, 31 and 49. Full workspace type checking passed. Product-wide acceptance remains open. Runtime evidence and outstanding scope are tracked in docs/usability-evidence.
+
+The isolated full-stack Chrome Tasks scenario passed, including outside-click, keyboard menu focus and dismissal, restricted menu visibility, deletion, recovery and offline synchronisation. Targeted lint and production build passed.
+
+Global Projects now opens its existing New Project form by keyboard. Searchable Help reads the binding from the registry. Workspace typecheck, targeted lint and the isolated full-stack Phase 05 Chrome test passed. Product-wide shortcut and capture coverage remain open.
+
+### Implementation-first usability follow-up
+
+Creation shortcuts are registered against existing Task, Meeting, Event, Reminder, Note, Project and Board forms. Profile Preferences saves optional account/platform bindings and Help & Guides reads effective mappings. Home and Help & Guides offer navigation shortcuts. Shared menu dismissal and file context actions are wired through the existing permission and action paths.
+
+Final automated checks for this pass passed: workspace typecheck, targeted ESLint, 11 focused unit tests, and the Projects, Work Space and Tasks scenarios in isolated Chrome. The Web build and Mobile TypeScript output were generated. The unpacked Windows x64 executable was generated with the same renderer asset as Web. The NSIS installer did not regenerate because an installer dependency download failed DNS resolution for github.com. Native owner acceptance remains pending.
+
+### Desktop Project file pins
+
+Personal pins for desktop-registered Project files now use device-local storage after live workspace and Project authorization and native source verification. Native Work Space tests passed, including account and Organisation isolation and restricted writes. The standard server permission policy remains in effect for server-registered items.
+
+### Adaptive Profile, Stages and AI & Search
+
+Implemented inline Organisation Stage addition, reordering and deactivation; compact Profile appearance controls; contextual Home and Project prompts; and scoped Work Space and AI processing feedback. Isolated Chrome Phase 04 and Phase 07 scenarios passed after preventing Stage input Enter from bubbling into file activation. Web build and unpacked Windows x64 Local Demo packaging passed.
+
+Completed on 2026-12-16 in the `claude/creative-work-os-ui-e59536` worktree, on top of the uncommitted work above: Stage rename and permission proof, viewport-aware menus, list loading/error/offline states, search cancel and retry, suggestions on every composer, pre-paint theme, touch targets, narrow-width fixes, removal of remaining accent edges, and Help & Guide topics. Evidence and statuses are in `docs/adaptive-ui-evidence/`. Open items are in KNOWN-ISSUES.md.

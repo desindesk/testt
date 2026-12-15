@@ -1,3 +1,4 @@
+import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useMemo, useState } from 'react';
 import {
   MEETING_AGENDA_PLACEHOLDER,
@@ -10,7 +11,9 @@ import {
   resolveDefaultMeetingTab
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ListStatus, type ListLoadState } from '../components/Loading';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
+import { SegmentedControl } from '../components/SegmentedControl';
 
 export interface MeetingWorkspaceData {
   meeting: ScheduleItemSummary;
@@ -42,6 +45,8 @@ export interface MeetingWorkspaceData {
 }
 
 export interface MeetingsWorkspaceProps {
+  loadState?: ListLoadState;
+  onReload?: () => void;
   scope: 'my_work' | 'project';
   currentProjectId?: string;
   currentProjectName?: string;
@@ -100,6 +105,8 @@ export interface MeetingsWorkspaceProps {
 }
 
 export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
+  loadState = 'ready',
+  onReload,
   scope,
   currentProjectId,
   currentProjectName,
@@ -197,9 +204,12 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   );
 
   // Full Create Mode
+  const openNewMeeting = () => setCreating(true);
+  useWorkspaceShortcut('createMeeting', canCreate && !isRestricted && !creating && !activeMeeting, openNewMeeting);
+
   if (creating) {
     return (
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '640px' }}>
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', maxWidth: '640px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h1 style={{ margin: 0, fontSize: '20px' }}>New Meeting</h1>
           <Button variant="secondary" size="sm" onClick={() => setCreating(false)}>
@@ -235,7 +245,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}
         >
           <input required placeholder="Meeting title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--cw-space-2)' }}>
             <input type="datetime-local" value={newStartsAt} onChange={(e) => setNewStartsAt(e.target.value)} />
             <input type="datetime-local" value={newEndsAt} onChange={(e) => setNewEndsAt(e.target.value)} />
           </div>
@@ -255,7 +265,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           )}
           <input placeholder="Location (optional)" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
           <input placeholder="Link (optional)" value={newLinkUrl} onChange={(e) => setNewLinkUrl(e.target.value)} />
-          <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', gap: 'var(--cw-space-2)', justifyContent: 'flex-end' }}>
             <Button variant="secondary" size="sm" onClick={() => setCreating(false)}>
               Cancel
             </Button>
@@ -284,11 +294,11 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
 
     return (
       <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
           <Button variant="ghost" size="sm" onClick={() => void onSelectMeeting(null)}>
             ← Back to Meetings
           </Button>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
             {meeting.permissions.canSendInvitations && meeting.hasPendingSend ? (
               <Button variant="primary" size="sm" onClick={() => void onSendInvitations(meeting.id)}>
                 Send…
@@ -315,7 +325,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         {/* Lightweight Header */}
         <header style={{ borderBottom: '1px solid var(--cw-border-subtle)', paddingBottom: '10px' }}>
           <h1 style={{ margin: '0 0 4px', fontSize: '20px' }}>{meeting.title}</h1>
-          <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+          <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)', display: 'flex', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
             <span>
               {meeting.startsAt.slice(0, 16).replace('T', ' ')} – {meeting.endsAt.slice(11, 16)}
             </span>
@@ -334,38 +344,19 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         </header>
 
         {/* Exactly Three Primary Content Tabs: Agenda · Minutes · Related Tasks */}
-        <div role="tablist" aria-label="Meeting sections" style={{ display: 'flex', gap: '8px' }}>
-          {(
-            [
-              ['agenda', 'Agenda'],
-              ['minutes', 'Minutes'],
-              ['related_tasks', 'Related Tasks']
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === key}
-              onClick={() => setTabByMeeting((prev) => ({ ...prev, [meeting.id]: key }))}
-              style={{
-                padding: '6px 12px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: `1px solid ${activeTab === key ? 'var(--cw-selection-border)' : 'var(--cw-border-strong)'}`,
-                background: activeTab === key ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
-                color: activeTab === key ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
-                fontWeight: activeTab === key ? 600 : 500,
-                fontSize: '13px',
-                cursor: 'pointer'
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          ariaLabel="Meeting sections"
+          value={activeTab}
+          onChange={(key) => setTabByMeeting((prev) => ({ ...prev, [meeting.id]: key }))}
+          options={[
+            { id: 'agenda', label: 'Agenda' },
+            { id: 'minutes', label: 'Minutes' },
+            { id: 'related_tasks', label: 'Related Tasks' }
+          ]}
+        />
 
         {activeTab === 'agenda' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
             <textarea
               aria-label="Agenda"
               rows={8}
@@ -390,7 +381,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             />
           </div>
         ) : activeTab === 'minutes' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
             <textarea
               aria-label="Minutes"
               rows={10}
@@ -424,7 +415,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                   await onCreateRelatedTask(meeting.id, newTaskTitle.trim(), meeting.projectId);
                   setNewTaskTitle('');
                 }}
-                style={{ display: 'flex', gap: '8px' }}
+                style={{ display: 'flex', gap: 'var(--cw-space-2)' }}
               >
                 <input
                   placeholder="New Task title…"
@@ -526,12 +517,12 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             fontSize: '13px',
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '16px'
+            gap: 'var(--cw-space-4)'
           }}
         >
           {/* Attachments */}
           <div data-testid="meeting-attachments-section" className="cw-meeting-section">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <strong>Attachments ({activeMeeting.attachments.length})</strong>
               {meeting.permissions.canEdit && !isRestricted && onAddAttachment ? (
                 <Button
@@ -561,14 +552,14 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
               <div
                 data-testid="meeting-attachment-picker"
                 style={{
-                  marginTop: '8px',
+                  marginTop: 'var(--cw-space-2)',
                   padding: '10px',
                   border: '1px solid var(--cw-border-subtle)',
                   borderRadius: 'var(--cw-radius-md)',
                   background: 'var(--cw-bg-daylight)',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '8px'
+                  gap: 'var(--cw-space-2)'
                 }}
               >
                 <div style={{ display: 'flex', gap: '6px' }}>
@@ -747,7 +738,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
 
           {/* Related (non-Task accessible Creative Work OS records) */}
           <div data-testid="meeting-related-section" className="cw-meeting-section">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <strong>Related ({activeMeeting.relatedItems.length})</strong>
               {meeting.permissions.canEdit && !isRestricted && onAddRelatedItem ? (
                 <Button
@@ -779,14 +770,14 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
               <div
                 data-testid="meeting-related-picker"
                 style={{
-                  marginTop: '8px',
+                  marginTop: 'var(--cw-space-2)',
                   padding: '10px',
                   border: '1px solid var(--cw-border-subtle)',
                   borderRadius: 'var(--cw-radius-md)',
                   background: 'var(--cw-bg-daylight)',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '8px'
+                  gap: 'var(--cw-space-2)'
                 }}
               >
                 <input
@@ -937,8 +928,8 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     ));
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
             {scope === 'project' ? 'Project Meetings' : 'Meetings'}
@@ -953,14 +944,14 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           ) : null}
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' }}>
-          <select value={filterTime} onChange={(e) => setFilterTime(e.target.value as 'all' | 'upcoming' | 'past')}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center', fontSize: '13px', minWidth: 0 }}>
+          <select aria-label="Filter by time" value={filterTime} onChange={(e) => setFilterTime(e.target.value as 'all' | 'upcoming' | 'past')}>
             <option value="all">Upcoming &amp; Past</option>
             <option value="upcoming">Upcoming</option>
             <option value="past">Past</option>
           </select>
           {scope === 'my_work' ? (
-            <select value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)}>
+            <select aria-label="Filter by Project" value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)}>
               <option value="">All Projects</option>
               {projects.map((p) => (
                 <option key={p.projectId} value={p.projectId}>
@@ -981,15 +972,17 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             Show cancelled
           </label>
           {canCreate && !isRestricted ? (
-            <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+            <Button variant="primary" size="sm" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
               + New Meeting
             </Button>
           ) : null}
         </div>
       </div>
 
-      {filterTime !== 'past' ? (
-        <div className="cw-meeting-section" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {loadState !== 'ready' ? <ListStatus state={loadState} label="Meetings" rowHeight={52} onRetry={onReload} /> : null}
+
+      {loadState === 'ready' && filterTime !== 'past' ? (
+        <div className="cw-meeting-section" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
           <h2 style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-strong)', textTransform: 'uppercase' }}>
             Upcoming ({filteredUpcoming.length})
           </h2>
@@ -1001,8 +994,8 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         </div>
       ) : null}
 
-      {filterTime !== 'upcoming' ? (
-        <div className="cw-meeting-section cw-meeting-section--past" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {loadState === 'ready' && filterTime !== 'upcoming' ? (
+        <div className="cw-meeting-section cw-meeting-section--past" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
           <h2 style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-strong)', textTransform: 'uppercase' }}>
             Past ({filteredPast.length})
           </h2>

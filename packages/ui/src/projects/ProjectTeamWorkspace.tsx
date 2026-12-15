@@ -142,7 +142,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
           flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '12px'
+          gap: 'var(--cw-space-3)'
         }}
       >
         <div>
@@ -152,7 +152,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
           {isFull ? (
             <>
               <Button
@@ -227,7 +227,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       ) : null}
 
       <section aria-label="Project Team Members" data-testid="project-team-members-section">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: '10px' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Members</h3>
           <StatusPill tone="neutral">{data.members.length}</StatusPill>
         </div>
@@ -239,7 +239,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             message="Use + Add Members to invite active Organisation Members directly to this Project Team. Linked Organisation Teams remain separate under Teams."
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
             {data.members.map((member) => (
               <div
                 key={member.membershipId}
@@ -257,7 +257,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: '14px' }}>{member.displayName}</strong>
                     <StatusPill tone="neutral">{ACCESS_LABELS[member.effectiveAccess]}</StatusPill>
                   </div>
@@ -292,7 +292,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       </section>
 
       <section aria-label="Linked Organisation Teams" data-testid="project-team-linked-teams-section">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: '10px' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Teams</h3>
           <StatusPill tone="neutral">{data.linkedTeams.length}</StatusPill>
         </div>
@@ -304,7 +304,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             message="Use + Add Team to link an active Organisation Team with View or Edit access. Team membership updates automatically as Organisation Teams change."
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
             {data.linkedTeams.map((team) => {
               const isOpen = expandedTeams[team.teamId] ?? false;
               return (
@@ -318,7 +318,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                     padding: '10px 12px',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '8px'
+                    gap: 'var(--cw-space-2)'
                   }}
                 >
                   <div
@@ -339,7 +339,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '8px',
+                        gap: 'var(--cw-space-2)',
                         border: 'none',
                         background: 'transparent',
                         color: 'var(--cw-text-primary)',
@@ -357,7 +357,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                     </button>
 
                     {isFull ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                         <select
                           aria-label={`Access level for team ${team.name}`}
                           value={team.level}
@@ -423,7 +423,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
 
       {data.groups.length > 0 ? (
         <section aria-label="Project Groups" data-testid="project-team-groups-section">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: '6px' }}>
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Groups</h3>
             <StatusPill tone="neutral">{data.groups.length}</StatusPill>
           </div>
@@ -447,7 +447,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                     borderRadius: 'var(--cw-radius-md)',
                     border: '1px solid var(--cw-border-subtle)',
                     background: 'var(--cw-bg-surface)',
-                    padding: '12px',
+                    padding: 'var(--cw-space-3)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px'
@@ -459,7 +459,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       flexWrap: 'wrap',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: '8px'
+                      gap: 'var(--cw-space-2)'
                     }}
                   >
                     <strong style={{ fontSize: '14px' }}>{grp.name}</strong>
@@ -530,7 +530,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                   </div>
 
                   {canManageGroups && addableParticipants.length > 0 ? (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center' }}>
                       <select
                         aria-label={`Add Project Team participant to ${grp.name}`}
                         value={pickedId}
@@ -576,7 +576,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         description="Adding individual Members defaults to Edit and preserves any existing independent Project access grants."
         onClose={() => setAddMembersOpen(false)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           {data.availableOrgMembers.length === 0 ? (
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               All active Organisation Members are already individually listed on this Project Team.
@@ -614,7 +614,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                   overflowY: 'auto',
                   border: '1px solid var(--cw-border-subtle)',
                   borderRadius: 'var(--cw-radius-md)',
-                  padding: '8px',
+                  padding: 'var(--cw-space-2)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '6px'
@@ -628,7 +628,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '8px',
+                        gap: 'var(--cw-space-2)',
                         fontSize: '13px',
                         cursor: 'pointer'
                       }}
@@ -655,7 +655,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             </>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setAddMembersOpen(false)}>
               Cancel
             </Button>
@@ -685,7 +685,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         description="Linking an Organisation Team grants View or Edit access dynamically to its current members and never grants Full Access."
         onClose={() => setAddTeamOpen(false)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           {data.availableOrgTeams.length === 0 ? (
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               No unlinked active Organisation Teams available.
@@ -741,7 +741,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             </>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setAddTeamOpen(false)}>
               Cancel
             </Button>
@@ -774,7 +774,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px'
+            gap: 'var(--cw-space-2)'
           }}
         >
           {data.accessGrants.map((row) => (
@@ -795,7 +795,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  gap: '8px',
+                  gap: 'var(--cw-space-2)',
                   flexWrap: 'wrap'
                 }}
               >
@@ -861,7 +861,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         description="Groups help organize Project Team participants and do not grant or alter Project access."
         onClose={() => setCreateGroupOpen(false)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Group name"
             value={newGroupName}
@@ -879,7 +879,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                   overflowY: 'auto',
                   border: '1px solid var(--cw-border-subtle)',
                   borderRadius: 'var(--cw-radius-md)',
-                  padding: '8px',
+                  padding: 'var(--cw-space-2)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '6px'
@@ -888,7 +888,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                 {data.projectTeamParticipants.map((p) => (
                   <label
                     key={p.membershipId}
-                    style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', fontSize: '13px' }}
                   >
                     <input
                       type="checkbox"
@@ -908,7 +908,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             </div>
           ) : null}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setCreateGroupOpen(false)}>
               Cancel
             </Button>
@@ -935,14 +935,14 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         title="Rename Project Group"
         onClose={() => setRenameGroupTarget(null)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Group name"
             value={renameGroupValue}
             onChange={(e) => setRenameGroupValue(e.target.value)}
             required
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setRenameGroupTarget(null)}>
               Cancel
             </Button>

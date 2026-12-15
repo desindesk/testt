@@ -24,3 +24,5 @@ export * from './notifications/notifications';
 export * from './recovery/lifecycle-recovery';
 export * from './portability/portability-links-help';
 export * from './platform/platform-capabilities';
+export * from './chat/chat';
+export * from './layout/layout';

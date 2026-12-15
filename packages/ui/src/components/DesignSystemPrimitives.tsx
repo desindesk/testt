@@ -112,8 +112,8 @@ export interface SemanticBannerProps extends Omit<AlertProps, 'type' | 'message'
 }
 
 /**
- * Approved Equilibrium Enhanced v1.0 notice banner with luminous tint, light border,
- * and crisp 3px clipped expressive left edge.
+ * Approved Equilibrium Enhanced v1.0 notice banner with a luminous tint, light border and icon.
+ * No coloured edge line (AGENTS.md, Adaptive interaction refinement).
  */
 export const SemanticBanner: React.FC<SemanticBannerProps> = ({
   tone = 'information',

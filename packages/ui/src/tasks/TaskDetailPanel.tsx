@@ -144,7 +144,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
         borderRadius: 'var(--cw-radius-lg)',
         background: 'var(--cw-bg-surface)',
         color: 'var(--cw-text-primary)',
-        padding: '16px',
+        padding: 'var(--cw-space-4)',
         display: 'flex',
         flexDirection: 'column',
         gap: '14px',
@@ -235,7 +235,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             </div>
           </>
         ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
             <span data-testid="task-assignees" style={{ overflowWrap: 'anywhere' }}>
               {assigneeSummary(task)}
             </span>
@@ -352,7 +352,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
 
       <div data-testid="task-reminders" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         {reminders.map((r) => (
-          <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+          <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
             <span>Reminder: {reminderSummary(r)}</span>
             <Button
               size="sm"
@@ -452,7 +452,7 @@ const ReminderForm: React.FC<{
               }
         );
       }}
-      style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}
     >
       <Field label="Remind me">
         <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} style={fieldStyle}>
@@ -472,7 +472,7 @@ const ReminderForm: React.FC<{
           />
         </Field>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--cw-space-2)' }}>
           <Field label="When">
             <select value={daysBefore} onChange={(e) => setDaysBefore(Number(e.target.value))} style={fieldStyle}>
               <option value={0}>On the day</option>
@@ -595,7 +595,7 @@ const Comments: React.FC<{
         background: 'var(--cw-bg-subtle)'
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
         <span style={{ fontSize: '12px' }}>
           {c.deletedAt ? null : <strong>{c.authorDisplayName} </strong>}
           <span style={{ color: 'var(--cw-text-muted)' }}>
@@ -684,7 +684,7 @@ const Comments: React.FC<{
         paddingTop: '12px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '8px'
+        gap: 'var(--cw-space-2)'
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

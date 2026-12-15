@@ -267,8 +267,13 @@ export async function startLocalDemoServer(
   await new Promise<void>((resolve) => signInServer.listen(0, '127.0.0.1', () => resolve()));
   oidcBaseUrl = `http://127.0.0.1:${(signInServer.address() as AddressInfo).port}`;
 
+  // Chat files stay in this computer's demo folder. The key sits beside them, which is acceptable only for a demo.
+  const chatKeyFile = path.join(dataDir, 'chat-files.key');
+  if (!fs.existsSync(chatKeyFile)) fs.writeFileSync(chatKeyFile, crypto.randomBytes(32).toString('base64'), { mode: 0o600 });
+
   const nestApp = await createConfiguredNestApp({
     databaseService: db,
+    chatOptions: { storageDir: path.join(dataDir, 'chat-files'), encryptionKey: fs.readFileSync(chatKeyFile, 'utf8').trim() },
     auth0Options: {
       domain: new URL(oidcBaseUrl).host,
       clientId: CLIENT_ID,

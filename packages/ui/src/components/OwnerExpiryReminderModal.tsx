@@ -100,7 +100,7 @@ export const OwnerExpiryReminderModal: React.FC<OwnerExpiryReminderModalProps> =
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '16px'
+        padding: 'var(--cw-space-4)'
       }}
     >
       <div
@@ -154,7 +154,7 @@ export const OwnerExpiryReminderModal: React.FC<OwnerExpiryReminderModalProps> =
           {body}
         </p>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)', flexWrap: 'wrap', marginTop: '4px' }}>
           <Button
             variant="ghost"
             size="sm"

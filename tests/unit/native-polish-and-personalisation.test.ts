@@ -9,7 +9,8 @@ import {
   GlobalHeader,
   HomeHub,
   OwnerExpiryReminderModal,
-  computeTimeOfDayGreeting
+  computeTimeOfDayGreeting,
+  formatHomeCurrentDate
 } from '@cwos/ui';
 import {
   createSecureBrowserWindowOptions,
@@ -28,28 +29,87 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
       expect(computeTimeOfDayGreeting('Arun', new Date(2026, 11, 14, 4, 59))).toBe('Good evening, Arun.');
     });
 
-    it('omits name cleanly when display name is missing, blank, or email-only', () => {
+    it('prefers preferredDisplayName over profile name and omits email-only fallback cleanly', () => {
       const morning = new Date(2026, 11, 14, 9, 15);
       expect(computeTimeOfDayGreeting(null, morning)).toBe('Good morning.');
       expect(computeTimeOfDayGreeting('   ', morning)).toBe('Good morning.');
       expect(computeTimeOfDayGreeting('arun@studio.example', morning)).toBe('Good morning.');
+      expect(
+        computeTimeOfDayGreeting(
+          {
+            preferredDisplayName: 'Udhayakumar',
+            userDisplayName: 'Udhayakumar R',
+            userEmail: 'udhayakumar@studio.example'
+          },
+          morning
+        )
+      ).toBe('Good morning, Udhayakumar.');
+      expect(
+        computeTimeOfDayGreeting(
+          {
+            preferredDisplayName: null,
+            userDisplayName: 'udhayakumar@studio.example',
+            userEmail: 'udhayakumar@studio.example'
+          },
+          morning
+        )
+      ).toBe('Good morning.');
     });
 
-    it('renders personalised greeting inside centred HomeHub without leaking org name or dashboard widgets', () => {
+    it('renders Org logo in HomeHub when provided and hides reserved logo slot when absent', () => {
+      const withOrgLogo = renderToStaticMarkup(
+        React.createElement(HomeHub, {
+          role: 'owner',
+          orgName: 'Studio Meridian Architects',
+          orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
+          orgLifecycle: 'active',
+          userDisplayName: 'Udhayakumar',
+          now: new Date(2026, 11, 16, 9, 30),
+          onSubmitAskSearch: () => undefined
+        })
+      );
+      expect(withOrgLogo).toContain('data-testid="home-org-logo-wrap"');
+      expect(withOrgLogo).toContain('data-testid="home-org-logo"');
+      expect(withOrgLogo).toContain('Wednesday, 16 December');
+      expect(withOrgLogo).toContain('Good morning, Udhayakumar.');
+
+      const withoutOrgLogo = renderToStaticMarkup(
+        React.createElement(HomeHub, {
+          role: 'owner',
+          orgName: 'Studio Meridian Architects',
+          orgLogoUrl: null,
+          orgLifecycle: 'active',
+          userDisplayName: 'Udhayakumar',
+          now: new Date(2026, 11, 16, 9, 30),
+          onSubmitAskSearch: () => undefined
+        })
+      );
+      expect(withoutOrgLogo).not.toContain('data-testid="home-org-logo-wrap"');
+      expect(withoutOrgLogo).not.toContain('data-testid="home-org-logo"');
+      expect(withoutOrgLogo).toContain('Good morning, Udhayakumar.');
+    });
+
+    it('formats current date cleanly in local timezone as Weekday, Day Month', () => {
+      expect(formatHomeCurrentDate(new Date(2026, 11, 15, 14, 30))).toBe('Tuesday, 15 December');
+      expect(formatHomeCurrentDate(new Date(2026, 0, 5, 9, 0))).toBe('Monday, 5 January');
+    });
+
+    it('renders date, personalised greeting, and composer inside centred HomeHub without leaking org name or dashboard widgets', () => {
       const html = renderToStaticMarkup(
         React.createElement(HomeHub, {
           role: 'member',
           orgLifecycle: 'active',
           userDisplayName: 'Arun Menon',
-          now: new Date(2026, 11, 14, 9, 30),
-          onNavigate: () => undefined,
+          now: new Date(2026, 11, 15, 9, 30),
           onSubmitAskSearch: () => undefined
         })
       );
+      expect(html).toContain('Tuesday, 15 December');
       expect(html).toContain('Good morning, Arun Menon.');
       expect(html).toContain('cw-home-stage');
       expect(html).toContain('cw-home-group');
-      expect(html).toContain('data-destination-count="5"');
+      expect(html).toContain('Ask anything or search your workspace...');
+      expect(html).not.toContain('home-dest-');
       expect(html).not.toContain('Organisation Settings');
     });
   });
@@ -66,16 +126,20 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
         expect(html).toContain('cw-composer');
         expect(html).toContain('aria-label="Send"');
         expect(html).toContain('data-testid="ask-search-send-btn"');
+        expect(html).toContain('anticon-send');
+        expect(html).not.toContain('anticon-arrow-right');
+        expect(html).not.toContain('anticon-arrow-up');
         expect(html).toContain('disabled=""');
+        expect(html).not.toContain('cw-spectral-edge');
         expect(html).not.toContain('dd-search');
         expect(html).not.toContain('Ask / Search');
       }
     });
   });
 
-  describe('Global header prominent Organisation identity & responsive layout', () => {
-    it('renders contained logo when present and omits compulsory placeholder when absent', () => {
-      const withLogo = renderToStaticMarkup(
+  describe('Global header text-only product branding & responsive layout', () => {
+    it('renders "Creative Work OS" text only without product or Organisation logos', () => {
+      const withOrgLogoProp = renderToStaticMarkup(
         React.createElement(GlobalHeader, {
           orgName: 'Studio Meridian Architects',
           orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
@@ -92,31 +156,13 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
           onSignOut: () => undefined
         })
       );
-      expect(withLogo).toContain('data-testid="global-org-logo"');
-      expect(withLogo).toContain('cw-org-logo');
-      expect(withLogo).toContain('cw-org-name');
-      expect(withLogo).toContain('Studio Meridian Architects');
-      expect(withLogo).toContain('>3<');
-
-      const withoutLogo = renderToStaticMarkup(
-        React.createElement(GlobalHeader, {
-          orgName: 'Studio Meridian Architects',
-          orgLogoUrl: null,
-          showPersistentTopNav: false,
-          isOffline: false,
-          unreadNotificationsCount: 0,
-          onOpenNotifications: () => undefined,
-          userDisplayName: 'Arun Menon',
-          userEmail: 'arun@meridian.test',
-          userRole: 'member',
-          orgLifecycle: 'active',
-          onOpenProfile: () => undefined,
-          onOpenHelp: () => undefined,
-          onSignOut: () => undefined
-        })
-      );
-      expect(withoutLogo).not.toContain('data-testid="global-org-logo"');
-      expect(withoutLogo).toContain('Studio Meridian Architects');
+      expect(withOrgLogoProp).toContain('data-testid="global-product-name"');
+      expect(withOrgLogoProp).toContain('cw-product-brand');
+      expect(withOrgLogoProp).toContain('Creative Work OS');
+      expect(withOrgLogoProp).not.toContain('Studio Meridian Architects');
+      expect(withOrgLogoProp).not.toContain('data-testid="global-org-logo"');
+      expect(withOrgLogoProp).not.toContain('<img');
+      expect(withOrgLogoProp).toContain('>3<');
     });
   });
 

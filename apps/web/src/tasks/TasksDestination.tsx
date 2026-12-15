@@ -378,6 +378,8 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         onCreateTask={createTask}
         onUpdateTask={updateTask}
         onTrashTask={async (taskId) => {
+          const target = tasks.find((t) => t.id === taskId) ?? (details?.task.id === taskId ? details.task : null);
+          if (target && !target.permissions.canDelete) return;
           await webApiClient.trashTask(taskId);
           if (selectedId.current === taskId) await select(null);
           await store.remove(taskId).catch(() => undefined);

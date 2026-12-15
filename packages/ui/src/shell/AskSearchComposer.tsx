@@ -1,12 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { AttachmentChip, fileSize, useImagePreview } from '../chat/ChatParts';
+import { anchorPanelStart } from '../components/anchorPanel';
+import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
+import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
+import { ComposerAttachmentsContext, type ComposerFile } from './composerAttachments';
 import { Button } from '../components/Button';
-import { Sparkle } from '../components/Icons';
+import { AttachIcon, SendIcon, Sparkle } from '../components/Icons';
 import { LoadingSpinner } from '../components/Loading';
-import { SpectralEdge } from '../design-system/SpectralEdge';
 
 export interface AskSearchComposerProps {
   variant: 'home' | 'bottom' | 'dashboard';
-  placeholder?: string;
+  /** Which suggestions apply. Defaults to the Project set on a Project Dashboard. */
+  scope?: 'workspace' | 'project';
   aiAvailable?: boolean;
   isSubmitting?: boolean;
   recentThreadTitle?: string | null;
@@ -14,58 +19,42 @@ export interface AskSearchComposerProps {
   onSubmitQuery: (query: string) => void | Promise<void>;
 }
 
-export const HOME_ROTATING_PLACEHOLDERS_BASE = [
-  'Ask anything or search your workspace...',
-  'Find a Project...',
-  'Search files and drawings...',
-  'Find a Project Note...',
-  'Search your Tasks...',
-  'Find previous Meeting Minutes...'
-] as const;
+const DEFAULT_HOME_PLACEHOLDER = 'Ask anything or search your workspace...';
+const DEFAULT_PROJECT_PLACEHOLDER = 'Ask or search this Project…';
+// Search matches words in names, notes and agendas. Keep these to lookups it can answer.
+const WORKSPACE_PROMPTS = [
+  'Find a drawing by file name…',
+  'Find a task by title…',
+  'Find a meeting by title or agenda…',
+  'Search your project notes…',
+  'Find a project document…',
+  'Search across your projects…'
+];
+const PROJECT_PROMPTS = [
+  'Find a project drawing by name…',
+  'Find a project task…',
+  'Find a project meeting…',
+  'Search project notes…',
+  'Find a project document…'
+];
 
-export const HOME_ROTATING_PLACEHOLDERS_AI = [
-  'Brief me on my work...',
-  'What needs attention?'
-] as const;
+/** The usual single row. It only gets its own box when attachments are listed above it. */
+const ComposerRow: React.FC<{ stacked: boolean; children: React.ReactNode }> = ({ stacked, children }) => (
+  <div className="cw-composer-row" data-stacked={stacked}>{children}</div>
+);
 
-export const DASHBOARD_ROTATING_PLACEHOLDERS = [
-  'Ask or search this Project…',
-  'Search files in this Project...',
-  'Find a Project Note...',
-  'Search Project Tasks...'
-] as const;
-
-const PLACEHOLDER_ROTATE_INTERVAL_MS = 4000;
-const PLACEHOLDER_FADE_MS = 220;
-
-function SendUpArrowIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 19V5" />
-      <path d="m5 12 7-7 7 7" />
-    </svg>
-  );
-}
+const FilePreview: React.FC<{ item: ComposerFile; disabled: boolean; onRemove: () => void }> = ({ item, disabled, onRemove }) => (
+  <AttachmentChip name={item.file.name} detail={fileSize(item.file.size)} previewUrl={useImagePreview(item.file)} onRemove={disabled ? undefined : onRemove} />
+);
 
 /**
  * Shared neutral Ask / Search composer (Home, Non-Home bottom, Active Conversation, Project Dashboard).
- * - Calm single neutral border with a single accessible focus ring (no rainbow/gradient perimeter).
- * - Compact single-colour upward-arrow Send icon button (replaces "Ask / Search" text button).
- * - Rotating placeholders while empty and unfocused, paused on focus/typing and respecting reduced motion.
+ * - Calm white surface with neutral control border and accessible Indigo focus ring (no spectral glow or rainbow borders).
+ * - Circular soft-Violet right-arrow Send icon button matching approved specification.
  */
 export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
   variant,
-  placeholder,
+  scope = variant === 'dashboard' ? 'project' : 'workspace',
   aiAvailable = true,
   isSubmitting = false,
   recentThreadTitle,
@@ -75,56 +64,86 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
   const [value, setValue] = useState('');
   const [engaged, setEngaged] = useState(false);
   const [localSubmitting, setLocalSubmitting] = useState(false);
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
-  const [placeholderFading, setPlaceholderFading] = useState(false);
+  const [promptIndex, setPromptIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const submitting = isSubmitting || localSubmitting;
-
-  const placeholderList = useMemo(() => {
-    if (placeholder) return [placeholder];
-    if (variant === 'dashboard') return [...DASHBOARD_ROTATING_PLACEHOLDERS];
-    return aiAvailable
-      ? [...HOME_ROTATING_PLACEHOLDERS_BASE, ...HOME_ROTATING_PLACEHOLDERS_AI]
-      : [...HOME_ROTATING_PLACEHOLDERS_BASE];
-  }, [placeholder, variant, aiAvailable]);
-
-  useEffect(() => {
-    if (placeholderIndex >= placeholderList.length) {
-      setPlaceholderIndex(0);
+  const attachments = useContext(ComposerAttachmentsContext);
+  const [files, setFiles] = useState<ComposerFile[]>([]);
+  const [fileNotice, setFileNotice] = useState('');
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const attachMenu = useRef<HTMLDivElement>(null);
+  useTemporaryOverlay(attachOpen, {
+    contains: (path) => attachMenu.current !== null && path.includes(attachMenu.current),
+    dismiss: (reason) => { setAttachOpen(false); if (reason === 'escape') attachMenu.current?.querySelector('button')?.focus(); }
+  });
+  const addFiles = (added: ComposerFile[]) => {
+    if (!attachments || added.length === 0) return;
+    if (!attachments.enabled) {
+      setFileNotice(attachments.reason ?? 'Attachments are unavailable.');
+      return;
     }
-  }, [placeholderList.length, placeholderIndex]);
+    const problems: string[] = [];
+    const next = [...files];
+    for (const item of added) {
+      const { file } = item;
+      const extension = `.${file.name.split('.').pop()?.toLowerCase()}`;
+      if (next.some((f) => f.file.name === file.name && f.file.size === file.size)) continue;
+      if (!attachments.accept.includes(extension)) problems.push(`${file.name} cannot be read by the AI service.`);
+      else if (file.size === 0) problems.push(`${file.name} is empty.`);
+      else if (file.size > attachments.maxFileBytes) problems.push(`${file.name} is larger than ${fileSize(attachments.maxFileBytes)}.`);
+      else if (next.length >= attachments.maxFiles) { problems.push(`Attach up to ${attachments.maxFiles} files.`); break; }
+      else if (next.reduce((sum, f) => sum + f.file.size, file.size) > attachments.maxTotalBytes) { problems.push(`Attachments can be up to ${fileSize(attachments.maxTotalBytes)} in total.`); break; }
+      else next.push(item);
+    }
+    setFiles(next);
+    setFileNotice(problems.join(' '));
+    textareaRef.current?.focus();
+  };
+  const fromDevice = (list: Iterable<File>) => addFiles([...list].map((file) => ({ key: crypto.randomUUID(), file })));
+  const openFilePicker = () => { setAttachOpen(false); fileInput.current?.click(); };
+  useWorkspaceShortcut('attachFile', Boolean(attachments?.enabled), openFilePicker);
 
-  // Rotate placeholders only while empty, unfocused, visible, and motion is not reduced.
+  const submitting = isSubmitting || localSubmitting;
+  const canSubmit = Boolean(value.trim()) && !submitting;
+
+  const suggestions = scope === 'project' ? PROJECT_PROMPTS : WORKSPACE_PROMPTS;
+  const defaultPlaceholder = scope === 'project' ? DEFAULT_PROJECT_PLACEHOLDER : DEFAULT_HOME_PLACEHOLDER;
+  const rotate = aiAvailable && !engaged && !value && !submitting && files.length === 0;
+  const activePlaceholder = rotate && promptIndex > 0 ? suggestions[promptIndex - 1] ?? defaultPlaceholder : defaultPlaceholder;
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (placeholderList.length <= 1 || engaged || value.length > 0) return;
-
-    const reducedMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return;
-
-    let fadeTimer: number | null = null;
-    const interval = window.setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      setPlaceholderFading(true);
-      fadeTimer = window.setTimeout(() => {
-        setPlaceholderIndex((prev) => (prev + 1) % placeholderList.length);
-        setPlaceholderFading(false);
-      }, PLACEHOLDER_FADE_MS);
-    }, PLACEHOLDER_ROTATE_INTERVAL_MS);
-
-    return () => {
-      window.clearInterval(interval);
-      if (fadeTimer !== null) window.clearTimeout(fadeTimer);
-      setPlaceholderFading(false);
+    const input = textareaRef.current;
+    if (!rotate || !input) return;
+    let visible = false;
+    let timer: number | undefined;
+    const update = () => {
+      window.clearInterval(timer);
+      if (visible && document.visibilityState === 'visible' && document.hasFocus()) {
+        timer = window.setInterval(() => {
+          if (document.activeElement !== input) setPromptIndex((index) => (index + 1) % (suggestions.length + 1));
+        }, 4000);
+      }
     };
-  }, [placeholderList.length, engaged, value.length]);
-
-  const activePlaceholder = placeholderList[placeholderIndex] ?? placeholderList[0] ?? 'Ask anything or search your workspace...';
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      update();
+    });
+    observer.observe(input);
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('focus', update);
+    window.addEventListener('blur', update);
+    return () => {
+      observer.disconnect();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('focus', update);
+      window.removeEventListener('blur', update);
+    };
+  }, [rotate, suggestions]);
   const permanentInputLabel =
-    variant === 'dashboard' ? 'Ask or search this Project' : 'Ask or search workspace';
+    scope === 'project' ? 'Ask or search this Project' : 'Ask or search workspace';
 
   const autoSizeTextarea = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
@@ -137,13 +156,18 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
     autoSizeTextarea(textareaRef.current);
   }, [value, variant]);
 
+  const inFlight = useRef(false);
   const submitCurrent = async () => {
     const trimmed = value.trim();
-    if (!trimmed || submitting) return;
+    if (!trimmed || submitting || inFlight.current) return;
+    inFlight.current = true;
     setLocalSubmitting(true);
     try {
-      await onSubmitQuery(trimmed);
+      if (files.length && attachments) attachments.submit(trimmed, files);
+      else await onSubmitQuery(trimmed);
       setValue('');
+      setFiles([]);
+      setFileNotice('');
       setEngaged(false);
       if (textareaRef.current) {
         textareaRef.current.style.height = 'auto';
@@ -151,6 +175,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
     } catch {
       // Preserve entered text on recoverable failure
     } finally {
+      inFlight.current = false;
       setLocalSubmitting(false);
     }
   };
@@ -167,74 +192,128 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
     }
   };
 
-  const formClass =
-    variant === 'home'
-      ? 'cw-composer cw-composer--home'
-      : 'cw-composer cw-composer--compact';
+  const formClass = [
+    'cw-composer',
+    variant === 'home' ? 'cw-composer--home' : 'cw-composer--compact',
+    variant === 'bottom' ? 'cw-bottom-composer-bar' : '',
+    files.length || fileNotice ? 'cw-composer-files' : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const composerForm = (
-    <SpectralEdge
-      variant={variant === 'home' ? 'animated' : 'static'}
-      active={engaged}
-      processing={submitting}
-      borderRadius={variant === 'home' ? 14 : 12}
-      className={variant === 'bottom' ? 'cw-bottom-composer-bar' : undefined}
+    <form
+      onSubmit={handleSubmit}
+      role="search"
+      aria-label={permanentInputLabel}
+      className={formClass}
+      data-testid={`ask-search-composer-${variant}`}
+      data-dragging={dragging || undefined}
+      onDragOver={(e) => {
+        if (!attachments || !e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = attachments.enabled ? 'copy' : 'none';
+        setDragging(attachments.enabled);
+      }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={(e) => {
+        if (!attachments || !e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        setDragging(false);
+        fromDevice(e.dataTransfer.files);
+      }}
     >
-      <form
-        onSubmit={handleSubmit}
-        role="search"
-        aria-label={permanentInputLabel}
-        className={formClass}
-        data-testid={`ask-search-composer-${variant}`}
-      >
-        <Sparkle
-          size={18}
-          style={{
-            color: aiAvailable ? 'var(--cw-ai, #7650A8)' : 'var(--cw-text-secondary)',
-            flexShrink: 0
+      {files.length ? (
+        <>
+          <div className="cw-attachment-list" aria-label="Attached files">
+            {files.map((item) => (
+              <FilePreview key={item.key} item={item} disabled={submitting} onRemove={() => { setFiles((current) => current.filter((f) => f.key !== item.key)); setFileNotice(''); }} />
+            ))}
+          </div>
+          <p className="cw-composer-note">
+            {files.length === 1 ? 'This file' : 'These files'} and your question will be sent to {attachments?.providerName} for an answer. Creative Work OS does not keep a copy.
+          </p>
+        </>
+      ) : null}
+      {fileNotice ? <p role="alert" className="cw-composer-note">{fileNotice}</p> : null}
+      <ComposerRow stacked={files.length > 0 || Boolean(fileNotice)}>
+      <Sparkle
+        size={20}
+        style={{
+          color: aiAvailable ? 'var(--cw-ai, #7650A8)' : 'var(--cw-text-secondary)',
+          flexShrink: 0
+        }}
+      />
+      <div className={`cw-composer-input-wrap${rotate ? ' cw-composer-input-wrap--suggesting' : ''}`}>
+        {rotate ? <span key={activePlaceholder} aria-hidden="true" className="cw-composer-suggestion">{activePlaceholder}</span> : null}
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          maxLength={400}
+          className="cw-composer-input"
+          value={value}
+          disabled={submitting}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onFocus={() => setEngaged(true)}
+          onBlur={() => setEngaged(false)}
+          onPaste={(e) => {
+            if (!attachments || e.clipboardData.files.length === 0) return;
+            e.preventDefault();
+            fromDevice([...e.clipboardData.files].map((f) => (/^image\.\w+$/.test(f.name)
+              ? new File([f], `Screenshot ${new Date().toLocaleTimeString().replace(/:/g, '-')}.${f.type.split('/')[1]}`, { type: f.type }) : f)));
           }}
+          placeholder={activePlaceholder}
+          aria-label={permanentInputLabel}
         />
-        <div className="cw-composer-input-wrap">
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            maxLength={400}
-            className={`cw-composer-input${placeholderFading ? ' cw-composer-input--fading' : ''}`}
-            value={value}
-            disabled={submitting}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-            onFocus={() => setEngaged(true)}
-            onBlur={() => setEngaged(false)}
-            placeholder={activePlaceholder}
-            aria-label={permanentInputLabel}
-            data-active-placeholder={activePlaceholder}
-          />
+      </div>
+      {attachments ? (
+        <div ref={attachMenu} style={{ position: 'relative', flexShrink: 0 }}>
+          <button type="button" className="cw-icon-button" data-testid="composer-attach" aria-label="Attach files" disabled={submitting || !attachments.enabled}
+            title={attachments.enabled ? `Attach files (${workspaceShortcutLabel('attachFile')})` : attachments.reason ?? undefined}
+            aria-haspopup={attachments.pickFromWorkspace ? 'menu' : undefined} aria-expanded={attachments.pickFromWorkspace ? attachOpen : undefined}
+            onClick={() => (attachments.pickFromWorkspace ? setAttachOpen(!attachOpen) : openFilePicker())}>
+            <AttachIcon />
+          </button>
+          {attachOpen ? (
+            <div ref={anchorPanelStart} role="menu" aria-label="Attach files" className="cw-menu-panel">
+              <button type="button" role="menuitem" className="cw-menu-row" onClick={openFilePicker}>From this device</button>
+              <button type="button" role="menuitem" className="cw-menu-row" onClick={() => {
+                setAttachOpen(false);
+                attachments.pickFromWorkspace!().then(addFiles, (error: unknown) => setFileNotice(error instanceof Error ? error.message : 'The file could not be read.'));
+              }}>From a Project or the Library</button>
+            </div>
+          ) : null}
+          <input ref={fileInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" accept={attachments.accept.join(',')}
+            onChange={(e) => { fromDevice([...(e.target.files ?? [])]); e.target.value = ''; }} />
         </div>
-        <button
-          type="submit"
-          className="cw-composer-send"
-          data-testid="ask-search-send-btn"
-          aria-label="Send"
-          title="Send"
-          disabled={!value.trim() || submitting}
-        >
-          {submitting ? <LoadingSpinner size={15} label="Sending" /> : <SendUpArrowIcon size={16} />}
-        </button>
-      </form>
-    </SpectralEdge>
+      ) : null}
+      <button
+        type="submit"
+        className="cw-composer-send"
+        data-testid="ask-search-send-btn"
+        aria-label="Send"
+        title="Send"
+        disabled={!canSubmit}
+      >
+        {submitting ? (
+          <LoadingSpinner size={15} label="Sending" />
+        ) : (
+          <SendIcon aria-hidden="true" style={{ fontSize: 18 }} />
+        )}
+      </button>
+      </ComposerRow>
+    </form>
   );
 
   if (variant === 'home') {
     return (
       <div
         style={{
+          position: 'relative',
           width: '100%',
-          maxWidth: 'var(--cw-home-search-max-width, 760px)',
-          margin: '0 auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px'
+          maxWidth: 'var(--cw-home-search-max-width, 730px)',
+          margin: '0 auto'
         }}
         onFocus={() => setEngaged(true)}
         onBlur={(e) => {
@@ -245,7 +324,15 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
       >
         {composerForm}
         {engaged && recentThreadTitle && onResumeRecent ? (
-          <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+          <div
+            style={{
+              position: 'absolute',
+              top: 'calc(100% + 8px)',
+              left: 0,
+              display: 'flex',
+              justifyContent: 'flex-start'
+            }}
+          >
             <Button
               variant="ghost"
               size="sm"

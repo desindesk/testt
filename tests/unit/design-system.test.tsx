@@ -10,7 +10,9 @@ import {
   Bell,
   BoardsIcon,
   ChevronDown,
+  ContextMenu,
   CWOS_FONT_FAMILY,
+  DeleteIcon,
   DesignSystemProvider,
   DevThemeSwitcher,
   EQUILIBRIUM_ENHANCED_COMPONENT_TOKENS,
@@ -27,12 +29,13 @@ import {
   OFFICIAL_DESIGN_SYSTEM_VARIANT,
   OverflowMenu,
   PinIcon,
+  PinnedIcon,
+  PinToggle,
   ScheduleIcon,
   SearchIcon,
   SemanticBanner,
   SendIcon,
   Sparkle,
-  SpectralEdge,
   StatusTag,
   SunIcon,
   TasksIcon,
@@ -263,10 +266,29 @@ describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
     expect(contrastRatio('#9B4C19', '#FFF1E7')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#A92E43', '#FDECF0')).toBeGreaterThanOrEqual(4.5);
 
+    // Verify approved circular AI Send button tokens
+    expect(EQUILIBRIUM_ENHANCED_COMPONENT_TOKENS.ai.composerSend).toEqual({
+      disabledBg: '#F0F1F4',
+      disabledIcon: '#A2A9B8',
+      readyBg: '#F0EAF8',
+      readyIcon: '#7650A8',
+      hoverBg: '#E5D9F4',
+      hoverIcon: '#7650A8',
+      pressedBg: '#7650A8',
+      pressedIcon: '#FFFFFF',
+    });
+
     const vars = buildEquilibriumEnhancedCssVars();
     expect(vars['--cw-surface-canvas']).toBe('#FFFFFF');
     expect(vars['--cw-selection']).toBe('#5046C8');
     expect(vars['--cw-ai']).toBe('#7650A8');
+    expect(vars['--cw-ai-send-disabled-bg']).toBe('#F0F1F4');
+    expect(vars['--cw-ai-send-disabled-icon']).toBe('#A2A9B8');
+    expect(vars['--cw-ai-send-bg']).toBe('#F0EAF8');
+    expect(vars['--cw-ai-send-icon']).toBe('#7650A8');
+    expect(vars['--cw-ai-send-hover-bg']).toBe('#E5D9F4');
+    expect(vars['--cw-ai-send-pressed-bg']).toBe('#7650A8');
+    expect(vars['--cw-ai-send-pressed-icon']).toBe('#FFFFFF');
     expect(LIGHT_SPECTRUM_FOUNDATION.primaryText).toBe('#182137');
     expect(LIGHT_SPECTRUM_EQUILIBRIUM.selection).toBe('#5046C8');
   });
@@ -292,7 +314,7 @@ describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
     expect(screen.getByTestId('dev-variant').textContent).toBe('equilibrium-enhanced');
   });
 
-  it('renders SpectralEdge, shared icons, OverflowMenu, SemanticBanner, StatusTag, and static NorthlightLogoMark', () => {
+  it('renders shared icons, OverflowMenu, SemanticBanner, StatusTag, and static NorthlightLogoMark without SpectralEdge', () => {
     expect(MICRO_SPECTRUM_COLORS).toEqual([
       '#D95567',
       '#EF965A',
@@ -306,9 +328,6 @@ describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
     const onAction = vi.fn();
     render(
       <DesignSystemProvider allowDevOverrides={false}>
-        <SpectralEdge variant="animated" state="processing">
-          <div data-testid="spectral-inner">Ask AI</div>
-        </SpectralEdge>
         <SemanticBanner tone="advisory" title="Notice" description="Subscription check" />
         <StatusTag tone="success">Active</StatusTag>
         <OverflowMenu
@@ -322,6 +341,8 @@ describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
         <ScheduleIcon />
         <MeetingsIcon />
         <PinIcon />
+        <PinnedIcon />
+        <DeleteIcon />
         <SearchIcon />
         <SendIcon />
         <ChevronDown />
@@ -333,7 +354,6 @@ describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
       </DesignSystemProvider>
     );
 
-    expect(screen.getByTestId('spectral-inner')).toBeTruthy();
     expect(screen.getByText('Notice')).toBeTruthy();
     expect(screen.getByText('Active')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Item options' })).toBeTruthy();
@@ -357,6 +377,7 @@ describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
       expect(content, `Unexpected @desindesk/ui in ${file}`).not.toMatch(/@desindesk\/ui/);
       expect(content, `Unexpected @equilibrium/ui in ${file}`).not.toMatch(/@equilibrium\/ui/);
       expect(content, `Legacy --dd- token in ${file}`).not.toMatch(/--dd-[a-z0-9-]+/);
+      expect(content, `Prohibited SpectralEdge reference in ${file}`).not.toMatch(/\bcw-spectral-edge\b/);
       expect(content, `Unapproved icon library in ${file}`).not.toMatch(
         /from ['"](?:lucide-react|@mui\/icons-material|react-icons|@fortawesome\/[^'"]+)['"]/
       );
@@ -381,6 +402,78 @@ describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
     expect(webMain).toContain('<DesignSystemProvider allowDevOverrides={false}>');
 
     const mobileApp = fs.readFileSync(path.join(REPO_ROOT, 'apps/mobile/src/App.tsx'), 'utf8');
-    expect(mobileApp).toContain('<DesignSystemProvider allowDevOverrides={false}>');
+    const mobileProviders = mobileApp.match(/<DesignSystemProvider\b[^>]*>/g) ?? [];
+    expect(mobileProviders).toHaveLength(2);
+    for (const provider of mobileProviders) {
+      expect(provider).toContain('allowDevOverrides={false}');
+      expect(provider).toContain('appearance={appearance}');
+    }
+
+    // Verify no unicode pushpin emoji remains in UI components
+    for (const file of uiFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      expect(content, `Unexpected pushpin emoji in ${file}`).not.toContain('\u{1F4CC}');
+    }
+  });
+
+  it('renders shared PinToggle states and ContextMenu destructive Delete Task item cleanly', () => {
+    const onParentClick = vi.fn();
+    const onToggle = vi.fn();
+    const onDelete = vi.fn();
+
+    render(
+      <DesignSystemProvider allowDevOverrides={false}>
+        <div onClick={onParentClick}>
+          <PinToggle
+            pinned={false}
+            itemLabel="Plan-A01.dwg"
+            testId="pin-toggle-unpinned"
+            onToggle={onToggle}
+          />
+          <PinToggle
+            pinned
+            itemLabel="Working Drawings"
+            testId="pin-toggle-pinned"
+            onToggle={onToggle}
+          />
+        </div>
+        <ContextMenu
+          open
+          x={120}
+          y={140}
+          ariaLabel="Task context actions for Sample"
+          onClose={vi.fn()}
+          items={[
+            {
+              id: 'delete',
+              label: 'Delete Task',
+              icon: <DeleteIcon size={16} />,
+              danger: true,
+              onSelect: onDelete,
+            },
+          ]}
+        />
+      </DesignSystemProvider>
+    );
+
+    const unpinnedBtn = screen.getByTestId('pin-toggle-unpinned');
+    expect(unpinnedBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(unpinnedBtn.getAttribute('title')).toBe('Pin');
+    expect(unpinnedBtn.querySelector('.anticon-pushpin')).not.toBeNull();
+
+    const pinnedBtn = screen.getByTestId('pin-toggle-pinned');
+    expect(pinnedBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(pinnedBtn.getAttribute('title')).toBe('Unpin');
+    expect(pinnedBtn.querySelector('.anticon-pushpin')).not.toBeNull();
+
+    fireEvent.click(unpinnedBtn);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onParentClick).not.toHaveBeenCalled();
+
+    const deleteItem = screen.getByRole('menuitem', { name: 'Delete Task' });
+    expect(deleteItem.className).toContain('cw-menu-item--danger');
+    expect(deleteItem.querySelector('.anticon-delete')).not.toBeNull();
+    fireEvent.click(deleteItem);
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 });

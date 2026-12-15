@@ -1,3 +1,6 @@
+import { useItemDrag } from '../components/useItemDrag';
+import { ToastUndoBanner } from '../components/StructureAndForms';
+import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useMemo, useState } from 'react';
 import {
   DEFAULT_SCHEDULE_VIEW_PREFERENCES,
@@ -8,7 +11,6 @@ import {
   ScheduleItemKind,
   ScheduleItemSummary,
   ScheduleTabMode,
-  ScheduleViewMode,
   ScheduleViewPreferences,
   buildCalendarMonthGrid,
   detectPersonScheduleConflicts,
@@ -19,7 +21,9 @@ import {
   validateScheduleWhen
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ListStatus, type ListLoadState } from '../components/Loading';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
+import { SegmentedControl } from '../components/SegmentedControl';
 
 export interface ScheduleMemberOption {
   membershipId: string;
@@ -38,6 +42,8 @@ export interface ScheduleProjectOption {
 }
 
 export interface ScheduleWorkspaceProps {
+  loadState?: ListLoadState;
+  onReload?: () => void;
   scope: 'my_work' | 'project';
   currentProjectId?: string;
   currentProjectName?: string;
@@ -113,6 +119,8 @@ function startOfWeekUtc(date: Date): Date {
 }
 
 export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
+  loadState = 'ready',
+  onReload,
   scope,
   currentProjectId,
   currentProjectName,
@@ -127,6 +135,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   projects,
   onCreateItem,
   onSendInvitations,
+  onUpdateItem,
   onUpdateRsvp,
   onConvertToMeeting,
   onCancelItem,
@@ -183,6 +192,11 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   );
   const [newRemRepeat, setNewRemRepeat] = useState<RecurrenceFrequency>('never');
 
+  const openNewReminder = () => {
+    setActiveTab('reminders');
+    setNewRemOpen(true);
+  };
+
   const visibleItems = useMemo(() => {
     return items.filter((item) => {
       if (!prefs.showCancelled && item.status === 'cancelled') return false;
@@ -206,6 +220,34 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
 
   const conflictMap = useMemo(() => detectPersonScheduleConflicts(visibleItems), [visibleItems]);
   const selectedItem = visibleItems.find((i) => i.id === selectedItemId) ?? null;
+
+  const canQuickCreate = canCreate && !isRestricted && !newOpen && !newRemOpen && !selectedItem;
+  // A dragged item keeps its time and length and changes day. Repeating items are edited instead, because a drag
+  // cannot say whether it means one date or the whole series.
+  const drag = useItemDrag<{ item: ScheduleItemSummary; from: string }>();
+  const [moved, setMoved] = useState<{ itemId: string; title: string; days: number } | null>(null);
+  const shiftItem = async (item: ScheduleItemSummary, days: number) => {
+    const shift = (iso: string) => new Date(Date.parse(iso) + days * 86_400_000).toISOString();
+    const shiftDate = (date: string | null) => (date ? shift(`${date}T00:00:00.000Z`).slice(0, 10) : null);
+    await onUpdateItem(item.id, {
+      startsAt: shift(item.startsAt), endsAt: shift(item.endsAt), expectedRevision: item.rowRevision,
+      ...(item.isAllDay ? { allDayStartDate: shiftDate(item.allDayStartDate), allDayEndDate: shiftDate(item.allDayEndDate) } : {})
+    });
+  };
+  const runShift = (item: ScheduleItemSummary, days: number, undoable: boolean) => {
+    setErrorBanner(null);
+    setMoved(null);
+    shiftItem(item, days).then(
+      () => { if (undoable) setMoved({ itemId: item.id, title: item.title, days }); },
+      (error: unknown) => setErrorBanner(error instanceof Error ? error.message : 'The item could not be moved.'));
+  };
+  const itemDrag = (item: ScheduleItemSummary, from: string) =>
+    drag.source(item.permissions.canEdit && !isRestricted && !item.recurrenceRule && !item.seriesId && item.status !== 'cancelled', () => [{ item, from }]);
+  const dayTarget = (key: string, dayIso: string) => drag.target(key, ([held]) => (held && held.from !== dayIso ? 'move' : null),
+    ([held]) => { if (held) runShift(held.item, Math.round((Date.parse(dayIso) - Date.parse(held.from)) / 86_400_000), true); });
+
+  useWorkspaceShortcut('createEvent', canQuickCreate, () => openNewPopover('event'));
+  useWorkspaceShortcut('createReminder', canQuickCreate && Boolean(onCreateReminder), openNewReminder);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -250,6 +292,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   const openNewPopover = (kind: ScheduleItemKind, prefillDate?: string, prefillHour?: number) => {
     setErrorBanner(null);
     setSelectedItemId(null);
+    setActiveTab('calendar');
     setNewKind(kind);
     setNewTitle('');
     setNewExpanded(false);
@@ -345,44 +388,15 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
           ) : null}
         </div>
 
-        <div role="tablist" aria-label="Schedule tabs" style={{ display: 'flex', gap: '6px' }}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'calendar'}
-            onClick={() => setActiveTab('calendar')}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 'var(--cw-radius-sm)',
-              border: `1px solid ${activeTab === 'calendar' ? 'var(--cw-selection-border)' : 'var(--cw-border-strong)'}`,
-              background: activeTab === 'calendar' ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
-              color: activeTab === 'calendar' ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
-              fontWeight: activeTab === 'calendar' ? 600 : 500,
-              fontSize: '13px',
-              cursor: 'pointer'
-            }}
-          >
-            Calendar
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'reminders'}
-            onClick={() => setActiveTab('reminders')}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 'var(--cw-radius-sm)',
-              border: `1px solid ${activeTab === 'reminders' ? 'var(--cw-selection-border)' : 'var(--cw-border-strong)'}`,
-              background: activeTab === 'reminders' ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
-              color: activeTab === 'reminders' ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
-              fontWeight: activeTab === 'reminders' ? 600 : 500,
-              fontSize: '13px',
-              cursor: 'pointer'
-            }}
-          >
-            Reminders
-          </button>
-        </div>
+        <SegmentedControl
+          ariaLabel="Schedule tabs"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { id: 'calendar', label: 'Calendar' },
+            { id: 'reminders', label: 'Reminders' }
+          ]}
+        />
       </div>
 
       {activeTab === 'reminders' ? (
@@ -390,7 +404,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: '15px' }}>Reminders</h2>
             {canCreate && !isRestricted && onCreateReminder ? (
-              <Button variant="primary" size="sm" onClick={() => setNewRemOpen((v) => !v)}>
+              <Button variant="primary" size="sm" title={workspaceShortcutLabel('createReminder')} onClick={openNewReminder}>
                 + New Reminder
               </Button>
             ) : null}
@@ -477,7 +491,9 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
               <h3 style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)', textTransform: 'uppercase' }}>
                 {label} ({list.length})
               </h3>
-              {list.length === 0 ? (
+              {loadState !== 'ready' ? (
+                <ListStatus state={loadState} label="Reminders" onRetry={onReload} />
+              ) : list.length === 0 ? (
                 <div style={{ color: 'var(--cw-text-secondary)', fontSize: '12px' }}>No {label.toLowerCase()} reminders.</div>
               ) : (
                 list.map((r) => (
@@ -564,28 +580,19 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-              {(['month', 'week', 'agenda'] as ScheduleViewMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={prefs.calendarView === mode}
-                  data-testid={`calendar-view-${mode}`}
-                  onClick={() => void onUpdatePreferences({ calendarView: mode })}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 'var(--cw-radius-sm)',
-                    border: `1px solid ${prefs.calendarView === mode ? 'var(--cw-selection-border)' : 'var(--cw-border-strong)'}`,
-                    background: prefs.calendarView === mode ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
-                    color: prefs.calendarView === mode ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
-                    fontWeight: prefs.calendarView === mode ? 600 : 500,
-                    textTransform: 'capitalize',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {mode}
-                </button>
-              ))}
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}>
+              <SegmentedControl
+                mode="group"
+                size="sm"
+                ariaLabel="Calendar view"
+                value={prefs.calendarView}
+                onChange={(mode) => void onUpdatePreferences({ calendarView: mode })}
+                options={[
+                  { id: 'month', label: 'Month', testId: 'calendar-view-month' },
+                  { id: 'week', label: 'Week', testId: 'calendar-view-week' },
+                  { id: 'agenda', label: 'Agenda', testId: 'calendar-view-agenda' }
+                ]}
+              />
 
               <select
                 aria-label="Filter by Type"
@@ -653,7 +660,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
 
               {canCreate && !isRestricted ? (
                 <>
-                  <Button variant="primary" size="sm" onClick={() => openNewPopover('event')}>
+                  <Button variant="primary" size="sm" title={workspaceShortcutLabel('createEvent')} onClick={() => openNewPopover('event')}>
                     + New Event
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => openNewPopover('meeting')}>
@@ -664,6 +671,10 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
             </div>
           </div>
 
+          {moved ? (
+            <ToastUndoBanner message={`Moved "${moved.title}" by ${Math.abs(moved.days)} ${Math.abs(moved.days) === 1 ? 'day' : 'days'}`} onDismiss={() => setMoved(null)}
+              onUndo={() => { const current = items.find((i) => i.id === moved.itemId); if (current) runShift(current, -moved.days, false); }} />
+          ) : null}
           {errorBanner ? (
             <SemanticBanner tone="error" announce title={errorBanner} />
           ) : null}
@@ -672,7 +683,9 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
             <div style={{ flex: 1, minWidth: 0 }}>
               {prefs.calendarView === 'agenda' ? (
                 <div data-testid="calendar-agenda-view" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {agendaGroups.length === 0 ? (
+                  {loadState !== 'ready' ? (
+                    <ListStatus state={loadState} label="Schedule" rowHeight={52} onRetry={onReload} />
+                  ) : agendaGroups.length === 0 ? (
                     <div className="cw-empty-state" style={{ textAlign: 'center', color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
                       No scheduled Events or Meetings in this view.
                     </div>
@@ -800,6 +813,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                               key={cell.dateIso}
                               data-date={cell.dateIso}
                               className={cell.isToday ? 'cw-month-day is-today' : 'cw-month-day'}
+                              {...dayTarget(cell.dateIso, cell.dateIso)}
                               onClick={() => {
                                 if (canCreate && !isRestricted) {
                                   openNewPopover('event', cell.dateIso);
@@ -847,6 +861,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                   key={`${cell.dateIso}:${item.id}`}
                                   type="button"
                                   className="cw-cal-block"
+                                  {...itemDrag(item, cell.dateIso)}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setNewOpen(false);
@@ -858,7 +873,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                     padding: '2px 5px',
                                     borderRadius: '4px',
                                     border: `1px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-border)' : 'var(--cw-border-subtle)'}`,
-                                    borderLeft: `3px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-accent)' : 'var(--cw-border-strong)'}`,
+                                    borderLeft: `1px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-accent)' : 'var(--cw-border-strong)'}`,
                                     background: item.itemKind === 'meeting' ? 'var(--cw-cal-event-bg)' : 'var(--cw-bg-daylight)',
                                     fontSize: '11px',
                                     whiteSpace: 'nowrap',
@@ -978,6 +993,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                       return (
                         <div
                           key={`allday-${dayIso}`}
+                          {...dayTarget(`allday-${dayIso}`, dayIso)}
                           style={{
                             padding: '4px',
                             borderLeft: '1px solid var(--cw-border-subtle)',
@@ -992,6 +1008,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                               key={`ad-${dayIso}-${item.id}`}
                               type="button"
                               className="cw-cal-block"
+                              {...itemDrag(item, dayIso)}
                               onClick={() => {
                                 setNewOpen(false);
                                 setSelectedItemId(item.id);
@@ -1002,7 +1019,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                 padding: '2px 5px',
                                 borderRadius: '4px',
                                 border: `1px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-border)' : 'var(--cw-border-subtle)'}`,
-                                borderLeft: `3px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-accent)' : 'var(--cw-border-strong)'}`,
+                                borderLeft: `1px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-accent)' : 'var(--cw-border-strong)'}`,
                                 background: item.itemKind === 'meeting' ? 'var(--cw-cal-event-bg)' : 'var(--cw-bg-subtle)',
                                 color: item.itemKind === 'meeting' ? 'var(--cw-cal-event-text)' : 'var(--cw-text-primary)',
                                 fontSize: '11px',
@@ -1049,6 +1066,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                             return (
                               <div
                                 key={`${dayIso}-${hour}`}
+                                {...dayTarget(`${dayIso}-${hour}`, dayIso)}
                                 onClick={() => {
                                   if (canCreate && !isRestricted) {
                                     openNewPopover('event', dayIso, hour);
@@ -1068,6 +1086,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                     key={item.id}
                                     type="button"
                                     className="cw-cal-block"
+                                    {...itemDrag(item, dayIso)}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       setNewOpen(false);
@@ -1079,7 +1098,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                       padding: '4px 6px',
                                       borderRadius: '4px',
                                       border: `1px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-border)' : 'var(--cw-border-subtle)'}`,
-                                      borderLeft: `3px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-accent)' : 'var(--cw-border-strong)'}`,
+                                      borderLeft: `1px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-accent)' : 'var(--cw-border-strong)'}`,
                                       background: item.itemKind === 'meeting' ? 'var(--cw-cal-event-bg)' : 'var(--cw-bg-daylight)',
                                       color: item.itemKind === 'meeting' ? 'var(--cw-cal-event-text)' : 'var(--cw-text-primary)',
                                       fontSize: '11px',

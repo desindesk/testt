@@ -73,7 +73,7 @@ All three layers are runtime-frozen (`Object.freeze`) in `packages/ui/src/design
 
 ### 2.4 Spectral Edge & Product Branding
 
-- **Spectral Edge gradient:** `#D95567 → #EF965A → #FFD66E → #39A982 → #4385DE → #7971E4 → #A184E3` (`1.5px`, static by default; full-perimeter focus & processing animation only on AI Ask/Search composers via `<SpectralEdge />`, respecting `prefers-reduced-motion`).
+- **Spectral Edge:** retired. Do not use the gradient, its glow or its animation on any control.
 - **Home attribution:** Static bottom-centred `"A product by desindesk"` with 1px spectral underline beneath the lowercase Carbon wordmark.
 - **Optional Home Module Shortcuts (separate from semantic status colours):** `My Work` (Indigo), `Projects` (Blue), `Library` (Green), `People` (Yellow), `Contacts` (Orange), `Settings` (Neutral). Never assign arbitrary category colours to project sections or screens.
 
@@ -82,8 +82,8 @@ All three layers are runtime-frozen (`Object.freeze`) in `packages/ui/src/design
 ## 3. Universal Component Rules
 
 1. **Buttons & Action Hierarchy:** Standard primary buttons are always Carbon (`#182137`), secondary buttons are white with `#858D9B` border, links are Blue (`#2458AE`), destructive actions are Red (`#A92E43` solid or `#FDECF0`/`#FFC9D0`/`#A92E43` outlined), and disabled buttons are `#F0F1F4` with `#A2A9B8` text.
-2. **Selection & Navigation:** Active sidebar items, tree nodes, tabs, segmented pills, checkboxes, radios, and switches use Indigo (`#5046C8` / `#F3F2FC` / `#DCD8FF`) with a straight clipped `3px` vertical Micro Line on active sidebar rows.
-3. **Banners, Alerts & Notices:** All alerts use luminous tint backgrounds, light borders, and a crisp `3px` clipped expressive left edge — **Yellow** for advisory notices/banners (including browser storage advisories), **Blue** for information, **Green** for success, **Orange** for warning/attention, and **Red** for errors.
+2. **Selection & Navigation:** Active sidebar items, tree nodes, tabs, segmented pills, checkboxes, radios, and switches use Indigo (`#5046C8` / `#F3F2FC` / `#DCD8FF`). Active sidebar rows use fill and text colour only, with no vertical line.
+3. **Banners, Alerts & Notices:** All alerts use luminous tint backgrounds and a uniform light border, with the meaning carried by icon, tint and text and no coloured edge — **Yellow** for advisory notices/banners (including browser storage advisories), **Blue** for information, **Green** for success, **Orange** for warning/attention, and **Red** for errors.
 4. **AI & Automation:** AI composers, bot badges, stage labels, answer cards, follow-up chips, and recurring schedule indicators (`↻`) use **Violet** (`#F3EDFF` / `#E7D5FF` / `#A184E3` / `#7650A8`).
 5. **Formal Luminous Containers:** Dashboard cards, Overview pillars, Governance/Settings/Profile panels, and Empty states use pure white (`#FFFFFF`) or Daylight (`#FAFAFC`) framed surfaces with `1px solid #E5E7EC` dividers and restrained `2px` contextual top edges where appropriate.
 6. **Accessibility (WCAG 2.2 AA):**
@@ -101,3 +101,11 @@ All three layers are runtime-frozen (`Object.freeze`) in `packages/ui/src/design
 - **Archived Development References (`ARCHIVED_REFERENCE_VARIANTS`):**
   - `minimal`, `balanced`, and `equilibrium` are preserved intact inside `@cwos/ui` strictly as archived development comparison references. They must not be used as production defaults or extended with new production-only features.
 - **Verification Gate:** Any change touching `packages/ui/src/design-system/*` or theme styles must pass the frozen token lock suite in `apps/web/test/design-system.test.tsx`, `npm run typecheck`, `vitest run --project web`, `npm run build -w @cwos/web`, and Playwright accessibility/layout-geometry checks.
+
+## Shared interaction controls
+
+Use the shared context menu, temporary overlay and shortcut components with the official UI package. Preserve semantic tokens, keyboard focus, touch alternatives and the current appearance preference. Keep safe outside dismissal distinct from form and destructive confirmation dismissal.
+
+## Contextual controls
+
+The Profile menu keeps the username neutral and uses the approved full pill treatment on hover and while open. Inline Theme controls use shared Ant Design icons and the existing appearance preference. Stage configuration uses an anchored editor and preserves the selected file Stage. AI & Search suggestions remain local to the composer and respect reduced motion, focus and processing state.

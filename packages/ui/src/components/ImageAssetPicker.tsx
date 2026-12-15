@@ -159,7 +159,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
   return (
     <div
       data-testid={`${testIdPrefix}-picker`}
-      style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
       <input
         ref={inputRef}
@@ -171,7 +171,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
         onChange={(e) => void handleFileChange(e)}
       />
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-4)', flexWrap: 'wrap' }}>
         <div
           data-testid={`${testIdPrefix}-preview-box`}
           style={{
@@ -210,7 +210,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0, flex: '1 1 220px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
             <Button
               variant="secondary"
               size="sm"
@@ -248,7 +248,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '8px',
+            gap: 'var(--cw-space-2)',
             flexWrap: 'wrap',
             padding: '10px 12px',
             borderRadius: 'var(--cw-radius-md)',

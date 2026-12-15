@@ -37,6 +37,44 @@ export const LoadingSkeleton: React.FC<{
   />
 );
 
+export const LoadingRows: React.FC<{ label: string; columns?: number; rowHeight?: number }> = ({
+  label, columns = 1, rowHeight = 32
+}) => (
+  <div role="status" aria-label={label} aria-busy="true" className="cw-loading-rows">
+    {[0, 1, 2].map((row) => (
+      <div key={row} aria-hidden="true"
+        style={{ display: 'grid', gap: 'var(--cw-space-2)', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        {Array.from({ length: columns }, (_, column) => (
+          <LoadingSkeleton key={column} height={rowHeight} />
+        ))}
+      </div>
+    ))}
+  </div>
+);
+
+export type ListLoadState = 'loading' | 'ready' | 'error' | 'offline';
+
+/** Stands in for a list that has no records to show yet, so "still loading" never reads as "empty". */
+export const ListStatus: React.FC<{
+  state: Exclude<ListLoadState, 'ready'>;
+  label: string;
+  columns?: number;
+  rowHeight?: number;
+  onRetry?: () => void;
+}> = ({ state, label, columns, rowHeight, onRetry }) =>
+  state === 'loading' ? (
+    <LoadingRows label={`Loading ${label}`} columns={columns} rowHeight={rowHeight} />
+  ) : (
+    <div className="cw-list-status" role={state === 'error' ? 'alert' : 'status'}>
+      <span>
+        {state === 'error'
+          ? `${label} could not be loaded. Check your connection and try again.`
+          : `You are offline. ${label} will load when you reconnect.`}
+      </span>
+      {state === 'error' && onRetry ? <Button size="sm" onClick={onRetry}>Try again</Button> : null}
+    </div>
+  );
+
 export interface BrandedBootstrapLoaderProps {
   stageText?: string;
   errorMessage?: string | null;
@@ -80,7 +118,7 @@ export const BrandedBootstrapLoader: React.FC<BrandedBootstrapLoaderProps> = ({
       </div>
 
       {errorMessage ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <p role="alert" style={{ margin: 0, fontSize: '13px', color: 'var(--cw-status-danger-text)' }}>
             {errorMessage}
           </p>

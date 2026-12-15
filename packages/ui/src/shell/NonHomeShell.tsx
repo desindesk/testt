@@ -1,7 +1,18 @@
+import { anchorPanelEnd } from '../components/anchorPanel';
+import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import React from 'react';
 import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
-import { ChevronDown, ChevronRight, DestinationIcon, More, QuickAccessObjectIcon } from '../components/Icons';
+import { PinToggle } from '../components/PinToggle';
+import {
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  DestinationIcon,
+  More,
+  PanelIcon,
+  QuickAccessObjectIcon
+} from '../components/Icons';
 import { HierarchyNode, HierarchyTree } from '../components/StructureAndForms';
 import { AskSearchComposer } from './AskSearchComposer';
 
@@ -32,12 +43,14 @@ export interface MyWorkSidebarProps {
   selectedProjectId?: string | null;
   onSelectProject: (projectId: string) => void;
   quickAccessPins?: QuickAccessPinItem[];
+  activePinId?: string | null;
   quickAccessStorageKey?: string;
   quickAccessRestricted?: boolean;
   onOpenQuickAccessItem?: (pin: QuickAccessPinItem) => void;
   onUnpinQuickAccessItem?: (pin: QuickAccessPinItem) => void;
   onCopyQuickAccessLink?: (pin: QuickAccessPinItem) => void;
   onReorderQuickAccess?: (orderedPinIds: string[]) => void;
+  onToggleCollapse?: () => void;
   onClose?: () => void;
   mobile?: boolean;
 }
@@ -50,6 +63,10 @@ const MY_WORK_SIDEBAR_ORDER: Array<{ id: MyWorkSection; label: string }> = [
   { id: 'meetings', label: 'Meetings' }
 ];
 
+const SIDEBAR_WIDTH_KEY = 'cwos-sidebar-width';
+const SIDEBAR_DEFAULT = 220;
+const clampSidebar = (value: number) => (value > 0 ? Math.max(180, Math.min(360, Math.round(value))) : null);
+
 export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
   open,
   activeSection,
@@ -58,12 +75,14 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
   selectedProjectId,
   onSelectProject,
   quickAccessPins = [],
+  activePinId = null,
   quickAccessStorageKey,
   quickAccessRestricted = false,
   onOpenQuickAccessItem,
   onUnpinQuickAccessItem,
   onCopyQuickAccessLink,
   onReorderQuickAccess,
+  onToggleCollapse,
   onClose,
   mobile
 }) => {
@@ -107,23 +126,13 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
     });
   };
 
-  React.useEffect(() => {
-    if (!openMenuPinId) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
-        setOpenMenuPinId(null);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenMenuPinId(null);
-    };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [openMenuPinId]);
+  useTemporaryOverlay(Boolean(openMenuPinId), {
+    contains: (path) => menuContainerRef.current !== null && path.includes(menuContainerRef.current),
+    dismiss: (reason) => {
+      if (reason === 'escape') menuContainerRef.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus();
+      setOpenMenuPinId(null);
+    }
+  });
 
   const movePinByDelta = (pinId: string, delta: -1 | 1) => {
     if (quickAccessRestricted || !onReorderQuickAccess) return;
@@ -181,36 +190,83 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
     };
   }, [open, mobile]);
 
+  // Width suits this screen, so it stays on this device.
+  const [width, setWidth] = React.useState<number | null>(() => {
+    try { return clampSidebar(Number(localStorage.getItem(SIDEBAR_WIDTH_KEY))); } catch { return null; }
+  });
+  const changeWidth = (next: number | null) => {
+    setWidth(next);
+    try {
+      if (next === null) localStorage.removeItem(SIDEBAR_WIDTH_KEY);
+      else localStorage.setItem(SIDEBAR_WIDTH_KEY, String(next));
+    } catch { /* optional preference */ }
+  };
+
   const sidebar = (
   <aside
     className="cw-sidebar"
+    style={!mobile && open && width ? { width } : undefined}
     data-open={open ? 'true' : 'false'}
+    aria-hidden={!open}
     aria-label="My Work sidebar"
-    style={{ display: open ? 'block' : 'none' }}
   >
-    {mobile ? (
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+    {!mobile && open ? (
+      <div className="cw-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabIndex={0}
+        aria-valuemin={180} aria-valuemax={360} aria-valuenow={width ?? SIDEBAR_DEFAULT} title="Drag to resize. Double-click to reset."
+        onDoubleClick={() => changeWidth(null)}
+        onKeyDown={(event) => {
+          const step = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
+          if (!step) return;
+          event.preventDefault();
+          changeWidth(clampSidebar((width ?? SIDEBAR_DEFAULT) + step));
+        }}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          const handle = event.currentTarget;
+          const left = handle.parentElement!.getBoundingClientRect().left;
+          let latest = width;
+          handle.setPointerCapture(event.pointerId);
+          const move = (e: PointerEvent) => { latest = clampSidebar(e.clientX - left); setWidth(latest); };
+          const stop = () => {
+            handle.removeEventListener('pointermove', move);
+            handle.removeEventListener('pointerup', stop);
+            handle.removeEventListener('pointercancel', stop);
+            changeWidth(latest);
+          };
+          handle.addEventListener('pointermove', move);
+          handle.addEventListener('pointerup', stop);
+          handle.addEventListener('pointercancel', stop);
+        }} />
+    ) : null}
+    <div className="cw-sidebar-header">
+      <span className="cw-sidebar-heading">My Work</span>
+      {mobile ? (
         <button
           type="button"
+          className="cw-sidebar-toggle-btn"
+          aria-label="Close navigation"
           onClick={onClose}
-          style={{
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-sm)',
-            background: 'var(--cw-bg-surface)',
-            color: 'var(--cw-text-secondary)',
-            font: 'inherit',
-            fontSize: '12px',
-            padding: '4px 8px',
-            cursor: 'pointer'
-          }}
         >
-          Close navigation
+          <PanelIcon size={16} />
         </button>
-      </div>
-    ) : null}
+      ) : onToggleCollapse ? (
+        <button
+          type="button"
+          className="cw-sidebar-toggle-btn"
+          data-testid="sidebar-collapse-btn"
+          aria-expanded={open}
+          title="Collapse sidebar"
+          onClick={onToggleCollapse}
+        >
+          <PanelIcon size={16} />
+          <span className="cw-sr-only">Hide My Work sidebar</span>
+        </button>
+      ) : null}
+    </div>
     <nav aria-label="My Work sections" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       {MY_WORK_SIDEBAR_ORDER.map((item) => {
-        const isActive = activeSection === item.id;
+        const isActive = activeSection === item.id && !(item.id === 'my_projects' && Boolean(selectedProjectId));
         return (
           <div key={item.id}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
@@ -221,11 +277,13 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelectSection(item.id)}
               >
-                <DestinationIcon kind={item.id} size={16} />
+                <span aria-hidden="true" className="cw-sidebar-nav-icon">
+                  <DestinationIcon kind={item.id} size={16} />
+                </span>
                 <span>{item.label}</span>
               </button>
 
-              {item.id === 'my_projects' ? (
+              {item.id === 'my_projects' && myProjectsHierarchy.length > 0 ? (
                 <button
                   type="button"
                   aria-expanded={expanded}
@@ -265,7 +323,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
     {/* Conditional Sidebar Pin section (Product §5.1, UX §27): rendered ONLY when >= 1 pin exists */}
     {quickAccessPins.length > 0 ? (
     <section
-      aria-label="Pin"
+      aria-label="Pinned"
       data-testid="sidebar-pin-section"
       ref={menuContainerRef}
       style={{
@@ -297,9 +355,9 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
           cursor: 'pointer'
         }}
       >
-        <span>Pin</span>
+        <span>Pinned</span>
         <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center' }}>
-          {quickAccessOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          {quickAccessOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </span>
       </button>
 
@@ -312,6 +370,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
           >
             {quickAccessPins.map((pin, idx) => {
               const menuOpen = openMenuPinId === pin.id;
+              const isPinActive = activePinId === pin.id;
               const canReorder = !quickAccessRestricted && quickAccessPins.length > 1 && Boolean(onReorderQuickAccess);
               return (
                 <div
@@ -320,6 +379,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                   className="cw-qa-row"
                   data-testid={`quick-access-item-${pin.targetId}`}
                   data-pin-id={pin.id}
+                  data-active={isPinActive ? 'true' : 'false'}
                   data-drag-over={dragOverPinId === pin.id ? 'true' : 'false'}
                   draggable={canReorder}
                   onDragStart={(e) => {
@@ -353,6 +413,8 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                   <button
                     type="button"
                     title={pin.label}
+                    className="cw-sidebar-pin-btn"
+                    aria-current={isPinActive ? 'page' : undefined}
                     onClick={() => {
                       onOpenQuickAccessItem?.(pin);
                       if (mobile) onClose?.();
@@ -366,29 +428,14 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                         movePinByDelta(pin.id, 1);
                       }
                     }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      flex: 1,
-                      minWidth: 0,
-                      padding: '6px 6px 6px 10px',
-                      border: 'none',
-                      borderRadius: 'var(--cw-radius-md)',
-                      background: 'transparent',
-                      color: 'var(--cw-text-primary)',
-                      font: 'inherit',
-                      fontSize: '13px',
-                      fontWeight: 500,
-                      textAlign: 'left',
-                      cursor: 'pointer'
-                    }}
                   >
-                    <QuickAccessObjectIcon
-                      targetKind={pin.targetKind}
-                      isFolder={pin.isFolder}
-                      size={14}
-                    />
+                    <span aria-hidden="true" className="cw-sidebar-nav-icon">
+                      <QuickAccessObjectIcon
+                        targetKind={pin.targetKind}
+                        isFolder={pin.isFolder}
+                        size={14}
+                      />
+                    </span>
                     <span
                       style={{
                         overflow: 'hidden',
@@ -402,37 +449,51 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    className="cw-qa-more"
-                    aria-label={`More actions for ${pin.label}`}
-                    aria-haspopup="menu"
-                    aria-expanded={menuOpen}
-                    data-testid={`quick-access-menu-btn-${pin.targetId}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setOpenMenuPinId((prev) => (prev === pin.id ? null : pin.id));
-                    }}
-                    style={{
-                      flexShrink: 0,
-                      padding: '4px 6px',
-                      border: 'none',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      background: 'transparent',
-                      color: 'var(--cw-text-secondary)',
-                      font: 'inherit',
-                      fontSize: '13px',
-                      lineHeight: 1,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <More size={14} />
-                  </button>
+                  <div className="cw-sidebar-qa-actions">
+                    <button
+                      type="button"
+                      className="cw-qa-more"
+                      aria-label={`More actions for ${pin.label}`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen}
+                      data-testid={`quick-access-menu-btn-${pin.targetId}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenuPinId((prev) => (prev === pin.id ? null : pin.id));
+                      }}
+                      style={{
+                        flexShrink: 0,
+                        padding: '2px 4px',
+                        border: 'none',
+                        borderRadius: 'var(--cw-radius-sm)',
+                        background: 'transparent',
+                        color: 'var(--cw-text-secondary)',
+                        font: 'inherit',
+                        fontSize: '13px',
+                        lineHeight: 1,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <More size={14} />
+                    </button>
+                    <PinToggle
+                      pinned
+                      visibility="always"
+                      size={14}
+                      disabled={quickAccessRestricted}
+                      itemLabel={pin.label}
+                      testId={`quick-access-unpin-btn-${pin.targetId}`}
+                      onToggle={() => {
+                        if (!quickAccessRestricted) onUnpinQuickAccessItem?.(pin);
+                      }}
+                    />
+                  </div>
 
                   {menuOpen ? (
                     <div
+                      ref={anchorPanelEnd}
                       role="menu"
-                      aria-label={`Pin actions for ${pin.label}`}
+                      aria-label={`Pinned actions for ${pin.label}`}
                       style={{
                         position: 'absolute',
                         right: 0,
@@ -567,7 +628,11 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
 export interface NonHomeShellProps {
   sidebarOpen: boolean;
   mobile?: boolean;
-  composerPlaceholder?: string;
+  /** The content fills the area and scrolls inside itself, as Chat does. */
+  fill?: boolean;
+  composerScope?: 'workspace' | 'project';
+  composerSubmitting?: boolean;
+  aiAvailable?: boolean;
   onToggleSidebar: () => void;
   onCloseSidebar?: () => void;
   activeSidebarSection: MyWorkSection | null;
@@ -576,6 +641,7 @@ export interface NonHomeShellProps {
   selectedProjectId?: string | null;
   onSelectProject: (projectId: string) => void;
   quickAccessPins?: QuickAccessPinItem[];
+  activePinId?: string | null;
   quickAccessStorageKey?: string;
   onOpenQuickAccessItem?: (pin: QuickAccessPinItem) => void;
   onUnpinQuickAccessItem?: (pin: QuickAccessPinItem) => void;
@@ -584,13 +650,14 @@ export interface NonHomeShellProps {
   orgLifecycle: OrganisationLifecycle;
   role: OrganisationRole;
   onReviewSubscription?: () => void;
+  isHome?: boolean;
   hideBottomAskSearch?: boolean;
   onSubmitAskSearch: (query: string) => void;
   children: React.ReactNode;
 }
 
 export const NonHomeShell: React.FC<NonHomeShellProps> = ({
-  sidebarOpen, mobile, composerPlaceholder,
+  sidebarOpen, mobile, fill, composerScope, composerSubmitting, aiAvailable,
   onToggleSidebar,
   onCloseSidebar,
   activeSidebarSection,
@@ -599,6 +666,7 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   selectedProjectId,
   onSelectProject,
   quickAccessPins,
+  activePinId,
   quickAccessStorageKey,
   onOpenQuickAccessItem,
   onUnpinQuickAccessItem,
@@ -607,17 +675,20 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   orgLifecycle,
   role,
   onReviewSubscription,
+  isHome = false,
   hideBottomAskSearch = false,
   onSubmitAskSearch,
   children
 }) => {
   const isAdminOrOwner = role === 'admin' || role === 'owner';
+  const showBottomComposer = !isHome && !hideBottomAskSearch;
 
   return (
     <div className="cw-nonhome-body">
       <MyWorkSidebar
         open={sidebarOpen}
         mobile={mobile}
+        onToggleCollapse={onToggleSidebar}
         onClose={onCloseSidebar ?? (() => {
           if (sidebarOpen) onToggleSidebar();
         })}
@@ -627,6 +698,7 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
         selectedProjectId={selectedProjectId}
         onSelectProject={onSelectProject}
         quickAccessPins={quickAccessPins}
+        activePinId={activePinId}
         quickAccessStorageKey={quickAccessStorageKey}
         quickAccessRestricted={orgLifecycle === 'restricted'}
         onOpenQuickAccessItem={onOpenQuickAccessItem}
@@ -634,62 +706,63 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
         onCopyQuickAccessLink={onCopyQuickAccessLink}
         onReorderQuickAccess={onReorderQuickAccess}
       />
-      <main className="cw-main-workspace">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-          {!mobile ? (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={onToggleSidebar}
-                style={{
-                  background: 'transparent',
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: 'var(--cw-radius-sm)',
-                  padding: '4px 8px',
-                  color: 'var(--cw-text-muted)',
-                  font: 'inherit',
-                  fontSize: '12px',
-                  cursor: 'pointer'
-                }}
-              >
-                {sidebarOpen ? 'Hide My Work sidebar' : 'Show My Work sidebar'}
-              </button>
-            </div>
-          ) : null}
 
-          {orgLifecycle === 'restricted' ? (
-            <div data-testid="restricted-nonhome-banner">
-              <SemanticBanner
-                tone="advisory"
-                announce
-                title="This organisation is read-only. You can still view and search existing work."
-                action={
-                  isAdminOrOwner && onReviewSubscription ? (
-                    <button
-                      type="button"
-                      onClick={onReviewSubscription}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--cw-link, #2458AE)',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        font: 'inherit'
-                      }}
-                    >
-                      Review subscription →
-                    </button>
-                  ) : undefined
-                }
-              />
-            </div>
-          ) : null}
+      {!mobile && !sidebarOpen ? (
+        <button
+          type="button"
+          className="cw-sidebar-expand-btn"
+          data-testid="sidebar-expand-btn"
+          aria-expanded={false}
+          title="Expand sidebar"
+          onClick={onToggleSidebar}
+        >
+          <PanelIcon size={16} />
+          <span className="cw-sr-only">Show My Work sidebar</span>
+        </button>
+      ) : null}
 
-          {children}
-        </div>
+      <main
+        className={`cw-main-workspace${isHome ? ' cw-main-workspace--home' : ''}${fill ? ' cw-main-workspace--fill' : ''}`}
+        data-sidebar-open={sidebarOpen ? 'true' : 'false'}
+      >
+        {isHome ? (
+          children
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+            {orgLifecycle === 'restricted' ? (
+              <div data-testid="restricted-nonhome-banner">
+                <SemanticBanner
+                  tone="advisory"
+                  announce
+                  title="This organisation is read-only. You can still view and search existing work."
+                  action={
+                    isAdminOrOwner && onReviewSubscription ? (
+                      <button
+                        type="button"
+                        onClick={onReviewSubscription}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--cw-link, #2458AE)',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          font: 'inherit'
+                        }}
+                      >
+                        Review subscription →
+                      </button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : null}
 
-        {!hideBottomAskSearch ? (
-          <AskSearchComposer placeholder={composerPlaceholder} variant="bottom" onSubmitQuery={onSubmitAskSearch} />
+            {children}
+          </div>
+        )}
+
+        {showBottomComposer ? (
+          <AskSearchComposer variant="bottom" scope={composerScope} isSubmitting={composerSubmitting} aiAvailable={aiAvailable} onSubmitQuery={onSubmitAskSearch} />
         ) : null}
       </main>
     </div>
