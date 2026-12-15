@@ -52,7 +52,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
 
     // Navigate freely to Overview & back to verify storage setup is never forced
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
-    await expect(page.getByTestId('save-local-note-btn')).toBeVisible();
+    await expect(page.getByTestId('overview-new-note-btn')).toBeVisible();
     await page.getByRole('button', { name: 'Work Space', exact: true }).click();
 
     // Seed real Work Space folder hierarchy + empty leaf folder + standalone top-level file
@@ -205,14 +205,13 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByRole('menuitem', { name: /Show folder counts/ }).click();
     await expect(page.getByText('1 file · 1 subfolder')).toHaveCount(0);
 
-    // Pin Plan-A01.dwg -> check My Work -> Pinned
+    // Pin Plan-A01.dwg -> conditional sidebar Pin section appears immediately (no standalone Pinned page)
     await page.getByRole('button', { name: 'Actions for Plan-A01.dwg' }).click();
-    await page.getByRole('menuitem', { name: 'Pin' }).click();
-    await page.getByRole('button', { name: 'Pinned', exact: true }).click();
-    await expect(page.getByTestId('my-work-pinned-list')).toContainText('Plan-A01.dwg');
+    await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
+    await expect(page.getByTestId('pin-section-list')).toContainText('Plan-A01.dwg');
 
-    // Click pinned Work Space item -> returns directly to Work Space -> test Project Dashboard aggregates & drill-down!
-    await page.getByTestId('my-work-pinned-list').getByRole('button', { name: /Plan-A01\.dwg/ }).click();
+    // Click pinned Work Space item directly from sidebar Pin section -> test Project Dashboard aggregates & drill-down!
+    await page.getByTestId('pin-section-list').getByRole('button', { name: /Plan-A01\.dwg/ }).click();
     await page.getByTestId('project-dashboard-button').click();
     await expect(page.getByRole('button', { name: 'Not set: 1', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stage Not set: 1', exact: true })).toBeVisible();

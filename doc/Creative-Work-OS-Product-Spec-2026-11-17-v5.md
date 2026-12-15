@@ -543,7 +543,7 @@ Home is deliberately calm. It is not a dashboard, activity feed, recent-items fe
 
 My Work is the personal workspace. Its automatic views represent records that require or meaningfully involve the current user; **Boards are an additional user-curated personal view** of any accessible eligible Creative Work OS record, whether or not the user is assigned to it or the record appears in My Projects.
 
-Primary sections, in order: **My Projects · Boards · Tasks · Schedule · Meetings · Pinned**. My Projects remains the default My Work destination.
+Primary sections, in order: **My Projects · Boards · Tasks · Schedule · Meetings**, followed conditionally below a divider by the collapsible **Pin** sidebar section only when the user has at least one eligible pinned item. My Projects remains the default My Work destination.
 
 - My Projects shows Projects where the user is meaningfully involved, not merely everything they are allowed to view. Admin/Owner role-derived Full Access to every Project does not, by itself, make every Project appear in My Work.
 
@@ -557,7 +557,7 @@ Primary sections, in order: **My Projects · Boards · Tasks · Schedule · Meet
 
 - **Boards** are multiple private, personally arranged reference spaces with optional sections and cross-Project/Organisation content; see Section 5.2. Adding a Project or Task to a Board does not add it to the automatic My Projects/Tasks lists or make it assigned.
 
-- Pinned is a personal quick-access area for deliberately pinned durable workspace objects.
+- **Pin** is a conditional collapsible sidebar section integrated directly into the persistent personal-work sidebar for deliberately pinned durable workspace objects (rendered only when at least one pin exists; no standalone Pinned page and no empty-state placeholder).
 
 - Meaningful involvement ending removes a Project from My Projects even if the user still has legitimate access to it through Projects. Access loss removes it from My Projects and every other protected surface according to Section 22.
 
@@ -567,23 +567,23 @@ Primary sections, in order: **My Projects · Boards · Tasks · Schedule · Meet
 
 The **automatic** My Work views show involvement, not everything the user is allowed to see. Personal Boards are deliberately curated exceptions and do not change automatic inclusion or permissions.
 
-## 5.1 Pinned / Quick Access
+## 5.1 Pin (Conditional Sidebar Section)
 
-Pinned is personal quick access, not another workspace, dashboard or ownership boundary.
+The **Pin** section (backed by personal Pin records) is integrated directly into the persistent personal-work sidebar below Meetings—there is no standalone Pinned workspace page, dashboard or ownership boundary, and no "Quick Access" heading. When the user has zero pins, no Pin heading, divider, empty state, placeholder or reserved space is rendered.
 
 - Pinnable MVP objects: Project · Work Space File · Work Space Folder · Project Library item · Organisation Library item · Project Document.
 
-- Do not pin Tasks, Meetings, Schedule Events, People or Contacts in MVP. These are operational, time-sensitive or already have stronger dedicated navigation/discovery paths.
+- Do not pin Tasks, Notes, Meetings, Schedule Events, Reminders, People, Teams, Contacts or Boards in MVP. These are operational, time-sensitive or already have stronger dedicated navigation/discovery paths.
 
-- Action: "Pin to My Work". Once pinned, the corresponding secondary action becomes "Unpin from My Work"; inside Pinned the concise action is "Unpin".
+- Action: "Pin". Once pinned, the corresponding contextual action becomes "Unpin"; inside the sidebar Pin contextual menu, include "Unpin" and "Copy Link" where eligible.
 
-- Pins are personal, never change object permissions/location, and the same underlying object may be pinned only once per user.
+- Pins are personal, never change object permissions/location, and the same underlying object may be pinned only once per user. Pinning the first item immediately reveals the divider and Pin section; unpinning or losing access to the final item immediately removes the entire Pin section.
 
-- Pinned ordering is personal. Rename/move of the underlying object updates the existing pin when the object remains confidently identifiable. For connected Work Space files/folders, the pin must follow the same no-guessing identity rules as the File Connection Engine and must never retarget to a guessed storage object.
+- Pin ordering is personal (newly pinned items appear at the top; drag-and-drop and keyboard reordering persist across navigation, reload and restart). Rename/move of the underlying object updates the existing pin when the object remains confidently identifiable. For connected Work Space files/folders, the pin must follow the same no-guessing identity rules as the File Connection Engine and must never retarget to a guessed storage object.
 
 - Access loss removes the pin immediately. Trash/delete removes the pin permanently; restoring the object does not restore the old pin.
 
-- No folders, groups, widget engine, resizing system or arbitrary dashboard layout is required.
+- No standalone Pinned page, empty-state placeholder, folders, groups, Sort/Filter controls, metadata subtitles, thumbnails, widget engine, resizing system or arbitrary dashboard layout is required.
 
 ## 5.2 Boards — Personal Reference Organisation (MVP)
 
@@ -1967,3 +1967,12 @@ Home, My Work / My Projects, personal Boards, Tasks, **Schedule including its Re
 - The software adapts to the creative professional's way of working - not the other way around.
 
 END OF PRODUCT SPECIFICATION — RECONCILED 17 NOVEMBER 2026, REVISION 5; REVISION 4 AND EARLIER LOCKED BASELINES PRESERVED
+
+
+---
+
+# Approved Amendment (2026-12-14) — Home Personalisation, Owner Expiry Popup & Organisation Logo Management
+
+1. **Resting Home Greeting (Amending §4)**: Resting Home displays a single-line device-local time-of-day greeting using the signed-in account's personal display name (never the Organisation name; omits name cleanly when unset). No dashboard KPIs, activity feeds, or widgets are added.
+2. **Owner-Only Subscription Expiry Popup (Augmenting §3A.4 & §20.1)**: In addition to the mandatory Owner/Admin in-app and email expiry notifications at 14, 7, 3, 1, and 0 days before expiry, Organisation Owners (including Primary Owner) receive a compact dismissible in-app reminder popup with direct navigation to `Organisation Settings → Subscription & Billing`. Admins and ordinary Members never receive this popup.
+3. **Organisation Logo Upload & Persistence (Clarifying §3A.6)**: Owners and Admins may choose, preview, replace, and remove the Organisation Logo from local PNG/JPEG/WebP files in `Organisation Settings → General`, updating the persisted `organisations.logo_url` and immediately refreshing the Global Header without sign-out.

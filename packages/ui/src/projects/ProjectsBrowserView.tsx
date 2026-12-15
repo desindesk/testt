@@ -60,7 +60,9 @@ const ProjectThumbnail: React.FC<{ name: string; thumbnailUrl?: string | null }>
 interface ProjectRowProps {
   project: ProjectBrowserItem;
   readOnlyOrg: boolean;
+  pinned?: boolean;
   onOpenProject: (projectId: string) => void;
+  onTogglePinProject?: (project: ProjectBrowserItem, currentlyPinned: boolean) => void;
   onOpenMove?: (project: ProjectBrowserItem) => void;
   onArchiveProject?: (project: ProjectBrowserItem) => void;
   onRequestTrashProject?: (project: ProjectBrowserItem) => void;
@@ -74,7 +76,9 @@ interface ProjectRowProps {
 const ProjectRowItem: React.FC<ProjectRowProps> = ({
   project,
   readOnlyOrg,
+  pinned = false,
   onOpenProject,
+  onTogglePinProject,
   onOpenMove,
   onArchiveProject,
   onRequestTrashProject,
@@ -86,6 +90,13 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
   const isTrashed = lifecycle === 'trashed';
 
   const menuItems: MenuItem[] = [];
+  if (!readOnlyOrg && lifecycle !== 'trashed' && onTogglePinProject) {
+    menuItems.push({
+      id: 'pin-toggle',
+      label: pinned ? 'Unpin' : 'Pin',
+      onSelect: () => onTogglePinProject(project, pinned)
+    });
+  }
   if (isFull) {
     if (lifecycle === 'active') {
       if (onOpenMove) {
@@ -222,6 +233,8 @@ export interface ProjectsBrowserViewProps {
   onToggleSubsection?: (subsectionId: string) => void;
   onOpenNewProject?: () => void;
   onOpenProject: (projectId: string) => void;
+  pinnedProjectIds?: ReadonlySet<string>;
+  onTogglePinProject?: (projectId: string, projectName: string, currentlyPinned: boolean) => Promise<void> | void;
   onCreateSection?: (name: string) => Promise<void> | void;
   onRenameSection?: (sectionId: string, name: string, expectedRevision: number) => Promise<void> | void;
   onDeleteSection?: (sectionId: string) => Promise<void> | void;
@@ -260,6 +273,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   onToggleSubsection,
   onOpenNewProject,
   onOpenProject,
+  pinnedProjectIds,
+  onTogglePinProject,
   onCreateSection,
   onRenameSection,
   onDeleteSection,
@@ -537,7 +552,13 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                   key={p.id}
                   project={p}
                   readOnlyOrg={readOnlyOrg}
+                  pinned={Boolean(pinnedProjectIds?.has(p.id))}
                   onOpenProject={onOpenProject}
+                  onTogglePinProject={
+                    onTogglePinProject
+                      ? (proj, currentlyPinned) => void onTogglePinProject(proj.id, proj.name, currentlyPinned)
+                      : undefined
+                  }
                   onOpenMove={onMoveProject ? openMoveDialog : undefined}
                   onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
                   onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
@@ -657,7 +678,13 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                               key={p.id}
                               project={p}
                               readOnlyOrg={readOnlyOrg}
+                              pinned={Boolean(pinnedProjectIds?.has(p.id))}
                               onOpenProject={onOpenProject}
+                              onTogglePinProject={
+                                onTogglePinProject
+                                  ? (proj, currentlyPinned) => void onTogglePinProject(proj.id, proj.name, currentlyPinned)
+                                  : undefined
+                              }
                               onOpenMove={onMoveProject ? openMoveDialog : undefined}
                               onArchiveProject={
                                 onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined
@@ -726,7 +753,13 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 key={p.id}
                 project={p}
                 readOnlyOrg={readOnlyOrg}
+                pinned={Boolean(pinnedProjectIds?.has(p.id))}
                 onOpenProject={onOpenProject}
+                onTogglePinProject={
+                  onTogglePinProject
+                    ? (proj, currentlyPinned) => void onTogglePinProject(proj.id, proj.name, currentlyPinned)
+                    : undefined
+                }
                 onOpenMove={onMoveProject ? openMoveDialog : undefined}
                 onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
                 onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
@@ -751,7 +784,13 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           key={p.id}
           project={p}
           readOnlyOrg={readOnlyOrg}
+          pinned={Boolean(pinnedProjectIds?.has(p.id))}
           onOpenProject={onOpenProject}
+          onTogglePinProject={
+            onTogglePinProject
+              ? (proj, currentlyPinned) => void onTogglePinProject(proj.id, proj.name, currentlyPinned)
+              : undefined
+          }
           onOpenMove={onMoveProject ? openMoveDialog : undefined}
           onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
           onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}

@@ -6,6 +6,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   net,
   safeStorage,
   session,
@@ -25,8 +26,17 @@ import {
   PRODUCTION_CONTENT_SECURITY_POLICY,
   configureSessionPermissions,
   createSecureBrowserWindowOptions,
-  isTrustedNavigationUrl
+  createSecureSplashWindowOptions,
+  isTrustedNavigationUrl,
+  renderSplashHtml
 } from './lifecycle/window-security';
+import {
+  EmbeddedLocalDemo,
+  IS_LOCAL_DEMO_EDITION,
+  localDemoServerEnv,
+  localDemoWindowTitle,
+  startEmbeddedLocalDemo
+} from './local-demo';
 import { LocalSqliteStore } from './local-data/sqlite-store';
 import { FileOperationsBroker } from './operations/file-operations-broker';
 import { createStorageProviderAdapter } from './providers/storage-providers';
@@ -91,11 +101,56 @@ function startBundledRendererServer(rendererDistDir: string): Promise<{ origin: 
 }
 
 async function bootstrapDesktopApp(): Promise<void> {
+  // Remove default Electron application menu (File / Edit / View / Window) on Windows & Linux.
+  // On macOS, preserve minimal App + Edit menu for standard OS clipboard/editing shortcuts.
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: 'appMenu' },
+        {
+          label: 'Edit',
+          submenu: [
+            { role: 'undo' },
+            { role: 'redo' },
+            { type: 'separator' },
+            { role: 'cut' },
+            { role: 'copy' },
+            { role: 'paste' },
+            { role: 'selectAll' }
+          ]
+        }
+      ])
+    );
+  } else {
+    Menu.setApplicationMenu(null);
+  }
+
+  let splashWindow: BrowserWindow | null = null;
+  const updateSplashStage = (stageText: string) => {
+    if (!splashWindow || splashWindow.isDestroyed()) return;
+    const html = renderSplashHtml(stageText, IS_LOCAL_DEMO_EDITION);
+    void splashWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => undefined);
+  };
+  const closeSplash = () => {
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.close();
+    }
+    splashWindow = null;
+  };
+
+  try {
+    splashWindow = new BrowserWindow(createSecureSplashWindowOptions());
+    splashWindow.removeMenu();
+    updateSplashStage('Starting Creative Work OS...');
+
   const userDataDir = app.getPath('userData');
   const dbPath = path.join(userDataDir, 'local-store', 'cwos-device.sqlite');
   const keyDir = path.join(userDataDir, 'keys');
 
-  const allowTestKeyring = process.env.CWOS_ALLOW_TEST_KEYRING === 'true' && process.env.NODE_ENV !== 'production';
+  // Dev/test-only overrides are ignored in packaged builds so environment variables cannot weaken a release.
+  const allowTestKeyring =
+    !app.isPackaged && process.env.CWOS_ALLOW_TEST_KEYRING === 'true' && process.env.NODE_ENV !== 'production';
+  const devRendererUrl = app.isPackaged ? undefined : process.env.CWOS_DEV_RENDERER_URL;
   const secureStorageAvailable =
     typeof safeStorage.isAsyncEncryptionAvailable === 'function'
       ? await safeStorage.isAsyncEncryptionAvailable()
@@ -134,15 +189,41 @@ async function bootstrapDesktopApp(): Promise<void> {
   const rendererDistDir = path.resolve(__dirname, '../../../web/dist');
   let rendererServer: { origin: string; close: () => void } | null = null;
   const allowedOrigins: string[] = [];
-  if (process.env.CWOS_DEV_RENDERER_URL) {
-    allowedOrigins.push(process.env.CWOS_DEV_RENDERER_URL);
+  if (devRendererUrl) {
+    allowedOrigins.push(devRendererUrl);
   } else {
     rendererServer = await startBundledRendererServer(rendererDistDir);
     allowedOrigins.push(rendererServer.origin);
   }
   const preloadPath = path.resolve(__dirname, '../preload/index.js');
 
-  const apiBaseUrl = (process.env.CWOS_API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
+  // Local Demo Edition: run the API and local sign-in inside the app instead of connecting to a server.
+  let localDemo: EmbeddedLocalDemo | null = null;
+  if (IS_LOCAL_DEMO_EDITION) {
+    updateSplashStage('Preparing local workspace...');
+    try {
+      localDemo = await startEmbeddedLocalDemo({
+        fork: (modulePath, args) =>
+          utilityProcess.fork(modulePath, args, {
+            serviceName: 'Creative Work OS Local Demo server',
+            env: localDemoServerEnv()
+          }),
+        serverEntryPath: path.resolve(__dirname, '../demo-server/index.js'),
+        userDataDir,
+        webDistDir: rendererDistDir
+      });
+    } catch (err) {
+      dialog.showErrorBox(
+        'Creative Work OS Local Demo could not start',
+        `${err instanceof Error ? err.message : String(err)}\n\nYour demo data is kept in:\n${path.join(userDataDir, 'local-demo-data')}`
+      );
+      app.quit();
+      return;
+    }
+  }
+  const apiBaseUrl = localDemo
+    ? localDemo.apiUrl
+    : (process.env.CWOS_API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
   const desktopAuthClient: DesktopAuthBackendClient = {    async startPkce(input) {
       const res = await fetch(`${apiBaseUrl}/v1/auth/pkce/start`, {
         method: 'POST',
@@ -327,7 +408,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       const allowedAuth = ['/v1/auth/bootstrap', '/v1/auth/sign-out', '/v1/auth/verify-email',
         '/v1/auth/resend-verification', '/v1/auth/reset-password', '/v1/auth/forgot-password'];
       if (authRoute ? !emailLogin && !allowedAuth.includes(url.pathname) :
-          !/^\/v1\/(orgs|invitations|projects|navigation|profile|people|teams|notifications|sync|search|sources|preferences|contacts|tasks)(\/|$)/.test(url.pathname)) {
+          !/^\/v1\/(orgs|invitations|projects|navigation|profile|people|teams|notifications|sync|search|sources|preferences|contacts|tasks|schedule|meetings|reminders|boards|visual-boards|pins|my-work|billing)(\/|$)/.test(url.pathname)) {
         return new Response(null, { status: 404 });
       }
       const current = desktopAuth.getActiveSessionForMainProcess();
@@ -368,7 +449,16 @@ async function bootstrapDesktopApp(): Promise<void> {
     });
   }
 
+  updateSplashStage('Loading workspace...');
   mainWindow = new BrowserWindow(createSecureBrowserWindowOptions(preloadPath));
+  if (process.platform !== 'darwin') {
+    mainWindow.removeMenu();
+  }
+  if (IS_LOCAL_DEMO_EDITION) {
+    // Keep the edition visible: the page title would otherwise replace the window title.
+    mainWindow.setTitle(localDemoWindowTitle(localDemo?.webUrl ?? null));
+    mainWindow.on('page-title-updated', (event) => event.preventDefault());
+  }
 
   // Block untrusted navigations and arbitrary window.open popups
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
@@ -379,16 +469,28 @@ async function bootstrapDesktopApp(): Promise<void> {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   mainWindow.once('ready-to-show', () => {
+    closeSplash();
     mainWindow?.show();
   });
 
-  if (process.env.CWOS_DEV_RENDERER_URL) {
-    await mainWindow.loadURL(process.env.CWOS_DEV_RENDERER_URL);
+  if (devRendererUrl) {
+    await mainWindow.loadURL(devRendererUrl);
   } else if (rendererServer) {
     await mainWindow.loadURL(`${rendererServer.origin}/`);
   }
 
-  app.on('before-quit', () => {
+  let localDemoStopped = false;
+  app.on('before-quit', (event) => {
+    closeSplash();
+    if (localDemo && !localDemoStopped) {
+      // Let the embedded database close cleanly first, then quit for real (this handler runs again).
+      event.preventDefault();
+      void localDemo.shutdown().finally(() => {
+        localDemoStopped = true;
+        app.quit();
+      });
+      return;
+    }
     void utilityWorker.shutdown();
     void desktopAuth.closeCallbackServer();
     rendererServer?.close();
@@ -400,11 +502,32 @@ async function bootstrapDesktopApp(): Promise<void> {
   if (restored) {
     await hydrateLocalWorkspace(restored);
   }
+  } catch (err) {
+    closeSplash();
+    const message = err instanceof Error ? err.message : String(err);
+    dialog.showErrorBox(
+      'Creative Work OS could not start',
+      `Startup failed cleanly without discarding local data.\n\n${message}`
+    );
+    app.quit();
+  }
 }
 
 // Guard app startup so importing main modules never boots Electron GUI or overwrites session handlers automatically
 if (typeof app !== 'undefined' && process.versions.electron && require.main === module) {
-  void app.whenReady().then(bootstrapDesktopApp);
+  // Two Local Demo windows must never open the same embedded database folder at once.
+  if (IS_LOCAL_DEMO_EDITION && !app.requestSingleInstanceLock()) {
+    app.quit();
+  } else {
+    app.on('second-instance', () => {
+      const win = BrowserWindow.getAllWindows()[0];
+      if (win) {
+        if (win.isMinimized()) win.restore();
+        win.focus();
+      }
+    });
+    void app.whenReady().then(bootstrapDesktopApp);
+  }
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {
       app.quit();

@@ -4,6 +4,7 @@ import {
   AuthEntryView,
   Button,
   ContextualState,
+  DesignSystemProvider,
   GlobalHeader,
   HomeDestination,
   HomeHub,
@@ -74,22 +75,24 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
   if (!signedIn || !orgName || !userEmail || !userRole || !orgLifecycle) {
     return (
-      <PreHomeShell isOffline={isOffline}>
-        <AuthEntryView
-          mode={mode}
-          email={email}
-          onEmailChange={setEmail}
-          onSwitchMode={setMode}
-          onProviderContinue={(method: AuthEntryMethod) => {
-            if ((method === 'google' || method === 'microsoft') && onStartProviderSignIn) {
-              void onStartProviderSignIn(method, mode);
-            }
-          }}
-          onSubmitEmailSignIn={async () => undefined}
-          onSubmitEmailSignUp={async () => undefined}
-          onForgotPassword={() => undefined}
-        />
-      </PreHomeShell>
+      <DesignSystemProvider allowDevOverrides={false}>
+        <PreHomeShell isOffline={isOffline}>
+          <AuthEntryView
+            mode={mode}
+            email={email}
+            onEmailChange={setEmail}
+            onSwitchMode={setMode}
+            onProviderContinue={(method: AuthEntryMethod) => {
+              if ((method === 'google' || method === 'microsoft') && onStartProviderSignIn) {
+                void onStartProviderSignIn(method, mode);
+              }
+            }}
+            onSubmitEmailSignIn={async () => undefined}
+            onSubmitEmailSignUp={async () => undefined}
+            onForgotPassword={() => undefined}
+          />
+        </PreHomeShell>
+      </DesignSystemProvider>
     );
   }
 
@@ -103,7 +106,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           : undefined;
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <DesignSystemProvider allowDevOverrides={false}>
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <GlobalHeader
         orgName={orgName}
         orgLogoUrl={orgLogoUrl}
@@ -149,6 +153,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         <HomeHub
           role={userRole}
           orgLifecycle={orgLifecycle}
+          userDisplayName={userDisplayName}
+          aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
           onNavigate={(dest) => {
             onNavigate?.(dest);
             setDrawerOpen(false);
@@ -215,6 +221,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           />
         </NonHomeShell>
       )}
-    </div>
+      </div>
+    </DesignSystemProvider>
   );
 };

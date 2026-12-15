@@ -165,6 +165,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   const [editorValidationError, setEditorValidationError] = useState<string | null>(null);
   const noteAutosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+  // The Note state last saved or opened, so leaving or blurring an unchanged Note queues no save.
+  const persistedNoteRef = useRef('');
 
   // Modals & menus
   const [untitledLeavePromptOpen, setUntitledLeavePromptOpen] = useState(false);
@@ -261,6 +263,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       revision: number;
     }) => {
       if (!canEdit) return;
+      const snapshot = JSON.stringify([params.noteId, params.title.trim(), params.content, params.categoryId]);
+      if (snapshot === persistedNoteRef.current) return;
       const evalRes = evaluateNoteDraftState({
         isExistingNote: params.existing,
         title: params.title,
@@ -294,6 +298,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
       // Valid titled Note!
       setEditorValidationError(null);
+      persistedNoteRef.current = snapshot;
       const trimmedTitle = params.title.trim();
       if (!params.existing) {
         const created = await onCreateNote({
@@ -413,6 +418,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     setEditorContent(note.content);
     setEditorCategoryId(note.categoryId);
     setEditorRevision(note.rowRevision);
+    persistedNoteRef.current = JSON.stringify([note.id, note.title.trim(), note.content, note.categoryId]);
     setEditorValidationError(null);
     setUploadStatusMsg(null);
     setSubView('note_editor');

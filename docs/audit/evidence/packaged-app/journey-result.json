@@ -1,0 +1,65 @@
+{
+  "steps": [
+    {
+      "name": "sign out existing session (if any)",
+      "ok": true,
+      "ms": 3119,
+      "detail": "signed out"
+    },
+    {
+      "name": "open sign-up",
+      "ok": true,
+      "ms": 71
+    },
+    {
+      "name": "desktop Google PKCE sign-up via system-browser path",
+      "ok": true,
+      "ms": 636,
+      "detail": {
+        "authorizeHost": "127.0.0.1:54073",
+        "callbackHost": "127.0.0.1:61158"
+      }
+    },
+    {
+      "name": "create organisation",
+      "ok": true,
+      "ms": 172,
+      "detail": "Packaged Audit Studio"
+    },
+    {
+      "name": "new project + Work Space",
+      "ok": true,
+      "ms": 181,
+      "detail": "Hide My Work sidebar Packaged Riverside House Project Dashboard Work Space Overview Project Tasks Project Schedule Project Meetings Project Library More ▾ + Add ▾ + New Folder View ▾ ⋯ Work Space star"
+    },
+    {
+      "name": "create task",
+      "ok": true,
+      "ms": 179
+    },
+    {
+      "name": "dashboard renders (fixed view)",
+      "ok": true,
+      "ms": 1134,
+      "detail": "Hide My Work sidebar Packaged Riverside House ← Back to Project Ask / Search Up Next Project Schedule → No upcoming Events or Meetings scheduled. Work Space (0 files) No indexed Work Space files yet. Tasks 1 active Tasks 0 overdue 0 due this week 1 unassigned 0 high priority Responsibility · Project"
+    },
+    {
+      "name": "pinned + billing load via desktop proxy",
+      "ok": true,
+      "ms": 3721,
+      "detail": [
+        "/v1/billing/status 200"
+      ]
+    },
+    {
+      "name": "relaunch keeps session + data",
+      "ok": true,
+      "ms": 4675,
+      "detail": {
+        "signedIn": true,
+        "projectVisible": true,
+        "taskVisible": true
+      }
+    }
+  ]
+}

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyBrowserPullDeltas,
+  applyBrowserSyncPushResults,
+  claimBrowserPendingOps,
   clearBrowserOfflineDataOnSignOut,
   clearBrowserOfflineScope,
   getBrowserOfflineScope,
   listBrowserDrafts,
+  releaseBrowserClaimedOps,
   saveBrowserDraftAndEnqueueOp,
   setBrowserOfflineScope
 } from '../../apps/web/src/offline/indexedDbStore';
@@ -239,5 +242,46 @@ describe('Phase 03 browser IndexedDB persistence (SYNC-07, restored tab isolatio
     await clearBrowserOfflineDataOnSignOut();
     expect(getBrowserOfflineScope()).toBeNull();
     await expect(listBrowserDrafts()).rejects.toThrow(/scope is not established/);
+  });
+
+  it('chains a Note\'s autosaves so they never conflict with each other', async () => {
+    setBrowserOfflineScope({ accountId: ACCOUNT_A, orgId: ORG_A });
+    const note = {
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      projectId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      categoryId: null
+    };
+    const save = (content: string, rowRevision: number) =>
+      saveBrowserDraftAndEnqueueOp({ ...note, title: 'Site memo', content, rowRevision });
+    const open = async () =>
+      (await listBrowserDrafts()).pendingOps.filter((o) => o.state === 'pending_local');
+
+    // Unsent saves are replaced: only the latest full state is queued.
+    await save('first', 0);
+    await save('second', 0);
+    expect((await open()).map((o) => o.envelope!.payload.content)).toEqual(['second']);
+
+    // Once sent, a save is kept; a later save waits behind it and is not sent yet.
+    const [sent] = await claimBrowserPendingOps();
+    releaseBrowserClaimedOps([sent!.opId]);
+    await save('third', 0);
+    expect(await claimBrowserPendingOps()).toEqual([sent]);
+    releaseBrowserClaimedOps([sent!.opId]);
+
+    // The server accepts the first: the waiting save moves onto revision 1 as an update.
+    await applyBrowserSyncPushResults({
+      results: [{ opId: sent!.opId, status: 'server_accepted', serverRevision: 1, requiresQuarantine: false }]
+    });
+    const [next] = await claimBrowserPendingOps();
+    expect(next).toMatchObject({ baseRevision: 1, operationType: 'project_note_update' });
+    expect(next!.payload.content).toBe('third');
+    releaseBrowserClaimedOps([next!.opId]);
+
+    // An editor still holding the old revision is moved along its own accepted chain.
+    await applyBrowserSyncPushResults({
+      results: [{ opId: next!.opId, status: 'server_accepted', serverRevision: 2, requiresQuarantine: false }]
+    });
+    await save('fourth', 0);
+    expect((await open()).map((o) => o.envelope!.baseRevision)).toEqual([2]);
   });
 });

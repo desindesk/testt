@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button } from '@cwos/ui';
+import { Button, SemanticBanner } from '@cwos/ui';
 import { webApiClient } from './api/client';
 
 export type ConsolidatedNotice = Awaited<
@@ -59,7 +59,7 @@ export function Notifications({
           {unreadCount > 0 ? (
             <span
               data-testid="notifications-unread-summary"
-              style={{ fontSize: '12px', fontWeight: 600, color: 'var(--cw-accent-text)' }}
+              style={{ fontSize: '12px', fontWeight: 600, color: 'var(--cw-link)' }}
             >
               {unreadCount} unread
             </span>
@@ -123,7 +123,7 @@ export function Notifications({
           {unreadOnly ? 'No unread notifications.' : 'No notifications.'}
         </p>
       ) : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <ul className="cw-notification-feed" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {visible.map((n) => {
             const isUnread = !n.readAt;
             return (
@@ -133,8 +133,9 @@ export function Notifications({
                 style={{
                   padding: '10px 12px',
                   borderRadius: 'var(--cw-radius-md)',
-                  border: `1px solid ${isUnread ? 'var(--cw-accent-primary)' : 'var(--cw-border-subtle)'}`,
-                  background: isUnread ? 'var(--cw-bg-active-soft)' : 'var(--cw-bg-surface)',
+                  border: `1px solid ${isUnread ? 'var(--cw-link-border)' : 'var(--cw-border-subtle)'}`,
+                  boxShadow: isUnread ? 'inset 3px 0 0 var(--cw-link-accent)' : undefined,
+                  background: isUnread ? 'var(--cw-link-bg)' : 'var(--cw-bg-surface)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '6px'
@@ -166,7 +167,7 @@ export function Notifications({
                   </button>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                     {isUnread ? (
-                      <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-accent-text)' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-link)' }}>
                         Unread
                       </span>
                     ) : (
@@ -206,9 +207,7 @@ export function Notifications({
       )}
 
       {error ? (
-        <p role="status" style={{ margin: 0, fontSize: '12px', color: 'var(--cw-status-danger-text)' }}>
-          {error}
-        </p>
+        <SemanticBanner tone="error" announce title={error} />
       ) : null}
 
       {onViewAll ? (

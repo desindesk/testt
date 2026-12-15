@@ -1,0 +1,62 @@
+{
+  "steps": [
+    {
+      "name": "first launch (embedded server + fresh database)",
+      "ok": true,
+      "ms": 5977,
+      "detail": {
+        "launchToUiMs": 5840,
+        "title": "Creative Work OS — Local Demo (this computer only)",
+        "name": "Creative Work OS Local Demo",
+        "userData": "C:\\Users\\ADMIN\\AppData\\Roaming\\Creative Work OS Local Demo",
+        "packaged": true
+      }
+    },
+    {
+      "name": "email sign-up + one-click verify",
+      "ok": true,
+      "ms": 396
+    },
+    {
+      "name": "create organisation",
+      "ok": true,
+      "ms": 268
+    },
+    {
+      "name": "create project + task",
+      "ok": true,
+      "ms": 426
+    },
+    {
+      "name": "clean close + relaunch keeps session, project and task",
+      "ok": true,
+      "ms": 2260,
+      "detail": {
+        "relaunchToUiMs": 1211
+      }
+    },
+    {
+      "name": "single instance: second launch exits and keeps the first",
+      "ok": true,
+      "ms": 188,
+      "detail": {
+        "secondExitCode": 0,
+        "firstWindows": 1
+      }
+    },
+    {
+      "name": "hard kill (crash) + relaunch keeps data",
+      "ok": true,
+      "ms": 3851
+    },
+    {
+      "name": "local sign-in page via system-browser path (second person)",
+      "ok": true,
+      "ms": 709,
+      "detail": {
+        "signInPageShowsDemoNotice": true,
+        "callbackStatus": 200
+      }
+    }
+  ]
+}

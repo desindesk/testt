@@ -121,6 +121,12 @@ function defaultMigrationsDir(): string {
   return path.resolve(__dirname, '..', 'migrations');
 }
 
+/** PostgreSQL / PGlite "undefined_table" (SQLSTATE 42P01). */
+function isUndefinedTableError(err: unknown): boolean {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  return e?.code === '42P01' || /relation "?schema_migrations"? does not exist/i.test(String(e?.message ?? ''));
+}
+
 export async function runMigrations(
   db: DatabaseHandle,
   migrationsDir = defaultMigrationsDir()
@@ -137,24 +143,23 @@ export async function runMigrations(
     const sql = fs.readFileSync(fullPath, 'utf8');
     const checksum = crypto.createHash('sha256').update(sql).digest('hex');
 
-    let alreadyApplied = false;
+    let existing: { rows: Array<{ checksum: string }> };
     try {
-      const existing = await db.query<{ checksum: string }>(
+      existing = await db.query<{ checksum: string }>(
         'SELECT checksum FROM schema_migrations WHERE version = $1',
         [file]
       );
-      if (existing.rows.length > 0) {
-        if (existing.rows[0]!.checksum !== checksum) {
-          throw new Error(`Migration checksum mismatch for ${file}`);
-        }
-        alreadyApplied = true;
-      }
-    } catch {
-      // schema_migrations does not exist yet prior to 0001
-      alreadyApplied = false;
+    } catch (err) {
+      // Only "schema_migrations does not exist yet" (before 0001 has run) means not applied; anything else is a real failure.
+      if (!isUndefinedTableError(err)) throw err;
+      existing = { rows: [] };
     }
 
-    if (alreadyApplied) {
+    if (existing.rows.length > 0) {
+      // An applied migration whose file changed must stop start-up, never be re-run against existing data.
+      if (existing.rows[0]!.checksum !== checksum) {
+        throw new Error(`Migration checksum mismatch for ${file}`);
+      }
       continue;
     }
 

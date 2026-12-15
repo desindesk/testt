@@ -1,0 +1,49 @@
+{
+  "steps": [
+    {
+      "name": "EXE starts and shows the browser address",
+      "ok": true,
+      "ms": 1469,
+      "detail": {
+        "title": "Creative Work OS — Local Demo (this computer only) · Browser: http://127.0.0.1:47321"
+      }
+    },
+    {
+      "name": "EXE: sign in as a fresh demo person with an Organisation",
+      "ok": true,
+      "ms": 1000
+    },
+    {
+      "name": "Browser: open the address and sign in as the same person (local sign-in page)",
+      "ok": true,
+      "ms": 553,
+      "detail": {
+        "org": "Sync Studio"
+      }
+    },
+    {
+      "name": "Browser creates a Project -> appears in the EXE",
+      "ok": true,
+      "ms": 301,
+      "detail": {
+        "visibleInExeAfterMs": 131
+      }
+    },
+    {
+      "name": "EXE creates a Project -> appears in the browser",
+      "ok": true,
+      "ms": 228,
+      "detail": {
+        "visibleInBrowserAfterMs": 154
+      }
+    },
+    {
+      "name": "Browser stops working when the EXE is closed (server lives inside the EXE)",
+      "ok": true,
+      "ms": 266,
+      "detail": {
+        "healthAfterExeClosed": "unreachable"
+      }
+    }
+  ]
+}

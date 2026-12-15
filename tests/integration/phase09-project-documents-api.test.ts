@@ -234,8 +234,10 @@ describe('Phase 09 Integration — Project Documents Separation, Deduplication, 
         headers,
         body: JSON.stringify({ query: 'BuildingPermit', projectId })
       })
-    ).json()) as { evidence: unknown[] };
-    expect(searchAfterHide.evidence).toHaveLength(0);
+    ).json()) as { evidence: Array<{ sourceVersion: string }> };
+    // Hidden from Project Documents only; the independent Work Space inclusion stays searchable.
+    expect(searchAfterHide.evidence.filter((e) => e.sourceVersion === 'project_documents:v1')).toHaveLength(0);
+    expect(searchAfterHide.evidence.some((e) => e.sourceVersion === 'work_space:v1')).toBe(true);
 
     const docsWithHidden = (await (
       await req(`/v1/sources/projects/${projectId}/documents?includeHidden=true`, { headers })

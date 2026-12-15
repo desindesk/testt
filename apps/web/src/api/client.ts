@@ -10,7 +10,22 @@ import type {
   TeamImpactSummaryView,
   UpdateMemberProfilePayload
 } from '@cwos/ui';
-import type { TaskSummaryRecord, TaskViewPreferences } from '@cwos/domain';
+import type {
+  BoardCanvasItem,
+  BoardConnectorItem,
+  BoardPlacementItem,
+  BoardSectionItem,
+  BoardSummaryItem,
+  BoardTemplateDefinition,
+  ReminderOccurrenceView,
+  ScheduleItemSummary,
+  ScheduleViewPreferences,
+  TaskSummaryRecord,
+  TaskViewPreferences,
+  UserPinItem,
+  VisualBoardMeta,
+  VisualBoardWorkspacePayload
+} from '@cwos/domain';
 import type { TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
 import {
   AcceptInvitationRequest,
@@ -1954,6 +1969,642 @@ export const webApiClient = {
     return apiFetch<TaskViewPreferences>('/v1/tasks/preferences', {
       method: 'PATCH',
       body: JSON.stringify(body)
+    });
+  },
+
+  // ===== Phase 13 — Schedule, Calendar & Invitations =====
+  listMyWorkSchedule(includeCancelled = false) {
+    return apiFetch<{ items: ScheduleItemSummary[] }>(
+      `/v1/schedule${includeCancelled ? '?includeCancelled=true' : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  listProjectSchedule(projectId: string, includeCancelled = false) {
+    return apiFetch<{ items: ScheduleItemSummary[]; orientation: string }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/schedule${includeCancelled ? '?includeCancelled=true' : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  createScheduleItem(body: Record<string, unknown>) {
+    return apiFetch<{ item: ScheduleItemSummary }>('/v1/schedule', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  updateScheduleItem(itemId: string, body: Record<string, unknown>) {
+    return apiFetch<{ item: ScheduleItemSummary }>(`/v1/schedule/${encodeURIComponent(itemId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  sendScheduleInvitations(itemId: string) {
+    return apiFetch<{ operationId: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/send`, {
+      method: 'POST',
+      body: '{}'
+    });
+  },
+
+  updateScheduleRsvp(itemId: string, rsvpStatus: string) {
+    return apiFetch<{ itemId: string; rsvpStatus: string }>(
+      `/v1/schedule/${encodeURIComponent(itemId)}/rsvp`,
+      { method: 'PUT', body: JSON.stringify({ rsvpStatus }) }
+    );
+  },
+
+  convertEventToMeeting(itemId: string) {
+    return apiFetch<{ item: ScheduleItemSummary }>(
+      `/v1/schedule/${encodeURIComponent(itemId)}/convert-to-meeting`,
+      { method: 'POST', body: '{}' }
+    );
+  },
+
+  cancelScheduleItem(itemId: string) {
+    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/cancel`, {
+      method: 'POST',
+      body: '{}'
+    });
+  },
+
+  trashScheduleItem(itemId: string) {
+    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE'
+    });
+  },
+
+  getScheduleViewPreferences(scope: 'my_work' | 'project') {
+    return apiFetch<ScheduleViewPreferences>(`/v1/schedule/preferences/${scope}`, { method: 'GET' });
+  },
+
+  updateScheduleViewPreferences(body: Record<string, unknown>) {
+    return apiFetch<ScheduleViewPreferences>('/v1/schedule/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  // ===== Phase 14 — Meetings, Agenda, Minutes & Related Tasks =====
+  listMyWorkMeetings(includeCancelled = false) {
+    return apiFetch<{ upcoming: ScheduleItemSummary[]; past: ScheduleItemSummary[] }>(
+      `/v1/meetings${includeCancelled ? '?includeCancelled=true' : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  listProjectMeetings(projectId: string, includeCancelled = false) {
+    return apiFetch<{
+      upcoming: ScheduleItemSummary[];
+      past: ScheduleItemSummary[];
+      orientation: string;
+    }>(
+      `/v1/projects/${encodeURIComponent(projectId)}/meetings${includeCancelled ? '?includeCancelled=true' : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  getMeetingWorkspace(meetingId: string) {
+    return apiFetch<{
+      meeting: ScheduleItemSummary;
+      agendaHtml: string;
+      agendaRevision: number;
+      minutesHtml: string;
+      minutesRevision: number;
+      conflictRevisions: Array<{
+        id: string;
+        docKind: 'agenda' | 'minutes';
+        revision: number;
+        contentHtml: string;
+        createdAt: string;
+      }>;
+      relatedTasks: TaskSummaryRecord[];
+      attachments: Array<{
+        id: string;
+        sourceIdentityId: string;
+        displayName: string;
+        createdAt: string;
+      }>;
+      relatedItems: Array<{
+        id: string;
+        targetKind: string;
+        targetId: string;
+        displayLabel: string;
+        createdAt: string;
+      }>;
+    }>(`/v1/meetings/${encodeURIComponent(meetingId)}`, { method: 'GET' });
+  },
+
+  updateMeetingContent(
+    meetingId: string,
+    body: { docKind: 'agenda' | 'minutes'; contentHtml: string; expectedRevision: number }
+  ) {
+    return apiFetch<{ meetingId: string; revision: number }>(
+      `/v1/meetings/${encodeURIComponent(meetingId)}/content`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  linkMeetingTask(meetingId: string, taskId: string) {
+    return apiFetch<{ meetingId: string; taskId: string }>(
+      `/v1/meetings/${encodeURIComponent(meetingId)}/related-tasks`,
+      { method: 'POST', body: JSON.stringify({ taskId }) }
+    );
+  },
+
+  unlinkMeetingTask(meetingId: string, taskId: string) {
+    return apiFetch<{ removedTaskId: string }>(
+      `/v1/meetings/${encodeURIComponent(meetingId)}/related-tasks/${encodeURIComponent(taskId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  addMeetingAttachment(
+    meetingId: string,
+    body: { sourceIdentityId?: string | null; displayName: string; externalUrl?: string | null }
+  ) {
+    const sourceIdentityId =
+      body.sourceIdentityId && body.sourceIdentityId.trim().length > 0
+        ? body.sourceIdentityId.trim()
+        : (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `src-${Date.now()}`);
+    return apiFetch<{ id: string }>(
+      `/v1/meetings/${encodeURIComponent(meetingId)}/attachments`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          sourceIdentityId,
+          displayNameSnapshot: body.displayName
+        })
+      }
+    );
+  },
+
+  removeMeetingAttachment(meetingId: string, attachmentId: string) {
+    return apiFetch<{ removedId: string }>(
+      `/v1/meetings/${encodeURIComponent(meetingId)}/attachments/${encodeURIComponent(attachmentId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  addMeetingRelatedItem(
+    meetingId: string,
+    body: { targetKind: string; targetId: string; displayLabel: string }
+  ) {
+    return apiFetch<{ id: string }>(
+      `/v1/meetings/${encodeURIComponent(meetingId)}/related-items`,
+      { method: 'POST', body: JSON.stringify(body) }
+    );
+  },
+
+  removeMeetingRelatedItem(meetingId: string, relatedId: string) {
+    return apiFetch<{ removedId: string }>(
+      `/v1/meetings/${encodeURIComponent(meetingId)}/related-items/${encodeURIComponent(relatedId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  // ===== Phase 15 — Reminders =====
+  listReminders(projectId?: string) {
+    const qs = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+    return apiFetch<{
+      overdue: ReminderOccurrenceView[];
+      upcoming: ReminderOccurrenceView[];
+      past: ReminderOccurrenceView[];
+    }>(`/v1/reminders${qs}`, { method: 'GET' });
+  },
+
+  createReminder(body: Record<string, unknown>) {
+    return apiFetch<{ reminderId: string }>('/v1/reminders', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  dismissReminderOccurrence(occurrenceId: string) {
+    return apiFetch<{ occurrenceId: string }>(
+      `/v1/reminders/occurrences/${encodeURIComponent(occurrenceId)}/dismiss`,
+      { method: 'POST', body: '{}' }
+    );
+  },
+
+  deleteReminder(reminderId: string) {
+    return apiFetch<{ reminderId: string }>(`/v1/reminders/${encodeURIComponent(reminderId)}`, {
+      method: 'DELETE'
+    });
+  },
+
+  // ===== Phase 16 — Personal Boards & Pinned =====
+  listPersonalBoards() {
+    return apiFetch<{ boards: BoardSummaryItem[] }>('/v1/boards', { method: 'GET' });
+  },
+
+  getPersonalBoard(boardId: string) {
+    return apiFetch<{
+      board: BoardSummaryItem;
+      sections: BoardSectionItem[];
+      placements: BoardPlacementItem[];
+    }>(`/v1/boards/${encodeURIComponent(boardId)}`, { method: 'GET' });
+  },
+
+  createPersonalBoard(body: { name: string; description?: string; layout?: 'stacked' | 'grid' }) {
+    return apiFetch<{
+      board: BoardSummaryItem;
+      sections: BoardSectionItem[];
+      placements: BoardPlacementItem[];
+    }>('/v1/boards', { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  updatePersonalBoard(boardId: string, body: Record<string, unknown>) {
+    return apiFetch<{
+      board: BoardSummaryItem;
+      sections: BoardSectionItem[];
+      placements: BoardPlacementItem[];
+    }>(`/v1/boards/${encodeURIComponent(boardId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  duplicatePersonalBoard(boardId: string) {
+    return apiFetch<{ board: BoardSummaryItem }>(
+      `/v1/boards/${encodeURIComponent(boardId)}/duplicate`,
+      { method: 'POST', body: '{}' }
+    );
+  },
+
+  deletePersonalBoard(boardId: string) {
+    return apiFetch<{ boardId: string }>(`/v1/boards/${encodeURIComponent(boardId)}`, {
+      method: 'DELETE'
+    });
+  },
+
+  createBoardSection(boardId: string, name: string) {
+    return apiFetch<{ id: string }>(`/v1/boards/${encodeURIComponent(boardId)}/sections`, {
+      method: 'POST',
+      body: JSON.stringify({ name })
+    });
+  },
+
+  updateBoardSection(boardId: string, sectionId: string, body: Record<string, unknown>) {
+    return apiFetch<{ id: string }>(
+      `/v1/boards/${encodeURIComponent(boardId)}/sections/${encodeURIComponent(sectionId)}`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  removeBoardSection(boardId: string, sectionId: string) {
+    return apiFetch<{ removedSectionId: string }>(
+      `/v1/boards/${encodeURIComponent(boardId)}/sections/${encodeURIComponent(sectionId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  addBoardPlacement(boardId: string, body: Record<string, unknown>) {
+    return apiFetch<{ id: string }>(`/v1/boards/${encodeURIComponent(boardId)}/placements`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  removeBoardPlacement(boardId: string, placementId: string) {
+    return apiFetch<{ removedPlacementId: string }>(
+      `/v1/boards/${encodeURIComponent(boardId)}/placements/${encodeURIComponent(placementId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  listTrashedBoards() {
+    return apiFetch<{ boards: BoardSummaryItem[] }>('/v1/boards/trash', { method: 'GET' });
+  },
+
+  restorePersonalBoard(boardId: string) {
+    return apiFetch<{ boardId: string; lifecycle: 'active' }>(
+      `/v1/boards/${encodeURIComponent(boardId)}/restore`,
+      { method: 'POST' }
+    );
+  },
+
+  reorderPersonalBoards(boardIds: string[]) {
+    return apiFetch<{ reordered: boolean }>('/v1/boards/reorder', {
+      method: 'POST',
+      body: JSON.stringify({ boardIds })
+    });
+  },
+
+  reorderBoardSections(boardId: string, sectionIds: string[]) {
+    return apiFetch<{ reordered: boolean }>(
+      `/v1/boards/${encodeURIComponent(boardId)}/sections/reorder`,
+      { method: 'POST', body: JSON.stringify({ sectionIds }) }
+    );
+  },
+
+  moveBoardPlacement(
+    boardId: string,
+    placementId: string,
+    body: { targetSectionId: string | null; sortOrder: number }
+  ) {
+    return apiFetch<{ id: string; sectionId: string | null }>(
+      `/v1/boards/${encodeURIComponent(boardId)}/placements/${encodeURIComponent(placementId)}/move`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  restoreBoardSection(
+    boardId: string,
+    body: {
+      name: string;
+      sortOrder: number;
+      isCollapsed: boolean;
+      placements: Array<{
+        targetKind: string;
+        targetId: string;
+        projectId?: string | null;
+        labelSnapshot: string;
+        sortOrder: number;
+      }>;
+    }
+  ) {
+    return apiFetch<{
+      board: BoardSummaryItem;
+      sections: BoardSectionItem[];
+      placements: BoardPlacementItem[];
+    }>(`/v1/boards/${encodeURIComponent(boardId)}/restore-section`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  browseBoardPickerItems(params: { category?: string; q?: string }) {
+    const qs = new URLSearchParams();
+    if (params.category) qs.set('category', params.category);
+    if (params.q) qs.set('q', params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiFetch<{
+      items: Array<{
+        category: string;
+        targetKind: string;
+        targetId: string;
+        projectId: string | null;
+        label: string;
+        subtitle: string;
+        groupLabel: string;
+      }>;
+    }>(`/v1/boards/picker-browse${suffix}`, { method: 'GET' });
+  },
+
+  listPersonalPins() {
+    return apiFetch<{ pins: UserPinItem[] }>('/v1/pins', { method: 'GET' });
+  },
+
+  createPersonalPin(body: Record<string, unknown>) {
+    return apiFetch<{ id: string; duplicate?: boolean }>('/v1/pins', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  reorderPersonalPins(pinIds: string[]) {
+    return apiFetch<{ reordered: boolean }>('/v1/pins/reorder', {
+      method: 'POST',
+      body: JSON.stringify({ pinIds })
+    });
+  },
+
+  removePersonalPin(pinId: string) {
+    return apiFetch<{ removedPinId: string }>(`/v1/pins/${encodeURIComponent(pinId)}`, {
+      method: 'DELETE'
+    });
+  },
+
+  removePersonalPinByTarget(targetKind: string, targetId: string) {
+    return apiFetch<{ removedTargetId: string }>(
+      `/v1/pins/by-target/${encodeURIComponent(targetKind)}/${encodeURIComponent(targetId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  // ===== Visual Boards (Milanote-style Infinite Canvas) =====
+  listVisualBoards() {
+    return apiFetch<{ boards: VisualBoardMeta[] }>('/v1/visual-boards', { method: 'GET' });
+  },
+
+  listBoardTemplates() {
+    return apiFetch<{ templates: BoardTemplateDefinition[] }>('/v1/visual-boards/templates', {
+      method: 'GET'
+    });
+  },
+
+  instantiateBoardTemplate(body: { templateId: string; name?: string; parentBoardId?: string | null }) {
+    return apiFetch<VisualBoardWorkspacePayload>('/v1/visual-boards/templates/instantiate', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  searchVisualBoards(q: string) {
+    return apiFetch<{
+      results: Array<{
+        boardId: string;
+        boardName: string;
+        itemId: string | null;
+        kind: string;
+        title: string;
+        snippet: string;
+      }>;
+    }>(`/v1/visual-boards/search?q=${encodeURIComponent(q)}`, { method: 'GET' });
+  },
+
+  getVisualBoardWorkspace(boardId: string) {
+    return apiFetch<VisualBoardWorkspacePayload>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/workspace`,
+      { method: 'GET' }
+    );
+  },
+
+  updateVisualBoardMeta(boardId: string, body: Record<string, unknown>) {
+    return apiFetch<VisualBoardWorkspacePayload>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/meta`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  createVisualBoardItem(boardId: string, body: Record<string, unknown>) {
+    return apiFetch<BoardCanvasItem>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/items`,
+      { method: 'POST', body: JSON.stringify(body) }
+    );
+  },
+
+  updateVisualBoardItem(boardId: string, itemId: string, body: Record<string, unknown>) {
+    return apiFetch<{ updated: boolean; id: string }>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/items/${encodeURIComponent(itemId)}`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  batchUpdateVisualBoardItems(boardId: string, updates: Array<Record<string, unknown>>) {
+    return apiFetch<{ updatedCount: number }>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/items/batch`,
+      { method: 'POST', body: JSON.stringify({ updates }) }
+    );
+  },
+
+  moveVisualBoardItemsToBoard(boardId: string, targetBoardId: string, itemIds: string[]) {
+    return apiFetch<{ movedCount: number; targetBoardId: string }>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/items/move-to-board`,
+      { method: 'POST', body: JSON.stringify({ targetBoardId, itemIds }) }
+    );
+  },
+
+  deleteVisualBoardItem(boardId: string, itemId: string) {
+    return apiFetch<{ deletedId: string; sourcePreserved: boolean }>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/items/${encodeURIComponent(itemId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  createVisualBoardConnector(boardId: string, body: Record<string, unknown>) {
+    return apiFetch<BoardConnectorItem>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/connectors`,
+      { method: 'POST', body: JSON.stringify(body) }
+    );
+  },
+
+  updateVisualBoardConnector(boardId: string, connectorId: string, body: Record<string, unknown>) {
+    return apiFetch<{ updated: boolean; id: string }>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/connectors/${encodeURIComponent(connectorId)}`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  deleteVisualBoardConnector(boardId: string, connectorId: string) {
+    return apiFetch<{ deletedId: string }>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/connectors/${encodeURIComponent(connectorId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  upsertVisualBoardShare(boardId: string, accountId: string, accessLevel: 'view' | 'comment' | 'edit') {
+    return apiFetch<VisualBoardWorkspacePayload>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/shares`,
+      { method: 'POST', body: JSON.stringify({ accountId, accessLevel }) }
+    );
+  },
+
+  removeVisualBoardShare(boardId: string, accountId: string) {
+    return apiFetch<VisualBoardWorkspacePayload>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/shares/${encodeURIComponent(accountId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  createVisualBoardComment(boardId: string, body: { itemId?: string | null; parentCommentId?: string | null; body: string }) {
+    return apiFetch<VisualBoardWorkspacePayload>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/comments`,
+      { method: 'POST', body: JSON.stringify(body) }
+    );
+  },
+
+  toggleVisualBoardCommentReaction(boardId: string, commentId: string, emoji: string) {
+    return apiFetch<VisualBoardWorkspacePayload>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/comments/${encodeURIComponent(commentId)}/reactions`,
+      { method: 'POST', body: JSON.stringify({ emoji }) }
+    );
+  },
+
+  saveVisualBoardAsTemplate(boardId: string, body: { name: string; category?: string; description?: string }) {
+    return apiFetch<{ id: string; name: string }>(
+      `/v1/visual-boards/${encodeURIComponent(boardId)}/save-template`,
+      { method: 'POST', body: JSON.stringify(body) }
+    );
+  },
+
+  // ===== Phase 17 — Project Dashboard =====
+  getProjectDashboard(projectId: string) {
+    return apiFetch<Record<string, unknown>>(
+      `/v1/projects/${encodeURIComponent(projectId)}/dashboard`,
+      { method: 'GET' }
+    );
+  },
+
+  // ===== Phase 18 — Organisation Settings & Ownership Governance =====
+  getOrgSettings(orgId: string) {
+    return apiFetch<Record<string, unknown>>(`/v1/orgs/${encodeURIComponent(orgId)}/settings`, {
+      method: 'GET'
+    });
+  },
+
+  updateOrgGeneralSettings(orgId: string, body: Record<string, unknown>) {
+    return apiFetch<Record<string, unknown>>(
+      `/v1/orgs/${encodeURIComponent(orgId)}/settings/general`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  updateOrgBillingDetails(orgId: string, body: Record<string, unknown>) {
+    return apiFetch<Record<string, unknown>>(
+      `/v1/orgs/${encodeURIComponent(orgId)}/settings/billing-details`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  },
+
+  cancelOrgSubscription(orgId: string) {
+    return apiFetch<{ orgId: string; cancelAtPeriodEnd: boolean }>(
+      `/v1/orgs/${encodeURIComponent(orgId)}/settings/cancel-subscription`,
+      { method: 'POST', body: '{}' }
+    );
+  },
+
+  deleteOrganisation(orgId: string, confirmOrganisationName: string) {
+    return apiFetch<{ orgId: string; lifecycle: string; recoveryDeadline: string | null }>(
+      `/v1/orgs/${encodeURIComponent(orgId)}/settings/delete-organisation`,
+      { method: 'POST', body: JSON.stringify({ confirmOrganisationName }) }
+    );
+  },
+
+  recoverOrganisation(orgId: string) {
+    return apiFetch<{ orgId: string; lifecycle: string }>(
+      `/v1/orgs/${encodeURIComponent(orgId)}/settings/recover-organisation`,
+      { method: 'POST', body: '{}' }
+    );
+  },
+
+  // ===== Phase 19 — Profile & Account Settings =====
+  listActiveSessions() {
+    return apiFetch<{
+      sessions: Array<{
+        sessionId: string;
+        deviceId: string;
+        isCurrent: boolean;
+        createdAt: string;
+        lastSeenAt: string;
+      }>;
+    }>('/v1/profile/sessions', { method: 'GET' });
+  },
+
+  getAccountPreferences() {
+    return apiFetch<{
+      appearanceMode: 'light' | 'dark' | 'system';
+      notificationInApp: Record<string, boolean>;
+      notificationEmail: Record<string, boolean>;
+      mandatoryNoticesLocked: true;
+    }>('/v1/profile/preferences', { method: 'GET' });
+  },
+
+  updateAccountPreferences(body: Record<string, unknown>) {
+    return apiFetch<Record<string, unknown>>('/v1/profile/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  deletePersonalAccount() {
+    return apiFetch<{ accountId: string; status: string }>('/v1/profile/delete-account', {
+      method: 'POST',
+      body: JSON.stringify({ confirmDelete: true })
     });
   }
 };

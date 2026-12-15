@@ -93,7 +93,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
 
   return (
     <header className="cw-shell-header">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 auto' }}>
         {showPersistentTopNav && onToggleMobileSidebar ? (
           <button
             type="button"
@@ -105,37 +105,32 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               borderRadius: 'var(--cw-radius-sm)',
               background: 'var(--cw-bg-surface)',
               color: 'var(--cw-text-primary)',
-              padding: '4px 8px',
-              cursor: 'pointer'
+              padding: '5px 10px',
+              cursor: 'pointer',
+              flexShrink: 0
             }}
           >
             Menu
           </button>
         ) : null}
 
-        {/* Organisation identity: non-interactive in MVP, never replaced by CWOS branding, no logo placeholder */}
+        {/* Organisation identity: prominent studio logo + name, never replaced by CWOS branding, no compulsory placeholder */}
         <div
           data-testid="global-org-identity"
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}
+          className="cw-org-identity"
         >
           {orgLogoUrl ? (
             <img
               src={orgLogoUrl}
               alt=""
-              width={24}
-              height={24}
-              style={{ borderRadius: '4px', objectFit: 'cover' }}
+              data-testid="global-org-logo"
+              className="cw-org-logo"
             />
           ) : null}
           <span
-            style={{
-              fontWeight: 600,
-              fontSize: '15px',
-              color: 'var(--cw-text-primary)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap'
-            }}
+            data-testid="global-org-name"
+            className="cw-org-name"
+            title={orgName}
           >
             {orgName}
           </span>
@@ -143,7 +138,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
 
         {/* Non-Home persistent navigation: text-only without destination icons (UX §18.1) */}
         {showPersistentTopNav ? (
-          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '16px' }}>
+          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '12px', flexShrink: 0 }}>
             {TOP_NAV_ITEMS.map((item) => {
               const isActive = activeTopNav === item.id;
               return (
@@ -155,12 +150,13 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    borderBottom: `2px solid ${isActive ? 'var(--cw-accent-primary)' : 'transparent'}`,
+                    borderBottom: `2px solid ${isActive ? 'var(--cw-selection, #5046C8)' : 'transparent'}`,
                     padding: '6px 10px',
-                    color: isActive ? 'var(--cw-accent-text)' : 'var(--cw-text-secondary)',
+                    color: isActive ? 'var(--cw-selection, #5046C8)' : 'var(--cw-text-secondary)',
                     font: 'inherit',
                     fontWeight: isActive ? 600 : 500,
-                    cursor: 'pointer'
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
                   }}
                 >
                   {item.label}
@@ -172,7 +168,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
       </div>
 
       {/* Right shell: conditional Offline -> Notifications -> User Identity */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+      <div className="cw-header-right">
         {isOffline ? (
           <div data-testid="global-offline-indicator">
             <StatusPill tone="warning">Offline</StatusPill>
@@ -212,8 +208,8 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                 height: '18px',
                 padding: '0 5px',
                 borderRadius: 'var(--cw-radius-pill)',
-                background: 'var(--cw-accent-primary)',
-                color: 'var(--cw-text-on-accent)',
+                background: 'var(--cw-notify-badge, #4385DE)',
+                color: '#FFFFFF',
                 fontSize: '11px',
                 fontWeight: 600,
                 display: 'inline-flex',
@@ -249,14 +245,14 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                   width: '28px',
                   height: '28px',
                   borderRadius: 'var(--cw-radius-pill)',
-                  background: 'var(--cw-bg-subtle)',
-                  border: '1px solid var(--cw-border-strong)',
+                  background: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg, #182137)',
+                  border: userAvatarUrl ? '1px solid var(--cw-border-divider)' : '1px solid transparent',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontSize: '12px',
                   fontWeight: 600,
-                  color: 'var(--cw-text-primary)'
+                  color: '#FFFFFF'
                 }}
               >
                 {userAvatarUrl ? <img src={userAvatarUrl} alt="" width={28} height={28} style={{ borderRadius: '50%', objectFit: 'cover' }} /> : initialsFrom(label, userEmail)}

@@ -15,17 +15,21 @@ import {
   BillingModule,
   BillingProviderOptions
 } from './modules/billing/billing.module';
-import {
-  MyWorkModule,
-  RemindersNotificationsModule,
-  ScheduleMeetingsModule
-} from './modules/domain-boundaries/boundaries.module';
+import { MyWorkModule } from './modules/domain-boundaries/boundaries.module';
+import { BoardsPinsModule } from './modules/boards-pins/boards-pins.module';
 import { ContactsModule } from './modules/contacts/contacts.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { NotificationDeliveryModule } from './modules/notifications/notification-delivery.module';
+import { MeetingsModule } from './modules/meetings/meetings.module';
+import { RemindersNotificationsModule } from './modules/reminders/reminders.module';
+import { ScheduleMeetingsModule } from './modules/schedule/schedule.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { AccountSettingsModule } from './modules/identity/account-settings.module';
 import { LifecycleExportModule } from './modules/lifecycle-export/lifecycle-export.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { OrganisationsModule } from './modules/organisations/organisations.module';
+import { OrgSettingsModule } from './modules/organisations/org-settings.module';
 import { PeopleTeamsModule } from './modules/people-teams/people-teams.module';
 import { PolicyModule } from './modules/policy/policy.module';
 import { ProjectsModule } from './modules/projects/projects.module';
@@ -86,16 +90,22 @@ export class AppModule {
       imports: [
         CoreInfrastructureModule.register(options),
         IdentityModule,
+        AccountSettingsModule,
         OrganisationsModule,
+        OrgSettingsModule,
         PolicyModule,
         PeopleTeamsModule,
         ProjectsModule,
         NotesModule,
         MyWorkModule,
+        BoardsPinsModule,
         TasksModule,
         ScheduleMeetingsModule,
+        MeetingsModule,
         RemindersNotificationsModule,
+        NotificationDeliveryModule,
         ContactsModule,
+        DashboardModule,
         SourcesModule,
         SearchAiModule,
         BillingModule,

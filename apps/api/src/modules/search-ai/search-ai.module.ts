@@ -6,6 +6,9 @@ import {
   SearchEvidenceRecord,
   TASK_STATUS_LABELS,
   evaluateAiSourceEligibility,
+  evaluateSearchCoverageLimitations,
+  isSupportedContentExtractionExtension,
+  rankSearchEvidence,
   stripRichTextToPlainText
 } from '@cwos/domain';
 import {
@@ -189,7 +192,7 @@ export class SearchAiService {
   async searchPermittedRecords(
     auth: AuthenticatedRequestContext,
     input: { query: string; projectId?: string }
-  ): Promise<{ evidence: SearchEvidenceRecord[] }> {
+  ): Promise<{ evidence: SearchEvidenceRecord[]; coverageLimitations: string[] }> {
     const actor = this.policy.toActorContext(auth);
     const nowIso = new Date().toISOString();
 
@@ -200,7 +203,7 @@ export class SearchAiService {
         input.projectId
       );
       if (effective.level === 'none' || projectLifecycle === 'trashed') {
-        return { evidence: [] };
+        return { evidence: [], coverageLimitations: [] };
       }
     }
 
@@ -487,7 +490,7 @@ export class SearchAiService {
       for (const c of contactRows.rows) {
         const ctx = [c.designation, c.company_name].filter(Boolean).join(' · ');
         evidence.push({
-          sourceType: 'project',
+          sourceType: 'person_contact',
           sourceRecordId: c.id,
           sourceTitle: `${c.name}${ctx ? ` (${ctx})` : ''}`,
           sourceVersion: `contact_person:rev:${c.row_revision}`,
@@ -495,9 +498,136 @@ export class SearchAiService {
           coverageStatus: 'complete',
           authorizationCheckedAt: nowIso,
           citableExcerptOrField: `External Contact (Person): ${c.name}${ctx ? ` — ${ctx}` : ''}`,
+          matchReason: 'Matched external Person Contact',
           untrustedData: true
         });
       }
+
+      // Active Company Contacts (distinct from Person Contacts and internal Members)
+      const companyRows = await this.db.query<{
+        id: string;
+        name: string;
+        description: string;
+        row_revision: string;
+        updated_at: string;
+      }>(
+        `SELECT id, name, description, row_revision::text, updated_at::text
+           FROM company_contacts
+          WHERE org_id = $1
+            AND lifecycle = 'active'
+            AND (name ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%')
+          LIMIT 15`,
+        [actor.orgId, input.query]
+      );
+      for (const comp of companyRows.rows) {
+        evidence.push({
+          sourceType: 'company_contact',
+          sourceRecordId: comp.id,
+          sourceTitle: comp.name,
+          sourceVersion: `contact_company:rev:${comp.row_revision}`,
+          indexedAt: new Date(comp.updated_at).toISOString(),
+          coverageStatus: 'complete',
+          authorizationCheckedAt: nowIso,
+          citableExcerptOrField: `External Contact (Company): ${comp.name}${comp.description ? ` — ${comp.description.slice(0, 120)}` : ''}`,
+          matchReason: 'Matched external Company Contact',
+          untrustedData: true
+        });
+      }
+
+      // Current user's private Personal Boards ONLY (Phase 22 §8: Admin/Owner never sees others' private Boards)
+      const boardRows = await this.db.query<{
+        id: string;
+        name: string;
+        description: string;
+        row_revision: string;
+        updated_at: string;
+      }>(
+        `SELECT id, name, description, row_revision::text, updated_at::text
+           FROM private_boards
+          WHERE org_id = $1
+            AND owner_account_id = $2
+            AND lifecycle = 'active'
+            AND (name ILIKE '%' || $3 || '%' OR description ILIKE '%' || $3 || '%')
+          LIMIT 10`,
+        [actor.orgId, actor.accountId, input.query]
+      );
+      for (const b of boardRows.rows) {
+        evidence.push({
+          sourceType: 'personal_board',
+          sourceRecordId: b.id,
+          sourceTitle: b.name,
+          sourceVersion: `board:rev:${b.row_revision}`,
+          indexedAt: new Date(b.updated_at).toISOString(),
+          coverageStatus: 'complete',
+          authorizationCheckedAt: nowIso,
+          citableExcerptOrField: `Personal Board: ${b.name}${b.description ? ` — ${b.description.slice(0, 120)}` : ''}`,
+          matchReason: 'Matched private personal Board',
+          untrustedData: true
+        });
+      }
+    }
+
+    // Authorised Work Space filenames & Reference Numbers (Phase 22 §§6, 11, 14)
+    const wsRows = await this.db.query<{
+      inclusion_id: string;
+      project_id: string;
+      display_name: string;
+      reference_number: string | null;
+      relative_path: string;
+      last_verified_at: string;
+    }>(
+      `SELECT si.id AS inclusion_id,
+              si.project_id,
+              COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS display_name,
+              sfc.reference_number,
+              si.relative_path,
+              psi.last_verified_at::text
+         FROM source_inclusions si
+         JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
+         JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
+         LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id AND sfc.org_id = si.org_id
+        WHERE si.org_id = $1
+          AND si.section_scope = 'work_space'
+          AND si.project_id IS NOT NULL
+          AND ($2::uuid IS NULL OR si.project_id = $2::uuid)
+          AND si.hidden_from_section = false
+          AND si.disconnected_at IS NULL
+          AND sc.disconnected_at IS NULL
+          AND sc.connection_state = 'connected'
+          AND (
+            COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) ILIKE '%' || $3 || '%'
+            OR coalesce(sfc.reference_number, '') ILIKE '%' || $3 || '%'
+          )
+        LIMIT 20`,
+      [actor.orgId, input.projectId ?? null, input.query]
+    );
+    for (const ws of wsRows.rows) {
+      const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
+        null,
+        auth,
+        ws.project_id
+      );
+      if (effective.level === 'none' || projectLifecycle === 'trashed') {
+        continue;
+      }
+      const supported = isSupportedContentExtractionExtension(ws.display_name);
+      evidence.push({
+        sourceType: 'file_metadata',
+        sourceRecordId: ws.inclusion_id,
+        projectId: ws.project_id,
+        sourceTitle: ws.display_name,
+        referenceNumber: ws.reference_number,
+        sourceVersion: 'work_space:v1',
+        indexedAt: new Date(ws.last_verified_at).toISOString(),
+        coverageStatus: supported ? 'partial' : 'unsupported',
+        authorizationCheckedAt: nowIso,
+        citableExcerptOrField: `Work Space file: ${ws.display_name}${ws.reference_number ? ` [Ref: ${ws.reference_number}]` : ''}`,
+        matchReason:
+          ws.reference_number && ws.reference_number.toLowerCase() === input.query.trim().toLowerCase()
+            ? 'Exact Reference Number match'
+            : 'Matched Work Space file metadata',
+        untrustedData: true
+      });
     }
 
     for (const { task, matchedComment } of await this.taskCore.search(auth, {
@@ -524,7 +654,168 @@ export class SearchAiService {
       });
     }
 
-    return { evidence };
+    // Authorised Project names (Phase 22 §11)
+    const projNameRows = await this.db.query<{
+      id: string;
+      name: string;
+      updated_at: string;
+    }>(
+      `SELECT id, name, updated_at::text
+         FROM projects
+        WHERE org_id = $1
+          AND lifecycle = 'active'
+          AND ($2::uuid IS NULL OR id = $2::uuid)
+          AND name ILIKE '%' || $3 || '%'
+        LIMIT 15`,
+      [actor.orgId, input.projectId ?? null, input.query]
+    );
+    for (const p of projNameRows.rows) {
+      const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
+        null,
+        auth,
+        p.id
+      );
+      if (effective.level === 'none' || projectLifecycle === 'trashed') continue;
+      evidence.push({
+        sourceType: 'project',
+        sourceRecordId: p.id,
+        projectId: p.id,
+        sourceTitle: p.name,
+        sourceVersion: 'project:v1',
+        indexedAt: new Date(p.updated_at).toISOString(),
+        coverageStatus: 'complete',
+        authorizationCheckedAt: nowIso,
+        citableExcerptOrField: `Project: ${p.name}`,
+        matchReason:
+          p.name.toLowerCase() === input.query.trim().toLowerCase()
+            ? 'Exact Project name match'
+            : 'Matched Project name',
+        untrustedData: true
+      });
+    }
+
+    // Authorised Schedule Events & Meetings (Phase 22 §11)
+    const schedRows = await this.db.query<{
+      id: string;
+      item_kind: 'event' | 'meeting';
+      project_id: string | null;
+      title: string;
+      description: string | null;
+      agenda_text: string | null;
+      starts_at: string;
+      organizer_membership_id: string;
+      row_revision: string;
+      updated_at: string;
+    }>(
+      `SELECT id, item_kind, project_id, title, description, agenda_text,
+              starts_at::text, organizer_membership_id, row_revision::text, updated_at::text
+         FROM continuity_schedule_items
+        WHERE org_id = $1
+          AND lifecycle = 'active'
+          AND ($2::uuid IS NULL OR project_id = $2::uuid)
+          AND (
+            title ILIKE '%' || $3 || '%'
+            OR coalesce(description, '') ILIKE '%' || $3 || '%'
+            OR coalesce(agenda_text, '') ILIKE '%' || $3 || '%'
+          )
+        LIMIT 20`,
+      [actor.orgId, input.projectId ?? null, input.query]
+    );
+    for (const s of schedRows.rows) {
+      if (s.project_id) {
+        const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
+          null,
+          auth,
+          s.project_id
+        );
+        if (effective.level === 'none' || projectLifecycle === 'trashed') continue;
+      } else if (s.organizer_membership_id !== actor.membershipId) {
+        continue;
+      }
+      evidence.push({
+        sourceType: s.item_kind === 'meeting' ? 'meeting' : 'event',
+        sourceRecordId: s.id,
+        projectId: s.project_id ?? undefined,
+        sourceTitle: s.title,
+        sourceVersion: `${s.item_kind}:rev:${s.row_revision}`,
+        indexedAt: new Date(s.updated_at).toISOString(),
+        coverageStatus: 'complete',
+        authorizationCheckedAt: nowIso,
+        citableExcerptOrField: `${s.item_kind === 'meeting' ? 'Meeting' : 'Event'}: ${s.title} (${s.starts_at.slice(0, 16).replace('T', ' ')})`,
+        matchReason: `Matched ${s.item_kind === 'meeting' ? 'Meeting' : 'Schedule Event'}`,
+        untrustedData: true
+      });
+    }
+
+    // Internal Organisation Members & Teams (distinct from external Contacts — Phase 22 §§11, 16)
+    if (!input.projectId) {
+      const memRows = await this.db.query<{
+        membership_id: string;
+        display_name: string | null;
+        canonical_email: string;
+        role: string;
+        joined_at: string;
+      }>(
+        `SELECT m.id AS membership_id, a.display_name, a.canonical_email, m.role, m.joined_at::text
+           FROM memberships m
+           JOIN accounts a ON a.id = m.account_id
+          WHERE m.org_id = $1
+            AND m.state = 'active'
+            AND (
+              coalesce(a.display_name, '') ILIKE '%' || $2 || '%'
+              OR a.canonical_email ILIKE '%' || $2 || '%'
+            )
+          LIMIT 15`,
+        [actor.orgId, input.query]
+      );
+      for (const m of memRows.rows) {
+        const label = m.display_name?.trim() || m.canonical_email;
+        evidence.push({
+          sourceType: 'member',
+          sourceRecordId: m.membership_id,
+          sourceTitle: label,
+          sourceVersion: 'member:v1',
+          indexedAt: new Date(m.joined_at).toISOString(),
+          coverageStatus: 'complete',
+          authorizationCheckedAt: nowIso,
+          citableExcerptOrField: `Internal Member (${m.role}): ${label}`,
+          matchReason: 'Matched internal Organisation Member',
+          untrustedData: true
+        });
+      }
+
+      const teamRows = await this.db.query<{ id: string; name: string; created_at: string }>(
+        `SELECT id, name, created_at::text
+           FROM org_teams
+          WHERE org_id = $1
+            AND archived_at IS NULL
+            AND name ILIKE '%' || $2 || '%'
+          LIMIT 15`,
+        [actor.orgId, input.query]
+      );
+      for (const t of teamRows.rows) {
+        evidence.push({
+          sourceType: 'team',
+          sourceRecordId: t.id,
+          sourceTitle: t.name,
+          sourceVersion: 'team:v1',
+          indexedAt: new Date(t.created_at).toISOString(),
+          coverageStatus: 'complete',
+          authorizationCheckedAt: nowIso,
+          citableExcerptOrField: `Organisation Team: ${t.name}`,
+          matchReason: 'Matched Organisation Team',
+          untrustedData: true
+        });
+      }
+    }
+
+    const ranked = rankSearchEvidence(input.query, evidence);
+    const coverageLimitations = evaluateSearchCoverageLimitations({
+      offline: false,
+      orgLifecycle: auth.activeMembership?.orgLifecycle ?? 'active',
+      records: ranked
+    });
+    return { evidence: ranked, coverageLimitations };
   }
 
   async setSourceConsent(

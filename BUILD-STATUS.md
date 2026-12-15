@@ -94,3 +94,34 @@ Audited the partial Phase 12 work already in the tree, then completed it. Produc
 - **Evidence:** `npm run lint`, `typecheck`, `build` exit 0. Unit 74/74, integration 61/61, security 11/11, native 19/19. Playwright `phase12-tasks.spec.ts` passes in Chromium. Migration 0014 checked against legacy rows.
 - **Boundaries:** reminder scheduling and delivery are Phase 15, notification email/push Phase 20, Trash purge Phase 24. Meetings will reference these Task ids. Comments, reminders, following, assignment and Project changes need a connection; creation and field edits work offline.
 - **Not verified:** see Phase 12 in [known issues](KNOWN-ISSUES.md).
+
+## Independent product audit · 2026-12-11
+
+Full report: [docs/audit/README.md](docs/audit/README.md). Product v5 · UX v5 · Tech v4 §§30, 40.
+
+- **Fixed and verified:** desktop sign-up consent (AUD-01), PKCE loopback callback hang (AUD-02), desktop pending Project removed on 404 plus no post-save sync (AUD-03), desktop proxy missing `my-work`/`billing` (AUD-04), Dashboard Work Space counts and Progress mapping (AUD-05), Dashboard charts, drill-down and labels (AUD-07), modal focus (AUD-08), packaged builds ignoring dev env overrides (AUD-09), Windows packaging (AUD-10), stale test fixtures (AUD-11/12). Dashboard fabricated-zero fallback replaced (AUD-06; error branch reviewed, not executed).
+- **Electron file permissions (Tech §30):** re-traced; the resolver is fail-closed with no hard-coded Edit; native real-file test passes. No change.
+- **Evidence:** lint and typecheck exit 0; Vitest unit 129/129, integration 71/71, security 13/13, native 19/19; Playwright 7/8 in the final full run (web-shell flake, passes 3/3 in isolation).
+- **Windows build:** `npm run build && npm run package:desktop` produces `apps/desktop/release/Creative Work OS Setup 0.1.0.exe` (unsigned QA build, SHA-256 `6aff6502…35d0bf`). Installed, launched (journey 9/9 PASS including relaunch persistence) and uninstalled on the development machine, not a clean VM.
+- **Next:** Stage 1 in [docs/audit/03](docs/audit/03-PRODUCT-UX-UI-REVIEW.md#8-prioritised-roadmap), starting with Search scope (AUD-20) and release configuration (AUD-25).
+
+## Local Demo Edition · 2026-12-11
+
+Requested: a single EXE with everything built in. Guide: [docs/LOCAL-DEMO-EDITION.md](docs/LOCAL-DEMO-EDITION.md).
+
+- **Built:** `npm run build && npm run package:desktop -- --edition=local-demo` produces `apps/desktop/release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe` (unsigned, x64, SHA-256 `eb067664…2e18a4978`). It embeds the real API on PGlite saved under `%APPDATA%\Creative Work OS Local Demo`, plus a loopback-only local sign-in. The edition is a build-time constant; the standard build is unchanged (8-file asar, no demo server, `IS_LOCAL_DEMO_EDITION = false`).
+- **Verified in the packaged app, with no external server:** fresh launch, email sign-up and one-click verify, Organisation, Project and Task, clean restart, single-instance lock, hard-kill restart with no data loss, local sign-in page for a second person. Installer installed, launched and uninstalled on this machine (not a clean VM).
+- **Tests:** lint and typecheck exit 0; unit 131/131, integration 73/73, security 17/17, native 19/19 (new: `tests/security/local-demo-edition.test.ts`, `tests/integration/local-demo-server.test.ts`).
+
+## Migration fix and browser access for the Local Demo · 2026-12-11
+
+- **Migration checksum bug fixed** (`database/migrate.ts`). Previously an edited, already-applied migration was silently re-run (it crashed with `relation "accounts" already exists`). Now start-up stops with "Migration checksum mismatch". Test `tests/integration/database-migrations.test.ts` fails on the old code and passes now.
+- **Browser and EXE share one studio.** The Local Demo's built-in server also serves the web app at `http://127.0.0.1:47321` (loopback only; the address is shown in the window title). Verified with the packaged EXE plus Chromium, signed in as the same person: a Project created in the browser appeared in the EXE (131 ms after switching to it) and one created in the EXE appeared in the browser (154 ms). Evidence: `docs/audit/evidence/local-demo/sync-*`.
+- **Regression:** lint and typecheck exit 0; unit 131, integration 75, security 17, native 19 all pass; demo packaged journey 8/8; both installers rebuilt.
+
+## Equilibrium Enhanced v1.0 Integration · 2026-12-15
+
+- **Official Design System:** Light Spectrum — Equilibrium Enhanced v1.0 (`equilibrium-enhanced`, Formal Luminous) integrated across `@cwos/ui` (`packages/ui/src/design-system/tokens.ts`, `theme.ts`, `appearance.ts`, `DesignSystemProvider.tsx`, `SpectralEdge.tsx`, `tokens.css`), `apps/web`, `apps/mobile`, `apps/desktop`, and `apps/web-clipper`. Uninstalled `@desindesk/ui`; aligned `antd@6.7.2`, `@ant-design/icons@6.3.4`, `@fontsource-variable/inter@5.2.0`.
+- **Production Lock:** `<DesignSystemProvider allowDevOverrides={false}>` enforced in `apps/web/src/main.tsx` and `apps/mobile/src/App.tsx`; archived variants (`minimal`, `balanced`, `equilibrium`) disabled in production.
+- **Root Provider & Builds:** Synced `apps/web/dist` (`index-BL9ZY4Gb.css` + `index-DeHNsu0s.js` + Inter Variable fonts) with both Windows Desktop editions (`apps/desktop/release/win-unpacked/Creative Work OS.exe`, `apps/desktop/release/Creative Work OS Setup 0.1.0.exe`, `apps/desktop/release-local-demo/win-unpacked/Creative Work OS Local Demo.exe`, and `apps/desktop/release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe`) via `npm run build`, `npm run package:desktop`, and `npm run package:desktop -- --edition=local-demo`.
+- **Verification & Evidence:** Compiled deliverables archived in `creative-work-os-equilibrium-enhanced-integration.zip` alongside `DESIGN-SYSTEM-INTEGRATION-REPORT.md`, `DESIGN-SYSTEM-SCREEN-COVERAGE.csv`, `DESIGN-SYSTEM-COMPONENT-COMPLIANCE.csv`, `DESIGN-SYSTEM-REGRESSION-TEST-RESULTS.md`, `screenshot-manifest.csv`, `screenshot-index.html`, and 51 Web + Electron screenshots in `screenshots/`.

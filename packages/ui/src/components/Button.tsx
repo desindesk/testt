@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button as AntButton } from 'antd';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -12,54 +13,28 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   children,
   type = 'button',
+  onClick,
   ...rest
 }) => {
-  const palette: Record<NonNullable<ButtonProps['variant']>, React.CSSProperties> = {
-    primary: {
-      background: 'var(--cw-accent-primary)',
-      color: 'var(--cw-text-on-accent)',
-      border: '1px solid var(--cw-accent-primary)'
-    },
-    secondary: {
-      background: 'var(--cw-bg-surface)',
-      color: 'var(--cw-text-primary)',
-      border: '1px solid var(--cw-border-strong)'
-    },
-    ghost: {
-      background: 'transparent',
-      color: 'var(--cw-text-secondary)',
-      border: '1px solid transparent'
-    },
-    danger: {
-      background: 'var(--cw-status-danger-text)',
-      color: '#ffffff',
-      border: '1px solid var(--cw-status-danger-text)'
-    }
-  };
+  const antType =
+    variant === 'primary' || variant === 'danger'
+      ? 'primary'
+      : variant === 'ghost'
+        ? 'text'
+        : 'default';
 
   return (
-    <button
-      type={type}
+    <AntButton
+      htmlType={type}
+      type={antType}
+      danger={variant === 'danger'}
+      size={size === 'sm' ? 'small' : 'middle'}
       disabled={disabled}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '6px',
-        padding: size === 'sm' ? '5px 10px' : '8px 14px',
-        fontSize: size === 'sm' ? '12px' : '14px',
-        fontWeight: 500,
-        borderRadius: 'var(--cw-radius-md)',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.55 : 1,
-        fontFamily: 'inherit',
-        lineHeight: 1.3,
-        ...palette[variant],
-        ...style
-      }}
-      {...rest}
+      onClick={onClick}
+      style={style}
+      {...(rest as Record<string, unknown>)}
     >
       {children}
-    </button>
+    </AntButton>
   );
 };

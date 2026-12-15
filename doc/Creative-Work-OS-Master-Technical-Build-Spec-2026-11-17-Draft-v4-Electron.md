@@ -840,16 +840,17 @@ Preserve distinctions among account deletion, membership exit, Organisation dele
 - Source loss/revocation/Trash: **retain Board placement** but replace protected title/thumbnail/snippet with neutral unavailable placeholder. Recovery rechecks original stable record identity and source authority; never guess replacement file. A user may remove an unavailable placement. No Board source edit/delete permissions are conferred by a card.
 - Offline Board edits and same-record two-device arrangements preserve recoverable alternatives. Boards never grant Project rights, create Work assignments, notify others or become shared through another Organisation.
 
-### 22.2 Pinned: intentionally different lifecycle
+### 22.2 Pin (Conditional Sidebar Section): intentionally different lifecycle
 
-- Eligible Pin types only: Project; Work Space File/Folder; Project Library item; Organisation Library item; Project Document. Tasks/People/Contacts/Meetings are **not** pinnable in MVP.
-- One pin per owner and eligible source, personal order. File rename/move tracks only confidently verified source identity.
-- **Access loss removes Pin**, including its protected name/snippet. Trash/delete removes it permanently; restoring source does **not** restore the Pin automatically.
-- Pin/Unpin never changes Project/team/file access; a private Board placement's persistence policy must not be reused for Pinned.
+- Eligible Pin types only: Project; Work Space File/Folder; Project Library item; Organisation Library item; Project Document. Tasks/Notes/People/Teams/Contacts/Meetings/Schedule Events/Reminders/Boards are **not** pinnable in MVP.
+- Rendered conditionally inside the persistent personal sidebar as a collapsible section titled **Pin** ONLY when the user has at least one eligible pin (zero heading, divider, empty state or container when empty; no standalone Pinned page); existing personal Pin rows migrate seamlessly without data loss.
+- One pin per owner and eligible source, personal order persisted via `POST /v1/pins/reorder` (drag-and-drop and keyboard reordering). File rename/move tracks only confidently verified source identity.
+- **Access loss removes Pin**, including its protected name/snippet. Trash/delete removes it permanently; restoring source does **not** restore the Pin automatically. Removing the final pin hides the entire Pin section immediately.
+- Pin/Unpin never changes Project/team/file access; a private Board placement's persistence policy must not be reused for Pin.
 
 ### 22.3 My Work and Home derived visibility
 
-- Home shell and Ask/Search are context surfaces, not new access boundaries. My Work order is **My Projects · Boards · Tasks · Schedule · Meetings · Pinned**; My Projects default.
+- Home shell and Ask/Search are context surfaces, not new access boundaries. My Work primary order is **My Projects · Boards · Tasks · Schedule · Meetings**, followed conditionally by the collapsible **Pin** sidebar section only when at least one pin exists; My Projects default. Legacy `/my-work/pinned` and `/pinned` deep links fall back safely to My Projects.
 - `MyProjects` = currently **meaningfully involved** accessible Projects, not all Projects visible to an Admin/Owner. Preserve shared Section/Subsection hierarchy but omit branches with no matching Projects. An accessible Project may be in Home → Projects while absent from My Projects.
 - My Work Tasks arise from actual personal/direct/Team responsibility, not every Task in an accessible Project. Personal Schedule includes created/invited/Organisation-wide items per Product; Meetings includes organiser/invitee involvement, not all accessible Project Meetings. Reminders are owner/explicit-recipient views.
 - Home → Projects is an Organisation-wide **permission-filtered** browser; creation requires Project Name only and creates an authoritative Project ID + creator Full grant. Project Work Space remains default after creation.

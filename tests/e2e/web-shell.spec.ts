@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { writeNote } from './project-notes';
 
 test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitations & Phase 00 Shell E2E', () => {
   test('executes Pre-Home Email signup, verification, Name-only Create Org (30-day trial), Home & IndexedDB, Sign out, Google PKCE, Invite mismatch/acceptance & Deep Links', async ({
@@ -97,7 +98,8 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     const primary = page.getByRole('navigation', { name: 'Primary' });
     await expect(primary.getByRole('button')).toHaveText(['Home', 'My Work', 'Projects', 'Library']);
     await expect(primary.locator('svg')).toHaveCount(0);
-    await expect(page.locator('[data-testid^="sidebar-"]')).toHaveText(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Pinned']);
+    await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings']);
+    await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
     await page.getByRole('button', { name: 'Hide My Work sidebar' }).click();
     await expect(page.getByLabel('My Work sidebar')).toBeHidden();
     await page.getByRole('button', { name: 'Show My Work sidebar' }).click();
@@ -118,10 +120,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByTestId('project-dashboard-close').click();
 
     await page.getByRole('button', { name: 'Overview' }).click();
-    await page.getByLabel(/Note Title/i).fill('Facade Material Note');
-    await page.getByLabel('Content').fill('Terracotta rainscreen panel');
-    await page.getByTestId('save-local-note-btn').click();
-    await expect(page.getByTestId('local-save-status')).toContainText('Saved locally');
+    await writeNote(page, 'Facade Material Note', 'Terracotta rainscreen panel', 'Saved');
 
     // Profile dirty guard -> Cancel -> Discard
     await page.getByRole('button', { name: /Account menu/i }).click();

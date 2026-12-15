@@ -76,13 +76,17 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
     </div>
 
     {dashboardOpen ? (
+      dashboardContent ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
+          {dashboardContent}
+        </div>
+      ) : (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
         <AskSearchComposer
           variant="dashboard"
           placeholder="Ask or search this Project…"
           onSubmitQuery={onSubmitProjectAskSearch}
         />
-        {dashboardContent}
         <section
           aria-label="Project Dashboard resting overview"
           data-testid="project-dashboard-resting-sections"
@@ -92,27 +96,13 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
             gap: 'var(--cw-space-4)'
           }}
         >
-          <div
-            style={{
-              padding: 'var(--cw-space-4)',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-subtle)',
-              background: 'var(--cw-bg-surface)'
-            }}
-          >
+          <div className="cw-dash-section cw-dash-section--info">
             <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Up Next</h2>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               No upcoming Project Schedule items or Meetings recorded yet.
             </p>
           </div>
-          <div
-            style={{
-              padding: 'var(--cw-space-4)',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-subtle)',
-              background: 'var(--cw-bg-surface)'
-            }}
-          >
+          <div className="cw-dash-section cw-dash-section--success">
             <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Work Space</h2>
             {workSpaceSummary && workSpaceSummary.totalVisibleFiles > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
@@ -175,14 +165,7 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
               </p>
             )}
           </div>
-          <div
-            style={{
-              padding: 'var(--cw-space-4)',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-subtle)',
-              background: 'var(--cw-bg-surface)'
-            }}
-          >
+          <div className="cw-dash-section cw-dash-section--tasks">
             <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Tasks + Responsibility</h2>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               No active Project Tasks assigned yet.
@@ -190,6 +173,7 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
           </div>
         </section>
       </div>
+      )
     ) : (
       <>
         <nav
@@ -213,9 +197,9 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
                 style={{
                   padding: '8px 12px',
                   border: 'none',
-                  borderBottom: `2px solid ${active ? 'var(--cw-accent-primary)' : 'transparent'}`,
+                  borderBottom: `2px solid ${active ? 'var(--cw-selection, #5046C8)' : 'transparent'}`,
                   background: 'transparent',
-                  color: active ? 'var(--cw-accent-text)' : 'var(--cw-text-secondary)',
+                  color: active ? 'var(--cw-selection, #5046C8)' : 'var(--cw-text-secondary)',
                   font: 'inherit',
                   fontWeight: active ? 600 : 500,
                   cursor: 'pointer'

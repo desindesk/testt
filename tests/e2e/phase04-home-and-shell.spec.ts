@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { writeNote } from './project-notes';
 
 test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Notifications, Origin & Viewports', () => {
   test('verifies full-stack Home dock layout across Desktop/Tablet/Mobile, live Org identity & role demotion, Notifications actions, Ask/Search history & Restricted Search/AI, Navigation Origin, Help & Sign out isolation', async ({
@@ -89,10 +90,12 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     const civicProject = projJson.projects.find((p) => p.name === 'Civic Pavilion')!;
 
     await page.getByRole('button', { name: 'Overview' }).click();
-    await page.getByLabel(/Note Title/i).fill('Timber Structure Note');
-    await page.getByLabel('Content').fill('Glulam diagrid specification ready for coordination');
-    await page.getByTestId('save-local-note-btn').click();
-    await expect(page.getByTestId('local-save-status')).toContainText('Saved locally');
+    await writeNote(
+      page,
+      'Timber Structure Note',
+      'Glulam diagrid specification ready for coordination',
+      'Saved'
+    );
 
     // Push local draft to server so server-backed search returns real evidence
     await page.evaluate(() => window.dispatchEvent(new Event('online')));

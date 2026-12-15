@@ -12,7 +12,10 @@
     "./tokens.css": "./src/tokens/tokens.css"
   },
   "dependencies": {
+    "@ant-design/icons": "6.3.4",
     "@cwos/domain": "0.1.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "antd": "6.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

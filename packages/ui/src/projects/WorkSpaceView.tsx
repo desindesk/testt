@@ -597,11 +597,13 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       }
     }
 
-    items.push({
-      id: 'pin-toggle',
-      label: entry.pinned ? 'Unpin' : 'Pin',
-      onSelect: () => void onTogglePin(entry)
-    });
+    if (orgLifecycle !== 'restricted') {
+      items.push({
+        id: 'pin-toggle',
+        label: entry.pinned ? 'Unpin' : 'Pin',
+        onSelect: () => void onTogglePin(entry)
+      });
+    }
 
     items.push({
       id: 'show-in-folder',

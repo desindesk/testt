@@ -1,0 +1,1417 @@
+import React, { useMemo, useState } from 'react';
+import {
+  DEFAULT_SCHEDULE_VIEW_PREFERENCES,
+  OrganisationRole,
+  RecurrenceFrequency,
+  ReminderOccurrenceView,
+  RsvpStatus,
+  ScheduleItemKind,
+  ScheduleItemSummary,
+  ScheduleTabMode,
+  ScheduleViewMode,
+  ScheduleViewPreferences,
+  buildCalendarMonthGrid,
+  detectPersonScheduleConflicts,
+  formatCalendarRangeLabel,
+  navigateCalendarCursor,
+  preserveDurationOnStartChange,
+  scheduleItemSpansDate,
+  validateScheduleWhen
+} from '@cwos/domain';
+import { Button } from '../components/Button';
+import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
+
+export interface ScheduleMemberOption {
+  membershipId: string;
+  displayName: string;
+}
+
+export interface ScheduleTeamOption {
+  teamId: string;
+  name: string;
+}
+
+export interface ScheduleProjectOption {
+  projectId: string;
+  name: string;
+  canEdit: boolean;
+}
+
+export interface ScheduleWorkspaceProps {
+  scope: 'my_work' | 'project';
+  currentProjectId?: string;
+  currentProjectName?: string;
+  actorRole: OrganisationRole;
+  canCreate: boolean;
+  isRestricted: boolean;
+  orientationSummary?: string;
+  items: ScheduleItemSummary[];
+  preferences: ScheduleViewPreferences;
+  members: ScheduleMemberOption[];
+  teams: ScheduleTeamOption[];
+  projects: ScheduleProjectOption[];
+  onCreateItem: (input: {
+    itemKind: ScheduleItemKind;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+    isAllDay: boolean;
+    allDayStartDate?: string | null;
+    allDayEndDate?: string | null;
+    timezone: string;
+    description: string;
+    location: string;
+    linkUrl: string;
+    projectId: string | null;
+    isOrgWide: boolean;
+    recurrenceRule?: {
+      frequency: RecurrenceFrequency;
+      interval: number;
+      endKind: 'never' | 'until' | 'count';
+    } | null;
+    participants: Array<{
+      kind: 'member' | 'team' | 'external';
+      membershipId?: string;
+      teamId?: string;
+      email?: string;
+      displayName?: string;
+      role: 'required' | 'optional';
+    }>;
+  }) => Promise<void>;
+  onUpdateItem: (itemId: string, patch: Record<string, unknown>) => Promise<void>;
+  onSendInvitations: (itemId: string) => Promise<void>;
+  onUpdateRsvp: (itemId: string, rsvpStatus: Exclude<RsvpStatus, 'not_sent'>) => Promise<void>;
+  onConvertToMeeting: (itemId: string) => Promise<void>;
+  onCancelItem: (itemId: string) => Promise<void>;
+  onTrashItem: (itemId: string) => Promise<void>;
+  onUpdatePreferences: (patch: Partial<ScheduleViewPreferences>) => Promise<void>;
+  onOpenInMeetings?: (meetingId: string) => void;
+  // Phase 15 — Reminders tab
+  reminders?: {
+    overdue: ReminderOccurrenceView[];
+    upcoming: ReminderOccurrenceView[];
+    past: ReminderOccurrenceView[];
+  };
+  onCreateReminder?: (input: {
+    description: string;
+    localDate: string;
+    localTime: string;
+    timezone: string;
+    projectId: string | null;
+    recurrenceRule?: { frequency: RecurrenceFrequency; interval: number; endKind: 'never' | 'until' | 'count' } | null;
+  }) => Promise<void>;
+  onDismissReminder?: (occurrenceId: string) => Promise<void>;
+  onDeleteReminder?: (reminderId: string) => Promise<void>;
+}
+
+function startOfWeekUtc(date: Date): Date {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = d.getUTCDay();
+  const diff = (day + 6) % 7; // Monday start
+  d.setUTCDate(d.getUTCDate() - diff);
+  return d;
+}
+
+export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
+  scope,
+  currentProjectId,
+  currentProjectName,
+  actorRole,
+  canCreate,
+  isRestricted,
+  orientationSummary,
+  items,
+  preferences,
+  members,
+  teams,
+  projects,
+  onCreateItem,
+  onSendInvitations,
+  onUpdateRsvp,
+  onConvertToMeeting,
+  onCancelItem,
+  onTrashItem,
+  onUpdatePreferences,
+  onOpenInMeetings,
+  reminders,
+  onCreateReminder,
+  onDismissReminder,
+  onDeleteReminder
+}) => {
+  const prefs = preferences ?? DEFAULT_SCHEDULE_VIEW_PREFERENCES;
+  const [activeTab, setActiveTab] = useState<ScheduleTabMode>('calendar');
+  const [cursorDate, setCursorDate] = useState<Date>(() => new Date());
+  const [typeFilter, setTypeFilter] = useState<'all' | ScheduleItemKind>('all');
+  const [projectFilter, setProjectFilter] = useState<string>('');
+  const [participantFilter, setParticipantFilter] = useState<string>('');
+  const [expandedMonthDays, setExpandedMonthDays] = useState<Record<string, boolean>>({});
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  // Compact New Popover state
+  const [newOpen, setNewOpen] = useState(false);
+  const [newExpanded, setNewExpanded] = useState(false);
+  const [newKind, setNewKind] = useState<ScheduleItemKind>('event');
+  const [newTitle, setNewTitle] = useState('');
+  const [newIsAllDay, setNewIsAllDay] = useState(false);
+  const [newStartsAt, setNewStartsAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [newEndsAt, setNewEndsAt] = useState(() =>
+    new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)
+  );
+  const [newLocation, setNewLocation] = useState('');
+  const [newLinkUrl, setNewLinkUrl] = useState('');
+  const [newDescription, setNewDescription] = useState('');
+  const [newProjectId, setNewProjectId] = useState<string>(
+    scope === 'project' ? (currentProjectId ?? '') : ''
+  );
+  const [newIsOrgWide, setNewIsOrgWide] = useState(false);
+  const [newRepeat, setNewRepeat] = useState<RecurrenceFrequency>('never');
+  const [newMemberIds, setNewMemberIds] = useState<string[]>([]);
+  const [newTeamIds, setNewTeamIds] = useState<string[]>([]);
+  const [newExternalEmail, setNewExternalEmail] = useState('');
+
+  // Existing Item Popover state
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [selectedExpanded, setSelectedExpanded] = useState(false);
+
+  // Phase 15 New Reminder state
+  const [newRemOpen, setNewRemOpen] = useState(false);
+  const [newRemDesc, setNewRemDesc] = useState('');
+  const [newRemDate, setNewRemDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newRemTime, setNewRemTime] = useState('');
+  const [newRemTz, setNewRemTz] = useState(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  );
+  const [newRemRepeat, setNewRemRepeat] = useState<RecurrenceFrequency>('never');
+
+  const visibleItems = useMemo(() => {
+    return items.filter((item) => {
+      if (!prefs.showCancelled && item.status === 'cancelled') return false;
+      if (prefs.hideDeclined && item.myRsvpStatus === 'declined') return false;
+      if (typeFilter !== 'all' && item.itemKind !== typeFilter) return false;
+      if (scope === 'my_work' && projectFilter) {
+        if (projectFilter === '__standalone__' && item.projectId !== null) return false;
+        if (projectFilter !== '__standalone__' && item.projectId !== projectFilter) return false;
+      }
+      if (participantFilter) {
+        const matchesParticipant =
+          item.organizerMembershipId === participantFilter ||
+          item.participants.some(
+            (p) => p.membershipId === participantFilter || p.teamId === participantFilter
+          );
+        if (!matchesParticipant) return false;
+      }
+      return true;
+    });
+  }, [items, prefs.showCancelled, prefs.hideDeclined, typeFilter, scope, projectFilter, participantFilter]);
+
+  const conflictMap = useMemo(() => detectPersonScheduleConflicts(visibleItems), [visibleItems]);
+  const selectedItem = visibleItems.find((i) => i.id === selectedItemId) ?? null;
+
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const weekDays = useMemo(() => {
+    const start = startOfWeekUtc(cursorDate);
+    return Array.from({ length: 7 }, (_, idx) => {
+      const d = new Date(start.getTime());
+      d.setUTCDate(start.getUTCDate() + idx);
+      return d.toISOString().slice(0, 10);
+    });
+  }, [cursorDate]);
+
+  const monthGrid = useMemo(
+    () => buildCalendarMonthGrid(cursorDate.getUTCFullYear(), cursorDate.getUTCMonth(), todayIso, 1),
+    [cursorDate, todayIso]
+  );
+
+  const rangeLabel = useMemo(
+    () => formatCalendarRangeLabel(cursorDate, prefs.calendarView, weekDays),
+    [cursorDate, prefs.calendarView, weekDays]
+  );
+
+  const agendaGroups = useMemo(() => {
+    const map = new Map<string, ScheduleItemSummary[]>();
+    for (const item of visibleItems) {
+      const day = item.allDayStartDate ?? item.startsAt.slice(0, 10);
+      if (!map.has(day)) map.set(day, []);
+      map.get(day)!.push(item);
+    }
+    return Array.from(map.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, list]) => ({
+        date,
+        items: list.sort((a, b) => {
+          if (a.isAllDay && !b.isAllDay) return -1;
+          if (!a.isAllDay && b.isAllDay) return 1;
+          return a.startsAt.localeCompare(b.startsAt);
+        })
+      }));
+  }, [visibleItems]);
+
+  const openNewPopover = (kind: ScheduleItemKind, prefillDate?: string, prefillHour?: number) => {
+    setErrorBanner(null);
+    setSelectedItemId(null);
+    setNewKind(kind);
+    setNewTitle('');
+    setNewExpanded(false);
+    setNewLocation('');
+    setNewLinkUrl('');
+    setNewDescription('');
+    setNewIsOrgWide(false);
+    setNewRepeat('never');
+    setNewMemberIds([]);
+    setNewTeamIds([]);
+    setNewExternalEmail('');
+    setNewProjectId(scope === 'project' ? (currentProjectId ?? '') : '');
+    if (prefillDate) {
+      const startHour = prefillHour !== undefined ? String(prefillHour).padStart(2, '0') : '09';
+      const endHour = prefillHour !== undefined ? String(Math.min(23, prefillHour + 1)).padStart(2, '0') : '10';
+      setNewStartsAt(`${prefillDate}T${startHour}:00`);
+      setNewEndsAt(`${prefillDate}T${endHour}:00`);
+    }
+    setNewOpen(true);
+  };
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorBanner(null);
+    if (!newTitle.trim()) {
+      setErrorBanner('Title is required.');
+      return;
+    }
+    const startsIso = new Date(newStartsAt).toISOString();
+    const endsIso = new Date(newEndsAt).toISOString();
+    const whenCheck = validateScheduleWhen({
+      isAllDay: newIsAllDay,
+      startsAt: startsIso,
+      endsAt: endsIso,
+      allDayStartDate: newIsAllDay ? newStartsAt.slice(0, 10) : null,
+      allDayEndDate: newIsAllDay ? newEndsAt.slice(0, 10) : null
+    });
+    if (!whenCheck.valid) {
+      setErrorBanner(whenCheck.reason ?? 'Invalid date/time range');
+      return;
+    }
+    const participants: Parameters<ScheduleWorkspaceProps['onCreateItem']>[0]['participants'] = [
+      ...newMemberIds.map((id) => ({ kind: 'member' as const, membershipId: id, role: 'required' as const })),
+      ...newTeamIds.map((id) => ({ kind: 'team' as const, teamId: id, role: 'required' as const }))
+    ];
+    if (newExternalEmail.trim()) {
+      participants.push({
+        kind: 'external',
+        email: newExternalEmail.trim(),
+        role: 'required'
+      });
+    }
+    try {
+      await onCreateItem({
+        itemKind: newKind,
+        title: newTitle.trim(),
+        startsAt: startsIso,
+        endsAt: endsIso,
+        isAllDay: newIsAllDay,
+        allDayStartDate: newIsAllDay ? newStartsAt.slice(0, 10) : null,
+        allDayEndDate: newIsAllDay ? newEndsAt.slice(0, 10) : null,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+        description: newKind === 'event' ? newDescription : '',
+        location: newLocation,
+        linkUrl: newLinkUrl,
+        projectId: scope === 'project' ? (currentProjectId ?? null) : newProjectId || null,
+        isOrgWide: newIsOrgWide,
+        recurrenceRule:
+          newRepeat === 'never' ? null : { frequency: newRepeat, interval: 1, endKind: 'never' },
+        participants
+      });
+      setNewOpen(false);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to save scheduled item');
+    }
+  };
+
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {/* Header + Calendar / Reminders Tabs */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
+            {scope === 'project' ? 'Project Schedule' : 'Schedule'}
+          </h1>
+          {scope === 'project' && activeTab === 'calendar' && orientationSummary ? (
+            <p
+              data-testid="project-schedule-orientation"
+              style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}
+            >
+              {orientationSummary}
+            </p>
+          ) : null}
+        </div>
+
+        <div role="tablist" aria-label="Schedule tabs" style={{ display: 'flex', gap: '6px' }}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'calendar'}
+            onClick={() => setActiveTab('calendar')}
+            style={{
+              padding: '6px 12px',
+              borderRadius: 'var(--cw-radius-sm)',
+              border: `1px solid ${activeTab === 'calendar' ? 'var(--cw-selection-border)' : 'var(--cw-border-strong)'}`,
+              background: activeTab === 'calendar' ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
+              color: activeTab === 'calendar' ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
+              fontWeight: activeTab === 'calendar' ? 600 : 500,
+              fontSize: '13px',
+              cursor: 'pointer'
+            }}
+          >
+            Calendar
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'reminders'}
+            onClick={() => setActiveTab('reminders')}
+            style={{
+              padding: '6px 12px',
+              borderRadius: 'var(--cw-radius-sm)',
+              border: `1px solid ${activeTab === 'reminders' ? 'var(--cw-selection-border)' : 'var(--cw-border-strong)'}`,
+              background: activeTab === 'reminders' ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
+              color: activeTab === 'reminders' ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
+              fontWeight: activeTab === 'reminders' ? 600 : 500,
+              fontSize: '13px',
+              cursor: 'pointer'
+            }}
+          >
+            Reminders
+          </button>
+        </div>
+      </div>
+
+      {activeTab === 'reminders' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ margin: 0, fontSize: '15px' }}>Reminders</h2>
+            {canCreate && !isRestricted && onCreateReminder ? (
+              <Button variant="primary" size="sm" onClick={() => setNewRemOpen((v) => !v)}>
+                + New Reminder
+              </Button>
+            ) : null}
+          </div>
+
+          {newRemOpen && onCreateReminder ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newRemDesc.trim() || !newRemDate || !newRemTime) return;
+                await onCreateReminder({
+                  description: newRemDesc.trim(),
+                  localDate: newRemDate,
+                  localTime: newRemTime,
+                  timezone: newRemTz,
+                  projectId: scope === 'project' ? (currentProjectId ?? null) : null,
+                  recurrenceRule:
+                    newRemRepeat === 'never'
+                      ? null
+                      : { frequency: newRemRepeat, interval: 1, endKind: 'never' }
+                });
+                setNewRemDesc('');
+                setNewRemTime('');
+                setNewRemOpen(false);
+              }}
+              style={{
+                border: '1px solid var(--cw-border-subtle)',
+                borderRadius: 'var(--cw-radius-md)',
+                padding: '12px',
+                background: 'var(--cw-bg-surface)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                maxWidth: '480px'
+              }}
+            >
+              <input
+                required
+                placeholder="Reminder description *"
+                value={newRemDesc}
+                onChange={(e) => setNewRemDesc(e.target.value)}
+              />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <input required type="date" value={newRemDate} onChange={(e) => setNewRemDate(e.target.value)} />
+                <input required type="time" value={newRemTime} onChange={(e) => setNewRemTime(e.target.value)} />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <input
+                  aria-label="Timezone"
+                  value={newRemTz}
+                  onChange={(e) => setNewRemTz(e.target.value)}
+                  placeholder="IANA timezone (e.g. UTC)"
+                />
+                <select
+                  aria-label="Repeat"
+                  value={newRemRepeat}
+                  onChange={(e) => setNewRemRepeat(e.target.value as RecurrenceFrequency)}
+                >
+                  <option value="never">Does not repeat</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                <Button variant="secondary" size="sm" onClick={() => setNewRemOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm">
+                  Save Reminder
+                </Button>
+              </div>
+            </form>
+          ) : null}
+
+          {(
+            [
+              ['Overdue', reminders?.overdue ?? [], true],
+              ['Upcoming', reminders?.upcoming ?? [], true],
+              ['Past', reminders?.past ?? [], false]
+            ] as const
+          ).map(([label, list, allowDismiss]) => (
+            <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <h3 style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)', textTransform: 'uppercase' }}>
+                {label} ({list.length})
+              </h3>
+              {list.length === 0 ? (
+                <div style={{ color: 'var(--cw-text-secondary)', fontSize: '12px' }}>No {label.toLowerCase()} reminders.</div>
+              ) : (
+                list.map((r) => (
+                  <div
+                    key={r.occurrenceId}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '8px 10px',
+                      border: '1px solid var(--cw-border-subtle)',
+                      borderRadius: 'var(--cw-radius-sm)',
+                      background: 'var(--cw-bg-surface)'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 500, color: 'var(--cw-text-primary)' }}>
+                        {r.description}
+                        {r.isRecurring ? (
+                          <span aria-label="Repeats" style={{ marginLeft: '6px', color: 'var(--cw-ai, #7650A8)', fontWeight: 600 }}>
+                            ↻
+                          </span>
+                        ) : null}
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
+                        Scheduled for {r.scheduledAt.slice(0, 16).replace('T', ' ')} ({r.timezone}) · {r.sourceKind}
+                        {r.deliveryStatus === 'delivered_late' && r.deliveredAt
+                          ? ` · Delivered late ${r.deliveredAt.slice(0, 16).replace('T', ' ')}`
+                          : ''}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      {allowDismiss && onDismissReminder ? (
+                        <Button variant="secondary" size="sm" onClick={() => void onDismissReminder(r.occurrenceId)}>
+                          Dismiss
+                        </Button>
+                      ) : null}
+                      {!isRestricted && onDeleteReminder ? (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => void onDeleteReminder(r.reminderId)}
+                        >
+                          Delete
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          {/* Calendar Toolbar: Today · Prev/Next · Range · Month/Week/Agenda · Filters · + New */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '13px' }}>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'today'))}
+              >
+                Today
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label="Previous"
+                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'prev'))}
+              >
+                ‹
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label="Next"
+                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'next'))}
+              >
+                ›
+              </Button>
+              <span data-testid="calendar-range-label" style={{ fontWeight: 600, marginLeft: '4px', color: 'var(--cw-text-primary)' }}>
+                {rangeLabel}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+              {(['month', 'week', 'agenda'] as ScheduleViewMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={prefs.calendarView === mode}
+                  data-testid={`calendar-view-${mode}`}
+                  onClick={() => void onUpdatePreferences({ calendarView: mode })}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 'var(--cw-radius-sm)',
+                    border: `1px solid ${prefs.calendarView === mode ? 'var(--cw-selection-border)' : 'var(--cw-border-strong)'}`,
+                    background: prefs.calendarView === mode ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
+                    color: prefs.calendarView === mode ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
+                    fontWeight: prefs.calendarView === mode ? 600 : 500,
+                    textTransform: 'capitalize',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {mode}
+                </button>
+              ))}
+
+              <select
+                aria-label="Filter by Type"
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as 'all' | ScheduleItemKind)}
+              >
+                <option value="all">All types</option>
+                <option value="event">Events</option>
+                <option value="meeting">Meetings</option>
+              </select>
+
+              {scope === 'my_work' ? (
+                <select
+                  aria-label="Filter by Project"
+                  value={projectFilter}
+                  onChange={(e) => setProjectFilter(e.target.value)}
+                >
+                  <option value="">All Projects</option>
+                  <option value="__standalone__">Standalone</option>
+                  {projects.map((p) => (
+                    <option key={p.projectId} value={p.projectId}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+
+              {members.length > 0 || teams.length > 0 ? (
+                <select
+                  aria-label="Filter by Participant"
+                  value={participantFilter}
+                  onChange={(e) => setParticipantFilter(e.target.value)}
+                >
+                  <option value="">All Participants</option>
+                  {members.map((m) => (
+                    <option key={m.membershipId} value={m.membershipId}>
+                      {m.displayName}
+                    </option>
+                  ))}
+                  {teams.map((t) => (
+                    <option key={t.teamId} value={t.teamId}>
+                      Team: {t.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>
+                <input
+                  type="checkbox"
+                  checked={prefs.showCancelled}
+                  onChange={(e) => void onUpdatePreferences({ showCancelled: e.target.checked })}
+                />
+                Show cancelled
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>
+                <input
+                  type="checkbox"
+                  checked={prefs.hideDeclined}
+                  onChange={(e) => void onUpdatePreferences({ hideDeclined: e.target.checked })}
+                />
+                Hide declined
+              </label>
+
+              {canCreate && !isRestricted ? (
+                <>
+                  <Button variant="primary" size="sm" onClick={() => openNewPopover('event')}>
+                    + New Event
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => openNewPopover('meeting')}>
+                    + New Meeting
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          </div>
+
+          {errorBanner ? (
+            <SemanticBanner tone="error" announce title={errorBanner} />
+          ) : null}
+
+          <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {prefs.calendarView === 'agenda' ? (
+                <div data-testid="calendar-agenda-view" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {agendaGroups.length === 0 ? (
+                    <div className="cw-empty-state" style={{ textAlign: 'center', color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
+                      No scheduled Events or Meetings in this view.
+                    </div>
+                  ) : (
+                    agendaGroups.map((grp) => (
+                      <div key={grp.date} style={{ border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-md)', padding: '10px 12px', background: 'var(--cw-bg-surface)' }}>
+                        <h2 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-strong)' }}>
+                          {grp.date}
+                        </h2>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          {grp.items.map((item) => (
+                            <div
+                              key={item.id}
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => {
+                                setNewOpen(false);
+                                setSelectedItemId(item.id);
+                                setSelectedExpanded(false);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  setNewOpen(false);
+                                  setSelectedItemId(item.id);
+                                  setSelectedExpanded(false);
+                                }
+                              }}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                padding: '8px 10px',
+                                borderRadius: 'var(--cw-radius-sm)',
+                                border: `1px solid ${selectedItemId === item.id ? 'var(--cw-selection-border)' : 'var(--cw-border-subtle)'}`,
+                                background: selectedItemId === item.id ? 'var(--cw-selection-bg)' : 'var(--cw-bg-daylight)',
+                                cursor: 'pointer',
+                                fontSize: '13px',
+                                textDecoration: item.status === 'cancelled' ? 'line-through' : 'none'
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                <span style={{ color: 'var(--cw-text-secondary)' }}>
+                                  {item.isAllDay ? 'All day' : item.startsAt.slice(11, 16)}
+                                </span>
+                                <strong style={{ color: 'var(--cw-text-primary)' }}>{item.title}</strong>
+                                {item.itemKind === 'meeting' ? (
+                                  <StatusTag tone="information">Meeting</StatusTag>
+                                ) : null}
+                                {conflictMap.has(item.id) ? (
+                                  <StatusTag tone="warning">Conflict</StatusTag>
+                                ) : null}
+                              </div>
+                              <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
+                                {scope === 'my_work' && item.permissions.canSeeProjectRelationship && item.projectName
+                                  ? `${item.projectName} · `
+                                  : ''}
+                                {item.location}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : prefs.calendarView === 'month' ? (
+                /* Genuine 7-column Month Calendar Grid (dynamic 4/5/6 week rows) */
+                <div
+                  data-testid="calendar-month-view"
+                  className="cw-month"
+                  style={{
+                    border: '1px solid var(--cw-border-subtle)',
+                    borderRadius: 'var(--cw-radius-md)',
+                    overflow: 'hidden',
+                    background: 'var(--cw-bg-surface)'
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                      borderBottom: '1px solid var(--cw-border-subtle)',
+                      background: 'var(--cw-bg-daylight)'
+                    }}
+                  >
+                    {monthGrid.weekdayLabels.map((lbl) => (
+                      <div
+                        key={lbl}
+                        style={{
+                          padding: '8px',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          color: 'var(--cw-text-secondary)',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.03em'
+                        }}
+                      >
+                        {lbl}
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    {monthGrid.weeks.map((week, wIdx) => (
+                      <div
+                        key={week[0]?.dateIso ?? wIdx}
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                          borderBottom: wIdx < monthGrid.weeks.length - 1 ? '1px solid var(--cw-border-subtle)' : 'none'
+                        }}
+                      >
+                        {week.map((cell, cIdx) => {
+                          const cellItems = visibleItems
+                            .filter((it) => scheduleItemSpansDate(it, cell.dateIso))
+                            .sort((a, b) => {
+                              if (a.isAllDay && !b.isAllDay) return -1;
+                              if (!a.isAllDay && b.isAllDay) return 1;
+                              return a.startsAt.localeCompare(b.startsAt);
+                            });
+                          const isExpanded = Boolean(expandedMonthDays[cell.dateIso]);
+                          const shownItems = isExpanded ? cellItems : cellItems.slice(0, 3);
+                          const hiddenCount = Math.max(0, cellItems.length - shownItems.length);
+                          return (
+                            <div
+                              key={cell.dateIso}
+                              data-date={cell.dateIso}
+                              className={cell.isToday ? 'cw-month-day is-today' : 'cw-month-day'}
+                              onClick={() => {
+                                if (canCreate && !isRestricted) {
+                                  openNewPopover('event', cell.dateIso);
+                                }
+                              }}
+                              style={{
+                                minHeight: '104px',
+                                padding: '6px',
+                                borderRight: cIdx < 6 ? '1px solid var(--cw-border-subtle)' : 'none',
+                                background: cell.isToday
+                                  ? 'var(--cw-selection-bg)'
+                                  : cell.isCurrentMonth
+                                    ? 'var(--cw-bg-surface)'
+                                    : 'var(--cw-bg-daylight)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '4px',
+                                cursor: canCreate && !isRestricted ? 'pointer' : 'default'
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '22px',
+                                    height: '22px',
+                                    borderRadius: '999px',
+                                    fontSize: '12px',
+                                    fontWeight: cell.isToday ? 700 : 500,
+                                    background: cell.isToday ? 'var(--cw-selection)' : 'transparent',
+                                    color: cell.isToday
+                                      ? 'var(--cw-selection-fg, #FFFFFF)'
+                                      : cell.isCurrentMonth
+                                        ? 'var(--cw-text-primary)'
+                                        : 'var(--cw-text-disabled)'
+                                  }}
+                                >
+                                  {cell.dayNumber}
+                                </span>
+                              </div>
+                              {shownItems.map((item) => (
+                                <button
+                                  key={`${cell.dateIso}:${item.id}`}
+                                  type="button"
+                                  className="cw-cal-block"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setNewOpen(false);
+                                    setSelectedItemId(item.id);
+                                    setSelectedExpanded(false);
+                                  }}
+                                  style={{
+                                    textAlign: 'left',
+                                    padding: '2px 5px',
+                                    borderRadius: '4px',
+                                    border: `1px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-border)' : 'var(--cw-border-subtle)'}`,
+                                    borderLeft: `3px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-accent)' : 'var(--cw-border-strong)'}`,
+                                    background: item.itemKind === 'meeting' ? 'var(--cw-cal-event-bg)' : 'var(--cw-bg-daylight)',
+                                    fontSize: '11px',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    cursor: 'pointer',
+                                    textDecoration: item.status === 'cancelled' ? 'line-through' : 'none',
+                                    color: item.itemKind === 'meeting' ? 'var(--cw-cal-event-text)' : 'var(--cw-text-primary)'
+                                  }}
+                                >
+                                  {item.isAllDay ? '' : `${item.startsAt.slice(11, 16)} `}
+                                  {item.title}
+                                </button>
+                              ))}
+                              {hiddenCount > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedMonthDays((prev) => ({ ...prev, [cell.dateIso]: true }));
+                                  }}
+                                  style={{
+                                    border: 'none',
+                                    background: 'transparent',
+                                    color: 'var(--cw-link)',
+                                    fontSize: '11px',
+                                    textAlign: 'left',
+                                    padding: '1px 4px',
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  +{hiddenCount} more
+                                </button>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                /* Genuine 7-day Timed Week Calendar View (All-day band + hourly time axis) */
+                <div
+                  data-testid="calendar-week-view"
+                  className="cw-week"
+                  style={{
+                    border: '1px solid var(--cw-border-subtle)',
+                    borderRadius: 'var(--cw-radius-md)',
+                    overflow: 'hidden',
+                    background: 'var(--cw-bg-surface)'
+                  }}
+                >
+                  {/* Day column headers */}
+                  <div
+                    className="cw-week-head"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '56px repeat(7, minmax(0, 1fr))',
+                      borderBottom: '1px solid var(--cw-border-subtle)',
+                      background: 'var(--cw-bg-daylight)'
+                    }}
+                  >
+                    <div style={{ padding: '8px 6px', fontSize: '11px', color: 'var(--cw-text-secondary)' }}>UTC</div>
+                    {weekDays.map((dayIso, idx) => {
+                      const isToday = dayIso === todayIso;
+                      const dayLabel = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][idx] ?? '';
+                      return (
+                        <div
+                          key={dayIso}
+                          className={isToday ? 'is-today' : undefined}
+                          style={{
+                            padding: '8px 6px',
+                            borderLeft: '1px solid var(--cw-border-subtle)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            color: isToday ? 'var(--cw-selection)' : 'var(--cw-text-strong)',
+                            background: isToday ? 'var(--cw-selection-bg)' : 'transparent',
+                            boxShadow: isToday ? 'inset 0 -2px 0 var(--cw-selection)' : undefined
+                          }}
+                        >
+                          <span>
+                            {dayLabel} {dayIso.slice(8, 10)}
+                          </span>
+                          {canCreate && !isRestricted ? (
+                            <button
+                              type="button"
+                              aria-label={`Add on ${dayIso}`}
+                              onClick={() => openNewPopover('event', dayIso, 9)}
+                              style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cw-text-secondary)' }}
+                            >
+                              +
+                            </button>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* All-day row */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '56px repeat(7, minmax(0, 1fr))',
+                      borderBottom: '1px solid var(--cw-border-subtle)',
+                      background: 'var(--cw-bg-daylight)'
+                    }}
+                  >
+                    <div style={{ padding: '6px', fontSize: '10px', color: 'var(--cw-text-secondary)' }}>All day</div>
+                    {weekDays.map((dayIso) => {
+                      const allDayItems = visibleItems.filter(
+                        (i) => i.isAllDay && scheduleItemSpansDate(i, dayIso)
+                      );
+                      return (
+                        <div
+                          key={`allday-${dayIso}`}
+                          style={{
+                            padding: '4px',
+                            borderLeft: '1px solid var(--cw-border-subtle)',
+                            minHeight: '28px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '3px'
+                          }}
+                        >
+                          {allDayItems.map((item) => (
+                            <button
+                              key={`ad-${dayIso}-${item.id}`}
+                              type="button"
+                              className="cw-cal-block"
+                              onClick={() => {
+                                setNewOpen(false);
+                                setSelectedItemId(item.id);
+                                setSelectedExpanded(false);
+                              }}
+                              style={{
+                                textAlign: 'left',
+                                padding: '2px 5px',
+                                borderRadius: '4px',
+                                border: `1px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-border)' : 'var(--cw-border-subtle)'}`,
+                                borderLeft: `3px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-accent)' : 'var(--cw-border-strong)'}`,
+                                background: item.itemKind === 'meeting' ? 'var(--cw-cal-event-bg)' : 'var(--cw-bg-subtle)',
+                                color: item.itemKind === 'meeting' ? 'var(--cw-cal-event-text)' : 'var(--cw-text-primary)',
+                                fontSize: '11px',
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis'
+                              }}
+                            >
+                              {item.title}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Timed hourly grid (08:00 - 18:00) */}
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    {[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((hour) => {
+                      const hourLabel = `${String(hour).padStart(2, '0')}:00`;
+                      return (
+                        <div
+                          key={hour}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '56px repeat(7, minmax(0, 1fr))',
+                            borderBottom: hour < 18 ? '1px solid var(--cw-border-subtle)' : 'none',
+                            minHeight: '42px'
+                          }}
+                        >
+                          <div style={{ padding: '4px 6px', fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
+                            {hourLabel}
+                          </div>
+                          {weekDays.map((dayIso) => {
+                            const slotItems = visibleItems.filter((item) => {
+                              if (item.isAllDay) return false;
+                              if (!scheduleItemSpansDate(item, dayIso)) return false;
+                              const itemHour = Number(item.startsAt.slice(11, 13));
+                              if (hour === 8 && itemHour < 8) return true;
+                              if (hour === 18 && itemHour > 18) return true;
+                              return itemHour === hour;
+                            });
+                            return (
+                              <div
+                                key={`${dayIso}-${hour}`}
+                                onClick={() => {
+                                  if (canCreate && !isRestricted) {
+                                    openNewPopover('event', dayIso, hour);
+                                  }
+                                }}
+                                style={{
+                                  borderLeft: '1px solid var(--cw-border-subtle)',
+                                  padding: '2px 4px',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '2px',
+                                  cursor: canCreate && !isRestricted ? 'pointer' : 'default'
+                                }}
+                              >
+                                {slotItems.map((item) => (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    className="cw-cal-block"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setNewOpen(false);
+                                      setSelectedItemId(item.id);
+                                      setSelectedExpanded(false);
+                                    }}
+                                    style={{
+                                      textAlign: 'left',
+                                      padding: '4px 6px',
+                                      borderRadius: '4px',
+                                      border: `1px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-border)' : 'var(--cw-border-subtle)'}`,
+                                      borderLeft: `3px solid ${item.itemKind === 'meeting' ? 'var(--cw-cal-event-accent)' : 'var(--cw-border-strong)'}`,
+                                      background: item.itemKind === 'meeting' ? 'var(--cw-cal-event-bg)' : 'var(--cw-bg-daylight)',
+                                      color: item.itemKind === 'meeting' ? 'var(--cw-cal-event-text)' : 'var(--cw-text-primary)',
+                                      fontSize: '11px',
+                                      cursor: 'pointer',
+                                      textDecoration: item.status === 'cancelled' ? 'line-through' : 'none'
+                                    }}
+                                  >
+                                    <div style={{ fontWeight: 600 }}>{item.title}</div>
+                                    <div style={{ fontSize: '10px', color: 'var(--cw-text-secondary)' }}>
+                                      {item.startsAt.slice(11, 16)}–{item.endsAt.slice(11, 16)}
+                                      {item.itemKind === 'meeting' ? ' · Meeting' : ''}
+                                      {conflictMap.has(item.id) ? ' · Conflict' : ''}
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Compact / Expanded New Popover */}
+            {newOpen ? (
+              <aside
+                aria-label="New scheduled item"
+                style={{
+                  width: '360px',
+                  maxWidth: '100%',
+                  border: '1px solid var(--cw-border-subtle)',
+                  borderRadius: 'var(--cw-radius-md)',
+                  padding: '14px',
+                  background: 'var(--cw-bg-surface)',
+                  boxShadow: 'var(--cw-shadow-md)',
+                  fontSize: '13px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong>New {newKind === 'meeting' ? 'Meeting' : 'Event'}</strong>
+                  <Button variant="ghost" size="sm" onClick={() => setNewOpen(false)}>
+                    Close
+                  </Button>
+                </div>
+
+                <form onSubmit={handleCreateSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <input
+                    required
+                    placeholder="Title"
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                  />
+
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <input
+                      type="checkbox"
+                      checked={newIsAllDay}
+                      onChange={(e) => setNewIsAllDay(e.target.checked)}
+                    />
+                    All day
+                  </label>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                    <input
+                      type={newIsAllDay ? 'date' : 'datetime-local'}
+                      value={newIsAllDay ? newStartsAt.slice(0, 10) : newStartsAt}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!newIsAllDay) {
+                          const nextEnd = preserveDurationOnStartChange(
+                            new Date(newStartsAt).toISOString(),
+                            new Date(newEndsAt).toISOString(),
+                            new Date(val).toISOString()
+                          );
+                          setNewStartsAt(val);
+                          setNewEndsAt(nextEnd.slice(0, 16));
+                        } else {
+                          setNewStartsAt(`${val}T09:00`);
+                        }
+                      }}
+                    />
+                    <input
+                      type={newIsAllDay ? 'date' : 'datetime-local'}
+                      value={newIsAllDay ? newEndsAt.slice(0, 10) : newEndsAt}
+                      onChange={(e) =>
+                        setNewEndsAt(newIsAllDay ? `${e.target.value}T10:00` : e.target.value)
+                      }
+                    />
+                  </div>
+
+                  <input
+                    placeholder="Location (optional)"
+                    value={newLocation}
+                    onChange={(e) => setNewLocation(e.target.value)}
+                  />
+
+                  <select
+                    multiple
+                    aria-label="Participants (Members)"
+                    value={newMemberIds}
+                    onChange={(e) =>
+                      setNewMemberIds(Array.from(e.target.selectedOptions, (o) => o.value))
+                    }
+                  >
+                    {members.map((m) => (
+                      <option key={m.membershipId} value={m.membershipId}>
+                        {m.displayName}
+                      </option>
+                    ))}
+                  </select>
+
+                  <Button variant="ghost" size="sm" onClick={() => setNewExpanded((v) => !v)} style={{ alignSelf: 'flex-start' }}>
+                    {newExpanded ? 'Less options' : 'More options'}
+                  </Button>
+
+                  {newExpanded ? (
+                    <>
+                      <select
+                        aria-label="Repeat"
+                        value={newRepeat}
+                        onChange={(e) => setNewRepeat(e.target.value as RecurrenceFrequency)}
+                      >
+                        <option value="never">Does not repeat</option>
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="monthly">Monthly</option>
+                        <option value="yearly">Yearly</option>
+                      </select>
+
+                      <select
+                        multiple
+                        aria-label="Participants (Teams)"
+                        value={newTeamIds}
+                        onChange={(e) =>
+                          setNewTeamIds(Array.from(e.target.selectedOptions, (o) => o.value))
+                        }
+                      >
+                        {teams.map((tm) => (
+                          <option key={tm.teamId} value={tm.teamId}>
+                            {tm.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="email"
+                        placeholder="External invitee email (optional)"
+                        value={newExternalEmail}
+                        onChange={(e) => setNewExternalEmail(e.target.value)}
+                      />
+
+                      <input
+                        placeholder="Link (optional)"
+                        value={newLinkUrl}
+                        onChange={(e) => setNewLinkUrl(e.target.value)}
+                      />
+
+                      {newKind === 'event' ? (
+                        <textarea
+                          rows={2}
+                          placeholder="Description (optional)"
+                          value={newDescription}
+                          onChange={(e) => setNewDescription(e.target.value)}
+                        />
+                      ) : null}
+
+                      {scope === 'project' ? (
+                        <input readOnly value={currentProjectName ?? 'Current Project'} />
+                      ) : (
+                        <select value={newProjectId} onChange={(e) => setNewProjectId(e.target.value)}>
+                          <option value="">No Project (Standalone)</option>
+                          {projects
+                            .filter((p) => p.canEdit)
+                            .map((p) => (
+                              <option key={p.projectId} value={p.projectId}>
+                                {p.name}
+                              </option>
+                            ))}
+                        </select>
+                      )}
+
+                      {newKind === 'event' && (actorRole === 'owner' || actorRole === 'admin') ? (
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <input
+                            type="checkbox"
+                            checked={newIsOrgWide}
+                            onChange={(e) => setNewIsOrgWide(e.target.checked)}
+                          />
+                          Organisation-wide Event
+                        </label>
+                      ) : null}
+                    </>
+                  ) : null}
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+                    <Button variant="secondary" size="sm" onClick={() => setNewOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" variant="primary" size="sm">
+                      Save
+                    </Button>
+                  </div>
+                </form>
+              </aside>
+            ) : null}
+
+            {/* Existing Item Compact / Expanded Popover (Show more / Show less) */}
+            {!newOpen && selectedItem ? (
+              <aside
+                aria-label="Scheduled item details"
+                style={{
+                  width: '360px',
+                  maxWidth: '100%',
+                  border: '1px solid var(--cw-border-subtle)',
+                  borderRadius: 'var(--cw-radius-md)',
+                  padding: '14px',
+                  background: 'var(--cw-bg-surface)',
+                  boxShadow: 'var(--cw-shadow-md)',
+                  fontSize: '13px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong>{selectedItem.title}</strong>
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedItemId(null)}>
+                    Close
+                  </Button>
+                </div>
+
+                <div style={{ color: 'var(--cw-text-secondary)' }}>
+                  {selectedItem.isAllDay
+                    ? `All day · ${selectedItem.allDayStartDate ?? selectedItem.startsAt.slice(0, 10)}`
+                    : `${selectedItem.startsAt.slice(0, 16).replace('T', ' ')} – ${selectedItem.endsAt.slice(11, 16)}`}
+                </div>
+
+                {selectedItem.location ? <div>Location: {selectedItem.location}</div> : null}
+                {selectedItem.linkUrl ? <div>Link: {selectedItem.linkUrl}</div> : null}
+                {selectedItem.permissions.canSeeProjectRelationship && selectedItem.projectName ? (
+                  <div>Project: {selectedItem.projectName}</div>
+                ) : null}
+
+                {selectedItem.permissions.canRsvp ? (
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <span>Your RSVP:</span>
+                    {(['accepted', 'tentative', 'declined'] as const).map((st) => (
+                      <Button
+                        key={st}
+                        variant={selectedItem.myRsvpStatus === st ? 'primary' : 'secondary'}
+                        size="sm"
+                        onClick={() => void onUpdateRsvp(selectedItem.id, st)}
+                        style={{ textTransform: 'capitalize' }}
+                      >
+                        {st}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+
+                {selectedItem.permissions.canSendInvitations && selectedItem.hasPendingSend ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => void onSendInvitations(selectedItem.id)}
+                  >
+                    Send invitations / updates…
+                  </Button>
+                ) : null}
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedExpanded((v) => !v)}
+                  style={{ alignSelf: 'flex-start' }}
+                >
+                  {selectedExpanded ? 'Show less' : 'Show more'}
+                </Button>
+
+                {selectedExpanded ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px solid var(--cw-border-subtle)', paddingTop: '8px' }}>
+                    <div>Organiser: {selectedItem.organizerDisplayName}</div>
+                    {selectedItem.itemKind === 'event' && selectedItem.description ? (
+                      <div>Description: {selectedItem.description}</div>
+                    ) : null}
+                    {selectedItem.participants.length > 0 ? (
+                      <div>
+                        Participants:{' '}
+                        {selectedItem.participants
+                          .map((p) => `${p.displayName} (${p.invitationState === 'not_sent' ? 'Not sent' : p.rsvpStatus})`)
+                          .join(', ')}
+                      </div>
+                    ) : null}
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+                      {selectedItem.itemKind === 'meeting' && onOpenInMeetings ? (
+                        <Button variant="secondary" size="sm" onClick={() => onOpenInMeetings(selectedItem.id)}>
+                          Open in Meetings
+                        </Button>
+                      ) : null}
+                      {selectedItem.permissions.canConvertToMeeting ? (
+                        <Button variant="secondary" size="sm" onClick={() => void onConvertToMeeting(selectedItem.id)}>
+                          Convert to meeting
+                        </Button>
+                      ) : null}
+                      {selectedItem.permissions.canCancel && selectedItem.status !== 'cancelled' ? (
+                        <Button variant="secondary" size="sm" onClick={() => void onCancelItem(selectedItem.id)}>
+                          Cancel item
+                        </Button>
+                      ) : null}
+                      {selectedItem.permissions.canDelete ? (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => void onTrashItem(selectedItem.id)}
+                        >
+                          Delete
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </aside>
+            ) : null}
+          </div>
+        </>
+      )}
+    </section>
+  );
+};

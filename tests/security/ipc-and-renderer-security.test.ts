@@ -31,6 +31,27 @@ describe('Electron Renderer, Preload & IPC Security Boundaries (§40)', () => {
     expect(PRODUCTION_CONTENT_SECURITY_POLICY).toContain("object-src 'none'");
   });
 
+  it('desktop API proxy allowlist covers every non-auth /v1 prefix the shared web renderer calls', async () => {
+    const main = await fs.readFile(path.resolve(__dirname, '../../apps/desktop/main/index.ts'), 'utf8');
+    const client = [
+      await fs.readFile(path.resolve(__dirname, '../../apps/web/src/api/client.ts'), 'utf8'),
+      await fs.readFile(path.resolve(__dirname, '../../apps/web/src/App.tsx'), 'utf8')
+    ].join('\n');
+    const group = /\^\\\/v1\\\/\(([a-z|-]+)\)/.exec(main)?.[1];
+    expect(group).toBeTruthy();
+    const allowed = new Set(group!.split('|'));
+    const used = new Set([...client.matchAll(/['`"]\/v1\/([a-z0-9-]+)/g)].map((m) => m[1]!).filter((p) => p !== 'auth'));
+    expect([...used].filter((p) => !allowed.has(p))).toEqual([]);
+  });
+
+  it('ignores dev renderer URL and test keyring overrides in packaged builds', async () => {
+    const src = await fs.readFile(path.resolve(__dirname, '../../apps/desktop/main/index.ts'), 'utf8');
+    expect(src).toMatch(/devRendererUrl = app\.isPackaged \? undefined : process\.env\.CWOS_DEV_RENDERER_URL/);
+    expect(src).toMatch(/allowTestKeyring =\s*!app\.isPackaged &&/);
+    // Every renderer URL use must go through the gated value.
+    expect(src.match(/process\.env\.CWOS_DEV_RENDERER_URL/g)).toHaveLength(1);
+  });
+
   it('rejects untrusted renderer origins, unallowlisted channels, path traversal, and unbound capability tokens', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cwos-ipc-sec-'));
     const store = new LocalSqliteStore(':memory:', new EphemeralTestKeyProvider());

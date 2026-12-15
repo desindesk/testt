@@ -52,8 +52,10 @@ async function main() {
   const db = new DatabaseService();
   await db.init();
 
-  const oidcServer = http.createServer(async (req, res) => {
-    const reqUrl = new URL(req.url ?? '/', oidcBaseUrl || 'http://127.0.0.1');
+  const oidcServer = http.createServer((req, res) => {
+    void (async () => {
+      try {
+        const reqUrl = new URL(req.url ?? '/', oidcBaseUrl || 'http://127.0.0.1');
 
     if (req.method === 'GET' && reqUrl.pathname === '/__test/outbox-latest') {
       const topic = reqUrl.searchParams.get('topic') ?? '';
@@ -282,6 +284,13 @@ async function main() {
     }
 
     res.writeHead(404).end();
+      } catch (err) {
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'Test harness error' }));
+        }
+      }
+    })();
   });
 
   await new Promise<void>((resolve) => oidcServer.listen(0, '127.0.0.1', () => resolve()));

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, TextField } from '@cwos/ui';
+import { Button, SemanticBanner, Sparkle, TextField } from '@cwos/ui';
 
 export interface ConversationEvidenceItem {
   sourceType?: string;
@@ -97,35 +97,53 @@ export function WorkspaceConversation({
           {activeThread.turns.map((turn) => (
             <article
               key={turn.id}
+              className="cw-answer-card"
               style={{
-                padding: '14px 16px',
-                borderRadius: 'var(--cw-radius-lg)',
-                border: '1px solid var(--cw-border-subtle)',
-                background: 'var(--cw-bg-surface)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '10px'
+                gap: '12px'
               }}
             >
-              <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--cw-text-primary)' }}>
-                {turn.query}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px'
+                }}
+              >
+                <span className="cw-ai-badge" aria-hidden="true">
+                  <Sparkle size={15} />
+                </span>
+                <div
+                  style={{
+                    fontWeight: 600,
+                    fontSize: '14px',
+                    color: 'var(--cw-text-primary)',
+                    background: 'var(--cw-user-bubble, #F0F1F4)',
+                    padding: '6px 12px',
+                    borderRadius: 'var(--cw-radius-md)'
+                  }}
+                >
+                  {turn.query}
+                </div>
               </div>
 
-              <div role="status" style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+              <div role="status" style={{ fontSize: '13.5px', color: 'var(--cw-text-secondary)' }}>
                 {turn.status === 'history' ? <span>Submit your search again for current results.</span> : turn.status === 'offline' ? (
-                  <span>
+                  <SemanticBanner tone="warning" title="Offline search boundary">
                     Workspace search needs a connection for live server retrieval; offline access remains scoped to permitted local records only.
-                  </span>
+                  </SemanticBanner>
                 ) : turn.status === 'loading' ? (
-                  <span>Searching…</span>
+                  <span style={{ color: 'var(--cw-ai)' }}>Searching…</span>
                 ) : turn.status === 'error' ? (
-                  <span>{turn.errorMessage ?? 'Workspace search is unavailable right now.'}</span>
+                  <SemanticBanner tone="error" title={turn.errorMessage ?? 'Workspace search is unavailable right now.'} />
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {turn.status === 'restricted_ai' ? (
-                      <p style={{ margin: 0, color: 'var(--cw-status-neutral-text)' }}>
-                        AI processing is unavailable while this organisation is read-only. Existing search results remain accessible below.
-                      </p>
+                      <SemanticBanner
+                        tone="advisory"
+                        title="AI processing is unavailable while this organisation is read-only. Existing search results remain accessible below."
+                      />
                     ) : null}
                     {turn.answer ? <p style={{ margin: 0, color: 'var(--cw-text-primary)' }}>{turn.answer}</p> : null}
                     {turn.evidence.length > 0 ? (
@@ -170,16 +188,17 @@ export function WorkspaceConversation({
               </div>
 
               <div>
-                <Button
-                  variant="secondary"
-                  size="sm"
+                <button
+                  type="button"
+                  className="cw-ai-chip"
                   disabled={turn.askRequested || offline || turn.status === 'loading'}
                   onClick={() => onAskTurnAi(activeThread.id, turn.id, turn.query, projectId)}
                 >
+                  <Sparkle size={13} style={{ color: 'var(--cw-ai)' }} />
                   {restricted && turn.status === 'restricted_ai'
                     ? 'AI unavailable (read-only)'
                     : 'Ask about these results'}
-                </Button>
+                </button>
               </div>
             </article>
           ))}

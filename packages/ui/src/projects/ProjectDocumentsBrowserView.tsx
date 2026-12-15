@@ -78,6 +78,8 @@ export interface ProjectDocumentsBrowserProps {
   onDiscardDisconnectedMetadata: (inclusionId: string) => Promise<void>;
   onSetClipboard?: (intent: 'cut' | 'copy', entry: ProjectDocumentEntry) => Promise<void> | void;
   onClearClipboard?: () => Promise<void> | void;
+  pinnedEntryIds?: ReadonlySet<string>;
+  onTogglePinEntry?: (entry: ProjectDocumentEntry, currentlyPinned: boolean) => Promise<void> | void;
 }
 
 function formatBytes(bytes: number | null): string {
@@ -164,7 +166,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
   onLocateSource,
   onDiscardDisconnectedMetadata,
   onSetClipboard,
-  onClearClipboard
+  onClearClipboard,
+  pinnedEntryIds,
+  onTogglePinEntry
 }) => {
   const canEdit =
     (effectiveAccess === 'edit' || effectiveAccess === 'full') &&
@@ -436,6 +440,17 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     }
     if (allowed.includes('details')) {
       items.push({ id: 'details', label: 'Details', onSelect: () => void handleAction('details', entry) });
+    }
+    if (onTogglePinEntry && orgLifecycle === 'active') {
+      const isPinned = Boolean(pinnedEntryIds?.has(entry.inclusionId));
+      items.push({
+        id: 'pin-toggle',
+        label: isPinned ? 'Unpin' : 'Pin',
+        onSelect: () => {
+          setContextMenu(null);
+          void onTogglePinEntry(entry, isPinned);
+        }
+      });
     }
     if (allowed.includes('rename')) {
       items.push({ id: 'rename', label: 'Rename', onSelect: () => void handleAction('rename', entry) });

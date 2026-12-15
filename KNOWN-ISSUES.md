@@ -19,3 +19,27 @@
 - **PostgreSQL 17 was not available locally.** Integration tests run on PGlite, which is single-connection, so row locking under genuinely concurrent connections is unproven.
 - **Installed mobile Tasks are not built.** The mobile adapter only received the corrected Priority values.
 - **A shared standalone Task has no editor after its creator leaves.** Assignees keep it and can progress it, as specified, but nobody can reassign or edit it. The specifications name no successor.
+
+## Audit · 2026-12-11
+
+Full register: [docs/audit/01-FINDINGS-AND-FIXES.md](docs/audit/01-FINDINGS-AND-FIXES.md).
+
+- **Search misses Project names, Meetings, Members and Task Comments** (AUD-20, Product §21.1).
+- **Dashboard Task drill-downs ignore their filter; chart collapse not persisted** (AUD-21/22).
+- **Provider sign-up consent is implied, and desktop email sign-in runs in the renderer form**: product decisions (AUD-23/24).
+- **Release config missing:** packaged API endpoint defaults to `127.0.0.1:3001`, placeholder update feed, no icon, unsigned (AUD-25).
+- **`web-shell` E2E is timing-sensitive** after Sign out (navigates before sign-out settles); it failed once in a full run and passes in isolation.
+- **Packaged-app tests left synthetic data** in `%APPDATA%\Creative Work OS` on the audit machine; safe to delete.
+
+## Local Demo Edition · 2026-12-11
+
+- **Demo only.** The local sign-in lets anyone using the computer in; data never syncs between computers; no email delivery or password reset. Not for real client data.
+- **First launch after install can be slow** (one observed run took 79 s, then 1.3 s on every later launch), consistent with antivirus scanning the new files.
+- ~~`runMigrations` swallows a checksum mismatch~~: **fixed 2026-12-11.** Only a missing `schema_migrations` table (SQLSTATE 42P01) counts as "not applied"; an edited migration now stops start-up with "Migration checksum mismatch". Regression test: `tests/integration/database-migrations.test.ts`.
+
+## Equilibrium Enhanced v1.0 Integration Notes · 2026-12-15
+
+- **Dark-mode token freeze:** Frozen 3-layer JS tokens in `packages/ui/src/design-system/tokens.ts` cover Light mode (`EQUILIBRIUM_ENHANCED_*`); Dark mode continues to use Ant Design `theme.darkAlgorithm`, `buildDarkSpectrumTheme` (`theme.ts`), and `tokens.css` dark overrides without altering Light tokens. See `DESIGN-SYSTEM-VIOLATIONS-AND-REMAINING-GAPS.md`.
+- **Lint exclusions / pre-existing noise:** `npm run lint` reports 8 pre-existing errors / 1 warning outside UI integration scope (`.claude/worktrees/creative-work-os-security-ee8b42/**`, `design system/**`, and unused imports in `apps/api/src/modules/boards-pins/visual-boards.service.ts`); scoped UI/apps/design-test ESLint passes with 0 errors.
+- **3 pre-existing E2E specs:** `phase04-home-and-shell.spec.ts` (truncated 8-byte PNG logo stub), `phase07-work-space.spec.ts` (strict-mode regex matching pin item + `cw-qa-more` button), and `web-shell.spec.ts` (`getByRole('searchbox')` vs `<textarea>` in `AskSearchComposer`) remain pre-existing test mismatches; all other E2E specs (`equilibrium-enhanced-verification`, `phase02-people`, `phase03-local-first-sync`, `phase05-projects-team-access`, `phase12-tasks`) pass.
+- **Electron packaging & verification environment:** Full NSIS packaging (`npm.cmd run package:desktop` and `-- --edition=local-demo`) and Playwright `_electron` verification runs require execution outside the Windows AppContainer sandbox (`BypassSandbox: true` / normal host shell) due to Chromium GPU/sandbox and `electron-builder` 7zip cache access. Both Standard and Local Demo EXEs & NSIS installers were rebuilt and verified in sync with `apps/web/dist` in Light & Dark mode.

@@ -30,6 +30,8 @@ export interface DesktopAuthBackendClient {
     mode: 'signin' | 'signup';
     deviceId: string;
     deepLinkPath?: string;
+    termsAccepted?: boolean;
+    privacyAcknowledged?: boolean;
   }): Promise<{
     sessionToken: string;
     expiresAt: string;
@@ -261,7 +263,10 @@ export class DesktopAuthService {
     if (this.callbackServer) {
       const srv = this.callbackServer;
       this.callbackServer = null;
-      await new Promise<void>((resolve) => srv.close(() => resolve()));
+      // Called from inside the callback request: awaiting close() would wait on that same open connection
+      // and the browser would never receive its response. Stop accepting; the in-flight reply still completes.
+      srv.close();
+      srv.closeIdleConnections();
     }
   }
 
@@ -381,7 +386,9 @@ export class DesktopAuthService {
       redirectUri: attempt.redirectUri,
       mode: attempt.mode,
       deviceId,
-      deepLinkPath: attempt.pendingDeepLinkPath ?? undefined
+      deepLinkPath: attempt.pendingDeepLinkPath ?? undefined,
+      // Parity with the web PKCE flow: choosing a "Sign up with …" entry is the consent the API requires.
+      ...(attempt.mode === 'signup' ? { termsAccepted: true, privacyAcknowledged: true } : {})
     });
 
     await this.acceptBackendSession(established, deviceId);

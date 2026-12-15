@@ -25,34 +25,56 @@ import {
   ProjectContactItem,
   ProjectDocumentEntry,
   ProjectDocumentsViewPreferences,
+  DEFAULT_SCHEDULE_VIEW_PREFERENCES,
+  BoardSummaryItem,
+  BoardTemplateDefinition,
+  VisualBoardMeta,
+  VisualBoardWorkspacePayload,
+  ReminderOccurrenceView,
+  ScheduleItemSummary,
+  ScheduleViewPreferences,
   computeProjectWorkSpaceDashboardSummary,
+  evaluateOwnerExpiryReminder,
   extractProjectIdFromDeepLink,
   sanitizeProtectedDeepLinkPath
 } from '@cwos/domain';
 import {
+  AppearanceSwitcher,
   AskSearchComposer,
   AppearanceMode,
   AuthEntryView,
+  BillingStatusViewModel,
+  BrandedBootstrapLoader,
   Button,
   CompanyDetailsData,
   ConfirmDialog,
   ContactsWorkspace,
   ContextualState,
   CreateOrganisationView,
+  DataExportDialog,
   Dialog,
   EmailVerificationView,
   GlobalHeader,
   HierarchyNode,
   HomeDestination,
   HomeHub,
+  ImageAssetPicker,
   InvitationAcceptanceView,
   LibraryView,
   MemberDetailsViewModel,
   MyWorkSection,
   NonHomeShell,
+  OrgGeneralSettingsData,
   OrgManagedConnectionItem,
+  OrgManagementPanel,
   OrgSettingsConnectionsPanel,
   OrgSettingsGeneralPanel,
+  OrgSubscriptionBillingPanel,
+  OwnerExpiryReminderModal,
+  ProfileAccountSecurityPanel,
+  ProfileNotificationPreferencesPanel,
+  ProjectDashboardPayload,
+  ProjectDashboardView,
   OrgStageConfigItem,
   OverviewAttachmentDefaultDestination,
   OverviewLinkableFileOption,
@@ -76,8 +98,8 @@ import {
   ProjectTeamViewData,
   ProjectTeamWorkspace,
   ProjectsBrowserView,
+  QuickAccessPinItem,
   SaveSyncStatus,
-  StatusPill,
   StructuredFormWrapper,
   Tabs,
   TextField,
@@ -89,6 +111,12 @@ import {
   WorkSpaceFilterState,
   WorkSpaceView,
   WorkSpaceViewPreferences,
+  ScheduleWorkspace,
+  MeetingsWorkspace,
+  VisualBoardStudio,
+  VisualBoardsHome,
+  type BoardDetailsPayload,
+  type MeetingWorkspaceData,
   applyAppearanceTheme
 } from '@cwos/ui';
 import { ApiClientError, EstablishSessionApiResponse, webApiClient } from './api/client';
@@ -101,6 +129,7 @@ import {
   BrowserQuarantineRecord,
   applyBrowserBootstrapSnapshot,
   applyBrowserSyncPushResults,
+  claimBrowserPendingOps,
   clearBrowserOfflineDataOnSignOut,
   clearLocalUntitledNoteDraft,
   discardBrowserQuarantinedOp,
@@ -109,6 +138,7 @@ import {
   loadLocalUntitledNoteDraft,
   markBrowserConflictResolved,
   probeBrowserPersistenceDiagnostics,
+  releaseBrowserClaimedOps,
   retryBrowserQuarantinedOpIfPermitted,
   saveBrowserDraftAndEnqueueOp,
   saveLocalUntitledNoteDraft,
@@ -253,7 +283,7 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
     category: 'Quick Start (Optional)',
     title: 'Getting Oriented in Your Workspace',
     summary:
-      'Use My Work to track Projects you are involved in, Boards, Tasks, Schedule, Meetings, and Pinned items. Completing guides is always optional.',
+      'Use My Work to track Projects you are involved in, Boards, Tasks, Schedule, Meetings, and pinned shortcuts in the sidebar. Completing guides is always optional.',
     targetRoute: { view: 'my_work', section: 'my_projects' },
     targetLabel: 'Open My Work'
   },
@@ -435,6 +465,35 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   // Authenticated workspace state resolved from backend bootstrap
   const [orgName, setOrgName] = useState<string | null>(null);
   const [orgLogoUrl, setOrgLogoUrl] = useState<string | null>(null);
+  const [orgGeneralSettings, setOrgGeneralSettings] = useState<OrgGeneralSettingsData | null>(null);
+  const [ownerEntitlementExpiresAt, setOwnerEntitlementExpiresAt] = useState<string | null>(null);
+  const [ownerTrialEndsAt, setOwnerTrialEndsAt] = useState<string | null>(null);
+  const [dismissedExpiryKeys, setDismissedExpiryKeys] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('cwos-dismissed-expiry-reminders');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'cwos-dismissed-expiry-reminders') return;
+      try {
+        const parsed = e.newValue ? JSON.parse(e.newValue) : [];
+        if (Array.isArray(parsed)) {
+          setDismissedExpiryKeys(parsed.filter((x): x is string => typeof x === 'string'));
+        }
+      } catch {
+        // Ignore malformed storage update
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+  const [bootstrapStageText, setBootstrapStageText] = useState<string>('Restoring session...');
   const [orgId, setOrgId] = useState<string | null>(null);
   const [membershipId, setMembershipId] = useState<string | null>(null);
   const [orgLifecycle, setOrgLifecycle] = useState<OrganisationLifecycle>('active');
@@ -708,25 +767,241 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     useState<WorkSpaceViewPreferences>(DEFAULT_WS_PREFS);
   const [temporaryDashboardFilter, setTemporaryDashboardFilter] =
     useState<WorkSpaceFilterState | null>(null);
-  const [userPins, setUserPins] = useState<
-    Array<{
-      id: string;
-      targetKind: string;
+  const [userPins, setUserPins] = useState<QuickAccessPinItem[]>([]);
+
+  const refreshQuickAccessPins = useCallback(async () => {
+    if (isOffline) return;
+    try {
+      const res = await webApiClient.listPersonalPins();
+      setUserPins(
+        res.pins.map((p) => ({
+          id: p.id,
+          targetKind: p.targetKind,
+          targetId: p.targetId,
+          projectId: p.projectId,
+          label: p.label,
+          sortOrder: p.sortOrder,
+          status: p.status,
+          sectionScope: p.sectionScope,
+          isFolder: p.isFolder
+        }))
+      );
+    } catch {
+      // Preserve existing state on transient fetch error
+    }
+  }, [isOffline]);
+
+  const pinnedProjectIds = useMemo(
+    () => new Set(userPins.filter((p) => p.targetKind === 'project').map((p) => p.targetId)),
+    [userPins]
+  );
+
+  const pinnedSourceEntryIds = useMemo(
+    () => new Set(userPins.filter((p) => p.targetKind !== 'project').map((p) => p.targetId)),
+    [userPins]
+  );
+
+  const handleToggleQuickAccessPin = useCallback(
+    async (params: {
+      targetKind:
+        | 'project'
+        | 'work_space_file'
+        | 'work_space_folder'
+        | 'project_library_item'
+        | 'organisation_library_item'
+        | 'project_document';
       targetId: string;
-      projectId: string | null;
-      labelSnapshot: string;
-      status?: 'active' | 'unavailable';
-    }>
-  >([]);
+      projectId?: string | null;
+      label: string;
+      currentlyPinned: boolean;
+    }) => {
+      if (orgLifecycle === 'restricted') return;
+      if (params.currentlyPinned) {
+        const existing = userPins.find(
+          (p) =>
+            p.targetId === params.targetId &&
+            (p.targetKind === params.targetKind || p.targetKind === 'source_inclusion')
+        );
+        if (existing) {
+          await webApiClient.removePersonalPin(existing.id);
+        } else {
+          await webApiClient.removePersonalPinByTarget(params.targetKind, params.targetId);
+        }
+        setUserPins((prev) =>
+          prev.filter(
+            (p) =>
+              !(
+                p.targetId === params.targetId &&
+                (p.targetKind === params.targetKind || p.targetKind === 'source_inclusion')
+              )
+          )
+        );
+      } else {
+        await webApiClient.createPersonalPin({
+          targetKind: params.targetKind,
+          targetId: params.targetId,
+          projectId: params.projectId ?? null,
+          labelSnapshot: params.label
+        });
+        await refreshQuickAccessPins();
+      }
+    },
+    [orgLifecycle, userPins, refreshQuickAccessPins]
+  );
+
+  const handleUnpinQuickAccessItem = useCallback(
+    async (pin: QuickAccessPinItem) => {
+      if (orgLifecycle === 'restricted') return;
+      const previous = userPins;
+      setUserPins((prev) => prev.filter((item) => item.id !== pin.id));
+      try {
+        await webApiClient.removePersonalPin(pin.id);
+      } catch {
+        setUserPins(previous);
+      }
+    },
+    [orgLifecycle, userPins]
+  );
+
+  const handleReorderQuickAccess = useCallback(
+    async (orderedPinIds: string[]) => {
+      if (orgLifecycle === 'restricted') return;
+      const previous = userPins;
+      const byId = new Map(userPins.map((p) => [p.id, p]));
+      const reordered: QuickAccessPinItem[] = [];
+      orderedPinIds.forEach((id, idx) => {
+        const item = byId.get(id);
+        if (item) reordered.push({ ...item, sortOrder: idx });
+      });
+      if (reordered.length > 0) setUserPins(reordered);
+      try {
+        await webApiClient.reorderPersonalPins(orderedPinIds);
+      } catch {
+        setUserPins(previous);
+      }
+    },
+    [orgLifecycle, userPins]
+  );
+
+  const handleCopyQuickAccessLink = useCallback((pin: QuickAccessPinItem) => {
+    const origin = window.location.origin;
+    let url = `${origin}/my-work/my_projects`;
+    if (pin.targetKind === 'project') {
+      url = `${origin}/projects/${pin.targetId}`;
+    } else if (pin.targetKind === 'organisation_library_item' || pin.sectionScope === 'organisation_library') {
+      url = `${origin}/library`;
+    } else if (pin.projectId) {
+      if (pin.targetKind === 'project_library_item' || pin.sectionScope === 'project_library') {
+        url = `${origin}/projects/${pin.projectId}/library`;
+      } else if (pin.targetKind === 'project_document' || pin.sectionScope === 'project_documents') {
+        url = `${origin}/projects/${pin.projectId}/overview`;
+      } else {
+        url = `${origin}/projects/${pin.projectId}/work-space`;
+      }
+    }
+    void navigator.clipboard?.writeText(url).catch(() => undefined);
+  }, []);
+
+  const handleOpenQuickAccessItem = useCallback(
+    async (pin: QuickAccessPinItem) => {
+      setAskOpen(false);
+      // 1. Project -> open Project in its default Work Space destination
+      if (pin.targetKind === 'project') {
+        setRoute({
+          view: 'project',
+          origin: 'my_work',
+          projectId: pin.targetId,
+          destination: 'work_space',
+          dashboardOpen: false
+        });
+        return;
+      }
+
+      const scope: 'work_space' | 'project_documents' | 'project_library' | 'organisation_library' =
+        pin.sectionScope === 'project_documents' || pin.targetKind === 'project_document'
+          ? 'project_documents'
+          : pin.sectionScope === 'project_library' || pin.targetKind === 'project_library_item'
+            ? 'project_library'
+            : pin.sectionScope === 'organisation_library' || pin.targetKind === 'organisation_library_item'
+              ? 'organisation_library'
+              : 'work_space';
+
+      const isFolder = pin.targetKind === 'work_space_folder' || Boolean(pin.isFolder);
+
+      // 2. File on Desktop -> execute established native file-opening pathway
+      if (!isFolder && desktopBridge) {
+        const ctxId = scope === 'organisation_library' ? orgId : pin.projectId;
+        if (ctxId) {
+          try {
+            const listed = await desktopBridge.listSourceEntries({
+              contextId: ctxId,
+              sectionScope: scope,
+              includeHidden: true
+            });
+            const match = listed.entries.find(
+              (e) =>
+                e.primaryInclusionId === pin.targetId ||
+                e.overlappingInclusionIds.includes(pin.targetId) ||
+                e.sourceIdentityId === pin.targetId
+            );
+            if (match && !match.isDirectory) {
+              await desktopBridge.openVerifiedSource({
+                sourceIdentityId: match.sourceIdentityId,
+                contextId: ctxId
+              });
+              return;
+            }
+          } catch (err) {
+            setWorkSpaceActionError(
+              err instanceof Error ? err.message : 'Unable to open pinned file'
+            );
+          }
+        }
+      }
+
+      // 3. Folder or Web/fallback -> open exact owning workspace directly
+      if (scope === 'organisation_library') {
+        setRoute({ view: 'library' });
+      } else if (pin.projectId) {
+        if (scope === 'project_documents') {
+          setRoute({
+            view: 'project',
+            origin: 'my_work',
+            projectId: pin.projectId,
+            destination: 'overview',
+            dashboardOpen: false
+          });
+        } else if (scope === 'project_library') {
+          setRoute({
+            view: 'project',
+            origin: 'my_work',
+            projectId: pin.projectId,
+            destination: 'project_library',
+            dashboardOpen: false
+          });
+        } else {
+          setRoute({
+            view: 'project',
+            origin: 'my_work',
+            projectId: pin.projectId,
+            destination: 'work_space',
+            dashboardOpen: false
+          });
+        }
+      }
+    },
+    [desktopBridge, orgId]
+  );
 
   const refreshOrgSettingsData = useCallback(async () => {
-    if (isOffline || (role !== 'admin' && role !== 'owner')) return;
+    if (isOffline || (role !== 'admin' && role !== 'owner') || !orgId) return;
     setOrgStageSettingsLoading(true);
     setOrgConnectionsLoading(true);
     try {
-      const [stagesRes, connsRes] = await Promise.all([
+      const [stagesRes, connsRes, settingsRes] = await Promise.all([
         webApiClient.getOrgWorkSpaceStages(true),
-        webApiClient.listConnectionsByScope('organisation')
+        webApiClient.listConnectionsByScope('organisation'),
+        webApiClient.getOrgSettings(orgId).catch(() => null)
       ]);
       setOrgStageSettings(stagesRes.stages);
       setWorkSpaceApprovedStages(
@@ -735,13 +1010,27 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           .map((s) => ({ id: s.id, label: s.label, sortOrder: s.sortOrder }))
       );
       setOrgManagedConnections(connsRes.connections);
+      if (settingsRes && typeof settingsRes === 'object' && 'general' in settingsRes) {
+        const g = (settingsRes as { general?: Partial<OrgGeneralSettingsData> }).general;
+        if (g) {
+          setOrgGeneralSettings({
+            displayName: g.displayName ?? orgName ?? '',
+            logoUrl: g.logoUrl ?? null,
+            website: g.website ?? '',
+            contactEmail: g.contactEmail ?? '',
+            phoneNumber: g.phoneNumber ?? '',
+            address: g.address ?? ''
+          });
+          setOrgLogoUrl(g.logoUrl ?? null);
+        }
+      }
     } catch {
       // Optional refresh failure leaves current panel state cleanly intact
     } finally {
       setOrgStageSettingsLoading(false);
       setOrgConnectionsLoading(false);
     }
-  }, [isOffline, role]);
+  }, [isOffline, role, orgId, orgName]);
 
   useEffect(() => {
     if (stage === 'workspace' && route.view === 'org_settings') {
@@ -825,6 +1114,92 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [overviewAttachDefaultByProj, setOverviewAttachDefaultByProj] = useState<
     Record<string, OverviewAttachmentDefaultDestination | null>
   >({});
+  // Phase 13 Schedule & Calendar state
+  const [scheduleItems, setScheduleItems] = useState<ScheduleItemSummary[]>([]);
+  const [schedulePrefs, setSchedulePrefs] = useState<ScheduleViewPreferences>(
+    DEFAULT_SCHEDULE_VIEW_PREFERENCES
+  );
+  const [scheduleOrientation, setScheduleOrientation] = useState<string>('');
+  const [scheduleReminders, setScheduleReminders] = useState<{
+    overdue: ReminderOccurrenceView[];
+    upcoming: ReminderOccurrenceView[];
+    past: ReminderOccurrenceView[];
+  }>({ overdue: [], upcoming: [], past: [] });
+  const [scheduleMembers, setScheduleMembers] = useState<
+    Array<{ membershipId: string; displayName: string }>
+  >([]);
+  const [scheduleTeams, setScheduleTeams] = useState<Array<{ teamId: string; name: string }>>([]);
+  // Phase 14 Meetings state
+  const [meetingsUpcoming, setMeetingsUpcoming] = useState<ScheduleItemSummary[]>([]);
+  const [meetingsPast, setMeetingsPast] = useState<ScheduleItemSummary[]>([]);
+  const [meetingsOrientation, setMeetingsOrientation] = useState<string>('');
+  const [activeMeetingWorkspace, setActiveMeetingWorkspace] =
+    useState<MeetingWorkspaceData | null>(null);
+  // Phase 16 Personal Boards state
+  const [_personalBoards, setPersonalBoards] = useState<BoardSummaryItem[]>([]);
+  const [_activeBoardDetails, setActiveBoardDetails] = useState<BoardDetailsPayload | null>(null);
+  const [projectDashboardData, setProjectDashboardData] = useState<ProjectDashboardPayload | null>(null);
+  const [projectDashboardError, setProjectDashboardError] = useState<string | null>(null);
+  const [orgBillingStatus, setOrgBillingStatus] = useState<BillingStatusViewModel | null>(null);
+  const [orgBillingLoading, setOrgBillingLoading] = useState(false);
+  const [profileSessions, setProfileSessions] = useState<
+    Array<{ sessionId: string; deviceId: string; isCurrent: boolean; createdAt: string; lastSeenAt: string }>
+  >([]);
+  const [exportDialog, setExportDialog] = useState<{
+    open: boolean;
+    scope: 'project' | 'organisation' | 'personal';
+    targetLabel: string;
+  }>({ open: false, scope: 'personal', targetLabel: '' });
+
+  useEffect(() => {
+    if (stage !== 'workspace' || route.view !== 'project' || !route.dashboardOpen) return;
+    let cancelled = false;
+    setProjectDashboardError(null);
+    void webApiClient
+      .getProjectDashboard(route.projectId)
+      .then((res) => {
+        if (!cancelled) setProjectDashboardData(res as unknown as ProjectDashboardPayload);
+      })
+      .catch(() => {
+        // UX §21.12: never substitute fabricated metrics for a failed load.
+        if (!cancelled) setProjectDashboardError('Dashboard could not be loaded. Check your connection and reopen the Dashboard.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, route]);
+
+  useEffect(() => {
+    if (stage !== 'workspace' || route.view !== 'org_settings' || route.tab !== 'billing') return;
+    let cancelled = false;
+    setOrgBillingLoading(true);
+    void fetch('/v1/billing/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setOrgBillingStatus(data as BillingStatusViewModel);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setOrgBillingLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, route]);
+
+  useEffect(() => {
+    if (stage !== 'workspace' || route.view !== 'profile' || route.tab !== 'security') return;
+    let cancelled = false;
+    void fetch('/v1/profile/sessions')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { sessions?: Array<{ sessionId: string; deviceId: string; isCurrent: boolean; createdAt: string; lastSeenAt: string }> } | null) => {
+        if (!cancelled && data?.sessions) setProfileSessions(data.sessions);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, route]);
   const [overviewStorageDestinations, setOverviewStorageDestinations] = useState<
     OverviewStorageDestinationOption[]
   >([]);
@@ -839,13 +1214,54 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [untitledNoteDraft, setUntitledNoteDraft] = useState<OverviewUntitledDraft | null>(null);
 
   useEffect(() => {
-    applyAppearanceTheme(appearance);
+    if (stage !== 'workspace' || role !== 'owner' || isOffline) return;
+    let cancelled = false;
+    void fetch('/v1/billing/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: BillingStatusViewModel | null) => {
+        if (cancelled || !data) return;
+        setOrgBillingStatus(data);
+        if (data.entitlementVerifiedThrough !== undefined) {
+          setOwnerEntitlementExpiresAt(data.entitlementVerifiedThrough);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, role, isOffline, orgId]);
+
+  useEffect(() => {
+    if (!accountIdState) return;
     try {
-      localStorage.setItem('cwos-appearance-preference', appearance);
+      const acctSaved = localStorage.getItem(`cwos-appearance-preference:${accountIdState}`);
+      if (acctSaved === 'light' || acctSaved === 'dark' || acctSaved === 'system') {
+        setAppearance(acctSaved);
+      }
     } catch {
       // Optional preference
     }
-  }, [appearance]);
+  }, [accountIdState]);
+
+  useEffect(() => {
+    applyAppearanceTheme(appearance);
+    try {
+      localStorage.setItem('cwos-appearance-preference', appearance);
+      if (accountIdState) {
+        localStorage.setItem(`cwos-appearance-preference:${accountIdState}`, appearance);
+      }
+    } catch {
+      // Optional preference
+    }
+
+    if (appearance !== 'system' || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemChange = () => applyAppearanceTheme('system');
+    mq.addEventListener('change', onSystemChange);
+    return () => mq.removeEventListener('change', onSystemChange);
+  }, [appearance, accountIdState]);
 
   useEffect(() => {
     if (!accountIdState || !orgId || stage !== 'workspace') return;
@@ -983,19 +1399,26 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
 
     try {
-      const localState = await listBrowserDrafts();
-      const pendingToPush = localState.pendingOps
-        .filter((o) => (o.state === 'pending_local' || o.state === 'retryable_failure') && o.envelope)
-        .map((o) => o.envelope!);
-
-      if (!isOffline && pendingToPush.length > 0 && localState.pendingOps[0]) {
-        const first = localState.pendingOps[0]!;
-        const pushResp = await webApiClient.syncPush({
-          deviceId: first.envelope?.deviceId ?? getBrowserDeviceId(),
-          orgId: first.orgId,
-          operations: pendingToPush
-        });
-        await applyBrowserSyncPushResults({ results: pushResp.results });
+      // A save queued behind an unanswered one goes out in the next round, once it is rebased.
+      for (let round = 0; !isOffline && round < 3; round++) {
+        const claimed = await claimBrowserPendingOps();
+        if (claimed.length === 0) break;
+        let settled = false;
+        try {
+          // The server keeps its idempotency ledger per device, so each device's operations go under its own id.
+          for (const deviceId of new Set(claimed.map((e) => e.deviceId))) {
+            const pushResp = await webApiClient.syncPush({
+              deviceId,
+              orgId: claimed[0]!.orgId,
+              operations: claimed.filter((e) => e.deviceId === deviceId)
+            });
+            await applyBrowserSyncPushResults({ results: pushResp.results });
+            settled ||= pushResp.results.some((r) => r.status !== 'retryable_failure');
+          }
+        } finally {
+          releaseBrowserClaimedOps(claimed.map((e) => e.opId));
+        }
+        if (!settled) break;
       }
 
       if (!isOffline) {
@@ -1054,7 +1477,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         setProjectTeamData(res);
       } catch (err) {
         if (err instanceof ApiClientError && [403, 404].includes(err.statusCode)) {
-          setProjects((prev) => prev.filter((p) => p.id !== projectId));
+          setProjects((prev) => prev.filter((p) => p.id !== projectId || p.syncState === 'pending_local'));
           setProjectTeamData(null);
         } else {
           setProjectTeamError(err instanceof Error ? err.message : 'Unable to load Project Team');
@@ -1094,12 +1517,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           }));
         })
         .catch(() => undefined);
-      void webApiClient
-        .listUserPins()
-        .then((res) => setUserPins(res.pins))
-        .catch(() => undefined);
+      void refreshQuickAccessPins();
     }
-  }, [accountIdState, orgId, stage, isOffline]);
+  }, [accountIdState, orgId, stage, isOffline, refreshQuickAccessPins]);
 
   const handleUpdateWorkSpacePreferences = useCallback(
     (next: WorkSpaceViewPreferences) => {
@@ -1139,7 +1559,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               : Promise.resolve(null)
           ]);
           const pinnedIds = new Set(
-            userPins.filter((p) => p.targetKind === 'source_inclusion').map((p) => p.targetId)
+            userPins
+              .filter(
+                (p) =>
+                  p.targetKind === 'source_inclusion' ||
+                  p.targetKind === 'work_space_file' ||
+                  p.targetKind === 'work_space_folder'
+              )
+              .map((p) => p.targetId)
           );
           const mappedEntries: WorkSpaceEntryItem[] = entryRes.entries.map((e) => {
             const rel = e.relativePath.replace(/\\/g, '/');
@@ -1289,7 +1716,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     if (!isOffline) {
       void webApiClient.getProject(route.projectId).catch((err) => {
         if (err instanceof ApiClientError && [403, 404].includes(err.statusCode)) {
-          setProjects((prev) => prev.filter((p) => p.id !== route.projectId));
+          // A locally saved Project the server has not accepted yet is expected to 404; keep it (local-first).
+          setProjects((prev) => prev.filter((p) => p.id !== route.projectId || p.syncState === 'pending_local'));
         }
       });
     }
@@ -1314,6 +1742,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         setOrgId(m.orgId);
         setOrgName(m.orgName);
         setOrgLogoUrl(m.orgLogoUrl ?? null);
+        setOwnerEntitlementExpiresAt(m.role === 'owner' ? (m.entitlementVerifiedThrough ?? null) : null);
+        setOwnerTrialEndsAt(m.role === 'owner' ? (m.trialEndsAt ?? null) : null);
         setMembershipId(m.membershipId);
         setOrgLifecycle(m.orgLifecycle);
         setRole(m.role);
@@ -1394,8 +1824,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           });
         } else if (targetPath.startsWith('/projects')) {
           setRoute({ view: 'projects_browser' });
-        } else if (targetPath.startsWith('/my-work')) {
-          const sectionMatch = /^\/my-work\/(my_projects|boards|tasks|schedule|meetings|pinned)/i.exec(targetPath);
+        } else if (targetPath.startsWith('/my-work') || targetPath === '/pinned') {
+          const sectionMatch = /^\/my-work\/(my_projects|boards|tasks|schedule|meetings)/i.exec(targetPath);
           setOpenTaskId(/^\/my-work\/tasks\/([0-9a-f-]{36})$/i.exec(targetPath)?.[1] ?? null);
           setRoute({
             view: 'my_work',
@@ -1736,6 +2166,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           }
         }
 
+        setBootstrapStageText('Restoring session...');
         // 2. Consume explicit ?verify= token link if present
         if (initialIntent.verifyToken) {
           window.history.replaceState(null, '', '/');
@@ -2001,6 +2432,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setAccountIdState(null);
       setOrgId(null);
       setOrgName(null);
+      setOrgLogoUrl(null);
+      setOrgGeneralSettings(null);
+      setOwnerEntitlementExpiresAt(null);
+      setOwnerTrialEndsAt(null);
       setMembershipId(null);
       setUserEmail('');
       setMyProfile(null);
@@ -2427,6 +2862,388 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       </>
     ) : null;
 
+  const scheduleScopeProjectId =
+    route.view === 'project' && route.destination === 'project_schedule' ? route.projectId : null;
+  const scheduleScopeActive =
+    (route.view === 'my_work' && route.section === 'schedule') || scheduleScopeProjectId !== null;
+
+  const refreshSchedule = useCallback(async () => {
+    if (isOffline) return;
+    try {
+      const scope = scheduleScopeProjectId ? 'project' : 'my_work';
+      const [prefs, members, teams] = await Promise.all([
+        webApiClient.getScheduleViewPreferences(scope),
+        webApiClient.listActiveMembers(),
+        webApiClient.listTeams({})
+      ]);
+      setSchedulePrefs(prefs);
+      setScheduleMembers(members.members);
+      setScheduleTeams(teams.teams.map((t) => ({ teamId: t.teamId, name: t.name })));
+      if (scheduleScopeProjectId) {
+        const [res, remRes] = await Promise.all([
+          webApiClient.listProjectSchedule(scheduleScopeProjectId, prefs.showCancelled),
+          webApiClient.listReminders(scheduleScopeProjectId)
+        ]);
+        setScheduleItems(res.items);
+        setScheduleOrientation(res.orientation);
+        setScheduleReminders(remRes);
+      } else {
+        const [res, remRes] = await Promise.all([
+          webApiClient.listMyWorkSchedule(prefs.showCancelled),
+          webApiClient.listReminders()
+        ]);
+        setScheduleItems(res.items);
+        setScheduleOrientation('');
+        setScheduleReminders(remRes);
+      }
+    } catch {
+      // Keep last-known authorised Schedule state
+    }
+  }, [isOffline, scheduleScopeProjectId]);
+
+  useEffect(() => {
+    if (stage === 'workspace' && scheduleScopeActive) {
+      void refreshSchedule();
+    }
+  }, [stage, scheduleScopeActive, scheduleScopeProjectId, refreshSchedule]);
+
+  const renderScheduleWorkspace = (scope: 'my_work' | 'project', proj?: LocalProject) => (
+    <ScheduleWorkspace
+      scope={scope}
+      currentProjectId={proj?.id}
+      currentProjectName={proj?.name}
+      actorRole={role}
+      canCreate={
+        orgLifecycle !== 'restricted' &&
+        (scope === 'my_work' ||
+          proj?.effectiveAccess === 'edit' ||
+          proj?.effectiveAccess === 'full')
+      }
+      isRestricted={orgLifecycle === 'restricted' || isOffline}
+      orientationSummary={scheduleOrientation}
+      items={scheduleItems}
+      preferences={schedulePrefs}
+      members={scheduleMembers}
+      teams={scheduleTeams}
+      projects={projects.map((p) => ({
+        projectId: p.id,
+        name: p.name,
+        canEdit: p.effectiveAccess === 'edit' || p.effectiveAccess === 'full'
+      }))}
+      onCreateItem={async (input) => {
+        await webApiClient.createScheduleItem(input);
+        await refreshSchedule();
+      }}
+      onUpdateItem={async (itemId, patch) => {
+        await webApiClient.updateScheduleItem(itemId, patch);
+        await refreshSchedule();
+      }}
+      onSendInvitations={async (itemId) => {
+        await webApiClient.sendScheduleInvitations(itemId);
+        await refreshSchedule();
+      }}
+      onUpdateRsvp={async (itemId, rsvpStatus) => {
+        await webApiClient.updateScheduleRsvp(itemId, rsvpStatus);
+        await refreshSchedule();
+      }}
+      onConvertToMeeting={async (itemId) => {
+        await webApiClient.convertEventToMeeting(itemId);
+        await refreshSchedule();
+      }}
+      onCancelItem={async (itemId) => {
+        await webApiClient.cancelScheduleItem(itemId);
+        await refreshSchedule();
+      }}
+      onTrashItem={async (itemId) => {
+        await webApiClient.trashScheduleItem(itemId);
+        await refreshSchedule();
+      }}
+      onUpdatePreferences={async (patch) => {
+        setSchedulePrefs((prev) => ({ ...prev, ...patch }));
+        try {
+          const next = await webApiClient.updateScheduleViewPreferences({ scope, ...patch });
+          setSchedulePrefs(next);
+          if (patch.showCancelled !== undefined) {
+            await refreshSchedule();
+          }
+        } catch {
+          // Keep optimistic local view preference if offline or API is temporarily unavailable
+        }
+      }}
+      onOpenInMeetings={() => {
+        if (scope === 'project' && proj) {
+          setRoute({
+            view: 'project',
+            origin: 'my_work',
+            projectId: proj.id,
+            destination: 'project_meetings',
+            dashboardOpen: false
+          });
+        } else {
+          setRoute({ view: 'my_work', section: 'meetings' });
+        }
+      }}
+      reminders={scheduleReminders}
+      onCreateReminder={async (input) => {
+        await webApiClient.createReminder({
+          ...input,
+          sourceKind: input.projectId ? 'project' : 'standalone',
+          sourceId: input.projectId,
+          timingKind: 'fixed'
+        });
+        await refreshSchedule();
+      }}
+      onDismissReminder={async (occurrenceId) => {
+        await webApiClient.dismissReminderOccurrence(occurrenceId);
+        await refreshSchedule();
+      }}
+      onDeleteReminder={async (reminderId) => {
+        await webApiClient.deleteReminder(reminderId);
+        await refreshSchedule();
+      }}
+    />
+  );
+
+  const meetingsScopeProjectId =
+    route.view === 'project' && route.destination === 'project_meetings' ? route.projectId : null;
+  const meetingsScopeActive =
+    (route.view === 'my_work' && route.section === 'meetings') || meetingsScopeProjectId !== null;
+
+  const refreshMeetings = useCallback(
+    async (includeCancelled = false) => {
+      if (isOffline) return;
+      try {
+        if (meetingsScopeProjectId) {
+          const res = await webApiClient.listProjectMeetings(
+            meetingsScopeProjectId,
+            includeCancelled
+          );
+          setMeetingsUpcoming(res.upcoming);
+          setMeetingsPast(res.past);
+          setMeetingsOrientation(res.orientation);
+        } else {
+          const res = await webApiClient.listMyWorkMeetings(includeCancelled);
+          setMeetingsUpcoming(res.upcoming);
+          setMeetingsPast(res.past);
+          setMeetingsOrientation('');
+        }
+      } catch {
+        // Keep last-known authorised Meetings state
+      }
+    },
+    [isOffline, meetingsScopeProjectId]
+  );
+
+  const selectMeeting = useCallback(async (meetingId: string | null) => {
+    if (!meetingId) {
+      setActiveMeetingWorkspace(null);
+      return;
+    }
+    try {
+      setActiveMeetingWorkspace(await webApiClient.getMeetingWorkspace(meetingId));
+    } catch {
+      setActiveMeetingWorkspace(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (stage === 'workspace' && meetingsScopeActive) {
+      setActiveMeetingWorkspace(null);
+      void refreshMeetings();
+    }
+  }, [stage, meetingsScopeActive, meetingsScopeProjectId, refreshMeetings]);
+
+  const renderMeetingsWorkspace = (scope: 'my_work' | 'project', proj?: LocalProject) => (
+    <MeetingsWorkspace
+      scope={scope}
+      currentProjectId={proj?.id}
+      currentProjectName={proj?.name}
+      canCreate={
+        orgLifecycle !== 'restricted' &&
+        (scope === 'my_work' ||
+          proj?.effectiveAccess === 'edit' ||
+          proj?.effectiveAccess === 'full')
+      }
+      isRestricted={orgLifecycle === 'restricted' || isOffline}
+      orientationSummary={meetingsOrientation}
+      upcoming={meetingsUpcoming}
+      past={meetingsPast}
+      activeMeeting={activeMeetingWorkspace}
+      projects={projects.map((p) => ({
+        projectId: p.id,
+        name: p.name,
+        canEdit: p.effectiveAccess === 'edit' || p.effectiveAccess === 'full'
+      }))}
+      onSelectMeeting={selectMeeting}
+      onCreateMeeting={async (input) => {
+        const res = await webApiClient.createScheduleItem({
+          itemKind: 'meeting',
+          ...input,
+          isAllDay: false,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          description: '',
+          isOrgWide: false,
+          participants: []
+        });
+        await refreshMeetings();
+        return res.item;
+      }}
+      onSaveContent={async (meetingId, docKind, contentHtml, expectedRevision) => {
+        await webApiClient.updateMeetingContent(meetingId, {
+          docKind,
+          contentHtml,
+          expectedRevision
+        });
+        await selectMeeting(meetingId);
+      }}
+      onCreateRelatedTask={async (meetingId, title, projectId) => {
+        const created = await webApiClient.createTask({
+          title,
+          projectId,
+          meetingId
+        });
+        await webApiClient.linkMeetingTask(meetingId, created.task.id);
+        await selectMeeting(meetingId);
+      }}
+      onUnlinkRelatedTask={async (meetingId, taskId) => {
+        await webApiClient.unlinkMeetingTask(meetingId, taskId);
+        await selectMeeting(meetingId);
+      }}
+      onRelinkRelatedTask={async (meetingId, taskId) => {
+        await webApiClient.linkMeetingTask(meetingId, taskId);
+        await selectMeeting(meetingId);
+      }}
+      onSendInvitations={async (meetingId) => {
+        await webApiClient.sendScheduleInvitations(meetingId);
+        await selectMeeting(meetingId);
+      }}
+      onCancelMeeting={async (meetingId) => {
+        await webApiClient.cancelScheduleItem(meetingId);
+        await selectMeeting(meetingId);
+        await refreshMeetings();
+      }}
+      onDeleteMeeting={async (meetingId) => {
+        await webApiClient.trashScheduleItem(meetingId);
+        setActiveMeetingWorkspace(null);
+        await refreshMeetings();
+      }}
+      onOpenInSchedule={() => {
+        if (proj) {
+          setRoute({ view: 'project', projectId: proj.id, destination: 'project_schedule', dashboardOpen: false });
+        } else {
+          setRoute({ view: 'my_work', section: 'schedule' });
+        }
+      }}
+      onToggleShowCancelled={(show) => void refreshMeetings(show)}
+      onAddAttachment={async (meetingId, input) => {
+        await webApiClient.addMeetingAttachment(meetingId, input);
+        await selectMeeting(meetingId);
+      }}
+      onRemoveAttachment={async (meetingId, attachmentId) => {
+        await webApiClient.removeMeetingAttachment(meetingId, attachmentId);
+        await selectMeeting(meetingId);
+      }}
+      onAddRelatedItem={async (meetingId, input) => {
+        await webApiClient.addMeetingRelatedItem(meetingId, input);
+        await selectMeeting(meetingId);
+      }}
+      onRemoveRelatedItem={async (meetingId, relatedId) => {
+        await webApiClient.removeMeetingRelatedItem(meetingId, relatedId);
+        await selectMeeting(meetingId);
+      }}
+      onLoadPickerCandidates={async (query) => {
+        const res = await webApiClient.browseBoardPickerItems({
+          q: query.trim() || undefined
+        });
+        return (res.items ?? [])
+          .filter((item) => item.targetKind !== 'task')
+          .map((item) => {
+            const isFile =
+              item.targetKind === 'workspace_file' ||
+              item.targetKind === 'project_document' ||
+              item.targetKind === 'org_library_file' ||
+              item.targetKind === 'project_library_file' ||
+              item.targetKind === 'file';
+            const mappedKind =
+              item.targetKind === 'project_note'
+                ? 'note'
+                : item.targetKind === 'contact_person'
+                  ? 'person'
+                  : item.targetKind === 'contact_company'
+                    ? 'company'
+                    : isFile
+                      ? 'file'
+                      : item.targetKind;
+            return {
+              targetKind: mappedKind,
+              targetId: item.targetId,
+              displayLabel: item.label,
+              subtitle: item.subtitle ?? item.category,
+              isFile,
+              sourceIdentityId: isFile ? item.targetId : undefined
+            };
+          });
+      }}
+    />
+  );
+
+  const [visualBoards, setVisualBoards] = useState<VisualBoardMeta[]>([]);
+  const [boardTemplates, setBoardTemplates] = useState<BoardTemplateDefinition[]>([]);
+  const [boardOrgMembers, setBoardOrgMembers] = useState<Array<{ accountId: string; displayName: string; email: string }>>([]);
+  const [activeVisualBoard, setActiveVisualBoard] = useState<VisualBoardWorkspacePayload | null>(null);
+  const [focusBoardItemId, setFocusBoardItemId] = useState<string | null>(null);
+
+  const refreshPersonalBoards = useCallback(async () => {
+    if (isOffline) return;
+    try {
+      const [legacyRes, visualRes, tplRes, membersRes] = await Promise.all([
+        webApiClient.listPersonalBoards().catch(() => null),
+        webApiClient.listVisualBoards().catch(() => null),
+        webApiClient.listBoardTemplates().catch(() => null),
+        webApiClient.listActiveMembers().catch(() => null)
+      ]);
+      if (legacyRes) setPersonalBoards(legacyRes.boards);
+      if (visualRes) setVisualBoards(visualRes.boards);
+      if (tplRes) setBoardTemplates(tplRes.templates);
+      if (membersRes) {
+        setBoardOrgMembers(
+          membersRes.members.map((m) => ({
+            accountId: m.accountId,
+            displayName: m.displayName || m.canonicalEmail,
+            email: m.canonicalEmail
+          }))
+        );
+      }
+    } catch {
+      // Keep last-known personal Boards
+    }
+  }, [isOffline]);
+
+  const openVisualBoard = useCallback(async (boardId: string | null, itemId: string | null = null) => {
+    setFocusBoardItemId(itemId);
+    if (!boardId) {
+      setActiveVisualBoard(null);
+      setActiveBoardDetails(null);
+      return;
+    }
+    try {
+      const ws = await webApiClient.getVisualBoardWorkspace(boardId);
+      setActiveVisualBoard(ws);
+    } catch {
+      setActiveVisualBoard(null);
+    }
+  }, []);
+
+  const _selectPersonalBoard = useCallback(async (boardId: string | null) => {
+    await openVisualBoard(boardId);
+  }, [openVisualBoard]);
+
+  useEffect(() => {
+    if (stage === 'workspace' && route.view === 'my_work' && route.section === 'boards') {
+      void refreshPersonalBoards();
+    }
+  }, [stage, route, refreshPersonalBoards]);
+
   useEffect(() => {
     if (stage === 'workspace' && route.view === 'contacts') {
       void refreshContactsDirectory();
@@ -2692,13 +3509,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   // Pre-Home surfaces (rendered BEFORE any authenticated workspace chrome or Org navigation!)
   if (stage !== 'workspace') {
+    if (stage === 'loading') {
+      return <BrandedBootstrapLoader stageText={bootstrapStageText} />;
+    }
     return (
       <PreHomeShell isOffline={isOffline}>
-        {stage === 'loading' ? (
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Checking session...
-          </p>
-        ) : stage === 'entry' ? (
+        {stage === 'entry' ? (
           <AuthEntryView
             mode={authMode}
             email={entryEmail}
@@ -3162,7 +3978,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         </div>
       ))}
       {quarantineError ? (
-        <span data-testid="quarantine-error-msg" style={{ color: 'var(--cw-text-danger, #b91c1c)' }}>
+        <span data-testid="quarantine-error-msg" style={{ color: 'var(--cw-danger, #A92E43)' }}>
           {quarantineError}
         </span>
       ) : null}
@@ -3234,6 +4050,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }))
               }
               onOpenProject={openPersonalProject}
+              pinnedProjectIds={pinnedProjectIds}
+              onTogglePinProject={(projectId, projectName, currentlyPinned) =>
+                handleToggleQuickAccessPin({
+                  targetKind: 'project',
+                  targetId: projectId,
+                  projectId,
+                  label: projectName,
+                  currentlyPinned
+                })
+              }
               onMoveProject={(projectId, sectionId, subsectionId, expectedHierarchyRevision) =>
                 webApiClient
                   .moveProjectHierarchy(projectId, {
@@ -3257,7 +4083,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               onTrashProject={(projectId) =>
                 webApiClient
                   .trashProject(projectId)
-                  .then(() => syncWorkspaceState())
+                  .then(async () => {
+                    await Promise.all([syncWorkspaceState(), refreshQuickAccessPins()]);
+                  })
                   .catch((err) => {
                     setProjectActionError(err instanceof Error ? err.message : 'Delete failed');
                   })
@@ -3265,107 +4093,206 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             />
           );
         }
-        if (route.section === 'pinned') {
-          return (
-            <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-              <h1 style={{ margin: 0, fontSize: '20px' }}>Pinned</h1>
-              {userPins.length === 0 ? (
-                <ContextualState
-                  kind="empty"
-                  title="Starts empty"
-                  message="Pin Projects, Notes, Tasks, Work Space files, or real folders for quick personal access."
-                />
-              ) : (
-                <div
-                  data-testid="my-work-pinned-list"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    border: '1px solid var(--cw-border-subtle)',
-                    borderRadius: 'var(--cw-radius-lg)',
-                    background: 'var(--cw-bg-surface)'
-                  }}
-                >
-                  {userPins.map((pin) => (
-                    <div
-                      key={pin.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '10px',
-                        padding: '10px 12px',
-                        borderBottom: '1px solid var(--cw-border-subtle)'
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (pin.projectId) {
-                            setRoute({
-                              view: 'project',
-                              origin: 'my_work',
-                              projectId: pin.projectId,
-                              destination: pin.targetKind === 'source_inclusion' ? 'work_space' : 'work_space',
-                              dashboardOpen: false
-                            });
-                          }
-                        }}
-                        style={{
-                          border: 'none',
-                          background: 'transparent',
-                          padding: 0,
-                          textAlign: 'left',
-                          font: 'inherit',
-                          fontWeight: 500,
-                          color: 'var(--cw-text-primary)',
-                          cursor: pin.projectId ? 'pointer' : 'default'
-                        }}
-                      >
-                        {pin.labelSnapshot}
-                        <span style={{ marginLeft: '8px', fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                          {pin.targetKind === 'source_inclusion' ? 'Work Space' : pin.targetKind}
-                        </span>
-                      </button>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {pin.status === 'unavailable' ? (
-                          <StatusPill tone="warning">Unavailable</StatusPill>
-                        ) : null}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            void webApiClient
-                              .removeUserPin(pin.targetKind, pin.targetId)
-                              .then(() =>
-                                setUserPins((prev) => prev.filter((item) => item.id !== pin.id))
-                              )
-                          }
-                        >
-                          Unpin
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        }
         if (route.section === 'tasks') {
           return renderTasks('my_work');
         }
-        return (
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-            <h1 style={{ margin: 0, fontSize: '20px' }}>
-              {route.section === 'boards'
-                ? 'Boards'
-                : route.section === 'schedule'
-                  ? 'Schedule'
-                  : 'Meetings'}
-            </h1>
-            <ContextualState kind="empty" title="Starts empty" message="Your work will appear here." />
-          </section>
+        if (route.section === 'schedule') {
+          return renderScheduleWorkspace('my_work');
+        }
+        if (route.section === 'meetings') {
+          return renderMeetingsWorkspace('my_work');
+        }
+        return activeVisualBoard ? (
+          <VisualBoardStudio
+            workspace={activeVisualBoard}
+            allBoards={visualBoards}
+            orgMembers={boardOrgMembers}
+            isRestricted={orgLifecycle === 'restricted' || isOffline}
+            preferenceScopeKey={`${accountIdState ?? 'anon'}:${orgId ?? 'none'}`}
+            focusItemId={focusBoardItemId}
+            onBackToBoardsHome={() => {
+              void openVisualBoard(null);
+              void refreshPersonalBoards();
+            }}
+            onOpenBoard={(boardId) => void openVisualBoard(boardId)}
+            onUpdateBoardMeta={async (boardId, patch) => {
+              const updated = await webApiClient.updateVisualBoardMeta(boardId, patch);
+              setActiveVisualBoard(updated);
+              await refreshPersonalBoards();
+            }}
+            onDuplicateBoard={async (boardId) => {
+              await webApiClient.duplicatePersonalBoard(boardId);
+              await refreshPersonalBoards();
+            }}
+            onDeleteBoard={async (boardId) => {
+              await webApiClient.deletePersonalBoard(boardId);
+              setActiveVisualBoard(null);
+              await refreshPersonalBoards();
+            }}
+            onCreateItem={(boardId, input) => webApiClient.createVisualBoardItem(boardId, input)}
+            onUpdateItem={async (boardId, itemId, patch) => {
+              await webApiClient.updateVisualBoardItem(boardId, itemId, patch);
+            }}
+            onBatchUpdateItems={async (boardId, updates) => {
+              await webApiClient.batchUpdateVisualBoardItems(boardId, updates);
+            }}
+            onDeleteItem={async (boardId, itemId) => {
+              await webApiClient.deleteVisualBoardItem(boardId, itemId);
+            }}
+            onMoveItemsToBoard={async (boardId, targetBoardId, itemIds) => {
+              await webApiClient.moveVisualBoardItemsToBoard(boardId, targetBoardId, itemIds);
+              await refreshPersonalBoards();
+            }}
+            onCreateConnector={(boardId, input) => webApiClient.createVisualBoardConnector(boardId, input)}
+            onUpdateConnector={async (boardId, connectorId, patch) => {
+              await webApiClient.updateVisualBoardConnector(boardId, connectorId, patch);
+            }}
+            onDeleteConnector={async (boardId, connectorId) => {
+              await webApiClient.deleteVisualBoardConnector(boardId, connectorId);
+            }}
+            onUpsertShare={async (boardId, targetAccountId, accessLevel) => {
+              const updated = await webApiClient.upsertVisualBoardShare(boardId, targetAccountId, accessLevel);
+              setActiveVisualBoard(updated);
+              await refreshPersonalBoards();
+            }}
+            onRemoveShare={async (boardId, targetAccountId) => {
+              const updated = await webApiClient.removeVisualBoardShare(boardId, targetAccountId);
+              setActiveVisualBoard(updated);
+              await refreshPersonalBoards();
+            }}
+            onCreateComment={async (boardId, body) => {
+              const updated = await webApiClient.createVisualBoardComment(boardId, body);
+              setActiveVisualBoard(updated);
+            }}
+            onToggleCommentReaction={async (boardId, commentId, emoji) => {
+              const updated = await webApiClient.toggleVisualBoardCommentReaction(boardId, commentId, emoji);
+              setActiveVisualBoard(updated);
+            }}
+            onSaveAsTemplate={async (boardId, input) => {
+              await webApiClient.saveVisualBoardAsTemplate(boardId, input);
+              await refreshPersonalBoards();
+            }}
+            onBrowseCwosRecords={async (params) => {
+              const res = await webApiClient.browseBoardPickerItems(params);
+              return res.items;
+            }}
+            onPickNativeFile={
+              desktopBridge && orgId
+                ? async () => {
+                    const picked = await desktopBridge.selectSourceFiles(orgId);
+                    const first = picked.tickets?.[0];
+                    if (picked.cancelled || !first) return null;
+                    return {
+                      fileName: first.label,
+                      sourcePath: first.label
+                    };
+                  }
+                : undefined
+            }
+            onPickNativeFolder={
+              desktopBridge && orgId
+                ? async () => {
+                    const picked = await desktopBridge.selectSourceFolder(orgId);
+                    if (picked.cancelled) return null;
+                    return {
+                      folderName: picked.label,
+                      sourcePath: picked.label
+                    };
+                  }
+                : undefined
+            }
+            onOpenFileRef={(item) => {
+              const sid = typeof item.payload.sourceIdentityId === 'string' ? item.payload.sourceIdentityId : null;
+              const ctx = item.sourceProjectId ?? orgId;
+              if (desktopBridge && sid && ctx) {
+                void desktopBridge.openVerifiedSource({ sourceIdentityId: sid, contextId: ctx });
+              } else if (item.sourceProjectId) {
+                setRoute({ view: 'project', origin: 'my_work', projectId: item.sourceProjectId, destination: 'work_space', dashboardOpen: false });
+              }
+            }}
+            onRevealFileRef={(item) => {
+              const sid = typeof item.payload.sourceIdentityId === 'string' ? item.payload.sourceIdentityId : null;
+              const ctx = item.sourceProjectId ?? orgId;
+              if (desktopBridge && sid && ctx) {
+                void desktopBridge.showInFolder({ sourceIdentityId: sid, contextId: ctx });
+              }
+            }}
+            onConvertTodoToTask={async (title) => {
+              const res = await webApiClient.createTask({
+                title,
+                status: 'not_started',
+                priority: 'medium'
+              });
+              return { taskId: res.task.id };
+            }}
+            onOpenCwosRecord={(item) => {
+              const kind = item.sourceTargetKind;
+              const targetId = item.sourceTargetId;
+              const projId = item.sourceProjectId;
+              if (kind === 'project' && targetId) {
+                openPersonalProject(targetId);
+              } else if (kind === 'project_note' && projId) {
+                setRoute({ view: 'project', origin: 'my_work', projectId: projId, destination: 'overview', dashboardOpen: false });
+              } else if (kind === 'task') {
+                setRoute(projId ? { view: 'project', origin: 'my_work', projectId: projId, destination: 'project_tasks', dashboardOpen: false } : { view: 'my_work', section: 'tasks' });
+              } else if (kind === 'meeting') {
+                setRoute(projId ? { view: 'project', origin: 'my_work', projectId: projId, destination: 'project_meetings', dashboardOpen: false } : { view: 'my_work', section: 'meetings' });
+              } else if (kind === 'schedule_event') {
+                setRoute(projId ? { view: 'project', origin: 'my_work', projectId: projId, destination: 'project_schedule', dashboardOpen: false } : { view: 'my_work', section: 'schedule' });
+              } else if (kind === 'member' || kind === 'team') {
+                setRoute({ view: 'people' });
+              } else if (kind === 'contact_person' || kind === 'contact_company') {
+                setRoute({ view: 'contacts' });
+              } else if (kind === 'organisation_library_item') {
+                setRoute({ view: 'library' });
+              } else if (projId) {
+                const dest =
+                  kind === 'project_document'
+                    ? 'overview'
+                    : kind === 'project_library_item'
+                      ? 'project_library'
+                      : 'work_space';
+                setRoute({ view: 'project', origin: 'my_work', projectId: projId, destination: dest, dashboardOpen: false });
+              }
+            }}
+          />
+        ) : (
+          <VisualBoardsHome
+            boards={visualBoards}
+            templates={boardTemplates}
+            isRestricted={orgLifecycle === 'restricted' || isOffline}
+            onOpenBoard={(boardId, itemId) => void openVisualBoard(boardId, itemId ?? null)}
+            onCreateBlankBoard={async (name, description) => {
+              const created = await webApiClient.createPersonalBoard({ name, description });
+              await refreshPersonalBoards();
+              await openVisualBoard(created.board.id);
+            }}
+            onInstantiateTemplate={async (templateId, name) => {
+              const ws = await webApiClient.instantiateBoardTemplate({ templateId, name });
+              await refreshPersonalBoards();
+              setActiveVisualBoard(ws);
+            }}
+            onDuplicateBoard={async (boardId) => {
+              await webApiClient.duplicatePersonalBoard(boardId);
+              await refreshPersonalBoards();
+            }}
+            onDeleteBoard={async (boardId) => {
+              await webApiClient.deletePersonalBoard(boardId);
+              await refreshPersonalBoards();
+            }}
+            onRestoreBoard={async (boardId) => {
+              await webApiClient.restorePersonalBoard(boardId);
+              await refreshPersonalBoards();
+            }}
+            onLoadTrashedBoards={async () => {
+              const res = await webApiClient.listTrashedBoards();
+              return res.boards;
+            }}
+            onSearchBoards={async (q) => {
+              const res = await webApiClient.searchVisualBoards(q);
+              return res.results;
+            }}
+          />
         );
 
       case 'projects_browser':
@@ -3411,6 +4338,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }))
               }
               onOpenNewProject={openNewProjectDialog}
+              pinnedProjectIds={pinnedProjectIds}
+              onTogglePinProject={(projectId, projectName, currentlyPinned) =>
+                handleToggleQuickAccessPin({
+                  targetKind: 'project',
+                  targetId: projectId,
+                  projectId,
+                  label: projectName,
+                  currentlyPinned
+                })
+              }
               onOpenProject={(projectId) =>
                 setRoute({
                   view: 'project',
@@ -3536,7 +4473,35 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               setTemporaryDashboardFilter(filter);
               setRoute({ ...route, dashboardOpen: false, destination: 'work_space' });
             }}
-            dashboardContent={askOpen ? conversation : null}
+            dashboardContent={
+              askOpen ? (
+                conversation
+              ) : !projectDashboardData || projectDashboardData.projectId !== proj.id ? (
+                <div role="status" data-testid="project-dashboard-status" style={{ color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
+                  {projectDashboardError ?? (isOffline ? 'Dashboard is unavailable offline until it has loaded once on this device.' : 'Loading Dashboard…')}
+                </div>
+              ) : (
+                <ProjectDashboardView
+                  projectName={proj.name}
+                  data={projectDashboardData}
+                  isOffline={isOffline}
+                  onSubmitAskQuery={submitQuery}
+                  onOpenSchedule={() =>
+                    setRoute({ ...route, dashboardOpen: false, destination: 'project_schedule' })
+                  }
+                  onOpenMeeting={() =>
+                    setRoute({ ...route, dashboardOpen: false, destination: 'project_meetings' })
+                  }
+                  onDrillDownWorkSpace={(filter) => {
+                    setTemporaryDashboardFilter(filter as { progress?: '__UNSET__' | 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete'; stage?: string }); // view maps Not set → '__UNSET__'
+                    setRoute({ ...route, dashboardOpen: false, destination: 'work_space' });
+                  }}
+                  onDrillDownTasks={() =>
+                    setRoute({ ...route, dashboardOpen: false, destination: 'project_tasks' })
+                  }
+                />
+              )
+            }
           >
             {isArchivedProject ? (
               <div
@@ -3881,6 +4846,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       focusedFolderPath={focusedFolderPath}
                       onClearFocusedFolder={onClearFocusedFolder}
                       onBackToOverview={onBackToOverview}
+                      pinnedEntryIds={pinnedSourceEntryIds}
+                      onTogglePinEntry={(entry, currentlyPinned) =>
+                        handleToggleQuickAccessPin({
+                          targetKind: 'project_document',
+                          targetId: entry.inclusionId,
+                          projectId: proj.id,
+                          label: entry.displayName,
+                          currentlyPinned
+                        })
+                      }
                       onUpdatePreferences={async (patch) => {
                         const next = { ...projectDocumentsPrefs, ...patch };
                         setProjectDocumentsPrefs(next);
@@ -4377,18 +5352,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   }
                 }}
                 onTogglePin={async (entry) => {
+                  const personalTargetKind = entry.isDirectory ? 'work_space_folder' : 'work_space_file';
                   try {
-                    if (entry.pinned) {
-                      await webApiClient.removeUserPin('source_inclusion', entry.inclusionId);
-                    } else {
-                      await webApiClient.setUserPin({
-                        targetKind: 'source_inclusion',
-                        targetId: entry.inclusionId,
-                        projectId: proj.id
-                      });
-                    }
-                    const pinsRes = await webApiClient.listUserPins().catch(() => null);
-                    if (pinsRes) setUserPins(pinsRes.pins);
+                    await handleToggleQuickAccessPin({
+                      targetKind: personalTargetKind,
+                      targetId: entry.inclusionId,
+                      projectId: proj.id,
+                      label: entry.displayName,
+                      currentlyPinned: entry.pinned
+                    });
                     await refreshProjectWorkSpace(proj.id);
                   } catch (err) {
                     setWorkSpaceActionError(err instanceof Error ? err.message : 'Pin update failed');
@@ -4466,15 +5438,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onUpdateMetadata={async (entry, patch) => {
                   setWorkSpaceActionError(null);
                   try {
-                    if (desktopBridge) {
-                      await desktopBridge.updateSourceMetadata({
-                        inclusionId: entry.inclusionId,
-                        contextId: proj.id,
-                        ...patch,
-                        expectedRevision: entry.rowRevision,
-                        baseFieldRevisions: entry.fieldRevisions
-                      });
-                    }
                     if (isOffline && !desktopBridge) {
                       await saveLocalWorkSpaceMetadataDraftAndQueueSync({
                         inclusionId: entry.inclusionId,
@@ -4513,10 +5476,23 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       return;
                     }
                     if (!isOffline) {
-                      await webApiClient.updateInclusionMetadata(entry.inclusionId, {
-                        ...patch,
-                        expectedRevision: entry.rowRevision,
-                        baseFieldRevisions: entry.fieldRevisions
+                      try {
+                        await webApiClient.updateInclusionMetadata(entry.inclusionId, {
+                          ...patch,
+                          expectedRevision: entry.rowRevision,
+                          baseFieldRevisions: entry.fieldRevisions
+                        });
+                      } catch (apiErr) {
+                        if (!(apiErr instanceof ApiClientError && apiErr.statusCode === 404 && desktopBridge)) {
+                          throw apiErr;
+                        }
+                      }
+                    }
+                    if (desktopBridge) {
+                      await desktopBridge.updateSourceMetadata({
+                        inclusionId: entry.inclusionId,
+                        contextId: proj.id,
+                        ...patch
                       });
                     }
                     await refreshProjectWorkSpace(proj.id);
@@ -4550,6 +5526,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     expectedRevision: conflict.authoritativeRevision,
                     baseFieldRevisions: conflict.authoritativeContent.fieldRevisions
                   });
+                  if (desktopBridge) {
+                    await desktopBridge.updateSourceMetadata({
+                      inclusionId: conflict.inclusionId,
+                      contextId: proj.id,
+                      ...conflict.localPatch
+                    });
+                  }
                   await refreshProjectWorkSpace(proj.id);
                 }}
               />
@@ -4567,6 +5550,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 connections={projectLibraryConnsByProj[proj.id] ?? []}
                 preferences={projectLibraryPrefs}
                 editableProjects={[{ projectId: proj.id, projectName: proj.name }]}
+                pinnedEntryIds={pinnedSourceEntryIds}
+                onTogglePinEntry={(entry, currentlyPinned) =>
+                  handleToggleQuickAccessPin({
+                    targetKind: 'project_library_item',
+                    targetId: entry.inclusionId,
+                    projectId: proj.id,
+                    label: entry.displayName,
+                    currentlyPinned
+                  })
+                }
                 onUpdatePreferences={async (patch) => {
                   setProjectLibraryPrefs((prev) => ({ ...prev, ...patch }));
                   if (!isOffline) {
@@ -4744,6 +5737,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               />
             ) : route.destination === 'project_tasks' ? (
               renderTasks('project', proj)
+            ) : route.destination === 'project_schedule' ? (
+              renderScheduleWorkspace('project', proj)
+            ) : route.destination === 'project_meetings' ? (
+              renderMeetingsWorkspace('project', proj)
             ) : route.destination === 'contacts' ? (
               <ProjectContactsWorkspace
                 projectId={proj.id}
@@ -4799,8 +5796,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             ) : (
               <ContextualState
                 kind="empty"
-                title={route.destination.replace(/_/g, ' ')}
-                message="Project destination active; module workflows follow in subsequent build phases."
+                title="Project workspace"
+                message="Select a Project destination."
               />
             )}
           </ProjectShell>
@@ -4842,10 +5839,52 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             {safeTab === 'general' ? (
               <OrgSettingsGeneralPanel
                 orgName={orgName ?? ''}
+                orgLogoUrl={orgLogoUrl}
+                generalSettings={orgGeneralSettings}
                 orgLifecycle={orgLifecycle}
                 isOffline={isOffline}
                 stages={orgStageSettings}
                 loading={orgStageSettingsLoading}
+                onOpenOrgExport={() =>
+                  setExportDialog({
+                    open: true,
+                    scope: 'organisation',
+                    targetLabel: orgName ?? 'Current Organisation'
+                  })
+                }
+                onSaveGeneralInfo={async (payload) => {
+                  if (!orgId) return;
+                  const updated = await webApiClient.updateOrgGeneralSettings(orgId, { ...payload });
+                  const g = (updated as { general?: Partial<OrgGeneralSettingsData> }).general;
+                  const nextLogo = g && 'logoUrl' in g ? (g.logoUrl ?? null) : payload.logoUrl;
+                  const nextName = g?.displayName ?? payload.displayName;
+                  setOrgLogoUrl(nextLogo);
+                  setOrgName(nextName);
+                  setBootstrap((prev) =>
+                    prev && prev.activeMembership
+                      ? {
+                          ...prev,
+                          activeMembership: {
+                            ...prev.activeMembership,
+                            orgName: nextName,
+                            orgLogoUrl: nextLogo
+                          }
+                        }
+                      : prev
+                  );
+                  setOrgGeneralSettings({
+                    displayName: nextName,
+                    logoUrl: nextLogo,
+                    website: g?.website ?? payload.website,
+                    contactEmail: g?.contactEmail ?? payload.contactEmail,
+                    phoneNumber: g?.phoneNumber ?? payload.phoneNumber,
+                    address: g?.address ?? payload.address
+                  });
+                  const existingHint = loadOfflineSessionHint();
+                  if (existingHint && existingHint.orgId === orgId) {
+                    saveOfflineSessionHint({ ...existingHint, orgName: nextName, orgLogoUrl: nextLogo });
+                  }
+                }}
                 onSaveStages={async (stagesToSave) => {
                   const updated = await webApiClient.updateOrgWorkSpaceStages(stagesToSave);
                   setOrgStageSettings(updated.stages);
@@ -4875,19 +5914,19 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   await refreshOrgSettingsData();
                 }}
               />
+            ) : safeTab === 'billing' ? (
+              <OrgSubscriptionBillingPanel
+                billing={orgBillingStatus}
+                loading={orgBillingLoading}
+                role={role}
+                isOffline={isOffline}
+              />
             ) : (
-              <ContextualState
-                kind="empty"
-                title={
-                  safeTab === 'billing'
-                    ? 'Subscription & Billing'
-                    : `Organisation Management (${isPrimaryOwner ? 'Primary Owner' : 'Owners only'})`
-                }
-                message={
-                  safeTab === 'billing'
-                    ? '30-day full trial · Active Member bands 1 / 5 / 10 / 20 / 21–50 · 51+ Contact us (PROD-BILL-50).'
-                    : 'Governance and Organisation settings unlock in subsequent phases.'
-                }
+              <OrgManagementPanel
+                orgName={orgName ?? ''}
+                isPrimaryOwner={isPrimaryOwner}
+                orgLifecycle={orgLifecycle}
+                isOffline={isOffline}
               />
             )}
           </section>
@@ -4941,7 +5980,23 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       case 'profile':
         return (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-            <h1 style={{ margin: 0, fontSize: '20px' }}>Profile</h1>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                flexWrap: 'wrap'
+              }}
+            >
+              <h1 style={{ margin: 0, fontSize: '20px' }}>Profile</h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--cw-text-secondary)' }}>
+                  Appearance
+                </span>
+                <AppearanceSwitcher value={appearance} onChange={setAppearance} />
+              </div>
+            </div>
             <Tabs
               ariaLabel="Profile sections"
               items={[
@@ -4956,6 +6011,35 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             />
             {route.tab === 'info' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+                <section
+                  data-testid="profile-photo-section"
+                  style={{
+                    border: '1px solid var(--cw-border-subtle)',
+                    background: 'var(--cw-bg-surface)',
+                    borderRadius: 'var(--cw-radius-lg)',
+                    padding: 'var(--cw-space-5)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                  }}
+                >
+                  <strong style={{ fontSize: '15px' }}>Profile Photo</strong>
+                  <ImageAssetPicker
+                    kind="avatar"
+                    label="Profile Photo"
+                    currentUrl={myProfile?.avatarUrl ?? null}
+                    canEdit={!isOffline && orgLifecycle === 'active'}
+                    emptyHint="No profile photo set. Your initials appear in the global header."
+                    testIdPrefix="profile-avatar"
+                    onSave={async (nextAvatarUrl) => {
+                      const updated = await webApiClient.updateMyProfile({
+                        avatarUrl: nextAvatarUrl,
+                        expectedProfileRevision: myProfile?.profileRevision
+                      });
+                      setMyProfile(updated);
+                    }}
+                  />
+                </section>
                 {profileError ? (
                   <div
                     role="alert"
@@ -5078,34 +6162,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <strong style={{ fontSize: '14px' }}>Appearance</strong>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {(['light', 'dark', 'system'] as const).map((mode) => (
-                      <Button
-                        key={mode}
-                        variant={appearance === mode ? 'primary' : 'secondary'}
-                        onClick={() => setAppearance(mode)}
-                      >
-                        {mode === 'system' ? 'System Default' : mode[0]!.toUpperCase() + mode.slice(1)}
-                      </Button>
-                    ))}
-                  </div>
+                  <AppearanceSwitcher value={appearance} onChange={setAppearance} />
                 </div>
-                <div
-                  style={{
-                    border: '1px solid var(--cw-border-subtle)',
-                    borderRadius: 'var(--cw-radius-lg)',
-                    padding: 'var(--cw-space-4)',
-                    background: 'var(--cw-bg-surface)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px'
-                  }}
-                >
-                  <strong style={{ fontSize: '14px' }}>Notifications</strong>
-                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                    In-app notifications are managed globally from the Notifications bell. Mandatory account security, ownership governance, and subscription restrictions remain active even if optional notification delivery controls are customised in later phases.
-                  </p>
-                </div>
+                <ProfileNotificationPreferencesPanel />
                 {persistenceDiag ? (
                   <ContextualState
                     kind="partial"
@@ -5116,63 +6175,40 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div
-                  style={{
-                    border: '1px solid var(--cw-border-subtle)',
-                    borderRadius: 'var(--cw-radius-lg)',
-                    padding: 'var(--cw-space-5)',
-                    background: 'var(--cw-bg-surface)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px',
-                    fontSize: '14px'
-                  }}
-                >
-                  <strong style={{ fontSize: '15px' }}>Canonical Verified Email & Identity</strong>
-                  <div>{userEmail} · Verified (visible to active Organisation Members)</div>
-                  <div>
-                    <strong>Current Organisation Role:</strong>{' '}
-                    {role === 'owner' ? (isPrimaryOwner ? 'Primary Owner' : 'Owner') : role === 'admin' ? 'Admin' : 'Member'}
-                  </div>
-                  <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                    Sign-in is identity verification only and never grants email or storage access. Full Change Email, sign-in method linking, Connected Services, Active Sessions, and Export My Data panels follow in their dedicated Account & Security phase.
-                  </p>
-                </div>
-
-                {orgId ? (
-                  <div
-                    style={{
-                      border: '1px solid var(--cw-status-danger-border)',
-                      borderRadius: 'var(--cw-radius-lg)',
-                      padding: 'var(--cw-space-5)',
-                      background: 'var(--cw-bg-surface)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px'
-                    }}
-                  >
-                    <strong style={{ fontSize: '15px' }}>Organisation Membership Exit</strong>
-                    <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                      Leaving <strong>{orgName}</strong> ends only your active membership in this Organisation while keeping your Creative Work OS account and shared records intact.
-                    </p>
-                    {leaveOrgError ? (
-                      <div role="alert" style={{ fontSize: '13px', color: 'var(--cw-status-danger-text)' }}>
-                        {leaveOrgError}
-                      </div>
-                    ) : null}
-                    <div>
-                      <Button
-                        variant="danger"
-                        data-testid="leave-organisation-btn"
-                        disabled={isOffline}
-                        onClick={() => {
+                <ProfileAccountSecurityPanel
+                  userEmail={userEmail}
+                  roleLabel={
+                    role === 'owner'
+                      ? isPrimaryOwner
+                        ? 'Primary Owner'
+                        : 'Owner'
+                      : role === 'admin'
+                        ? 'Admin'
+                        : 'Member'
+                  }
+                  orgName={orgName}
+                  sessions={profileSessions}
+                  isPrimaryOwner={isPrimaryOwner}
+                  isOffline={isOffline}
+                  onLeaveOrg={
+                    orgId
+                      ? () => {
                           setLeaveOrgError(null);
                           setLeaveOrgConfirmOpen(true);
-                        }}
-                      >
-                        Leave {orgName}
-                      </Button>
-                    </div>
+                        }
+                      : undefined
+                  }
+                  onOpenPersonalExport={() =>
+                    setExportDialog({
+                      open: true,
+                      scope: 'personal',
+                      targetLabel: `${userEmail} (Personal Account)`
+                    })
+                  }
+                />
+                {leaveOrgError ? (
+                  <div role="alert" style={{ fontSize: '13px', color: 'var(--cw-status-danger-text)' }}>
+                    {leaveOrgError}
                   </div>
                 ) : null}
 
@@ -5307,6 +6343,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             connections={orgLibraryConnections}
             preferences={orgLibraryPrefs}
             editableProjects={editableProjOptions}
+            pinnedEntryIds={pinnedSourceEntryIds}
+            onTogglePinEntry={(entry, currentlyPinned) =>
+              handleToggleQuickAccessPin({
+                targetKind: 'organisation_library_item',
+                targetId: entry.inclusionId,
+                projectId: null,
+                label: entry.displayName,
+                currentlyPinned
+              })
+            }
             onUpdatePreferences={async (patch) => {
               setOrgLibraryPrefs((prev) => ({ ...prev, ...patch }));
               if (!isOffline) {
@@ -5591,7 +6637,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <GlobalHeader
         orgName={orgName ?? ''}
-        orgLogoUrl={orgLogoUrl ?? bootstrap?.activeMembership?.orgLogoUrl ?? (isOffline && !desktopBridge ? loadOfflineSessionHint()?.orgLogoUrl : null)}
+        orgLogoUrl={orgLogoUrl}
         userAvatarUrl={myProfile?.avatarUrl}
         showPersistentTopNav={route.view !== 'home'}
         activeTopNav={activeTopNav}
@@ -5643,6 +6689,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           <HomeHub
             role={role}
             orgLifecycle={orgLifecycle}
+            userDisplayName={profileName || bootstrap?.account?.displayName || null}
+            aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
             recentThreadTitle={scopeThreads[0]?.title ?? null}
             onResumeRecent={
               scopeThreads[0]
@@ -5671,10 +6719,19 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           myProjectsHierarchy={buildMyProjectsHierarchy()}
           selectedProjectId={route.view === 'project' && route.origin === 'my_work' ? route.projectId : null}
           onSelectProject={openPersonalProject}
+          quickAccessPins={userPins}
+          quickAccessStorageKey={membershipId ? `cwos-quick-access-${membershipId}` : undefined}
+          onOpenQuickAccessItem={(pin) => void handleOpenQuickAccessItem(pin)}
+          onUnpinQuickAccessItem={(pin) => void handleUnpinQuickAccessItem(pin)}
+          onCopyQuickAccessLink={handleCopyQuickAccessLink}
+          onReorderQuickAccess={(orderedPinIds) => void handleReorderQuickAccess(orderedPinIds)}
           orgLifecycle={orgLifecycle}
           role={role}
           onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
-          hideBottomAskSearch={route.view === 'project' && route.dashboardOpen}
+          hideBottomAskSearch={
+            (route.view === 'project' && route.dashboardOpen) ||
+            (route.view === 'my_work' && route.section === 'boards' && activeVisualBoard !== null)
+          }
           onSubmitAskSearch={submitQuery}
         >
           {renderMainNonHomeContent()}
@@ -5714,6 +6771,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     dependsOn: []
                   });
                   syncState = 'pending_local';
+                  // Push the queued create now instead of waiting for the next periodic/startup sync.
+                  if (!isOffline) void syncWorkspaceState();
                 } else if (isOffline) {
                   await saveBrowserDraftAndEnqueueOp({
                     id,
@@ -5885,7 +6944,89 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         </form>
       </Dialog>
 
+      <DataExportDialog
+        open={exportDialog.open}
+        scope={exportDialog.scope}
+        targetLabel={exportDialog.targetLabel}
+        onClose={() => setExportDialog((prev) => ({ ...prev, open: false }))}
+      />
 
+      <OwnerExpiryReminderModal
+        reminder={
+          orgId && accountIdState
+            ? evaluateOwnerExpiryReminder({
+                role,
+                orgId,
+                accountId: accountIdState,
+                orgLifecycle,
+                expiresAtIso:
+                  orgBillingStatus?.entitlementVerifiedThrough ??
+                  ownerEntitlementExpiresAt ??
+                  ownerTrialEndsAt,
+                isTrial: Boolean(
+                  ownerTrialEndsAt &&
+                    (!ownerEntitlementExpiresAt || ownerTrialEndsAt === ownerEntitlementExpiresAt)
+                ),
+                dismissedKeys: dismissedExpiryKeys
+              })
+            : null
+        }
+        orgName={orgName ?? 'Your Organisation'}
+        onDismiss={() => {
+          if (!orgId || !accountIdState) return;
+          const active = evaluateOwnerExpiryReminder({
+            role,
+            orgId,
+            accountId: accountIdState,
+            orgLifecycle,
+            expiresAtIso:
+              orgBillingStatus?.entitlementVerifiedThrough ??
+              ownerEntitlementExpiresAt ??
+              ownerTrialEndsAt,
+            dismissedKeys: dismissedExpiryKeys
+          });
+          if (!active) return;
+          setDismissedExpiryKeys((prev) => {
+            if (prev.includes(active.dismissalKey)) return prev;
+            const next = [...prev, active.dismissalKey];
+            try {
+              localStorage.setItem('cwos-dismissed-expiry-reminders', JSON.stringify(next));
+            } catch {
+              // Optional preference
+            }
+            return next;
+          });
+        }}
+        onManageSubscription={() => {
+          if (orgId && accountIdState) {
+            const active = evaluateOwnerExpiryReminder({
+              role,
+              orgId,
+              accountId: accountIdState,
+              orgLifecycle,
+              expiresAtIso:
+                orgBillingStatus?.entitlementVerifiedThrough ??
+                ownerEntitlementExpiresAt ??
+                ownerTrialEndsAt,
+              dismissedKeys: dismissedExpiryKeys
+            });
+            if (active) {
+              setDismissedExpiryKeys((prev) => {
+                if (prev.includes(active.dismissalKey)) return prev;
+                const next = [...prev, active.dismissalKey];
+                try {
+                  localStorage.setItem('cwos-dismissed-expiry-reminders', JSON.stringify(next));
+                } catch {
+                  // Optional preference
+                }
+                return next;
+              });
+            }
+          }
+          setAskOpen(false);
+          setRoute({ view: 'org_settings', tab: 'billing' });
+        }}
+      />
     </div>
   );
 };

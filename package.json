@@ -26,11 +26,13 @@
     "dev:api": "tsc -b apps/api && node --watch apps/api/dist/main.js",
     "dev:worker": "tsc -b apps/worker && node --watch apps/worker/dist/main.js",
     "dev:web": "npm run dev --workspace=apps/web",
-    "dev:desktop": "npm run build --workspace=apps/web && tsc -b apps/desktop && electron apps/desktop/dist/main/index.js"
+    "dev:desktop": "npm run build --workspace=apps/web && tsc -b apps/desktop && electron apps/desktop/dist/main/index.js",
+    "package:desktop": "node scripts/package-desktop.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@playwright/test": "^1.65.2",
+    "@testing-library/react": "^16.3.3",
     "@types/express": "^5.0.6",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.11.11",
@@ -38,7 +40,9 @@
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "eslint": "^9.39.0",
+    "jsdom": "^31.3.0",
     "tsx": "^4.19.3",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
@@ -46,10 +50,13 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@ant-design/icons": "6.3.4",
     "@electric-sql/pglite": "^0.6.2",
+    "@fontsource-variable/inter": "5.2.0",
     "@nestjs/common": "^11.2.12",
     "@nestjs/core": "^11.2.12",
     "@nestjs/platform-express": "^11.2.12",
+    "antd": "6.7.2",
     "jszip": "^3.10.2",
     "pg": "^8.23.1",
     "react": "^19.3.1",

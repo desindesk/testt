@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Input } from 'antd';
 import { Button } from './Button';
 
 export interface MenuItem {
@@ -122,15 +123,48 @@ export interface DialogProps {
   children: React.ReactNode;
 }
 
+const FOCUSABLE =
+  'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
 export const Dialog: React.FC<DialogProps> = ({ open, title, description, onClose, children }) => {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Modal focus contract (WCAG 2.4.3): move focus in, trap Tab, restore focus to the trigger on close.
   useEffect(() => {
     if (!open) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const focusables = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+    const first = focusables();
+    (first.find((el) => el.matches('input, textarea, select')) ?? first[0] ?? panelRef.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const firstEl = items[0]!;
+      const lastEl = items[items.length - 1]!;
+      if (e.shiftKey && document.activeElement === firstEl) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && document.activeElement === lastEl) {
+        e.preventDefault();
+        firstEl.focus();
+      } else if (!panelRef.current?.contains(document.activeElement)) {
+        e.preventDefault();
+        firstEl.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -142,15 +176,17 @@ export const Dialog: React.FC<DialogProps> = ({ open, title, description, onClos
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(15, 23, 42, 0.48)',
+        background: 'rgba(24, 33, 55, 0.45)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 'var(--cw-space-4)',
-        zIndex: 50
+        zIndex: 1000
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         style={{
           width: '100%',
           maxWidth: '480px',
@@ -204,19 +240,10 @@ export const ConfirmDialog: React.FC<{
           <label htmlFor="cw-confirm-typed" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>
             Type <strong>{requiredTypedMatch}</strong> to confirm:
           </label>
-          <input
+          <Input
             id="cw-confirm-typed"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '8px 10px',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-strong)',
-              background: 'var(--cw-bg-surface)',
-              color: 'var(--cw-text-primary)',
-              font: 'inherit'
-            }}
           />
         </div>
       ) : null}

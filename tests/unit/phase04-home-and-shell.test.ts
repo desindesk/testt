@@ -93,10 +93,9 @@ describe('Phase 04 — Global Shell, Home Variants, Role Visibility & Non-Home N
     );
     expect(destLabelsMember).toEqual(['My Work', 'Projects', 'Library', 'People', 'Contacts']);
     expect(memberHome).not.toContain('Organisation Settings');
-    expect(memberHome).not.toContain('<h1');
+    expect(memberHome).toContain('data-testid="home-greeting"');
     expect(memberHome).not.toContain('Needs Attention');
     expect(memberHome).not.toContain('+ New Project');
-    expect(memberHome).not.toContain('Good morning');
     expect(memberHome).not.toContain('Welcome back');
     expect(memberHome).not.toContain('Catch Me Up');
 
@@ -194,8 +193,36 @@ describe('Phase 04 — Global Shell, Home Variants, Role Visibility & Non-Home N
     const sidebarLabels = [...nonHomeNormal.matchAll(/<button[^>]*data-testid="sidebar-[^"]+"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/g)].map(
       (m) => m[1]
     );
-    expect(sidebarLabels).toEqual(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Pinned']);
+    expect(sidebarLabels).toEqual(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings']);
+    // Conditional visibility: with zero pins, NO Pin section, heading, divider, or empty state exists
+    expect(nonHomeNormal).not.toContain('data-testid="sidebar-pin-section"');
+    expect(nonHomeNormal).not.toContain('Quick Access');
     expect(nonHomeNormal).toContain('cw-bottom-composer-bar');
+
+    // With >= 1 pin, exact "Pin" heading appears immediately below Meetings
+    const nonHomeWithPin = renderToStaticMarkup(
+      React.createElement(
+        NonHomeShell,
+        {
+          sidebarOpen: true,
+          onToggleSidebar: () => undefined,
+          activeSidebarSection: 'my_projects',
+          onSelectSidebarSection: () => undefined,
+          myProjectsHierarchy: [],
+          quickAccessPins: [
+            { id: 'p1', targetKind: 'project', targetId: 'proj-1', projectId: 'proj-1', label: 'Harbor Pavilion' }
+          ],
+          onSelectProject: () => undefined,
+          orgLifecycle: 'active',
+          role: 'member',
+          onSubmitAskSearch: () => undefined
+        },
+        React.createElement('div', null, 'Workspace body')
+      )
+    );
+    expect(nonHomeWithPin).toContain('data-testid="sidebar-pin-section"');
+    expect(nonHomeWithPin).toContain('<span>Pin</span>');
+    expect(nonHomeWithPin).toContain('Harbor Pavilion');
 
     const nonHomeDashboardMode = renderToStaticMarkup(
       React.createElement(
