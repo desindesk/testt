@@ -31,6 +31,7 @@ This register records decision status honestly without modifying the authoritati
 | `LOCK-FILE-01` | Three-layer file model (Verified Physical Source Identity -> Independent Section Inclusion -> Section Context Metadata). Remove/Hide/Disconnect never deletes physical files; physical Delete from Storage requires Project Full Access + provider delete permission + explicit confirmation. | Product §§10–15, 22 |
 | `LOCK-NAV-01` | Global shell: `Organisation identity · conditional Offline · Notifications (unread badge) · user identity`. Home destinations: `My Work · Projects · Library · People · Contacts · Organisation Settings (Admin/Owner only)`. Non-Home persistent nav: `Home · My Work · Projects · Library` (text-only). My Work sidebar: `My Projects · Boards · Tasks · Schedule · Meetings · Pinned`. Project destinations: `Work Space · Overview · Project Tasks · Project Schedule · Project Meetings · Project Library · More` (`Team · Contacts`) + separate prominent `Dashboard` control. | Product §§3–5, 8; UX §§2–3, 18–21 |
 | `LOCK-BILL-01` | 30-day full Organisation trial without card; active Members consume seats (pending invites and Former Members do not); immediate Restricted mode on expiry without grace period. | Product §§3A.4–3A.5 |
+| `LOCK-CHAT-01` | Integrated internal Chat (direct, group, Project, Team) is an approved feature (2026-12-16). Direct and group conversations are visible only to members; Admin/Owner status gives no access. Project and Team conversations follow live Project access and Team membership and never grant access. Shared records are revalidated per reader; notifications carry no text; uploads are off until an Admin/Owner enables them with customer-controlled storage; not end-to-end encrypted. | Product, UX and Technical Approved Amendments 2026-12-16 |
 
 ---
 
@@ -94,7 +95,7 @@ Per Technical Specification Appendix A and Product §28:
 - Hosted authoritative customer file/attachment repository or forced file downloads.
 - Virtual folders or cross-section auto-listing (`Work Space` <-> `Project Documents` <-> `Libraries`).
 - Email workspace (`Home -> Email`, `Project -> Email`), Gmail/Outlook mailbox ingestion, or Slack/Teams/WhatsApp capture.
-- Full two-way Google/Outlook calendar sync, client portal/external guest login, native chat/DMs, CRM pipelines, ERP/timesheets/invoicing.
+- Full two-way Google/Outlook calendar sync, client portal/external guest login, public chat channels, voice/video calling, CRM pipelines, ERP/timesheets/invoicing.
 - Dedicated `Catch Me Up`, `What Changed?`, `Prepare Me for This Meeting`, predictive risk scoring, or autonomous AI shared edits.
 - Multiple simultaneous active Organisation memberships / Organisation switching.
 - Global Activity Feed, full event sourcing, or general CRDT coediting.

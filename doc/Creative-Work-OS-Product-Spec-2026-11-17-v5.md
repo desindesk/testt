@@ -157,7 +157,7 @@ Built for design studios. Shaped first around spatial and built-environment prac
 
 The product owns project intelligence, context and relationships. The user's existing storage and creative applications continue to own the actual working files.
 
-The product is intentionally not a generic task manager, file-storage replacement, chat platform, CRM, ERP, accounting suite or conventional project-management dashboard. Its role is to organise the information that surrounds creative work while preserving existing file systems, applications and studio practices.
+The product is intentionally not a generic task manager, file-storage replacement, chat platform (internal Organisation and Project Chat is an approved addition; see Approved Amendment 2026-12-16), CRM, ERP, accounting suite or conventional project-management dashboard. Its role is to organise the information that surrounds creative work while preserving existing file systems, applications and studio practices.
 
 | **Product layer** | **Primary responsibility**                                                                                                                                                                  |
 |-------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -1792,7 +1792,7 @@ Primary validation question: Can a spatial or built-environment design studio or
 
 - ERP, customer billing/invoicing, accounting, payroll and HR (Creative Work OS's own SaaS subscription/billing is required product infrastructure, not a deferred studio-facing module)
 
-- Native full chat / channels / DMs
+- Native full chat / channels / DMs — *superseded for internal direct, group, Project and Team Chat by Approved Amendment (2026-12-16). Public channels, external messaging services and voice/video calling remain deferred.*
 
 - Client portal/login
 
@@ -1976,3 +1976,21 @@ END OF PRODUCT SPECIFICATION — RECONCILED 17 NOVEMBER 2026, REVISION 5; REVISI
 1. **Resting Home Greeting (Amending §4)**: Resting Home displays a single-line device-local time-of-day greeting using the signed-in account's personal display name (never the Organisation name; omits name cleanly when unset). No dashboard KPIs, activity feeds, or widgets are added.
 2. **Owner-Only Subscription Expiry Popup (Augmenting §3A.4 & §20.1)**: In addition to the mandatory Owner/Admin in-app and email expiry notifications at 14, 7, 3, 1, and 0 days before expiry, Organisation Owners (including Primary Owner) receive a compact dismissible in-app reminder popup with direct navigation to `Organisation Settings → Subscription & Billing`. Admins and ordinary Members never receive this popup.
 3. **Organisation Logo Upload & Persistence (Clarifying §3A.6)**: Owners and Admins may choose, preview, replace, and remove the Organisation Logo from local PNG/JPEG/WebP files in `Organisation Settings → General`, updating the persisted `organisations.logo_url` and immediately refreshing the Global Header without sign-out.
+
+# Approved Amendment (2026-12-16) — Integrated Chat, Flexible Workspace, Drag & Drop, Shortcuts and AI Attachments
+
+Approved by the product owner. This supersedes the earlier exclusion of internal chat in §1 and §28.
+
+1. **Integrated Chat (new module).** Chat is a primary navigation destination for active Organisation members. It supports one-to-one messages, groups (up to 250 people), Project conversations and Team conversations.
+   - **Access.** Direct and group conversations are visible only to their current members. Organisation Admin or Owner status gives no access to them. A Project conversation follows effective Project access (§14), and a Team conversation follows live Team membership. Being in a conversation never grants Project access, and losing access stops further reading and sending.
+   - **Messaging.** Replies, forwarding to conversations the sender can post in, emoji reactions, mentions, typing, sent and delivered states, read receipts, and unread counts. Each person can turn off sharing their own read receipts.
+   - **Message changes.** People can edit their own messages for 24 hours, and can delete their own messages. A group's owner may also delete messages in that group.
+   - **Organising.** Pinned messages, plus pinned, muted and archived conversations per person.
+   - **Search and notifications.** Conversation and message search covers only conversations the person can read. Notifications follow each person's mode (All, Mentions, None) and never contain message text.
+   - **Records.** Sharing a Project, Task, Meeting, Note or file creates a reference that is checked again for each reader whenever it is shown. A reader without access sees only that the item is unavailable. Create Task from Message opens the normal Task form for review, so nothing is created without confirmation. Link Message to Project and Copy Message Link are available. Summarising or extracting Tasks with AI uses only messages the person explicitly selects.
+   - **Uploads.** File uploads are off until an Organisation Admin or Owner turns them on, and the server needs a configured customer-controlled storage folder. Message retention is set per Organisation (keep forever, or 90 days, 1, 2 or 5 years).
+   - **Out of scope.** Chat is not end-to-end encrypted. Stories, public channels, feeds, stickers, games, voice and video calling, and personal WhatsApp integration remain out of scope.
+2. **Flexible Project workspace.** Each person can rearrange, resize (half or full width), collapse and hide optional Project Dashboard and Overview panels, and reorder Project tabs. Module and section names stay fixed. Layouts are personal, follow the account to other devices, never change anyone else's layout, and can be restored to the default.
+3. **Drag and drop.** Projects, Tasks, Schedule items, panels, tabs, Stages, Quick Access pins and files support drag and drop with multi-select, and every drag respects the same permissions as the matching command. Moving a file to another folder requires confirmation, and copying uses a modifier key. Files dropped from the computer are accepted only by Chat and AI & Search.
+4. **Keyboard shortcuts.** The shared shortcut registry covers creation, navigation, Chat, attachments, the sidebar and layout. Each person can change or turn off optional bindings, and Help & Guide lists the active ones.
+5. **AI & Search attachments.** People may attach explicitly selected files: from their computer, pasted images, or authorised Project and Library files. Files are read in memory for that request only and never stored, and limits are configurable. Existing files keep their Project access and their storage location's AI consent (§24). Before sending, the composer names the provider that will receive the content. Attached content is treated as untrusted data.

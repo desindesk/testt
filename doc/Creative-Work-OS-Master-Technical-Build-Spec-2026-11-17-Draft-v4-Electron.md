@@ -1213,7 +1213,7 @@ The MVP **must not** silently introduce:
 - Provider-permission bypass on behalf of an Admin/Owner or Board user.
 - Full historical activity intelligence, approval inference or speculative AI facts unsupported by evidence.
 - Gmail/Outlook mailbox capture or a Home/Project Email workspace.
-- Full two-way external calendar sync, user-to-user chat, client portal or AEC document-control workflow as a hidden prerequisite.
+- Full two-way external calendar sync, client portal (internal user-to-user Chat is now approved; see Integrated Chat contract below) or AEC document-control workflow as a hidden prerequisite.
 - Automatic cross-Organisation account switching or multiple simultaneously active Organisation memberships.
 - Hidden auto-merge of accounts based solely on matching provider Emails.
 - Global Activity Feed or general full event sourcing/CRDT architecture.
@@ -1798,3 +1798,24 @@ Use the shared temporary overlay and context menu components for transient actio
 ## Adaptive interaction contracts
 
 Keep contextual search prompts local to the renderer and stop their timers when obscured, editing or processing. Persist Theme through the existing preference scope. Inline Work Space Stage configuration uses the Organisation Stage API and retains Stage identifiers for unchanged labels. Stage assignment continues through the file metadata API with independent authorization.
+
+## Integrated Chat and flexible workspace contract (approved 2026-12-16)
+
+- **Module boundary.** `apps/api/src/modules/chat` (service, realtime hub, encrypted file store) and `apps/api/src/modules/layouts` on PostgreSQL migrations `0022` and `0023`. Shared contracts are in `packages/api-contracts`, the UI is in `packages/ui/src/chat`, and the web wiring and outbox are in `apps/web/src/chat`. The Chat UI loads lazily, only when Chat is opened.
+- **Transport.** Writes are authenticated REST calls. Live updates use a one-way authenticated event stream (`GET /v1/chat/events`) whose events name only the changed conversation, and every API instance receives them through PostgreSQL `NOTIFY`. Content is authorised again on each read, so a late or misdirected event discloses nothing. There is no separate authentication or messaging service.
+- **Ordering and retries.**
+  - Messages have client-generated stable IDs, and a retry with the same ID is idempotent.
+  - The server assigns a per-conversation `seq` for ordering and a `change_seq` for incremental sync of edits, deletes and pins.
+  - History is paginated by `seq` cursor, and the conversation list by last activity. Attachments keep an explicit `position`.
+  - Delivered and read states come only from server acknowledgement.
+- **Access.**
+  - Every read, write and search filters by Organisation, active membership generation and conversation kind: membership for direct and group, live Team membership for Team, and effective Project access (§14) for Project.
+  - Shared record references are checked again per reader when shown.
+  - Notifications carry no message text.
+- **Storage.**
+  - Uploads go to a configured customer-controlled folder, encrypted at rest with AES-256-GCM. Unsent uploads are removed after a day, and retention is enforced by a background sweep.
+  - Unsent text is kept per session only and cleared at sign-out, and message history is not cached on the device.
+  - Transport encryption is TLS. Chat is not end-to-end encrypted.
+- **AI attachments.** Files are parsed in memory per request within configured limits (`CWOS_AI_MAX_*`), sent with provider retention disabled, and never stored. Existing files require Project access and storage-location AI consent.
+- **Layouts.** Personal per account and layout key, saved through the API with a local cache, and synced across devices.
+- **Mobile.** The Capacitor shell packages the web build (`webDir: ../web/dist`), so Chat and the layout features ship there once native Android and iOS projects are added.

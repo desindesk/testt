@@ -397,6 +397,20 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
       'Choose Add attachment, then Upload a file or Share from Creative Work OS. Uploads are off until an Organisation Admin or Owner turns on Allow file uploads in Chat in Organisation Settings. Unsupported file types are listed before you send, and you can remove them.'
   },
   {
+    id: 'chat_notifications',
+    category: 'Chat',
+    title: 'Chat notifications and read receipts',
+    summary:
+      'In My Profile → Preferences, choose whether Chat notifies you about all messages, mentions only or nothing, and whether others can see when you have read their messages. Notifications never include message text. To silence one conversation, right-click it in the list and choose Mute; you can also pin or archive it there.'
+  },
+  {
+    id: 'chat_conversation_types',
+    category: 'Chat',
+    title: 'Direct, group, Project and Team conversations',
+    summary:
+      'Direct messages are between two people. Groups are for anyone you add, and only their members can read them. A Project conversation includes everyone with access to that Project, and a Team conversation includes the Team\'s current members. Being in a conversation never gives you access to a Project.'
+  },
+  {
     id: 'chat_settings_admin',
     category: 'Chat',
     title: 'Chat settings for your Organisation',

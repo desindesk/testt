@@ -2310,3 +2310,18 @@ Explicitly approved product-owner UX revisions superseding earlier presentation 
 ## Adaptive Profile and Work Space interaction
 
 Use the complete Profile control as the hover and expanded surface. Keep the label neutral, place Light, Dark and System in one inline Theme row and preserve natural dismissal. In Work Space, put Organisation Stage controls alongside the picker for users authorised to configure them. Show supported Home and Project search examples while the composer is empty and idle and show processing feedback within the conversation.
+
+# Approved Amendment (2026-12-16) — Chat, Flexible Workspace, Drag & Drop, Shortcuts, Spacing and AI Attachments
+
+1. **Chat navigation and layout.** Chat sits in primary navigation after Projects, with a compact unread badge. Nothing is added to Home.
+   - **Wide screens.** A conversation list on the left, with search, All, Direct, Groups and Projects filters, Archived, New, unread counts, last-message preview and time. The open conversation is on the right.
+   - **Narrow screens.** The list and the conversation are separate screens, with Back to conversations.
+   - **Messages.** Subtle message backgrounds and neutral borders, with no accent edges. Messages have date separators and attachment chips.
+2. **Message actions.** Right-click, Shift+F10 or a touch long-press opens one compact menu, with quick reactions above it: Reply, Forward…, Edit, Pin message, Copy text, Copy message link, Link to Project…, Create Task…, Select for AI…, Mark as read and Delete…. Each action appears only when it is allowed.
+   - Enter sends a message, Shift+Enter adds a line, and the Up arrow in an empty box edits your last message.
+   - Messages written offline show as waiting, and show as sent only after the server accepts them. A message that can't be accepted shows Not sent.
+3. **Customise layout.** Project, Dashboard and Overview have a Customise layout action. While editing, panels show a move handle (drag, or use the arrow keys), Half width / Full width, Collapse and Show/Hide. Done ends editing, and Restore default layout appears once the layout has been changed.
+4. **Drag feedback.** A drag shows a preview with a count, a neutral indicator on valid targets and a not-allowed state on invalid ones. Lists scroll near their edges, and Escape cancels the drag.
+5. **Spacing.** The shared spacing tokens are about 10% larger on wide screens, and the earlier values are kept on small screens. File explorers, tables and Boards keep their density.
+6. **AI & Search attachments.** A paperclip button and its menu offer Upload a file and From a Project or the Library. Attachments appear as removable chips above the input. Unsupported or oversized files are listed with the reason, and a one-line notice names the AI provider before sending.
+7. **Help & Guide.** Help & Guide adds Chat, Drag and Drop, layout, sidebar and AI attachment topics, and lists the fixed keyboard keys alongside the customisable shortcuts.

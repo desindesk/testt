@@ -95,3 +95,7 @@ Complete applicable implementation in the repository and run focused automated c
 **AI & Search suggestions.** Advertise only lookups the search service can answer. It matches words; it does not interpret questions. Rotation is local, about every four seconds, and stops while focused, filled, processing, hidden or in the background.
 
 **Adaptive layout.** Toolbars wrap, selects may shrink, and only tables, Boards and calendars scroll sideways, inside their own area. Run `tests/e2e/adaptive-ui-responsive.spec.ts` after layout changes. Icons come from `components/Icons.tsx` (Ant Design only).
+
+**Chat (approved 2026-12-16).** Chat is an approved module; see the 2026-12-16 amendments in the three specifications. Direct and group conversations are visible only to their members, never to Admins or Owners by role. Project and Team conversations follow live Project access and Team membership and never grant either. Authorise content on every read; stream events name only the conversation. Show a message as sent only after server acceptance. Shared records are references checked per reader, never copies or grants. Notifications carry no message text. Do not claim end-to-end encryption. Keep voice, video, public channels and external messaging integrations out of scope.
+
+**Layouts and drag and drop.** Layouts are personal per account and must never change another person's view. Every drag maps to an existing command and uses that command's permission checks. A move between folders is confirmed and never deletes a file blindly.
