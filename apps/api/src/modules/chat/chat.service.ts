@@ -539,7 +539,7 @@ export class ChatService {
       this.db.query<{ message_id: string; emoji: string; n: string; mine: boolean }>(
         `SELECT message_id, emoji, count(*)::text AS n, bool_or(account_id = $2) AS mine FROM chat_reactions
           WHERE message_id = ANY($1::uuid[]) GROUP BY message_id, emoji ORDER BY min(created_at)`, [ids, auth.accountId]),
-      this.db.query<AttachmentRow>(`${ATTACHMENT_SELECT} WHERE message_id = ANY($1::uuid[]) ORDER BY created_at, id`, [ids]),
+      this.db.query<AttachmentRow>(`${ATTACHMENT_SELECT} WHERE message_id = ANY($1::uuid[]) ORDER BY position NULLS LAST, created_at, id`, [ids]),
       this.db.query<{ id: string; name: string; body: string; deleted: boolean }>(
         `SELECT m.id, ${PERSON_NAME} AS name, m.body, m.deleted_at IS NOT NULL AS deleted
            FROM chat_messages m JOIN accounts a ON a.id = m.sender_account_id
@@ -625,7 +625,7 @@ export class ChatService {
       const original = await this.messageIn(this.db.db, await this.access(auth, source.conversation_id), input.forwardMessageId);
       if (original.deleted_at) throw new DomainError('NOT_FOUND', 'Message not found');
       body = original.body;
-      const rows = (await this.db.query<AttachmentRow>(`${ATTACHMENT_SELECT} WHERE message_id = $1`, [original.id])).rows;
+      const rows = (await this.db.query<AttachmentRow>(`${ATTACHMENT_SELECT} WHERE message_id = $1 ORDER BY position NULLS LAST, created_at, id`, [original.id])).rows;
       copies = rows.filter((r) => r.kind === 'upload');
       for (const ref of rows.filter((r) => r.kind === 'reference')) await addReference(ref.ref_kind!, ref.ref_id!);
     }
@@ -654,23 +654,25 @@ export class ChatService {
           Boolean(input.forwardMessageId), mentions.map((m) => m.account_id)]);
       if (input.attachmentIds.length) {
         const attached = await tx.query(
-          `UPDATE chat_attachments SET message_id = $1 WHERE id = ANY($2::uuid[]) AND conversation_id = $3
+          `UPDATE chat_attachments SET message_id = $1, position = array_position($2::uuid[], id) WHERE id = ANY($2::uuid[]) AND conversation_id = $3
              AND uploaded_by_account_id = $4 AND message_id IS NULL RETURNING id`, [input.id, input.attachmentIds, id, access.accountId]);
         if (attached.rows.length !== new Set(input.attachmentIds).size) {
           throw new DomainError('NOT_FOUND', 'An attachment is no longer available. Add it again.');
         }
       }
+      // Uploads keep their chosen order first, then forwarded files, then shared records.
+      let position = input.attachmentIds.length;
       for (const copy of copies) {
         await tx.query(
-          `INSERT INTO chat_attachments (org_id, conversation_id, message_id, uploaded_by_account_id, kind, file_name, media_type, byte_size, storage_key)
-           VALUES ($1, $2, $3, $4, 'upload', $5, $6, $7, $8)`,
-          [access.orgId, id, input.id, access.accountId, copy.file_name, copy.media_type, copy.byte_size, copy.storage_key]);
+          `INSERT INTO chat_attachments (org_id, conversation_id, message_id, uploaded_by_account_id, kind, file_name, media_type, byte_size, storage_key, position)
+           VALUES ($1, $2, $3, $4, 'upload', $5, $6, $7, $8, $9)`,
+          [access.orgId, id, input.id, access.accountId, copy.file_name, copy.media_type, copy.byte_size, copy.storage_key, ++position]);
       }
       for (const ref of references) {
         await tx.query(
-          `INSERT INTO chat_attachments (org_id, conversation_id, message_id, uploaded_by_account_id, kind, ref_kind, ref_id, ref_project_id)
-           VALUES ($1, $2, $3, $4, 'reference', $5, $6, $7)`,
-          [access.orgId, id, input.id, access.accountId, ref.kind, ref.id, ref.projectId]);
+          `INSERT INTO chat_attachments (org_id, conversation_id, message_id, uploaded_by_account_id, kind, ref_kind, ref_id, ref_project_id, position)
+           VALUES ($1, $2, $3, $4, 'reference', $5, $6, $7, $8)`,
+          [access.orgId, id, input.id, access.accountId, ref.kind, ref.id, ref.projectId, ++position]);
       }
       await this.ensureState(tx, auth, id);
       await tx.query(
