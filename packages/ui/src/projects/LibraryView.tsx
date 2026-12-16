@@ -699,7 +699,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 return (
                   <div
                     key={node.key}
-                    className="cw-pinnable-row"
+                    className="cw-pinnable-row cw-virtual-row"
                     data-testid={`library-file-${entry.inclusionId}`}
                     tabIndex={0}
                     {...fileDrop.source(canDragFiles && entry.availability === 'available', () => dragSelection(entry))}
@@ -790,7 +790,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               return (
                 <div
                   key={node.key}
-                  className="cw-pinnable-row"
+                  className="cw-pinnable-row cw-virtual-row"
                   data-testid={`library-file-${entry.inclusionId}`}
                   role="treeitem"
                   aria-selected={isSelected}

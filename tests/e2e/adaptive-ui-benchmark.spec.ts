@@ -6,13 +6,15 @@ import { openProject, post, seedProject, startOwner } from './adaptive-ui-helper
 
 // Compares two production Web builds against the same local service. Set CWOS_BENCH_BEFORE to the older dist folder.
 const before = process.env.CWOS_BENCH_BEFORE;
+const fileCount = Number(process.env.CWOS_BENCH_FILES ?? 150);
+const rounds = Number(process.env.CWOS_BENCH_ROUNDS ?? 7);
 
 test('Web build performance, before and after', async ({ page, request }, info) => {
   test.skip(!before, 'CWOS_BENCH_BEFORE is not set');
-  test.setTimeout(580_000);
+  test.setTimeout(1_500_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await startOwner(page, request, 'bench.owner@adaptive.test', 'Bench Owner', 'Adaptive Benchmark');
-  const { projectId, inclusions } = await seedProject(page, 'Benchmark Project', Array.from({ length: 150 }, (_, i) => `Plan-${String(i).padStart(3, '0')}.dwg`));
+  const { projectId, inclusions } = await seedProject(page, 'Benchmark Project', Array.from({ length: fileCount }, (_, i) => `Plan-${String(i).padStart(4, '0')}.dwg`));
   await post(page, '/v1/sources/orgs/stages', { stages: ['Concept', 'Tender', 'Issued'].map((label, sortOrder) => ({ label, sortOrder, isActive: true })) });
 
   const dists = { before: path.resolve(before!), after: path.resolve('apps/web/dist') };
@@ -37,7 +39,7 @@ test('Web build performance, before and after', async ({ page, request }, info) 
     return (end.TaskDuration! - start.TaskDuration!) * 1000;
   };
   const samples: Record<string, Array<Record<string, number>>> = { before: [], after: [] };
-  for (let round = 0; round < 7; round += 1) {
+  for (let round = 0; round < rounds; round += 1) {
     for (variant of round % 2 ? (['after', 'before'] as const) : (['before', 'after'] as const)) {
       const row: Record<string, number> = {};
       row.startupMs = await time(async () => { await page.goto('/'); await page.getByTestId('home-workspace').waitFor(); });
@@ -82,7 +84,7 @@ test('Web build performance, before and after', async ({ page, request }, info) 
   const median = (values: number[]) => Math.round([...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]! * 10) / 10;
   const summary = Object.fromEntries(Object.entries(samples).map(([name, rows]) => [name,
     Object.fromEntries([...new Set(rows.flatMap(Object.keys))].map((key) => [key, median(rows.filter((r) => key in r).map((r) => r[key]!))]))]));
-  await fs.writeFile(info.outputPath('performance.json'), JSON.stringify({ rounds: 6, files: 150, summary, samples }, null, 2));
+  await fs.writeFile(info.outputPath('performance.json'), JSON.stringify({ rounds: rounds - 1, files: fileCount, summary, samples }, null, 2));
   console.info(JSON.stringify(summary, null, 1));
-  expect(samples.after).toHaveLength(6);
+  expect(samples.after).toHaveLength(rounds - 1);
 });

@@ -1,4 +1,5 @@
-import { CustomPanels } from '../components/CustomPanels';
+import { CustomPanels, MoveHandle } from '../components/CustomPanels';
+import { useItemDrag } from '../components/useItemDrag';
 import { anchorPanelEnd, anchorPanelStart } from '../components/anchorPanel';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import {
   sanitizeRichTextHtml,
   selectOverviewNotesPreview,
   shouldCollapseAboutContent,
+  moveNoteInOrder,
   sortProjectNotes,
   stripRichTextToPlainText
 } from '@cwos/domain';
@@ -106,6 +108,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   onRenameCategory,
   onDeleteCategory,
   onUpdatePreferences,
+  onLoadNotesOrder,
+  onSaveNotesOrder,
   attachmentsByNoteId,
   onLoadNoteAttachments,
   linkableFiles,
@@ -211,10 +215,41 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
   // Derived lists
   const notesPreview = useMemo(() => selectOverviewNotesPreview(notes, 5), [notes]);
+  const manual = preferences.sortBy === 'manual';
+  const [notesOrder, setNotesOrder] = useState<{ projectId: string; ids: string[] } | null>(null);
+  const [notesOrderError, setNotesOrderError] = useState<string | null>(null);
+  const loadNotesOrder = useRef(onLoadNotesOrder);
+  loadNotesOrder.current = onLoadNotesOrder;
+  useEffect(() => {
+    const load = loadNotesOrder.current;
+    if (!manual || !load) return;
+    let current = true;
+    setNotesOrderError(null);
+    load().then(
+      (ids) => { if (current) setNotesOrder({ projectId, ids }); },
+      () => { if (current) setNotesOrderError('Your Notes order could not be loaded. Notes are shown newest first.'); }
+    );
+    return () => { current = false; };
+  }, [manual, projectId]);
+  const savedOrder = useMemo(() => (notesOrder?.projectId === projectId ? notesOrder.ids : []), [notesOrder, projectId]);
   const filteredAndSortedNotes = useMemo(() => {
     const filtered = filterProjectNotes(notes, categoryFilter, 'active');
-    return sortProjectNotes(filtered, preferences.sortBy);
-  }, [notes, categoryFilter, preferences.sortBy]);
+    return sortProjectNotes(filtered, preferences.sortBy, savedOrder);
+  }, [notes, categoryFilter, preferences.sortBy, savedOrder]);
+  const canReorderNotes = manual && Boolean(onSaveNotesOrder) && notesOrder?.projectId === projectId && filteredAndSortedNotes.length > 1;
+  const noteDrag = useItemDrag<string>();
+  /** Moves a Note to another Note's place in the full order, so a Category filter never loses the hidden Notes' places. */
+  const moveNote = (noteId: string, targetId: string) => {
+    const everyNote = sortProjectNotes(filterProjectNotes(notes, 'all', 'active'), 'manual', savedOrder).map((n) => n.id);
+    const ids = moveNoteInOrder(everyNote, noteId, targetId);
+    const previous = notesOrder;
+    setNotesOrder({ projectId, ids });
+    setNotesOrderError(null);
+    void onSaveNotesOrder!(ids).catch(() => {
+      setNotesOrder(previous);
+      setNotesOrderError('The new Notes order could not be saved. Try again.');
+    });
+  };
 
   const activeCategoryLabel = useMemo(() => {
     if (categoryFilter === 'all') return 'All Notes';
@@ -1533,7 +1568,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       [
                         { id: 'last_edited_desc', label: 'Last edited — newest first' },
                         { id: 'name_asc', label: 'Name A–Z' },
-                        { id: 'category_asc', label: 'Category A–Z' }
+                        { id: 'category_asc', label: 'Category A–Z' },
+                        ...(onSaveNotesOrder ? [{ id: 'manual' as const, label: 'My order' }] : [])
                       ] as Array<{ id: NotesSortOption; label: string }>
                     ).map((opt) => (
                       <Button
@@ -1661,6 +1697,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               overflow: 'hidden'
             }}
           >
+            {notesOrderError ? (
+              <div role="alert" style={{ padding: '8px 14px', fontSize: '13px', color: 'var(--cw-danger)' }}>{notesOrderError}</div>
+            ) : null}
             {filteredAndSortedNotes.length === 0 ? (
               <div style={{ padding: 'var(--cw-space-5)', textAlign: 'center' }}>
                 <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
@@ -1681,13 +1720,21 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredAndSortedNotes.map((note) => (
+                  {filteredAndSortedNotes.map((note, index) => (
                     <tr
                       key={note.id}
                       data-testid={`notes-list-row-${note.id}`}
                       style={{ borderBottom: '1px solid var(--cw-border-subtle)' }}
+                      {...(canReorderNotes ? noteDrag.target(note.id, (dragged) => (dragged[0] !== note.id ? 'move' : null), (dragged) => moveNote(dragged[0]!, note.id)) : {})}
                     >
-                      <td style={{ padding: '10px 14px' }}>
+                      <td style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {canReorderNotes ? (
+                          <MoveHandle label={note.title} drag={noteDrag.source(true, () => [note.id])}
+                            onMove={(delta) => {
+                              const neighbour = filteredAndSortedNotes[index + delta];
+                              if (neighbour) moveNote(note.id, neighbour.id);
+                            }} />
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => openExistingNote(note, 'notes_list')}

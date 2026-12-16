@@ -3,8 +3,11 @@ import React, { useMemo, useState } from 'react';
 import {
   BoardSummaryItem,
   BoardTemplateDefinition,
+  moveItem,
   VisualBoardMeta
 } from '@cwos/domain';
+import { MoveHandle } from '../components/CustomPanels';
+import { useItemDrag } from '../components/useItemDrag';
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { Dialog } from '../components/Overlays';
@@ -34,6 +37,8 @@ export interface VisualBoardsHomeProps {
   onRestoreBoard?: (boardId: string) => Promise<void>;
   onLoadTrashedBoards?: () => Promise<BoardSummaryItem[]>;
   onSearchBoards?: (q: string) => Promise<VisualBoardSearchHit[]>;
+  /** Saves the order of the person's own top-level Boards. Shared Boards keep their owner's order. */
+  onReorderBoards?: (boardIds: string[]) => Promise<void>;
 }
 
 export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
@@ -49,7 +54,8 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
   onDeleteBoard,
   onRestoreBoard,
   onLoadTrashedBoards,
-  onSearchBoards
+  onSearchBoards,
+  onReorderBoards
 }) => {
   const [newOpen, setNewOpen] = useState(false);
   const [newName, setNewName] = useState('');
@@ -64,7 +70,32 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
   const openNewBoard = () => setNewOpen(true);
   useWorkspaceShortcut('createBoard', !isRestricted && !newOpen && !trashOpen && !templatesOpen, openNewBoard);
 
-  const rootBoards = useMemo(() => boards.filter((b) => !b.parentBoardId), [boards]);
+  const [order, setOrder] = useState<{ basis: VisualBoardMeta[]; ids: string[] } | null>(null);
+  const [reorderError, setReorderError] = useState<string | null>(null);
+  const rootBoards = useMemo(() => {
+    const roots = boards.filter((b) => !b.parentBoardId);
+    // A local order applies only to the list it was made from, so a refresh always wins.
+    if (!order || order.basis !== boards) return roots;
+    const rank = new Map(order.ids.map((id, index) => [id, index]));
+    const own = roots.filter((b) => rank.has(b.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    let next = 0;
+    return roots.map((b) => (rank.has(b.id) ? own[next++]! : b));
+  }, [boards, order]);
+  const ownRootIds = rootBoards.filter((b) => b.accessLevel === 'owner').map((b) => b.id);
+  const canReorder = Boolean(onReorderBoards) && !isRestricted && searchHitsIsEmpty(query) && ownRootIds.length > 1;
+  const drag = useItemDrag<string>();
+  const reorder = (id: string, to: number) => {
+    const from = ownRootIds.indexOf(id);
+    if (from < 0 || to < 0 || to >= ownRootIds.length || from === to) return;
+    const ids = moveItem(ownRootIds, from, to);
+    const previous = order;
+    setOrder({ basis: boards, ids });
+    setReorderError(null);
+    void onReorderBoards!(ids).catch(() => {
+      setOrder(previous);
+      setReorderError('The new Board order could not be saved. Try again.');
+    });
+  };
   const childrenByParent = useMemo(() => {
     const map = new Map<string, VisualBoardMeta[]>();
     for (const b of boards) {
@@ -201,6 +232,8 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
         </div>
       ) : null}
 
+      {reorderError ? <div role="alert" style={{ fontSize: '13px', color: 'var(--cw-danger)' }}>{reorderError}</div> : null}
+
       {/* Boards Grid */}
       {boards.length === 0 && loadState !== 'ready' ? (
         <ListStatus state={loadState} label="Boards" columns={3} rowHeight={120} onRetry={onReload} />
@@ -233,10 +266,12 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
         >
           {(rootBoards.length > 0 ? rootBoards : boards).map((b) => {
             const subBoards = childrenByParent.get(b.id) ?? [];
+            const movable = canReorder && b.accessLevel === 'owner' && !b.parentBoardId;
             return (
               <div
                 key={b.id}
                 data-testid={`visual-board-card-${b.id}`}
+                {...(movable ? drag.target(b.id, (dragged) => (dragged[0] !== b.id ? 'move' : null), (dragged) => reorder(dragged[0]!, ownRootIds.indexOf(b.id))) : {})}
                 style={{
                   border: '1px solid var(--cw-border-subtle)',
                   borderRadius: '10px',
@@ -247,9 +282,13 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                   boxShadow: 'var(--cw-shadow-sm)'
                 }}
               >
-                <div style={{ height: '6px', background: b.coverColor || 'var(--cw-primary-action, #182137)' }} />
                 <div style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                    {movable ? (
+                      <MoveHandle label={b.name} drag={drag.source(true, () => [b.id])}
+                        onMove={(delta) => reorder(b.id, ownRootIds.indexOf(b.id) + delta)} />
+                    ) : null}
+                    <span aria-hidden="true" style={{ width: '10px', height: '10px', flex: '0 0 auto', borderRadius: '50%', border: '1px solid var(--cw-border-subtle)', background: b.coverColor || 'var(--cw-bg-subtle)' }} />
                     <button
                       type="button"
                       onClick={() => onOpenBoard(b.id)}
@@ -258,6 +297,8 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                         background: 'transparent',
                         padding: 0,
                         textAlign: 'left',
+                        flex: 1,
+                        minWidth: 0,
                         font: 'inherit',
                         fontSize: '15px',
                         fontWeight: 600,
@@ -443,3 +484,5 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
     </section>
   );
 };
+
+const searchHitsIsEmpty = (query: string) => query.trim() === '';

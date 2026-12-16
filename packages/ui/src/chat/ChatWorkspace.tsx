@@ -165,7 +165,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   };
 
   const row = (item: ChatConversation) => (
-    <button key={item.id} type="button" data-testid="chat-conversation" className="cw-chat-row" aria-current={item.id === selectedId ? 'true' : undefined}
+    <button key={item.id} type="button" data-testid="chat-conversation" className="cw-chat-row cw-virtual-row" aria-current={item.id === selectedId ? 'true' : undefined}
       aria-label={`${item.title}${item.unreadCount ? `, ${item.unreadCount} unread` : ''}${item.muted ? ', muted' : ''}`}
       onClick={() => { setQuery(''); onSelect({ conversationId: item.id, messageId: null }); }}
       onKeyDown={(event) => { const at = contextMenuKeyboardAnchor(event); if (at) setMenu({ item, ...at }); }} {...trigger(item)}>

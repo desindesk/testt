@@ -1155,7 +1155,7 @@ export const webApiClient = {
       }>;
       totalDocumentsEntries: number;
       preferences: {
-        sortBy: 'last_edited_desc' | 'name_asc' | 'category_asc';
+        sortBy: 'last_edited_desc' | 'name_asc' | 'category_asc' | 'manual';
         showCategory: boolean;
         showLastEdited: boolean;
       };
@@ -1411,21 +1411,32 @@ export const webApiClient = {
     );
   },
 
+  getNotesOrder(projectId: string) {
+    return apiFetch<{ noteIds: string[] }>(`/v1/projects/${encodeURIComponent(projectId)}/notes-order`, { method: 'GET' });
+  },
+
+  saveNotesOrder(projectId: string, noteIds: string[]) {
+    return apiFetch<{ noteIds: string[] }>(`/v1/projects/${encodeURIComponent(projectId)}/notes-order`, {
+      method: 'PUT',
+      body: JSON.stringify({ noteIds })
+    });
+  },
+
   getNotesViewPreferences() {
     return apiFetch<{
-      sortBy: 'last_edited_desc' | 'name_asc' | 'category_asc';
+      sortBy: 'last_edited_desc' | 'name_asc' | 'category_asc' | 'manual';
       showCategory: boolean;
       showLastEdited: boolean;
     }>('/v1/preferences/notes-view', { method: 'GET' });
   },
 
   updateNotesViewPreferences(body: {
-    sortBy?: 'last_edited_desc' | 'name_asc' | 'category_asc';
+    sortBy?: 'last_edited_desc' | 'name_asc' | 'category_asc' | 'manual';
     showCategory?: boolean;
     showLastEdited?: boolean;
   }) {
     return apiFetch<{
-      sortBy: 'last_edited_desc' | 'name_asc' | 'category_asc';
+      sortBy: 'last_edited_desc' | 'name_asc' | 'category_asc' | 'manual';
       showCategory: boolean;
       showLastEdited: boolean;
     }>('/v1/preferences/notes-view', {

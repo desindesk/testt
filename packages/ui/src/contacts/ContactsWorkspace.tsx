@@ -643,6 +643,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 <button
                   key={person.id}
                   type="button"
+                  className="cw-virtual-row"
                   onClick={() => void onSelectPerson(person.id)}
                   style={{
                     display: 'flex',

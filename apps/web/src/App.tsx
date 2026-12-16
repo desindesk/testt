@@ -426,6 +426,13 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
       'Drag Projects, Tasks, Schedule items and files onto a valid destination. Select several items first to move them together; the preview shows how many. Places that cannot accept the items are marked, and lists scroll when you drag near their edge. Press Escape to cancel a drag. To copy a file into another folder instead of moving it, hold Ctrl or Alt as you drop. Moving files to another folder asks you to confirm first.'
   },
   {
+    id: 'personal_order',
+    category: 'Drag and Drop',
+    title: 'Arrange Notes and Boards in your own order',
+    summary:
+      'In a Project\'s Notes list, open View and choose My order, then drag a Note by its handle, or focus the handle and use the arrow keys. New Notes appear at the top until you move them. In Boards, drag your own Boards the same way. Your order is personal, follows you to other devices and does not change anyone else\'s view. Boards shared with you keep their owner\'s order.'
+  },
+  {
     id: 'drop_files',
     category: 'Drag and Drop',
     title: 'Drop files from your computer',
@@ -4793,6 +4800,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               const res = await webApiClient.searchVisualBoards(q);
               return res.results;
             }}
+            onReorderBoards={async (boardIds) => {
+              await webApiClient.reorderPersonalBoards(boardIds);
+              await refreshPersonalBoards();
+            }}
           />
         );
 
@@ -5241,6 +5252,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       }
                     }
                   }}
+                  onLoadNotesOrder={isOffline ? undefined : async () => (await webApiClient.getNotesOrder(proj.id)).noteIds}
+                  onSaveNotesOrder={isOffline ? undefined : async (noteIds) => { await webApiClient.saveNotesOrder(proj.id, noteIds); }}
                   attachmentsByNoteId={overviewAttachmentsByNote}
                   onLoadNoteAttachments={async (noteId) => {
                     if (isOffline) return;

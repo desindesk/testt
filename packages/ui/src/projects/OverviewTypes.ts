@@ -158,6 +158,9 @@ export interface ProjectOverviewViewProps {
 
   // Personal Preferences
   onUpdatePreferences: (patch: Partial<NotesViewPreferences>) => Promise<void> | void;
+  /** This person's own Notes order for the Project, used by the My order sort. */
+  onLoadNotesOrder?: () => Promise<string[]>;
+  onSaveNotesOrder?: (noteIds: string[]) => Promise<void>;
 
   // Attachments
   attachmentsByNoteId: Record<string, OverviewNoteAttachmentItem[]>;

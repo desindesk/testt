@@ -836,11 +836,17 @@ export const UpdateNoteAttachmentDefaultRequestSchema = z.object({
 export type UpdateNoteAttachmentDefaultRequest = z.infer<typeof UpdateNoteAttachmentDefaultRequestSchema>;
 
 export const UpdateNotesViewPreferencesRequestSchema = z.object({
-  sortBy: z.enum(['last_edited_desc', 'name_asc', 'category_asc']).optional(),
+  sortBy: z.enum(['last_edited_desc', 'name_asc', 'category_asc', 'manual']).optional(),
   showCategory: z.boolean().optional(),
   showLastEdited: z.boolean().optional()
 });
 export type UpdateNotesViewPreferencesRequest = z.infer<typeof UpdateNotesViewPreferencesRequestSchema>;
+
+/** A person's own order of one Project's Notes. Personal only; it changes nothing for anyone else. */
+export const UpdateNotesOrderRequestSchema = z.object({
+  noteIds: z.array(z.string().uuid()).max(5000)
+});
+export type UpdateNotesOrderRequest = z.infer<typeof UpdateNotesOrderRequestSchema>;
 
 // Phase 09 â€” Project Documents personal Sort & folder expansion preferences
 export const UpdateProjectDocumentsPreferencesRequestSchema = z.object({

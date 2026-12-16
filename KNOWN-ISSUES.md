@@ -70,3 +70,6 @@ Native Project file pins are device-local and are shown only when the source can
 - **Specifications do not yet describe Chat.** Product Revision 5, UX Revision 5 and Technical Draft v4 were not edited; the owner should approve the Chat, layout and attachment behaviour before it is written into them.
 - **Desktop installers were not rebuilt** for this work. Only the Web build ran.
 - **No native Android or iOS project exists**, so mobile builds are not possible.
+- **Live AI answers are untested.** The `api.openai.com` credential on the `testt` environment is rejected by OpenAI ("nop"). Replace it in that environment's network secrets with a valid key.
+- **Wide Tasks table rows are not virtualised.** `content-visibility` has no effect on table rows, and the Tasks list is bounded by the person's own Tasks.
+- **Chat messages are not virtualised.** History loads 40 at a time, and estimated heights would misplace message links.

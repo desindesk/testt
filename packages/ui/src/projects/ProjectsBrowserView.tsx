@@ -153,7 +153,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
 
   return (
     <div
-      className="cw-pinnable-row"
+      className="cw-pinnable-row cw-virtual-row"
       {...drag}
       onContextMenu={(event) => {
         if (!menuItems.length) return;

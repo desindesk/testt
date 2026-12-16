@@ -2190,3 +2190,10 @@ body,
   min-width: 0;
   text-overflow: ellipsis;
 }
+
+/* Long lists: rows outside the scrolled view skip layout and paint, but stay in the page for keyboard, find and
+   screen readers. "auto" remembers each row's real height once it has been seen. A row that is focused or holds an
+   open menu or picker renders normally, because containment would clip panels that open inside it. */
+.cw-virtual-row { content-visibility: auto; contain-intrinsic-size: auto 44px; }
+.cw-virtual-row:focus-within,
+.cw-virtual-row:has([aria-expanded='true']) { content-visibility: visible; }

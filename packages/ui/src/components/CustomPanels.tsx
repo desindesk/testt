@@ -31,7 +31,7 @@ export function usePanelLayout(key: string, panels: PanelDefinition[]) {
 }
 
 /** Moves with the pointer or the arrow keys. Focus stays on the handle. */
-const MoveHandle: React.FC<{ label: string; onMove: (delta: -1 | 1) => void; drag: object }> = ({ label, onMove, drag }) => (
+export const MoveHandle: React.FC<{ label: string; onMove: (delta: -1 | 1) => void; drag: object }> = ({ label, onMove, drag }) => (
   <button type="button" className="cw-move-handle" aria-label={`Move ${label}`} title="Drag, or use the arrow keys" {...drag}
     onKeyDown={(event) => {
       const delta = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : 0;

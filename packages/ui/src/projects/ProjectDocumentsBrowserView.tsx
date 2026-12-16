@@ -575,7 +575,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     return (
       <div key={node.key} data-testid={`doc-node-${entry.inclusionId}`}>
         <div
-          className="cw-pinnable-row"
+          className="cw-pinnable-row cw-virtual-row"
           role="treeitem"
           aria-expanded={entry.isDirectory ? isExpanded : undefined}
           aria-selected={isSelected}

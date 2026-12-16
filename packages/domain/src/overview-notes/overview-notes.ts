@@ -5,7 +5,12 @@ import { LIFECYCLE_CONSTANTS, SourceAvailabilityState, StorageProviderKind } fro
  * Authority: Product §§8.1, 9, 13, 22.2–24; UX §§14.1, 20C, 21.3, 29, 31–32; Tech §§20, 27, 31.1–31.5
  */
 
-export type NotesSortOption = 'last_edited_desc' | 'name_asc' | 'category_asc';
+export type NotesSortOption = 'last_edited_desc' | 'name_asc' | 'category_asc' | 'manual';
+
+export const NOTES_SORT_OPTIONS: readonly NotesSortOption[] = ['last_edited_desc', 'name_asc', 'category_asc', 'manual'];
+
+/** Most Note ids kept in one personal Notes order. Notes beyond it simply sort newest first. */
+export const MAX_PERSONAL_NOTES_ORDER = 5000;
 
 export type NotesCategoryFilter = 'all' | 'uncategorised' | string;
 
@@ -286,13 +291,24 @@ function compareAlphaAsc(a: string, b: string): number {
  * - last_edited_desc (default): newest edited first.
  * - name_asc: Title A–Z.
  * - category_asc: alphabetic Categories A–Z first, newest-edited first within each Category, uncategorised last.
+ * - manual: the person's own order for this Project (personal, never shared).
  */
-export function sortProjectNotes<T extends Pick<ProjectNoteSummary, 'title' | 'categoryName' | 'updatedAt'>>(
+export function sortProjectNotes<T extends Pick<ProjectNoteSummary, 'title' | 'categoryName' | 'updatedAt'> & { id?: string }>(
   notes: readonly T[],
-  sortBy: NotesSortOption
+  sortBy: NotesSortOption,
+  manualOrder: readonly string[] = []
 ): T[] {
   const copy = [...notes];
+  // My order: Notes not yet arranged come first, newest first, then the person's own order.
+  const rank = new Map(manualOrder.map((id, index) => [id, index]));
   copy.sort((a, b) => {
+    if (sortBy === 'manual') {
+      const ra = a.id === undefined ? undefined : rank.get(a.id);
+      const rb = b.id === undefined ? undefined : rank.get(b.id);
+      if (ra !== undefined && rb !== undefined) return ra - rb;
+      if (ra !== undefined) return 1;
+      if (rb !== undefined) return -1;
+    }
     if (sortBy === 'name_asc') {
       const nameDiff = compareAlphaAsc(a.title, b.title);
       return nameDiff !== 0 ? nameDiff : compareTimestampDesc(a.updatedAt, b.updatedAt);
@@ -419,4 +435,15 @@ export function evaluateAttachmentCollaboratorWarning(params: {
     return 'This storage connection is personal; other Project collaborators may not have provider access to open this attachment.';
   }
   return null;
+}
+
+/** Moves one Note to where another sits, in the full personal order of the Notes shown. */
+export function moveNoteInOrder(orderedIds: readonly string[], noteId: string, targetId: string): string[] {
+  const from = orderedIds.indexOf(noteId);
+  const to = orderedIds.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) return [...orderedIds];
+  const next = [...orderedIds];
+  next.splice(from, 1);
+  next.splice(to, 0, noteId);
+  return next;
 }

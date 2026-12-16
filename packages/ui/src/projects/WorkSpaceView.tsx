@@ -1115,7 +1115,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     return (
       <div
         key={entry.inclusionId}
-        className="cw-pinnable-row"
+        className="cw-pinnable-row cw-virtual-row"
         role="row"
         tabIndex={0}
         aria-selected={selected}
