@@ -49,6 +49,7 @@ export default defineConfig({
         test: {
           name: 'native',
           include: ['tests/native/**/*.test.ts'],
+          globalSetup: ['tests/native/electron-binary.setup.ts'],
           environment: 'node',
           testTimeout: 30_000
         }
