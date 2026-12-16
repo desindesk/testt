@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 
 describe('Real Electron Runtime Security, SafeStorage SQLite & UtilityProcess Validation (T-DESK-01 / OPS-01 / §40)', () => {
   it('boots real Electron BrowserWindow, DPAPI safeStorage + encrypted LocalSqliteStore roundtrip, strict CSP, preload bridge, and utilityProcess scan', async () => {
-    const electronBin = path.resolve(process.cwd(), 'node_modules/electron/dist/electron.exe');
+    // The electron package downloads its binary on first use and returns the path for this platform.
+    const electronBin = createRequire(path.resolve(process.cwd(), 'package.json'))('electron') as string;
     const preloadPath = path.resolve(process.cwd(), 'apps/desktop/dist/preload/index.js');
     const sqliteStoreModulePath = path.resolve(
       process.cwd(),
@@ -297,7 +299,7 @@ app.whenReady().then(async () => {
       .split(/\r?\n/)
       .find((line) => line.startsWith('ELECTRON_PROBE_JSON:'));
 
-    expect(run.status, `Electron stderr: ${run.stderr}`).toBe(0);
+    expect(run.status, `Electron error: ${run.error?.message ?? 'none'}; stderr: ${run.stderr}`).toBe(0);
     expect(markerLine, `Missing probe output. stdout=${run.stdout} stderr=${run.stderr}`).toBeTruthy();
 
     const parsed = JSON.parse(markerLine!.slice('ELECTRON_PROBE_JSON:'.length)) as {
