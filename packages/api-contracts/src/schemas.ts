@@ -1617,6 +1617,11 @@ export type ChatSummariseRequest = z.infer<typeof ChatSummariseRequestSchema>;
 
 // Personal layouts
 const PanelIdsSchema = z.array(z.string().regex(/^[a-z0-9_]{1,40}$/)).max(40);
+const PanelIdKeySchema = z.string().regex(/^[a-z0-9_]{1,40}$/);
 export const PanelLayoutSchema = z.object({
-  order: PanelIdsSchema, hidden: PanelIdsSchema, collapsed: PanelIdsSchema, half: PanelIdsSchema
+  order: PanelIdsSchema, hidden: PanelIdsSchema, collapsed: PanelIdsSchema, half: PanelIdsSchema,
+  spans: z.record(PanelIdKeySchema, z.union([z.literal(4), z.literal(6), z.literal(8), z.literal(12)])).optional()
+    .refine((v) => !v || Object.keys(v).length <= 40, 'Too many panels'),
+  heights: z.record(PanelIdKeySchema, z.number().int().min(120).max(1600)).optional()
+    .refine((v) => !v || Object.keys(v).length <= 40, 'Too many panels')
 });

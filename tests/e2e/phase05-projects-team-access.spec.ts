@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openModule } from './adaptive-ui-helpers';
 
 test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Groups, Access & Lifecycle', () => {
   test('verifies full-stack Global Projects, compact rows, Section/Subsection hierarchy, My Projects filtering, Project Team/Groups/Access separation, Archive/Trash/Restore, live revocation & Mobile layout', async ({
@@ -35,7 +36,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     const orgId = orgJson.activeOrganisation.orgId;
 
     // 2. Navigate to Global Projects, verify compact UI, build Section + Subsection hierarchy, reorder, rename & create Project
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
     await expect(page.getByTestId('projects-filter-active')).toHaveAttribute('aria-selected', 'true');
 
@@ -151,7 +152,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await onboardMember(memberBPage, 'member.b@atelier.test', 'google-oauth2|p5-mem-b', 'Member Kabir');
 
     // Member A creates "Solo Brief" (Member A only; no Admin involvement!)
-    await memberAPage.getByTestId('global-nav-projects').click();
+    await openModule(memberAPage, 'projects');
     await memberAPage.getByTestId('new-project-button').click();
     await memberAPage.getByLabel(/Project name/i).fill('Solo Brief');
     await memberAPage.getByTestId('confirm-new-project').click();

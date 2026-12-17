@@ -163,3 +163,19 @@ Completed on 2026-12-16 in the `claude/creative-work-os-ui-e59536` worktree, on 
   - **Benchmark** (`adaptive-ui-benchmark.spec.ts`, now with `CWOS_BENCH_FILES` and `CWOS_BENCH_ROUNDS`), 1,000 files, 3 measured rounds, median main-thread ms before → after: resize 2547 → 618, scroll 1549 → 1137, Project open 1080 → 829. Stage open 431 → 422 and Stage create 434 → 487 overlap within noise, and heap is unchanged. At 150 files: resize 485 → 279, scroll 660 → 577.
   - **Evidence.** Typecheck and lint exit 0, build exit 0. Unit 173/173, integration 92/92, security 17/17. Playwright 18 passed, 1 skipped (the benchmark needs `CWOS_BENCH_BEFORE`), and 1 failed (the known My Work expectation). The new `personal-ordering.spec.ts` passes.
   - **Live AI.** The session moved to a personal `testt` environment, and an `api.openai.com` credential is configured there, but OpenAI rejects its value (401, "Incorrect API key provided: nop"), so live answers remain untested.
+
+## Standalone Home, flexible Project workspace, sidebar Chat, universal shortcuts · 2026-12-17
+
+- **Implemented:**
+  - **Home:** the standalone Home is restored as the authoritative layout (greeting, AI & Search, authorised module row in semantic colours; no sidebar, tabs, date line or logo). The top navigation appears only off Home, and the product name returns Home.
+  - **Chat:** it moves from the top navigation to the workspace sidebar, below Meetings and above Pinned, with an unread count.
+  - **Project panels:** they gain width (a third, half, two thirds, full) and height resizing by drag or keyboard, with snapping, live outline and Escape to cancel. Sizes sync per account and stack on narrow screens. The Work Space (Files) tab is locked first.
+  - **Shortcuts:** new commands are Files, Notifications, My Profile, the shortcut list, Pin and panel collapse. New fixed keys are Ctrl/Cmd+K, ?, Delete on rows (safe or confirmed actions only), R and E on Chat messages, Alt+Page Up/Down for Project sections, and desktop Back/Forward.
+  - **Shortcut list:** it gains search, names the command that holds each taken key, and shows hints in tooltips and menus.
+  - **AI & Search attachments:** the menu is now Attach File, Attach Image, Select from Project Files and Select from Library, and chips show type, size and status.
+  - **Docs and Help:** Help & Guide, Product/UX/Technical Approved Amendment (2026-12-17) and AGENTS.md are updated.
+- **Evidence (Linux container):**
+  - **Static checks and build:** typecheck, `eslint .` and `npm run build` all exit 0.
+  - **Vitest:** unit 186/186, integration 92/92, security 17/17, native 20/23 (the same three Linux-only failures as before this work).
+  - **Playwright:** 21 passed and 1 skipped (benchmark), against the pre-installed Chromium. New specs are `flexible-workspace.spec.ts` and `universal-shortcuts.spec.ts`, and the responsive check now includes Chat (198 screen and size checks).
+- **Not done here:** Windows installer (needs Windows tooling), Android/iOS (no native projects).

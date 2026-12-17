@@ -3,7 +3,7 @@ import { AttachmentChip, fileSize, useImagePreview } from '../chat/ChatParts';
 import { anchorPanelStart } from '../components/anchorPanel';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
-import { ComposerAttachmentsContext, type ComposerFile } from './composerAttachments';
+import { acceptedImageTypes, attachmentDetail, ComposerAttachmentsContext, type ComposerFile } from './composerAttachments';
 import { Button } from '../components/Button';
 import { AttachIcon, SendIcon, Sparkle } from '../components/Icons';
 import { LoadingSpinner } from '../components/Loading';
@@ -43,8 +43,9 @@ const ComposerRow: React.FC<{ stacked: boolean; children: React.ReactNode }> = (
   <div className="cw-composer-row" data-stacked={stacked}>{children}</div>
 );
 
-const FilePreview: React.FC<{ item: ComposerFile; disabled: boolean; onRemove: () => void }> = ({ item, disabled, onRemove }) => (
-  <AttachmentChip name={item.file.name} detail={fileSize(item.file.size)} previewUrl={useImagePreview(item.file)} onRemove={disabled ? undefined : onRemove} />
+const FilePreview: React.FC<{ item: ComposerFile; status: string; disabled: boolean; onRemove: () => void }> = ({ item, status, disabled, onRemove }) => (
+  <AttachmentChip name={item.file.name} detail={attachmentDetail(item.file.name, fileSize(item.file.size), status)}
+    previewUrl={useImagePreview(item.file)} onRemove={disabled ? undefined : onRemove} />
 );
 
 /**
@@ -73,6 +74,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
   const [attachOpen, setAttachOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
   const attachMenu = useRef<HTMLDivElement>(null);
   useTemporaryOverlay(attachOpen, {
     contains: (path) => attachMenu.current !== null && path.includes(attachMenu.current),
@@ -103,6 +105,15 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
   };
   const fromDevice = (list: Iterable<File>) => addFiles([...list].map((file) => ({ key: crypto.randomUUID(), file })));
   const openFilePicker = () => { setAttachOpen(false); fileInput.current?.click(); };
+  const openImagePicker = () => { setAttachOpen(false); imageInput.current?.click(); };
+  const imageTypes = attachments ? acceptedImageTypes(attachments.accept) : [];
+  const pickExisting = (source: 'project' | 'library') => {
+    if (!attachments?.pickFromWorkspace) return;
+    setAttachOpen(false);
+    // The picker shows its own reading progress and Cancel; chosen files arrive here once read.
+    attachments.pickFromWorkspace(source).then(addFiles, (error: unknown) =>
+      setFileNotice(error instanceof Error ? error.message : 'The file could not be read.'));
+  };
   useWorkspaceShortcut('attachFile', Boolean(attachments?.enabled), openFilePicker);
 
   const submitting = isSubmitting || localSubmitting;
@@ -227,7 +238,8 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
         <>
           <div className="cw-attachment-list" aria-label="Attached files">
             {files.map((item) => (
-              <FilePreview key={item.key} item={item} disabled={submitting} onRemove={() => { setFiles((current) => current.filter((f) => f.key !== item.key)); setFileNotice(''); }} />
+              <FilePreview key={item.key} item={item} status={submitting ? 'Sending…' : 'Ready'} disabled={submitting}
+                onRemove={() => { setFiles((current) => current.filter((f) => f.key !== item.key)); setFileNotice(''); }} />
             ))}
           </div>
           <p className="cw-composer-note">
@@ -271,21 +283,28 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
         <div ref={attachMenu} style={{ position: 'relative', flexShrink: 0 }}>
           <button type="button" className="cw-icon-button" data-testid="composer-attach" aria-label="Attach files" disabled={submitting || !attachments.enabled}
             title={attachments.enabled ? `Attach files (${workspaceShortcutLabel('attachFile')})` : attachments.reason ?? undefined}
-            aria-haspopup={attachments.pickFromWorkspace ? 'menu' : undefined} aria-expanded={attachments.pickFromWorkspace ? attachOpen : undefined}
-            onClick={() => (attachments.pickFromWorkspace ? setAttachOpen(!attachOpen) : openFilePicker())}>
+            aria-haspopup="menu" aria-expanded={attachOpen}
+            onClick={() => setAttachOpen(!attachOpen)}>
             <AttachIcon />
           </button>
           {attachOpen ? (
             <div ref={anchorPanelStart} role="menu" aria-label="Attach files" className="cw-menu-panel">
-              <button type="button" role="menuitem" className="cw-menu-row" onClick={openFilePicker}>From this device</button>
-              <button type="button" role="menuitem" className="cw-menu-row" onClick={() => {
-                setAttachOpen(false);
-                attachments.pickFromWorkspace!().then(addFiles, (error: unknown) => setFileNotice(error instanceof Error ? error.message : 'The file could not be read.'));
-              }}>From a Project or the Library</button>
+              <button type="button" role="menuitem" className="cw-menu-row" onClick={openFilePicker}>Attach File</button>
+              {imageTypes.length ? <button type="button" role="menuitem" className="cw-menu-row" onClick={openImagePicker}>Attach Image</button> : null}
+              {attachments.pickFromWorkspace ? (
+                <>
+                  <button type="button" role="menuitem" className="cw-menu-row" onClick={() => pickExisting('project')}>Select from Project Files</button>
+                  <button type="button" role="menuitem" className="cw-menu-row" onClick={() => pickExisting('library')}>Select from Library</button>
+                </>
+              ) : null}
             </div>
           ) : null}
-          <input ref={fileInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" accept={attachments.accept.join(',')}
+          <input ref={fileInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" data-testid="composer-file-input" accept={attachments.accept.join(',')}
             onChange={(e) => { fromDevice([...(e.target.files ?? [])]); e.target.value = ''; }} />
+          {imageTypes.length ? (
+            <input ref={imageInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" data-testid="composer-image-input" accept={imageTypes.join(',')}
+              onChange={(e) => { fromDevice([...(e.target.files ?? [])]); e.target.value = ''; }} />
+          ) : null}
         </div>
       ) : null}
       <button

@@ -60,7 +60,26 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
   dashboardContent,
   children
 }) => {
-  const tabs = useTabOrder('project_tabs', PRIMARY_PROJECT_TABS);
+  // Work Space is the Project's Files area: it always stays first and cannot be moved or hidden.
+  const tabs = useTabOrder('project_tabs', PRIMARY_PROJECT_TABS, ['work_space']);
+  // Alt+Page Down / Alt+Page Up (Option on a Mac) move to the next or previous Project section, in this person's tab order.
+  const sectionKeys = React.useRef({ order: tabs.order, active: activeDestination, select: onSelectDestination, dashboardOpen });
+  sectionKeys.current = { order: tabs.order, active: activeDestination, select: onSelectDestination, dashboardOpen };
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const step = event.key === 'PageDown' ? 1 : event.key === 'PageUp' ? -1 : 0;
+      const { order, active, select, dashboardOpen: onDashboard } = sectionKeys.current;
+      if (!step || onDashboard) return;
+      const index = order.indexOf(active);
+      const next = order[(index < 0 ? 0 : index + step + order.length) % order.length];
+      if (!next) return;
+      event.preventDefault();
+      select(next as ProjectDestination);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-3)' }}>
@@ -196,7 +215,7 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
                 key={tab.id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
-                title="Drag to reorder, or press Ctrl+Shift with an arrow key"
+                title={tabs.isFixed(tab.id) ? undefined : 'Drag to reorder, or press Ctrl+Shift with an arrow key'}
                 {...tabs.tabProps(tab.id)}
                 onClick={() => onSelectDestination(tab.id)}
                 style={{

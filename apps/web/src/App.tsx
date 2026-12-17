@@ -350,7 +350,8 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
     id: 'platform_differences',
     category: 'Navigation',
     title: 'Desktop app and web differences',
-    summary: 'Opening, renaming and moving files on your computer or NAS needs the Desktop app. The web app shows the same Projects, Stages, Tasks and notes. Shortcuts use Ctrl on Windows and Cmd on Mac.'
+    summary:
+      'Opening, renaming and moving files on your computer or NAS needs the Desktop app, and so does choosing Project or Library files for AI & Search. The web app shows the same Projects, Stages, Tasks, Chat and notes. Shortcuts use Alt on Windows and Option on a Mac (Ctrl or Cmd for copy, paste and search). In the Desktop app, Alt+Left and Alt+Right (Cmd+[ and Cmd+] on a Mac) go back and forward; browsers already do this. On phones and tablets, tap Menu for the workspace sidebar, press and hold a message or row for its actions, and use the move handles to rearrange panels.'
   },
   {
     id: 'task_context_actions',
@@ -360,11 +361,39 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
       'Click a Task row to open it, or focus the row and press Enter. To find Delete Task when you have permission, right-click the row or focus it and press Shift+F10. Use the arrow keys to move through menu actions and Enter to choose one. Click elsewhere or press Escape to dismiss the menu. Deleting a Task requires confirmation.'
   },
   {
+    id: 'home_navigation',
+    category: 'Navigation',
+    title: 'Home and moving between areas',
+    summary:
+      'Home is your starting page: a greeting, AI & Search, and buttons for My Work, Projects, Library, People and Contacts, plus Organisation Settings for Admins and Owners. Choose one to open it. Inside the workspace, the top bar and the My Work sidebar (My Projects, Boards, Tasks, Schedule, Meetings, Chat and Pinned) take you anywhere else.'
+  },
+  {
+    id: 'return_home',
+    category: 'Navigation',
+    title: 'Return to Home',
+    summary:
+      'Choose Home in the top bar or the Creative Work OS name at the top left, or press Alt+Shift+1 (Option+Shift+1 on a Mac) from any screen.'
+  },
+  {
+    id: 'fixed_files_area',
+    category: 'Projects & Work Space',
+    title: 'The Files area stays in place',
+    summary:
+      "Work Space is each Project's Files area. It is always the first Project section and cannot be moved or hidden by customising the layout, so your files are always in the same place. You can still create, rename, move and organise files and folders in it as usual. Press Alt+Shift+W in a Project to go straight to it."
+  },
+  {
+    id: 'shortcut_customisation',
+    category: 'Keyboard Shortcuts',
+    title: 'See, search and change shortcuts',
+    summary:
+      'Press ? (outside a text field) or Alt+Shift+G to open the shortcut list in My Profile, Preferences. Search it, choose a different key for a shortcut, or choose Disabled to turn it off. A key another command already uses shows that command\'s name and cannot be chosen, so two shortcuts never clash. Reset shortcuts to defaults restores the original keys. Shortcuts never fire while you type in a text field. Buttons and menus show their shortcut in their tooltip or beside the action.'
+  },
+  {
     id: 'chat_basics',
     category: 'Chat',
     title: 'Send messages in Chat',
     summary:
-      'Open Chat from the top navigation. Choose New to message one person, start a group, or open the conversation for a Project or Team you belong to. Press Enter to send and Shift+Enter for a new line. The Chat badge shows how many messages you have not read.',
+      'Open Chat from the workspace sidebar, below Meetings, or press Alt+Shift+0 from any screen. Choose New to message one person, start a group, or open the conversation for a Project or Team you belong to. Press Enter to send and Shift+Enter for a new line. The count beside Chat shows messages you have not read. Chat is not shown on Home.',
     targetRoute: { view: 'chat' },
     targetLabel: 'Open Chat'
   },
@@ -444,7 +473,7 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
     category: 'Projects & Work Space',
     title: 'Customise a Project layout',
     summary:
-      'In a Project, its Dashboard or Overview, choose Customise layout. Drag a panel or tab by its handle, or focus the handle and use the arrow keys. You can also set panels to half or full width, collapse them and hide optional ones. Choose Restore default layout to undo your changes. Your layout follows your account to your other devices and does not change anyone else\'s.'
+      'In a Project, its Dashboard or Overview, choose Customise layout. Drag a panel by its handle, or focus the handle and use the arrow keys, to change its place; panels sit side by side when their widths allow. Drag the handle on a panel\'s right edge to make it a third, half, two thirds or full width, and the handle on its bottom edge to set its height; with the keyboard, focus a resize handle and use the arrow keys, or Home to fit the content again. Collapse panels you use less, hide optional ones, and choose Reset layout to go back to the default. Your layout follows your account to your other devices and does not change anyone else\'s. On narrow screens panels stack at full width.'
   },
   {
     id: 'resize_sidebar',
@@ -458,7 +487,7 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
     category: 'Search & AI',
     title: 'Attach files to AI & Search',
     summary:
-      'Choose the attachment button in AI & Search, or drop files onto it, to ask about a document. Accepted types and size limits are checked before anything is sent; files that do not fit are listed with the reason. Attached files are used only for that request and are not saved to your workspace. Files already in Creative Work OS keep their Project access and their storage location\'s AI permission.'
+      'Choose the paperclip in AI & Search, on Home, in a Project or in a conversation. Attach File and Attach Image add files from your device; in the Desktop app, Select from Project Files and Select from Library add files already in Creative Work OS that you may open. You can also drop files on the search bar or paste a screenshot. Each file shows its type, size and whether it is ready; remove any you do not want before sending. Types and sizes the AI service cannot take are listed with the reason and are not sent. Attached files are used only for that question and are not saved, and the bar names the AI provider that will receive them.'
   },
   ...fixedShortcuts.map((shortcut, index): HelpTopic => ({
     id: `fixed_shortcut_${index}`,
@@ -1389,6 +1418,64 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   useWorkspaceShortcut('goSettings', canNavigateByShortcut, () =>
     navigateByShortcut(canOpenSettings ? { view: 'org_settings', tab: 'general' } : { view: 'profile', tab: 'preferences' }));
   useWorkspaceShortcut('toggleSidebar', stage === 'workspace', toggleSidebar);
+  useWorkspaceShortcut('goFiles', canNavigateByShortcut && route.view === 'project', () => {
+    if (route.view === 'project') navigateByShortcut({ ...route, dashboardOpen: false, destination: 'work_space' });
+  });
+  useWorkspaceShortcut('openNotifications', stage === 'workspace' && !newProjectOpen, () => setNotificationsOpen(true));
+  useWorkspaceShortcut('openProfile', canNavigateByShortcut, () => navigateByShortcut({ view: 'profile', tab: 'info' }));
+  const [focusShortcutList, setFocusShortcutList] = useState(false);
+  const [shortcutQuery, setShortcutQuery] = useState('');
+  const shortcutSearchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focusShortcutList || route.view !== 'profile' || route.tab !== 'preferences') return;
+    const field = shortcutSearchRef.current;
+    if (!field) return;
+    setFocusShortcutList(false);
+    field.scrollIntoView({ block: 'start' });
+    field.focus();
+  });
+  const openShortcutList = useCallback(() => {
+    setNotificationsOpen(false);
+    setRoute({ view: 'profile', tab: 'preferences' });
+    setFocusShortcutList(true);
+  }, []);
+  useWorkspaceShortcut('openShortcuts', canNavigateByShortcut, openShortcutList);
+  // Pin uses the focused row's own Pin button, so the same permission and storage checks apply.
+  useWorkspaceShortcut('togglePin', stage === 'workspace' && orgLifecycle !== 'restricted', () => {
+    const row = document.activeElement instanceof HTMLElement ? document.activeElement.closest('.cw-pinnable-row') : null;
+    row?.querySelector<HTMLButtonElement>('.cw-pin-btn:not(:disabled)')?.click();
+  });
+  useEffect(() => {
+    if (stage !== 'workspace') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat) return;
+      const mac = /Mac/.test(navigator.platform);
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      const typing = Boolean(target && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"], [role="combobox"]')));
+      const overlayOpen = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')).some((el) => el.getClientRects().length > 0);
+      // Ctrl/Cmd+K: AI & Search. Works while typing elsewhere too, as search shortcuts do in most apps.
+      if ((mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k' && !overlayOpen) {
+        if (invokeWorkspaceShortcut('focusSearch')) event.preventDefault();
+        return;
+      }
+      if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && !overlayOpen) {
+        event.preventDefault();
+        openShortcutList();
+        return;
+      }
+      // Back and Forward. Browsers already do this on the web, so only the desktop app handles it here.
+      if (desktopBridge && !typing) {
+        const back = mac ? event.metaKey && event.key === '[' : event.altKey && !event.ctrlKey && event.key === 'ArrowLeft';
+        const forward = mac ? event.metaKey && event.key === ']' : event.altKey && !event.ctrlKey && event.key === 'ArrowRight';
+        if (back || forward) {
+          event.preventDefault();
+          if (back) window.history.back(); else window.history.forward();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stage, desktopBridge, openShortcutList]);
   useWorkspaceShortcut('focusSearch', stage === 'workspace' && !isOffline, () => {
     document.querySelector<HTMLElement>('[data-testid^="ask-search-composer-"] textarea')?.focus();
   });
@@ -4246,12 +4333,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const activeTopNav =
     route.view === 'home'
       ? 'home'
-      : route.view === 'my_work' || (route.view === 'project' && route.origin === 'my_work')
+      : route.view === 'my_work' || route.view === 'chat' || (route.view === 'project' && route.origin === 'my_work')
         ? 'my_work'
         : route.view === 'projects_browser' || route.view === 'project'
           ? 'projects'
-          : route.view === 'chat'
-            ? 'chat'
           : route.view === 'library'
             ? 'library'
             : route.view === 'people'
@@ -4267,7 +4352,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     enabled: askCapabilities.enabled && !isOffline,
     reason: isOffline ? 'Connect to attach files.' : askCapabilities.reason,
     pickFromWorkspace: desktopBridge && orgId
-      ? () => new Promise<ComposerFile[]>((resolve, reject) => setFileRequest({ resolve, reject }))
+      ? (source) => new Promise<ComposerFile[]>((resolve, reject) => setFileRequest({ resolve, reject, source }))
       : undefined,
     submit: (query, files) => submitQuery(query, files)
   };
@@ -6739,12 +6824,27 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   <AppearanceSwitcher value={appearance} onChange={setAppearance} />
                 </div>
                 {accountIdState ? (
-                  <section aria-labelledby="shortcut-preferences-title">
+                  <section aria-labelledby="shortcut-preferences-title" data-testid="shortcut-preferences">
                     <h2 id="shortcut-preferences-title" style={{ fontSize: '14px' }}>Keyboard shortcuts</h2>
+                    <p style={{ margin: '0 0 var(--cw-space-2)', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+                      Change a key, or choose Disabled to turn a shortcut off. A key already in use shows which command has it, so two commands never share one.
+                    </p>
+                    <input
+                      ref={shortcutSearchRef}
+                      type="search"
+                      aria-label="Search shortcuts"
+                      placeholder="Search shortcuts"
+                      value={shortcutQuery}
+                      onChange={(event) => setShortcutQuery(event.target.value)}
+                      style={{ width: 'min(100%, 320px)', marginBottom: 'var(--cw-space-3)', padding: '6px 10px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-control)', background: 'var(--cw-bg-surface)', color: 'var(--cw-text-primary)', font: 'inherit' }}
+                    />
                     {shortcutPreferenceError ? <p role="alert">Could not save this shortcut. Choose an available key and try again.</p> : null}
-                    {(Object.keys(workspaceShortcuts) as WorkspaceShortcut[]).map((command) => (
-                      <div key={command} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center', marginBottom: 'var(--cw-space-2)' }}>
-                        <label htmlFor={`shortcut-${command}`}>{workspaceShortcuts[command].label}</label>
+                    {(Object.keys(workspaceShortcuts) as WorkspaceShortcut[]).filter((command) => {
+                      const needle = shortcutQuery.trim().toLowerCase();
+                      return !needle || `${workspaceShortcuts[command].label} ${workspaceShortcuts[command].scope} ${workspaceShortcutLabel(command)}`.toLowerCase().includes(needle);
+                    }).map((command) => (
+                      <div key={command} style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center', marginBottom: 'var(--cw-space-2)' }}>
+                        <label htmlFor={`shortcut-${command}`} style={{ minWidth: '240px' }}>{workspaceShortcuts[command].label}</label>
                         <select
                           id={`shortcut-${command}`}
                           value={currentShortcutKey(command) ?? ''}
@@ -6754,15 +6854,32 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                           }}
                         >
                           <option value="">Disabled</option>
-                          {workspaceShortcutKeys.map((key) => (
-                            <option key={key} value={key} disabled={(Object.keys(workspaceShortcuts) as WorkspaceShortcut[])
-                              .some((other) => other !== command && currentShortcutKey(other) === key)}>
-                              {/Mac/.test(navigator.platform) ? 'Option' : 'Alt'}+Shift+{key}
-                            </option>
-                          ))}
+                          {workspaceShortcutKeys.map((key) => {
+                            const owner = (Object.keys(workspaceShortcuts) as WorkspaceShortcut[])
+                              .find((other) => other !== command && currentShortcutKey(other) === key);
+                            return (
+                              <option key={key} value={key} disabled={Boolean(owner)}>
+                                {/Mac/.test(navigator.platform) ? 'Option' : 'Alt'}+Shift+{key}{owner ? ` (used by ${workspaceShortcuts[owner].label})` : ''}
+                              </option>
+                            );
+                          })}
                         </select>
+                        <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{workspaceShortcuts[command].scope}</span>
                       </div>
                     ))}
+                    <h3 style={{ fontSize: '13px', margin: 'var(--cw-space-4) 0 var(--cw-space-2)' }}>Fixed keys</h3>
+                    <ul style={{ listStyle: 'none', margin: '0 0 var(--cw-space-3)', padding: 0, display: 'grid', gap: '6px', fontSize: '13px' }}>
+                      {fixedShortcuts.filter((shortcut) => {
+                        const needle = shortcutQuery.trim().toLowerCase();
+                        return !needle || `${shortcut.label} ${shortcut.windows} ${shortcut.mac} ${shortcut.scope}`.toLowerCase().includes(needle);
+                      }).map((shortcut) => (
+                        <li key={shortcut.label}>
+                          <strong style={{ fontWeight: 500 }}>{shortcut.label}</strong>{' '}
+                          <kbd>{/Mac/.test(navigator.platform) ? shortcut.mac : shortcut.windows}</kbd>
+                          <span style={{ color: 'var(--cw-text-secondary)' }}> · {shortcut.scope}</span>
+                        </li>
+                      ))}
+                    </ul>
                     <Button size="sm" onClick={() => setShortcutPreferenceError(!shortcutPreferences.reset())}>
                       Reset shortcuts to defaults
                     </Button>
@@ -7254,7 +7371,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
   };
 
-  const isHomeResting = route.view === 'home' && !askOpen;
   const isSearchLoading = Boolean(
     askOpen && activeThread?.turns.some((t) => t.status === 'loading')
   );
@@ -7271,7 +7387,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         orgName={orgName ?? ''}
         orgLogoUrl={orgLogoUrl}
         userAvatarUrl={myProfile?.avatarUrl}
-        showPersistentTopNav
+        showPersistentTopNav={route.view !== 'home'}
         activeTopNav={activeTopNav}
         onNavigateTopNav={(dest) => {
           activeSearchControllerRef.current?.abort();
@@ -7280,7 +7396,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           if (dest === 'home') setRoute({ view: 'home' });
           if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
           if (dest === 'projects') setRoute({ view: 'projects_browser' });
-          if (dest === 'chat') setRoute({ view: 'chat' });
           if (dest === 'library') setRoute({ view: 'library' });
           if (dest === 'people') setRoute({ view: 'people' });
           if (dest === 'contacts') setRoute({ view: 'contacts' });
@@ -7288,7 +7403,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }}
         isOffline={isOffline}
         unreadNotificationsCount={unreadCount}
-        unreadChatCount={unreadChat}
         notificationsOpen={notificationsOpen}
         onOpenNotifications={() => setNotificationsOpen((prev) => !prev)}
         userDisplayName={profileName}
@@ -7311,6 +7425,63 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         </div>
       )}
 
+      {route.view === 'home' ? (
+          askOpen ? (
+            <main
+              className="cw-home-conversation"
+              style={{
+                maxWidth: '960px',
+                width: '100%',
+                margin: '0 auto',
+                padding: 'var(--cw-space-6) var(--cw-space-4)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 'var(--cw-space-4)'
+              }}
+            >
+              {conversation}
+              <AskSearchComposer
+                variant="home"
+                isSubmitting={isSearchLoading}
+                aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
+                onSubmitQuery={submitQuery}
+              />
+            </main>
+          ) : (
+            <HomeHub
+              role={role}
+              orgName={orgName}
+              orgLogoUrl={orgLogoUrl}
+              orgLifecycle={orgLifecycle}
+              preferredDisplayName={
+                (myProfile as { preferredDisplayName?: string | null } | null)?.preferredDisplayName ?? null
+              }
+              userDisplayName={myProfile?.displayName || profileName || bootstrap?.account?.displayName || null}
+              userEmail={userEmail}
+              aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
+              recentThreadTitle={scopeThreads[0]?.title ?? null}
+              onResumeRecent={
+                scopeThreads[0]
+                  ? () => {
+                      setActiveThreadIdByScope((prev) => ({ ...prev, home: scopeThreads[0]!.id }));
+                      setAskOpen(true);
+                    }
+                  : undefined
+              }
+              onNavigate={(dest) => {
+                setAskOpen(false);
+                if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
+                if (dest === 'projects') setRoute({ view: 'projects_browser' });
+                if (dest === 'library') setRoute({ view: 'library' });
+                if (dest === 'people') setRoute({ view: 'people' });
+                if (dest === 'contacts') setRoute({ view: 'contacts' });
+                if (dest === 'org_settings' && (role === 'admin' || role === 'owner')) setRoute({ view: 'org_settings', tab: 'general' });
+              }}
+              onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
+              onSubmitAskSearch={submitQuery}
+            />
+          )
+      ) : (
       <NonHomeShell
         sidebarOpen={sidebarOpen}
         onToggleSidebar={toggleSidebar}
@@ -7352,64 +7523,25 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         orgLifecycle={orgLifecycle}
         role={role}
         onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
-        isHome={isHomeResting}
+        onOpenChat={() => {
+          activeSearchControllerRef.current?.abort();
+          setAskOpen(false);
+          setActivePinId(null);
+          if (mobile) setDrawerOpen(false);
+          setRoute({ view: 'chat' });
+        }}
+        chatActive={route.view === 'chat'}
+        chatUnread={unreadChat}
         hideBottomAskSearch={
-          route.view === 'home' ||
           route.view === 'chat' ||
           (route.view === 'project' && route.dashboardOpen) ||
           (route.view === 'my_work' && route.section === 'boards' && activeVisualBoard !== null)
         }
         onSubmitAskSearch={submitQuery}
       >
-        {route.view === 'home' ? (
-          askOpen ? (
-            <div
-              style={{
-                maxWidth: '960px',
-                width: '100%',
-                margin: '0 auto',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--cw-space-4)'
-              }}
-            >
-              {conversation}
-              <AskSearchComposer
-                variant="home"
-                isSubmitting={isSearchLoading}
-                aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-                onSubmitQuery={submitQuery}
-              />
-            </div>
-          ) : (
-            <HomeHub
-              role={role}
-              orgName={orgName}
-              orgLogoUrl={orgLogoUrl}
-              orgLifecycle={orgLifecycle}
-              preferredDisplayName={
-                (myProfile as { preferredDisplayName?: string | null } | null)?.preferredDisplayName ?? null
-              }
-              userDisplayName={myProfile?.displayName || profileName || bootstrap?.account?.displayName || null}
-              userEmail={userEmail}
-              aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-              recentThreadTitle={scopeThreads[0]?.title ?? null}
-              onResumeRecent={
-                scopeThreads[0]
-                  ? () => {
-                      setActiveThreadIdByScope((prev) => ({ ...prev, home: scopeThreads[0]!.id }));
-                      setAskOpen(true);
-                    }
-                  : undefined
-              }
-              onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
-              onSubmitAskSearch={submitQuery}
-            />
-          )
-        ) : (
-          renderMainNonHomeContent()
-        )}
+        {renderMainNonHomeContent()}
       </NonHomeShell>
+      )}
 
       <Dialog
         open={newProjectOpen}

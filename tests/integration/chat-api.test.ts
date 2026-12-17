@@ -399,6 +399,14 @@ describe('Integrated Chat, AI attachments and layouts', () => {
     expect((await ok(ana, 'GET', '/v1/preferences/layouts')).layouts).toEqual({ project_dashboard: layout });
     expect((await ok(ben, 'GET', '/v1/preferences/layouts')).layouts).toEqual({});
     expect((await call(ana, 'PUT', '/v1/preferences/layouts/unknown', layout)).status).toBe(404);
+    // Sizes are personal too, and only allowed widths and heights are accepted.
+    const sized = { ...layout, spans: { up_next: 4, tasks: 8 }, heights: { tasks: 420 } };
+    await ok(ana, 'PUT', '/v1/preferences/layouts/project_overview', sized);
+    expect((await ok(ana, 'GET', '/v1/preferences/layouts')).layouts.project_overview).toEqual(sized);
+    expect((await call(ana, 'PUT', '/v1/preferences/layouts/project_overview', { ...layout, spans: { tasks: 7 } })).status).toBe(400);
+    expect((await call(ana, 'PUT', '/v1/preferences/layouts/project_overview', { ...layout, heights: { tasks: 5000 } })).status).toBe(400);
+    expect((await ok(ben, 'GET', '/v1/preferences/layouts')).layouts).toEqual({});
+    await ok(ana, 'DELETE', '/v1/preferences/layouts/project_overview');
     await ok(ana, 'DELETE', '/v1/preferences/layouts/project_dashboard');
     expect((await ok(ana, 'GET', '/v1/preferences/layouts')).layouts).toEqual({});
   });

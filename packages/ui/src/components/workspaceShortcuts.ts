@@ -5,17 +5,17 @@ export const workspaceShortcuts = {
   createMeeting: { label: 'Create Meeting', scope: 'any screen', key: 'M' },
   createEvent: { label: 'Create Schedule Event', scope: 'any screen', key: 'E' },
   createReminder: { label: 'Create Reminder', scope: 'any screen', key: 'R' },
-  createNote: { label: 'Create Note', scope: 'a Project', key: 'N' },
+  createNote: { label: 'Create Note', scope: 'a Project (Notes belong to a Project)', key: 'N' },
   createProject: { label: 'Create Project', scope: 'any screen', key: 'P' },
   createBoard: { label: 'Create Board', scope: 'any screen', key: 'B' },
-  goHome: { label: 'Go to Home', scope: 'Home or Help & Guides', key: '1' },
-  goMyWork: { label: 'Go to My Work and My Projects', scope: 'Home or Help & Guides', key: '2' },
-  goTasks: { label: 'Go to Tasks', scope: 'Home or Help & Guides', key: '3' },
-  goBoards: { label: 'Go to Boards', scope: 'Home or Help & Guides', key: '4' },
-  goSchedule: { label: 'Go to Schedule', scope: 'Home or Help & Guides', key: '5' },
-  goMeetings: { label: 'Go to Meetings', scope: 'Home or Help & Guides', key: '6' },
-  goLibrary: { label: 'Go to Library', scope: 'Home or Help & Guides', key: '7' },
-  goHelp: { label: 'Go to Help & Guides', scope: 'Home or Help & Guides', key: '8' },
+  goHome: { label: 'Go to Home', scope: 'any screen', key: '1' },
+  goMyWork: { label: 'Go to My Work and My Projects', scope: 'any screen', key: '2' },
+  goTasks: { label: 'Go to Tasks', scope: 'any screen', key: '3' },
+  goBoards: { label: 'Go to Boards', scope: 'any screen', key: '4' },
+  goSchedule: { label: 'Go to Schedule', scope: 'any screen', key: '5' },
+  goMeetings: { label: 'Go to Meetings', scope: 'any screen', key: '6' },
+  goLibrary: { label: 'Go to Library', scope: 'any screen', key: '7' },
+  goHelp: { label: 'Go to Help & Guides', scope: 'any screen', key: '8' },
   focusSearch: { label: 'Focus AI & Search', scope: 'any screen with a search bar', key: '9' },
   goChat: { label: 'Go to Chat', scope: 'any screen', key: '0' },
   goProjects: { label: 'Go to Projects', scope: 'any screen', key: 'K' },
@@ -26,7 +26,13 @@ export const workspaceShortcuts = {
   searchChat: { label: 'Search conversations', scope: 'Chat', key: 'Q' },
   attachFile: { label: 'Attach a file', scope: 'Chat or AI & Search', key: 'U' },
   toggleSidebar: { label: 'Show or hide the sidebar', scope: 'any screen', key: 'Y' },
-  customiseLayout: { label: 'Customise layout', scope: 'Project Dashboard, Project Overview or a Project', key: 'L' }
+  customiseLayout: { label: 'Customise layout', scope: 'Project Dashboard, Project Overview or a Project', key: 'L' },
+  goFiles: { label: 'Go to Files (Work Space)', scope: 'a Project', key: 'W' },
+  openNotifications: { label: 'Open Notifications', scope: 'any screen', key: 'O' },
+  openProfile: { label: 'Open My Profile', scope: 'any screen', key: 'V' },
+  openShortcuts: { label: 'Open the keyboard shortcuts list', scope: 'any screen', key: 'G' },
+  togglePin: { label: 'Pin or unpin the focused item', scope: 'a focused file, folder or Project row', key: 'D' },
+  togglePanel: { label: 'Expand or collapse the focused panel', scope: 'Project Dashboard or Project Overview', key: 'Z' }
 } as const;
 
 /** Built into each screen and not customisable, because they follow the operating system. */
@@ -36,11 +42,18 @@ export const fixedShortcuts: Array<{ label: string; windows: string; mac: string
   { label: 'Select all, or clear the selection', windows: 'Ctrl+A, Escape', mac: 'Cmd+A, Escape', scope: 'a file list' },
   { label: 'Open the context menu', windows: 'Shift+F10', mac: 'Shift+F10', scope: 'a focused row, message or file' },
   { label: 'Open the focused item', windows: 'Enter', mac: 'Enter', scope: 'a list' },
-  { label: 'Move a panel, tab or Stage', windows: 'Arrow keys on its handle', mac: 'Arrow keys on its handle', scope: 'Customise layout or Configure Stages' },
   { label: 'Undo or redo', windows: 'Ctrl+Z, Ctrl+Y', mac: 'Cmd+Z, Shift+Cmd+Z', scope: 'a text field or an open Board' },
   { label: 'Send a message, or add a line', windows: 'Enter, Shift+Enter', mac: 'Enter, Shift+Enter', scope: 'Chat' },
   { label: 'Edit your last message', windows: 'Up arrow', mac: 'Up arrow', scope: 'an empty message box in Chat' },
-  { label: 'Close a menu, dialog or reply', windows: 'Escape', mac: 'Escape', scope: 'anywhere' }
+  { label: 'Close a menu, dialog or reply', windows: 'Escape', mac: 'Escape', scope: 'anywhere' },
+  { label: 'Search with AI & Search', windows: 'Ctrl+K', mac: 'Cmd+K', scope: 'any screen with a search bar (in a Project, it searches that Project)' },
+  { label: 'Show the keyboard shortcuts list', windows: '?', mac: '?', scope: 'anywhere outside a text field' },
+  { label: 'Remove the focused item', windows: 'Delete', mac: 'Delete', scope: 'a focused Work Space file (removes it from Work Space; the file stays in storage), Task or Project; asks first where required' },
+  { label: 'Reply to, or edit, the focused message', windows: 'R, E', mac: 'R, E', scope: 'a focused message in Chat' },
+  { label: 'Next or previous Project section', windows: 'Alt+Page Down, Alt+Page Up', mac: 'Option+Page Down, Option+Page Up', scope: 'a Project' },
+  { label: 'Back or forward', windows: 'Alt+Left, Alt+Right', mac: 'Cmd+[, Cmd+]', scope: 'anywhere (the browser provides this on the web)' },
+  { label: 'Move a panel, tab or Stage', windows: 'Arrow keys on its handle; Ctrl+Shift+Left or Right on a Project tab', mac: 'Arrow keys on its handle; Ctrl+Shift+Left or Right on a Project tab', scope: 'Customise layout, Configure Stages or Project tabs' },
+  { label: 'Resize a panel', windows: 'Arrow keys on its resize handle; Home fits the content', mac: 'Arrow keys on its resize handle; Home fits the content', scope: 'Customise layout' }
 ];
 
 export type WorkspaceShortcut = keyof typeof workspaceShortcuts;
@@ -177,4 +190,14 @@ export function useWorkspaceShortcut(command: WorkspaceShortcut, enabled: boolea
       if (registrations.size === 0) window.removeEventListener('keydown', dispatchShortcut);
     };
   }, [command, enabled, fallback]);
+}
+
+/** "Label (Alt+Shift+X)" for tooltips, or just the label when the shortcut is turned off. */
+export function withShortcutHint(label: string, command: WorkspaceShortcut): string {
+  return currentShortcutKey(command) ? `${label} (${workspaceShortcutLabel(command)})` : label;
+}
+
+/** Re-renders when a person changes their shortcuts, so hints stay current. */
+export function useShortcutHints() {
+  useSyncExternalStore(subscribe, readOverrides, readOverrides);
 }

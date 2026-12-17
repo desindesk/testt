@@ -59,7 +59,7 @@ describe('layouts', () => {
     expect(save).toHaveBeenLastCalledWith('k', expect.objectContaining({ hidden: ['a'] }));
     expect(screen.queryByRole('button', { name: 'Hide B' })).toBeNull();
     rerender(view({ k: { order: ['a', 'b', 'c'], hidden: ['a'], collapsed: [], half: [] } }));
-    fireEvent.click(screen.getByRole('button', { name: 'Restore default layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
     expect(save).toHaveBeenLastCalledWith('k', null);
   });
 });

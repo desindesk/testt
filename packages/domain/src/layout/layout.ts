@@ -2,8 +2,34 @@ export interface PanelLayout {
   order: string[];
   hidden: string[];
   collapsed: string[];
-  /** Panels shown at half width when there is room. */
+  /** Panels shown at half width when there is room. Older layouts use only this; `spans` wins when both are set. */
   half: string[];
+  /** Width on a 12-column grid, snapped to a third, half, two thirds or full. Wide screens only. */
+  spans?: Record<string, PanelSpan>;
+  /** Fixed content height in pixels, snapped to 20. Absent means the panel fits its content. Wide screens only. */
+  heights?: Record<string, number>;
+}
+
+export const PANEL_SPANS = [4, 6, 8, 12] as const;
+export type PanelSpan = (typeof PANEL_SPANS)[number];
+export const PANEL_MIN_HEIGHT = 120;
+export const PANEL_MAX_HEIGHT = 1600;
+export const PANEL_HEIGHT_STEP = 20;
+
+/** The nearest allowed width for a number of grid columns. */
+export function snapPanelSpan(columns: number): PanelSpan {
+  return PANEL_SPANS.reduce((best, span) => (Math.abs(span - columns) < Math.abs(best - columns) ? span : best), 12 as PanelSpan);
+}
+
+/** A height on the 20px grid, inside the allowed range. */
+export function snapPanelHeight(pixels: number): number {
+  const stepped = Math.round(pixels / PANEL_HEIGHT_STEP) * PANEL_HEIGHT_STEP;
+  return Math.max(PANEL_MIN_HEIGHT, Math.min(PANEL_MAX_HEIGHT, stepped));
+}
+
+/** The width a panel uses: its own size, else half or full width from the older setting. */
+export function panelSpan(layout: PanelLayout, id: string): PanelSpan {
+  return layout.spans?.[id] ?? (layout.half.includes(id) ? 6 : 12);
 }
 
 export interface PanelDefinition {
@@ -36,7 +62,9 @@ export function resolvePanelLayout(panels: PanelDefinition[], saved: PanelLayout
     order,
     hidden: saved.hidden.filter((id) => known.has(id) && !required.has(id)),
     collapsed: saved.collapsed.filter((id) => known.has(id)),
-    half: [...saved.half.filter((id) => known.has(id)), ...fallback.half.filter(isNew)]
+    half: [...saved.half.filter((id) => known.has(id)), ...fallback.half.filter(isNew)],
+    ...(saved.spans ? { spans: Object.fromEntries(Object.entries(saved.spans).filter(([id, span]) => known.has(id) && (PANEL_SPANS as readonly number[]).includes(span))) } : {}),
+    ...(saved.heights ? { heights: Object.fromEntries(Object.entries(saved.heights).filter(([id, h]) => known.has(id) && Number.isFinite(h)).map(([id, h]) => [id, snapPanelHeight(h)])) } : {})
   };
 }
 

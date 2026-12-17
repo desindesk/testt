@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { openModule } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -268,9 +269,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     expect(orgId).toBeTruthy();
 
     // Open New Project modal and capture dialog & Carbon primary CTA before restoring
-    await page.getByTestId('global-nav-projects').click().catch(async () => {
-      await page.goto('/projects');
-    });
+    await openModule(page, 'projects');
     await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
 
     // Verify primary CTA buttons actually render Carbon (#182137 -> rgb(24, 33, 55)) in Light Mode

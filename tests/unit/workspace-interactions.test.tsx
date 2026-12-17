@@ -21,7 +21,7 @@ describe('workspace shortcuts', () => {
           <input aria-label="Editing" />
           <output>{currentShortcutKey('createTask') ?? 'off'}</output>
           <button onClick={() => preference.assign('createTask', 'M')}>Conflict</button>
-          <button onClick={() => preference.assign('createTask', 'G')}>Reassign</button>
+          <button onClick={() => preference.assign('createTask', 'X')}>Reassign</button>
           <button onClick={() => preference.assign('createTask', null)}>Disable</button>
           <button onClick={preference.reset}>Reset</button>
         </div>
@@ -41,14 +41,14 @@ describe('workspace shortcuts', () => {
     expect(run).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('Reassign'));
     key('T');
-    key('G');
+    key('X');
     expect(run).toHaveBeenCalledTimes(2);
     view.rerender(<Workspace account="b" enabled />);
     expect(screen.getByRole('status').textContent).toBe('T');
     view.rerender(<Workspace account="a" enabled />);
-    expect(screen.getByRole('status').textContent).toBe('G');
+    expect(screen.getByRole('status').textContent).toBe('X');
     fireEvent.click(screen.getByText('Disable'));
-    key('G');
+    key('X');
     expect(run).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByText('Reset'));
     view.rerender(<Workspace account="a" enabled={false} />);

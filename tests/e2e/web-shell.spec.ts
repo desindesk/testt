@@ -38,22 +38,22 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByLabel(/Organisation name/i).fill('Studio North');
     await page.getByTestId('create-org-submit').click();
 
-    // 4. Enters minimal Home inside normal workspace shell (Persistent Global Header + Left Sidebar + 3 Home elements)
+    // 4. Enters the standalone Home: header, greeting, composer and module row; no sidebar or workspace tabs
     await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
     await expect(page.getByRole('heading', { name: /^Home$/i })).toHaveCount(0);
     const primary = page.getByRole('navigation', { name: 'Primary' });
-    await expect(primary).toBeVisible();
-    const ownerNav = ['Home', 'My Work', 'Projects', 'Chat', 'Library', 'People', 'Contacts', 'Organisation Settings'];
-    const memberNav = ['Home', 'My Work', 'Projects', 'Chat', 'Library', 'People', 'Contacts'];
-    await expect(primary.getByRole('button')).toHaveText(ownerNav);
-    await expect(primary.locator('svg')).toHaveCount(0);
-    await expect(page.getByTestId('home-date')).toBeVisible();
+    const dock = page.getByRole('navigation', { name: 'Workspace destinations' });
+    await expect(primary).toHaveCount(0);
+    await expect(page.locator('.cw-sidebar')).toHaveCount(0);
+    const ownerNav = ['My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'];
+    const memberNav = ['My Work', 'Projects', 'Library', 'People', 'Contacts'];
+    await expect(dock.getByRole('button')).toHaveText(ownerNav);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByPlaceholder('Ask anything or search your workspace...')).toBeVisible();
 
     for (const [name, width] of [['desktop', 1280], ['tablet', 820], ['mobile', 375]] as const) {
       await page.setViewportSize({ width, height: 800 });
-      await expect(primary.getByRole('button')).toHaveText(ownerNav);
+      await expect(dock.getByRole('button')).toHaveText(ownerNav);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: test.info().outputPath(name + '-home.png') });
     }
@@ -69,17 +69,17 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
       await intercepted.fulfill({ json: dto });
     });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(primary.getByRole('button')).toHaveText(memberNav);
+    await expect(dock.getByRole('button')).toHaveText(memberNav);
     await expect(page.getByTestId('restricted-home-banner')).toContainText('This organisation is read-only. You can still view and search existing work.');
     await expect(page.getByRole('button', { name: /Review subscription/i })).toHaveCount(0);
     await page.context().setOffline(true);
     await expect(page.getByTestId('global-offline-indicator')).toBeVisible();
     await expect(page.getByTestId('restricted-home-banner')).toBeVisible();
-    for (const button of await primary.getByRole('button').all()) await expect(button).toBeEnabled();
+    for (const button of await dock.getByRole('button').all()) await expect(button).toBeEnabled();
     await page.unroute(bootstrapUrl);
     await page.context().setOffline(false);
     await expect(page.getByTestId('global-offline-indicator')).toHaveCount(0);
-    await expect(primary.getByRole('button')).toHaveText(ownerNav);
+    await expect(dock.getByRole('button')).toHaveText(ownerNav);
 
     const composer = page.getByRole('search').getByRole('textbox');
     await composer.fill('material selection');
@@ -95,11 +95,11 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await primary.getByRole('button', { name: 'Home' }).click();
 
     // Navigate to Projects -> Create Project -> ProjectShell + Dashboard + Overview IndexedDB persistence
-    await page.getByTestId('global-nav-projects').click();
+    await page.getByTestId('home-dest-projects').click();
     await expect(primary).toBeVisible();
     await expect(page.getByLabel('My Work sidebar')).toBeVisible();
 
-    await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings']);
+    await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
     await page.getByRole('button', { name: 'Hide My Work sidebar' }).click();
     await expect(page.getByLabel('My Work sidebar')).toBeHidden();
@@ -231,7 +231,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
 
     // Member joins Studio North -> enters Home without Org Settings visibility!
     await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
-    await expect(page.getByTestId('global-nav-my_work')).toBeVisible();
-    await expect(page.getByTestId('global-nav-org_settings')).toHaveCount(0);
+    await expect(page.getByTestId('home-dest-my_work')).toBeVisible();
+    await expect(page.getByTestId('home-dest-org_settings')).toHaveCount(0);
   });
 });

@@ -15,6 +15,7 @@ import {
 } from '../components/Icons';
 import { HierarchyNode, HierarchyTree } from '../components/StructureAndForms';
 import { AskSearchComposer } from './AskSearchComposer';
+import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
 
 export type MyWorkSection =
   | 'my_projects'
@@ -53,6 +54,10 @@ export interface MyWorkSidebarProps {
   onToggleCollapse?: () => void;
   onClose?: () => void;
   mobile?: boolean;
+  /** Chat sits below Meetings and above Pinned. Omit to hide it. */
+  onOpenChat?: () => void;
+  chatActive?: boolean;
+  chatUnread?: number;
 }
 
 const MY_WORK_SIDEBAR_ORDER: Array<{ id: MyWorkSection; label: string }> = [
@@ -62,6 +67,10 @@ const MY_WORK_SIDEBAR_ORDER: Array<{ id: MyWorkSection; label: string }> = [
   { id: 'schedule', label: 'Schedule' },
   { id: 'meetings', label: 'Meetings' }
 ];
+
+const SECTION_COMMANDS: Record<MyWorkSection, WorkspaceShortcut> = {
+  my_projects: 'goMyWork', boards: 'goBoards', tasks: 'goTasks', schedule: 'goSchedule', meetings: 'goMeetings'
+};
 
 const SIDEBAR_WIDTH_KEY = 'cwos-sidebar-width';
 const SIDEBAR_DEFAULT = 220;
@@ -84,8 +93,12 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
   onReorderQuickAccess,
   onToggleCollapse,
   onClose,
-  mobile
+  mobile,
+  onOpenChat,
+  chatActive,
+  chatUnread
 }) => {
+  useShortcutHints();
   const [expanded, setExpanded] = React.useState(true);
   const [quickAccessOpen, setQuickAccessOpen] = React.useState<boolean>(() => {
     if (!quickAccessStorageKey) return true;
@@ -274,6 +287,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                 type="button"
                 className="cw-sidebar-nav-btn"
                 data-testid={`sidebar-${item.id}`}
+                title={withShortcutHint(item.label, SECTION_COMMANDS[item.id])}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelectSection(item.id)}
               >
@@ -318,6 +332,27 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
           </div>
         );
       })}
+      {onOpenChat ? (
+        <button
+          type="button"
+          className="cw-sidebar-nav-btn"
+          data-testid="sidebar-chat"
+          title={withShortcutHint('Chat', 'goChat')}
+          aria-current={chatActive ? 'page' : undefined}
+          aria-label={chatUnread ? `Chat, ${chatUnread > 99 ? '99+' : chatUnread} unread` : undefined}
+          onClick={onOpenChat}
+        >
+          <span aria-hidden="true" className="cw-sidebar-nav-icon">
+            <DestinationIcon kind="chat" size={16} />
+          </span>
+          <span>Chat</span>
+          {chatUnread ? (
+            <span className="cw-chat-badge cw-sidebar-badge" data-testid="chat-unread-badge" aria-hidden="true">
+              {chatUnread > 99 ? '99+' : chatUnread}
+            </span>
+          ) : null}
+        </button>
+      ) : null}
     </nav>
 
     {/* Conditional Sidebar Pin section (Product §5.1, UX §27): rendered ONLY when >= 1 pin exists */}
@@ -650,6 +685,9 @@ export interface NonHomeShellProps {
   orgLifecycle: OrganisationLifecycle;
   role: OrganisationRole;
   onReviewSubscription?: () => void;
+  onOpenChat?: () => void;
+  chatActive?: boolean;
+  chatUnread?: number;
   isHome?: boolean;
   hideBottomAskSearch?: boolean;
   onSubmitAskSearch: (query: string) => void;
@@ -675,6 +713,9 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   orgLifecycle,
   role,
   onReviewSubscription,
+  onOpenChat,
+  chatActive,
+  chatUnread,
   isHome = false,
   hideBottomAskSearch = false,
   onSubmitAskSearch,
@@ -705,6 +746,9 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
         onUnpinQuickAccessItem={onUnpinQuickAccessItem}
         onCopyQuickAccessLink={onCopyQuickAccessLink}
         onReorderQuickAccess={onReorderQuickAccess}
+        onOpenChat={onOpenChat}
+        chatActive={chatActive}
+        chatUnread={chatUnread}
       />
 
       {!mobile && !sidebarOpen ? (

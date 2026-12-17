@@ -187,6 +187,7 @@ export const DestinationIcon: FC<{
     | 'tasks'
     | 'schedule'
     | 'meetings'
+    | 'chat'
     | 'pinned';
   size?: number;
 }> = ({ kind, size = 22 }) => {
@@ -213,6 +214,8 @@ export const DestinationIcon: FC<{
       return <CalendarOutlined style={style} aria-hidden="true" />;
     case 'meetings':
       return <TeamOutlined style={style} aria-hidden="true" />;
+    case 'chat':
+      return <MessageOutlined style={style} aria-hidden="true" />;
     case 'pinned':
       return <PushpinOutlined style={style} aria-hidden="true" />;
   }

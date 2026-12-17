@@ -264,7 +264,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         )}
       </div>
           ) },
-          { id: 'work_space', label: 'Work Space', content: (
+          { id: 'work_space', label: 'Work Space', required: true, content: (
       <div className="cw-dash-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>

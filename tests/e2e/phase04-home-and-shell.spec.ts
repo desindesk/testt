@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeNote } from './project-notes';
+import { goHome, openModule } from './adaptive-ui-helpers';
 
 const VALID_1X1_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -34,14 +35,13 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
 
     // 2. Verify Persistent Global Header, Left Sidebar, Minimal Home across Desktop (1280x800), Tablet (820x1024), Mobile (390x844)
     const primaryNav = page.getByRole('navigation', { name: 'Primary' });
-    const ownerLabels = ['Home', 'My Work', 'Projects', 'Chat', 'Library', 'People', 'Contacts', 'Organisation Settings'];
-    await expect(primaryNav.getByRole('button')).toHaveText(ownerLabels);
-    await expect(primaryNav.getByRole('button', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
-
-    await expect(page.getByTestId('home-date')).toBeVisible();
+    // Standalone Home: no workspace tabs or sidebar; the module row lists only what this person may open.
+    await expect(primaryNav).toHaveCount(0);
+    await expect(page.getByLabel('My Work sidebar')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button'))
+      .toHaveText(['My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings']);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByPlaceholder('Ask anything or search your workspace...')).toBeVisible();
-    await expect(page.getByLabel('My Work sidebar')).toBeVisible();
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
 
     // Desktop check
@@ -94,7 +94,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     }
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // 3. Live Org Identity Name & Logo update WITHOUT re-login: header stays Creative Work OS, Home displays Org logo!
+    // 3. Live Org Identity Name & Logo update WITHOUT re-login: header stays Creative Work OS
     await request.post('/__test/update-org-identity', {
       data: {
         orgId,
@@ -104,13 +104,12 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
-    await expect(page.getByTestId('home-org-logo')).toBeVisible();
-    await page.getByTestId('global-nav-org_settings').click();
+    await openModule(page, 'org_settings');
     await expect(page.getByTestId('org-settings-org-name')).toHaveText('Atelier North Studio');
-    await page.getByTestId('global-nav-home').click();
+    await goHome(page);
 
     // 4. Create Project + Note -> Verify Ask / Search with Openable Project Citation & Thread Rename/Resume/Delete
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     await expect(page.getByTestId('home-greeting')).toHaveCount(0);
     await page.getByTestId('new-project-button').click();
     await page.getByLabel(/Project name/i).fill('Civic Pavilion');
@@ -131,10 +130,10 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
 
     // Push local draft to server so server-backed search returns real evidence
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await primaryNav.getByRole('button', { name: 'Home' }).click();
+    await goHome(page);
 
     // 5. Verify Navigation Origin preservation (My Work -> Project vs Projects -> Project) + Sidebar Preference
-    await page.getByTestId('global-nav-my_work').click();
+    await openModule(page, 'my_work');
     await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
 
     // Open Civic Pavilion via My Projects tree -> My Work remains active, child item is highlighted without parent double-highlight!
@@ -162,7 +161,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.reload();
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByLabel('My Work sidebar')).toBeHidden();
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     await expect(page.getByLabel('My Work sidebar')).toBeHidden();
     await page.getByRole('button', { name: 'Show My Work sidebar' }).click();
     await expect(page.getByLabel('My Work sidebar')).toBeVisible();
@@ -195,7 +194,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
       }
     });
 
-    await primaryNav.getByRole('button', { name: 'Home' }).click();
+    await goHome(page);
     await page.getByTestId('global-notifications-button').click();
     await expect(page.getByTestId('global-notifications-badge')).toHaveText('2');
 
@@ -215,7 +214,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await expect(page.getByTestId('global-notifications-button')).toHaveAttribute('aria-expanded', 'false');
 
     // 7. Ask / Search Conversation Lifecycle (Empty scope disclosure + Rename + Back to Home + Resume on focus)
-    await primaryNav.getByRole('button', { name: 'Home' }).click();
+    await goHome(page);
     const homeSearch = page.getByRole('search').getByRole('textbox');
     await homeSearch.fill('external email approval');
     await homeSearch.press('Enter');
@@ -246,7 +245,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.context().setOffline(true);
     await expect(page.getByTestId('global-offline-indicator')).toBeVisible();
     await expect(page.getByTestId('restricted-home-banner')).toBeVisible();
-    await expect(page.getByTestId('global-nav-projects')).toBeEnabled();
+    await expect(page.getByTestId('home-dest-projects')).toBeEnabled();
     await page.context().setOffline(false);
     await expect(page.getByTestId('global-offline-indicator')).toHaveCount(0);
     await request.post('/__test/set-org-lifecycle', { data: { orgId, lifecycle: 'active' } });
@@ -305,7 +304,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     // Blank provider displayName falls back cleanly to provider identity in header menu!
     await expect(memberPage.getByTestId('global-product-name')).toHaveText('Creative Work OS');
     await expect(memberPage.locator('.cw-user-name-label')).toContainText('Google (live.member@atelier.test)');
-    await expect(memberPage.locator('[data-testid="global-nav-org_settings"]')).toHaveCount(0);
+    await expect(memberPage.getByTestId('home-dest-org_settings')).toHaveCount(0);
 
     // Owner promotes live.member to Admin via API -> Member sees Org Settings appear live without re-login!
     const membersRes = await page.request.get('/v1/people/manage/members');
@@ -318,8 +317,8 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     });
 
     await memberPage.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(memberPage.getByTestId('global-nav-org_settings')).toBeVisible();
-    await memberPage.getByTestId('global-nav-org_settings').click();
+    await expect(memberPage.getByTestId('home-dest-org_settings')).toBeVisible();
+    await memberPage.getByTestId('home-dest-org_settings').click();
     await expect(memberPage.getByRole('heading', { name: 'Organisation Settings' })).toBeVisible();
     await expect(memberPage.getByRole('tab', { name: 'Organisation Management' })).toHaveCount(0);
 
@@ -330,13 +329,13 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await memberPage.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(memberPage.getByRole('heading', { name: 'Destination unavailable' })).toBeVisible();
     await memberPage.getByRole('button', { name: 'Go to Home' }).click();
-    await expect(memberPage.getByTestId('global-nav-org_settings')).toHaveCount(0);
+    await expect(memberPage.getByTestId('home-dest-org_settings')).toHaveCount(0);
 
     // Owner offboards Member -> Member's active workspace cleanly exits on live refresh to no-active-org!
     await page.request.post(`/v1/orgs/${orgId}/members/${secondMemberId}/offboard`, { data: {} });
     await memberPage.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(memberPage.getByRole('heading', { name: 'Get started' })).toBeVisible();
-    await expect(memberPage.getByTestId('global-nav-projects')).toHaveCount(0);
+    await expect(memberPage.getByTestId('home-dest-projects')).toHaveCount(0);
     await secondContext.close();
 
     // Sign out clears personal Ask / Search sessionStorage cleanly

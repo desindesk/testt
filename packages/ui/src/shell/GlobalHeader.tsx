@@ -1,3 +1,4 @@
+import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
 import type { AppearanceMode } from '../design-system/appearance';
 import React from 'react';
 import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
@@ -23,6 +24,7 @@ export interface GlobalHeaderProps {
   onNavigateTopNav?: (dest: TopNavDestination) => void;
   isOffline: boolean;
   unreadNotificationsCount: number;
+  /** No longer shown here: Chat lives in the workspace sidebar. Kept so older callers still compile. */
   unreadChatCount?: number;
   notificationsOpen?: boolean;
   onOpenNotifications: () => void;
@@ -67,11 +69,14 @@ function initialsFrom(label: string, email: string): string {
   return alnum.slice(0, 2).toUpperCase() || 'CW';
 }
 
+const TOP_NAV_COMMANDS: Partial<Record<TopNavDestination, WorkspaceShortcut>> = {
+  home: 'goHome', my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
+};
+
 const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string; adminOnly?: boolean }> = [
   { id: 'home', label: 'Home' },
   { id: 'my_work', label: 'My Work' },
   { id: 'projects', label: 'Projects' },
-  { id: 'chat', label: 'Chat' },
   { id: 'library', label: 'Library' },
   { id: 'people', label: 'People' },
   { id: 'contacts', label: 'Contacts' },
@@ -84,7 +89,6 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   onNavigateTopNav,
   isOffline,
   unreadNotificationsCount,
-  unreadChatCount = 0,
   notificationsOpen = false,
   onOpenNotifications,
   userAvatarUrl,
@@ -97,6 +101,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   onSignOut,
   onToggleMobileSidebar
 }) => {
+  useShortcutHints();
   const badgeText = unreadNotificationsCount > 99 ? '99+' : String(unreadNotificationsCount);
   const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
   const canSeeOrgSettings = userRole === 'admin' || userRole === 'owner';
@@ -126,12 +131,21 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
         ) : null}
 
         {/* Product branding: text-only product name without product logo, org logo, or org name */}
-        <span
-          data-testid="global-product-name"
-          className="cw-product-brand"
-        >
-          Creative Work OS
-        </span>
+        {showPersistentTopNav && onNavigateTopNav ? (
+          <button
+            type="button"
+            data-testid="global-product-name"
+            className="cw-product-brand cw-product-brand--link"
+            title={withShortcutHint('Home', 'goHome')}
+            onClick={() => onNavigateTopNav('home')}
+          >
+            Creative Work OS
+          </button>
+        ) : (
+          <span data-testid="global-product-name" className="cw-product-brand">
+            Creative Work OS
+          </span>
+        )}
 
         {/* Persistent global navigation: text-only, role-based visibility, Indigo pill selection */}
         {showPersistentTopNav ? (
@@ -144,15 +158,11 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                   type="button"
                   className="cw-header-nav-btn"
                   data-testid={`global-nav-${item.id}`}
+                  title={TOP_NAV_COMMANDS[item.id] ? withShortcutHint(item.label, TOP_NAV_COMMANDS[item.id]!) : undefined}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => onNavigateTopNav?.(item.id)}
                 >
                   {item.label}
-                  {item.id === 'chat' && unreadChatCount > 0 ? (
-                    <span className="cw-chat-badge" data-testid="chat-unread-badge" aria-label={`${unreadChatCount > 99 ? '99+' : unreadChatCount} unread`}>
-                      {unreadChatCount > 99 ? '99+' : unreadChatCount}
-                    </span>
-                  ) : null}
                 </button>
               );
             })}
@@ -171,6 +181,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
         <button
           type="button"
           data-testid="global-notifications-button"
+          title={withShortcutHint('Notifications', 'openNotifications')}
           aria-haspopup="dialog"
           aria-expanded={notificationsOpen}
           aria-label={

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openModule } from './adaptive-ui-helpers';
 import { computePayloadDigest } from '@cwos/sync-contracts';
 import { expectStoredNote, noteRow, writeNote } from './project-notes';
 
@@ -35,7 +36,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await expect(page.getByText(/^Online$/i)).toHaveCount(0);
 
     // 2. Navigate to Projects & create a Shared Project Hierarchy Section
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     await page.getByPlaceholder('New section...').fill('Civic Work');
     await page.getByTestId('add-section-btn').click();
     await expect(page.getByTestId('shared-hierarchy-sections')).toContainText('Civic Work');
@@ -63,7 +64,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await page.route('**/v1/**', (route) => route.abort('internetdisconnected'));
     await page.reload();
     await expect(page.getByTestId('global-offline-indicator')).toHaveText('Offline');
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     await expect(
       page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' })
     ).toBeVisible();
@@ -94,7 +95,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     }).toPass({ timeout: 10_000 });
 
     // Delete Section "Civic Work" -> Project moves to Ungrouped without losing access!
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     await page.getByRole('button', { name: 'Section actions for Civic Work' }).click();
     await page.getByRole('menuitem', { name: 'Remove Section' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Remove Section' }).click();
@@ -270,7 +271,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     expect(projBRes.status()).toBe(201);
     await mPage.reload();
     await expect(mPage.getByTestId('global-product-name')).toHaveText('Creative Work OS');
-    await mPage.getByTestId('global-nav-projects').click();
+    await openModule(mPage, 'projects');
     await expect(
       mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Trashed Field Project' })
     ).toBeVisible();
@@ -326,7 +327,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mobileCtx.setOffline(false);
     await mPage.evaluate(() => window.dispatchEvent(new Event('online')));
     await mPage.reload();
-    await mPage.getByTestId('global-nav-projects').click();
+    await openModule(mPage, 'projects');
     await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).click();
     await mPage.getByRole('button', { name: 'Overview' }).click();
     await expect(mPage.getByText('Pre-Eviction Local Note')).toHaveCount(0);

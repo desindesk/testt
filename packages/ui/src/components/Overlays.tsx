@@ -11,6 +11,8 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   clipboardShortcut?: 'C' | 'X' | 'V';
+  /** The Delete key runs this item. Use it only for a removal that is safe or that asks before acting. */
+  deleteShortcut?: boolean;
   testId?: string;
   onSelect: () => void;
 }
@@ -180,12 +182,14 @@ export function runContextActionShortcut(
     event.altKey || event.shiftKey) return false;
   const mac = /Mac/.test(navigator.platform);
   const rename = event.key === 'F2' && !event.ctrlKey && !event.metaKey;
+  const remove = event.key === 'Delete' && !event.ctrlKey && !event.metaKey;
   const key = event.key.toUpperCase();
   const clipboard = clipboardAvailable && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
     (key === 'C' || key === 'X' || key === 'V');
-  if (!rename && !clipboard) return false;
+  if (!rename && !remove && !clipboard) return false;
   if (clipboard && window.getSelection()?.toString()) return false;
-  const action = getItems().find((item) => !item.disabled && (rename ? item.id === 'rename' : item.clipboardShortcut === key));
+  const action = getItems().find((item) => !item.disabled &&
+    (rename ? item.id === 'rename' : remove ? item.deleteShortcut === true : item.clipboardShortcut === key));
   if (!action) return false;
   event.preventDefault();
   action.onSelect();
@@ -330,9 +334,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ open, x, y, ariaLabel,
         >
           {item.icon ? <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>{item.icon}</span> : null}
           <span>{item.label}</span>
-          {(item.id === 'rename' || item.clipboardShortcut) && !item.disabled ? (
+          {(item.id === 'rename' || item.clipboardShortcut || item.deleteShortcut) && !item.disabled ? (
             <kbd aria-hidden="true" style={{ marginInlineStart: 'auto', color: 'var(--cw-text-secondary)', font: 'inherit' }}>
-              {item.id === 'rename' ? 'F2' : `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+${item.clipboardShortcut}`}
+              {item.id === 'rename' ? 'F2' : item.deleteShortcut ? 'Delete' : `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+${item.clipboardShortcut}`}
             </kbd>
           ) : null}
         </button>

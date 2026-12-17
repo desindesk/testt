@@ -1821,3 +1821,17 @@ Keep contextual search prompts local to the renderer and stop their timers when 
 - **Personal order.** The Notes order is stored per account, Organisation and Project in `user_workspace_preferences.preferences_json.notesOrder` through `GET`/`PUT /v1/projects/:projectId/notes-order`. Saving requires `view_project` and filters the list to that Project's Note IDs, up to 5000. The Board order reuses `POST /v1/boards/reorder`, which updates only the caller's own Boards.
 - **Long lists.** Work Space, Library and Project Documents file rows, Projects, Contacts and Chat conversation rows use `.cw-virtual-row` (`content-visibility: auto` with a remembered intrinsic size), so rows outside the view skip layout and paint while staying in the DOM for keyboard, find and assistive technology. A focused row, or one holding an open menu or picker, renders normally so overlays inside it are never clipped. Chat history and conversation lists are cursor-paginated. Table rows (wide Tasks view) are not covered, because containment does not apply to internal table boxes.
 - **Mobile.** The Capacitor shell packages the web build (`webDir: ../web/dist`), so Chat and the layout features ship there once native Android and iOS projects are added.
+
+## Standalone Home, sidebar Chat, panel sizes and universal commands (approved 2026-12-17)
+
+- **Home.** `HomeHub` renders outside `NonHomeShell`, and `GlobalHeader` shows the Primary navigation only when the route is not Home. Destinations come from `homeDestinationsFor(role)`, and the route handler again requires an Admin or Owner role for Organisation Settings.
+- **Chat.** It is a `MyWorkSidebar` entry (`onOpenChat`, `chatActive`, `chatUnread`), and the top navigation no longer carries it.
+- **Panel sizes.**
+  - **Data model:** `PanelLayout` gains optional `spans` (4, 6, 8 or 12 on a 12-column grid) and `heights` (120–1600px in 20px steps), validated by `PanelLayoutSchema`. Unknown panels are dropped and stored heights re-snapped in `resolvePanelLayout`, and older `half` entries still mean half width.
+  - **Narrow screens:** below 900px, CSS ignores sizes.
+  - **Fixed tabs:** `useTabOrder(key, tabs, fixed)` keeps fixed tabs first and out of drag and keyboard moves. Work Space is fixed.
+- **Commands.**
+  - **Registry:** the `workspaceShortcuts` registry adds `goFiles`, `openNotifications`, `openProfile`, `openShortcuts`, `togglePin` (clicks the focused row's own Pin control) and `togglePanel`.
+  - **Fixed keys:** handled once in the app shell are Ctrl/Cmd+K (AI & Search, Project-scoped inside a Project), ? (shortcut list), and desktop-only Back and Forward (browsers already provide them). Alt+Page Up/Down are handled in `ProjectShell`.
+  - **Delete:** `MenuItem.deleteShortcut` lets the shared `runContextActionShortcut` run a row's safe removal action on Delete. Task and Project rows map Delete to their existing confirmation.
+- **Attachments.** `ComposerAttachments.pickFromWorkspace(source)` opens the desktop picker at the current Project or at the Organisation Library. It is absent on the web, so those options are not shown there.

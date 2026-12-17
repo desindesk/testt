@@ -1,4 +1,5 @@
 import { APIRequestContext, Browser, Page, expect, test } from '@playwright/test';
+import { openModule } from './adaptive-ui-helpers';
 
 async function signUpOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/');
@@ -155,7 +156,10 @@ test.describe('Phase 12 — Tasks', () => {
     await row(page, 'Order stone samples').click({ button: 'right' });
     const ctxMenu = page.getByRole('menu', { name: /Task context actions for Order stone samples/ });
     await expect(ctxMenu).toBeVisible();
-    await expect(ctxMenu.getByRole('menuitem')).toHaveText(['Delete Task']);
+    // One action, named Delete Task, with its Delete key hint.
+    await expect(ctxMenu.getByRole('menuitem')).toHaveCount(1);
+    await expect(ctxMenu.getByRole('menuitem')).toHaveAccessibleName('Delete Task');
+    await expect(ctxMenu.getByRole('menuitem').locator('kbd')).toHaveText('Delete');
     await page.getByRole('columnheader').first().click();
     await expect(ctxMenu).toBeHidden();
     const taskRow = row(page, 'Order stone samples');
@@ -270,7 +274,7 @@ test.describe('Phase 12 — Tasks', () => {
     await page.context().setOffline(false);
     await page.route('**/v1/**', (r) => r.abort('internetdisconnected'));
     await page.reload();
-    await page.getByTestId('global-nav-my_work').click();
+    await openModule(page, 'my_work');
     await page.getByRole('button', { name: 'Tasks', exact: true }).click();
     await expect(row(page, 'Offline idea refined')).toContainText('Saved on this device');
     await page.unroute('**/v1/**');

@@ -2326,3 +2326,21 @@ Use the complete Profile control as the hover and expanded surface. Keep the lab
 6. **Spacing.** The shared spacing tokens are about 10% larger on wide screens, and the earlier values are kept on small screens. File explorers, tables and Boards keep their density.
 7. **AI & Search attachments.** A paperclip button and its menu offer Upload a file and From a Project or the Library. Attachments appear as removable chips above the input. Unsupported or oversized files are listed with the reason, and a one-line notice names the AI provider before sending.
 8. **Help & Guide.** Help & Guide adds Chat, Drag and Drop, layout, sidebar and AI attachment topics, and lists the fixed keyboard keys alongside the customisable shortcuts.
+
+# Approved Amendment (2026-12-17) — Standalone Home, Sidebar Chat, Resizable Panels, Shortcut List and Attachment Menu
+
+1. **Home (authoritative).** Below the header, Home centres a greeting, the AI & Search composer and one destination row. Each destination is an icon tile in its semantic colour (My Work Indigo, Projects Blue, Library Green, People Yellow, Contacts Orange, Organisation Settings neutral) above its label.
+   - **Responsive:** the row shows six across on wide screens, three per row on tablets and two on phones.
+   - **No:** sidebar, workspace tabs, date line or logo, rainbow borders or spectral effects.
+   - **Header:** the product name in the header goes Home from the workspace, and the top navigation appears only off Home.
+2. **Sidebar.** My Projects, Boards, Tasks, Schedule, Meetings, Chat (MessageOutlined with a compact count), then the conditional Pinned section. Selection keeps the subtle Indigo fill with no vertical indicator. On phones the sidebar opens from Menu and closes after a choice.
+3. **Customise layout.**
+   - **Panel controls:** while customising, each panel shows a move handle, a width handle on its right edge and a height handle on its bottom edge. Each handle works by drag (snapping to the allowed widths and to 20px heights, with a live outline and Escape to cancel) or by arrow keys; Home fits the content again.
+   - **Reset:** Reset layout restores the default.
+   - **Clutter:** handles exist only in customise mode.
+   - **Project tabs:** the Work Space tab cannot be dragged, and other tabs cannot be placed before it.
+4. **Shortcut list.** My Profile → Preferences lists every shortcut with its scope, a search field, a key picker that names the command already using a key, Disabled, Reset to defaults, and the fixed keys. The ? key and Alt+Shift+G open it with the search focused.
+   - **Hints:** navigation items, Home destinations and Notifications show their shortcut in their tooltip, and context menus show F2, Ctrl/Cmd+C/X/V and Delete beside the matching action.
+5. **Attachment menu.**
+   - **Options:** Attach File, Attach Image, Select from Project Files and Select from Library, showing only the options the platform and the AI service support.
+   - **Chips:** each attachment chip shows file type, size and status (Ready, then Sending…), with a remove button.

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { openModule } from './adaptive-ui-helpers';
 import { expect, test } from '@playwright/test';
 
 test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Personal Preferences & Offline Edits', () => {
@@ -29,7 +30,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
 
     // Configure Organisation-approved Stages through the real Organisation Settings -> General UI
-    await page.getByTestId('global-nav-org_settings').click();
+    await openModule(page, 'org_settings');
     await expect(page.getByTestId('org-settings-org-name')).toHaveText('Phase 07 Studio');
     await expect(page.getByTestId('org-stage-empty-msg')).toBeVisible();
     await page.getByTestId('org-stage-new-input').fill('Concept Design');
@@ -41,7 +42,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByRole('button', { name: 'Home', exact: true }).click();
 
     // 2. Create Project -> lands on Work Space with empty onboarding controls including "Do this later"
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     await page.getByTestId('new-project-button').click();
     await page.getByLabel(/Project name/i).fill('Civic Concert Hall');
     await page.getByTestId('confirm-new-project').click();
@@ -154,7 +155,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
 
     // Reload Work Space & navigate back into Civic Concert Hall so mirrored real hierarchy renders
     await page.reload();
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     await page.getByTestId(`project-row-${projectId}`).click();
     await expect(page.getByText('AcousticBrief.pdf')).toBeVisible();
     await expect(page.getByText('01 Drawings')).toBeVisible();
@@ -276,10 +277,10 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.context().setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await page.reload();
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     // Verify Organisation Settings -> Connections lists StudioNAS health & affected Project count
     await page.getByRole('button', { name: 'Home', exact: true }).click();
-    await page.getByTestId('global-nav-org_settings').click();
+    await openModule(page, 'org_settings');
     await page.getByRole('tab', { name: 'Connections' }).click();
     await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText('StudioNAS');
     await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText('Connected');
@@ -287,7 +288,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
       'Affected Projects: 1'
     );
     await page.getByRole('button', { name: 'Home', exact: true }).click();
-    await page.getByTestId('global-nav-projects').click();
+    await openModule(page, 'projects');
     await page.getByTestId(`project-row-${projectId}`).click();
     await expect(page.getByText('Offline canopy revision')).toBeVisible();
 

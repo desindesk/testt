@@ -498,6 +498,12 @@ const TaskGroup: React.FC<{
         p.onOpen(t.id);
         return;
       }
+      // Delete asks first: it opens the same confirmation as the Delete Task menu action.
+      if (e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && t.permissions.canDelete && !p.isOffline) {
+        e.preventDefault();
+        p.onDelete(t);
+        return;
+      }
       if (t.permissions.canDelete) {
         const anchor = contextMenuKeyboardAnchor(e);
         if (anchor) setContextMenu({ task: t, ...anchor });
@@ -633,6 +639,7 @@ const TaskGroup: React.FC<{
                 {
                   id: 'delete',
                   label: 'Delete Task',
+                  deleteShortcut: true,
                   icon: <DeleteIcon size={16} />,
                   danger: true,
                   disabled: p.isOffline,

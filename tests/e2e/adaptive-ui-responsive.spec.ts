@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { LONG_NAME, LONG_STAGE, openProject, post, scanLayout, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { LONG_NAME, LONG_STAGE, openModule, openProject, post, scanLayout, seedProject, shot, startOwner, goHome, openSidebar, openChat } from './adaptive-ui-helpers';
 
 // 844x390 is a phone in landscape; 640x400 is a 1280x800 window at 200% zoom.
 const SIZES = [
@@ -29,12 +29,11 @@ test('Every destination fits every target width', async ({ page, request }, info
   await page.getByTestId(`ws-stage-pill-${inclusions[0]}`).click();
   await page.getByRole('option').first().click();
 
-  const nav = (id: string) => async () => { await page.getByTestId(`global-nav-${id}`).click(); };
-  const sidebar = (id: string) => async () => {
-    await page.getByTestId('global-nav-my_work').click();
-    if (page.viewportSize()!.width <= 768) await page.getByRole('button', { name: 'Toggle workspace navigation' }).click();
-    await page.getByTestId(`sidebar-${id}`).click();
+  const nav = (id: 'home' | 'my_work' | 'projects' | 'library' | 'people' | 'contacts' | 'org_settings') => async () => {
+    if (id === 'home') await goHome(page);
+    else await openModule(page, id);
   };
+  const sidebar = (id: 'boards' | 'tasks' | 'schedule' | 'meetings') => async () => { await openSidebar(page, id); };
   const inProject = (go?: () => Promise<void>) => async () => { await openProject(page, projectId); await go?.(); };
   const account = (item: string) => async () => {
     await page.getByRole('button', { name: /Account menu/ }).click();
@@ -44,6 +43,7 @@ test('Every destination fits every target width', async ({ page, request }, info
     Home: nav('home'),
     'My Projects': nav('my_work'),
     Boards: sidebar('boards'), Tasks: sidebar('tasks'), Schedule: sidebar('schedule'), Meetings: sidebar('meetings'),
+    Chat: async () => { await openChat(page); },
     Projects: nav('projects'),
     'Project Work Space': inProject(),
     'Project Overview': inProject(async () => { await page.getByRole('button', { name: 'Overview', exact: true }).click(); }),
@@ -72,6 +72,7 @@ test('Every destination fits every target width', async ({ page, request }, info
       const result = await scanLayout(page);
       const ok = !problem && result.pageOverflow <= 0 && result.unreachable.length === 0 && result.overlaps.length === 0;
       rows.push({ width, height, view: name, status: ok ? 'PASS' : 'FAIL', problem, ...result });
+      if (!ok) console.info(`FAIL ${name} at ${width}x${height}: ${problem || JSON.stringify(result)}`.slice(0, 400));
       await shot(page, info, `fit-${width}-${name.replace(/\W+/g, '-').toLowerCase()}`);
     }
   }

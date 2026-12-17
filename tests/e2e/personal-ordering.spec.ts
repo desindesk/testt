@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { openProject, post, startOwner } from './adaptive-ui-helpers';
+import { openModule, openProject, openSidebar, post, startOwner } from './adaptive-ui-helpers';
 
 const rowNames = (page: Page, prefix: string) =>
   page.locator(`[data-testid^="${prefix}"]`).evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
@@ -47,8 +47,8 @@ test('Notes My order and Board order: drag or arrow keys, saved per person, surv
   for (const name of ['Moodboard', 'Site study', 'Materials']) {
     boards.push((await post<{ board: { id: string } }>(page, '/v1/boards', { name })).board.id);
   }
-  await page.getByTestId('global-nav-my_work').click();
-  await page.getByTestId('sidebar-boards').click();
+  await openModule(page, 'my_work');
+  await openSidebar(page, 'boards');
   const grid = () => rowNames(page, 'visual-board-card-');
   await expect.poll(grid).toHaveLength(3);
   const before = await grid();
@@ -59,7 +59,7 @@ test('Notes My order and Board order: drag or arrow keys, saved per person, surv
   const after = [before[1], before[0], before[2]];
   await expect.poll(grid).toEqual(after);
   await page.reload();
-  await page.getByTestId('global-nav-my_work').click();
-  await page.getByTestId('sidebar-boards').click();
+  await openModule(page, 'my_work');
+  await openSidebar(page, 'boards');
   await expect.poll(grid).toEqual(after);
 });

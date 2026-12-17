@@ -1,0 +1,79 @@
+import crypto from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { openModule, openProject, post, startOwner } from './adaptive-ui-helpers';
+
+test('Universal shortcuts work from any screen and use the real actions', async ({ page, request }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startOwner(page, request, 'keys@shortcuts.test', 'Kim Keys', 'Keys Studio');
+  const { projectId } = await post<{ projectId: string }>(page, '/v1/projects', { name: 'Dock Hall', idempotencyKey: crypto.randomUUID() });
+  await post(page, '/v1/tasks', { title: 'Check drainage', projectId });
+  await page.reload();
+  const blur = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  // Navigation from Home, which has no sidebar or tabs.
+  await expect(page.getByTestId('home-workspace')).toBeVisible();
+  await blur();
+  await page.keyboard.press('Alt+Shift+4');
+  await expect(page.getByTestId('visual-boards-home')).toBeVisible();
+  await page.keyboard.press('Alt+Shift+0');
+  await expect(page.getByTestId('chat-workspace')).toBeVisible();
+  await page.keyboard.press('Alt+Shift+1');
+  await expect(page.getByTestId('home-workspace')).toBeVisible();
+
+  // Creation from a screen that is not Tasks opens the normal Task form.
+  await openModule(page, 'library');
+  await blur();
+  await page.keyboard.press('Alt+Shift+T');
+  await expect(page.getByRole('complementary', { name: 'New Task' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Inside a Project: Files, section switching and Ctrl/Cmd+K reaching the Project's own search.
+  await openProject(page, projectId);
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await blur();
+  await page.keyboard.press('Alt+Shift+W');
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Work Space$/ })).toBeVisible();
+  await page.keyboard.press('Alt+PageDown');
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Overview$/ })).toBeVisible();
+  await page.keyboard.press('Alt+PageUp');
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Work Space$/ })).toBeVisible();
+  await page.keyboard.press('Control+K');
+  await expect(page.locator(':focus')).toHaveAttribute('placeholder', /Project/);
+
+  // Delete on a focused Task asks first, using the Delete Task confirmation.
+  await page.getByRole('button', { name: 'Project Tasks', exact: true }).click();
+  const row = page.getByTestId('task-row').filter({ hasText: 'Check drainage' });
+  await row.focus();
+  await page.keyboard.press('Delete');
+  await expect(page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'Recently deleted' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(row).toBeVisible();
+
+  // Pin the focused Project row, then open Notifications.
+  await openModule(page, 'projects');
+  await page.getByTestId(`project-row-${projectId}`).focus();
+  await page.keyboard.press('Alt+Shift+D');
+  await expect(page.getByTestId('sidebar-pin-section')).toContainText('Dock Hall');
+  await blur();
+  await page.keyboard.press('Alt+Shift+O');
+  await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // ? opens the shortcut list with its search focused; a taken key names its command.
+  await blur();
+  await page.keyboard.press('Shift+Slash');
+  const list = page.getByTestId('shortcut-preferences');
+  await expect(page.getByRole('searchbox', { name: 'Search shortcuts' })).toBeFocused();
+  await page.getByRole('searchbox', { name: 'Search shortcuts' }).fill('files');
+  await expect(list.getByText('Go to Files (Work Space)')).toBeVisible();
+  await expect(list.getByText('Go to Chat', { exact: true })).toHaveCount(0);
+  await expect(list.locator('option', { hasText: 'Alt+Shift+K (used by Go to Projects)' })).toHaveCount(1);
+  // Turning a shortcut off stops it at once.
+  await list.getByLabel('Go to Files (Work Space)').selectOption('');
+  await openProject(page, projectId);
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await blur();
+  await page.keyboard.press('Alt+Shift+W');
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Overview$/ })).toBeVisible();
+});

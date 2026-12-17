@@ -140,10 +140,11 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         onChangeAppearance={setAppearance}
         orgName={orgName}
         orgLogoUrl={orgLogoUrl}
-        showPersistentTopNav
+        showPersistentTopNav={view !== 'home'}
         activeTopNav={activeTopNav}
         onNavigateTopNav={(dest) => {
           setDrawerOpen(false);
+          if (dest === 'chat') return;
           if (dest !== 'home') onNavigate?.(dest);
           setView(dest);
         }}
@@ -214,6 +215,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             userDisplayName={userDisplayName}
             userEmail={userEmail}
             aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
+            onNavigate={(dest) => {
+              onNavigate?.(dest);
+              setView(dest);
+            }}
             onReviewSubscription={() => {
               onReviewSubscription?.();
               setDrawerOpen(false);

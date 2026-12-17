@@ -625,6 +625,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         items.push({
           id: 'remove-ref',
           label: 'Remove from Work Space',
+          deleteShortcut: true,
           onSelect: () => void onRemoveInclusion(entry)
         });
       }

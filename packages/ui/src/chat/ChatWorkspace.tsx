@@ -418,7 +418,15 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
               {newDay ? <div className="cw-chat-day" role="separator"><span>{label}</span></div> : null}
               <div id={`chat-${m.id}`} data-testid="chat-message" className="cw-chat-message" data-own={own} data-first={first} data-focus={m.id === messageId} tabIndex={0}
                 aria-label={`${own ? 'You' : m.sender.displayName}, ${timeLabel(m.createdAt)}`}
-                onKeyDown={(event) => { const at = contextMenuKeyboardAnchor(event); if (at && !m.deletedAt) setMenu({ message: m, ...at }); }} {...trigger(m)}>
+                onKeyDown={(event) => {
+                  const at = contextMenuKeyboardAnchor(event);
+                  if (at && !m.deletedAt) { setMenu({ message: m, ...at }); return; }
+                  // R replies and E edits the focused message, using the same actions as its menu.
+                  if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat) return;
+                  const id = event.key === 'r' || event.key === 'R' ? 'reply' : event.key === 'e' || event.key === 'E' ? 'edit' : null;
+                  const action = id ? menuItems(m).find((item) => item.id === id && !item.disabled) : undefined;
+                  if (action) { event.preventDefault(); action.onSelect(); }
+                }} {...trigger(m)}>
                 {picking && !m.deletedAt && m.body ? (
                   <input type="checkbox" aria-label="Select message" checked={picking.includes(m.id)}
                     onChange={(e) => setPicking(e.target.checked ? [...picking, m.id] : picking.filter((id) => id !== m.id))} />

@@ -5,6 +5,8 @@ import type { CreativeWorkDesktopApi, DesktopSourceEntrySummary } from '@cwos/de
 export interface WorkspaceFileRequest {
   resolve: (files: ComposerFile[]) => void;
   reject: (error: unknown) => void;
+  /** Where the picker opens: the current Project's files, or the Organisation Library. */
+  source: 'project' | 'library';
 }
 
 const PROJECT_SECTIONS = ['work_space', 'project_documents', 'project_library'] as const;
@@ -23,7 +25,7 @@ export function WorkspaceFilePicker({
   request: WorkspaceFileRequest;
   onClose: () => void;
 }) {
-  const [place, setPlace] = useState(initialProjectId ?? projects[0]?.projectId ?? LIBRARY);
+  const [place, setPlace] = useState(request.source === 'library' ? LIBRARY : initialProjectId ?? projects[0]?.projectId ?? LIBRARY);
   const [filter, setFilter] = useState('');
   const [entries, setEntries] = useState<DesktopSourceEntrySummary[]>([]);
   const [state, setState] = useState<ListLoadState>('loading');

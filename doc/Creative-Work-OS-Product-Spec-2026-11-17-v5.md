@@ -1994,3 +1994,23 @@ Approved by the product owner. This supersedes the earlier exclusion of internal
 3. **Drag and drop.** Projects, Tasks, Schedule items, panels, tabs, Stages, Quick Access pins, files, your own Boards and Project Notes support drag and drop, with multi-select where items can be selected together, and every drag respects the same permissions as the matching command. Notes gain a personal **My order** sort per Project. It needs only View access, because it changes nothing shared. Moving a file to another folder requires confirmation, and copying uses a modifier key. Files dropped from the computer are accepted only by Chat and AI & Search.
 4. **Keyboard shortcuts.** The shared shortcut registry covers creation, navigation, Chat, attachments, the sidebar and layout. Each person can change or turn off optional bindings, and Help & Guide lists the active ones.
 5. **AI & Search attachments.** People may attach explicitly selected files: from their computer, pasted images, or authorised Project and Library files. Files are read in memory for that request only and never stored, and limits are configurable. Existing files keep their Project access and their storage location's AI consent (§24). Before sending, the composer names the provider that will receive the content. Attached content is treated as untrusted data.
+
+# Approved Amendment (2026-12-17) — Standalone Home, Flexible Project Workspace, Chat in the Sidebar, Universal Shortcuts
+
+Approved by the product owner. It supersedes conflicting parts of the 2026-12-16 amendment, and this Home is the authoritative Home layout.
+
+1. **Standalone Home.** Home is an independent landing page and the default destination after sign-in and Organisation selection.
+   - **Layout:** the header (product identity, Notifications, Profile), a centred personalised greeting, the AI & Search composer, and one row of module destinations.
+   - **Destinations:** My Work, Projects, Library, People and Contacts, plus Organisation Settings for Admins and Owners only.
+   - **Not on Home:** the workspace sidebar, workspace tabs, widgets, cards, statistics, feeds and Chat.
+   - **Returning to Home:** from any workspace through the Home navigation item, the product name, or its shortcut.
+2. **Chat placement.** Chat is reached from the workspace sidebar, below Meetings and above Pinned, with a compact unread count. It is not duplicated in the top navigation or on Home.
+3. **Flexible Project workspace.**
+   - **Fixed Files area:** Work Space, the Project's Files area, is fixed. It is always the first Project section, and layout customisation can never move or hide it. Normal authorised file and folder operations are unchanged.
+   - **Other panels:** Dashboard and Overview panels can each be reordered, moved into side-by-side columns, resized in width (a third, half, two thirds or full) and height, collapsed, hidden when optional, and reset.
+   - **Storage:** layouts are personal per account, sync across devices, and never change another person's layout or any Project record. Narrow screens stack panels at full width.
+4. **Universal shortcuts.** One shared command registry covers creation and navigation commands from any authorised screen, using the current Project as context where relevant. People can view, search, change and turn off shortcuts and restore the defaults, and conflicts are prevented before saving. Item operations (Rename, copy/cut/paste, Delete, context menu, Pin) run the same authorised action as the item's menu.
+   - **Delete:** the Delete key removes a Work Space reference, or asks for confirmation before deleting a Task or a Project. It never deletes a file from storage.
+5. **AI & Search attachments.**
+   - **Menu:** the attachment menu offers Attach File, Attach Image (only when the AI service accepts images), and, where the platform can read customer storage (the Desktop app), Select from Project Files and Select from Library.
+   - **Unchanged:** the 2026-12-16 attachment security rules still apply.

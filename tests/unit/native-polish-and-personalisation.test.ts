@@ -56,8 +56,8 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
       ).toBe('Good morning.');
     });
 
-    it('renders Org logo in HomeHub when provided and hides reserved logo slot when absent', () => {
-      const withOrgLogo = renderToStaticMarkup(
+    it('keeps Organisation identity out of the standalone Home page body (it belongs to the header)', () => {
+      const home = renderToStaticMarkup(
         React.createElement(HomeHub, {
           role: 'owner',
           orgName: 'Studio Meridian Architects',
@@ -65,28 +65,13 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
           orgLifecycle: 'active',
           userDisplayName: 'Udhayakumar',
           now: new Date(2026, 11, 16, 9, 30),
+          onNavigate: () => undefined,
           onSubmitAskSearch: () => undefined
         })
       );
-      expect(withOrgLogo).toContain('data-testid="home-org-logo-wrap"');
-      expect(withOrgLogo).toContain('data-testid="home-org-logo"');
-      expect(withOrgLogo).toContain('Wednesday, 16 December');
-      expect(withOrgLogo).toContain('Good morning, Udhayakumar.');
-
-      const withoutOrgLogo = renderToStaticMarkup(
-        React.createElement(HomeHub, {
-          role: 'owner',
-          orgName: 'Studio Meridian Architects',
-          orgLogoUrl: null,
-          orgLifecycle: 'active',
-          userDisplayName: 'Udhayakumar',
-          now: new Date(2026, 11, 16, 9, 30),
-          onSubmitAskSearch: () => undefined
-        })
-      );
-      expect(withoutOrgLogo).not.toContain('data-testid="home-org-logo-wrap"');
-      expect(withoutOrgLogo).not.toContain('data-testid="home-org-logo"');
-      expect(withoutOrgLogo).toContain('Good morning, Udhayakumar.');
+      expect(home).not.toContain('home-org-logo');
+      expect(home).not.toContain('Studio Meridian Architects');
+      expect(home).toContain('Good morning, Udhayakumar.');
     });
 
     it('formats current date cleanly in local timezone as Weekday, Day Month', () => {
@@ -94,22 +79,24 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
       expect(formatHomeCurrentDate(new Date(2026, 0, 5, 9, 0))).toBe('Monday, 5 January');
     });
 
-    it('renders date, personalised greeting, and composer inside centred HomeHub without leaking org name or dashboard widgets', () => {
+    it('renders the greeting, composer and module row inside centred HomeHub without leaking org name or dashboard widgets', () => {
       const html = renderToStaticMarkup(
         React.createElement(HomeHub, {
           role: 'member',
           orgLifecycle: 'active',
           userDisplayName: 'Arun Menon',
           now: new Date(2026, 11, 15, 9, 30),
+          onNavigate: () => undefined,
           onSubmitAskSearch: () => undefined
         })
       );
-      expect(html).toContain('Tuesday, 15 December');
+      expect(html).not.toContain('Tuesday, 15 December');
       expect(html).toContain('Good morning, Arun Menon.');
       expect(html).toContain('cw-home-stage');
       expect(html).toContain('cw-home-group');
       expect(html).toContain('Ask anything or search your workspace...');
-      expect(html).not.toContain('home-dest-');
+      expect(html).toContain('home-dest-my_work');
+      // Members do not see Organisation Settings.
       expect(html).not.toContain('Organisation Settings');
     });
   });

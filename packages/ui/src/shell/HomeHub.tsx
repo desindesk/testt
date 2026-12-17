@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
+import { DestinationIcon } from '../components/Icons';
 import { AskSearchComposer } from './AskSearchComposer';
+import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
 
 export type HomeDestination =
   | 'my_work'
   | 'projects'
-  | 'chat'
   | 'library'
   | 'people'
   | 'contacts'
@@ -24,6 +25,8 @@ export interface HomeHubProps {
   timeZone?: string;
   aiAvailable?: boolean;
   isSubmittingQuery?: boolean;
+  /** Opens a module from the Home destination row. */
+  onNavigate: (destination: HomeDestination) => void;
   onReviewSubscription?: () => void;
   onSubmitAskSearch: (query: string) => void | Promise<void>;
   recentThreadTitle?: string | null;
@@ -109,110 +112,108 @@ export function computeTimeOfDayGreeting(
 }
 
 /**
- * Final minimal centred Home workspace content:
- * - Active Organisation logo (hidden without reserved space if absent/unloaded), current date,
- *   personalised greeting, and combined AI Ask/Search composer.
- * - No widgets, no Customise Home, no standalone launcher tiles, no decorative cards or glows.
+ * Approved semantic colours for the Home destination row (Equilibrium Enhanced module shortcuts):
+ * My Work Indigo · Projects Blue · Library Green · People Yellow · Contacts Orange · Organisation Settings Neutral.
+ * Values come from the shared --cw-tile-* tokens, which also carry the Dark appearance.
+ */
+const TILE_TOKENS: Record<HomeDestination, string> = {
+  my_work: 'my-work',
+  projects: 'projects',
+  library: 'library',
+  people: 'people',
+  contacts: 'contacts',
+  org_settings: 'settings'
+};
+
+const tileStyle = (id: HomeDestination) => {
+  const t = TILE_TOKENS[id];
+  return {
+    '--cw-tile-bg': `var(--cw-tile-${t}-bg)`,
+    '--cw-tile-hover-bg': `var(--cw-tile-${t}-hover-bg)`,
+    '--cw-tile-border': `var(--cw-tile-${t}-border)`,
+    '--cw-tile-hover-border': `var(--cw-tile-${t}-hover-border)`,
+    '--cw-tile-fg': `var(--cw-tile-${t}-fg)`
+  } as React.CSSProperties;
+};
+
+const DESTINATION_COMMANDS: Record<HomeDestination, WorkspaceShortcut> = {
+  my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
+};
+
+const CORE_HOME_DESTINATIONS: Array<{ id: HomeDestination; label: string }> = [
+  { id: 'my_work', label: 'My Work' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'library', label: 'Library' },
+  { id: 'people', label: 'People' },
+  { id: 'contacts', label: 'Contacts' }
+];
+
+/** The destinations a person may open from Home. Organisation Settings is for Admins and Owners only. */
+export function homeDestinationsFor(role: OrganisationRole): Array<{ id: HomeDestination; label: string }> {
+  return role === 'admin' || role === 'owner'
+    ? [...CORE_HOME_DESTINATIONS, { id: 'org_settings', label: 'Organisation Settings' }]
+    : CORE_HOME_DESTINATIONS;
+}
+
+/**
+ * Standalone Home landing page (authoritative layout, restored 2026-12-17):
+ * centred greeting, AI & Search composer, then one row of module destinations.
+ * No sidebar, no workspace tabs, no widgets, cards, statistics or feeds.
  */
 export const HomeHub: React.FC<HomeHubProps> = ({
   role,
-  orgName,
-  orgLogoUrl,
   orgLifecycle,
   preferredDisplayName,
   userDisplayName,
   userEmail,
   now,
-  timeZone,
   aiAvailable = true,
   isSubmittingQuery = false,
+  onNavigate,
   onReviewSubscription,
   onSubmitAskSearch,
   recentThreadTitle,
   onResumeRecent
 }) => {
+  useShortcutHints();
   const [clockTick, setClockTick] = useState<Date>(() => now ?? new Date());
-  const [logoLoadError, setLogoLoadError] = useState(false);
-
-  useEffect(() => {
-    setLogoLoadError(false);
-  }, [orgLogoUrl]);
 
   useEffect(() => {
     if (now) {
       setClockTick(now);
       return;
     }
-    const timer = window.setInterval(() => {
-      setClockTick(new Date());
-    }, 60_000);
+    const timer = window.setInterval(() => setClockTick(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, [now]);
 
-  const effectiveNow = now ?? clockTick;
   const canSeeOrgSettings = role === 'admin' || role === 'owner';
-  const trimmedOrgLogoUrl = (orgLogoUrl ?? '').trim();
-  const showOrgLogo = Boolean(trimmedOrgLogoUrl) && !logoLoadError;
-  const currentDate = formatHomeCurrentDate(effectiveNow, timeZone);
-  const greeting = computeTimeOfDayGreeting(
-    { preferredDisplayName, userDisplayName, userEmail },
-    effectiveNow
-  );
+  const destinations = homeDestinationsFor(role);
+  const greeting = computeTimeOfDayGreeting({ preferredDisplayName, userDisplayName, userEmail }, now ?? clockTick);
 
   return (
-    <div className="cw-home-stage" data-testid="home-workspace">
-      {orgLifecycle === 'restricted' ? (
-        <div
-          data-testid="restricted-home-banner"
-          style={{ width: '100%', maxWidth: '730px', marginBottom: 'var(--cw-space-3)' }}
-        >
-          <SemanticBanner
-            tone="advisory"
-            announce
-            title="This organisation is read-only. You can still view and search existing work."
-            action={
-              canSeeOrgSettings && onReviewSubscription ? (
-                <button
-                  type="button"
-                  onClick={onReviewSubscription}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--cw-link, #2458AE)',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    font: 'inherit'
-                  }}
-                >
-                  Review subscription →
-                </button>
-              ) : undefined
-            }
-          />
-        </div>
-      ) : null}
-
+    <main className="cw-home-stage" data-testid="home-workspace">
       <div className="cw-home-group">
-        {showOrgLogo ? (
-          <div className="cw-home-org-logo-wrap" data-testid="home-org-logo-wrap">
-            <img
-              src={trimmedOrgLogoUrl}
-              alt={orgName?.trim() ? `${orgName.trim()} logo` : 'Organisation logo'}
-              data-testid="home-org-logo"
-              className="cw-home-org-logo"
-              onError={() => setLogoLoadError(true)}
+        {orgLifecycle === 'restricted' ? (
+          <div data-testid="restricted-home-banner" style={{ width: '100%', maxWidth: '840px' }}>
+            <SemanticBanner
+              tone="advisory"
+              announce
+              title="This organisation is read-only. You can still view and search existing work."
+              action={
+                canSeeOrgSettings && onReviewSubscription ? (
+                  <button type="button" className="cw-link-button" onClick={onReviewSubscription}>
+                    Review subscription →
+                  </button>
+                ) : undefined
+              }
             />
           </div>
         ) : null}
 
-        <div className="cw-home-header-stack">
-          <p className="cw-home-date" data-testid="home-date">
-            {currentDate}
-          </p>
-          <h1 className="cw-home-greeting" data-testid="home-greeting">
-            {greeting}
-          </h1>
-        </div>
+        <h1 className="cw-home-greeting" data-testid="home-greeting">
+          {greeting}
+        </h1>
 
         <AskSearchComposer
           variant="home"
@@ -222,7 +223,25 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           onResumeRecent={onResumeRecent}
           onSubmitQuery={onSubmitAskSearch}
         />
+
+        <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={destinations.length}>
+          {destinations.map((dest) => (
+            <button
+              key={dest.id}
+              type="button"
+              className="cw-home-dest"
+              data-testid={`home-dest-${dest.id}`}
+              title={withShortcutHint(dest.label, DESTINATION_COMMANDS[dest.id])}
+              onClick={() => onNavigate(dest.id)}
+            >
+              <span className="cw-home-tile-icon" aria-hidden="true" style={tileStyle(dest.id)}>
+                <DestinationIcon kind={dest.id} size={22} />
+              </span>
+              <span>{dest.label}</span>
+            </button>
+          ))}
+        </nav>
       </div>
-    </div>
+    </main>
   );
 };

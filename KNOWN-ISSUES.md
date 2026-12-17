@@ -58,7 +58,7 @@ Native Project file pins are device-local and are shown only when the source can
 - **The mobile shell has no Work Space**, so Stage configuration is unavailable there. The mobile-width web app has it.
 - **Committed history does not compile at `bfea6c7`.** It imports `SpectralEdge`, which was never committed. The working tree removes the import.
 - **Two lint errors remain** in `apps/api/src/modules/boards-pins/visual-boards.service.ts` (unused type imports, pre-existing).
-- **`final-home-verification.spec.ts` (second test) fails.** It expects an unassigned Project Task in My Work, which My Work excludes.
+- ~~**`final-home-verification.spec.ts` (second test) fails.**~~ Fixed 2026-12-17: the test now opens that unassigned Project Task from its Project's Tasks, because My Work → Tasks lists only personal Tasks and Tasks assigned to you.
 - **Search matches words, not questions.** "Show my pending tasks" finds nothing, so suggestions do not offer it.
 - **Saving the whole Stage list is last-write-wins.** If two Admins edit at once, a Stage missing from the later save is deactivated, not deleted, and can be reactivated. Rename detects conflicts.
 - **Work Space scrolling costs about 2 ms more main-thread work per frame** with 150 files than the earlier build (about 9.6 ms, still inside a 60 Hz frame).
@@ -73,3 +73,11 @@ Native Project file pins are device-local and are shown only when the source can
 - **Live AI answers are untested.** The `api.openai.com` credential on the `testt` environment is rejected by OpenAI ("nop"). Replace it in that environment's network secrets with a valid key.
 - **Wide Tasks table rows are not virtualised.** `content-visibility` has no effect on table rows, and the Tasks list is bounded by the person's own Tasks.
 - **Chat messages are not virtualised.** History loads 40 at a time, and estimated heights would misplace message links.
+
+### Standalone Home, flexible workspace and universal shortcuts · 2026-12-17
+
+- **The uploaded Organisation logo is not displayed anywhere now.** The superseded Home showed it, while the restored Home does not and the header keeps the product name ("Creative Work OS"). The original reference header showed the Organisation logo and name. Showing them in the header again needs the owner's decision.
+- **Panel sizes are not available on phones.** Below 900px wide, panels stack at full width and natural height by design; order, collapse and hide still apply.
+- **Select from Project Files / Library is desktop-only.** The web app cannot read customer storage, so those menu options are not offered there.
+- **Back and Forward keys are added only in the desktop app**, because browsers already provide them.
+- **Native Android and iOS projects still do not exist**, so no mobile app package can be produced. The Capacitor shell packages the web build.

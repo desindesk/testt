@@ -121,6 +121,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
           id: 'trash',
           label: 'Delete',
           danger: true,
+          deleteShortcut: true,
           onSelect: () => onRequestTrashProject(project)
         });
       }
@@ -137,6 +138,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
           id: 'trash',
           label: 'Delete',
           danger: true,
+          deleteShortcut: true,
           onSelect: () => onRequestTrashProject(project)
         });
       }
@@ -177,6 +179,11 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
         disabled={isTrashed}
         onKeyDown={(event) => {
           if (!menuItems.length) return;
+          // Delete runs the row's Delete action, which asks for confirmation before moving the Project to Trash.
+          if (event.key === 'Delete' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+            const remove = menuItems.find((item) => item.deleteShortcut && !item.disabled);
+            if (remove) { event.preventDefault(); remove.onSelect(); return; }
+          }
           const anchor = contextMenuKeyboardAnchor(event);
           if (anchor) setContextAnchor(anchor);
         }}

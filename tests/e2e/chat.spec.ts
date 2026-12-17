@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openProject, persona, post, scanLayout, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { goHome, openChat, openModule, openProject, persona, post, scanLayout, seedProject, shot, startOwner } from './adaptive-ui-helpers';
 
 test.use({ video: process.env.CWOS_E2E_VIDEO === '1' ? 'on' : 'off', viewport: { width: 1280, height: 800 } });
 
@@ -32,7 +32,7 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   };
 
   // Start a direct conversation. Nothing is claimed as delivered before the other side confirms it.
-  await page.getByTestId('global-nav-chat').click();
+  await openChat(page);
   await expect(page.getByText('No conversations yet. Choose New to start one.')).toBeVisible();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByRole('radio', { name: /Ben Member/ }).check();
@@ -44,9 +44,13 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await expect(page.getByTestId('chat-status').last()).toContainText('Sent');
   await expect(page.locator('.cw-chat-bubble b')).toHaveCount(0);
   await ben.goto('/');
+  // Home stays free of Chat; the unread count is on Chat in the workspace sidebar.
+  await expect(ben.getByTestId('home-workspace')).toBeVisible();
+  await expect(ben.getByTestId('chat-unread-badge')).toHaveCount(0);
+  await ben.getByTestId('home-dest-my_work').click();
   await expect(ben.getByTestId('chat-unread-badge')).toHaveText('1');
   await expect(page.getByTestId('chat-status').last()).toContainText('Delivered');
-  await ben.getByTestId('global-nav-chat').click();
+  await openChat(ben);
   await ben.getByTestId('chat-conversation').click();
   await ben.bringToFront();
   await expect(bubble(ben, 'Morning Ben')).toBeVisible();
@@ -86,10 +90,10 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await page.getByRole('button', { name: 'Add attachment' }).click();
   await expect(page.getByRole('menuitem', { name: 'Upload a file' })).toBeDisabled();
   await page.keyboard.press('Escape');
-  await page.getByTestId('global-nav-org_settings').click();
+  await openModule(page, 'org_settings');
   await page.getByRole('checkbox', { name: 'Allow file uploads in Chat' }).check();
   await expect(page.getByRole('checkbox', { name: 'Allow file uploads in Chat' })).toBeChecked();
-  await page.getByTestId('global-nav-chat').click();
+  await openChat(page);
   await page.getByTestId('chat-conversation').first().click();
   await page.locator('.cw-chat-composer input[type="file"]').setInputFiles([
     { name: 'site.png', mimeType: 'image/png', buffer: PNG }, { name: 'plan.dwg', mimeType: 'application/acad', buffer: Buffer.from('AC1032') }]);
@@ -123,10 +127,10 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await expect(ben.getByTestId('chat-outgoing')).toHaveCount(2);
   await ben.unroute('**/messages');
   await ben.reload();
-  await ben.getByTestId('global-nav-chat').click();
+  await openChat(ben);
   await ben.getByTestId('chat-conversation').first().click();
   await expect(ben.getByTestId('chat-outgoing')).toHaveCount(0);
-  await page.getByTestId('global-nav-chat').click();
+  await openChat(page);
   await page.getByTestId('chat-conversation').first().click();
   await expect(bubble(page, 'Queued two')).toBeVisible();
   const texts = await page.getByTestId('chat-message').allInnerTexts();
@@ -136,6 +140,12 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await page.getByRole('searchbox', { name: 'Search conversations and messages' }).fill('panel');
   await page.getByTestId('chat-search-hit').first().click();
   await expect(page.locator('.cw-chat-message[data-focus="true"]')).toContainText('panels arrive');
+  // R on a focused message replies to it, through the same action as the menu; Escape cancels the reply.
+  await page.locator('.cw-chat-message[data-focus="true"]').focus();
+  await page.keyboard.press('r');
+  await expect(page.locator('.cw-chat-context')).toContainText('Reply to');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cw-chat-context')).toHaveCount(0);
   await menu(ben, 'Queued one', 'Copy message link');
   const link = await ben.evaluate(() => navigator.clipboard.readText());
   expect(link).toMatch(/\/chat\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/);
@@ -162,7 +172,7 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await expect(ben.getByText(/no longer available to you|Not sent/).first()).toBeVisible();
 
   // Keyboard, phone layout and dark appearance.
-  await page.getByTestId('global-nav-home').click();
+  await goHome(page);
   await page.keyboard.press('Alt+Shift+0');
   await expect(page.getByTestId('chat-workspace')).toBeVisible();
   await page.keyboard.press('Alt+Shift+J');
@@ -170,7 +180,7 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await page.keyboard.press('Escape');
   for (const [width, height] of [[1920, 1080], [1024, 768], [768, 1024], [390, 844], [360, 740]] as const) {
     await page.setViewportSize({ width, height });
-    await page.getByTestId('global-nav-chat').click();
+    await openChat(page);
     expect(await scanLayout(page), `list at ${width}`).toMatchObject({ pageOverflow: 0, unreachable: [], overlaps: [] });
     await page.getByTestId('chat-conversation').filter({ hasText: 'Ben Member', hasNotText: 'Harbour Pavilion' }).click();
     await expect(box(page)).toBeInViewport();

@@ -1,8 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  CARBON, CLEAR, INDIGO, LAVENDER, LONG_NAME, LONG_STAGE,
-  insideViewport, look, openProject, persona, post, seedProject, shot, startOwner
-} from './adaptive-ui-helpers';
+import { CARBON, CLEAR, INDIGO, LAVENDER, LONG_NAME, LONG_STAGE, insideViewport, look, openModule, openProject, openSidebar, persona, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
 
 test.use({ video: process.env.CWOS_E2E_VIDEO === '1' ? 'on' : 'off', viewport: { width: 1280, height: 800 } });
 
@@ -316,15 +313,15 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
 
   // Slow lists show loading, then empty. Failures show Try again.
   await page.route('**/v1/**/meetings*', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
-  await page.getByTestId('global-nav-my_work').click();
-  await page.getByTestId('sidebar-meetings').click();
+  await openModule(page, 'my_work');
+  await openSidebar(page, 'meetings');
   await expect(page.getByRole('status', { name: 'Loading Meetings' })).toBeVisible();
   await expect(page.getByText('No upcoming Meetings.')).toHaveCount(0);
   await expect(page.getByTestId('sidebar-tasks')).toBeEnabled();
   await shot(page, info, 'loading-1-meetings');
   await expect(page.getByText('No upcoming Meetings.')).toBeVisible();
   await page.route('**/v1/contacts/**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
-  await page.getByTestId('global-nav-contacts').click();
+  await openModule(page, 'contacts');
   await expect(page.getByText(/Contacts could not be loaded/)).toBeVisible();
   await shot(page, info, 'loading-2-error');
   await page.unroute('**/v1/contacts/**');
