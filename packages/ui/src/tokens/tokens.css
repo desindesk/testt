@@ -2282,6 +2282,8 @@ body,
 /* A long Organisation name shortens with an ellipsis (full name in its tooltip) so it never pushes the navigation under the header controls. */
 .cw-org-identity { flex: 0 1 auto; }
 .cw-org-name { max-width: clamp(120px, 20vw, 300px); }
+/* Without the navigation beside it (Home), the name may use the free space and only shortens when it truly runs out. */
+.cw-shell-header:not(:has(.cw-header-nav)) .cw-org-name { max-width: none; }
 @media (max-width: 768px) {
   .cw-org-logo { max-height: 30px; max-width: 34px; }
   .cw-org-identity { gap: 8px; }

@@ -1431,7 +1431,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const field = shortcutSearchRef.current;
     if (!field) return;
     setFocusShortcutList(false);
-    field.scrollIntoView({ block: 'start' });
+    // Centred, so the sticky header never covers the search field.
+    field.scrollIntoView({ block: 'center' });
     field.focus();
   });
   const openShortcutList = useCallback(() => {
@@ -6867,12 +6868,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                         <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{workspaceShortcuts[command].scope}</span>
                       </div>
                     ))}
+                    {(() => {
+                      const needle = shortcutQuery.trim().toLowerCase();
+                      const fixedMatches = fixedShortcuts.filter((shortcut) =>
+                        !needle || `${shortcut.label} ${shortcut.windows} ${shortcut.mac} ${shortcut.scope}`.toLowerCase().includes(needle));
+                      return fixedMatches.length ? (
+                    <>
                     <h3 style={{ fontSize: '13px', margin: 'var(--cw-space-4) 0 var(--cw-space-2)' }}>Fixed keys</h3>
                     <ul style={{ listStyle: 'none', margin: '0 0 var(--cw-space-3)', padding: 0, display: 'grid', gap: '6px', fontSize: '13px' }}>
-                      {fixedShortcuts.filter((shortcut) => {
-                        const needle = shortcutQuery.trim().toLowerCase();
-                        return !needle || `${shortcut.label} ${shortcut.windows} ${shortcut.mac} ${shortcut.scope}`.toLowerCase().includes(needle);
-                      }).map((shortcut) => (
+                      {fixedMatches.map((shortcut) => (
                         <li key={shortcut.label}>
                           <strong style={{ fontWeight: 500 }}>{shortcut.label}</strong>{' '}
                           <kbd>{/Mac/.test(navigator.platform) ? shortcut.mac : shortcut.windows}</kbd>
@@ -6880,6 +6884,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                         </li>
                       ))}
                     </ul>
+                    </>
+                      ) : null;
+                    })()}
                     <Button size="sm" onClick={() => setShortcutPreferenceError(!shortcutPreferences.reset())}>
                       Reset shortcuts to defaults
                     </Button>
