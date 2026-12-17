@@ -197,3 +197,8 @@ Completed on 2026-12-16 in the `claude/creative-work-os-ui-e59536` worktree, on 
   - **How:** Wine segfaults in this container, in both Ubuntu Wine 9.0 and electron-builder's Wine 11, so `scripts/nsis-wine-shim` stands in for it. It collects the uninstaller with electron-builder's own `UninstallerReader` (its macOS path), and `package-desktop.mjs` uses it automatically off Windows.
   - **Evidence:** listing each installer with 7-Zip shows `$PLUGINSDIR/app-64.7z` and `Uninstall <product>.exe`. The extracted uninstaller is a PE32 NSIS executable, and the app package contains the product EXE, `app.asar` and `web/dist`.
   - **Not verified:** installing, uninstalling and launching on Windows (owner acceptance).
+- **2026-12-17 Windows installers in CI:**
+  - **Job:** the `windows-installers` job in `.github/workflows/ci.yml` builds both installers natively on `windows-latest`, on every pull request and on demand.
+  - **Downloads:** each run attaches `creative-work-os-installer` and `creative-work-os-local-demo-installer`, kept for 30 days, with SHA-256 checksums.
+  - **First run:** succeeded, [run 50018458921](https://github.com/desindesk/testt/actions/runs/50018458921) (116 MB and 123 MB).
+  - **Why CI:** GitHub Releases cannot be created from this session type.
