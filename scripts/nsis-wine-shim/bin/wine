@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stand-in for Wine when packaging the Windows installer off Windows. See ../extract-uninstaller.cjs.
+exec node "$(dirname "$0")/../extract-uninstaller.cjs" "$@"

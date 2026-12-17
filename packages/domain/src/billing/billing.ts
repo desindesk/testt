@@ -109,6 +109,49 @@ export function computePaidTermEffectiveStart(nowIso: string, trialEndsAtIso: st
   return trialEndMs > nowMs ? trialEndsAtIso : nowIso;
 }
 
+/**
+ * Early renewal preserves the current already-paid period (Product §3A.4).
+ */
+export function computeEarlyRenewalEffectiveStart(
+  nowIso: string,
+  currentPeriodEndIso: string | null
+): string {
+  if (!currentPeriodEndIso) return nowIso;
+  return Date.parse(currentPeriodEndIso) > Date.parse(nowIso) ? currentPeriodEndIso : nowIso;
+}
+
+/**
+ * Downward billed-seat reductions take effect at the next billing cycle (monthly) or renewal (annual),
+ * never automatically refunding or conflating active count with billed quantity.
+ */
+export function evaluateDownwardSeatEffectiveDate(
+  billingCycle: 'monthly' | 'annual',
+  currentPeriodEndIso: string
+): { effectiveAtIso: string; immediateRefund: false; cycle: 'monthly' | 'annual' } {
+  return {
+    effectiveAtIso: currentPeriodEndIso,
+    immediateRefund: false,
+    cycle: billingCycle
+  };
+}
+
+/**
+ * SEC-OFF-01: Offline entitlement lease is bounded by BOTH:
+ * - 14 days from last successful online verification
+ * - last verified subscription entitlement end
+ */
+export function computeOfflineEntitlementLeaseCap(
+  lastOnlineVerifiedIso: string,
+  entitlementVerifiedThroughIso: string | null
+): string {
+  const fourteenDaysMs = Date.parse(lastOnlineVerifiedIso) + 14 * 24 * 60 * 60 * 1000;
+  if (!entitlementVerifiedThroughIso) {
+    return lastOnlineVerifiedIso;
+  }
+  const entEndMs = Date.parse(entitlementVerifiedThroughIso);
+  return new Date(Math.min(fourteenDaysMs, entEndMs)).toISOString();
+}
+
 export interface TrialNoticeScheduleEntry {
   daysBeforeExpiry: number;
   scheduledForIso: string;
@@ -127,4 +170,88 @@ export function computeTrialNoticeSchedule(trialEndsAtIso: string): TrialNoticeS
     daysBeforeExpiry: daysBefore,
     scheduledForIso: new Date(trialEndMs - daysBefore * 24 * 60 * 60 * 1000).toISOString()
   }));
+}
+
+export interface OwnerExpiryReminderEvaluation {
+  orgId: string;
+  accountId: string;
+  expiresAtIso: string;
+  daysRemaining: number;
+  milestoneDays: number;
+  dismissalKey: string;
+  isExpired: boolean;
+  isTrial: boolean;
+}
+
+/**
+ * Evaluates whether the compact Owner-only in-app subscription/trial expiry reminder popup
+ * should display right now.
+ * - Strictly Owners only (Primary Owner and Co-Owners). Admins and ordinary Members ALWAYS get null.
+ * - Uses authoritative expiry milestones (14, 7, 3, 1, 0 days before expiry).
+ * - Returns null when outside the 14-day window, renewed beyond 14 days, pending deletion/deleted,
+ *   or already dismissed for the current (orgId, expiresAtIso, accountId, milestoneDays) key.
+ */
+export function evaluateOwnerExpiryReminder(params: {
+  role: 'owner' | 'admin' | 'member';
+  orgId: string;
+  accountId: string;
+  orgLifecycle: OrganisationLifecycle;
+  expiresAtIso: string | null | undefined;
+  isTrial?: boolean;
+  nowMs?: number;
+  dismissedKeys?: ReadonlySet<string> | readonly string[];
+}): OwnerExpiryReminderEvaluation | null {
+  const {
+    role,
+    orgId,
+    accountId,
+    orgLifecycle,
+    expiresAtIso,
+    isTrial = false,
+    nowMs = Date.now(),
+    dismissedKeys
+  } = params;
+
+  if (role !== 'owner') return null;
+  if (orgLifecycle === 'pending_deletion' || orgLifecycle === 'deleted') return null;
+  if (!expiresAtIso) return null;
+
+  const endMs = Date.parse(expiresAtIso);
+  if (!Number.isFinite(endMs)) return null;
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const remainingMs = endMs - nowMs;
+  const daysRemaining = remainingMs <= 0 ? 0 : Math.ceil(remainingMs / DAY_MS);
+
+  // Only trigger inside the accepted 14-day warning window (14, 7, 3, 1, 0)
+  if (daysRemaining > 14) return null;
+
+  // Determine the lowest applicable milestone bucket (14 -> 7 -> 3 -> 1 -> 0)
+  const sortedAsc = [...LIFECYCLE_CONSTANTS.EXPIRY_WARNING_CADENCE_DAYS].sort((a, b) => a - b);
+  let milestoneDays = 14;
+  for (const m of sortedAsc) {
+    if (daysRemaining <= m) {
+      milestoneDays = m;
+      break;
+    }
+  }
+
+  const dismissalKey = `cwos:expiry-reminder:${orgId}:${accountId}:${expiresAtIso.slice(0, 10)}:${milestoneDays}`;
+  if (dismissedKeys) {
+    const isDismissed = Array.isArray(dismissedKeys)
+      ? dismissedKeys.includes(dismissalKey)
+      : (dismissedKeys as ReadonlySet<string>).has(dismissalKey);
+    if (isDismissed) return null;
+  }
+
+  return {
+    orgId,
+    accountId,
+    expiresAtIso,
+    daysRemaining,
+    milestoneDays,
+    dismissalKey,
+    isExpired: remainingMs <= 0 || orgLifecycle === 'restricted',
+    isTrial
+  };
 }

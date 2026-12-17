@@ -25,6 +25,7 @@ export const DESKTOP_IPC_CHANNELS = {
   DISCARD_SOURCE_METADATA: 'cwos:source:discard-metadata',
   GET_SOURCE_STATUS: 'cwos:source:get-status',
   OPEN_VERIFIED_SOURCE: 'cwos:source:open-verified',
+  READ_SOURCE_FOR_ATTACHMENT: 'cwos:source:read-for-attachment',
   OBSERVE_SOURCE: 'cwos:source:observe',
   PREPARE_FILE_ACTION: 'cwos:file-op:prepare',
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
@@ -233,6 +234,8 @@ export const PrepareFileActionInputSchema = z.object({
   confirmReplace: z.boolean().optional(),
   confirmDeleteFromStorage: z.boolean().optional(),
   crossProviderApproved: z.boolean().optional(),
+  /** A folder inside the destination connection. Without it, files go to the connection's top folder. */
+  destinationFolderIdentityId: SafeNonEmptyIdSchema.optional(),
   bulkApplyToAll: z.boolean().optional()
 });
 export type PrepareFileActionInput = z.infer<typeof PrepareFileActionInputSchema>;
@@ -598,6 +601,8 @@ export interface CreativeWorkDesktopApi {
   discardSourceMetadata(input: { inclusionId: string; contextId: string }): Promise<{ discarded: boolean }>;
   getSourceStatus(connectionId: string): Promise<DesktopSourceStatus>;
   openVerifiedSource(input: { sourceIdentityId: string; contextId: string }): Promise<{ opened: boolean; reason?: string }>;
+  /** Reads one file the person chose to attach, after the same checks as opening it. */
+  readSourceForAttachment(input: { sourceIdentityId: string; contextId: string }): Promise<{ name: string; bytes: Uint8Array }>;
   observeSource(input: { connectionId: string; checkpoint?: string }): Promise<{ jobId: string; entryCount: number; ambiguousCount: number }>;
   prepareFileAction(input: PrepareFileActionInput): Promise<PreparedFileActionResult>;
   executeFileAction(input: { preparedActionId: string; confirmationId: string }): Promise<ExecutedFileActionResult>;

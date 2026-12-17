@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AuthEntryIntent, AuthEntryMethod, OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
 import {
+  applyAppearanceTheme,
+  type AppearanceMode,
   AuthEntryView,
   Button,
   ContextualState,
+  DesignSystemProvider,
   GlobalHeader,
   HomeDestination,
   HomeHub,
@@ -72,45 +75,77 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [pendingQuery, setPendingQuery] = useState<string | null>(null);
 
+  const [appearance, setAppearance] = useState<AppearanceMode>(() => {
+    try {
+      const saved = localStorage.getItem('cwos-mobile-appearance');
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch { /* optional device preference */ }
+    return 'system';
+  });
+  useEffect(() => {
+    applyAppearanceTheme(appearance);
+    try { localStorage.setItem('cwos-mobile-appearance', appearance); } catch { /* optional device preference */ }
+    if (appearance !== 'system' || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => applyAppearanceTheme('system');
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, [appearance]);
+
   if (!signedIn || !orgName || !userEmail || !userRole || !orgLifecycle) {
     return (
-      <PreHomeShell isOffline={isOffline}>
-        <AuthEntryView
-          mode={mode}
-          email={email}
-          onEmailChange={setEmail}
-          onSwitchMode={setMode}
-          onProviderContinue={(method: AuthEntryMethod) => {
-            if ((method === 'google' || method === 'microsoft') && onStartProviderSignIn) {
-              void onStartProviderSignIn(method, mode);
-            }
-          }}
-          onSubmitEmailSignIn={async () => undefined}
-          onSubmitEmailSignUp={async () => undefined}
-          onForgotPassword={() => undefined}
-        />
-      </PreHomeShell>
+      <DesignSystemProvider appearance={appearance} allowDevOverrides={false}>
+        <PreHomeShell isOffline={isOffline}>
+          <AuthEntryView
+            mode={mode}
+            email={email}
+            onEmailChange={setEmail}
+            onSwitchMode={setMode}
+            onProviderContinue={(method: AuthEntryMethod) => {
+              if ((method === 'google' || method === 'microsoft') && onStartProviderSignIn) {
+                void onStartProviderSignIn(method, mode);
+              }
+            }}
+            onSubmitEmailSignIn={async () => undefined}
+            onSubmitEmailSignUp={async () => undefined}
+            onForgotPassword={() => undefined}
+          />
+        </PreHomeShell>
+      </DesignSystemProvider>
     );
   }
 
   const activeTopNav =
-    view === 'my_work'
-      ? 'my_work'
-      : view === 'projects'
-        ? 'projects'
-        : view === 'library'
-          ? 'library'
-          : undefined;
+    view === 'home'
+      ? 'home'
+      : view === 'my_work'
+        ? 'my_work'
+        : view === 'projects'
+          ? 'projects'
+          : view === 'library'
+            ? 'library'
+            : view === 'people'
+              ? 'people'
+              : view === 'contacts'
+                ? 'contacts'
+                : view === 'org_settings'
+                  ? 'org_settings'
+                  : undefined;
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <DesignSystemProvider appearance={appearance} allowDevOverrides={false}>
+      <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <GlobalHeader
+        appearance={appearance}
+        onChangeAppearance={setAppearance}
         orgName={orgName}
         orgLogoUrl={orgLogoUrl}
         showPersistentTopNav={view !== 'home'}
         activeTopNav={activeTopNav}
         onNavigateTopNav={(dest) => {
           setDrawerOpen(false);
+          if (dest === 'chat') return;
+          if (dest !== 'home') onNavigate?.(dest);
           setView(dest);
         }}
         isOffline={isOffline}
@@ -145,51 +180,57 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         }}
         onToggleMobileSidebar={() => setDrawerOpen((prev) => !prev)}
       />
-      {view === 'home' ? (
-        <HomeHub
-          role={userRole}
-          orgLifecycle={orgLifecycle}
-          onNavigate={(dest) => {
-            onNavigate?.(dest);
-            setDrawerOpen(false);
-            setView(dest);
-          }}
-          onReviewSubscription={() => {
-            onReviewSubscription?.();
-            setDrawerOpen(false);
-            setView('billing');
-          }}
-          onSubmitAskSearch={(query) => {
-            onSubmitAskSearch?.(query);
-            setPendingQuery(query);
-            setView('ask_search');
-          }}
-        />
-      ) : (
-        <NonHomeShell
-          sidebarOpen={drawerOpen}
-          mobile
-          onToggleSidebar={() => setDrawerOpen((prev) => !prev)}
-          onCloseSidebar={() => setDrawerOpen(false)}
-          activeSidebarSection={view === 'my_work' ? 'my_projects' : null}
-          onSelectSidebarSection={() => {
-            setDrawerOpen(false);
-            setView('my_work');
-          }}
-          myProjectsHierarchy={[]}
-          onSelectProject={() => setDrawerOpen(false)}
-          orgLifecycle={orgLifecycle}
-          role={userRole}
-          onReviewSubscription={() => {
-            onReviewSubscription?.();
-            setView('billing');
-          }}
-          onSubmitAskSearch={(query) => {
-            onSubmitAskSearch?.(query);
-            setPendingQuery(query);
-            setView('ask_search');
-          }}
-        >
+      <NonHomeShell
+        sidebarOpen={drawerOpen}
+        mobile
+        onToggleSidebar={() => setDrawerOpen((prev) => !prev)}
+        onCloseSidebar={() => setDrawerOpen(false)}
+        activeSidebarSection={view === 'my_work' ? 'my_projects' : null}
+        onSelectSidebarSection={() => {
+          setDrawerOpen(false);
+          setView('my_work');
+        }}
+        myProjectsHierarchy={[]}
+        onSelectProject={() => setDrawerOpen(false)}
+        orgLifecycle={orgLifecycle}
+        role={userRole}
+        onReviewSubscription={() => {
+          onReviewSubscription?.();
+          setView('billing');
+        }}
+        isHome={view === 'home'}
+        hideBottomAskSearch={view === 'home'}
+        onSubmitAskSearch={(query) => {
+          onSubmitAskSearch?.(query);
+          setPendingQuery(query);
+          setView('ask_search');
+        }}
+      >
+        {view === 'home' ? (
+          <HomeHub
+            role={userRole}
+            orgName={orgName}
+            orgLogoUrl={orgLogoUrl}
+            orgLifecycle={orgLifecycle}
+            userDisplayName={userDisplayName}
+            userEmail={userEmail}
+            aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
+            onNavigate={(dest) => {
+              onNavigate?.(dest);
+              setView(dest);
+            }}
+            onReviewSubscription={() => {
+              onReviewSubscription?.();
+              setDrawerOpen(false);
+              setView('billing');
+            }}
+            onSubmitAskSearch={(query) => {
+              onSubmitAskSearch?.(query);
+              setPendingQuery(query);
+              setView('ask_search');
+            }}
+          />
+        ) : (
           <ContextualState
             kind={view === 'ask_search' ? 'partial' : 'empty'}
             headingLevel={1}
@@ -213,8 +254,9 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
               </Button>
             }
           />
-        </NonHomeShell>
-      )}
-    </div>
+        )}
+      </NonHomeShell>
+      </div>
+    </DesignSystemProvider>
   );
 };

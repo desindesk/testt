@@ -9,6 +9,12 @@
         "dev:web"
       ],
       "port": 5173
+    },
+    {
+      "name": "audit:fullstack",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "tests/e2e/full-stack-server.ts"],
+      "port": 4173
     }
   ]
 }

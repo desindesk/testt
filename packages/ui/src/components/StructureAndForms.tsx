@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { EmptyState, LoadingState, SemanticBanner } from './DesignSystemPrimitives';
 import { Button } from './Button';
 import { ChevronIcon } from './Icons';
 
@@ -35,9 +36,9 @@ export const Tabs: React.FC<{
           style={{
             padding: '8px 12px',
             border: 'none',
-            borderBottom: `2px solid ${selected ? 'var(--cw-accent-primary)' : 'transparent'}`,
+            borderBottom: `2px solid ${selected ? 'var(--cw-selection, #5046C8)' : 'transparent'}`,
             background: 'transparent',
-            color: selected ? 'var(--cw-text-primary)' : 'var(--cw-text-secondary)',
+            color: selected ? 'var(--cw-selection, #5046C8)' : 'var(--cw-text-secondary)',
             font: 'inherit',
             fontWeight: selected ? 600 : 500,
             cursor: 'pointer'
@@ -109,21 +110,10 @@ export const HierarchyTree: React.FC<{
       <button
         key={node.id}
         type="button"
+        className="cw-sidebar-tree-btn"
+        aria-current={active ? 'page' : undefined}
         onClick={() => onSelectProject(node.id)}
-        style={{
-          display: 'block',
-          width: '100%',
-          padding: `5px 8px 5px ${depth * 12 + 18}px`,
-          border: 'none',
-          borderRadius: 'var(--cw-radius-sm)',
-          background: active ? 'var(--cw-bg-active-soft)' : 'transparent',
-          color: active ? 'var(--cw-accent-text)' : 'var(--cw-text-primary)',
-          font: 'inherit',
-          fontSize: '13px',
-          fontWeight: active ? 600 : 400,
-          textAlign: 'left',
-          cursor: 'pointer'
-        }}
+        style={{ paddingLeft: `${depth * 12 + 18}px` }}
       >
         {node.label}
       </button>
@@ -171,38 +161,50 @@ export const ContextualState: React.FC<{
   headingLevel?: 1 | 2 | 3;
   action?: React.ReactNode;
 }> = ({ kind, title, message, headingLevel, action }) => {
-  const borderByKind: Record<typeof kind, string> = {
-    empty: 'var(--cw-border-subtle)',
-    loading: 'var(--cw-border-subtle)',
-    error: 'var(--cw-status-danger-border)',
-    unavailable: 'var(--cw-status-warning-border)',
-    restricted: 'var(--cw-status-neutral-border)',
-    partial: 'var(--cw-status-warning-border)'
+  const heading =
+    headingLevel === 1 ? (
+      <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>{title}</h1>
+    ) : headingLevel === 2 ? (
+      <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>{title}</h2>
+    ) : headingLevel === 3 ? (
+      <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>{title}</h3>
+    ) : (
+      title
+    );
+
+  if (kind === 'loading') {
+    return (
+      <section aria-live="polite" style={{ padding: 'var(--cw-space-5)' }}>
+        <LoadingState label={title} />
+        {message ? (
+          <p style={{ margin: '8px 0 0', textAlign: 'center', color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
+            {message}
+          </p>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (kind === 'empty') {
+    return (
+      <section aria-live="polite">
+        <EmptyState title={heading} description={message} action={action} />
+      </section>
+    );
+  }
+
+  const toneByKind: Record<'error' | 'unavailable' | 'restricted' | 'partial', 'error' | 'warning' | 'advisory'> = {
+    error: 'error',
+    unavailable: 'warning',
+    restricted: 'advisory',
+    partial: 'warning'
   };
+
   return (
-    <section
-      aria-live={kind === 'error' ? 'assertive' : 'polite'}
-      style={{
-        border: `1px solid ${borderByKind[kind]}`,
-        background: 'var(--cw-bg-surface)',
-        borderRadius: 'var(--cw-radius-lg)',
-        padding: 'var(--cw-space-5)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--cw-space-2)'
-      }}
-    >
-      {headingLevel === 1 ? (
-        <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>{title}</h1>
-      ) : headingLevel === 2 ? (
-        <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>{title}</h2>
-      ) : headingLevel === 3 ? (
-        <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>{title}</h3>
-      ) : (
-        <strong style={{ fontSize: '14px' }}>{title}</strong>
-      )}
-      <p style={{ margin: 0, color: 'var(--cw-text-secondary)', fontSize: '13px' }}>{message}</p>
-      {action ? <div style={{ marginTop: 'var(--cw-space-2)' }}>{action}</div> : null}
+    <section aria-live={kind === 'error' ? 'assertive' : 'polite'}>
+      <SemanticBanner tone={toneByKind[kind]} title={heading} action={action} announce={kind === 'error'}>
+        {message}
+      </SemanticBanner>
     </section>
   );
 };
@@ -218,14 +220,14 @@ export const ToastUndoBanner: React.FC<{
       position: 'fixed',
       bottom: '24px',
       right: '24px',
-      background: 'var(--cw-text-primary)',
-      color: 'var(--cw-bg-surface)',
+      background: 'var(--cw-primary-action)',
+      color: 'var(--cw-text-on-accent)',
       borderRadius: 'var(--cw-radius-md)',
       padding: '10px 14px',
       boxShadow: 'var(--cw-shadow-lg)',
       display: 'flex',
       alignItems: 'center',
-      gap: '12px',
+      gap: 'var(--cw-space-3)',
       zIndex: 60
     }}
   >
@@ -237,7 +239,7 @@ export const ToastUndoBanner: React.FC<{
         style={{
           background: 'transparent',
           border: 'none',
-          color: '#93c5fd',
+          color: 'var(--cw-link-soft, #8ABEFF)',
           fontWeight: 600,
           cursor: 'pointer',
           font: 'inherit'
@@ -303,7 +305,7 @@ export const StructuredFormWrapper: React.FC<{
       </div>
       {children}
       {editing ? (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
           <Button
             variant="secondary"
             disabled={saving}
@@ -320,38 +322,28 @@ export const StructuredFormWrapper: React.FC<{
         </div>
       ) : null}
       {confirmDiscard ? (
-        <div
-          role="alert"
-          style={{
-            padding: '10px 12px',
-            borderRadius: 'var(--cw-radius-md)',
-            background: 'var(--cw-status-warning-bg)',
-            border: '1px solid var(--cw-status-warning-border)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <span style={{ fontSize: '13px', color: 'var(--cw-status-warning-text)' }}>
-            You have unsaved changes.
-          </span>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <Button size="sm" variant="secondary" onClick={() => setConfirmDiscard(false)}>
-              Stay
-            </Button>
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => {
-                setConfirmDiscard(false);
-                onCancel();
-              }}
-            >
-              Discard changes
-            </Button>
-          </div>
-        </div>
+        <SemanticBanner
+          tone="warning"
+          announce
+          title="You have unsaved changes."
+          action={
+            <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
+              <Button size="sm" variant="secondary" onClick={() => setConfirmDiscard(false)}>
+                Stay
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => {
+                  setConfirmDiscard(false);
+                  onCancel();
+                }}
+              >
+                Discard changes
+              </Button>
+            </div>
+          }
+        />
       ) : null}
     </section>
   );

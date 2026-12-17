@@ -47,6 +47,7 @@ describe('Electron Main-Process PKCE Auth, Callback Security & Sign-Out Lock (§
     let nowMs = 1_800_000_000_000;
     const openedUrls: string[] = [];
     const signedOutTokens: string[] = [];
+    const callbackInputs: Array<Record<string, unknown>> = [];
 
     const mockBackend: DesktopAuthBackendClient = {
       async startPkce(input) {
@@ -60,6 +61,7 @@ describe('Electron Main-Process PKCE Auth, Callback Security & Sign-Out Lock (§
         };
       },
       async completePkceCallback(input) {
+        callbackInputs.push(input);
         return {
           sessionToken: `cwos_sess_secret_${input.code}`,
           expiresAt: new Date(nowMs + 3600_000).toISOString(),
@@ -129,6 +131,8 @@ describe('Electron Main-Process PKCE Auth, Callback Security & Sign-Out Lock (§
     expect(completed.authenticated).toBe(true);
     expect(completed.canonicalEmail).toBe('asha@studio.test');
     expect(JSON.stringify(completed)).not.toContain('cwos_sess_secret');
+    // Sign-in callbacks carry no consent flags; sign-up callbacks must (see below).
+    expect(callbackInputs[0]).not.toHaveProperty('termsAccepted');
 
     // 4. Reject duplicate callback replay
     await expect(
@@ -172,6 +176,44 @@ describe('Electron Main-Process PKCE Auth, Callback Security & Sign-Out Lock (§
         `creativeworkos://auth/callback?code=late&state=${expUrl.searchParams.get('state')}`
       )
     ).rejects.toThrow(/expired/);
+
+    // 6b. Desktop sign-up sends the consent the API requires for new accounts (parity with web PKCE)
+    const signupAuth = new DesktopAuthService({
+      storageDirectory: tmpDir,
+      safeStorage,
+      openExternalUrl: async (url) => {
+        openedUrls.push(url);
+      },
+      backendClient: mockBackend,
+      onLockLocalWorkspace: () => undefined,
+      protocolRedirectUri: 'creativeworkos://auth/callback',
+      nowMs: () => nowMs
+    });
+    await signupAuth.startAuth({ provider: 'email', mode: 'signup' });
+    const signupState = new URL(openedUrls[openedUrls.length - 1]!).searchParams.get('state')!;
+    await signupAuth.handleCallbackUrl(`creativeworkos://auth/callback?code=signup-ok&state=${signupState}`);
+    expect(callbackInputs[callbackInputs.length - 1]).toMatchObject({ mode: 'signup', termsAccepted: true, privacyAcknowledged: true });
+
+    // 6c. Loopback callback (no protocol handler) answers the browser instead of deadlocking on server close
+    const loopbackAuth = new DesktopAuthService({
+      storageDirectory: tmpDir,
+      safeStorage,
+      openExternalUrl: async (url) => {
+        openedUrls.push(url);
+      },
+      backendClient: mockBackend,
+      onLockLocalWorkspace: () => undefined,
+      nowMs: () => nowMs
+    });
+    await loopbackAuth.startAuth({ provider: 'google', mode: 'signin' });
+    const loopUrl = new URL(openedUrls[openedUrls.length - 1]!);
+    const loopCallback = new URL(loopUrl.searchParams.get('redirect_uri')!);
+    expect(loopCallback.hostname).toBe('127.0.0.1');
+    loopCallback.searchParams.set('code', 'loop-ok');
+    loopCallback.searchParams.set('state', loopUrl.searchParams.get('state')!);
+    const loopRes = await fetch(loopCallback, { signal: AbortSignal.timeout(5000) });
+    expect(loopRes.status).toBe(200);
+    expect(await loopRes.text()).toContain('Sign-in complete');
 
     // 7. Refuses start when OS safeStorage is unavailable
     const unavailableAuth = new DesktopAuthService({

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { openModule } from './adaptive-ui-helpers';
 import { expect, test } from '@playwright/test';
 
 test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Personal Preferences & Offline Edits', () => {
@@ -26,10 +27,10 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
 
     await page.getByLabel(/Organisation name/i).fill('Phase 07 Studio');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-org-identity')).toContainText('Phase 07 Studio');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     // Configure Organisation-approved Stages through the real Organisation Settings -> General UI
-    await page.getByTestId('home-dest-org_settings').click();
+    await openModule(page, 'org_settings');
     await expect(page.getByTestId('org-settings-org-name')).toHaveText('Phase 07 Studio');
     await expect(page.getByTestId('org-stage-empty-msg')).toBeVisible();
     await page.getByTestId('org-stage-new-input').fill('Concept Design');
@@ -41,7 +42,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByRole('button', { name: 'Home', exact: true }).click();
 
     // 2. Create Project -> lands on Work Space with empty onboarding controls including "Do this later"
-    await page.getByTestId('home-dest-projects').click();
+    await openModule(page, 'projects');
     await page.getByTestId('new-project-button').click();
     await page.getByLabel(/Project name/i).fill('Civic Concert Hall');
     await page.getByTestId('confirm-new-project').click();
@@ -52,7 +53,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
 
     // Navigate freely to Overview & back to verify storage setup is never forced
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
-    await expect(page.getByTestId('save-local-note-btn')).toBeVisible();
+    await expect(page.getByTestId('overview-new-note-btn')).toBeVisible();
     await page.getByRole('button', { name: 'Work Space', exact: true }).click();
 
     // Seed real Work Space folder hierarchy + empty leaf folder + standalone top-level file
@@ -154,13 +155,13 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
 
     // Reload Work Space & navigate back into Civic Concert Hall so mirrored real hierarchy renders
     await page.reload();
-    await page.getByTestId('home-dest-projects').click();
+    await openModule(page, 'projects');
     await page.getByTestId(`project-row-${projectId}`).click();
     await expect(page.getByText('AcousticBrief.pdf')).toBeVisible();
     await expect(page.getByText('01 Drawings')).toBeVisible();
     await expect(page.getByText('02 Superseded')).toBeVisible();
     await expect(page.getByText('Empty folder')).toBeVisible();
-    await expect(page.getByText('Plan-A01.dwg')).toBeVisible();
+    await expect(page.getByTestId(`ws-file-row-${incCadId}`).getByText('Plan-A01.dwg')).toBeVisible();
     await expect(page.getByText('AutoCAD')).toBeVisible();
 
     // Direct-only folder count verified: 01 Drawings has 1 file & 1 subfolder; StudioNAS root has 0 files & 1 subfolder
@@ -184,45 +185,81 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByRole('option', { name: 'In Progress' }).click();
     await expect(page.getByTestId(`ws-progress-pill-${incCadId}`)).toHaveText('In Progress');
 
+    const stagePicker = page.getByTestId(`ws-stage-pill-${incCadId}`);
+    await stagePicker.click();
+    await page.getByRole('button', { name: 'Add Stage', exact: true }).click();
+    const stageName = page.getByRole('textbox', { name: 'Stage name' });
+    await stageName.fill('Issued for review');
+    await stageName.press('Enter');
+    await expect(page.getByRole('option', { name: 'Issued for review' })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Concept Design' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: 'Configure Stages' }).click();
+    await page.getByRole('button', { name: 'Rename Stage Concept Design' }).click();
+    await page.getByRole('textbox', { name: 'New Stage name' }).fill('Schematic Design');
+    await page.getByRole('textbox', { name: 'New Stage name' }).press('Enter');
+    await expect(stagePicker).toHaveText('Schematic Design');
+    await page.getByRole('region', { name: 'Configure Stages' }).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('option', { name: 'Schematic Design' })).toHaveAttribute('aria-selected', 'true');
+    await stagePicker.click();
+    await page.screenshot({ path: test.info().outputPath('work-space-renamed-stage.png') });
+
     await page.getByTestId(`ws-cell-ref-${incCadId}`).click();
     await page.getByTestId(`ws-input-ref-${incCadId}`).fill('SK-104');
     await page.getByTestId(`ws-input-ref-${incCadId}`).press('Enter');
     await expect(page.getByTestId(`ws-cell-ref-${incCadId}`)).toHaveText('SK-104');
 
-    // Open Details popover via file overflow -> check exact fields
-    await page.getByRole('button', { name: 'Actions for Plan-A01.dwg' }).click();
-    await page.getByRole('menuitem', { name: 'Details' }).click();
+    // Open Details from the keyboard context menu and check exact fields.
+    await page.getByTestId(`ws-file-row-${incCadId}`).focus();
+    await page.keyboard.press('Shift+F10');
+    await page.getByRole('menu', { name: 'Work Space item actions' }).getByRole('menuitem', { name: 'Details' }).click();
     const detailsModal = page.getByTestId('ws-details-popover');
     await expect(detailsModal).toContainText('Acoustic shell geometry');
-    await expect(detailsModal).toContainText('Concept Design');
+    await expect(detailsModal).toContainText('Schematic Design');
     await expect(detailsModal).toContainText('In Progress');
     await expect(detailsModal).toContainText('SK-104');
     await expect(detailsModal).toContainText('AutoCAD');
-    await detailsModal.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('heading', { name: 'Civic Concert Hall', exact: true }).click();
+    await expect(detailsModal).toBeHidden();
+
+    await page.getByTestId(`ws-file-row-${incCadId}`).press('F2');
+    const renameDialog = page.getByRole('dialog', { name: 'Rename', exact: true });
+    await expect(renameDialog.getByRole('textbox')).toHaveValue('Plan-A01.dwg');
+    await renameDialog.getByRole('button', { name: 'Cancel' }).click();
+    const focusFile = page.getByTestId(`ws-file-row-${incCadId}`);
+    await focusFile.press('Control+a');
+    await expect(focusFile).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('row').filter({ has: page.getByText('AcousticBrief.pdf', { exact: true }) })).toHaveAttribute('aria-selected', 'true');
+    await focusFile.press('Escape');
+    await expect(focusFile).toHaveAttribute('aria-selected', 'false');
 
     // Toggle "Show folder counts" preference OFF in overflow -> hides counts cleanly & persists across reload
     await page.getByRole('button', { name: 'Work Space options' }).click();
     await page.getByRole('menuitem', { name: /Show folder counts/ }).click();
     await expect(page.getByText('1 file · 1 subfolder')).toHaveCount(0);
 
-    // Pin Plan-A01.dwg -> check My Work -> Pinned
-    await page.getByRole('button', { name: 'Actions for Plan-A01.dwg' }).click();
-    await page.getByRole('menuitem', { name: 'Pin' }).click();
-    await page.getByRole('button', { name: 'Pinned', exact: true }).click();
-    await expect(page.getByTestId('my-work-pinned-list')).toContainText('Plan-A01.dwg');
+    // Single-click Windows Quick Access Pin Plan-A01.dwg -> conditional sidebar Pinned section appears immediately (without opening the file)
+    const wsPinBtn = page.getByTestId(`ws-pin-btn-${incCadId}`);
+    await wsPinBtn.click();
+    await expect(wsPinBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(wsPinBtn).toHaveAttribute('data-pinned', 'true');
+    await expect(page.getByTestId('ws-details-popover')).toHaveCount(0);
+    await expect(page.getByTestId('sidebar-pin-section')).toBeVisible();
+    await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pinned');
+    await expect(page.getByTestId('pin-section-list')).toContainText('Plan-A01.dwg');
+    await expect(page.getByTestId(`quick-access-unpin-btn-${incCadId}`)).toBeVisible();
 
-    // Click pinned Work Space item -> returns directly to Work Space -> test Project Dashboard aggregates & drill-down!
-    await page.getByTestId('my-work-pinned-list').getByRole('button', { name: /Plan-A01\.dwg/ }).click();
+    // Click pinned Work Space item directly from sidebar Pinned section -> test Project Dashboard aggregates & drill-down!
+    await page.getByTestId(`quick-access-item-${incCadId}`).locator('.cw-sidebar-pin-btn').click();
     await page.getByTestId('project-dashboard-button').click();
     await expect(page.getByRole('button', { name: 'Not set: 1', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stage Not set: 1', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'In Progress: 1', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Stage Concept Design: 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stage Schematic Design: 1', exact: true })).toBeVisible();
 
-    // Drill down from Dashboard into Stage Concept Design (temporary filter -> hides Brief.pdf)
-    await page.getByRole('button', { name: 'Stage Concept Design: 1' }).click();
+    // Drill down from Dashboard into Stage Schematic Design (temporary filter -> hides Brief.pdf)
+    await page.getByRole('button', { name: 'Stage Schematic Design: 1' }).click();
     await expect(page.getByText('Filtered from Dashboard')).toBeVisible();
-    await expect(page.getByText('Plan-A01.dwg')).toBeVisible();
+    await expect(page.getByTestId(`ws-file-row-${incCadId}`).getByText('Plan-A01.dwg')).toBeVisible();
     await expect(page.getByText('AcousticBrief.pdf')).toHaveCount(0);
     await page.getByRole('button', { name: 'Clear filter' }).click();
     await expect(page.getByText('AcousticBrief.pdf')).toBeVisible();
@@ -240,10 +277,10 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.context().setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await page.reload();
-    await page.getByTestId('home-dest-projects').click();
+    await openModule(page, 'projects');
     // Verify Organisation Settings -> Connections lists StudioNAS health & affected Project count
     await page.getByRole('button', { name: 'Home', exact: true }).click();
-    await page.getByTestId('home-dest-org_settings').click();
+    await openModule(page, 'org_settings');
     await page.getByRole('tab', { name: 'Connections' }).click();
     await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText('StudioNAS');
     await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText('Connected');
@@ -251,8 +288,14 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
       'Affected Projects: 1'
     );
     await page.getByRole('button', { name: 'Home', exact: true }).click();
-    await page.getByTestId('home-dest-projects').click();
+    await openModule(page, 'projects');
     await page.getByTestId(`project-row-${projectId}`).click();
     await expect(page.getByText('Offline canopy revision')).toBeVisible();
+
+    // Unpin from sidebar Pinned section -> section disappears, WorkSpace icon flips back, file remains intact
+    await page.getByTestId(`quick-access-unpin-btn-${incCadId}`).click();
+    await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
+    await expect(page.getByTestId(`ws-pin-btn-${incCadId}`)).toHaveAttribute('data-pinned', 'false');
+    await expect(page.getByTestId(`ws-file-row-${incCadId}`)).toBeVisible();
   });
 });

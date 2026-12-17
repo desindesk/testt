@@ -1,3 +1,7 @@
+import { CustomPanels, MoveHandle } from '../components/CustomPanels';
+import { useItemDrag } from '../components/useItemDrag';
+import { anchorPanelEnd, anchorPanelStart } from '../components/anchorPanel';
+import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   NotesCategoryFilter,
@@ -8,10 +12,12 @@ import {
   sanitizeRichTextHtml,
   selectOverviewNotesPreview,
   shouldCollapseAboutContent,
+  moveNoteInOrder,
   sortProjectNotes,
   stripRichTextToPlainText
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ListStatus } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import {
@@ -74,6 +80,8 @@ function saveStatusLabel(status: SaveSyncStatus, customMessage?: string | null):
  * Authority: Product §§8.1, 9, 13, 22.2–24; UX §§14.1, 20C, 21.3, 29, 31–32.
  */
 export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
+  loadState = 'ready',
+  onReload,
   projectId,
   projectLifecycle,
   effectiveAccess,
@@ -100,6 +108,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   onRenameCategory,
   onDeleteCategory,
   onUpdatePreferences,
+  onLoadNotesOrder,
+  onSaveNotesOrder,
   attachmentsByNoteId,
   onLoadNoteAttachments,
   linkableFiles,
@@ -165,6 +175,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   const [editorValidationError, setEditorValidationError] = useState<string | null>(null);
   const noteAutosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+  // The Note state last saved or opened, so leaving or blurring an unchanged Note queues no save.
+  const persistedNoteRef = useRef('');
 
   // Modals & menus
   const [untitledLeavePromptOpen, setUntitledLeavePromptOpen] = useState(false);
@@ -203,10 +215,41 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
   // Derived lists
   const notesPreview = useMemo(() => selectOverviewNotesPreview(notes, 5), [notes]);
+  const manual = preferences.sortBy === 'manual';
+  const [notesOrder, setNotesOrder] = useState<{ projectId: string; ids: string[] } | null>(null);
+  const [notesOrderError, setNotesOrderError] = useState<string | null>(null);
+  const loadNotesOrder = useRef(onLoadNotesOrder);
+  loadNotesOrder.current = onLoadNotesOrder;
+  useEffect(() => {
+    const load = loadNotesOrder.current;
+    if (!manual || !load) return;
+    let current = true;
+    setNotesOrderError(null);
+    load().then(
+      (ids) => { if (current) setNotesOrder({ projectId, ids }); },
+      () => { if (current) setNotesOrderError('Your Notes order could not be loaded. Notes are shown newest first.'); }
+    );
+    return () => { current = false; };
+  }, [manual, projectId]);
+  const savedOrder = useMemo(() => (notesOrder?.projectId === projectId ? notesOrder.ids : []), [notesOrder, projectId]);
   const filteredAndSortedNotes = useMemo(() => {
     const filtered = filterProjectNotes(notes, categoryFilter, 'active');
-    return sortProjectNotes(filtered, preferences.sortBy);
-  }, [notes, categoryFilter, preferences.sortBy]);
+    return sortProjectNotes(filtered, preferences.sortBy, savedOrder);
+  }, [notes, categoryFilter, preferences.sortBy, savedOrder]);
+  const canReorderNotes = manual && Boolean(onSaveNotesOrder) && notesOrder?.projectId === projectId && filteredAndSortedNotes.length > 1;
+  const noteDrag = useItemDrag<string>();
+  /** Moves a Note to another Note's place in the full order, so a Category filter never loses the hidden Notes' places. */
+  const moveNote = (noteId: string, targetId: string) => {
+    const everyNote = sortProjectNotes(filterProjectNotes(notes, 'all', 'active'), 'manual', savedOrder).map((n) => n.id);
+    const ids = moveNoteInOrder(everyNote, noteId, targetId);
+    const previous = notesOrder;
+    setNotesOrder({ projectId, ids });
+    setNotesOrderError(null);
+    void onSaveNotesOrder!(ids).catch(() => {
+      setNotesOrder(previous);
+      setNotesOrderError('The new Notes order could not be saved. Try again.');
+    });
+  };
 
   const activeCategoryLabel = useMemo(() => {
     if (categoryFilter === 'all') return 'All Notes';
@@ -261,6 +304,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       revision: number;
     }) => {
       if (!canEdit) return;
+      const snapshot = JSON.stringify([params.noteId, params.title.trim(), params.content, params.categoryId]);
+      if (snapshot === persistedNoteRef.current) return;
       const evalRes = evaluateNoteDraftState({
         isExistingNote: params.existing,
         title: params.title,
@@ -294,6 +339,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
       // Valid titled Note!
       setEditorValidationError(null);
+      persistedNoteRef.current = snapshot;
       const trimmedTitle = params.title.trim();
       if (!params.existing) {
         const created = await onCreateNote({
@@ -413,6 +459,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     setEditorContent(note.content);
     setEditorCategoryId(note.categoryId);
     setEditorRevision(note.rowRevision);
+    persistedNoteRef.current = JSON.stringify([note.id, note.title.trim(), note.content, note.categoryId]);
     setEditorValidationError(null);
     setUploadStatusMsg(null);
     setSubView('note_editor');
@@ -566,8 +613,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: '8px',
-          padding: '12px',
+          gap: 'var(--cw-space-2)',
+          padding: 'var(--cw-space-3)',
           borderRadius: 'var(--cw-radius-md)',
           border: '1px solid var(--cw-status-danger)',
           background: 'var(--cw-bg-subtle)'
@@ -608,7 +655,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 <strong>Your local draft:</strong> {localTitle ? `${localTitle} — ` : ''}
                 {localBody || '(empty)'}
               </div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -634,6 +681,12 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   // =========================================================================
   // SUB-VIEW: FULL MAIN NOTE EDITOR (within Overview)
   // =========================================================================
+  useWorkspaceShortcut(
+    'createNote',
+    canEdit && (subView === 'overview' || (subView === 'notes_list' && !showingRecentlyDeleted)),
+    () => openNewNoteEditor(subView === 'notes_list' ? 'notes_list' : 'overview')
+  );
+
   if (subView === 'note_editor') {
     const selectedDestObj = storageDestinations.find((d) => d.connectionId === uploadSelectedConnId);
     const destCollaboratorWarning =
@@ -655,7 +708,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '8px'
+            gap: 'var(--cw-space-2)'
           }}
         >
           <Button
@@ -666,7 +719,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           >
             ← Back to Notes
           </Button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
             {noteStatusBadge ? (
               <StatusPill tone={noteStatusBadge.tone} data-testid="note-save-status">
                 {noteStatusBadge.text}
@@ -766,7 +819,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           </div>
 
           {/* Category selector */}
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
             <label
               htmlFor="cw-note-category-select"
               style={{ fontSize: '13px', color: 'var(--cw-text-secondary)', fontWeight: 500 }}
@@ -893,7 +946,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               gap: 'var(--cw-space-3)'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
               <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Attachments</h3>
               {canEdit ? (
                 <div style={{ position: 'relative' }}>
@@ -907,6 +960,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   </Button>
                   {attachmentMenuOpen ? (
                     <div
+                      ref={anchorPanelEnd}
                       role="menu"
                       style={{
                         position: 'absolute',
@@ -971,7 +1025,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      gap: '8px',
+                      gap: 'var(--cw-space-2)',
                       padding: '8px 10px',
                       borderRadius: 'var(--cw-radius-sm)',
                       border: '1px solid var(--cw-border-subtle)',
@@ -1022,13 +1076,13 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               <div
                 data-testid="link-existing-file-picker"
                 style={{
-                  padding: '12px',
+                  padding: 'var(--cw-space-3)',
                   borderRadius: 'var(--cw-radius-md)',
                   border: '1px solid var(--cw-border-strong)',
                   background: 'var(--cw-bg-subtle)',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '8px'
+                  gap: 'var(--cw-space-2)'
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1085,7 +1139,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               <div
                 data-testid="upload-new-file-dialog"
                 style={{
-                  padding: '12px',
+                  padding: 'var(--cw-space-3)',
                   borderRadius: 'var(--cw-radius-md)',
                   border: '1px solid var(--cw-border-strong)',
                   background: 'var(--cw-bg-subtle)',
@@ -1169,7 +1223,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   Remember as optional default destination for Project Notes
                 </label>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
                   <Button
                     size="sm"
                     variant="primary"
@@ -1199,7 +1253,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
             This draft has content without a title. Add a title to save it as a shared Note, or discard the draft.
           </p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button
               size="sm"
               variant="secondary"
@@ -1255,7 +1309,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '8px'
+            gap: 'var(--cw-space-2)'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -1275,12 +1329,13 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             </h2>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
             {!showingRecentlyDeleted && canEdit ? (
               <Button
                 size="sm"
                 variant="primary"
                 data-testid="notes-list-new-note-btn"
+                title={workspaceShortcutLabel('createNote')}
                 onClick={() => openNewNoteEditor('notes_list')}
               >
                 + New Note
@@ -1297,7 +1352,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               flexWrap: 'wrap',
-              gap: '8px'
+              gap: 'var(--cw-space-2)'
             }}
           >
             {/* Categories menu */}
@@ -1315,6 +1370,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               </Button>
               {categoryMenuOpen ? (
                 <div
+                  ref={anchorPanelStart}
                   role="menu"
                   data-testid="notes-categories-menu"
                   style={{
@@ -1470,7 +1526,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             </div>
 
             {/* View ▾ and ⋯ overflow */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <div style={{ position: 'relative' }}>
                 <Button
                   size="sm"
@@ -1485,6 +1541,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 </Button>
                 {viewMenuOpen ? (
                   <div
+                    ref={anchorPanelEnd}
                     role="menu"
                     data-testid="notes-view-menu"
                     style={{
@@ -1498,7 +1555,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       border: '1px solid var(--cw-border-strong)',
                       borderRadius: 'var(--cw-radius-md)',
                       boxShadow: 'var(--cw-shadow-md)',
-                      padding: '8px',
+                      padding: 'var(--cw-space-2)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '6px'
@@ -1511,7 +1568,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       [
                         { id: 'last_edited_desc', label: 'Last edited — newest first' },
                         { id: 'name_asc', label: 'Name A–Z' },
-                        { id: 'category_asc', label: 'Category A–Z' }
+                        { id: 'category_asc', label: 'Category A–Z' },
+                        ...(onSaveNotesOrder ? [{ id: 'manual' as const, label: 'My order' }] : [])
                       ] as Array<{ id: NotesSortOption; label: string }>
                     ).map((opt) => (
                       <Button
@@ -1595,7 +1653,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 No recently deleted Notes in this Project.
               </p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
                 {trashedNotes.map((note) => (
                   <div
                     key={note.id}
@@ -1639,6 +1697,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               overflow: 'hidden'
             }}
           >
+            {notesOrderError ? (
+              <div role="alert" style={{ padding: '8px 14px', fontSize: '13px', color: 'var(--cw-danger)' }}>{notesOrderError}</div>
+            ) : null}
             {filteredAndSortedNotes.length === 0 ? (
               <div style={{ padding: 'var(--cw-space-5)', textAlign: 'center' }}>
                 <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
@@ -1659,13 +1720,21 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredAndSortedNotes.map((note) => (
+                  {filteredAndSortedNotes.map((note, index) => (
                     <tr
                       key={note.id}
                       data-testid={`notes-list-row-${note.id}`}
                       style={{ borderBottom: '1px solid var(--cw-border-subtle)' }}
+                      {...(canReorderNotes ? noteDrag.target(note.id, (dragged) => (dragged[0] !== note.id ? 'move' : null), (dragged) => moveNote(dragged[0]!, note.id)) : {})}
                     >
-                      <td style={{ padding: '10px 14px' }}>
+                      <td style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {canReorderNotes ? (
+                          <MoveHandle label={note.title} drag={noteDrag.source(true, () => [note.id])}
+                            onMove={(delta) => {
+                              const neighbour = filteredAndSortedNotes[index + delta];
+                              if (neighbour) moveNote(note.id, neighbour.id);
+                            }} />
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => openExistingNote(note, 'notes_list')}
@@ -1776,7 +1845,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             padding: 'var(--cw-space-4)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px'
+            gap: 'var(--cw-space-2)'
           }}
         >
           {visibleDocs.length === 0 ? (
@@ -1796,7 +1865,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   border: '1px solid var(--cw-border-subtle)'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                   <span aria-hidden="true">{entry.isDirectory ? '📁' : '📄'}</span>
                   <span>{entry.displayName}</span>
                   {entry.storageLocationLabel ? (
@@ -1828,7 +1897,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     >
       {renderConflictsPanel()}
 
-      {/* 1. ABOUT */}
+      <CustomPanels
+        layoutKey="project_overview"
+        panels={[
+          { id: 'about', label: 'About', content: (
       <section
         aria-label="About"
         data-testid="overview-section-about"
@@ -1842,9 +1914,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           gap: 'var(--cw-space-3)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
           <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>About</h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
             {aboutStatusBadge ? (
               <StatusPill tone={aboutStatusBadge.tone} data-testid="about-save-status">
                 {aboutStatusBadge.text}
@@ -1896,7 +1968,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               : 'No About summary has been added to this Project yet.'}
           </p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
             <div
               data-testid="about-read-content"
               style={
@@ -1926,8 +1998,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           </div>
         )}
       </section>
-
-      {/* 2. PROJECT NOTES PREVIEW */}
+          ) },
+          { id: 'notes', label: 'Project Notes', content: (
       <section
         aria-label="Project Notes"
         data-testid="overview-section-notes"
@@ -1941,14 +2013,15 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           gap: 'var(--cw-space-3)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
           <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Project Notes</h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
             {canEdit ? (
               <Button
                 size="sm"
                 variant="secondary"
                 data-testid="overview-new-note-btn"
+                title={workspaceShortcutLabel('createNote')}
                 onClick={() => openNewNoteEditor('overview')}
               >
                 + New Note
@@ -1980,13 +2053,16 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             }}
           >
             <span>Untitled local draft recovered — add a title to save it.</span>
-            <Button size="sm" variant="secondary" onClick={() => openNewNoteEditor('overview')}>
+            <Button size="sm" variant="secondary" title={workspaceShortcutLabel('createNote')}
+                onClick={() => openNewNoteEditor('overview')}>
               Resume draft
             </Button>
           </div>
         ) : null}
 
-        {notesPreview.length === 0 ? (
+        {notesPreview.length === 0 && loadState !== 'ready' ? (
+          <ListStatus state={loadState} label="Project Notes" onRetry={onReload} />
+        ) : notesPreview.length === 0 ? (
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
             {canEdit
               ? 'Capture project decisions, site observations, and briefs as lightweight Notes.'
@@ -2005,7 +2081,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: '12px',
+                  gap: 'var(--cw-space-3)',
                   padding: '8px 10px',
                   borderRadius: 'var(--cw-radius-sm)',
                   border: '1px solid var(--cw-border-subtle)'
@@ -2043,8 +2119,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           </ul>
         )}
       </section>
-
-      {/* 3. PROJECT DOCUMENTS PREVIEW */}
+          ) },
+          { id: 'documents', label: 'Project Documents', content: (
       <section
         aria-label="Project Documents"
         data-testid="overview-section-documents"
@@ -2058,7 +2134,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           gap: 'var(--cw-space-3)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
           <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Project Documents</h2>
           <Button
             size="sm"
@@ -2073,7 +2149,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           </Button>
         </div>
 
-        {documentsPreview.length === 0 ? (
+        {documentsPreview.length === 0 && loadState !== 'ready' ? (
+          <ListStatus state={loadState} label="Project Documents" onRetry={onReload} />
+        ) : documentsPreview.length === 0 ? (
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
             No Project Documents connected yet.
           </p>
@@ -2114,7 +2192,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '8px',
+                      gap: 'var(--cw-space-2)',
                       flex: 1,
                       textAlign: 'left'
                     }}
@@ -2147,7 +2225,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '8px',
+                      gap: 'var(--cw-space-2)',
                       flex: 1,
                       textAlign: 'left'
                     }}
@@ -2166,6 +2244,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           </ul>
         )}
       </section>
+          ) }
+        ]}
+      />
     </div>
   );
 };

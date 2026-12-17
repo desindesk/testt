@@ -6,6 +6,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   net,
   safeStorage,
   session,
@@ -25,8 +26,17 @@ import {
   PRODUCTION_CONTENT_SECURITY_POLICY,
   configureSessionPermissions,
   createSecureBrowserWindowOptions,
-  isTrustedNavigationUrl
+  createSecureSplashWindowOptions,
+  isTrustedNavigationUrl,
+  renderSplashHtml
 } from './lifecycle/window-security';
+import {
+  EmbeddedLocalDemo,
+  IS_LOCAL_DEMO_EDITION,
+  localDemoServerEnv,
+  localDemoWindowTitle,
+  startEmbeddedLocalDemo
+} from './local-demo';
 import { LocalSqliteStore } from './local-data/sqlite-store';
 import { FileOperationsBroker } from './operations/file-operations-broker';
 import { createStorageProviderAdapter } from './providers/storage-providers';
@@ -91,11 +101,56 @@ function startBundledRendererServer(rendererDistDir: string): Promise<{ origin: 
 }
 
 async function bootstrapDesktopApp(): Promise<void> {
+  // Remove default Electron application menu (File / Edit / View / Window) on Windows & Linux.
+  // On macOS, preserve minimal App + Edit menu for standard OS clipboard/editing shortcuts.
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: 'appMenu' },
+        {
+          label: 'Edit',
+          submenu: [
+            { role: 'undo' },
+            { role: 'redo' },
+            { type: 'separator' },
+            { role: 'cut' },
+            { role: 'copy' },
+            { role: 'paste' },
+            { role: 'selectAll' }
+          ]
+        }
+      ])
+    );
+  } else {
+    Menu.setApplicationMenu(null);
+  }
+
+  let splashWindow: BrowserWindow | null = null;
+  const updateSplashStage = (stageText: string) => {
+    if (!splashWindow || splashWindow.isDestroyed()) return;
+    const html = renderSplashHtml(stageText, IS_LOCAL_DEMO_EDITION);
+    void splashWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => undefined);
+  };
+  const closeSplash = () => {
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.close();
+    }
+    splashWindow = null;
+  };
+
+  try {
+    splashWindow = new BrowserWindow(createSecureSplashWindowOptions());
+    splashWindow.removeMenu();
+    updateSplashStage('Starting Creative Work OS...');
+
   const userDataDir = app.getPath('userData');
   const dbPath = path.join(userDataDir, 'local-store', 'cwos-device.sqlite');
   const keyDir = path.join(userDataDir, 'keys');
 
-  const allowTestKeyring = process.env.CWOS_ALLOW_TEST_KEYRING === 'true' && process.env.NODE_ENV !== 'production';
+  // Dev/test-only overrides are ignored in packaged builds so environment variables cannot weaken a release.
+  const allowTestKeyring =
+    !app.isPackaged && process.env.CWOS_ALLOW_TEST_KEYRING === 'true' && process.env.NODE_ENV !== 'production';
+  const devRendererUrl = app.isPackaged ? undefined : process.env.CWOS_DEV_RENDERER_URL;
   const secureStorageAvailable =
     typeof safeStorage.isAsyncEncryptionAvailable === 'function'
       ? await safeStorage.isAsyncEncryptionAvailable()
@@ -134,15 +189,41 @@ async function bootstrapDesktopApp(): Promise<void> {
   const rendererDistDir = path.resolve(__dirname, '../../../web/dist');
   let rendererServer: { origin: string; close: () => void } | null = null;
   const allowedOrigins: string[] = [];
-  if (process.env.CWOS_DEV_RENDERER_URL) {
-    allowedOrigins.push(process.env.CWOS_DEV_RENDERER_URL);
+  if (devRendererUrl) {
+    allowedOrigins.push(devRendererUrl);
   } else {
     rendererServer = await startBundledRendererServer(rendererDistDir);
     allowedOrigins.push(rendererServer.origin);
   }
   const preloadPath = path.resolve(__dirname, '../preload/index.js');
 
-  const apiBaseUrl = (process.env.CWOS_API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
+  // Local Demo Edition: run the API and local sign-in inside the app instead of connecting to a server.
+  let localDemo: EmbeddedLocalDemo | null = null;
+  if (IS_LOCAL_DEMO_EDITION) {
+    updateSplashStage('Preparing local workspace...');
+    try {
+      localDemo = await startEmbeddedLocalDemo({
+        fork: (modulePath, args) =>
+          utilityProcess.fork(modulePath, args, {
+            serviceName: 'Creative Work OS Local Demo server',
+            env: localDemoServerEnv()
+          }),
+        serverEntryPath: path.resolve(__dirname, '../demo-server/index.js'),
+        userDataDir,
+        webDistDir: rendererDistDir
+      });
+    } catch (err) {
+      dialog.showErrorBox(
+        'Creative Work OS Local Demo could not start',
+        `${err instanceof Error ? err.message : String(err)}\n\nYour demo data is kept in:\n${path.join(userDataDir, 'local-demo-data')}`
+      );
+      app.quit();
+      return;
+    }
+  }
+  const apiBaseUrl = localDemo
+    ? localDemo.apiUrl
+    : (process.env.CWOS_API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
   const desktopAuthClient: DesktopAuthBackendClient = {    async startPkce(input) {
       const res = await fetch(`${apiBaseUrl}/v1/auth/pkce/start`, {
         method: 'POST',
@@ -327,17 +408,101 @@ async function bootstrapDesktopApp(): Promise<void> {
       const allowedAuth = ['/v1/auth/bootstrap', '/v1/auth/sign-out', '/v1/auth/verify-email',
         '/v1/auth/resend-verification', '/v1/auth/reset-password', '/v1/auth/forgot-password'];
       if (authRoute ? !emailLogin && !allowedAuth.includes(url.pathname) :
-          !/^\/v1\/(orgs|invitations|projects|navigation|profile|people|teams|notifications|sync|search|sources|preferences|contacts|tasks)(\/|$)/.test(url.pathname)) {
+          !/^\/v1\/(orgs|invitations|projects|navigation|profile|people|teams|notifications|sync|search|sources|preferences|contacts|tasks|schedule|meetings|reminders|boards|visual-boards|pins|my-work|billing|chat)(\/|$)/.test(url.pathname)) {
         return new Response(null, { status: 404 });
       }
       const current = desktopAuth.getActiveSessionForMainProcess();
       const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
       if (current && !emailLogin) headers.Authorization = 'Bearer ' + current.sessionToken;
       try {
+        if (current && !localStore.isLocked() && (url.pathname === '/v1/pins' || url.pathname.startsWith('/v1/pins/'))) {
+          const method = request.method;
+          const body = method === 'POST' && url.pathname === '/v1/pins'
+            ? await request.clone().json() as { targetId?: string; projectId?: string; targetKind?: string }
+            : null;
+          const localSession = localStore.getActiveSession();
+          const membership = await fetchActiveMembership(current.sessionToken);
+          const active = () => desktopAuth.getActiveSessionForMainProcess()?.sessionToken === current.sessionToken &&
+            !localStore.isLocked() && localStore.getActiveSession() === localSession;
+          if (membership && active() && current.accountId === localSession.accountId &&
+            membership.orgId === localSession.orgId && !localSession.knownRevoked &&
+            (membership.orgLifecycle === 'active' || membership.orgLifecycle === 'restricted')) {
+            const stored = localStore.listNativeProjectPins();
+            const readablePin = async (targetId: string, projectId: string) => {
+              try {
+                const inclusion = sourceRegistry.getInclusion(targetId);
+                if (inclusion.contextId !== projectId || inclusion.isDisconnected || inclusion.hiddenFromSection) return null;
+                const kinds = { work_space: 'work_space_file', project_documents: 'project_document', project_library: 'project_library_item' } as const;
+                const section = inclusion.sectionScope;
+                if (section !== 'work_space' && section !== 'project_documents' && section !== 'project_library') return null;
+                const project = await fetch(`${apiBaseUrl}/v1/projects/${encodeURIComponent(projectId)}`, { headers, redirect: 'error' });
+                if (!project.ok) return null;
+                const record = await project.json() as { orgId: string; lifecycle: string };
+                if (record.orgId !== membership.orgId || record.lifecycle === 'trashed') return null;
+                await sourceRegistry.verifyReadableForOpen(inclusion.physicalIdentityId, projectId);
+                const source = sourceRegistry.getConnection(inclusion.connectionId);
+                if (source.scopeOwnership !== 'organisation' || source.contextId !== projectId) return null;
+                const isFolder = source.entriesByIdentityId.get(inclusion.physicalIdentityId)?.entry.isDirectory ?? inclusion.isFolderRoot;
+                return {
+                  id: targetId, targetId, projectId, sectionScope: section,
+                  targetKind: isFolder && section === 'work_space' ? 'work_space_folder' : kinds[section],
+                  isFolder, label: inclusion.displayName, status: 'active'
+                };
+              } catch {
+                return null;
+              }
+            };
+
+            if (body && typeof body.targetId === 'string' && typeof body.projectId === 'string' &&
+              ['work_space_file', 'work_space_folder', 'project_document', 'project_library_item'].includes(body.targetKind ?? '')) {
+              const pin = await readablePin(body.targetId, body.projectId);
+              if (pin && pin.targetKind === body.targetKind && active()) {
+                if (membership.orgLifecycle !== 'active') return Response.json({ message: 'Organisation is read-only.' }, { status: 403 });
+                localStore.setNativeProjectPin(pin.targetId, pin.projectId);
+                return Response.json(pin, { status: 201 });
+              }
+            }
+            if (method === 'DELETE') {
+              const pin = stored.find((row) => url.pathname === `/v1/pins/${row.targetId}`);
+              if (pin && active()) {
+                if (membership.orgLifecycle !== 'active') return Response.json({ message: 'Organisation is read-only.' }, { status: 403 });
+                localStore.setNativeProjectPin(pin.targetId, null);
+                return Response.json({ removed: true });
+              }
+            }
+            if (method === 'GET' && url.pathname === '/v1/pins' && stored.length) {
+              const response = await fetch(apiBaseUrl + url.pathname, { headers, redirect: 'error' });
+              if (!response.ok) return response;
+              const remote = await response.json() as { pins: unknown[] };
+              const native = await Promise.all(stored.map(async (row, index) => {
+                const pin = await readablePin(row.targetId, row.projectId);
+                return pin && { ...pin, createdAt: row.createdAt, sortOrder: index - stored.length };
+              }));
+              if (!active()) return new Response(null, { status: 403 });
+              return Response.json({ pins: [...native.filter(Boolean), ...remote.pins] }, { headers: { 'Cache-Control': 'no-store' } });
+            }
+          }
+        }
+        // Files go out with their own content type. Everything else stays JSON.
+        const contentType = request.headers.get('content-type') ?? '';
+        const isUpload = contentType.startsWith('multipart/form-data;') &&
+          /^\/v1\/(chat\/conversations\/[0-9a-f-]{36}\/attachments|search\/ask-files)$/.test(url.pathname);
+        if (isUpload) headers['Content-Type'] = contentType;
+        // Chat's event stream and files are passed through as they are; the session stays in this process.
+        const passThrough = request.method === 'GET' && /^\/v1\/chat\/(events$|attachments\/)/.test(url.pathname);
+        if (passThrough) headers.Accept = '*/*';
         const response = await fetch(apiBaseUrl + url.pathname + url.search, {
-          method: request.method, headers, redirect: 'error',
-          body: request.method === 'GET' ? undefined : await request.text()
+          method: request.method, headers, redirect: 'error', signal: passThrough ? request.signal : undefined,
+          body: request.method === 'GET' ? undefined : isUpload ? await request.arrayBuffer() : await request.text()
         });
+        if (passThrough && response.ok) {
+          const passed = new Headers({ 'Cache-Control': 'no-store' });
+          for (const name of ['content-type', 'content-disposition', 'x-content-type-options', 'content-security-policy']) {
+            const value = response.headers.get(name);
+            if (value) passed.set(name, value);
+          }
+          return new Response(response.body, { status: response.status, headers: passed });
+        }
         if (current && url.pathname === '/v1/auth/bootstrap' && response.ok) {
           const data = (await response.json()) as {
             account?: {
@@ -368,7 +533,16 @@ async function bootstrapDesktopApp(): Promise<void> {
     });
   }
 
+  updateSplashStage('Loading workspace...');
   mainWindow = new BrowserWindow(createSecureBrowserWindowOptions(preloadPath));
+  if (process.platform !== 'darwin') {
+    mainWindow.removeMenu();
+  }
+  if (IS_LOCAL_DEMO_EDITION) {
+    // Keep the edition visible: the page title would otherwise replace the window title.
+    mainWindow.setTitle(localDemoWindowTitle(localDemo?.webUrl ?? null));
+    mainWindow.on('page-title-updated', (event) => event.preventDefault());
+  }
 
   // Block untrusted navigations and arbitrary window.open popups
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
@@ -379,16 +553,28 @@ async function bootstrapDesktopApp(): Promise<void> {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   mainWindow.once('ready-to-show', () => {
+    closeSplash();
     mainWindow?.show();
   });
 
-  if (process.env.CWOS_DEV_RENDERER_URL) {
-    await mainWindow.loadURL(process.env.CWOS_DEV_RENDERER_URL);
+  if (devRendererUrl) {
+    await mainWindow.loadURL(devRendererUrl);
   } else if (rendererServer) {
     await mainWindow.loadURL(`${rendererServer.origin}/`);
   }
 
-  app.on('before-quit', () => {
+  let localDemoStopped = false;
+  app.on('before-quit', (event) => {
+    closeSplash();
+    if (localDemo && !localDemoStopped) {
+      // Let the embedded database close cleanly first, then quit for real (this handler runs again).
+      event.preventDefault();
+      void localDemo.shutdown().finally(() => {
+        localDemoStopped = true;
+        app.quit();
+      });
+      return;
+    }
     void utilityWorker.shutdown();
     void desktopAuth.closeCallbackServer();
     rendererServer?.close();
@@ -400,11 +586,32 @@ async function bootstrapDesktopApp(): Promise<void> {
   if (restored) {
     await hydrateLocalWorkspace(restored);
   }
+  } catch (err) {
+    closeSplash();
+    const message = err instanceof Error ? err.message : String(err);
+    dialog.showErrorBox(
+      'Creative Work OS could not start',
+      `Startup failed cleanly without discarding local data.\n\n${message}`
+    );
+    app.quit();
+  }
 }
 
 // Guard app startup so importing main modules never boots Electron GUI or overwrites session handlers automatically
 if (typeof app !== 'undefined' && process.versions.electron && require.main === module) {
-  void app.whenReady().then(bootstrapDesktopApp);
+  // Two Local Demo windows must never open the same embedded database folder at once.
+  if (IS_LOCAL_DEMO_EDITION && !app.requestSingleInstanceLock()) {
+    app.quit();
+  } else {
+    app.on('second-instance', () => {
+      const win = BrowserWindow.getAllWindows()[0];
+      if (win) {
+        if (win.isMinimized()) win.restore();
+        win.focus();
+      }
+    });
+    void app.whenReady().then(bootstrapDesktopApp);
+  }
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {
       app.quit();

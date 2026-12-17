@@ -909,6 +909,9 @@ export class IdentityService {
           orgId: activeRow.org_id,
           orgName: activeRow.org_name,
           orgLogoUrl: activeRow.logo_url,
+          entitlementVerifiedThrough:
+            activeRow.role === 'owner' ? activeRow.entitlement_verified_through : null,
+          trialEndsAt: activeRow.role === 'owner' ? activeRow.trial_ends_at : null,
           authorizationEpoch: Number(activeRow.authorization_epoch),
           orgLifecycle: activeRow.org_lifecycle,
           role: activeRow.role,

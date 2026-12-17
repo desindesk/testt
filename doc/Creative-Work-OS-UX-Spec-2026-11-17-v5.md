@@ -18,6 +18,12 @@ source_of_truth: true
 
 **Core product philosophy:** “The software adapts to the creative professional's way of working - not the other way around.”
 
+## Everyday interaction principles
+
+Make frequent actions direct and let users work by pointer, keyboard or touch using familiar conventions for the platform. Offer contextual actions for the current record and its effective permissions. Keep an accessible way to discover an action when removing redundant controls. Show essential options first and keep advanced options available on demand.
+
+Dismiss temporary menus on an outside pointer interaction or Escape when safe. Keep drafts and working context according to each feature's saving rules. Use concise, non-blocking feedback for routine actions and retain confirmation where the consequences warrant it. Reuse the official design system and shared interaction components, and keep Help & Guides aligned with the actions available in the application.
+
 # Document Authority
 
 This Markdown file is the canonical development copy of the UX Specification. This UX Specification is authoritative for how accepted Creative Work OS product behaviour is presented and interacted with. It does not redefine product rules. The Product Specification remains authoritative for product behaviour, permissions, lifecycle and scope. A future Technical / Build Specification will define implementation.
@@ -588,13 +594,13 @@ Desktop structure:
 
 - The current Organisation logo/name sits at the far left of the global shell and remains the primary shell identity. Do not substitute Creative Work OS as the prominent organisation identity. If a logo exists, show it directly with the Organisation name; if no logo exists, show the name alone.
 
-- The fixed personal-work sidebar contains, in order: **My Projects · Boards · Tasks · Schedule · Meetings · Pinned**.
+- The fixed personal-work sidebar contains, in order: **My Projects · Boards · Tasks · Schedule · Meetings**. Only when the current user has at least one eligible pinned item, a divider and collapsible section titled **Pin** appear below Meetings (when zero pins exist, nothing appears below Meetings—no heading, divider, empty state, or reserved space).
 
 - The sidebar is open by default on desktop, uses a fixed width and may fully collapse/hide. Do not convert it into a permanent icon-only rail. Provide a small clear control to restore it and remember the user's sidebar preference where practical.
 
 - On mobile/small screens, the sidebar becomes a temporary drawer/overlay rather than consuming permanent width.
 
-- My Projects is expandable because it exposes hierarchy. **Boards, Tasks, Schedule, Meetings and Pinned** are direct destinations and are not expandable in MVP. Keep the established destination icons beside My Projects, Boards, Tasks, Schedule, Meetings and Pinned in the personal sidebar; the no-icon rule applies only to the global top navigation and to Section/Subsection/Project entries inside the My Projects hierarchy.
+- My Projects is expandable because it exposes hierarchy. **Boards, Tasks, Schedule and Meetings** are direct destinations and are not expandable in MVP. The conditional **Pin** section below Meetings appears only when pinned items exist and toggles collapse/expand without navigating to a separate page. Keep the established destination icons beside My Projects, Boards, Tasks, Schedule and Meetings in the personal sidebar and appropriate object icons beside pinned rows; the no-icon rule applies only to the global top navigation and to Section/Subsection/Project entries inside the My Projects hierarchy.
 
 - The sidebar remains present when global Projects or Library is active; it is a stable personal-work rail rather than a contextual sub-navigation for the current top-level page.
 
@@ -614,7 +620,7 @@ Use a calm object-based workspace with stable navigation: Linear-like structural
 
 - My Work defaults to My Projects.
 
-- Sidebar order is **My Projects · Boards · Tasks · Schedule · Meetings · Pinned**.
+- Sidebar order is **My Projects · Boards · Tasks · Schedule · Meetings**, followed conditionally by the collapsible **Pin** section only when at least one item is pinned. No standalone Pinned page exists; legacy Pinned routes fall back safely to My Projects.
 
 - Clicking top-level My Work opens My Projects unless a more specific My Work deep link/destination was requested.
 
@@ -1534,9 +1540,9 @@ Related Tasks is a dedicated tab because live Tasks have a different lifecycle f
 
 - Offline Agenda/Minutes edits follow the local-first conflict rules; incompatible same-field/document changes must not silently discard input.
 
-# 27. Pinned UX
+# 27. Conditional Sidebar Pin UX
 
-Pinned is a deliberately small personal quick-access list for durable workspace objects.
+The conditional **Pin** section replaces both the standalone Pinned destination and any permanent Quick Access container with a lightweight section directly inside the persistent personal-work sidebar for durable workspace objects.
 
 ## 27.1 Allowed Objects
 
@@ -1544,41 +1550,33 @@ MVP pinnable objects:
 
 Project · Work Space File · Work Space Folder · Project Library item · Organisation Library item · Project Document
 
-Do not pin Tasks, Meetings, Schedule Events, People or Contacts in MVP.
+Do not pin Tasks, Notes, Meetings, Schedule Events, Reminders, Members, Teams, Contacts or Boards in MVP.
 
-## 27.2 List Presentation
+## 27.2 Conditional Visibility & Sidebar Presentation
 
-- One flat list, not grouped by type/Project.
-
-- Each row shows **object icon + name** only, plus a quiet `⋯` secondary-action control.
-
-- No context/subtitle line, description, status, due date, metadata columns, preview, counts or cards.
-
-- Newly pinned items go to the top. Users may drag to reorder; remember personal order where practical.
-
+- Integrated into the persistent personal sidebar below **My Projects · Boards · Tasks · Schedule · Meetings** across all non-Home workspaces (never on the resting Home screen).
+- **Mandatory conditional visibility**: When the user has zero pinned items, do NOT render a Pin heading, divider, empty-state message, placeholder, Add Pin button, collapse control, empty container or reserved vertical space—the sidebar ends normally after Meetings.
+- When the first item is pinned, immediately render the divider and collapsible section titled exactly **Pin** (never "Quick Access", "Pinned", "Favourites" or "Bookmarks"). When the final item is unpinned or removed, immediately remove the entire Pin section.
+- One flat personal list, not grouped by type/Project. Never display sample, suggested or automatically generated pins.
+- Each row is a compact single-line entry showing **appropriate object icon + original object name** (ellipsis truncation with full-name tooltip), plus a quiet hover/focus contextual action affordance (`⋯` / right-click).
+- No context/subtitle line, description, status, modified date, metadata columns, preview thumbnails, counts, cards or large tiles.
+- Newly pinned items go to the top. Users may drag-and-drop or use an accessible keyboard alternative to reorder directly within Pin; personal order persists across navigation, reload and restart.
 - No Sort, Filter, folders/groups or duplicate pins in MVP.
 
-## 27.3 Pin / Unpin Behaviour
+## 27.3 Pin / Unpin Behaviour & Direct Opening
 
-- On a pinnable object's secondary menu use `Pin to My Work`; once pinned use `Unpin from My Work`.
-
-- Inside Pinned, overflow may include `Unpin` and `Copy link`.
-
-- Pinning never changes object permissions or location; opening a pin opens the original object in its proper workspace.
-
+- On a pinnable object's secondary menu use `Pin`; once pinned use `Unpin`. Pinning updates the sidebar immediately without refresh, restart, confirmation dialog, or destination picker.
+- Inside the sidebar Pin section, right-click or overflow menu includes `Unpin` and `Copy Link` (where eligible). Never expose destructive source operations inside Pin.
+- Clicking a pinned row opens the original destination directly: Projects open in Work Space, Folders open in their exact Work Space / Project Documents / Library context, and Files execute the authorised file-opening pathway (native on desktop, supported provider or honest limitation on web/mobile).
+- Pinning never changes object permissions or location; opening revalidates current authority.
 - Rename/move of the underlying object updates the pin automatically when the object remains confidently identifiable. For connected Work Space files/folders, never retarget a pin to a guessed storage object.
+- Access loss removes the pin immediately. Trash/delete removes the pin permanently. Restoring the object does not restore the previous pin; the user may pin it again manually. If removal leaves zero pins, hide the entire Pin section immediately.
+- The same underlying object may appear only once in the user's Pin list.
 
-- Access loss removes the pin. Trash/delete removes the pin permanently. Restoring the object does not restore the previous pin; the user may pin it again manually.
+## 27.4 Restricted & Responsive
 
-- The same underlying object may appear only once in the user's Pinned list.
-
-## 27.4 Empty / Restricted / Responsive
-
-- Empty Pinned should be calm and simply explain that frequently used Projects and durable resources can be pinned from their `⋯` menus.
-
-- Restricted mode preserves browsing/opening of permitted existing pins but disables pin/unpin writes if normal editing is unavailable.
-
-- Responsive layouts preserve the simple icon+name list and drag/touch accessibility without introducing metadata.
+- Restricted mode preserves opening of permitted existing pins but disables Pin, Unpin and reordering writes when normal editing is unavailable.
+- On mobile and smaller screens, the conditional Pin section appears inside the existing sidebar drawer with the exact same zero-pin hiding rule rather than as a separate mobile Pin page.
 
 # 28. Locked My Work Core UX Summary
 
@@ -1588,7 +1586,7 @@ Do not pin Tasks, Meetings, Schedule Events, People or Contacts in MVP.
 
 - Meetings: Upcoming/Past list leading to a full Meeting workspace with Agenda · Minutes · Related Tasks plus Meeting-level Attachments and Related.
 
-- Pinned: personal flat icon+name quick access for durable workspace objects only.
+- Pin: conditional collapsible personal flat icon+name shortcut section titled **Pin** integrated directly in the persistent sidebar only when at least one durable workspace object is pinned (no standalone Pinned page, no empty state).
 
 - Boards: private, named personal reference-only Boards for any authorised record except another Board. Two layouts Stacked/Grid; optional sections, unsectioned cards, no standalone content creation, no source-record copying or Project-level Boards. See Section 20A.
 
@@ -2292,3 +2290,57 @@ Search finds. AI understands. One **Ask / Search** system, with contextual prese
 
 
 END OF UX SPECIFICATION — RECONCILED 17 NOVEMBER 2026, REVISION 5; REVISION 4 AND PREVIOUSLY LOCKED BASELINES PRESERVED
+
+
+---
+
+# Approved Amendment (2026-12-14) — Native Polish, Responsive Home, Neutral Composer, Startup Experience & Personalisation
+
+Explicitly approved product-owner UX revisions superseding earlier presentation constraints in UX §§1–4, §10.2, §18, §39, and §42:
+
+1. **Desktop Native Chrome**: Windows/Linux Electron builds remove the default `File · Edit · View · Window` application menu bar via main-process menu configuration (`Menu.setApplicationMenu(null)` + `removeMenu()`) while preserving OS window controls, standard clipboard/editing shortcuts, macOS platform menu norms, and Electron security flags.
+2. **Prominent Organisation Identity**: The global header displays the Organisation logo (~38–44 px contained, aspect-ratio preserved, omitted when unset) beside a bolder, larger Organisation Name (~20–22 px desktop, responsive down on narrow viewports). Right-side controls remain strictly ordered `Offline (conditional) → Notifications → User Identity`, with the user name label collapsing gracefully on narrow mobile while keeping the bell and avatar visible.
+3. **Centred Home & Personalised Time-of-Day Greeting**: Resting Home centres one cohesive vertical group below the header — (1) deterministic local-time greeting (`Good morning / Good afternoon / Good evening, <DisplayName>.` using device-local hours 05:00–11:59 / 12:00–16:59 / 17:00–04:59, omitting name cleanly when absent or email-only, never substituting Organisation Name), (2) unified Ask/Search composer, (3) centred destination dock (`My Work · Projects · Library · People · Contacts` + `Organisation Settings` for Admin/Owner only, with no empty sixth slot for Members).
+4. **Neutral Ask/Search Composer & Send Action**: All rainbow/multicolour gradient perimeters and duplicate focus outlines are removed across Home, Non-Home bottom, Active Conversation, and Project Dashboard composers in favour of a single calm neutral border + single accessible accent focus ring. The visible `Ask / Search` text button is replaced by a compact single-colour upward-arrow `Send` icon button (`aria-label="Send"`). Empty, unfocused composers rotate supported capability placeholders (~4 s interval, paused on focus/typing, disabled under `prefers-reduced-motion`, permanent accessible input name).
+5. **Startup & Shared Loading**: Windows Desktop displays a secure, frameless branded startup splash `BrowserWindow` driven by truthful startup stages and closing immediately on main window `ready-to-show` (zero artificial delay, error recovery dialog on failure). Web shows a matching lightweight branded bootstrap loader during initial session check.
+6. **Direct Profile Appearance Switcher**: Profile exposes an immediate segmented `Light · Dark · System Default` control with sun/moon/monitor icons, persisted account-scoped and reacting live to OS theme changes when `System Default` is selected.
+7. **Owner-Only Subscription Expiry Reminder Popup**: Owners (including Primary Owner) receive an additional compact in-app expiry reminder popup at the accepted 14/7/3/1/0-day milestones with `Manage Subscription` and persisted `Dismiss` actions; Admins and ordinary Members never see this popup, and existing mandatory Owner/Admin notifications remain unchanged.
+8. **Organisation Logo & Profile Photo File Picker**: Organisation Settings → General → Organisation Logo uses a real local image file picker (`PNG / JPEG / WebP`, <=2 MB, decoded-image validation, aspect-preserved preview, save/cancel/remove) persisted via `PATCH /v1/orgs/:orgId/settings/general` and reflected immediately in the global header; Profile Photo reuses the same validated picker as a separate asset.
+
+## Adaptive Profile and Work Space interaction
+
+Use the complete Profile control as the hover and expanded surface. Keep the label neutral, place Light, Dark and System in one inline Theme row and preserve natural dismissal. In Work Space, put Organisation Stage controls alongside the picker for users authorised to configure them. Show supported Home and Project search examples while the composer is empty and idle and show processing feedback within the conversation.
+
+# Approved Amendment (2026-12-16) — Chat, Flexible Workspace, Drag & Drop, Shortcuts, Spacing and AI Attachments
+
+1. **Chat navigation and layout.** Chat sits in primary navigation after Projects, with a compact unread badge. Nothing is added to Home.
+   - **Wide screens.** A conversation list on the left, with search, All, Direct, Groups and Projects filters, Archived, New, unread counts, last-message preview and time. The open conversation is on the right.
+   - **Narrow screens.** The list and the conversation are separate screens, with Back to conversations.
+   - **Messages.** Subtle message backgrounds and neutral borders, with no accent edges. Messages have date separators and attachment chips.
+2. **Message actions.** Right-click, Shift+F10 or a touch long-press opens one compact menu, with quick reactions above it: Reply, Forward…, Edit, Pin message, Copy text, Copy message link, Link to Project…, Create Task…, Select for AI…, Mark as read and Delete…. Each action appears only when it is allowed.
+   - Enter sends a message, Shift+Enter adds a line, and the Up arrow in an empty box edits your last message.
+   - Messages written offline show as waiting, and show as sent only after the server accepts them. A message that can't be accepted shows Not sent.
+3. **Customise layout.** Project, Dashboard and Overview have a Customise layout action. While editing, panels show a move handle (drag, or use the arrow keys), Half width / Full width, Collapse and Show/Hide. Done ends editing, and Restore default layout appears once the layout has been changed.
+4. **Personal order.** The Notes list's View menu offers My order, which shows a move handle on each row. Notes not yet arranged appear first. Boards shows a move handle on each Board you own. Both work by drag or with the arrow keys on the handle, and a failed save restores the previous order with an inline message.
+5. **Drag feedback.** A drag shows a preview with a count, a neutral indicator on valid targets and a not-allowed state on invalid ones. Lists scroll near their edges, and Escape cancels the drag.
+6. **Spacing.** The shared spacing tokens are about 10% larger on wide screens, and the earlier values are kept on small screens. File explorers, tables and Boards keep their density.
+7. **AI & Search attachments.** A paperclip button and its menu offer Upload a file and From a Project or the Library. Attachments appear as removable chips above the input. Unsupported or oversized files are listed with the reason, and a one-line notice names the AI provider before sending.
+8. **Help & Guide.** Help & Guide adds Chat, Drag and Drop, layout, sidebar and AI attachment topics, and lists the fixed keyboard keys alongside the customisable shortcuts.
+
+# Approved Amendment (2026-12-17) — Standalone Home, Sidebar Chat, Resizable Panels, Shortcut List and Attachment Menu
+
+1. **Home (authoritative).** Below the header, Home centres a greeting, the AI & Search composer and one destination row. Each destination is an icon tile in its semantic colour (My Work Indigo, Projects Blue, Library Green, People Yellow, Contacts Orange, Organisation Settings neutral) above its label.
+   - **Responsive:** the row shows six across on wide screens, three per row on tablets and two on phones.
+   - **No:** sidebar, workspace tabs, date line or logo, rainbow borders or spectral effects.
+   - **Header:** the header shows the Organisation logo (contained, at most 44×38px, omitted when unset or when it fails to load) beside the Organisation name, as in the 2026-12-14 amendment. From the workspace that identity goes Home, and the top navigation appears only off Home.
+2. **Sidebar.** My Projects, Boards, Tasks, Schedule, Meetings, Chat (MessageOutlined with a compact count), then the conditional Pinned section. Selection keeps the subtle Indigo fill with no vertical indicator. On phones the sidebar opens from Menu and closes after a choice.
+3. **Customise layout.**
+   - **Panel controls:** while customising, each panel shows a move handle, a width handle on its right edge and a height handle on its bottom edge. Each handle works by drag (snapping to the allowed widths and to 20px heights, with a live outline and Escape to cancel) or by arrow keys; Home fits the content again.
+   - **Reset:** Reset layout restores the default.
+   - **Clutter:** handles exist only in customise mode.
+   - **Project tabs:** the Work Space tab cannot be dragged, and other tabs cannot be placed before it.
+4. **Shortcut list.** My Profile → Preferences lists every shortcut with its scope, a search field, a key picker that names the command already using a key, Disabled, Reset to defaults, and the fixed keys. The ? key and Alt+Shift+G open it with the search focused.
+   - **Hints:** navigation items, Home destinations and Notifications show their shortcut in their tooltip, and context menus show F2, Ctrl/Cmd+C/X/V and Delete beside the matching action.
+5. **Attachment menu.**
+   - **Options:** Attach File, Attach Image, Select from Project Files and Select from Library, showing only the options the platform and the AI service support.
+   - **Chips:** each attachment chip shows file type, size and status (Ready, then Sending…), with a remove button.

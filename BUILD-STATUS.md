@@ -94,3 +94,111 @@ Audited the partial Phase 12 work already in the tree, then completed it. Produc
 - **Evidence:** `npm run lint`, `typecheck`, `build` exit 0. Unit 74/74, integration 61/61, security 11/11, native 19/19. Playwright `phase12-tasks.spec.ts` passes in Chromium. Migration 0014 checked against legacy rows.
 - **Boundaries:** reminder scheduling and delivery are Phase 15, notification email/push Phase 20, Trash purge Phase 24. Meetings will reference these Task ids. Comments, reminders, following, assignment and Project changes need a connection; creation and field edits work offline.
 - **Not verified:** see Phase 12 in [known issues](KNOWN-ISSUES.md).
+
+## Independent product audit · 2026-12-11
+
+Full report: [docs/audit/README.md](docs/audit/README.md). Product v5 · UX v5 · Tech v4 §§30, 40.
+
+- **Fixed and verified:** desktop sign-up consent (AUD-01), PKCE loopback callback hang (AUD-02), desktop pending Project removed on 404 plus no post-save sync (AUD-03), desktop proxy missing `my-work`/`billing` (AUD-04), Dashboard Work Space counts and Progress mapping (AUD-05), Dashboard charts, drill-down and labels (AUD-07), modal focus (AUD-08), packaged builds ignoring dev env overrides (AUD-09), Windows packaging (AUD-10), stale test fixtures (AUD-11/12). Dashboard fabricated-zero fallback replaced (AUD-06; error branch reviewed, not executed).
+- **Electron file permissions (Tech §30):** re-traced; the resolver is fail-closed with no hard-coded Edit; native real-file test passes. No change.
+- **Evidence:** lint and typecheck exit 0; Vitest unit 129/129, integration 71/71, security 13/13, native 19/19; Playwright 7/8 in the final full run (web-shell flake, passes 3/3 in isolation).
+- **Windows build:** `npm run build && npm run package:desktop` produces `apps/desktop/release/Creative Work OS Setup 0.1.0.exe` (unsigned QA build, SHA-256 `6aff6502…35d0bf`). Installed, launched (journey 9/9 PASS including relaunch persistence) and uninstalled on the development machine, not a clean VM.
+- **Next:** Stage 1 in [docs/audit/03](docs/audit/03-PRODUCT-UX-UI-REVIEW.md#8-prioritised-roadmap), starting with Search scope (AUD-20) and release configuration (AUD-25).
+
+## Local Demo Edition · 2026-12-11
+
+Requested: a single EXE with everything built in. Guide: [docs/LOCAL-DEMO-EDITION.md](docs/LOCAL-DEMO-EDITION.md).
+
+- **Built:** `npm run build && npm run package:desktop -- --edition=local-demo` produces `apps/desktop/release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe` (unsigned, x64, SHA-256 `eb067664…2e18a4978`). It embeds the real API on PGlite saved under `%APPDATA%\Creative Work OS Local Demo`, plus a loopback-only local sign-in. The edition is a build-time constant; the standard build is unchanged (8-file asar, no demo server, `IS_LOCAL_DEMO_EDITION = false`).
+- **Verified in the packaged app, with no external server:** fresh launch, email sign-up and one-click verify, Organisation, Project and Task, clean restart, single-instance lock, hard-kill restart with no data loss, local sign-in page for a second person. Installer installed, launched and uninstalled on this machine (not a clean VM).
+- **Tests:** lint and typecheck exit 0; unit 131/131, integration 73/73, security 17/17, native 19/19 (new: `tests/security/local-demo-edition.test.ts`, `tests/integration/local-demo-server.test.ts`).
+
+## Migration fix and browser access for the Local Demo · 2026-12-11
+
+- **Migration checksum bug fixed** (`database/migrate.ts`). Previously an edited, already-applied migration was silently re-run (it crashed with `relation "accounts" already exists`). Now start-up stops with "Migration checksum mismatch". Test `tests/integration/database-migrations.test.ts` fails on the old code and passes now.
+- **Browser and EXE share one studio.** The Local Demo's built-in server also serves the web app at `http://127.0.0.1:47321` (loopback only; the address is shown in the window title). Verified with the packaged EXE plus Chromium, signed in as the same person: a Project created in the browser appeared in the EXE (131 ms after switching to it) and one created in the EXE appeared in the browser (154 ms). Evidence: `docs/audit/evidence/local-demo/sync-*`.
+- **Regression:** lint and typecheck exit 0; unit 131, integration 75, security 17, native 19 all pass; demo packaged journey 8/8; both installers rebuilt.
+
+## Equilibrium Enhanced v1.0 Integration · 2026-12-15
+
+- **Official Design System:** Light Spectrum — Equilibrium Enhanced v1.0 (`equilibrium-enhanced`, Formal Luminous) integrated across `@cwos/ui` (`packages/ui/src/design-system/tokens.ts`, `theme.ts`, `appearance.ts`, `DesignSystemProvider.tsx`, `SpectralEdge.tsx`, `tokens.css`), `apps/web`, `apps/mobile`, `apps/desktop`, and `apps/web-clipper`. Uninstalled `@desindesk/ui`; aligned `antd@6.7.2`, `@ant-design/icons@6.3.4`, `@fontsource-variable/inter@5.2.0`.
+- **Production Lock:** `<DesignSystemProvider allowDevOverrides={false}>` enforced in `apps/web/src/main.tsx` and `apps/mobile/src/App.tsx`; archived variants (`minimal`, `balanced`, `equilibrium`) disabled in production.
+- **Root Provider & Builds:** Synced `apps/web/dist` (`index-BL9ZY4Gb.css` + `index-DeHNsu0s.js` + Inter Variable fonts) with both Windows Desktop editions (`apps/desktop/release/win-unpacked/Creative Work OS.exe`, `apps/desktop/release/Creative Work OS Setup 0.1.0.exe`, `apps/desktop/release-local-demo/win-unpacked/Creative Work OS Local Demo.exe`, and `apps/desktop/release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe`) via `npm run build`, `npm run package:desktop`, and `npm run package:desktop -- --edition=local-demo`.
+- **Verification & Evidence:** Compiled deliverables archived in `creative-work-os-equilibrium-enhanced-integration.zip` alongside `DESIGN-SYSTEM-INTEGRATION-REPORT.md`, `DESIGN-SYSTEM-SCREEN-COVERAGE.csv`, `DESIGN-SYSTEM-COMPONENT-COMPLIANCE.csv`, `DESIGN-SYSTEM-REGRESSION-TEST-RESULTS.md`, `screenshot-manifest.csv`, `screenshot-index.html`, and 51 Web + Electron screenshots in `screenshots/`.
+
+### Product-wide usability refinement
+
+Implemented a focused shared-menu and Task interaction pass for request §§5–8, 12, 15, 31 and 49. Full workspace type checking passed. Product-wide acceptance remains open. Runtime evidence and outstanding scope are tracked in docs/usability-evidence.
+
+The isolated full-stack Chrome Tasks scenario passed, including outside-click, keyboard menu focus and dismissal, restricted menu visibility, deletion, recovery and offline synchronisation. Targeted lint and production build passed.
+
+Global Projects now opens its existing New Project form by keyboard. Searchable Help reads the binding from the registry. Workspace typecheck, targeted lint and the isolated full-stack Phase 05 Chrome test passed. Product-wide shortcut and capture coverage remain open.
+
+### Implementation-first usability follow-up
+
+Creation shortcuts are registered against existing Task, Meeting, Event, Reminder, Note, Project and Board forms. Profile Preferences saves optional account/platform bindings and Help & Guides reads effective mappings. Home and Help & Guides offer navigation shortcuts. Shared menu dismissal and file context actions are wired through the existing permission and action paths.
+
+Final automated checks for this pass passed: workspace typecheck, targeted ESLint, 11 focused unit tests, and the Projects, Work Space and Tasks scenarios in isolated Chrome. The Web build and Mobile TypeScript output were generated. The unpacked Windows x64 executable was generated with the same renderer asset as Web. The NSIS installer did not regenerate because an installer dependency download failed DNS resolution for github.com. Native owner acceptance remains pending.
+
+### Desktop Project file pins
+
+Personal pins for desktop-registered Project files now use device-local storage after live workspace and Project authorization and native source verification. Native Work Space tests passed, including account and Organisation isolation and restricted writes. The standard server permission policy remains in effect for server-registered items.
+
+### Adaptive Profile, Stages and AI & Search
+
+Implemented inline Organisation Stage addition, reordering and deactivation; compact Profile appearance controls; contextual Home and Project prompts; and scoped Work Space and AI processing feedback. Isolated Chrome Phase 04 and Phase 07 scenarios passed after preventing Stage input Enter from bubbling into file activation. Web build and unpacked Windows x64 Local Demo packaging passed.
+
+Completed on 2026-12-16 in the `claude/creative-work-os-ui-e59536` worktree, on top of the uncommitted work above: Stage rename and permission proof, viewport-aware menus, list loading/error/offline states, search cancel and retry, suggestions on every composer, pre-paint theme, touch targets, narrow-width fixes, removal of remaining accent edges, and Help & Guide topics. Evidence and statuses are in `docs/adaptive-ui-evidence/`. Open items are in KNOWN-ISSUES.md.
+
+## Flexible workspace, drag and drop, shortcuts and Chat · 2026-12-16
+
+- **Implemented:** integrated Chat (direct, group, Project and Team conversations; live stream with reconnect; ordered offline outbox; receipts, typing, edit within 24 h, delete, pin, reactions, message links, search; record sharing that hides names from people without access; Admin/Owner upload and retention settings) in `apps/api/src/modules/chat/`, `packages/ui/src/chat/`, `apps/web/src/chat/`, migration `0022_integrated_chat_and_layouts.sql`. Shared drag and drop (`useItemDrag`, `useFileDrop`), customisable Project panels and tabs synced per account (`CustomPanels`, `apps/api/src/modules/layouts/`), resizable sidebar, extended shortcut registry (`workspaceShortcuts.ts`), spacing tokens raised about 10%, AI & Search attachments analysed in memory with consent checks. Help & Guide now covers Chat, drag and drop, file drops, layout, sidebar, AI attachments and fixed keys.
+- **Fixed this session:** Home after creating an Organisation (hooks moved above the pre-workspace return; confirmed by `web-shell.spec.ts`). Tests updated for the new Chat navigation item; the Chat test picked a conversation by the wrong last sender. Video recording in two specs is now opt-in (`CWOS_E2E_VIDEO=1`).
+- **Evidence (Linux container):** typecheck and `eslint .` exit 0; `npm run build` exit 0; Vitest unit 170/170, integration 91/91, security 17/17, native 20/23 (3 fail identically on `bfea6c7`, see known issues). Playwright with the pre-installed Chromium: 18 of 19 pass; the remaining failure is the known My Work expectation in `final-home-verification.spec.ts`.
+- **Not done:** Windows and macOS packaging (not possible in this container); Product, UX and Technical specification text for Chat awaits the owner.
+- **2026-12-16 (later):** Chat recorded as an approved feature: Approved Amendment (2026-12-16) appended to the Product, UX and Technical specifications, the earlier chat exclusions marked as superseded, `LOCK-CHAT-01` added to the decision register, and Chat, layout and drag rules added to AGENTS.md. CI fixes: Electron is resolved through its package and downloaded once before native tests, and Chat attachments keep an explicit `position` (migration `0023`). Help & Guide gained Chat notification and conversation-type topics. `npm run build` exit 0 (Web `apps/web/dist`, Mobile TypeScript `apps/mobile/dist`; the Capacitor shell packages the web build). Unit 170/170; Phase 04 Help browser test passes. Windows CI native job passes; Linux CI fails only on the pre-existing file-identity test that also fails on `main`; macOS runners never started.
+- **2026-12-16 (completion pass):**
+  - **Notes and Boards order.** Notes gain a personal **My order** sort with drag and arrow-key move handles, through new `GET`/`PUT /v1/projects/:projectId/notes-order` endpoints (View access, IDs filtered to the Project). The live Boards list now reorders your own Boards through the existing `/v1/boards/reorder` endpoint, and its coloured top strip became a neutral colour dot.
+  - **Long lists.** Long-list rows use `.cw-virtual-row` (`content-visibility: auto`) in Work Space, Library, Project Documents, Projects, Contacts and Chat conversations.
+  - **Benchmark** (`adaptive-ui-benchmark.spec.ts`, now with `CWOS_BENCH_FILES` and `CWOS_BENCH_ROUNDS`), 1,000 files, 3 measured rounds, median main-thread ms before → after: resize 2547 → 618, scroll 1549 → 1137, Project open 1080 → 829. Stage open 431 → 422 and Stage create 434 → 487 overlap within noise, and heap is unchanged. At 150 files: resize 485 → 279, scroll 660 → 577.
+  - **Evidence.** Typecheck and lint exit 0, build exit 0. Unit 173/173, integration 92/92, security 17/17. Playwright 18 passed, 1 skipped (the benchmark needs `CWOS_BENCH_BEFORE`), and 1 failed (the known My Work expectation). The new `personal-ordering.spec.ts` passes.
+  - **Live AI.** The session moved to a personal `testt` environment, and an `api.openai.com` credential is configured there, but OpenAI rejects its value (401, "Incorrect API key provided: nop"), so live answers remain untested.
+
+## Standalone Home, flexible Project workspace, sidebar Chat, universal shortcuts · 2026-12-17
+
+- **Implemented:**
+  - **Home:** the standalone Home is restored as the authoritative layout (greeting, AI & Search, authorised module row in semantic colours; no sidebar, tabs, date line or logo). The top navigation appears only off Home, and the product name returns Home.
+  - **Chat:** it moves from the top navigation to the workspace sidebar, below Meetings and above Pinned, with an unread count.
+  - **Project panels:** they gain width (a third, half, two thirds, full) and height resizing by drag or keyboard, with snapping, live outline and Escape to cancel. Sizes sync per account and stack on narrow screens. The Work Space (Files) tab is locked first.
+  - **Shortcuts:** new commands are Files, Notifications, My Profile, the shortcut list, Pin and panel collapse. New fixed keys are Ctrl/Cmd+K, ?, Delete on rows (safe or confirmed actions only), R and E on Chat messages, Alt+Page Up/Down for Project sections, and desktop Back/Forward.
+  - **Shortcut list:** it gains search, names the command that holds each taken key, and shows hints in tooltips and menus.
+  - **AI & Search attachments:** the menu is now Attach File, Attach Image, Select from Project Files and Select from Library, and chips show type, size and status.
+  - **Docs and Help:** Help & Guide, Product/UX/Technical Approved Amendment (2026-12-17) and AGENTS.md are updated.
+- **Evidence (Linux container):**
+  - **Static checks and build:** typecheck, `eslint .` and `npm run build` all exit 0.
+  - **Vitest:** unit 186/186, integration 92/92, security 17/17, native 20/23 (the same three Linux-only failures as before this work).
+  - **Playwright:** 21 passed and 1 skipped (benchmark), against the pre-installed Chromium. New specs are `flexible-workspace.spec.ts` and `universal-shortcuts.spec.ts`, and the responsive check now includes Chat (198 screen and size checks).
+- **Not done here:** Windows installer (needs Windows tooling), Android/iOS (no native projects).
+- **2026-12-17 (owner decision):** The header again shows the Organisation logo, when one is set, beside the Organisation name, in place of "Creative Work OS". From the workspace it returns Home. A long name is shortened with an ellipsis and keeps the full name in its tooltip, and a logo that fails to load is left out. Evidence: unit 186/186, build, typecheck and lint exit 0. Playwright: 19 passed and 1 skipped on the full run; `phase04-home-and-shell` (live logo and name update) and `adaptive-ui-responsive` (198 screen and size checks) then pass after the label and width fixes.
+- **2026-12-17 Windows builds (from Linux):**
+  - **Builds:** portable Windows x64 EXEs, which run without installing.
+    - `apps/desktop/release/Creative Work OS 0.1.0.exe` (111 MB, SHA-256 `5893e804…792c0a`).
+    - `apps/desktop/release-local-demo/Creative Work OS Local Demo 0.1.0.exe` (117 MB, SHA-256 `ba162013…5b3cae69709`).
+  - **Command:** `CWOS_ELECTRON_DIST=<unpacked electron-v45.6.1-win32-x64> npm run package:desktop -- [--edition=local-demo] -c.win.target=portable`, with the Windows Electron checksum verified against `node_modules/electron/checksums.json`.
+  - **Evidence:**
+    - Both are PE executables wrapping an x86-64 app, and their `resources/web/dist` is identical to `apps/web/dist`.
+    - The standard edition contains no demo server.
+    - The Local Demo's packaged server, run with Node, applied migrations 0001–0023, served the app, and passed sign-up, Organisation, standalone Home, sidebar Chat and header-to-Home with no page errors.
+  - **Not done:** the NSIS installer was not produced, because its uninstaller step needs Wine and Wine 9.0 segfaults on start-up in this container. The EXEs were not launched on Windows. The packaging script now refuses to pack a non-Windows Electron.
+- **2026-12-17 Windows installers (from Linux):**
+  - **Builds:**
+    - `apps/desktop/release/Creative Work OS Setup 0.1.0.exe` (122 MB, SHA-256 `13f78ed6…c6387ca1e8570`).
+    - `apps/desktop/release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe` (129 MB, SHA-256 `9bbe3083…c0933c6835a984`).
+  - **How:** Wine segfaults in this container, in both Ubuntu Wine 9.0 and electron-builder's Wine 11, so `scripts/nsis-wine-shim` stands in for it. It collects the uninstaller with electron-builder's own `UninstallerReader` (its macOS path), and `package-desktop.mjs` uses it automatically off Windows.
+  - **Evidence:** listing each installer with 7-Zip shows `$PLUGINSDIR/app-64.7z` and `Uninstall <product>.exe`. The extracted uninstaller is a PE32 NSIS executable, and the app package contains the product EXE, `app.asar` and `web/dist`.
+  - **Not verified:** installing, uninstalling and launching on Windows (owner acceptance).
+- **2026-12-17 Windows installers in CI:**
+  - **Job:** the `windows-installers` job in `.github/workflows/ci.yml` builds both installers natively on `windows-latest`, on every pull request and on demand.
+  - **Downloads:** each run attaches `creative-work-os-installer` and `creative-work-os-local-demo-installer`, kept for 30 days, with SHA-256 checksums.
+  - **First run:** succeeded, [run 50018458921](https://github.com/desindesk/testt/actions/runs/50018458921) (116 MB and 123 MB).
+  - **Why CI:** GitHub Releases cannot be created from this session type.

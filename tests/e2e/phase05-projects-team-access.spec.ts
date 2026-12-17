@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openModule } from './adaptive-ui-helpers';
 
 test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Groups, Access & Lifecycle', () => {
   test('verifies full-stack Global Projects, compact rows, Section/Subsection hierarchy, My Projects filtering, Project Team/Groups/Access separation, Archive/Trash/Restore, live revocation & Mobile layout', async ({
@@ -25,7 +26,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
 
     await page.getByLabel(/Organisation name/i).fill('Atelier Five');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-org-identity')).toContainText('Atelier Five');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     // Home never has + New Project
     await expect(page.getByTestId('new-project-button')).toHaveCount(0);
@@ -35,9 +36,14 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     const orgId = orgJson.activeOrganisation.orgId;
 
     // 2. Navigate to Global Projects, verify compact UI, build Section + Subsection hierarchy, reorder, rename & create Project
-    await page.getByTestId('home-dest-projects').click();
+    await openModule(page, 'projects');
     await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
     await expect(page.getByTestId('projects-filter-active')).toHaveAttribute('aria-selected', 'true');
+
+    await page.getByLabel('New section name').focus();
+    await page.keyboard.press('Alt+Shift+p');
+    await expect(page.getByTestId('confirm-new-project')).toHaveCount(0);
+
 
     await page.getByLabel('New section name').fill('Architecture');
     await page.getByTestId('add-section-btn').click();
@@ -57,7 +63,8 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await expect(page.getByRole('button', { name: 'Civic', exact: true })).toBeVisible();
 
     // + New Project with minimal Name + optional Section/Subsection -> routes to Work Space
-    await page.getByTestId('new-project-button').click();
+    await page.getByTestId('new-project-button').focus();
+    await page.keyboard.press('Alt+Shift+p');
     await page.getByLabel(/Project name/i).fill('Museum North');
     await page.getByLabel('Section (optional)').selectOption({ label: 'Architecture' });
     await page.getByLabel('Subsection (optional)').selectOption({ label: 'Civic' });
@@ -74,6 +81,11 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toBeVisible();
     await expect(page.getByTestId(`project-row-${museum.projectId}`).getByTestId('project-neutral-thumbnail')).toBeVisible();
+    await page.getByTestId(`project-row-${museum.projectId}`).press('Shift+F10');
+    const contextActions = page.getByRole('menu', { name: 'Project actions for Museum North' });
+    await expect(contextActions.getByRole('menuitem', { name: 'Pin', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(contextActions).toBeHidden();
     await expect(page.getByText('Open Work Space')).toHaveCount(0);
 
     await page.screenshot({ path: test.info().outputPath('phase05-desktop-projects-browser.png') });
@@ -133,14 +145,14 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
       await mPage.getByTestId('auth-provider-google').click();
       await expect(mPage.getByTestId('accept-invitation-btn')).toBeVisible();
       await mPage.getByTestId('accept-invitation-btn').click();
-      await expect(mPage.getByTestId('global-org-identity')).toContainText('Atelier Five');
+      await expect(mPage.getByTestId('global-org-name')).toBeVisible();
     };
 
     await onboardMember(memberAPage, 'member.a@atelier.test', 'google-oauth2|p5-mem-a', 'Member Asha');
     await onboardMember(memberBPage, 'member.b@atelier.test', 'google-oauth2|p5-mem-b', 'Member Kabir');
 
     // Member A creates "Solo Brief" (Member A only; no Admin involvement!)
-    await memberAPage.getByTestId('home-dest-projects').click();
+    await openModule(memberAPage, 'projects');
     await memberAPage.getByTestId('new-project-button').click();
     await memberAPage.getByLabel(/Project name/i).fill('Solo Brief');
     await memberAPage.getByTestId('confirm-new-project').click();

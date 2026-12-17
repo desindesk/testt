@@ -15,17 +15,24 @@ import {
   BillingModule,
   BillingProviderOptions
 } from './modules/billing/billing.module';
-import {
-  MyWorkModule,
-  RemindersNotificationsModule,
-  ScheduleMeetingsModule
-} from './modules/domain-boundaries/boundaries.module';
+import { MyWorkModule } from './modules/domain-boundaries/boundaries.module';
+import { BoardsPinsModule } from './modules/boards-pins/boards-pins.module';
+import { ChatModule } from './modules/chat/chat.module';
+import { CHAT_OPTIONS, ChatOptions } from './modules/chat/chat-files.service';
+import { LayoutsModule } from './modules/layouts/layouts.module';
 import { ContactsModule } from './modules/contacts/contacts.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { NotificationDeliveryModule } from './modules/notifications/notification-delivery.module';
+import { MeetingsModule } from './modules/meetings/meetings.module';
+import { RemindersNotificationsModule } from './modules/reminders/reminders.module';
+import { ScheduleMeetingsModule } from './modules/schedule/schedule.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { AccountSettingsModule } from './modules/identity/account-settings.module';
 import { LifecycleExportModule } from './modules/lifecycle-export/lifecycle-export.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { OrganisationsModule } from './modules/organisations/organisations.module';
+import { OrgSettingsModule } from './modules/organisations/org-settings.module';
 import { PeopleTeamsModule } from './modules/people-teams/people-teams.module';
 import { PolicyModule } from './modules/policy/policy.module';
 import { ProjectsModule } from './modules/projects/projects.module';
@@ -43,6 +50,7 @@ export interface AppModuleOptions {
   auth0Options?: Auth0AdapterOptions;
   billingOptions?: BillingProviderOptions;
   openAiOptions?: OpenAiAdapterOptions;
+  chatOptions?: ChatOptions;
 }
 
 @Global()
@@ -60,7 +68,8 @@ export class CoreInfrastructureModule {
     const optionProviders: Provider[] = [
       { provide: AUTH0_ADAPTER_OPTIONS, useValue: options?.auth0Options ?? undefined },
       { provide: BILLING_PROVIDER_OPTIONS, useValue: options?.billingOptions ?? undefined },
-      { provide: OPENAI_ADAPTER_OPTIONS, useValue: options?.openAiOptions ?? undefined }
+      { provide: OPENAI_ADAPTER_OPTIONS, useValue: options?.openAiOptions ?? undefined },
+      { provide: CHAT_OPTIONS, useValue: options?.chatOptions ?? undefined }
     ];
 
     return {
@@ -72,7 +81,8 @@ export class CoreInfrastructureModule {
         AuthContextGuard,
         AUTH0_ADAPTER_OPTIONS,
         BILLING_PROVIDER_OPTIONS,
-        OPENAI_ADAPTER_OPTIONS
+        OPENAI_ADAPTER_OPTIONS,
+        CHAT_OPTIONS
       ]
     };
   }
@@ -86,18 +96,26 @@ export class AppModule {
       imports: [
         CoreInfrastructureModule.register(options),
         IdentityModule,
+        AccountSettingsModule,
         OrganisationsModule,
+        OrgSettingsModule,
         PolicyModule,
         PeopleTeamsModule,
         ProjectsModule,
         NotesModule,
         MyWorkModule,
+        BoardsPinsModule,
         TasksModule,
         ScheduleMeetingsModule,
+        MeetingsModule,
         RemindersNotificationsModule,
+        NotificationDeliveryModule,
         ContactsModule,
+        DashboardModule,
         SourcesModule,
         SearchAiModule,
+        ChatModule,
+        LayoutsModule,
         BillingModule,
         LifecycleExportModule,
         SyncModule,

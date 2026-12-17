@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFileDrop } from '../components/useFileDrop';
+import { anchorPanelStart } from '../components/anchorPanel';
+import { LoadingRows } from '../components/Loading';
+import { InlineStageEditor, type InlineStageConfiguration } from './InlineStageEditor';
+import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut } from '../components/Overlays';
+import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_WORK_SPACE_COLUMN_ORDER,
   detectApplicationFromFileName,
@@ -8,6 +14,7 @@ import {
 import { Button } from '../components/Button';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog, MenuItem, PopoverMenu } from '../components/Overlays';
+import { PinToggle } from '../components/PinToggle';
 import { ContextualState } from '../components/StructureAndForms';
 import {
   WorkSpaceApprovedStage,
@@ -70,6 +77,7 @@ export interface WorkSpaceViewProps {
   onDeleteFromStorage: (entry: WorkSpaceEntryItem) => Promise<void>;
   onSetClipboard: (intent: 'cut' | 'copy', entry: WorkSpaceEntryItem) => void;
   onPasteIntoFolder: (targetFolder: WorkSpaceEntryItem) => Promise<void>;
+  onTransferFile?: (operation: 'move' | 'copy', file: WorkSpaceEntryItem, folder: WorkSpaceEntryItem) => Promise<void>;
   onSetVisibility: (entry: WorkSpaceEntryItem, hidden: boolean) => Promise<void>;
   onRemoveInclusion: (entry: WorkSpaceEntryItem) => Promise<void>;
   onTogglePin: (entry: WorkSpaceEntryItem) => Promise<void>;
@@ -87,7 +95,7 @@ export interface WorkSpaceViewProps {
     }
   ) => Promise<void>;
   onResolveMetadataConflict?: (resolution: 'keep_authoritative' | 'apply_local') => Promise<void>;
-  onOpenStageSettings?: () => void;
+  stageConfiguration?: InlineStageConfiguration;
 }
 
 const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
@@ -162,6 +170,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   effectiveAccess,
   orgLifecycle,
   projectLifecycle,
+  isOffline,
   hasDesktopCompanion,
   entries,
   connections,
@@ -187,6 +196,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   onDeleteFromStorage,
   onSetClipboard,
   onPasteIntoFolder,
+  onTransferFile,
   onSetVisibility,
   onRemoveInclusion,
   onTogglePin,
@@ -196,7 +206,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   onLocateEntry,
   onUpdateMetadata,
   onResolveMetadataConflict,
-  onOpenStageSettings
+  stageConfiguration
 }) => {
   const canEditWorkSpace =
     (effectiveAccess === 'edit' || effectiveAccess === 'full') &&
@@ -251,28 +261,39 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   } | null>(null);
 
   const longPressTimerRef = useRef<number | null>(null);
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+  useEffect(() => cancelLongPress, []);
 
   const folderRoots = useMemo(
     () => connections.filter((c) => c.isFolderRoot && c.state !== 'disconnected'),
     [connections]
   );
 
-  useEffect(() => {
-    if (!contextMenuState && !openDropdown) return;
-    const closeAll = () => {
-      setContextMenuState(null);
+  const [stageEditMode, setStageEditMode] = useState<'add' | 'configure' | null>(null);
+  // A ref, so typing a Stage name does not re-render every file row.
+  const stageDraft = useRef(false);
+  const setStageDraft = useCallback((hasDraft: boolean) => { stageDraft.current = hasDraft; }, []);
+  const closeStageEditor = () => {
+    setStageEditMode(null);
+    setStageDraft(false);
+    if (openDropdown) document.getElementById(`stage-trigger-${openDropdown.inclusionId}`)?.focus();
+  };
+
+  // Unsaved Stage edits stay open until they are saved or cancelled.
+  useTemporaryOverlay(Boolean(openDropdown), {
+    contains: (path) => path.some((target) => target instanceof HTMLElement && target.dataset.workspacePicker === 'true'),
+    dismiss: (reason) => {
+      if (stageDraft.current) return;
+      if (reason === 'escape' && openDropdown) document.getElementById(`${openDropdown.field}-trigger-${openDropdown.inclusionId}`)?.focus();
+      setStageEditMode(null);
       setOpenDropdown(null);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeAll();
-    };
-    window.addEventListener('mousedown', closeAll);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', closeAll);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [contextMenuState, openDropdown]);
+    }
+  });
 
   // Build hierarchical real folder structure + standalone top-level files
   const { standaloneFiles, rootFolders, flatVisibleFileIds } = useMemo(() => {
@@ -419,7 +440,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     const cols = orderedMetaCols.map(
       (col) => `minmax(96px, ${preferences.columnWidths[col] ?? DEFAULT_WIDTHS[col] ?? 140}px)`
     );
-    return `minmax(180px, ${nameW}px) ${cols.join(' ')} 42px`;
+    return `minmax(180px, ${nameW}px) ${cols.join(' ')} 68px`;
   }, [orderedMetaCols, preferences.columnWidths]);
 
   const distinctApplications = useMemo(() => {
@@ -499,6 +520,15 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     setLastClickedId(entry.inclusionId);
   };
 
+  const canPinEntry = (entry: WorkSpaceEntryItem): boolean =>
+    orgLifecycle !== 'restricted' &&
+    projectLifecycle !== 'trashed' &&
+    !isOffline &&
+    entry.availability !== 'permission_revoked' &&
+    entry.availability !== 'provider_permission_revoked' &&
+    entry.availability !== 'physically_deleted' &&
+    (!entry.syncState || entry.syncState === 'server_accepted');
+
   const buildEntryMenuItems = (entry: WorkSpaceEntryItem): MenuItem[] => {
     const items: MenuItem[] = [];
     if (!entry.isDirectory) {
@@ -568,17 +598,20 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         items.push({
           id: 'cut',
           label: 'Cut',
+          clipboardShortcut: 'X',
           onSelect: () => onSetClipboard('cut', entry)
         });
         items.push({
           id: 'copy-clip',
           label: 'Copy',
+          clipboardShortcut: 'C',
           onSelect: () => onSetClipboard('copy', entry)
         });
       }
       if (entry.isDirectory && clipboardItem) {
         items.push({
           id: 'paste',
+          clipboardShortcut: 'V',
           label: `Paste "${clipboardItem.displayName}"`,
           onSelect: () => void onPasteIntoFolder(entry)
         });
@@ -592,16 +625,19 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         items.push({
           id: 'remove-ref',
           label: 'Remove from Work Space',
+          deleteShortcut: true,
           onSelect: () => void onRemoveInclusion(entry)
         });
       }
     }
 
-    items.push({
-      id: 'pin-toggle',
-      label: entry.pinned ? 'Unpin' : 'Pin',
-      onSelect: () => void onTogglePin(entry)
-    });
+    if (canPinEntry(entry)) {
+      items.push({
+        id: 'pin-toggle',
+        label: entry.pinned ? 'Unpin' : 'Pin',
+        onSelect: () => void onTogglePin(entry)
+      });
+    }
 
     items.push({
       id: 'show-in-folder',
@@ -804,17 +840,22 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             <div
               style={{ position: 'relative', paddingRight: '6px' }}
               onClick={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
+              data-workspace-picker="true"
               onDoubleClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
                 disabled={!canEditWorkSpace}
+                id={`stage-trigger-${entry.inclusionId}`}
                 data-testid={`ws-stage-pill-${entry.inclusionId}`}
                 aria-label={`Stage for ${entry.displayName}: ${entry.stage ?? 'Not set'}`}
-                onClick={() =>
-                  setOpenDropdown(isOpen ? null : { inclusionId: entry.inclusionId, field: 'stage' })
-                }
+                title={entry.stage ?? undefined}
+                aria-haspopup="listbox"
+                aria-expanded={isOpen}
+                onClick={() => {
+                  setStageEditMode(null);
+                  setOpenDropdown(isOpen ? null : { inclusionId: entry.inclusionId, field: 'stage' });
+                }}
                 style={{
                   border: 'none',
                   background: 'transparent',
@@ -827,68 +868,26 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
                 </StatusPill>
               </button>
               {isOpen && canEditWorkSpace ? (
-                <div
-                  role="listbox"
-                  aria-label="Select approved Stage"
-                  style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 4px)',
-                    left: 0,
-                    minWidth: '175px',
-                    background: 'var(--cw-bg-surface)',
-                    border: '1px solid var(--cw-border-strong)',
-                    borderRadius: 'var(--cw-radius-md)',
-                    boxShadow: 'var(--cw-shadow-md)',
-                    padding: '4px',
-                    zIndex: 40
-                  }}
-                >
-                  {approvedStages.length === 0 ? (
-                    <div style={{ padding: '6px 8px', fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                      <div>No studio Stages configured yet.</div>
-                      {onOpenStageSettings ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenDropdown(null);
-                            onOpenStageSettings();
-                          }}
-                          style={{
-                            marginTop: '4px',
-                            padding: 0,
-                            border: 'none',
-                            background: 'transparent',
-                            color: 'var(--cw-accent-primary)',
-                            fontSize: '12px',
-                            cursor: 'pointer',
-                            textDecoration: 'underline'
-                          }}
-                        >
-                          Configure studio Stages →
-                        </button>
-                      ) : null}
-                    </div>
+                <div ref={anchorPanelStart} className="cw-stage-picker">
+                  {stageEditMode && stageConfiguration ? (
+                    <InlineStageEditor mode={stageEditMode} configuration={stageConfiguration} onClose={closeStageEditor} onDraftChange={setStageDraft} />
                   ) : (
+                    <>
+                    {approvedStages.length === 0 ? (
+                      <div className="cw-stage-option cw-stage-option--muted" style={{ cursor: 'default' }}>No studio Stages configured yet.</div>
+                    ) : null}
+                    <div role="listbox" aria-label="Select approved Stage">
+                  {(
                     approvedStages.map((st) => (
                       <button
                         key={st.id}
                         type="button"
                         role="option"
+                        className="cw-stage-option"
                         aria-selected={entry.stage === st.label}
                         onClick={() => {
                           setOpenDropdown(null);
                           void onUpdateMetadata(entry, { stage: st.label });
-                        }}
-                        style={{
-                          display: 'block',
-                          width: '100%',
-                          textAlign: 'left',
-                          padding: '6px 8px',
-                          border: 'none',
-                          background: 'transparent',
-                          fontSize: '12px',
-                          cursor: 'pointer',
-                          color: 'var(--cw-text-primary)'
                         }}
                       >
                         {st.label}
@@ -898,26 +897,24 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
                   <button
                     type="button"
                     role="option"
+                    className="cw-stage-option cw-stage-option--muted"
                     aria-selected={!entry.stage}
                     onClick={() => {
                       setOpenDropdown(null);
                       void onUpdateMetadata(entry, { stage: null });
                     }}
-                    style={{
-                      display: 'block',
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '6px 8px',
-                      border: 'none',
-                      borderTop: '1px solid var(--cw-border-subtle)',
-                      background: 'transparent',
-                      fontSize: '12px',
-                      cursor: 'pointer',
-                      color: 'var(--cw-text-secondary)'
-                    }}
                   >
                     Clear (Not set)
                   </button>
+                    </div>
+                    {stageConfiguration ? (
+                      <div className="cw-stage-picker-config">
+                        <button type="button" className="cw-stage-option" onClick={() => setStageEditMode('add')}>Add Stage</button>
+                        <button type="button" className="cw-stage-option" onClick={() => setStageEditMode('configure')}>Configure Stages</button>
+                      </div>
+                    ) : null}
+                    </>
+                  )}
                 </div>
               ) : null}
             </div>
@@ -931,12 +928,13 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             <div
               style={{ position: 'relative', paddingRight: '6px' }}
               onClick={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
+              data-workspace-picker="true"
               onDoubleClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
                 disabled={!canEditWorkSpace}
+                id={`progress-trigger-${entry.inclusionId}`}
                 data-testid={`ws-progress-pill-${entry.inclusionId}`}
                 aria-label={`Progress for ${entry.displayName}: ${entry.progress ?? 'Not set'}`}
                 onClick={() =>
@@ -955,6 +953,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
               </button>
               {isOpen && canEditWorkSpace ? (
                 <div
+                  ref={anchorPanelStart}
                   role="listbox"
                   aria-label="Select Progress"
                   style={{
@@ -1117,6 +1116,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     return (
       <div
         key={entry.inclusionId}
+        className="cw-pinnable-row cw-virtual-row"
         role="row"
         tabIndex={0}
         aria-selected={selected}
@@ -1124,6 +1124,14 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         onClick={(e) => handleRowClick(e, entry)}
         onDoubleClick={() => void onOpenFile(entry)}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (runSelectionShortcut(e, () => setSelectedInclusionIds(flatVisibleFileIds), () => setSelectedInclusionIds([]))) return;
+          if (runContextActionShortcut(e, () => buildEntryMenuItems(entry), selectedInclusionIds.length <= 1)) return;
+          const anchor = contextMenuKeyboardAnchor(e);
+          if (anchor) {
+            setContextMenuState({ ...anchor, entry });
+            return;
+          }
           if (e.key === 'Enter' && editingCell === null) {
             e.preventDefault();
             void onOpenFile(entry);
@@ -1134,20 +1142,19 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           handleRowClick(e, entry);
           setContextMenuState({ entry, x: e.clientX, y: e.clientY });
         }}
-        onTouchStart={() => {
-          if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+        onTouchStart={(event) => {
+          cancelLongPress();
+          if (event.touches.length !== 1 || (event.target instanceof Element &&
+            event.target.closest('button, input, select, textarea, a'))) return;
           longPressTimerRef.current = window.setTimeout(() => {
-            setSelectedInclusionIds((prev) =>
-              prev.includes(entry.inclusionId) ? prev : [...prev, entry.inclusionId]
-            );
+            longPressTimerRef.current = null;
+            setSelectedInclusionIds((prev) => prev.includes(entry.inclusionId) ? prev : [...prev, entry.inclusionId]);
           }, 500);
         }}
-        onTouchEnd={() => {
-          if (longPressTimerRef.current) {
-            window.clearTimeout(longPressTimerRef.current);
-            longPressTimerRef.current = null;
-          }
-        }}
+        onTouchMove={cancelLongPress}
+        onTouchEnd={cancelLongPress}
+        onTouchCancel={cancelLongPress}
+        {...fileDrop.source(canDragFiles && editingCell === null && entry.availability === 'available', () => dragSelection(entry))}
         style={{
           display: 'grid',
           gridTemplateColumns,
@@ -1181,11 +1188,6 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           >
             {entry.displayName}
           </span>
-          {entry.pinned ? (
-            <span style={{ fontSize: '11px', color: 'var(--cw-accent-text)' }} title="Pinned">
-              📌
-            </span>
-          ) : null}
           {entry.hiddenFromSection ? (
             <StatusPill tone="neutral">Hidden from Work Space</StatusPill>
           ) : null}
@@ -1203,7 +1205,17 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           role="gridcell"
           onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '2px' }}
         >
+          {canPinEntry(entry) ? (
+            <PinToggle
+              pinned={Boolean(entry.pinned)}
+              itemLabel={entry.displayName}
+              visibility="reveal"
+              testId={`ws-pin-btn-${entry.inclusionId}`}
+              onToggle={() => onTogglePin(entry)}
+            />
+          ) : null}
           <PopoverMenu
             triggerLabel="⋯"
             ariaLabel={`Actions for ${entry.displayName}`}
@@ -1213,6 +1225,13 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       </div>
     );
   };
+
+  const canDragFiles = canEditWorkSpace && !isOffline && hasDesktopCompanion && Boolean(onTransferFile);
+  const [dropError, setDropError] = useState<string | null>(null);
+  const fileDrop = useFileDrop<WorkSpaceEntryItem>((operation, file, folder) => onTransferFile!(operation, file, folder), setDropError);
+  /** Dragging a selected file takes the whole selection. */
+  const dragSelection = (entry: WorkSpaceEntryItem) => selectedInclusionIds.includes(entry.inclusionId)
+    ? entries.filter((item) => selectedInclusionIds.includes(item.inclusionId) && item.availability === 'available') : [entry];
 
   const renderFolderSection = (node: FolderNode): React.ReactNode => {
     const expanded = isFolderExpanded(node.key);
@@ -1236,7 +1255,10 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       >
         {/* Structural Folder Heading: ONLY folder heading indents by depth; NO file metadata attached (§10, §11) */}
         <div
+          className="cw-pinnable-row"
           data-testid={`ws-folder-heading-${node.key}`}
+          {...(node.folderEntry ? fileDrop.target(canDragFiles && node.availability === 'available', node.folderEntry) : {})}
+          {...(node.folderEntry && !node.folderEntry.isFolderRoot ? fileDrop.source(canDragFiles && node.availability === 'available', () => [node.folderEntry!]) : {})}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1282,11 +1304,24 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             {avText ? <StatusPill tone="warning">{avText}</StatusPill> : null}
           </div>
           {node.folderEntry ? (
-            <PopoverMenu
-              triggerLabel="⋯"
-              ariaLabel={`Folder actions for ${node.displayName}`}
-              items={buildEntryMenuItems(node.folderEntry)}
-            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+              {canPinEntry(node.folderEntry) ? (
+                <PinToggle
+                  pinned={Boolean(node.folderEntry.pinned)}
+                  itemLabel={node.displayName}
+                  visibility="reveal"
+                  testId={`ws-pin-btn-${node.folderEntry.inclusionId}`}
+                  onToggle={() => {
+                    if (node.folderEntry) return onTogglePin(node.folderEntry);
+                  }}
+                />
+              ) : null}
+              <PopoverMenu
+                triggerLabel="⋯"
+                ariaLabel={`Folder actions for ${node.displayName}`}
+                items={buildEntryMenuItems(node.folderEntry)}
+              />
+            </div>
           ) : null}
         </div>
 
@@ -1318,6 +1353,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   };
 
   const hasAnySources = connections.length > 0 || entries.length > 0;
+
+  const menuEntry = contextMenuState ? entries.find((entry) => entry.inclusionId === contextMenuState.entry.inclusionId) : undefined;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -1526,6 +1563,10 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         </div>
       ) : null}
 
+      {fileDrop.dialog}
+      {dropError ? <p role="alert" className="cw-chat-notice">{dropError} <Button size="sm" variant="ghost" onClick={() => setDropError(null)}>Dismiss</Button></p> : null}
+      {loading && !hasAnySources ? <LoadingRows label="Loading Work Space files" columns={2} /> : null}
+
       {/* Empty Work Space State (§5): Never forces storage setup */}
       {!loading && !hasAnySources ? (
         canEditWorkSpace && !dismissedEmptyPrompt ? (
@@ -1613,57 +1654,19 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       )}
 
       {/* Right-click Context Menu using identical permission-aware action list (§21) */}
-      {contextMenuState ? (
-        <div
-          role="menu"
-          style={{
-            position: 'fixed',
-            left: Math.min(contextMenuState.x, window.innerWidth - 230),
-            top: Math.min(contextMenuState.y, window.innerHeight - 300),
-            minWidth: '210px',
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-strong)',
-            borderRadius: 'var(--cw-radius-md)',
-            boxShadow: 'var(--cw-shadow-lg)',
-            padding: '4px',
-            zIndex: 60
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          {buildEntryMenuItems(contextMenuState.entry).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => {
-                setContextMenuState(null);
-                item.onSelect();
-              }}
-              style={{
-                display: 'block',
-                width: '100%',
-                textAlign: 'left',
-                padding: '7px 10px',
-                border: 'none',
-                borderRadius: 'var(--cw-radius-sm)',
-                background: 'transparent',
-                color: item.danger ? 'var(--cw-status-danger-text)' : 'var(--cw-text-primary)',
-                font: 'inherit',
-                fontSize: '13px',
-                cursor: 'pointer'
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <ContextMenu
+        open={Boolean(menuEntry)}
+        ariaLabel="Work Space item actions"
+        x={contextMenuState?.x ?? 0}
+        y={contextMenuState?.y ?? 0}
+        items={menuEntry ? buildEntryMenuItems(menuEntry) : []}
+        onClose={() => setContextMenuState(null)}
+      />
 
       {/* Details Popover (§22 — Strictly labelled "Details") */}
       <Dialog
         open={Boolean(detailsEntry)}
-        title="Details"
+        title="Details" dismissOnOutsidePointer
         onClose={() => setDetailsEntry(null)}
       >
         {detailsEntry ? (

@@ -386,9 +386,9 @@ describe('Phase 02 Integration & Concurrency — People, Teams, Offboarding Cont
         ('${orgId}', '${taskCompletedId}', '${mDep.membershipId}', 1, true),
         ('${orgId}', '${taskPrivateId}', '${mDep.membershipId}', 1, true);
 
-      INSERT INTO continuity_schedule_items (id, org_id, project_id, title, item_kind, organizer_membership_id, starts_at, ends_at, status, agenda_text, external_calendar_sent)
+      INSERT INTO continuity_schedule_items (id, org_id, project_id, title, item_kind, organizer_membership_id, starts_at, ends_at, status, agenda_text, external_calendar_sent, ical_uid)
       VALUES
-        ('${futureMeetingId}', '${orgId}', '${proj.projectId}', 'Client Design Review', 'meeting', '${mStay.membershipId}', now() + interval '2 days', now() + interval '2 days 1 hour', 'scheduled', 'Discuss facade options', true);
+        ('${futureMeetingId}', '${orgId}', '${proj.projectId}', 'Client Design Review', 'meeting', '${mStay.membershipId}', now() + interval '2 days', now() + interval '2 days 1 hour', 'scheduled', 'Discuss facade options', true, '${futureMeetingId}@creativeworkos.local');
 
       INSERT INTO continuity_schedule_participants (org_id, schedule_item_id, membership_id, member_generation, participant_role, is_active)
       VALUES

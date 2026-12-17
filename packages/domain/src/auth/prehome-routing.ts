@@ -18,6 +18,7 @@ const ALLOWED_DEEP_LINK_PREFIXES = [
   '/home',
   '/my-work',
   '/projects',
+  '/chat',
   '/library',
   '/people',
   '/contacts',

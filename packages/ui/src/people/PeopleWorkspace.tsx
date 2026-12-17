@@ -1,7 +1,9 @@
+import { LoadingRows } from '../components/Loading';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState, StructuredFormWrapper, Tabs } from '../components/StructureAndForms';
 import {
   ActiveMemberItem,
@@ -433,7 +435,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '12px',
+          gap: 'var(--cw-space-3)',
           flexWrap: 'wrap'
         }}
       >
@@ -541,8 +543,8 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
               value={memberSearch}
               onChange={(e) => setMemberSearch(e.target.value)}
             />
-            {membersLoading ? (
-              <ContextualState kind="loading" title="Loading Members" message="Fetching active Members..." />
+            {membersLoading && members.length === 0 ? (
+              <LoadingRows label="Loading Members" rowHeight={44} />
             ) : members.length === 0 ? (
               <ContextualState
                 kind="empty"
@@ -569,7 +571,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '12px',
+                        gap: 'var(--cw-space-3)',
                         width: '100%',
                         padding: '10px 14px',
                         border: 'none',
@@ -653,7 +655,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                 }}
               >
                 {editingMember ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
                     {memberDetails.capabilities.canEditSelfFields ? (
                       <>
                         <TextField
@@ -692,7 +694,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                     ) : null}
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <strong style={{ fontSize: '16px' }}>{memberDetails.displayName}</strong>
                       <Button variant="ghost" size="sm" onClick={() => setSelectedMemberId(null)}>
@@ -744,7 +746,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
 
       {mainTab === 'manage' && isAdminOrOwner ? (
         <section data-testid="manage-members-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-3)' }}>
             <Tabs
               ariaLabel="Manage Members sections"
               items={[
@@ -776,7 +778,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           />
 
           {manageSubTab === 'members' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
               {manageMembers.map((m) => (
                 <div
                   key={m.membershipId}
@@ -789,7 +791,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    gap: '12px',
+                    gap: 'var(--cw-space-3)',
                     flexWrap: 'wrap'
                   }}
                 >
@@ -799,7 +801,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       {m.canonicalEmail}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                     <StatusPill tone={m.role === 'owner' ? 'accent' : m.role === 'admin' ? 'success' : 'neutral'}>
                       {m.isPrimaryOwner
                         ? 'Primary Owner'
@@ -854,7 +856,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
               ))}
             </div>
           ) : manageSubTab === 'invitations' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
                 Pending invitees join as Member once verified and do not consume paid seats until accepted.
               </p>
@@ -877,7 +879,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: '12px',
+                      gap: 'var(--cw-space-3)',
                       flexWrap: 'wrap'
                     }}
                   >
@@ -887,7 +889,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                         Sent {inv.resendCount + 1} time(s) · Expires {new Date(inv.expiresAt).toLocaleDateString()}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                       <StatusPill tone={inv.state === 'expired' ? 'warning' : 'neutral'}>
                         {inv.state === 'expired' ? 'Expired' : 'Pending'}
                       </StatusPill>
@@ -929,7 +931,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
               )}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
               {formerMembers.length === 0 ? (
                 <ContextualState
                   kind="empty"
@@ -949,7 +951,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: '12px',
+                      gap: 'var(--cw-space-3)',
                       flexWrap: 'wrap'
                     }}
                   >
@@ -960,7 +962,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                         {fm.employeeId ? ` · Employee ID: ${fm.employeeId}` : ''}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                       {fm.hasPendingReinvite ? (
                         <StatusPill tone="warning">Reinvite pending</StatusPill>
                       ) : (
@@ -994,8 +996,8 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
 
       {mainTab === 'teams' ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flex: 1 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center', flex: 1 }}>
               <div style={{ flex: 1, maxWidth: '340px' }}>
                 <TextField
                   label="Search Teams"
@@ -1004,17 +1006,20 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                   onChange={(e) => setTeamsSearch(e.target.value)}
                 />
               </div>
-              <Button
-                variant={showArchivedTeams ? 'primary' : 'secondary'}
+              <SegmentedControl
+                mode="group"
                 size="sm"
-                data-testid="toggle-archived-teams-btn"
-                onClick={() => {
+                ariaLabel="Teams lifecycle filter"
+                value={showArchivedTeams ? 'archived' : 'active'}
+                onChange={(next) => {
                   setSelectedTeamId(null);
-                  setShowArchivedTeams((prev) => !prev);
+                  setShowArchivedTeams(next === 'archived');
                 }}
-              >
-                {showArchivedTeams ? 'Viewing Archived Teams' : 'Archived Teams'}
-              </Button>
+                options={[
+                  { id: 'active', label: 'Active' },
+                  { id: 'archived', label: 'Archived', testId: 'toggle-archived-teams-btn' }
+                ]}
+              />
             </div>
             {isAdminOrOwner ? (
               <Button
@@ -1124,12 +1129,12 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                   gap: 'var(--cw-space-4)'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                   <div>
                     <h2 style={{ margin: 0, fontSize: '16px' }}>{teamDetails.name}</h2>
                     {teamDetails.archivedAt ? <StatusPill tone="warning">Archived</StatusPill> : null}
                   </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                     {isAdminOrOwner && !teamDetails.archivedAt ? (
                       <>
                         <Button
@@ -1176,7 +1181,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       Zero Members. Active Members can be added now or later.
                     </p>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: 'var(--cw-space-2)' }}>
                       {teamDetails.members.map((tm) => (
                         <div
                           key={tm.membershipId}
@@ -1234,7 +1239,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
         description="Invitees join as Member once verified. No Teams or Projects are assigned before acceptance."
         onClose={() => setInviteOpen(false)}
       >
-        <form onSubmit={(e) => void handleInviteSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form onSubmit={(e) => void handleInviteSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Work or Studio Email"
             type="email"
@@ -1243,7 +1248,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             onChange={(e) => setInviteEmail(e.target.value)}
             placeholder="teammate@studio.example"
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setInviteOpen(false)}>
               Cancel
             </Button>
@@ -1287,7 +1292,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
         description="Only Team Name is required; zero Members is valid."
         onClose={() => setNewTeamOpen(false)}
       >
-        <form onSubmit={(e) => void handleCreateTeamSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form onSubmit={(e) => void handleCreateTeamSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Team Name"
             required
@@ -1295,7 +1300,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             onChange={(e) => setNewTeamName(e.target.value)}
             placeholder="Architecture"
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setNewTeamOpen(false)}>
               Cancel
             </Button>
@@ -1313,14 +1318,14 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
         description="Renaming updates display across People and linked Projects without breaking Project links or history."
         onClose={() => setRenameTeamOpen(false)}
       >
-        <form onSubmit={(e) => void handleRenameTeamSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form onSubmit={(e) => void handleRenameTeamSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Team Name"
             required
             value={renameTeamValue}
             onChange={(e) => setRenameTeamValue(e.target.value)}
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setRenameTeamOpen(false)}>
               Cancel
             </Button>
@@ -1345,7 +1350,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             </p>
           ) : (
             eligibleAddMembers.map((m) => (
-              <label key={m.membershipId} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
+              <label key={m.membershipId} style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', fontSize: '13px', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={selectedAddMemberIds.includes(m.membershipId)}
@@ -1371,7 +1376,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             {addImpactPreview.summaryText}
           </div>
         ) : null}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
           <Button variant="secondary" onClick={() => setAddMembersOpen(false)}>
             Cancel
           </Button>
@@ -1393,7 +1398,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
         onClose={() => setRemoveMemberTarget(null)}
       >
         {removeMemberTarget && removeMemberTarget.impact.accessChanges.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '13px' }}>
             {removeMemberTarget.impact.accessChanges.map((delta) => (
               <div
                 key={`${delta.projectId}:${delta.membershipId}`}
@@ -1429,7 +1434,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             ))}
           </div>
         ) : null}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
           <Button variant="secondary" onClick={() => setRemoveMemberTarget(null)}>
             Cancel
           </Button>

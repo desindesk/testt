@@ -21,7 +21,7 @@ export default defineConfig({
         resolve: { alias: aliases },
         test: {
           name: 'unit',
-          include: ['tests/unit/**/*.test.ts'],
+          include: ['tests/unit/**/*.test.{ts,tsx}'],
           environment: 'node'
         }
       },
@@ -49,6 +49,7 @@ export default defineConfig({
         test: {
           name: 'native',
           include: ['tests/native/**/*.test.ts'],
+          globalSetup: ['tests/native/electron-binary.setup.ts'],
           environment: 'node',
           testTimeout: 30_000
         }

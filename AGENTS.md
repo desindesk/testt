@@ -10,6 +10,7 @@ You are the implementation agent, not just an advisor. A request to build, imple
 - UX Specification Revision 5 defines presentation, terminology, interactions and UX states.
 - Master Technical/Build Specification Draft v4 (Electron) defines implementation direction, engineering contracts and validation gates. Follow Product → UX → Technical. Within Technical, apply the accepted later decisions in §§32–40 over superseded earlier proposals.
 - Locate the original documents in this repository by name/version; read relevant sections and cross-references, not all three documents on every task. Do not invent rules when a source is missing. Surface conflicts, distinguish locked requirements from proposals and open gates, and preserve deferred scope.
+- **Official Design System:** **Light Spectrum — Equilibrium Enhanced v1.0** (`equilibrium-enhanced`, **Formal Luminous**) authored canonically in `packages/ui` (`@cwos/ui`, `antd@6.7.2`, `@ant-design/icons@6.3.4`, `@fontsource-variable/inter@5.2.0`). Governing specification: `docs/design-system/DESIGN_SYSTEM_EQUILIBRIUM_ENHANCED.md`. Single source of truth for frozen tokens and theme: `packages/ui/src/design-system/tokens.ts` and `packages/ui/src/design-system/theme.ts`, bridged via `packages/ui/src/tokens/tokens.css`. `OFFICIAL_DESIGN_SYSTEM_VARIANT = 'equilibrium-enhanced'` is locked in production (`allowDevOverrides={false}`); archived variants (`minimal`, `balanced`, `equilibrium`) must NEVER be enabled or mixed in production. Every feature, screen, overlay, portal, and renderer MUST inherit `DesignSystemProvider`, approved tokens (`#182137` Carbon normal primary action, `#FFFFFF`/`#FAFAFC` luminous surfaces, Indigo `#5046C8` selection/focus with clipped 3px Micro Line, Violet `#7650A8` + `SpectralEdge` AI surfaces, Blue information/notifications, Green success, Yellow advisory, Orange warning, Red errors/destructive), `@cwos/ui` centralised icons (`Icons.tsx`), Inter Variable typography, and WCAG 2.2 AA accessibility. Never reintroduce `@desindesk/ui`, `--dd-*` variables, duplicate `@equilibrium/ui` packages, arbitrary hardcoded UI HEX/RGB colours, or unapproved icon libraries. User Light/Dark/System appearance preferences remain supported (`appearance.ts`).
 - Complete the assigned phase/task and necessary in-scope dependencies, not subsequent phases or unrelated redesigns. Preserve user changes. Never edit authoritative specifications to legitimise a bug.
 
 ## Execution loop (mandatory for implementation requests)
@@ -68,3 +69,35 @@ Final report, concise and evidence-based:
 5. Remaining blockers and next in-scope step, if any.
 
 Final status: **COMPLETED AND VERIFIED**, **IMPLEMENTED — VERIFICATION INCOMPLETE**, or **PARTIALLY COMPLETED — BLOCKED**. Stop at the assigned boundary. Never claim production readiness without the applicable evidence.
+
+## Interaction standards
+
+Let users move between mouse, keyboard and touch using familiar platform conventions. Make common actions direct and discoverable. Reuse shared commands and context menus, keep advanced controls behind progressive disclosure, and retain accessible alternatives when removing redundant overflow menus. Default safe temporary interfaces to outside-pointer and Escape dismissal. Preserve drafts, selection and navigation context within the approved scope. Use non-blocking feedback and keep required confirmation for consequential actions.
+
+Enforce effective access at all command entry points and at execution. Reuse the official design system, measure representative workflows before performance changes, and update the existing Help & Guide with the interactions that actually ship.
+
+## Implementation handover
+
+Complete applicable implementation in the repository and run focused automated checks and available builds. The product owner performs manual UX acceptance, native platform review and manual synchronisation checks. Manual acceptance, benchmarks, screenshots and recordings are optional agent evidence and do not gate implementation handover. Report implementation, automated checks, generated builds, build blockers and owner acceptance separately. Preserve security and the official design system.
+
+## Adaptive interaction refinement
+
+**Profile trigger (approved, do not restore earlier designs).** Avatar, name and arrow are one pill. At rest it is transparent with a 1px transparent border. On hover and while the menu is open (`aria-expanded` is the source of truth) it has a 1px Carbon `#182137` outline and Lavender `#F2F0F9` fill; the name stays Carbon. Dark mode uses the primary text token for the outline. Never purple, never a ring around only the avatar, no size change between states, and hover never opens the menu. Keep the separate keyboard focus ring. The menu is 260 to 280px wide: name and email; My Profile, Settings, Theme (Light, Dark, System inline); Help & Guide, Sign Out. Theme applies at once and leaves the menu open.
+
+**Stages.** Organisation Stage management sits in the Work Space Stage picker, only for people who may configure Stages. Configuring and assigning are separate permissions, both enforced by the API. Rename keeps assignments through `previous_labels`. Never delete a Stage that may be assigned: deactivate it.
+
+**No decorative accent lines.** No coloured left or top edges on cards, alerts, schedule items or navigation, and no gradients or glow on borders. Use a uniform 1px border, tint, icon or label. This overrides older design-system text.
+
+**Menus and pickers.** Render the panel inside its trigger's wrapper and attach `anchorPanelStart` or `anchorPanelEnd` (`packages/ui/src/components/anchorPanel.ts`) for collision, height and resize handling. Use `useTemporaryOverlay` for dismissal. Unsaved input must survive an outside click.
+
+**Loading.** Lists take a `ListLoadState` and show `ListStatus` until records exist, so loading, offline and failed never look empty. Keep visible records during refresh. Every request ends in success, error or cancelled. Describe only the work actually happening.
+
+**AI & Search suggestions.** Advertise only lookups the search service can answer. It matches words; it does not interpret questions. Rotation is local, about every four seconds, and stops while focused, filled, processing, hidden or in the background.
+
+**Adaptive layout.** Toolbars wrap, selects may shrink, and only tables, Boards and calendars scroll sideways, inside their own area. Run `tests/e2e/adaptive-ui-responsive.spec.ts` after layout changes. Icons come from `components/Icons.tsx` (Ant Design only).
+
+**Chat (approved 2026-12-16).** Chat is an approved module; see the 2026-12-16 amendments in the three specifications. Direct and group conversations are visible only to their members, never to Admins or Owners by role. Project and Team conversations follow live Project access and Team membership and never grant either. Authorise content on every read; stream events name only the conversation. Show a message as sent only after server acceptance. Shared records are references checked per reader, never copies or grants. Notifications carry no message text. Do not claim end-to-end encryption. Keep voice, video, public channels and external messaging integrations out of scope.
+
+**Layouts and drag and drop.** Layouts are personal per account and must never change another person's view. Every drag maps to an existing command and uses that command's permission checks. A move between folders is confirmed and never deletes a file blindly.
+
+**Home and navigation (approved 2026-12-17).** Home is the standalone landing page: greeting, AI & Search, and the authorised module row. Never put the workspace sidebar, workspace tabs, widgets or Chat on Home. Chat is reached from the workspace sidebar, below Meetings and above Pinned, and nowhere else in navigation. Work Space (the Project's Files area) stays the first Project section and is never movable or hideable by layout customisation. New shortcuts go through the shared registry or the shell's fixed keys, never a module-specific key system.

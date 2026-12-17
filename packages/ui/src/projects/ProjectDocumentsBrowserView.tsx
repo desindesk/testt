@@ -1,3 +1,6 @@
+import { useFileDrop } from '../components/useFileDrop';
+import { anchorPanelEnd, anchorPanelStart } from '../components/anchorPanel';
+import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CollisionPolicy,
@@ -16,8 +19,10 @@ import {
   resolveProjectDocumentAllowedActions
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { PinToggle } from '../components/PinToggle';
 
 export interface ProjectDocumentsConnectionItem {
   connectionId: string;
@@ -30,6 +35,8 @@ export interface ProjectDocumentsConnectionItem {
 }
 
 export interface ProjectDocumentsBrowserProps {
+  loadState?: ListLoadState;
+  onReload?: () => void;
   projectId: string;
   projectName: string;
   effectiveAccess: ProjectAccessLevel;
@@ -63,6 +70,8 @@ export interface ProjectDocumentsBrowserProps {
     operation: 'move' | 'copy';
     entry: ProjectDocumentEntry;
     destinationConnectionId: string;
+    /** The exact folder to put the file in. Without it, the top folder of the connection. */
+    destinationFolderId?: string;
     targetName: string;
     collisionPolicy: CollisionPolicy;
     confirmReplace?: boolean;
@@ -78,6 +87,8 @@ export interface ProjectDocumentsBrowserProps {
   onDiscardDisconnectedMetadata: (inclusionId: string) => Promise<void>;
   onSetClipboard?: (intent: 'cut' | 'copy', entry: ProjectDocumentEntry) => Promise<void> | void;
   onClearClipboard?: () => Promise<void> | void;
+  pinnedEntryIds?: ReadonlySet<string>;
+  onTogglePinEntry?: (entry: ProjectDocumentEntry, currentlyPinned: boolean) => Promise<void> | void;
 }
 
 function formatBytes(bytes: number | null): string {
@@ -137,6 +148,9 @@ function availabilityLabel(state: ProjectDocumentEntry['availability']): {
  * - NO table, Name header, Description, Category, Reference Number, Stage, Progress, Filter, or List/Gallery switcher.
  */
 export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps> = ({
+  loadState = 'ready',
+  hasDesktopCompanion = false,
+  onReload,
   effectiveAccess,
   orgLifecycle,
   projectLifecycle,
@@ -164,7 +178,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
   onLocateSource,
   onDiscardDisconnectedMetadata,
   onSetClipboard,
-  onClearClipboard
+  onClearClipboard,
+  pinnedEntryIds,
+  onTogglePinEntry
 }) => {
   const canEdit =
     (effectiveAccess === 'edit' || effectiveAccess === 'full') &&
@@ -190,8 +206,6 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     intent: 'cut' | 'copy';
     entry: ProjectDocumentEntry;
   } | null>(null);
-  const [draggedEntry, setDraggedEntry] = useState<ProjectDocumentEntry | null>(null);
-  const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
 
   // Dialog states
   const [detailsEntry, setDetailsEntry] = useState<ProjectDocumentEntry | null>(null);
@@ -224,6 +238,13 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
   } | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+  useEffect(() => cancelLongPress, []);
 
   const activeConnections = useMemo(
     () => connections.filter((c) => !c.disconnectedAt && c.state !== 'disconnected'),
@@ -279,20 +300,6 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
   }, [displayedTree, expandedKeys]);
 
   // Close right-click context menu on outside click or Escape
-  useEffect(() => {
-    if (!contextMenu) return;
-    const close = () => setContextMenu(null);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [contextMenu]);
-
   const toggleFolder = (key: string) => {
     setExpandedKeys((prev) => {
       const next = new Set(prev);
@@ -422,20 +429,37 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     setNewFolderOpen(true);
   };
 
+  const canPinEntry = (entry: ProjectDocumentEntry) =>
+    Boolean(
+      onTogglePinEntry &&
+        orgLifecycle === 'active' &&
+        projectLifecycle !== 'trashed' &&
+        !isOffline &&
+        entry.availability !== 'permission_revoked' &&
+        entry.availability !== 'provider_permission_revoked' &&
+        entry.availability !== 'physically_deleted'
+    );
+
   const buildMenuItems = (entry: ProjectDocumentEntry) => {
     const allowed = getAllowedActions(entry);
-    const items: Array<{
-      id: string;
-      label: string;
-      danger?: boolean;
-      onSelect: () => void;
-    }> = [];
+    const items: MenuItem[] = [];
 
     if (allowed.includes('open')) {
       items.push({ id: 'open', label: 'Open File', onSelect: () => void handleAction('open', entry) });
     }
     if (allowed.includes('details')) {
       items.push({ id: 'details', label: 'Details', onSelect: () => void handleAction('details', entry) });
+    }
+    if (canPinEntry(entry) && onTogglePinEntry) {
+      const isPinned = Boolean(pinnedEntryIds?.has(entry.inclusionId));
+      items.push({
+        id: 'pin-toggle',
+        label: isPinned ? 'Unpin' : 'Pin',
+        onSelect: () => {
+          setContextMenu(null);
+          void onTogglePinEntry(entry, isPinned);
+        }
+      });
     }
     if (allowed.includes('rename')) {
       items.push({ id: 'rename', label: 'Rename', onSelect: () => void handleAction('rename', entry) });
@@ -450,6 +474,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       items.push({
         id: 'cut',
         label: 'Cut',
+        clipboardShortcut: 'X',
         onSelect: () => {
           setClipboard({ intent: 'cut', entry });
           void onSetClipboard?.('cut', entry);
@@ -531,22 +556,30 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     return items;
   };
 
+  const canDragFiles = canEdit && !isOffline && hasDesktopCompanion;
+  const fileDrop = useFileDrop<ProjectDocumentEntry>((operation, entry, folder) => onMoveOrCopyEntry({
+    operation, entry, destinationConnectionId: folder.connectionId, destinationFolderId: folder.physicalIdentityId,
+    targetName: entry.displayName, collisionPolicy: 'keep_both'
+  }), setFeedbackError);
+  /** Dragging a selected item takes the whole selection. */
+  const dragSelection = (entry: ProjectDocumentEntry) =>
+    selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && item.availability === 'available') : [entry];
+
   const renderNode = (node: ProjectDocumentTreeNode): React.ReactNode => {
     const { entry } = node;
     const isExpanded = entry.isDirectory && expandedKeys.has(node.key);
     const isSelected = selectedIds.has(entry.inclusionId);
     const avail = availabilityLabel(entry.availability);
-    const isDropTarget = dropTargetKey === node.key;
     const menuItems = buildMenuItems(entry);
 
     return (
       <div key={node.key} data-testid={`doc-node-${entry.inclusionId}`}>
         <div
+          className="cw-pinnable-row cw-virtual-row"
           role="treeitem"
           aria-expanded={entry.isDirectory ? isExpanded : undefined}
           aria-selected={isSelected}
           tabIndex={0}
-          draggable={canEdit && !isOffline && entry.availability === 'available'}
           onClick={(e) => handleRowSelect(entry, e)}
           onDoubleClick={() => {
             if (entry.isDirectory) {
@@ -556,6 +589,14 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             }
           }}
           onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (runSelectionShortcut(e, () => setSelectedIds(new Set(visibleFlatEntries.map((item) => item.inclusionId))), () => setSelectedIds(new Set()))) return;
+            if (runContextActionShortcut(e, () => buildMenuItems(entry), selectedIds.size <= 1)) return;
+            const anchor = contextMenuKeyboardAnchor(e);
+            if (anchor) {
+              setContextMenu({ ...anchor, entry });
+              return;
+            }
             if (e.key === 'Enter') {
               if (entry.isDirectory) toggleFolder(node.key);
               else if (getAllowedActions(entry).includes('open')) void handleAction('open', entry);
@@ -565,49 +606,20 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             e.preventDefault();
             setContextMenu({ x: e.clientX, y: e.clientY, entry });
           }}
-          onTouchStart={() => {
+          onTouchStart={(event) => {
+            cancelLongPress();
+            if (event.touches.length !== 1 || (event.target instanceof Element &&
+              event.target.closest('button, input, select, textarea, a'))) return;
             longPressTimerRef.current = setTimeout(() => {
+              longPressTimerRef.current = null;
               setSelectedIds((prev) => new Set([...prev, entry.inclusionId]));
             }, 500);
           }}
-          onTouchEnd={() => {
-            if (longPressTimerRef.current) {
-              clearTimeout(longPressTimerRef.current);
-              longPressTimerRef.current = null;
-            }
-          }}
-          onDragStart={(e) => {
-            setDraggedEntry(entry);
-            e.dataTransfer.effectAllowed = e.ctrlKey ? 'copy' : 'move';
-          }}
-          onDragOver={(e) => {
-            if (!entry.isDirectory || !draggedEntry || draggedEntry.inclusionId === entry.inclusionId) {
-              return;
-            }
-            e.preventDefault();
-            e.dataTransfer.dropEffect = e.ctrlKey ? 'copy' : 'move';
-            setDropTargetKey(node.key);
-          }}
-          onDragLeave={() => {
-            if (dropTargetKey === node.key) setDropTargetKey(null);
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDropTargetKey(null);
-            if (!entry.isDirectory || !draggedEntry || draggedEntry.inclusionId === entry.inclusionId) {
-              return;
-            }
-            // Product §15.2: Drag = Move, Ctrl + Drag = Copy, Shift + Drag = Move
-            const op: 'move' | 'copy' = e.ctrlKey && !e.shiftKey ? 'copy' : 'move';
-            void onMoveOrCopyEntry({
-              operation: op,
-              entry: draggedEntry,
-              destinationConnectionId: entry.connectionId,
-              targetName: draggedEntry.displayName,
-              collisionPolicy: 'keep_both'
-            });
-            setDraggedEntry(null);
-          }}
+          onTouchMove={cancelLongPress}
+          onTouchEnd={cancelLongPress}
+          onTouchCancel={cancelLongPress}
+          {...fileDrop.source(canDragFiles && entry.availability === 'available', () => dragSelection(entry))}
+          {...fileDrop.target(canDragFiles, entry)}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -616,14 +628,8 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             padding: '7px 10px',
             paddingLeft: `${10 + node.depth * 20}px`,
             borderRadius: 'var(--cw-radius-sm)',
-            background: isDropTarget
-              ? 'var(--cw-accent-subtle)'
-              : isSelected
-                ? 'var(--cw-bg-subtle)'
-                : 'transparent',
-            border: isDropTarget
-              ? '1px dashed var(--cw-accent-primary)'
-              : '1px solid transparent',
+            background: isSelected ? 'var(--cw-bg-subtle)' : 'transparent',
+            border: '1px solid transparent',
             opacity: entry.hiddenFromSection ? 0.6 : 1,
             cursor: 'pointer',
             userSelect: 'none'
@@ -676,8 +682,17 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
 
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}
           >
+            {canPinEntry(entry) && onTogglePinEntry ? (
+              <PinToggle
+                pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))}
+                itemLabel={entry.displayName}
+                visibility="reveal"
+                testId={`doc-pin-btn-${entry.inclusionId}`}
+                onToggle={() => onTogglePinEntry(entry, Boolean(pinnedEntryIds?.has(entry.inclusionId)))}
+              />
+            ) : null}
             {menuItems.length > 0 ? (
               <PopoverMenu
                 triggerLabel="⋯"
@@ -716,11 +731,14 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     last_modified_desc: 'Last modified'
   };
 
+  const menuEntry = contextMenu ? entries.find((entry) => entry.inclusionId === contextMenu.entry.inclusionId) : undefined;
+
   return (
     <div
       data-testid="project-documents-browser"
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
     >
+      {fileDrop.dialog}
       {/* Header & Return path to Overview */}
       <div
         style={{
@@ -788,6 +806,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
                 </Button>
                 {addMenuOpen ? (
                   <div
+                    ref={anchorPanelStart}
                     role="menu"
                     style={{
                       position: 'absolute',
@@ -861,6 +880,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             </Button>
             {sortMenuOpen ? (
               <div
+                ref={anchorPanelEnd}
                 role="menu"
                 data-testid="documents-sort-menu"
                 style={{
@@ -1019,7 +1039,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
           gap: '2px'
         }}
       >
-        {displayedTree.length === 0 ? (
+        {entries.length === 0 && loadState !== 'ready' ? (
+          <ListStatus state={loadState} label="Project Documents" columns={2} onRetry={onReload} />
+        ) : displayedTree.length === 0 ? (
           <div style={{ padding: 'var(--cw-space-6)', textAlign: 'center' }}>
             <p style={{ margin: '0 0 12px', fontSize: '14px', color: 'var(--cw-text-secondary)' }}>
               {canEdit
@@ -1043,43 +1065,19 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       </div>
 
       {/* Right-click context menu (same policy as ⋯ overflow) */}
-      {contextMenu ? (
-        <div
-          role="menu"
-          style={{
-            position: 'fixed',
-            top: contextMenu.y,
-            left: contextMenu.x,
-            zIndex: 50,
-            minWidth: '200px',
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-strong)',
-            borderRadius: 'var(--cw-radius-md)',
-            boxShadow: 'var(--cw-shadow-md)',
-            padding: '4px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '2px'
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          {buildMenuItems(contextMenu.entry).map((item) => (
-            <Button
-              key={item.id}
-              size="sm"
-              variant="ghost"
-              onClick={item.onSelect}
-            >
-              {item.label}
-            </Button>
-          ))}
-        </div>
-      ) : null}
+      <ContextMenu
+        open={Boolean(menuEntry)}
+        ariaLabel="Project document actions"
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        items={menuEntry ? buildMenuItems(menuEntry) : []}
+        onClose={() => setContextMenu(null)}
+      />
 
       {/* Details Modal (Read-only automatically available physical info ONLY — NO editable metadata) */}
       <Dialog
         open={Boolean(detailsEntry)}
-        title="Details"
+        title="Details" dismissOnOutsidePointer
         onClose={() => setDetailsEntry(null)}
       >
         {detailsEntry ? (

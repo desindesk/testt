@@ -1,0 +1,3 @@
+Surface,Action,Availability,Execution
+Task row,Delete Task,Current effective canDelete,Existing confirmation flow
+Restricted Task row,None,No application context menu,None

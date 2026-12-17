@@ -840,16 +840,17 @@ Preserve distinctions among account deletion, membership exit, Organisation dele
 - Source loss/revocation/Trash: **retain Board placement** but replace protected title/thumbnail/snippet with neutral unavailable placeholder. Recovery rechecks original stable record identity and source authority; never guess replacement file. A user may remove an unavailable placement. No Board source edit/delete permissions are conferred by a card.
 - Offline Board edits and same-record two-device arrangements preserve recoverable alternatives. Boards never grant Project rights, create Work assignments, notify others or become shared through another Organisation.
 
-### 22.2 Pinned: intentionally different lifecycle
+### 22.2 Pin (Conditional Sidebar Section): intentionally different lifecycle
 
-- Eligible Pin types only: Project; Work Space File/Folder; Project Library item; Organisation Library item; Project Document. Tasks/People/Contacts/Meetings are **not** pinnable in MVP.
-- One pin per owner and eligible source, personal order. File rename/move tracks only confidently verified source identity.
-- **Access loss removes Pin**, including its protected name/snippet. Trash/delete removes it permanently; restoring source does **not** restore the Pin automatically.
-- Pin/Unpin never changes Project/team/file access; a private Board placement's persistence policy must not be reused for Pinned.
+- Eligible Pin types only: Project; Work Space File/Folder; Project Library item; Organisation Library item; Project Document. Tasks/Notes/People/Teams/Contacts/Meetings/Schedule Events/Reminders/Boards are **not** pinnable in MVP.
+- Rendered conditionally inside the persistent personal sidebar as a collapsible section titled **Pin** ONLY when the user has at least one eligible pin (zero heading, divider, empty state or container when empty; no standalone Pinned page); existing personal Pin rows migrate seamlessly without data loss.
+- One pin per owner and eligible source, personal order persisted via `POST /v1/pins/reorder` (drag-and-drop and keyboard reordering). File rename/move tracks only confidently verified source identity.
+- **Access loss removes Pin**, including its protected name/snippet. Trash/delete removes it permanently; restoring source does **not** restore the Pin automatically. Removing the final pin hides the entire Pin section immediately.
+- Pin/Unpin never changes Project/team/file access; a private Board placement's persistence policy must not be reused for Pin.
 
 ### 22.3 My Work and Home derived visibility
 
-- Home shell and Ask/Search are context surfaces, not new access boundaries. My Work order is **My Projects · Boards · Tasks · Schedule · Meetings · Pinned**; My Projects default.
+- Home shell and Ask/Search are context surfaces, not new access boundaries. My Work primary order is **My Projects · Boards · Tasks · Schedule · Meetings**, followed conditionally by the collapsible **Pin** sidebar section only when at least one pin exists; My Projects default. Legacy `/my-work/pinned` and `/pinned` deep links fall back safely to My Projects.
 - `MyProjects` = currently **meaningfully involved** accessible Projects, not all Projects visible to an Admin/Owner. Preserve shared Section/Subsection hierarchy but omit branches with no matching Projects. An accessible Project may be in Home → Projects while absent from My Projects.
 - My Work Tasks arise from actual personal/direct/Team responsibility, not every Task in an accessible Project. Personal Schedule includes created/invited/Organisation-wide items per Product; Meetings includes organiser/invitee involvement, not all accessible Project Meetings. Reminders are owner/explicit-recipient views.
 - Home → Projects is an Organisation-wide **permission-filtered** browser; creation requires Project Name only and creates an authoritative Project ID + creator Full grant. Project Work Space remains default after creation.
@@ -1212,7 +1213,7 @@ The MVP **must not** silently introduce:
 - Provider-permission bypass on behalf of an Admin/Owner or Board user.
 - Full historical activity intelligence, approval inference or speculative AI facts unsupported by evidence.
 - Gmail/Outlook mailbox capture or a Home/Project Email workspace.
-- Full two-way external calendar sync, user-to-user chat, client portal or AEC document-control workflow as a hidden prerequisite.
+- Full two-way external calendar sync, client portal (internal user-to-user Chat is now approved; see Integrated Chat contract below) or AEC document-control workflow as a hidden prerequisite.
 - Automatic cross-Organisation account switching or multiple simultaneously active Organisation memberships.
 - Hidden auto-merge of accounts based solely on matching provider Emails.
 - Global Activity Feed or general full event sourcing/CRDT architecture.
@@ -1787,3 +1788,50 @@ packages/
 ---
 
 **End of Creative Work OS Master Technical/Build Specification — Draft v4 (Electron selected), 17 November 2026.**
+
+## Shared interaction implementation
+
+Register feature commands through the shared UI shortcut dispatcher. A feature exposes its existing command only in the same allowed scope as the visible control. Keep route, API, IPC and native execution checks in the command's existing path. Store optional bindings by account and platform and reject conflicts before saving. Protect editable controls, composition and blocking dialogs from accidental shortcut activation.
+
+Use the shared temporary overlay and context menu components for transient actions. Keep draft and destructive dialogs under their existing dismissal rules. Follow AGENTS.md for focused automated checks, available builds and owner manual acceptance.
+
+## Adaptive interaction contracts
+
+Keep contextual search prompts local to the renderer and stop their timers when obscured, editing or processing. Persist Theme through the existing preference scope. Inline Work Space Stage configuration uses the Organisation Stage API and retains Stage identifiers for unchanged labels. Stage assignment continues through the file metadata API with independent authorization.
+
+## Integrated Chat and flexible workspace contract (approved 2026-12-16)
+
+- **Module boundary.** `apps/api/src/modules/chat` (service, realtime hub, encrypted file store) and `apps/api/src/modules/layouts` on PostgreSQL migrations `0022` and `0023`. Shared contracts are in `packages/api-contracts`, the UI is in `packages/ui/src/chat`, and the web wiring and outbox are in `apps/web/src/chat`. The Chat UI loads lazily, only when Chat is opened.
+- **Transport.** Writes are authenticated REST calls. Live updates use a one-way authenticated event stream (`GET /v1/chat/events`) whose events name only the changed conversation, and every API instance receives them through PostgreSQL `NOTIFY`. Content is authorised again on each read, so a late or misdirected event discloses nothing. There is no separate authentication or messaging service.
+- **Ordering and retries.**
+  - Messages have client-generated stable IDs, and a retry with the same ID is idempotent.
+  - The server assigns a per-conversation `seq` for ordering and a `change_seq` for incremental sync of edits, deletes and pins.
+  - History is paginated by `seq` cursor, and the conversation list by last activity. Attachments keep an explicit `position`.
+  - Delivered and read states come only from server acknowledgement.
+- **Access.**
+  - Every read, write and search filters by Organisation, active membership generation and conversation kind: membership for direct and group, live Team membership for Team, and effective Project access (§14) for Project.
+  - Shared record references are checked again per reader when shown.
+  - Notifications carry no message text.
+- **Storage.**
+  - Uploads go to a configured customer-controlled folder, encrypted at rest with AES-256-GCM. Unsent uploads are removed after a day, and retention is enforced by a background sweep.
+  - Unsent text is kept per session only and cleared at sign-out, and message history is not cached on the device.
+  - Transport encryption is TLS. Chat is not end-to-end encrypted.
+- **AI attachments.** Files are parsed in memory per request within configured limits (`CWOS_AI_MAX_*`), sent with provider retention disabled, and never stored. Existing files require Project access and storage-location AI consent.
+- **Layouts.** Personal per account and layout key, saved through the API with a local cache, and synced across devices.
+- **Personal order.** The Notes order is stored per account, Organisation and Project in `user_workspace_preferences.preferences_json.notesOrder` through `GET`/`PUT /v1/projects/:projectId/notes-order`. Saving requires `view_project` and filters the list to that Project's Note IDs, up to 5000. The Board order reuses `POST /v1/boards/reorder`, which updates only the caller's own Boards.
+- **Long lists.** Work Space, Library and Project Documents file rows, Projects, Contacts and Chat conversation rows use `.cw-virtual-row` (`content-visibility: auto` with a remembered intrinsic size), so rows outside the view skip layout and paint while staying in the DOM for keyboard, find and assistive technology. A focused row, or one holding an open menu or picker, renders normally so overlays inside it are never clipped. Chat history and conversation lists are cursor-paginated. Table rows (wide Tasks view) are not covered, because containment does not apply to internal table boxes.
+- **Mobile.** The Capacitor shell packages the web build (`webDir: ../web/dist`), so Chat and the layout features ship there once native Android and iOS projects are added.
+
+## Standalone Home, sidebar Chat, panel sizes and universal commands (approved 2026-12-17)
+
+- **Home.** `HomeHub` renders outside `NonHomeShell`, and `GlobalHeader` shows the Primary navigation only when the route is not Home. Destinations come from `homeDestinationsFor(role)`, and the route handler again requires an Admin or Owner role for Organisation Settings.
+- **Chat.** It is a `MyWorkSidebar` entry (`onOpenChat`, `chatActive`, `chatUnread`), and the top navigation no longer carries it.
+- **Panel sizes.**
+  - **Data model:** `PanelLayout` gains optional `spans` (4, 6, 8 or 12 on a 12-column grid) and `heights` (120–1600px in 20px steps), validated by `PanelLayoutSchema`. Unknown panels are dropped and stored heights re-snapped in `resolvePanelLayout`, and older `half` entries still mean half width.
+  - **Narrow screens:** below 900px, CSS ignores sizes.
+  - **Fixed tabs:** `useTabOrder(key, tabs, fixed)` keeps fixed tabs first and out of drag and keyboard moves. Work Space is fixed.
+- **Commands.**
+  - **Registry:** the `workspaceShortcuts` registry adds `goFiles`, `openNotifications`, `openProfile`, `openShortcuts`, `togglePin` (clicks the focused row's own Pin control) and `togglePanel`.
+  - **Fixed keys:** handled once in the app shell are Ctrl/Cmd+K (AI & Search, Project-scoped inside a Project), ? (shortcut list), and desktop-only Back and Forward (browsers already provide them). Alt+Page Up/Down are handled in `ProjectShell`.
+  - **Delete:** `MenuItem.deleteShortcut` lets the shared `runContextActionShortcut` run a row's safe removal action on Delete. Task and Project rows map Delete to their existing confirmation.
+- **Attachments.** `ComposerAttachments.pickFromWorkspace(source)` opens the desktop picker at the current Project or at the Organisation Library. It is absent on the web, so those options are not shown there.

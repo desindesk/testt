@@ -1,10 +1,12 @@
+import { useFileDrop } from '../components/useFileDrop';
+import { anchorPanelEnd, anchorPanelStart } from '../components/anchorPanel';
+import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CollisionPolicy,
   LibraryActionKind,
   LibraryConnectionSummary,
   LibraryEntry,
-  LibraryLayoutMode,
   LibraryScopeKind,
   LibrarySortOption,
   LibraryTreeNode,
@@ -21,8 +23,11 @@ import {
   searchLibraryEntries
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ListStatus, type ListLoadState } from '../components/Loading';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { PinToggle } from '../components/PinToggle';
 
 export interface LibraryEditableProjectOption {
   projectId: string;
@@ -30,6 +35,8 @@ export interface LibraryEditableProjectOption {
 }
 
 export interface LibraryViewProps {
+  hasDesktopCompanion?: boolean;
+  loadState?: ListLoadState;
   scope: LibraryScopeKind;
   projectId?: string;
   title?: string;
@@ -73,6 +80,8 @@ export interface LibraryViewProps {
     operation: 'move' | 'copy';
     entry: LibraryEntry;
     destinationConnectionId: string;
+    /** The exact folder to put the file in. Without it, the top folder of the connection. */
+    destinationFolderId?: string;
     targetName: string;
     collisionPolicy: CollisionPolicy;
     confirmReplace?: boolean;
@@ -86,6 +95,8 @@ export interface LibraryViewProps {
   onDiscardDisconnectedMetadata: (inclusionId: string) => Promise<void>;
   onSetClipboard?: (intent: 'cut' | 'copy', entry: LibraryEntry) => Promise<void> | void;
   onClearClipboard?: () => Promise<void> | void;
+  pinnedEntryIds?: ReadonlySet<string>;
+  onTogglePinEntry?: (entry: LibraryEntry, currentlyPinned: boolean) => Promise<void> | void;
 }
 
 function formatBytes(bytes: number | null): string {
@@ -128,6 +139,8 @@ function thumbnailBadge(displayName: string, isDirectory: boolean): string {
  * - Needs Attention (n) toggle filter (hidden when zero issues)
  */
 export const LibraryView: React.FC<LibraryViewProps> = ({
+  loadState = 'ready',
+  hasDesktopCompanion = false,
   scope,
   title,
   orgRole,
@@ -157,7 +170,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onLocateSource,
   onDiscardDisconnectedMetadata,
   onSetClipboard,
-  onClearClipboard
+  onClearClipboard,
+  pinnedEntryIds,
+  onTogglePinEntry
 }) => {
   const isAdminOrOwner = orgRole === 'admin' || orgRole === 'owner';
   const canManageSection =
@@ -193,8 +208,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [clipboard, setClipboard] = useState<{ intent: 'cut' | 'copy'; entry: LibraryEntry } | null>(
     null
   );
-  const [draggedEntry, setDraggedEntry] = useState<LibraryEntry | null>(null);
-  const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
 
   // Dialog states
   const [detailsEntry, setDetailsEntry] = useState<LibraryEntry | null>(null);
@@ -243,20 +256,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       setNeedsAttentionActive(false);
     }
   }, [needsAttention.count, needsAttentionActive]);
-
-  useEffect(() => {
-    if (!contextMenu) return;
-    const close = () => setContextMenu(null);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [contextMenu]);
 
   const toggleFolder = (key: string) => {
     setExpandedKeys((prev) => {
@@ -339,15 +338,37 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     }
   };
 
+  const canPinEntry = (entry: LibraryEntry) =>
+    Boolean(
+      onTogglePinEntry &&
+        orgLifecycle === 'active' &&
+        (scope === 'organisation_library' || projectLifecycle !== 'trashed') &&
+        !isOffline &&
+        entry.availability !== 'permission_revoked' &&
+        entry.availability !== 'provider_permission_revoked' &&
+        entry.availability !== 'physically_deleted'
+    );
+
   const buildMenuItems = (entry: LibraryEntry) => {
     const allowed = getAllowedActions(entry);
-    const items: Array<{ id: string; label: string; danger?: boolean; onSelect: () => void }> = [];
+    const items: MenuItem[] = [];
 
     if (allowed.includes('open')) {
       items.push({ id: 'open', label: 'Open Original', onSelect: () => void handleAction('open', entry) });
     }
     if (allowed.includes('details')) {
       items.push({ id: 'details', label: 'Details', onSelect: () => void handleAction('details', entry) });
+    }
+    if (canPinEntry(entry) && onTogglePinEntry) {
+      const isPinned = Boolean(pinnedEntryIds?.has(entry.inclusionId));
+      items.push({
+        id: 'pin-toggle',
+        label: isPinned ? 'Unpin' : 'Pin',
+        onSelect: () => {
+          setContextMenu(null);
+          void onTogglePinEntry(entry, isPinned);
+        }
+      });
     }
     if (allowed.includes('copy_to_project_library') && onCopyToProject) {
       items.push({
@@ -367,10 +388,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       items.push({ id: 'rename', label: 'Rename', onSelect: () => void handleAction('rename', entry) });
     }
     if (allowed.includes('cut')) {
-      items.push({ id: 'cut', label: 'Cut', onSelect: () => void handleAction('cut', entry) });
+      items.push({ id: 'cut', label: 'Cut', clipboardShortcut: 'X', onSelect: () => void handleAction('cut', entry) });
     }
     if (allowed.includes('copy')) {
-      items.push({ id: 'copy', label: 'Copy', onSelect: () => void handleAction('copy', entry) });
+      items.push({ id: 'copy', label: 'Copy', clipboardShortcut: 'C', onSelect: () => void handleAction('copy', entry) });
     }
     if (entry.isDirectory && canManageSection && !isOffline) {
       items.push({
@@ -394,6 +415,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               operation: clipboard.intent === 'cut' ? 'move' : 'copy',
               entry: clipboard.entry,
               destinationConnectionId: entry.connectionId,
+              destinationFolderId: entry.physicalIdentityId,
               targetName: clipboard.entry.displayName,
               collisionPolicy: 'keep_both'
             });
@@ -504,6 +526,53 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
   };
 
+  const visibleSelectionIds = () => {
+    const ids: string[] = [];
+    const visit = (nodes: LibraryTreeNode[]) => {
+      for (const node of nodes) {
+        ids.push(node.entry.inclusionId);
+        if (node.entry.isDirectory && expandedKeys.has(node.key)) visit(node.children);
+      }
+    };
+    visit(tree);
+    return ids;
+  };
+
+  const selectLibraryRow = (event: React.MouseEvent<HTMLElement>, entry: LibraryEntry) => {
+    const id = entry.inclusionId;
+    if (event.shiftKey && lastSelectedId) {
+      const visible = visibleSelectionIds();
+      const start = visible.indexOf(lastSelectedId);
+      const end = visible.indexOf(id);
+      if (start >= 0 && end >= 0) {
+        setSelectedIds(new Set(visible.slice(Math.min(start, end), Math.max(start, end) + 1)));
+        return;
+      }
+    }
+    if (event.metaKey || event.ctrlKey) {
+      setSelectedIds((previous) => {
+        const next = new Set(previous);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      });
+    } else {
+      setSelectedIds(new Set([id]));
+    }
+    setLastSelectedId(id);
+  };
+  const handleLibrarySelectionKey = (event: React.KeyboardEvent<HTMLElement>) =>
+    runSelectionShortcut(event, () => setSelectedIds(new Set(visibleSelectionIds())), () => setSelectedIds(new Set()));
+
+  const [dropError, setDropError] = useState<string | null>(null);
+  const canDragFiles = canManageSection && !isOffline && hasDesktopCompanion;
+  const fileDrop = useFileDrop<LibraryEntry>((operation, entry, folder) => onMoveOrCopyEntry({
+    operation, entry, destinationConnectionId: folder.connectionId, destinationFolderId: folder.physicalIdentityId,
+    targetName: entry.displayName, collisionPolicy: 'keep_both'
+  }), setDropError);
+  /** Dragging a selected item takes the whole selection. */
+  const dragSelection = (entry: LibraryEntry) =>
+    selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && item.availability === 'available') : [entry];
+
   const renderTreeNodes = (nodes: LibraryTreeNode[]): React.ReactNode => {
     const folders = nodes.filter((n) => n.entry.isDirectory);
     const files = nodes.filter((n) => !n.entry.isDirectory);
@@ -512,42 +581,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       <>
         {folders.map((node) => {
           const isExpanded = expandedKeys.has(node.key);
-          const isDropTarget = dropTargetKey === node.key;
           const menuItems = buildMenuItems(node.entry);
           return (
             <div key={node.key} data-testid={`library-folder-${node.entry.inclusionId}`}>
               <div
+                className="cw-pinnable-row"
                 role="treeitem"
                 aria-expanded={isExpanded}
                 tabIndex={0}
-                onClick={() => setSelectedIds(new Set([node.entry.inclusionId]))}
+                aria-selected={selectedIds.has(node.entry.inclusionId)}
+                onClick={(event) => selectLibraryRow(event, node.entry)}
                 onDoubleClick={() => toggleFolder(node.key)}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget || handleLibrarySelectionKey(event)) return;
+                  if (runContextActionShortcut(event, () => buildMenuItems(node.entry), selectedIds.size <= 1)) return;
+                  const anchor = contextMenuKeyboardAnchor(event);
+                  if (anchor) setContextMenu({ ...anchor, entry: node.entry });
+                  else if (event.target === event.currentTarget && event.key === 'Enter') toggleFolder(node.key);
+                }}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   setContextMenu({ x: e.clientX, y: e.clientY, entry: node.entry });
                 }}
-                onDragOver={(e) => {
-                  if (!draggedEntry || !canManageSection || draggedEntry.inclusionId === node.entry.inclusionId) return;
-                  e.preventDefault();
-                  setDropTargetKey(node.key);
-                }}
-                onDragLeave={() => {
-                  if (dropTargetKey === node.key) setDropTargetKey(null);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDropTargetKey(null);
-                  if (!draggedEntry || !canManageSection || draggedEntry.inclusionId === node.entry.inclusionId) return;
-                  const op: 'move' | 'copy' = e.ctrlKey && !e.shiftKey ? 'copy' : 'move';
-                  void onMoveOrCopyEntry({
-                    operation: op,
-                    entry: draggedEntry,
-                    destinationConnectionId: node.entry.connectionId,
-                    targetName: draggedEntry.displayName,
-                    collisionPolicy: 'keep_both'
-                  });
-                  setDraggedEntry(null);
-                }}
+                {...fileDrop.source(canDragFiles && node.entry.availability === 'available', () => dragSelection(node.entry))}
+                {...fileDrop.target(canDragFiles, node.entry)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -555,8 +612,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   padding: '8px 10px',
                   paddingLeft: `${10 + node.depth * 20}px`,
                   borderRadius: 'var(--cw-radius-sm)',
-                  background: isDropTarget ? 'var(--cw-accent-subtle)' : 'transparent',
-                  border: isDropTarget ? '1px dashed var(--cw-accent-primary)' : '1px solid transparent',
+                  background: 'transparent',
+                  border: '1px solid transparent',
                   cursor: 'pointer'
                 }}
               >
@@ -578,7 +635,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     <StatusPill tone="warning">Last-known contents</StatusPill>
                   ) : null}
                 </div>
-                <div onClick={(e) => e.stopPropagation()}>
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {canPinEntry(node.entry) && onTogglePinEntry ? (
+                    <PinToggle
+                      pinned={Boolean(pinnedEntryIds?.has(node.entry.inclusionId))}
+                      itemLabel={node.entry.displayName}
+                      visibility="reveal"
+                      testId={`library-pin-btn-${node.entry.inclusionId}`}
+                      onToggle={() => onTogglePinEntry(node.entry, Boolean(pinnedEntryIds?.has(node.entry.inclusionId)))}
+                    />
+                  ) : null}
                   {menuItems.length > 0 ? (
                     <PopoverMenu
                       triggerLabel="⋯"
@@ -630,16 +699,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 return (
                   <div
                     key={node.key}
+                    className="cw-pinnable-row cw-virtual-row"
                     data-testid={`library-file-${entry.inclusionId}`}
                     tabIndex={0}
-                    draggable={canManageSection && !isOffline && entry.availability === 'available'}
-                    onDragStart={() => setDraggedEntry(entry)}
-                    onClick={() => {
-                      setSelectedIds(new Set([entry.inclusionId]));
-                      setLastSelectedId(entry.inclusionId);
-                    }}
+                    {...fileDrop.source(canDragFiles && entry.availability === 'available', () => dragSelection(entry))}
+                    onClick={(event) => selectLibraryRow(event, entry)}
                     onDoubleClick={() => void handleAction('open', entry)}
                     onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || handleLibrarySelectionKey(e)) return;
+                      if (runContextActionShortcut(e, () => buildMenuItems(entry), selectedIds.size <= 1)) return;
+                      const anchor = contextMenuKeyboardAnchor(e);
+                      if (anchor) {
+                        setContextMenu({ ...anchor, entry });
+                        return;
+                      }
                       if (e.key === 'Enter') void handleAction('open', entry);
                     }}
                     onContextMenu={(e) => {
@@ -684,7 +757,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       >
                         {entry.displayName}
                       </span>
-                      <div onClick={(e) => e.stopPropagation()}>
+                      <div
+                        style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {canPinEntry(entry) && onTogglePinEntry ? (
+                          <PinToggle
+                            pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))}
+                            itemLabel={entry.displayName}
+                            visibility="reveal"
+                            testId={`library-pin-btn-${entry.inclusionId}`}
+                            onToggle={() => onTogglePinEntry(entry, Boolean(pinnedEntryIds?.has(entry.inclusionId)))}
+                          />
+                        ) : null}
                         <PopoverMenu
                           triggerLabel="⋯"
                           ariaLabel={`Actions for ${entry.displayName}`}
@@ -705,29 +790,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               return (
                 <div
                   key={node.key}
+                  className="cw-pinnable-row cw-virtual-row"
                   data-testid={`library-file-${entry.inclusionId}`}
                   role="treeitem"
                   aria-selected={isSelected}
                   tabIndex={0}
-                  draggable={canManageSection && !isOffline && entry.availability === 'available'}
-                  onDragStart={() => setDraggedEntry(entry)}
-                  onClick={(e) => {
-                    if (e.ctrlKey || e.metaKey) {
-                      setSelectedIds((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(entry.inclusionId)) next.delete(entry.inclusionId);
-                        else next.add(entry.inclusionId);
-                        return next;
-                      });
-                    } else {
-                      setSelectedIds(new Set([entry.inclusionId]));
-                    }
-                    setLastSelectedId(entry.inclusionId);
-                  }}
+                  {...fileDrop.source(canDragFiles && entry.availability === 'available', () => dragSelection(entry))}
+                  onClick={(event) => selectLibraryRow(event, entry)}
                   onDoubleClick={() => void handleAction('open', entry)}
                   onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || handleLibrarySelectionKey(e)) return;
+                      if (runContextActionShortcut(e, () => buildMenuItems(entry), selectedIds.size <= 1)) return;
+                    const anchor = contextMenuKeyboardAnchor(e);
+                    if (anchor) {
+                      setContextMenu({ ...anchor, entry });
+                      return;
+                    }
                     if (e.key === 'Enter') void handleAction('open', entry);
-                    if (e.key === 'Escape') setSelectedIds(new Set());
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
@@ -788,7 +867,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     </div>
                   </div>
                   {preferences.showDescriptions ? renderDescriptionCell(entry) : null}
-                  <div onClick={(e) => e.stopPropagation()}>
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {canPinEntry(entry) && onTogglePinEntry ? (
+                      <PinToggle
+                        pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))}
+                        itemLabel={entry.displayName}
+                        visibility="reveal"
+                        testId={`library-pin-btn-${entry.inclusionId}`}
+                        onToggle={() => onTogglePinEntry(entry, Boolean(pinnedEntryIds?.has(entry.inclusionId)))}
+                      />
+                    ) : null}
                     <PopoverMenu
                       triggerLabel="⋯"
                       ariaLabel={`Actions for ${entry.displayName}`}
@@ -804,8 +895,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
   };
 
-  // Preserve unused lastSelectedId cleanly
-  void lastSelectedId;
+
+  const menuEntry = contextMenu ? entries.find((entry) => entry.inclusionId === contextMenu.entry.inclusionId) : undefined;
 
   return (
     <div
@@ -887,6 +978,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </Button>
                 {addMenuOpen ? (
                   <div
+                    ref={anchorPanelStart}
                     role="menu"
                     style={{
                       position: 'absolute',
@@ -964,6 +1056,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </Button>
             {viewMenuOpen ? (
               <div
+                ref={anchorPanelEnd}
                 role="menu"
                 data-testid="library-view-menu"
                 style={{
@@ -986,21 +1079,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-text-secondary)' }}>
                   Layout
                 </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  {(['list', 'gallery'] as LibraryLayoutMode[]).map((mode) => (
-                    <Button
-                      key={mode}
-                      size="sm"
-                      variant={preferences.layout === mode ? 'primary' : 'ghost'}
-                      onClick={() => {
-                        void onUpdatePreferences({ layout: mode });
-                        setViewMenuOpen(false);
-                      }}
-                    >
-                      {mode === 'list' ? 'List' : 'Gallery'}
-                    </Button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  mode="group"
+                  size="sm"
+                  ariaLabel="Library layout"
+                  value={preferences.layout}
+                  onChange={(mode) => {
+                    void onUpdatePreferences({ layout: mode });
+                    setViewMenuOpen(false);
+                  }}
+                  options={[
+                    { id: 'list', label: 'List' },
+                    { id: 'gallery', label: 'Gallery' }
+                  ]}
+                />
 
                 <div style={{ borderTop: '1px solid var(--cw-border-subtle)', margin: '2px 0' }} />
                 <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-text-secondary)' }}>
@@ -1242,7 +1334,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <span />
             </div>
           ) : null}
-          {tree.length === 0 ? (
+          {fileDrop.dialog}
+          {dropError ? <p role="alert" className="cw-chat-notice">{dropError} <Button size="sm" variant="ghost" onClick={() => setDropError(null)}>Dismiss</Button></p> : null}
+          {entries.length === 0 && loadState !== 'ready' ? (
+            <ListStatus state={loadState} label="Library files" columns={2} onRetry={() => void onReload(false)} />
+          ) : tree.length === 0 ? (
             <div style={{ padding: 'var(--cw-space-6)', textAlign: 'center' }}>
               <p style={{ margin: 0, fontSize: '14px', color: 'var(--cw-text-secondary)' }}>
                 {canManageSection
@@ -1257,36 +1353,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       )}
 
       {/* Right-click context menu */}
-      {contextMenu ? (
-        <div
-          role="menu"
-          style={{
-            position: 'fixed',
-            top: contextMenu.y,
-            left: contextMenu.x,
-            zIndex: 50,
-            minWidth: '200px',
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-strong)',
-            borderRadius: 'var(--cw-radius-md)',
-            boxShadow: 'var(--cw-shadow-md)',
-            padding: '4px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '2px'
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          {buildMenuItems(contextMenu.entry).map((item) => (
-            <Button key={item.id} size="sm" variant="ghost" onClick={item.onSelect}>
-              {item.label}
-            </Button>
-          ))}
-        </div>
-      ) : null}
+      <ContextMenu
+        open={Boolean(menuEntry)}
+        ariaLabel="Library item actions"
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        items={menuEntry ? buildMenuItems(menuEntry) : []}
+        onClose={() => setContextMenu(null)}
+      />
 
       {/* Details Dialog */}
-      <Dialog open={Boolean(detailsEntry)} title="Details" onClose={() => setDetailsEntry(null)}>
+      <Dialog open={Boolean(detailsEntry)} title="Details" dismissOnOutsidePointer onClose={() => setDetailsEntry(null)}>
         {detailsEntry ? (
           <dl
             style={{

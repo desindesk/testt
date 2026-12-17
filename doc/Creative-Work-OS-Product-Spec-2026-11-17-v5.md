@@ -157,7 +157,7 @@ Built for design studios. Shaped first around spatial and built-environment prac
 
 The product owns project intelligence, context and relationships. The user's existing storage and creative applications continue to own the actual working files.
 
-The product is intentionally not a generic task manager, file-storage replacement, chat platform, CRM, ERP, accounting suite or conventional project-management dashboard. Its role is to organise the information that surrounds creative work while preserving existing file systems, applications and studio practices.
+The product is intentionally not a generic task manager, file-storage replacement, chat platform (internal Organisation and Project Chat is an approved addition; see Approved Amendment 2026-12-16), CRM, ERP, accounting suite or conventional project-management dashboard. Its role is to organise the information that surrounds creative work while preserving existing file systems, applications and studio practices.
 
 | **Product layer** | **Primary responsibility**                                                                                                                                                                  |
 |-------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -543,7 +543,7 @@ Home is deliberately calm. It is not a dashboard, activity feed, recent-items fe
 
 My Work is the personal workspace. Its automatic views represent records that require or meaningfully involve the current user; **Boards are an additional user-curated personal view** of any accessible eligible Creative Work OS record, whether or not the user is assigned to it or the record appears in My Projects.
 
-Primary sections, in order: **My Projects · Boards · Tasks · Schedule · Meetings · Pinned**. My Projects remains the default My Work destination.
+Primary sections, in order: **My Projects · Boards · Tasks · Schedule · Meetings**, followed conditionally below a divider by the collapsible **Pin** sidebar section only when the user has at least one eligible pinned item. My Projects remains the default My Work destination.
 
 - My Projects shows Projects where the user is meaningfully involved, not merely everything they are allowed to view. Admin/Owner role-derived Full Access to every Project does not, by itself, make every Project appear in My Work.
 
@@ -557,7 +557,7 @@ Primary sections, in order: **My Projects · Boards · Tasks · Schedule · Meet
 
 - **Boards** are multiple private, personally arranged reference spaces with optional sections and cross-Project/Organisation content; see Section 5.2. Adding a Project or Task to a Board does not add it to the automatic My Projects/Tasks lists or make it assigned.
 
-- Pinned is a personal quick-access area for deliberately pinned durable workspace objects.
+- **Pin** is a conditional collapsible sidebar section integrated directly into the persistent personal-work sidebar for deliberately pinned durable workspace objects (rendered only when at least one pin exists; no standalone Pinned page and no empty-state placeholder).
 
 - Meaningful involvement ending removes a Project from My Projects even if the user still has legitimate access to it through Projects. Access loss removes it from My Projects and every other protected surface according to Section 22.
 
@@ -567,23 +567,23 @@ Primary sections, in order: **My Projects · Boards · Tasks · Schedule · Meet
 
 The **automatic** My Work views show involvement, not everything the user is allowed to see. Personal Boards are deliberately curated exceptions and do not change automatic inclusion or permissions.
 
-## 5.1 Pinned / Quick Access
+## 5.1 Pin (Conditional Sidebar Section)
 
-Pinned is personal quick access, not another workspace, dashboard or ownership boundary.
+The **Pin** section (backed by personal Pin records) is integrated directly into the persistent personal-work sidebar below Meetings—there is no standalone Pinned workspace page, dashboard or ownership boundary, and no "Quick Access" heading. When the user has zero pins, no Pin heading, divider, empty state, placeholder or reserved space is rendered.
 
 - Pinnable MVP objects: Project · Work Space File · Work Space Folder · Project Library item · Organisation Library item · Project Document.
 
-- Do not pin Tasks, Meetings, Schedule Events, People or Contacts in MVP. These are operational, time-sensitive or already have stronger dedicated navigation/discovery paths.
+- Do not pin Tasks, Notes, Meetings, Schedule Events, Reminders, People, Teams, Contacts or Boards in MVP. These are operational, time-sensitive or already have stronger dedicated navigation/discovery paths.
 
-- Action: "Pin to My Work". Once pinned, the corresponding secondary action becomes "Unpin from My Work"; inside Pinned the concise action is "Unpin".
+- Action: "Pin". Once pinned, the corresponding contextual action becomes "Unpin"; inside the sidebar Pin contextual menu, include "Unpin" and "Copy Link" where eligible.
 
-- Pins are personal, never change object permissions/location, and the same underlying object may be pinned only once per user.
+- Pins are personal, never change object permissions/location, and the same underlying object may be pinned only once per user. Pinning the first item immediately reveals the divider and Pin section; unpinning or losing access to the final item immediately removes the entire Pin section.
 
-- Pinned ordering is personal. Rename/move of the underlying object updates the existing pin when the object remains confidently identifiable. For connected Work Space files/folders, the pin must follow the same no-guessing identity rules as the File Connection Engine and must never retarget to a guessed storage object.
+- Pin ordering is personal (newly pinned items appear at the top; drag-and-drop and keyboard reordering persist across navigation, reload and restart). Rename/move of the underlying object updates the existing pin when the object remains confidently identifiable. For connected Work Space files/folders, the pin must follow the same no-guessing identity rules as the File Connection Engine and must never retarget to a guessed storage object.
 
 - Access loss removes the pin immediately. Trash/delete removes the pin permanently; restoring the object does not restore the old pin.
 
-- No folders, groups, widget engine, resizing system or arbitrary dashboard layout is required.
+- No standalone Pinned page, empty-state placeholder, folders, groups, Sort/Filter controls, metadata subtitles, thumbnails, widget engine, resizing system or arbitrary dashboard layout is required.
 
 ## 5.2 Boards — Personal Reference Organisation (MVP)
 
@@ -1792,7 +1792,7 @@ Primary validation question: Can a spatial or built-environment design studio or
 
 - ERP, customer billing/invoicing, accounting, payroll and HR (Creative Work OS's own SaaS subscription/billing is required product infrastructure, not a deferred studio-facing module)
 
-- Native full chat / channels / DMs
+- Native full chat / channels / DMs — *superseded for internal direct, group, Project and Team Chat by Approved Amendment (2026-12-16). Public channels, external messaging services and voice/video calling remain deferred.*
 
 - Client portal/login
 
@@ -1967,3 +1967,50 @@ Home, My Work / My Projects, personal Boards, Tasks, **Schedule including its Re
 - The software adapts to the creative professional's way of working - not the other way around.
 
 END OF PRODUCT SPECIFICATION — RECONCILED 17 NOVEMBER 2026, REVISION 5; REVISION 4 AND EARLIER LOCKED BASELINES PRESERVED
+
+
+---
+
+# Approved Amendment (2026-12-14) — Home Personalisation, Owner Expiry Popup & Organisation Logo Management
+
+1. **Resting Home Greeting (Amending §4)**: Resting Home displays a single-line device-local time-of-day greeting using the signed-in account's personal display name (never the Organisation name; omits name cleanly when unset). No dashboard KPIs, activity feeds, or widgets are added.
+2. **Owner-Only Subscription Expiry Popup (Augmenting §3A.4 & §20.1)**: In addition to the mandatory Owner/Admin in-app and email expiry notifications at 14, 7, 3, 1, and 0 days before expiry, Organisation Owners (including Primary Owner) receive a compact dismissible in-app reminder popup with direct navigation to `Organisation Settings → Subscription & Billing`. Admins and ordinary Members never receive this popup.
+3. **Organisation Logo Upload & Persistence (Clarifying §3A.6)**: Owners and Admins may choose, preview, replace, and remove the Organisation Logo from local PNG/JPEG/WebP files in `Organisation Settings → General`, updating the persisted `organisations.logo_url` and immediately refreshing the Global Header without sign-out.
+
+# Approved Amendment (2026-12-16) — Integrated Chat, Flexible Workspace, Drag & Drop, Shortcuts and AI Attachments
+
+Approved by the product owner. This supersedes the earlier exclusion of internal chat in §1 and §28.
+
+1. **Integrated Chat (new module).** Chat is a primary navigation destination for active Organisation members. It supports one-to-one messages, groups (up to 250 people), Project conversations and Team conversations.
+   - **Access.** Direct and group conversations are visible only to their current members. Organisation Admin or Owner status gives no access to them. A Project conversation follows effective Project access (§14), and a Team conversation follows live Team membership. Being in a conversation never grants Project access, and losing access stops further reading and sending.
+   - **Messaging.** Replies, forwarding to conversations the sender can post in, emoji reactions, mentions, typing, sent and delivered states, read receipts, and unread counts. Each person can turn off sharing their own read receipts.
+   - **Message changes.** People can edit their own messages for 24 hours, and can delete their own messages. A group's owner may also delete messages in that group.
+   - **Organising.** Pinned messages, plus pinned, muted and archived conversations per person.
+   - **Search and notifications.** Conversation and message search covers only conversations the person can read. Notifications follow each person's mode (All, Mentions, None) and never contain message text.
+   - **Records.** Sharing a Project, Task, Meeting, Note or file creates a reference that is checked again for each reader whenever it is shown. A reader without access sees only that the item is unavailable. Create Task from Message opens the normal Task form for review, so nothing is created without confirmation. Link Message to Project and Copy Message Link are available. Summarising or extracting Tasks with AI uses only messages the person explicitly selects.
+   - **Uploads.** File uploads are off until an Organisation Admin or Owner turns them on, and the server needs a configured customer-controlled storage folder. Message retention is set per Organisation (keep forever, or 90 days, 1, 2 or 5 years).
+   - **Out of scope.** Chat is not end-to-end encrypted. Stories, public channels, feeds, stickers, games, voice and video calling, and personal WhatsApp integration remain out of scope.
+2. **Flexible Project workspace.** Each person can rearrange, resize (half or full width), collapse and hide optional Project Dashboard and Overview panels, and reorder Project tabs. Module and section names stay fixed. Layouts are personal, follow the account to other devices, never change anyone else's layout, and can be restored to the default.
+3. **Drag and drop.** Projects, Tasks, Schedule items, panels, tabs, Stages, Quick Access pins, files, your own Boards and Project Notes support drag and drop, with multi-select where items can be selected together, and every drag respects the same permissions as the matching command. Notes gain a personal **My order** sort per Project. It needs only View access, because it changes nothing shared. Moving a file to another folder requires confirmation, and copying uses a modifier key. Files dropped from the computer are accepted only by Chat and AI & Search.
+4. **Keyboard shortcuts.** The shared shortcut registry covers creation, navigation, Chat, attachments, the sidebar and layout. Each person can change or turn off optional bindings, and Help & Guide lists the active ones.
+5. **AI & Search attachments.** People may attach explicitly selected files: from their computer, pasted images, or authorised Project and Library files. Files are read in memory for that request only and never stored, and limits are configurable. Existing files keep their Project access and their storage location's AI consent (§24). Before sending, the composer names the provider that will receive the content. Attached content is treated as untrusted data.
+
+# Approved Amendment (2026-12-17) — Standalone Home, Flexible Project Workspace, Chat in the Sidebar, Universal Shortcuts
+
+Approved by the product owner. It supersedes conflicting parts of the 2026-12-16 amendment, and this Home is the authoritative Home layout.
+
+1. **Standalone Home.** Home is an independent landing page and the default destination after sign-in and Organisation selection.
+   - **Layout:** the header (the Organisation logo, when set, beside the Organisation name; Notifications; Profile), a centred personalised greeting, the AI & Search composer, and one row of module destinations.
+   - **Destinations:** My Work, Projects, Library, People and Contacts, plus Organisation Settings for Admins and Owners only.
+   - **Not on Home:** the workspace sidebar, workspace tabs, widgets, cards, statistics, feeds and Chat.
+   - **Returning to Home:** from any workspace through the Home navigation item, the Organisation identity in the header, or its shortcut.
+2. **Chat placement.** Chat is reached from the workspace sidebar, below Meetings and above Pinned, with a compact unread count. It is not duplicated in the top navigation or on Home.
+3. **Flexible Project workspace.**
+   - **Fixed Files area:** Work Space, the Project's Files area, is fixed. It is always the first Project section, and layout customisation can never move or hide it. Normal authorised file and folder operations are unchanged.
+   - **Other panels:** Dashboard and Overview panels can each be reordered, moved into side-by-side columns, resized in width (a third, half, two thirds or full) and height, collapsed, hidden when optional, and reset.
+   - **Storage:** layouts are personal per account, sync across devices, and never change another person's layout or any Project record. Narrow screens stack panels at full width.
+4. **Universal shortcuts.** One shared command registry covers creation and navigation commands from any authorised screen, using the current Project as context where relevant. People can view, search, change and turn off shortcuts and restore the defaults, and conflicts are prevented before saving. Item operations (Rename, copy/cut/paste, Delete, context menu, Pin) run the same authorised action as the item's menu.
+   - **Delete:** the Delete key removes a Work Space reference, or asks for confirmation before deleting a Task or a Project. It never deletes a file from storage.
+5. **AI & Search attachments.**
+   - **Menu:** the attachment menu offers Attach File, Attach Image (only when the AI service accepts images), and, where the platform can read customer storage (the Desktop app), Select from Project Files and Select from Library.
+   - **Unchanged:** the 2026-12-16 attachment security rules still apply.

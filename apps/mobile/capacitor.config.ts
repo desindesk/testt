@@ -11,6 +11,13 @@ const config = {
     CapacitorSQLite: {
       iosIsEncryption: true,
       androidIsEncryption: true
+    },
+    SplashScreen: {
+      launchAutoHide: true,
+      launchShowDuration: 0,
+      backgroundColor: '#FFFFFF',
+      darkModeBackgroundColor: '#0B1120',
+      showSpinner: false
     }
   }
 } satisfies Record<string, unknown>;

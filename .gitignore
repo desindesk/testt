@@ -16,3 +16,15 @@ apps/desktop/release/
 *.sqlite-shm
 .DS_Store
 Thumbs.db
+apps/desktop/.package/
+apps/desktop/release-local-demo/
+/audit-*/
+/creative-work-os-full-audit/
+/design system/
+/screenshots/
+/screenshot-index.html
+/screenshot-manifest.csv
+/vendor/
+*.zip
+debug.log
+tmp-data/
