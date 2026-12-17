@@ -2270,7 +2270,20 @@ body,
   .cw-home-dock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cw-home-dest { min-height: 84px; }
 }
-.cw-product-brand--link { background: transparent; border: 1px solid transparent; border-radius: var(--cw-radius-sm); padding: 2px 4px; margin-inline: -4px; font-family: inherit; cursor: pointer; }
-.cw-product-brand--link:hover { background: var(--cw-bg-hover); }
-.cw-product-brand--link:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 2px; }
 .cw-sidebar-badge { margin-inline-start: auto; }
+
+/* ─── Organisation identity in the header (logo beside name) ─── */
+.cw-org-identity { display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; }
+.cw-org-identity--link { padding: 2px 6px; margin-inline: -6px; border: 1px solid transparent; border-radius: var(--cw-radius-sm); background: transparent; color: inherit; font-family: inherit; cursor: pointer; }
+.cw-org-identity--link:hover { background: var(--cw-bg-hover); }
+.cw-org-identity--link:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 2px; }
+.cw-org-logo { display: block; max-height: 38px; max-width: 44px; width: auto; height: auto; object-fit: contain; border-radius: 6px; flex-shrink: 0; }
+.cw-org-name { font-weight: 700; font-size: clamp(16px, 1.45vw, 22px); letter-spacing: -0.02em; line-height: 1.2; color: var(--cw-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long Organisation name shortens with an ellipsis (full name in its tooltip) so it never pushes the navigation under the header controls. */
+.cw-org-identity { flex: 0 1 auto; }
+.cw-org-name { max-width: clamp(120px, 20vw, 300px); }
+@media (max-width: 768px) {
+  .cw-org-logo { max-height: 30px; max-width: 34px; }
+  .cw-org-identity { gap: 8px; }
+  .cw-org-name { font-size: 15px; }
+}

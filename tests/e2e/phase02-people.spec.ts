@@ -27,7 +27,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
     await page.getByLabel(/Organisation name/i).fill('Atlas Architects');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     // 2. Navigate to People -> sees Members default, Teams tab, Manage Members button
     await openModule(page, 'people');
@@ -80,7 +80,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       await memberPage.goto(`/?verify=${encodeURIComponent(verMember.verificationToken)}`);
       await expect(memberPage.getByRole('heading', { name: 'Get started' })).toBeVisible();
       await memberPage.locator('[data-testid^="accept-pending-invite-"]').first().click();
-      await expect(memberPage.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+      await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
 
       // Kiran updates own Profile -> Profile Information (Single authoritative record!)
       await memberPage.getByRole('button', { name: /Account menu/i }).click();
@@ -163,7 +163,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       await memberPage.goto(`/?invite=${encodeURIComponent(reinvPayload.invitationToken)}`);
       await expect(memberPage.getByRole('heading', { name: 'Join Atlas Architects' })).toBeVisible();
       await memberPage.getByTestId('accept-invitation-btn').click();
-      await expect(memberPage.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+      await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
 
       await memberPage.getByRole('button', { name: /Account menu/i }).click();
       await memberPage.getByRole('menuitem', { name: 'Profile' }).click();

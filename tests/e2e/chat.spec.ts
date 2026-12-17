@@ -22,7 +22,7 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await ben.getByTestId('invite-signin-btn').click();
   await ben.getByTestId('auth-provider-google').click();
   await ben.getByTestId('accept-invitation-btn').click();
-  await expect(ben.getByTestId('global-product-name')).toBeVisible();
+  await expect(ben.getByTestId('global-org-name')).toBeVisible();
 
   const box = (p: Page) => p.getByRole('textbox', { name: 'Message', exact: true });
   const bubble = (p: Page, text: string) => p.getByTestId('chat-message').filter({ hasText: text });

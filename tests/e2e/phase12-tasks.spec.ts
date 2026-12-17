@@ -14,7 +14,7 @@ async function signUpOwner(page: Page, request: APIRequestContext, email: string
   await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
   await page.getByLabel(/Organisation name/i).fill(orgName);
   await page.getByTestId('create-org-submit').click();
-  await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+  await expect(page.getByTestId('global-org-name')).toBeVisible();
   const org = (await (await page.request.get('/v1/orgs/current')).json()) as {
     activeOrganisation: { orgId: string };
   };
@@ -45,7 +45,7 @@ async function joinMember(
   await page.getByTestId('invite-signin-btn').click();
   await page.getByTestId('auth-provider-google').click();
   await page.getByTestId('accept-invitation-btn').click();
-  await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+  await expect(page.getByTestId('global-org-name')).toBeVisible();
   const { members } = (await (await owner.request.get('/v1/people/members')).json()) as {
     members: Array<{ membershipId: string; displayName: string }>;
   };

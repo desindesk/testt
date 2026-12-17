@@ -26,7 +26,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
 
     await page.getByLabel(/Organisation name/i).fill('Atelier Five');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     // Home never has + New Project
     await expect(page.getByTestId('new-project-button')).toHaveCount(0);
@@ -145,7 +145,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
       await mPage.getByTestId('auth-provider-google').click();
       await expect(mPage.getByTestId('accept-invitation-btn')).toBeVisible();
       await mPage.getByTestId('accept-invitation-btn').click();
-      await expect(mPage.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+      await expect(mPage.getByTestId('global-org-name')).toBeVisible();
     };
 
     await onboardMember(memberAPage, 'member.a@atelier.test', 'google-oauth2|p5-mem-a', 'Member Asha');

@@ -27,7 +27,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
 
     await page.getByLabel(/Organisation name/i).fill('Atelier North');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     const orgRes = await page.request.get('/v1/orgs/current');
     const orgJson = (await orgRes.json()) as { activeOrganisation: { orgId: string } };
@@ -94,7 +94,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     }
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // 3. Live Org Identity Name & Logo update WITHOUT re-login: header stays Creative Work OS
+    // 3. Live Org Identity Name & Logo update WITHOUT re-login: the header shows the new name and logo
     await request.post('/__test/update-org-identity', {
       data: {
         orgId,
@@ -103,7 +103,8 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
       }
     });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toHaveText('Atelier North Studio');
+    await expect(page.getByTestId('global-org-logo')).toBeVisible();
     await openModule(page, 'org_settings');
     await expect(page.getByTestId('org-settings-org-name')).toHaveText('Atelier North Studio');
     await goHome(page);
@@ -302,7 +303,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await memberPage.getByTestId('auth-provider-google').click();
     await memberPage.getByTestId('accept-invitation-btn').click();
     // Blank provider displayName falls back cleanly to provider identity in header menu!
-    await expect(memberPage.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
     await expect(memberPage.locator('.cw-user-name-label')).toContainText('Google (live.member@atelier.test)');
     await expect(memberPage.getByTestId('home-dest-org_settings')).toHaveCount(0);
 

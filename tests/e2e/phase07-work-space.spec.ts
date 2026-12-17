@@ -27,7 +27,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
 
     await page.getByLabel(/Organisation name/i).fill('Phase 07 Studio');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     // Configure Organisation-approved Stages through the real Organisation Settings -> General UI
     await openModule(page, 'org_settings');

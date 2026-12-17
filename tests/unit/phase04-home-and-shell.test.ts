@@ -34,9 +34,10 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
       })
     );
 
-    expect(htmlWithProviderFallback).toContain('Creative Work OS');
-    expect(htmlWithProviderFallback).toContain('data-testid="global-product-name"');
-    expect(htmlWithProviderFallback).not.toContain('Atelier North');
+    // The header shows the Organisation name; with no logo set, no image is shown.
+    expect(htmlWithProviderFallback).toContain('data-testid="global-org-name"');
+    expect(htmlWithProviderFallback).toContain('Atelier North');
+    expect(htmlWithProviderFallback).not.toContain('data-testid="global-org-logo"');
     expect(htmlWithProviderFallback).not.toContain('Add logo');
     expect(htmlWithProviderFallback).not.toContain('<img');
     expect(htmlWithProviderFallback).toContain('Google (aisha@atelier.test)');
@@ -77,9 +78,10 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
       })
     );
 
-    expect(htmlWithEmailFallback).not.toContain('<img');
-    expect(htmlWithEmailFallback).toContain('Creative Work OS');
-    expect(htmlWithEmailFallback).not.toContain('Atelier North');
+    // With a logo set, it sits before the Organisation name.
+    expect(htmlWithEmailFallback).toContain('data-testid="global-org-logo"');
+    expect(htmlWithEmailFallback).toContain('Atelier North');
+    expect(htmlWithEmailFallback.indexOf('global-org-logo')).toBeLessThan(htmlWithEmailFallback.indexOf('global-org-name'));
     expect(htmlWithEmailFallback).toContain('member@atelier.test');
     expect(htmlWithEmailFallback).toContain('data-testid="global-offline-indicator"');
     expect(htmlWithEmailFallback).toContain('>4<');

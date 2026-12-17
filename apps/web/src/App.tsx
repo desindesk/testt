@@ -372,7 +372,7 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
     category: 'Navigation',
     title: 'Return to Home',
     summary:
-      'Choose Home in the top bar or the Creative Work OS name at the top left, or press Alt+Shift+1 (Option+Shift+1 on a Mac) from any screen.'
+      'Choose Home in the top bar or your Organisation\'s name and logo at the top left, or press Alt+Shift+1 (Option+Shift+1 on a Mac) from any screen.'
   },
   {
     id: 'fixed_files_area',

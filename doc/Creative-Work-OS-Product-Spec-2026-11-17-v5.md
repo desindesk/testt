@@ -2000,10 +2000,10 @@ Approved by the product owner. This supersedes the earlier exclusion of internal
 Approved by the product owner. It supersedes conflicting parts of the 2026-12-16 amendment, and this Home is the authoritative Home layout.
 
 1. **Standalone Home.** Home is an independent landing page and the default destination after sign-in and Organisation selection.
-   - **Layout:** the header (product identity, Notifications, Profile), a centred personalised greeting, the AI & Search composer, and one row of module destinations.
+   - **Layout:** the header (the Organisation logo, when set, beside the Organisation name; Notifications; Profile), a centred personalised greeting, the AI & Search composer, and one row of module destinations.
    - **Destinations:** My Work, Projects, Library, People and Contacts, plus Organisation Settings for Admins and Owners only.
    - **Not on Home:** the workspace sidebar, workspace tabs, widgets, cards, statistics, feeds and Chat.
-   - **Returning to Home:** from any workspace through the Home navigation item, the product name, or its shortcut.
+   - **Returning to Home:** from any workspace through the Home navigation item, the Organisation identity in the header, or its shortcut.
 2. **Chat placement.** Chat is reached from the workspace sidebar, below Meetings and above Pinned, with a compact unread count. It is not duplicated in the top navigation or on Home.
 3. **Flexible Project workspace.**
    - **Fixed Files area:** Work Space, the Project's Files area, is fixed. It is always the first Project section, and layout customisation can never move or hide it. Normal authorised file and folder operations are unchanged.

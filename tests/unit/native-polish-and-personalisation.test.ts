@@ -125,7 +125,7 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
   });
 
   describe('Global header text-only product branding & responsive layout', () => {
-    it('renders "Creative Work OS" text only without product or Organisation logos', () => {
+    it('shows the Organisation logo beside the Organisation name in the header', () => {
       const withOrgLogoProp = renderToStaticMarkup(
         React.createElement(GlobalHeader, {
           orgName: 'Studio Meridian Architects',
@@ -143,12 +143,11 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
           onSignOut: () => undefined
         })
       );
-      expect(withOrgLogoProp).toContain('data-testid="global-product-name"');
-      expect(withOrgLogoProp).toContain('cw-product-brand');
-      expect(withOrgLogoProp).toContain('Creative Work OS');
-      expect(withOrgLogoProp).not.toContain('Studio Meridian Architects');
-      expect(withOrgLogoProp).not.toContain('data-testid="global-org-logo"');
-      expect(withOrgLogoProp).not.toContain('<img');
+      expect(withOrgLogoProp).toContain('data-testid="global-org-identity"');
+      expect(withOrgLogoProp).toContain('Studio Meridian Architects');
+      expect(withOrgLogoProp).toContain('data-testid="global-org-logo"');
+      expect(withOrgLogoProp).toContain('cw-org-logo');
+      expect(withOrgLogoProp).not.toContain('>Creative Work OS<');
       expect(withOrgLogoProp).toContain('>3<');
     });
   });

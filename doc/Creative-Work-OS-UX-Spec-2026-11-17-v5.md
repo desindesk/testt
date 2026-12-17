@@ -2332,7 +2332,7 @@ Use the complete Profile control as the hover and expanded surface. Keep the lab
 1. **Home (authoritative).** Below the header, Home centres a greeting, the AI & Search composer and one destination row. Each destination is an icon tile in its semantic colour (My Work Indigo, Projects Blue, Library Green, People Yellow, Contacts Orange, Organisation Settings neutral) above its label.
    - **Responsive:** the row shows six across on wide screens, three per row on tablets and two on phones.
    - **No:** sidebar, workspace tabs, date line or logo, rainbow borders or spectral effects.
-   - **Header:** the product name in the header goes Home from the workspace, and the top navigation appears only off Home.
+   - **Header:** the header shows the Organisation logo (contained, at most 44×38px, omitted when unset or when it fails to load) beside the Organisation name, as in the 2026-12-14 amendment. From the workspace that identity goes Home, and the top navigation appears only off Home.
 2. **Sidebar.** My Projects, Boards, Tasks, Schedule, Meetings, Chat (MessageOutlined with a compact count), then the conditional Pinned section. Selection keeps the subtle Indigo fill with no vertical indicator. On phones the sidebar opens from Menu and closes after a choice.
 3. **Customise layout.**
    - **Panel controls:** while customising, each panel shows a move handle, a width handle on its right edge and a height handle on its bottom edge. Each handle works by drag (snapping to the allowed widths and to 20px heights, with a live outline and Escape to cancel) or by arrow keys; Home fits the content again.

@@ -84,6 +84,8 @@ const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string; adminOnly?: b
 ];
 
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
+  orgName,
+  orgLogoUrl,
   showPersistentTopNav = true,
   activeTopNav,
   onNavigateTopNav,
@@ -102,6 +104,9 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   onToggleMobileSidebar
 }) => {
   useShortcutHints();
+  // A logo that cannot load is left out rather than shown broken.
+  const [logoFailed, setLogoFailed] = React.useState(false);
+  React.useEffect(() => setLogoFailed(false), [orgLogoUrl]);
   const badgeText = unreadNotificationsCount > 99 ? '99+' : String(unreadNotificationsCount);
   const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
   const canSeeOrgSettings = userRole === 'admin' || userRole === 'owner';
@@ -130,22 +135,32 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           </button>
         ) : null}
 
-        {/* Product branding: text-only product name without product logo, org logo, or org name */}
-        {showPersistentTopNav && onNavigateTopNav ? (
-          <button
-            type="button"
-            data-testid="global-product-name"
-            className="cw-product-brand cw-product-brand--link"
-            title={withShortcutHint('Home', 'goHome')}
-            onClick={() => onNavigateTopNav('home')}
-          >
-            Creative Work OS
-          </button>
-        ) : (
-          <span data-testid="global-product-name" className="cw-product-brand">
-            Creative Work OS
-          </span>
-        )}
+        {/* Organisation identity: its logo (when one is set) beside its name. Inside the workspace it also returns Home. */}
+        {(() => {
+          const name = (orgName ?? '').trim() || 'Creative Work OS';
+          const content = (
+            <>
+              {orgLogoUrl && !logoFailed ? (
+                <img src={orgLogoUrl} alt="" data-testid="global-org-logo" className="cw-org-logo" onError={() => setLogoFailed(true)} />
+              ) : null}
+              <span data-testid="global-org-name" className="cw-org-name" title={name}>{name}</span>
+            </>
+          );
+          return showPersistentTopNav && onNavigateTopNav ? (
+            <button
+              type="button"
+              data-testid="global-org-identity"
+              className="cw-org-identity cw-org-identity--link"
+              aria-label={`${name}, Home`}
+              title={withShortcutHint('Home', 'goHome')}
+              onClick={() => onNavigateTopNav('home')}
+            >
+              {content}
+            </button>
+          ) : (
+            <div data-testid="global-org-identity" className="cw-org-identity">{content}</div>
+          );
+        })()}
 
         {/* Persistent global navigation: text-only, role-based visibility, Indigo pill selection */}
         {showPersistentTopNav ? (

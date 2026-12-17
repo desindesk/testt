@@ -89,7 +89,7 @@ async function signUpStudioOwner(page: Page, request: APIRequestContext, email: 
     state: 'Create organisation',
   });
   await page.getByTestId('create-org-submit').click();
-  await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+  await expect(page.getByTestId('global-org-name')).toBeVisible();
   const org = (await (await page.request.get('/v1/orgs/current')).json()) as {
     activeOrganisation: { orgId: string };
   };

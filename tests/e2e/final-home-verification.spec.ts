@@ -40,7 +40,8 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.getByTestId('create-org-submit').click();
 
     // Verify text-only Creative Work OS branding before and after Profile update
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    // Header shows the Organisation name; with no logo uploaded, no image is reserved for one.
+    await expect(page.getByTestId('global-org-name')).toHaveText('Testing');
     await expect(page.locator('.cw-header-left img, .cw-header-left svg')).toHaveCount(0);
 
     // Update display name so greeting uses real authenticated display name
@@ -220,7 +221,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.getByTestId('sidebar-expand-btn').click();
     await expect(page.getByLabel('My Work sidebar')).toBeVisible();
 
-    // An Organisation logo change shows up without sign-out; the header keeps the product name and Home stays minimal.
+    // An Organisation logo change shows up in the header without sign-out.
     await goHome(page);
     await request.post('/__test/update-org-identity', {
       data: {
@@ -230,8 +231,18 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
       }
     });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
-    await expect(page.locator('.cw-header-left img, .cw-header-left svg')).toHaveCount(0);
+    // The uploaded logo appears in the header beside the name, contained and unfiltered; Home itself stays minimal.
+    await expect(page.getByTestId('global-org-name')).toHaveText('Testing');
+    await expect(page.getByTestId('global-org-logo')).toBeVisible();
+    const headerLogo = await page.getByTestId('global-org-logo').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return { width: r.width, height: r.height, objectFit: cs.objectFit, filter: cs.filter };
+    });
+    expect(headerLogo.width).toBeLessThanOrEqual(44);
+    expect(headerLogo.height).toBeLessThanOrEqual(38);
+    expect(headerLogo.objectFit).toBe('contain');
+    expect(headerLogo.filter).toBe('none');
     await expect(page.getByTestId('home-org-logo')).toHaveCount(0);
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01-final-home.png') });
@@ -486,7 +497,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
     await page.getByLabel(/Organisation name/i).fill('Atelier North');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     const orgInfo = (await (await page.request.get('/v1/orgs/current')).json()) as {
       activeOrganisation: { orgId: string };
@@ -523,7 +534,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await memberPage.getByTestId('invite-signin-btn').click();
     await memberPage.getByTestId('auth-provider-google').click();
     await memberPage.getByTestId('accept-invitation-btn').click();
-    await expect(memberPage.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
     const membersRes = (await (await page.request.get('/v1/people/members')).json()) as {
       members: Array<{ membershipId: string; accountId?: string; displayName: string }>;
     };

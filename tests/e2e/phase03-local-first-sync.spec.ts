@@ -29,7 +29,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
     await page.getByLabel(/Organisation name/i).fill('Timber Studio');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     // Global shell MUST NOT show persistent Online or Synced banners (UX §§2.4, 9)
     await expect(page.getByTestId('global-offline-indicator')).toHaveCount(0);
@@ -76,7 +76,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await page.unroute('**/v1/**');
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await page.reload();
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     await expect(async () => {
       const projListRes = await page.request.get('/v1/projects');
@@ -257,7 +257,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await expect(mPage.getByRole('heading', { name: 'Get started' })).toBeVisible();
     await mPage.getByLabel(/Organisation name/i).fill('Mobile Field Studio');
     await mPage.getByTestId('create-org-submit').click();
-    await expect(mPage.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(mPage.getByTestId('global-org-name')).toBeVisible();
 
     // Create two Projects online: Target Project (to trash later) & Anchor Project (to inspect quarantine UI)
     const projARes = await mPage.request.post('/v1/projects', {
@@ -270,7 +270,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     });
     expect(projBRes.status()).toBe(201);
     await mPage.reload();
-    await expect(mPage.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(mPage.getByTestId('global-org-name')).toBeVisible();
     await openModule(mPage, 'projects');
     await expect(
       mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Trashed Field Project' })

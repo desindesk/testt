@@ -205,7 +205,7 @@ test('Stages: inline add, validate, rename, reorder, deactivate, sync and permis
   await member.getByTestId('invite-signin-btn').click();
   await member.getByTestId('auth-provider-google').click();
   await member.getByTestId('accept-invitation-btn').click();
-  await expect(member.getByTestId('global-product-name')).toBeVisible();
+  await expect(member.getByTestId('global-org-name')).toBeVisible();
   const { members } = (await (await page.request.get('/v1/people/manage/members')).json()) as {
     members: Array<{ membershipId: string; canonicalEmail: string }>;
   };

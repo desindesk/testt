@@ -76,7 +76,7 @@ Native Project file pins are device-local and are shown only when the source can
 
 ### Standalone Home, flexible workspace and universal shortcuts · 2026-12-17
 
-- **The uploaded Organisation logo is not displayed anywhere now.** The superseded Home showed it, while the restored Home does not and the header keeps the product name ("Creative Work OS"). The original reference header showed the Organisation logo and name. Showing them in the header again needs the owner's decision.
+- ~~**The uploaded Organisation logo is not displayed anywhere.**~~ Resolved 2026-12-17 at the owner's request: the header shows the Organisation logo beside the Organisation name again.
 - **Panel sizes are not available on phones.** Below 900px wide, panels stack at full width and natural height by design; order, collapse and hide still apply.
 - **Select from Project Files / Library is desktop-only.** The web app cannot read customer storage, so those menu options are not offered there.
 - **Back and Forward keys are added only in the desktop app**, because browsers already provide them.

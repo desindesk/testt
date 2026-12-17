@@ -9,7 +9,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     // 1. Unauthenticated visit renders calm Entry screen (NO workspace chrome or confidential Org data)
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-    await expect(page.getByTestId('global-product-name')).toHaveCount(0);
+    await expect(page.getByTestId('global-org-identity')).toHaveCount(0);
 
     // 2. Switch to Sign up & create Email+Password account -> lands on Email Verification Required
     await page.getByTestId('entry-tab-signup').click();
@@ -39,7 +39,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByTestId('create-org-submit').click();
 
     // 4. Enters the standalone Home: header, greeting, composer and module row; no sidebar or workspace tabs
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
     await expect(page.getByRole('heading', { name: /^Home$/i })).toHaveCount(0);
     const primary = page.getByRole('navigation', { name: 'Primary' });
     const dock = page.getByRole('navigation', { name: 'Workspace destinations' });
@@ -194,7 +194,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByTestId('auth-email-submit').click();
     await expect(page.getByTestId('deep-link-unavailable-view')).toBeVisible();
     await page.getByTestId('deeplink-go-home-btn').click();
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     // Sign out again and test Invitation Arrival -> Mismatch -> Switch Account -> Google PKCE -> Accept!
     await page.getByRole('button', { name: /Account menu/i }).click();
@@ -230,7 +230,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByTestId('accept-invitation-btn').click();
 
     // Member joins Studio North -> enters Home without Org Settings visibility!
-    await expect(page.getByTestId('global-product-name')).toHaveText('Creative Work OS');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
     await expect(page.getByTestId('home-dest-my_work')).toBeVisible();
     await expect(page.getByTestId('home-dest-org_settings')).toHaveCount(0);
   });
