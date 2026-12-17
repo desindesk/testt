@@ -1,6 +1,7 @@
 // Packages the Electron desktop app (T-DESK-01 / Technical §40.6) from the outputs of `npm run build`.
 // Bundles main/preload/utility so npm-workspace symlinks never reach the package, then runs electron-builder.
 // Usage: npm run build && npm run package:desktop -- [--dir] [--edition=local-demo]
+//   Off Windows: CWOS_ELECTRON_DIST=<unpacked electron-vX-win32-x64> (and Wine, to set the EXE icon and version details)
 //   --dir                 unpacked app only, no installer
 //   --edition=local-demo  Local Demo Edition: embeds the API, a saved local database and built-in local sign-in
 //                         (single computer, not for production). Separate name, app id, data folder and output folder.
@@ -69,6 +70,13 @@ if (isDemo) {
   );
 }
 
+// The installer must carry the Windows Electron. node_modules/electron holds the build for this machine, so on any other
+// platform pass the unpacked Windows Electron folder (electron-vX-win32-x64.zip) in CWOS_ELECTRON_DIST.
+const electronDist = process.env.CWOS_ELECTRON_DIST ? path.resolve(process.env.CWOS_ELECTRON_DIST) : path.join(root, 'node_modules/electron/dist');
+if (!fs.existsSync(path.join(electronDist, 'electron.exe'))) {
+  throw new Error(`${electronDist} has no electron.exe. Off Windows, set CWOS_ELECTRON_DIST to the unpacked Windows Electron for this version.`);
+}
+
 const rootPkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const electronVersion = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/electron/package.json'), 'utf8')).version;
 const productName = isDemo ? 'Creative Work OS Local Demo' : 'Creative Work OS';
@@ -95,7 +103,7 @@ const args = [
   '--projectDir', desktop,
   '--config', path.join(desktop, isDemo ? 'packaging/electron-builder.local-demo.yml' : 'packaging/electron-builder.yml'),
   `-c.electronVersion=${electronVersion}`,
-  `-c.electronDist=${path.join(root, 'node_modules/electron/dist')}`,
+  `-c.electronDist=${electronDist}`,
   '--publish', 'never',
   ...passthrough
 ];

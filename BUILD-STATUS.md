@@ -180,3 +180,13 @@ Completed on 2026-12-16 in the `claude/creative-work-os-ui-e59536` worktree, on 
   - **Playwright:** 21 passed and 1 skipped (benchmark), against the pre-installed Chromium. New specs are `flexible-workspace.spec.ts` and `universal-shortcuts.spec.ts`, and the responsive check now includes Chat (198 screen and size checks).
 - **Not done here:** Windows installer (needs Windows tooling), Android/iOS (no native projects).
 - **2026-12-17 (owner decision):** The header again shows the Organisation logo, when one is set, beside the Organisation name, in place of "Creative Work OS". From the workspace it returns Home. A long name is shortened with an ellipsis and keeps the full name in its tooltip, and a logo that fails to load is left out. Evidence: unit 186/186, build, typecheck and lint exit 0. Playwright: 19 passed and 1 skipped on the full run; `phase04-home-and-shell` (live logo and name update) and `adaptive-ui-responsive` (198 screen and size checks) then pass after the label and width fixes.
+- **2026-12-17 Windows builds (from Linux):**
+  - **Builds:** portable Windows x64 EXEs, which run without installing.
+    - `apps/desktop/release/Creative Work OS 0.1.0.exe` (111 MB, SHA-256 `5893e804…792c0a`).
+    - `apps/desktop/release-local-demo/Creative Work OS Local Demo 0.1.0.exe` (117 MB, SHA-256 `ba162013…5b3cae69709`).
+  - **Command:** `CWOS_ELECTRON_DIST=<unpacked electron-v45.6.1-win32-x64> npm run package:desktop -- [--edition=local-demo] -c.win.target=portable`, with the Windows Electron checksum verified against `node_modules/electron/checksums.json`.
+  - **Evidence:**
+    - Both are PE executables wrapping an x86-64 app, and their `resources/web/dist` is identical to `apps/web/dist`.
+    - The standard edition contains no demo server.
+    - The Local Demo's packaged server, run with Node, applied migrations 0001–0023, served the app, and passed sign-up, Organisation, standalone Home, sidebar Chat and header-to-Home with no page errors.
+  - **Not done:** the NSIS installer was not produced, because its uninstaller step needs Wine and Wine 9.0 segfaults on start-up in this container. The EXEs were not launched on Windows. The packaging script now refuses to pack a non-Windows Electron.
