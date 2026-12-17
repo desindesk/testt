@@ -6,7 +6,9 @@ A single Windows app with everything built in: the real API, a database saved on
 
 ## Install and run
 
-1. Run `apps\desktop\release-local-demo\Creative Work OS Local Demo Setup 0.1.0.exe`. Windows SmartScreen will warn because the build is unsigned: choose *More info → Run anyway*.
+1. Run `Creative Work OS Local Demo Setup 0.1.0.exe` (built into `apps\desktop\release-local-demo\`). Windows SmartScreen will warn because the build is unsigned: choose *More info → Run anyway*.
+   - It installs for your Windows account only, so no administrator rights are needed. The suggested folder is `%LOCALAPPDATA%\Programs\Creative Work OS Local Demo` (for example `C:\Users\<you>\AppData\Local\Programs\Creative Work OS Local Demo`), and you can choose another during setup.
+   - Your demo data is kept separately in `%APPDATA%\Creative Work OS Local Demo` and stays there if you uninstall.
 2. Open **Creative Work OS Local Demo** from the Start Menu or the desktop. The window title says *"Local Demo (this computer only)"*.
 3. Sign up, using either:
    - **Email and password:** enter them, tick the terms box, then click **Verify now (local dev)** on the next screen. There is no email delivery on one computer.
@@ -48,6 +50,8 @@ Uninstalling keeps the data. To start fresh, quit the app and delete the `Creati
 ## How it is built
 
 `npm run build`, then `npm run package:desktop -- --edition=local-demo`. Output goes to `apps/desktop/release-local-demo/`.
+
+Off Windows (Linux or macOS), set `CWOS_ELECTRON_DIST` to the unpacked `electron-vX-win32-x64.zip` for the installed Electron version, verifying it against `node_modules/electron/checksums.json`. No Wine is needed: `scripts/nsis-wine-shim` collects the installer's uninstaller with electron-builder's own `UninstallerReader` instead of running it. Add `-c.win.target=portable` for a single EXE that runs without installing.
 
 - `apps/desktop/demo-server/index.ts`: starts the real API on PGlite saved to disk, plus the local sign-in provider. It runs in an Electron utility process and listens on `127.0.0.1` only.
 - `apps/desktop/main/local-demo.ts`: launches it, waits until it's ready, passes it a cleaned environment, and shuts it down cleanly on quit.

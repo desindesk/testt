@@ -1,7 +1,7 @@
 // Packages the Electron desktop app (T-DESK-01 / Technical §40.6) from the outputs of `npm run build`.
 // Bundles main/preload/utility so npm-workspace symlinks never reach the package, then runs electron-builder.
 // Usage: npm run build && npm run package:desktop -- [--dir] [--edition=local-demo]
-//   Off Windows: CWOS_ELECTRON_DIST=<unpacked electron-vX-win32-x64> (and Wine, to set the EXE icon and version details)
+//   Off Windows: CWOS_ELECTRON_DIST=<unpacked electron-vX-win32-x64>; no Wine needed (scripts/nsis-wine-shim)
 //   --dir                 unpacked app only, no installer
 //   --edition=local-demo  Local Demo Edition: embeds the API, a saved local database and built-in local sign-in
 //                         (single computer, not for production). Separate name, app id, data folder and output folder.
@@ -77,6 +77,13 @@ if (!fs.existsSync(path.join(electronDist, 'electron.exe'))) {
   throw new Error(`${electronDist} has no electron.exe. Off Windows, set CWOS_ELECTRON_DIST to the unpacked Windows Electron for this version.`);
 }
 
+// Off Windows the installer's uninstaller is collected without Wine (see scripts/nsis-wine-shim), unless a real Wine
+// toolset is given in ELECTRON_BUILDER_WINE_TOOLSET_DIR.
+const builderEnv = { ...process.env };
+if (process.platform !== 'win32' && !builderEnv.ELECTRON_BUILDER_WINE_TOOLSET_DIR) {
+  builderEnv.ELECTRON_BUILDER_WINE_TOOLSET_DIR = path.join(root, 'scripts/nsis-wine-shim');
+}
+
 const rootPkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const electronVersion = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/electron/package.json'), 'utf8')).version;
 const productName = isDemo ? 'Creative Work OS Local Demo' : 'Creative Work OS';
@@ -107,5 +114,5 @@ const args = [
   '--publish', 'never',
   ...passthrough
 ];
-const res = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
+const res = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit', env: builderEnv });
 process.exit(res.status ?? 1);

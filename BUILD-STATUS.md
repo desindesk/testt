@@ -190,3 +190,10 @@ Completed on 2026-12-16 in the `claude/creative-work-os-ui-e59536` worktree, on 
     - The standard edition contains no demo server.
     - The Local Demo's packaged server, run with Node, applied migrations 0001–0023, served the app, and passed sign-up, Organisation, standalone Home, sidebar Chat and header-to-Home with no page errors.
   - **Not done:** the NSIS installer was not produced, because its uninstaller step needs Wine and Wine 9.0 segfaults on start-up in this container. The EXEs were not launched on Windows. The packaging script now refuses to pack a non-Windows Electron.
+- **2026-12-17 Windows installers (from Linux):**
+  - **Builds:**
+    - `apps/desktop/release/Creative Work OS Setup 0.1.0.exe` (122 MB, SHA-256 `13f78ed6…c6387ca1e8570`).
+    - `apps/desktop/release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe` (129 MB, SHA-256 `9bbe3083…c0933c6835a984`).
+  - **How:** Wine segfaults in this container, in both Ubuntu Wine 9.0 and electron-builder's Wine 11, so `scripts/nsis-wine-shim` stands in for it. It collects the uninstaller with electron-builder's own `UninstallerReader` (its macOS path), and `package-desktop.mjs` uses it automatically off Windows.
+  - **Evidence:** listing each installer with 7-Zip shows `$PLUGINSDIR/app-64.7z` and `Uninstall <product>.exe`. The extracted uninstaller is a PE32 NSIS executable, and the app package contains the product EXE, `app.asar` and `web/dist`.
+  - **Not verified:** installing, uninstalling and launching on Windows (owner acceptance).
