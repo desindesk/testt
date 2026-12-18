@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState } from '../components/StructureAndForms';
+import { Checkbox, Input, Button as AntButton } from 'antd';
 
 export interface PreHomePendingInviteItem {
   invitationId: string;
@@ -280,23 +281,11 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
             <label htmlFor="cw-auth-password" style={{ fontSize: '13px', fontWeight: 500 }}>
               Password *
             </label>
-            <button
-              type="button"
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword((prev) => !prev)}
-              style={{
-                background: 'none',
-                border: 0,
-                color: 'var(--cw-text-secondary)',
-                fontSize: '12px',
-                cursor: 'pointer',
-                padding: 0
-              }}
-            >
+            <AntButton type="text" aria-pressed={showPassword} onClick={() => setShowPassword((prev) => !prev)}>
               {showPassword ? 'Hide' : 'Show'}
-            </button>
+            </AntButton>
           </div>
-          <input
+          <Input
             id="cw-auth-password"
             type={showPassword ? 'text' : 'password'}
             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
@@ -304,43 +293,17 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
             value={password}
             disabled={submitting || isOffline}
             onChange={(e) => setPassword(e.target.value)}
-            style={{
-              padding: '8px 10px',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-strong)',
-              background: 'var(--cw-bg-surface)',
-              color: 'var(--cw-text-primary)',
-              font: 'inherit'
-            }}
           />
         </div>
 
         {mode === 'signup' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '12px' }}>
-            <label style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start', color: 'var(--cw-text-primary)' }}>
-              <input
-                type="checkbox"
-                data-testid="signup-terms-checkbox"
-                checked={termsPrivacyAccepted}
-                disabled={submitting || isOffline}
-                onChange={(e) => setTermsPrivacyAccepted(e.target.checked)}
-              />
-              <span>
+            <Checkbox data-testid="signup-terms-checkbox" checked={termsPrivacyAccepted} disabled={submitting || isOffline} onChange={(e) => setTermsPrivacyAccepted(e.target.checked)} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start', color: 'var(--cw-text-primary)' }}><span>
                 I accept the Terms of Service and acknowledge the Privacy Policy.
-              </span>
-            </label>
-            <label style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start', color: 'var(--cw-text-secondary)' }}>
-              <input
-                type="checkbox"
-                data-testid="signup-marketing-checkbox"
-                checked={marketingOptIn}
-                disabled={submitting || isOffline}
-                onChange={(e) => setMarketingOptIn(e.target.checked)}
-              />
-              <span>
+              </span></Checkbox>
+            <Checkbox data-testid="signup-marketing-checkbox" checked={marketingOptIn} disabled={submitting || isOffline} onChange={(e) => setMarketingOptIn(e.target.checked)} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start', color: 'var(--cw-text-secondary)' }}><span>
                 Send optional product announcements and updates.
-              </span>
-            </label>
+              </span></Checkbox>
           </div>
         ) : null}
 

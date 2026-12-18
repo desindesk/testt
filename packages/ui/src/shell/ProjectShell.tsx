@@ -4,6 +4,7 @@ import { useTabOrder } from '../components/CustomPanels';
 import { PopoverMenu } from '../components/Overlays';
 import { WorkSpaceDashboardSummaryView, WorkSpaceProgressValue } from '../projects/WorkSpaceTypes';
 import { AskSearchComposer } from './AskSearchComposer';
+import { Button as AntButton } from 'antd';
 
 export type ProjectDestination =
   | 'work_space'
@@ -133,50 +134,24 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {workSpaceSummary.byProgress.map((item) => (
-                    <button
-                      key={`prog-${item.label}`}
-                      type="button"
-                      onClick={() =>
+                    <AntButton key={`prog-${item.label}`} onClick={() =>
                         onDrillDownWorkSpaceFilter?.({
                           progress: item.label === 'Not set' ? '__UNSET__' : item.label
                         })
-                      }
-                      style={{
-                        border: '1px solid var(--cw-border-subtle)',
-                        borderRadius: 'var(--cw-radius-pill)',
-                        background: 'var(--cw-bg-subtle)',
-                        color: 'var(--cw-text-primary)',
-                        padding: '2px 8px',
-                        fontSize: '11px',
-                        cursor: 'pointer'
-                      }}
-                    >
+                      }>
                       {item.label}: {item.count}
-                    </button>
+                    </AntButton>
                   ))}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {workSpaceSummary.byStage.map((item) => (
-                    <button
-                      key={`stage-${item.label}`}
-                      type="button"
-                      onClick={() =>
+                    <AntButton key={`stage-${item.label}`} onClick={() =>
                         onDrillDownWorkSpaceFilter?.({
                           stage: item.label === 'Not set' ? '__UNSET__' : item.label
                         })
-                      }
-                      style={{
-                        border: '1px solid var(--cw-border-subtle)',
-                        borderRadius: 'var(--cw-radius-pill)',
-                        background: 'transparent',
-                        color: 'var(--cw-text-secondary)',
-                        padding: '2px 8px',
-                        fontSize: '11px',
-                        cursor: 'pointer'
-                      }}
-                    >
+                      }>
                       Stage {item.label}: {item.count}
-                    </button>
+                    </AntButton>
                   ))}
                 </div>
               </div>

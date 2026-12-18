@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Button, LoadingSpinner, SemanticBanner, Sparkle, TextField } from '@cwos/ui';
+import { Button as AntButton } from 'antd';
 
 export interface ConversationEvidenceItem {
   sourceType?: string;
@@ -208,17 +209,12 @@ export function WorkspaceConversation({
 
               {turn.status === 'loading' || turn.status === 'error' || turn.status === 'cancelled' ? null : (
               <div>
-                <button
-                  type="button"
-                  className="cw-ai-chip"
-                  disabled={turn.askRequested || offline}
-                  onClick={() => onAskTurnAi(activeThread.id, turn.id, turn.query, projectId)}
-                >
+                <AntButton type="text" className="cw-ai-chip" disabled={turn.askRequested || offline} onClick={() => onAskTurnAi(activeThread.id, turn.id, turn.query, projectId)}>
                   <Sparkle size={13} style={{ color: 'var(--cw-ai)' }} />
                   {restricted && turn.status === 'restricted_ai'
                     ? 'AI unavailable (read-only)'
                     : 'Ask about these results'}
-                </button>
+                </AntButton>
               </div>
               )}
             </article>

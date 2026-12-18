@@ -15,6 +15,7 @@ import { Dialog } from '../components/Overlays';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState } from '../components/StructureAndForms';
+import { Input, Checkbox, Button as AntButton } from 'antd';
 
 export interface BoardDetailsPayload {
   board: BoardSummaryItem;
@@ -353,7 +354,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
             ← Back to Boards
           </Button>
         </div>
-        <input
+        <Input
           autoFocus
           data-testid="new-board-name-input"
           aria-label="Board name"
@@ -371,31 +372,15 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               void commitInlineNewBoard(true);
             }
           }}
-          style={{
-            fontSize: '22px',
-            fontWeight: 600,
-            padding: '8px 10px',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-md)',
-            background: 'var(--cw-bg-surface)',
-            color: 'var(--cw-text-primary)'
-          }}
+          style={{ fontSize: '22px', fontWeight: 600 }}
         />
-        <textarea
+        <Input.TextArea
           rows={2}
           aria-label="Board description"
           placeholder="Optional description…"
           value={draftDesc}
           onChange={(e) => setDraftDesc(e.target.value)}
-          style={{
-            fontSize: '13px',
-            padding: '8px 10px',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-md)',
-            background: 'var(--cw-bg-surface)',
-            color: 'var(--cw-text-primary)',
-            fontFamily: 'inherit'
-          }}
+          style={{ fontSize: '13px' }}
         />
         <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
           Enter a name to save this private Board immediately. An untouched unnamed Board creates no list entry.
@@ -751,7 +736,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
 
         {/* Inline editable Board Name & Description (§7) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <input
+          <Input
             aria-label="Board name"
             data-testid="active-board-name-input"
             disabled={isRestricted}
@@ -768,17 +753,9 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
             onKeyDown={(e) => {
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
             }}
-            style={{
-              fontSize: '20px',
-              fontWeight: 600,
-              border: '1px solid transparent',
-              background: 'transparent',
-              color: 'var(--cw-text-primary)',
-              padding: '2px 4px',
-              borderRadius: 'var(--cw-radius-sm)'
-            }}
+            variant="borderless" style={{ fontSize: '20px', fontWeight: 600 }}
           />
-          <input
+          <Input
             aria-label="Board description"
             placeholder="Add an optional description…"
             disabled={isRestricted}
@@ -792,14 +769,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 });
               }
             }}
-            style={{
-              fontSize: '13px',
-              border: '1px solid transparent',
-              background: 'transparent',
-              color: 'var(--cw-text-secondary)',
-              padding: '2px 4px',
-              borderRadius: 'var(--cw-radius-sm)'
-            }}
+            variant="borderless" style={{ fontSize: '13px' }}
           />
         </div>
 
@@ -886,7 +856,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
             }}
             style={{ display: 'flex', gap: '8px', alignItems: 'center', maxWidth: '420px' }}
           >
-            <input
+            <Input
               autoFocus
               data-testid="new-section-name-input"
               aria-label="New section name"
@@ -896,15 +866,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               onBlur={() => {
                 if (!newSectionName.trim()) setAddingSection(false);
               }}
-              style={{
-                flex: 1,
-                padding: '6px 10px',
-                border: '1px solid var(--cw-border-strong)',
-                borderRadius: 'var(--cw-radius-md)',
-                background: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '13px'
-              }}
+              style={{ flex: 1, fontSize: '13px' }}
             />
             <Button type="submit" variant="primary" size="sm">
               Add
@@ -974,33 +936,20 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                       }}
                       style={{ display: 'flex', gap: '6px', flex: 1 }}
                     >
-                      <input
+                      <Input
                         autoFocus
                         aria-label="Rename section"
                         value={renameSectionDraft}
                         onChange={(e) => setRenameSectionDraft(e.target.value)}
-                        style={{ flex: 1, padding: '4px 8px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--cw-border-strong)' }}
+                        style={{ flex: 1, fontSize: '13px' }}
                       />
                       <Button type="submit" variant="primary" size="sm">Save</Button>
                       <Button type="button" variant="ghost" size="sm" onClick={() => setRenamingSectionId(null)}>Cancel</Button>
                     </form>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => void onUpdateSection(board.id, sec.id, { isCollapsed: !sec.isCollapsed })}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        fontWeight: 600,
-                        fontSize: '14px',
-                        color: 'var(--cw-text-primary)',
-                        cursor: 'pointer',
-                        padding: 0,
-                        textAlign: 'left'
-                      }}
-                    >
+                    <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={() => void onUpdateSection(board.id, sec.id, { isCollapsed: !sec.isCollapsed })}>
                       {sec.isCollapsed ? '▸' : '▾'} {sec.name}
-                    </button>
+                    </AntButton>
                   )}
 
                   {!isRestricted ? (
@@ -1107,21 +1056,14 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
           title="ADD ITEMS"
         >
           <div data-testid="universal-add-items-picker" style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: '520px', maxWidth: '100%' }}>
-            <input
+            <Input
               autoFocus
               data-testid="picker-search-input"
               aria-label="Search Creative Work OS"
               placeholder="Search Creative Work OS..."
               value={pickerSearch}
               onChange={(e) => setPickerSearch(e.target.value)}
-              style={{
-                padding: '8px 10px',
-                border: '1px solid var(--cw-border-strong)',
-                borderRadius: 'var(--cw-radius-md)',
-                background: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '13px'
-              }}
+              style={{ fontSize: '13px' }}
             />
 
             <div>
@@ -1191,8 +1133,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           disabled={already}
                           checked={checked}
                           onChange={() => togglePickerItem(item)}
@@ -1325,22 +1266,8 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                     <div style={{ borderTop: '1px solid var(--cw-border-subtle)', paddingTop: '8px', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--cw-text-secondary)' }}>
                       Show details
                     </div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={showDescription}
-                        onChange={(e) => setShowDescription(e.target.checked)}
-                      />
-                      Description
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={showLastEdited}
-                        onChange={(e) => setShowLastEdited(e.target.checked)}
-                      />
-                      Last edited
-                    </label>
+                    <Checkbox checked={showDescription} onChange={(e) => setShowDescription(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>Description</Checkbox>
+                    <Checkbox checked={showLastEdited} onChange={(e) => setShowLastEdited(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>Last edited</Checkbox>
                   </div>
                 ) : null}
               </div>
@@ -1539,12 +1466,12 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                   }}
                   style={{ display: 'flex', gap: '6px', flex: 1 }}
                 >
-                  <input
+                  <Input
                     autoFocus
                     aria-label="Rename board"
                     value={renameBoardDraft}
                     onChange={(e) => setRenameBoardDraft(e.target.value)}
-                    style={{ flex: 1, padding: '4px 8px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--cw-border-strong)' }}
+                    style={{ flex: 1, fontSize: '13px' }}
                   />
                   <Button type="submit" variant="primary" size="sm">Save</Button>
                   <Button type="button" variant="ghost" size="sm" onClick={() => setRenamingBoardId(null)}>Cancel</Button>

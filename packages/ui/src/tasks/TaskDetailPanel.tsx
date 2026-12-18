@@ -21,6 +21,7 @@ import {
   errorText,
   fieldStyle
 } from './TaskParts';
+import { Input, Select } from 'antd';
 
 export interface TaskCommentInput {
   idempotencyKey: string;
@@ -280,7 +281,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             }}
             style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
           >
-            <input
+            <Input
               aria-label="Note for reassignment request"
               placeholder="Optional note"
               maxLength={1000}
@@ -309,24 +310,24 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
 
       {showProject ? (
         <Field label="Project">
-          <select
+          <Select
             disabled={!perms.canEditProject || isOffline}
             value={task.projectId ?? ''}
-            onChange={(e) => void onPatch({ projectId: e.target.value || null })}
+            onChange={(value: string) => void onPatch({ projectId: value || null })}
             style={fieldStyle}
           >
-            <option value="">No Project</option>
+            <Select.Option value="">No Project</Select.Option>
             {task.projectId && !projects.some((p) => p.projectId === task.projectId) ? (
-              <option value={task.projectId}>{task.projectName}</option>
+              <Select.Option value={task.projectId}>{task.projectName}</Select.Option>
             ) : null}
             {projects
               .filter((p) => p.canEdit || p.projectId === task.projectId)
               .map((p) => (
-                <option key={p.projectId} value={p.projectId}>
+                <Select.Option key={p.projectId} value={p.projectId}>
                   {p.name}
-                </option>
+                </Select.Option>
               ))}
-          </select>
+          </Select>
         </Field>
       ) : null}
 
@@ -455,15 +456,15 @@ const ReminderForm: React.FC<{
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}
     >
       <Field label="Remind me">
-        <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} style={fieldStyle}>
-          {hasDue ? <option value="due_date">Relative to Due</option> : null}
-          {hasStart ? <option value="start_date">Relative to Start</option> : null}
-          <option value="fixed">At a fixed date and time</option>
-        </select>
+        <Select value={kind} onChange={(value: string) => setKind(value as typeof kind)} style={fieldStyle}>
+          {hasDue ? <Select.Option value="due_date">Relative to Due</Select.Option> : null}
+          {hasStart ? <Select.Option value="start_date">Relative to Start</Select.Option> : null}
+          <Select.Option value="fixed">At a fixed date and time</Select.Option>
+        </Select>
       </Field>
       {kind === 'fixed' ? (
         <Field label={`Date and time (${timeZone})`}>
-          <input
+          <Input
             type="datetime-local"
             required
             value={fixedAt}
@@ -474,15 +475,15 @@ const ReminderForm: React.FC<{
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--cw-space-2)' }}>
           <Field label="When">
-            <select value={daysBefore} onChange={(e) => setDaysBefore(Number(e.target.value))} style={fieldStyle}>
-              <option value={0}>On the day</option>
-              <option value={1}>1 day before</option>
-              <option value={2}>2 days before</option>
-              <option value={7}>1 week before</option>
-            </select>
+            <Select value={daysBefore} onChange={(value: number) => setDaysBefore(value)} style={fieldStyle}>
+              <Select.Option value={0}>On the day</Select.Option>
+              <Select.Option value={1}>1 day before</Select.Option>
+              <Select.Option value={2}>2 days before</Select.Option>
+              <Select.Option value={7}>1 week before</Select.Option>
+            </Select>
           </Field>
           <Field label={`Time (${timeZone})`}>
-            <input
+            <Input
               type="time"
               required
               value={wallTime}
@@ -632,7 +633,7 @@ const Comments: React.FC<{
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
         >
-          <textarea
+          <Input.TextArea
             aria-label="Edit comment"
             rows={2}
             maxLength={5000}
@@ -775,8 +776,8 @@ const Comments: React.FC<{
               ))}
             </ul>
           ) : null}
-          <textarea
-            ref={textarea}
+          <Input.TextArea
+            ref={(field) => { textarea.current = field?.resizableTextArea?.textArea ?? null; }}
             rows={2}
             maxLength={5000}
             aria-label="Write a comment"

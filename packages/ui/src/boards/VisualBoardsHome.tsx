@@ -12,6 +12,7 @@ import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { Dialog } from '../components/Overlays';
 import { ContextualState } from '../components/StructureAndForms';
+import { Input, Button as AntButton } from 'antd';
 
 export interface VisualBoardSearchHit {
   boardId: string;
@@ -141,20 +142,13 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-          <input
+          <Input
             type="search"
             aria-label="Search Boards and cards"
             placeholder="Search boards & cards…"
             value={query}
             onChange={(e) => void runSearch(e.target.value)}
-            style={{
-              width: '210px',
-              padding: '6px 10px',
-              borderRadius: '6px',
-              border: '1px solid var(--cw-border-subtle)',
-              background: 'var(--cw-bg-surface)',
-              fontSize: '13px'
-            }}
+            style={{ width: '210px', fontSize: '13px' }}
           />
           {!isRestricted ? (
             <>
@@ -289,25 +283,9 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                         onMove={(delta) => reorder(b.id, ownRootIds.indexOf(b.id) + delta)} />
                     ) : null}
                     <span aria-hidden="true" style={{ width: '10px', height: '10px', flex: '0 0 auto', borderRadius: '50%', border: '1px solid var(--cw-border-subtle)', background: b.coverColor || 'var(--cw-bg-subtle)' }} />
-                    <button
-                      type="button"
-                      onClick={() => onOpenBoard(b.id)}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        padding: 0,
-                        textAlign: 'left',
-                        flex: 1,
-                        minWidth: 0,
-                        font: 'inherit',
-                        fontSize: '15px',
-                        fontWeight: 600,
-                        color: 'var(--cw-text-primary)',
-                        cursor: 'pointer'
-                      }}
-                    >
+                    <AntButton type="text" onClick={() => onOpenBoard(b.id)} style={{ justifyContent: 'flex-start', textAlign: 'start', flex: 1, minWidth: 0 }}>
                       {b.name}
-                    </button>
+                    </AntButton>
                     <span
                       style={{
                         fontSize: '10.5px',
@@ -331,22 +309,9 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                   {subBoards.length > 0 ? (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                       {subBoards.slice(0, 4).map((sb) => (
-                        <button
-                          key={sb.id}
-                          type="button"
-                          onClick={() => onOpenBoard(sb.id)}
-                          style={{
-                            border: '1px solid var(--cw-border-subtle)',
-                            borderRadius: '6px',
-                            background: 'var(--cw-bg-subtle)',
-                            color: 'var(--cw-text-secondary)',
-                            fontSize: '11px',
-                            padding: '2px 7px',
-                            cursor: 'pointer'
-                          }}
-                        >
+                        <AntButton key={sb.id} onClick={() => onOpenBoard(sb.id)}>
                           ▦ {sb.name}
-                        </button>
+                        </AntButton>
                       ))}
                     </div>
                   ) : null}
@@ -382,21 +347,21 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
         >
-          <input
+          <Input
             type="text"
             required
             autoFocus
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Board name (e.g. Harbor Pavilion Concept)"
-            style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)', font: 'inherit' }}
+            
           />
-          <textarea
+          <Input.TextArea
             rows={2}
             value={newDesc}
             onChange={(e) => setNewDesc(e.target.value)}
             placeholder="Optional description…"
-            style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)', font: 'inherit' }}
+            
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setNewOpen(false)}>Cancel</Button>

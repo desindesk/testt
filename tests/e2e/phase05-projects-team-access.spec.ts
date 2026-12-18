@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openModule } from './adaptive-ui-helpers';
+import { openModule, chooseOption } from './adaptive-ui-helpers';
 
 test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Groups, Access & Lifecycle', () => {
   test('verifies full-stack Global Projects, compact rows, Section/Subsection hierarchy, My Projects filtering, Project Team/Groups/Access separation, Archive/Trash/Restore, live revocation & Mobile layout', async ({
@@ -66,8 +66,8 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByTestId('new-project-button').focus();
     await page.keyboard.press('Alt+Shift+p');
     await page.getByLabel(/Project name/i).fill('Museum North');
-    await page.getByLabel('Section (optional)').selectOption({ label: 'Architecture' });
-    await page.getByLabel('Subsection (optional)').selectOption({ label: 'Civic' });
+    await chooseOption(page, page.getByLabel('Section (optional)'), 'Architecture');
+    await chooseOption(page, page.getByLabel('Subsection (optional)'), 'Civic');
     await page.getByTestId('confirm-new-project').click();
 
     await expect(page.getByRole('heading', { name: 'Museum North' })).toBeVisible();
@@ -101,7 +101,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // Move Project… dialog -> move Museum North to Interiors, then Remove Section Interiors -> moves Museum North to Ungrouped
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
     await page.getByRole('menuitem', { name: 'Move…' }).click();
-    await page.locator('#cw-move-section').selectOption({ label: 'Interiors' });
+    await chooseOption(page, page.locator('#cw-move-section'), 'Interiors');
     await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click();
 
     const intSection = page.locator('[data-testid^="hierarchy-section-"]', { hasText: 'Interiors' });
@@ -196,7 +196,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
 
     // + Add Team (defaults View) -> Design Core appears expandable; Member A is inside Teams and NOT in Members!
     await page.getByTestId('add-project-linked-team-btn').click();
-    await page.locator('#cw-link-team-select').selectOption(teamId);
+    await chooseOption(page, page.locator('#cw-link-team-select'), /^Design Core/);
     await page.getByTestId('confirm-add-project-linked-team').click();
 
     const teamCard = page.getByTestId(`project-linked-team-${teamId}`);
@@ -208,7 +208,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // Manage Project Access -> give Member B direct Edit WITHOUT adding Member B to Project Team; verify Owner cannot be lowered!
     await page.getByTestId('manage-project-access-btn').click();
     const memBRow = page.getByTestId(`project-access-row-${memB.membershipId}`);
-    await memBRow.locator('select').selectOption('edit');
+    await chooseOption(page, memBRow.getByRole('combobox'), 'Edit');
     await expect(page.getByTestId('manage-project-access-btn')).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
     await expect(page.getByTestId('project-team-members-section')).not.toContainText('member.b@atelier.test');

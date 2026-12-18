@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Tabs as AntTabs } from 'antd';
+import { Tabs as AntTabs, Button as AntButton } from 'antd';
 import { EmptyState, LoadingState, SemanticBanner } from './DesignSystemPrimitives';
 import { Button } from './Button';
 import { ChevronIcon } from './Icons';
@@ -82,29 +82,10 @@ export const HierarchyTree: React.FC<{
     if (isGroup) {
       return (
         <div key={node.id} style={{ paddingLeft: `${depth * 12}px` }}>
-          <button
-            type="button"
-            aria-expanded={isOpen}
-            onClick={() => setExpanded((prev) => ({ ...prev, [node.id]: !isOpen }))}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              width: '100%',
-              padding: '4px 6px',
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--cw-text-secondary)',
-              font: 'inherit',
-              fontSize: '12px',
-              fontWeight: 600,
-              textAlign: 'left',
-              cursor: 'pointer'
-            }}
-          >
+          <AntButton type="text" aria-expanded={isOpen} onClick={() => setExpanded((prev) => ({ ...prev, [node.id]: !isOpen }))} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', gap: '4px', width: '100%' }}>
             <ChevronIcon expanded={isOpen} size={12} />
             <span>{node.label}</span>
-          </button>
+          </AntButton>
           {isOpen && node.children ? node.children.map((child) => renderNode(child, depth + 1)) : null}
         </div>
       );
@@ -112,16 +93,9 @@ export const HierarchyTree: React.FC<{
 
     const active = selectedProjectId === node.id;
     return (
-      <button
-        key={node.id}
-        type="button"
-        className="cw-sidebar-tree-btn"
-        aria-current={active ? 'page' : undefined}
-        onClick={() => onSelectProject(node.id)}
-        style={{ paddingLeft: `${depth * 12 + 18}px` }}
-      >
+      <AntButton type="text" key={node.id} className="cw-sidebar-tree-btn" aria-current={active ? 'page' : undefined} onClick={() => onSelectProject(node.id)}>
         {node.label}
-      </button>
+      </AntButton>
     );
   };
 
@@ -238,35 +212,13 @@ export const ToastUndoBanner: React.FC<{
   >
     <span style={{ fontSize: '13px' }}>{message}</span>
     {onUndo ? (
-      <button
-        type="button"
-        onClick={onUndo}
-        style={{
-          background: 'transparent',
-          border: 'none',
-          color: 'var(--cw-link-soft)',
-          fontWeight: 600,
-          cursor: 'pointer',
-          font: 'inherit'
-        }}
-      >
+      <AntButton type="text" onClick={onUndo}>
         Undo
-      </button>
+      </AntButton>
     ) : null}
-    <button
-      type="button"
-      aria-label="Dismiss"
-      onClick={onDismiss}
-      style={{
-        background: 'transparent',
-        border: 'none',
-        color: 'inherit',
-        cursor: 'pointer',
-        font: 'inherit'
-      }}
-    >
+    <AntButton type="text" aria-label="Dismiss" onClick={onDismiss}>
       ×
-    </button>
+    </AntButton>
   </div>
 );
 

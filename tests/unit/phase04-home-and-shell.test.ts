@@ -170,7 +170,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     const navMatch = adminHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
     expect(navMatch).toBeTruthy();
     expect(navMatch![0]).not.toContain('<svg');
-    const headerLabels = [...navMatch![0].matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
+    const headerLabels = [...navMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
     expect(headerLabels).toEqual([
       'Home',
       'My Work',
@@ -200,7 +200,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
       })
     );
     const memberNavMatch = memberHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
-    const memberLabels = [...memberNavMatch![0].matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
+    const memberLabels = [...memberNavMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
     expect(memberLabels).toEqual(['Home', 'My Work', 'Projects', 'Library', 'People', 'Contacts']);
 
     // Bottom composer appears normally in NonHomeShell, hidden on Home or when Dashboard overrides it
@@ -346,7 +346,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     const parentBtnMatch = sidebarNestedSelected.match(/<button[^>]*data-testid="sidebar-my_projects"[^>]*>/);
     expect(parentBtnMatch).toBeTruthy();
     expect(parentBtnMatch![0]).not.toContain('aria-current="page"');
-    const childBtnMatch = sidebarNestedSelected.match(/<button[^>]*class="cw-sidebar-tree-btn"[^>]*>/);
+    const childBtnMatch = sidebarNestedSelected.match(/<button[^>]*class="[^"]*\bcw-sidebar-tree-btn\b[^"]*"[^>]*>/);
     expect(childBtnMatch).toBeTruthy();
     expect(childBtnMatch![0]).toContain('aria-current="page"');
 
@@ -374,7 +374,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
       )
     );
     expect(sidebarPinSelected).toContain('data-pin-id="pin-1" data-active="true"');
-    const pinBtnMatch = sidebarPinSelected.match(/<button[^>]*class="cw-sidebar-pin-btn"[^>]*>/);
+    const pinBtnMatch = sidebarPinSelected.match(/<button[^>]*class="[^"]*\bcw-sidebar-pin-btn\b[^"]*"[^>]*>/);
     expect(pinBtnMatch).toBeTruthy();
     expect(pinBtnMatch![0]).toContain('aria-current="page"');
     // Shared SegmentedControl (tablist mode) renders official Ant Design Tabs with the current tab selected

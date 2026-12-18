@@ -10,6 +10,7 @@ import {
 import { Button } from '../components/Button';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { AskSearchComposer } from '../shell/AskSearchComposer';
+import { Button as AntButton } from 'antd';
 
 export interface ProjectDashboardPayload {
   projectId: string;
@@ -210,22 +211,9 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>Up Next</h2>
           {onOpenSchedule ? (
-            <button
-              type="button"
-              className="cw-text-link"
-              onClick={onOpenSchedule}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--cw-link)',
-                font: 'inherit',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
+            <AntButton type="text" className="cw-text-link" onClick={onOpenSchedule}>
               Project Schedule →
-            </button>
+            </AntButton>
           ) : null}
         </div>
         {data.upNext.length === 0 ? (
@@ -320,21 +308,10 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
                 ['high_priority', `${data.tasks.highPriorityCount} high priority`, 'var(--cw-warning-accent)']
               ] as const
             ).map(([metric, label, dotColor]) => (
-              <button
-                key={metric}
-                type="button"
-                className="cw-dash-metric"
-                onClick={() => onDrillDownTasks?.({ metric })}
-                style={{
-                  textAlign: 'left',
-                  font: 'inherit',
-                  color: 'var(--cw-text-primary)',
-                  cursor: 'pointer'
-                }}
-              >
+              <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" key={metric} className="cw-dash-metric" onClick={() => onDrillDownTasks?.({ metric })}>
                 <span className="cw-dash-metric-dot" aria-hidden="true" style={{ background: dotColor }} />
                 <span>{label}</span>
-              </button>
+              </AntButton>
             ))}
           </div>
         </div>

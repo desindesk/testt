@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { ChatAttachment, ChatMessage } from '@cwos/domain';
 import { AttachIcon, CloseIcon } from '../components/Icons';
+import { Button } from 'antd';
 
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅'];
 /** A small everyday set. The operating system's emoji keyboard covers the rest. */
@@ -86,13 +87,13 @@ export const AttachmentChip: React.FC<{
   );
   return (
     <span className="cw-attachment" title={name}>
-      {onOpen ? <button type="button" className="cw-attachment-open" onClick={onOpen}>{content}</button> : content}
+      {onOpen ? <Button type="text" className="cw-attachment-open" onClick={onOpen}>{content}</Button> : content}
       {progress !== undefined && !error ? (
         <span className="cw-attachment-progress" role="progressbar" aria-label={`Uploading ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
           <span style={{ width: `${progress * 100}%` }} />
         </span>
       ) : null}
-      {onRemove ? <button type="button" className="cw-attachment-remove" aria-label={`Remove ${name}`} title="Remove" onClick={onRemove}><CloseIcon size={11} /></button> : null}
+      {onRemove ? <Button type="text" className="cw-attachment-remove" aria-label={`Remove ${name}`} title="Remove" onClick={onRemove}><CloseIcon size={11} /></Button> : null}
     </span>
   );
 };

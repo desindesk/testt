@@ -28,6 +28,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { PinToggle } from '../components/PinToggle';
+import { Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 export interface LibraryEditableProjectOption {
   projectId: string;
@@ -473,7 +474,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
     if (editingDescId === entry.inclusionId && canEditDesc) {
       return (
-        <input
+        <Input
           type="text"
           autoFocus
           aria-label={`Edit description for ${entry.displayName}`}
@@ -490,14 +491,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             }
           }}
           onClick={(e) => e.stopPropagation()}
-          style={{
-            width: '100%',
-            padding: '4px 6px',
-            borderRadius: 'var(--cw-radius-sm)',
-            border: '1px solid var(--cw-accent-primary)',
-            font: 'inherit',
-            fontSize: '13px'
-          }}
+          style={{ width: '100%', fontSize: '13px' }}
         />
       );
     }
@@ -618,17 +612,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    type="button"
-                    aria-label={isExpanded ? `Collapse ${node.entry.displayName}` : `Expand ${node.entry.displayName}`}
-                    onClick={(e) => {
+                  <AntButton type="text" aria-label={isExpanded ? `Collapse ${node.entry.displayName}` : `Expand ${node.entry.displayName}`} onClick={(e) => {
                       e.stopPropagation();
                       toggleFolder(node.key);
-                    }}
-                    style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '12px' }}
-                  >
+                    }}>
                     {isExpanded ? '▾' : '▸'}
-                  </button>
+                  </AntButton>
                   <span aria-hidden="true">📁</span>
                   <strong style={{ fontSize: '14px' }}>{node.entry.displayName}</strong>
                   {node.entry.availability !== 'available' ? (
@@ -913,7 +902,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {/* Search Library… + Conditional Needs Attention (n) */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 260px', maxWidth: '420px' }}>
-          <input
+          <Input
             type="search"
             aria-label="Search Library"
             data-testid="library-search-input"
@@ -928,15 +917,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 setTimeout(() => window.scrollTo(0, savedScrollYRef.current), 0);
               }
             }}
-            style={{
-              width: '100%',
-              padding: '6px 10px',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-strong)',
-              background: 'var(--cw-bg-surface)',
-              font: 'inherit',
-              fontSize: '13px'
-            }}
+            style={{ width: '100%', fontSize: '13px' }}
           />
           {searchQuery ? (
             <Button size="sm" variant="ghost" onClick={() => setSearchQuery('')}>
@@ -1120,14 +1101,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 ))}
 
                 <div style={{ borderTop: '1px solid var(--cw-border-subtle)', margin: '2px 0' }} />
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
-                  <input
-                    type="checkbox"
-                    checked={preferences.showDescriptions}
-                    onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })}
-                  />
-                  Show file descriptions
-                </label>
+                <Checkbox checked={preferences.showDescriptions} onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>Show file descriptions</Checkbox>
               </div>
             ) : null}
           </div>
@@ -1401,25 +1375,25 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {/* New Folder Dialog */}
       <Dialog open={newFolderOpen} title="New Folder" onClose={() => setNewFolderOpen(false)}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <input
+          <Input
             type="text"
             placeholder="Folder name"
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
-          <select
+          <Select
             value={newFolderDestConnId}
-            onChange={(e) => setNewFolderDestConnId(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            onChange={(value: string) => setNewFolderDestConnId(value)}
+            style={{ minWidth: 120 }}
           >
-            <option value="">Select real storage destination…</option>
+            <Select.Option value="">Select real storage destination…</Select.Option>
             {activeConnections.map((c) => (
-              <option key={c.connectionId} value={c.connectionId}>
+              <Select.Option key={c.connectionId} value={c.connectionId}>
                 {c.displayName} ({c.providerKind})
-              </option>
+              </Select.Option>
             ))}
-          </select>
+          </Select>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setNewFolderOpen(false)}>
               Cancel
@@ -1460,30 +1434,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
             Creates an independent physical copy in the destination Project storage. The original source master remains untouched.
           </p>
-          <select
+          <Select
             value={copyToProjId}
-            onChange={(e) => setCopyToProjId(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            onChange={(value: string) => setCopyToProjId(value)}
+            style={{ minWidth: 120 }}
           >
-            <option value="">Select destination Project…</option>
+            <Select.Option value="">Select destination Project…</Select.Option>
             {editableProjects.map((p) => (
-              <option key={p.projectId} value={p.projectId}>
+              <Select.Option key={p.projectId} value={p.projectId}>
                 {p.projectName}
-              </option>
+              </Select.Option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             value={copyToDestConnId}
-            onChange={(e) => setCopyToDestConnId(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            onChange={(value: string) => setCopyToDestConnId(value)}
+            style={{ minWidth: 120 }}
           >
-            <option value="">Select real storage destination…</option>
+            <Select.Option value="">Select real storage destination…</Select.Option>
             {activeConnections.map((c) => (
-              <option key={c.connectionId} value={c.connectionId}>
+              <Select.Option key={c.connectionId} value={c.connectionId}>
                 {c.displayName} ({c.providerKind})
-              </option>
+              </Select.Option>
             ))}
-          </select>
+          </Select>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setCopyToProjTarget(null)}>
               Cancel
@@ -1513,11 +1487,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {/* Rename Dialog */}
       <Dialog open={Boolean(renameTarget)} title="Rename in Storage" onClose={() => setRenameTarget(null)}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <input
+          <Input
             type="text"
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setRenameTarget(null)}>
@@ -1641,14 +1615,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
             Select the real object in storage to verify identity for "{locateTarget?.displayName}". Filename matching alone is never used.
           </p>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <input
-              type="checkbox"
-              checked={locateUseReplacement}
-              onChange={(e) => setLocateUseReplacement(e.target.checked)}
-            />
-            Explicitly approve "Use as Replacement" if a different physical object is chosen
-          </label>
+          <Checkbox checked={locateUseReplacement} onChange={(e) => setLocateUseReplacement(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>Explicitly approve "Use as Replacement" if a different physical object is chosen</Checkbox>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setLocateTarget(null)}>
               Cancel

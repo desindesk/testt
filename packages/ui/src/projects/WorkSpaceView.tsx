@@ -27,6 +27,7 @@ import {
   WorkSpaceSortField,
   WorkSpaceViewPreferences
 } from './WorkSpaceTypes';
+import { Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 export interface WorkSpaceViewProps {
   projectId: string;
@@ -698,54 +699,18 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           </span>
           <span style={{ display: 'inline-flex', gap: '2px', opacity: 0.7 }}>
             {idx > 0 ? (
-              <button
-                type="button"
-                aria-label={`Move ${COLUMN_LABELS[col]} column left`}
-                onClick={() => moveColumn(col, -1)}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  fontSize: '10px',
-                  padding: '0 2px',
-                  color: 'inherit'
-                }}
-              >
+              <AntButton type="text" aria-label={`Move ${COLUMN_LABELS[col]} column left`} onClick={() => moveColumn(col, -1)}>
                 ←
-              </button>
+              </AntButton>
             ) : null}
             {idx < orderedMetaCols.length - 1 ? (
-              <button
-                type="button"
-                aria-label={`Move ${COLUMN_LABELS[col]} column right`}
-                onClick={() => moveColumn(col, 1)}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  fontSize: '10px',
-                  padding: '0 2px',
-                  color: 'inherit'
-                }}
-              >
+              <AntButton type="text" aria-label={`Move ${COLUMN_LABELS[col]} column right`} onClick={() => moveColumn(col, 1)}>
                 →
-              </button>
+              </AntButton>
             ) : null}
-            <button
-              type="button"
-              aria-label={`Widen ${COLUMN_LABELS[col]} column`}
-              onClick={() => adjustColumnWidth(col, 24)}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                cursor: 'col-resize',
-                fontSize: '10px',
-                padding: '0 2px',
-                color: 'inherit'
-              }}
-            >
+            <AntButton type="text" aria-label={`Widen ${COLUMN_LABELS[col]} column`} onClick={() => adjustColumnWidth(col, 24)}>
               |
-            </button>
+            </AntButton>
           </span>
         </div>
       ))}
@@ -766,7 +731,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             editingCell?.inclusionId === entry.inclusionId && editingCell.field === 'description';
           if (isEditing && canEditWorkSpace) {
             return (
-              <input
+              <Input
                 autoFocus
                 aria-label={`Description for ${entry.displayName}`}
                 data-testid={`ws-input-description-${entry.inclusionId}`}
@@ -792,15 +757,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
                     setEditingCell(null);
                   }
                 }}
-                style={{
-                  width: '100%',
-                  padding: '2px 6px',
-                  fontSize: '12px',
-                  border: '1px solid var(--cw-accent-primary)',
-                  borderRadius: 'var(--cw-radius-sm)',
-                  background: 'var(--cw-bg-surface)',
-                  color: 'var(--cw-text-primary)'
-                }}
+                style={{ width: '100%', fontSize: '12px' }}
               />
             );
           }
@@ -843,30 +800,14 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
               data-workspace-picker="true"
               onDoubleClick={(e) => e.stopPropagation()}
             >
-              <button
-                type="button"
-                disabled={!canEditWorkSpace}
-                id={`stage-trigger-${entry.inclusionId}`}
-                data-testid={`ws-stage-pill-${entry.inclusionId}`}
-                aria-label={`Stage for ${entry.displayName}: ${entry.stage ?? 'Not set'}`}
-                title={entry.stage ?? undefined}
-                aria-haspopup="listbox"
-                aria-expanded={isOpen}
-                onClick={() => {
+              <AntButton type="text" disabled={!canEditWorkSpace} id={`stage-trigger-${entry.inclusionId}`} data-testid={`ws-stage-pill-${entry.inclusionId}`} aria-label={`Stage for ${entry.displayName}: ${entry.stage ?? 'Not set'}`} title={entry.stage ?? undefined} aria-haspopup="listbox" aria-expanded={isOpen} onClick={() => {
                   setStageEditMode(null);
                   setOpenDropdown(isOpen ? null : { inclusionId: entry.inclusionId, field: 'stage' });
-                }}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  padding: 0,
-                  cursor: canEditWorkSpace ? 'pointer' : 'default'
-                }}
-              >
+                }}>
                 <StatusPill tone={entry.stage ? 'accent' : 'neutral'}>
                   {entry.stage || 'Not set'}
                 </StatusPill>
-              </button>
+              </AntButton>
               {isOpen && canEditWorkSpace ? (
                 <div ref={anchorPanelStart} className="cw-stage-picker">
                   {stageEditMode && stageConfiguration ? (
@@ -909,8 +850,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
                     </div>
                     {stageConfiguration ? (
                       <div className="cw-stage-picker-config">
-                        <button type="button" className="cw-stage-option" onClick={() => setStageEditMode('add')}>Add Stage</button>
-                        <button type="button" className="cw-stage-option" onClick={() => setStageEditMode('configure')}>Configure Stages</button>
+                        <AntButton type="text" className="cw-stage-option" onClick={() => setStageEditMode('add')}>Add Stage</AntButton>
+                        <AntButton type="text" className="cw-stage-option" onClick={() => setStageEditMode('configure')}>Configure Stages</AntButton>
                       </div>
                     ) : null}
                     </>
@@ -931,26 +872,13 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
               data-workspace-picker="true"
               onDoubleClick={(e) => e.stopPropagation()}
             >
-              <button
-                type="button"
-                disabled={!canEditWorkSpace}
-                id={`progress-trigger-${entry.inclusionId}`}
-                data-testid={`ws-progress-pill-${entry.inclusionId}`}
-                aria-label={`Progress for ${entry.displayName}: ${entry.progress ?? 'Not set'}`}
-                onClick={() =>
+              <AntButton type="text" disabled={!canEditWorkSpace} id={`progress-trigger-${entry.inclusionId}`} data-testid={`ws-progress-pill-${entry.inclusionId}`} aria-label={`Progress for ${entry.displayName}: ${entry.progress ?? 'Not set'}`} onClick={() =>
                   setOpenDropdown(isOpen ? null : { inclusionId: entry.inclusionId, field: 'progress' })
-                }
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  padding: 0,
-                  cursor: canEditWorkSpace ? 'pointer' : 'default'
-                }}
-              >
+                }>
                 <StatusPill tone={progressTone(entry.progress)}>
                   {entry.progress ?? 'Not set'}
                 </StatusPill>
-              </button>
+              </AntButton>
               {isOpen && canEditWorkSpace ? (
                 <div
                   ref={anchorPanelStart}
@@ -1028,7 +956,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             editingCell?.inclusionId === entry.inclusionId && editingCell.field === 'referenceNumber';
           if (isEditing && canEditWorkSpace) {
             return (
-              <input
+              <Input
                 autoFocus
                 aria-label={`Reference number for ${entry.displayName}`}
                 data-testid={`ws-input-ref-${entry.inclusionId}`}
@@ -1054,15 +982,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
                     setEditingCell(null);
                   }
                 }}
-                style={{
-                  width: '100%',
-                  padding: '2px 6px',
-                  fontSize: '12px',
-                  border: '1px solid var(--cw-accent-primary)',
-                  borderRadius: 'var(--cw-radius-sm)',
-                  background: 'var(--cw-bg-surface)',
-                  color: 'var(--cw-text-primary)'
-                }}
+                style={{ width: '100%', fontSize: '12px' }}
               />
             );
           }
@@ -1270,22 +1190,9 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-            <button
-              type="button"
-              aria-expanded={expanded}
-              aria-label={`${expanded ? 'Collapse' : 'Expand'} folder ${node.displayName}`}
-              onClick={() => toggleFolderExpansion(node.key)}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                cursor: 'pointer',
-                padding: '2px 4px',
-                color: 'var(--cw-text-secondary)',
-                fontSize: '12px'
-              }}
-            >
+            <AntButton type="text" aria-expanded={expanded} aria-label={`${expanded ? 'Collapse' : 'Expand'} folder ${node.displayName}`} onClick={() => toggleFolderExpansion(node.key)}>
               {expanded ? '▾' : '▸'}
-            </button>
+            </AntButton>
             <strong style={{ fontSize: '14px', color: 'var(--cw-text-primary)' }}>
               {node.displayName}
             </strong>
@@ -1823,49 +1730,36 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         }
         onClose={() => setNewFolderDialog({ open: false, parentEntry: null })}
       >
-        <input
+        <Input
           autoFocus
           placeholder="Folder name"
           value={newFolderName}
           onChange={(e) => setNewFolderName(e.target.value)}
-          style={{
-            padding: '8px 10px',
-            borderRadius: 'var(--cw-radius-md)',
-            border: '1px solid var(--cw-border-strong)',
-            background: 'var(--cw-bg-surface)',
-            color: 'var(--cw-text-primary)',
-            font: 'inherit'
-          }}
+          
         />
         {!newFolderDialog.parentEntry && folderRoots.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' }}>
             <label style={{ fontWeight: 500 }}>Destination folder root</label>
-            <select
+            <Select
               value={newFolderPickStandalone ? '__NEW_ROOT__' : newFolderTargetConnId}
-              onChange={(e) => {
-                if (e.target.value === '__NEW_ROOT__') {
+              onChange={(value: string) => {
+                if (value === '__NEW_ROOT__') {
                   setNewFolderPickStandalone(true);
                 } else {
                   setNewFolderPickStandalone(false);
-                  setNewFolderTargetConnId(e.target.value);
+                  setNewFolderTargetConnId(value);
                 }
               }}
-              style={{
-                padding: '7px 10px',
-                borderRadius: 'var(--cw-radius-md)',
-                border: '1px solid var(--cw-border-strong)',
-                background: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)'
-              }}
+              style={{ minWidth: 120 }}
             >
-              {folderRoots.length > 1 ? <option value="">Select a connected root…</option> : null}
+              {folderRoots.length > 1 ? <Select.Option value="">Select a connected root…</Select.Option> : null}
               {folderRoots.map((c) => (
-                <option key={c.connectionId} value={c.connectionId}>
+                <Select.Option key={c.connectionId} value={c.connectionId}>
                   {c.displayName} ({c.providerKind})
-                </option>
+                </Select.Option>
               ))}
-              <option value="__NEW_ROOT__">Choose new standalone storage location…</option>
-            </select>
+              <Select.Option value="__NEW_ROOT__">Choose new standalone storage location…</Select.Option>
+            </Select>
           </div>
         ) : null}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
@@ -1912,18 +1806,11 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       >
         {renameDialog ? (
           <>
-            <input
+            <Input
               autoFocus
               value={renameDialog.value}
               onChange={(e) => setRenameDialog({ ...renameDialog, value: e.target.value })}
-              style={{
-                padding: '8px 10px',
-                borderRadius: 'var(--cw-radius-md)',
-                border: '1px solid var(--cw-border-strong)',
-                background: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                font: 'inherit'
-              }}
+              
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
               <Button variant="secondary" size="sm" onClick={() => setRenameDialog(null)}>
@@ -1955,62 +1842,46 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         {transferDialog ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
             <label style={{ fontWeight: 500 }}>Destination folder root</label>
-            <select
+            <Select
               value={transferDialog.destinationConnectionId}
-              onChange={(e) =>
-                setTransferDialog({ ...transferDialog, destinationConnectionId: e.target.value })
+              onChange={(value: string) => setTransferDialog({ ...transferDialog, destinationConnectionId: value })
               }
-              style={{ padding: '7px 10px', borderRadius: 'var(--cw-radius-md)' }}
+              style={{ minWidth: 120 }}
             >
               {connections
                 .filter((c) => c.state !== 'disconnected')
                 .map((c) => (
-                  <option key={c.connectionId} value={c.connectionId}>
+                  <Select.Option key={c.connectionId} value={c.connectionId}>
                     {c.displayName} ({c.providerKind})
-                  </option>
+                  </Select.Option>
                 ))}
-            </select>
+            </Select>
 
             <label style={{ fontWeight: 500 }}>If filename already exists</label>
-            <select
+            <Select
               value={transferDialog.collisionPolicy}
-              onChange={(e) =>
-                setTransferDialog({
+              onChange={(value: string) => setTransferDialog({
                   ...transferDialog,
-                  collisionPolicy: e.target.value as 'keep_both' | 'skip' | 'replace'
+                  collisionPolicy: value as 'keep_both' | 'skip' | 'replace'
                 })
               }
-              style={{ padding: '7px 10px', borderRadius: 'var(--cw-radius-md)' }}
+              style={{ minWidth: 120 }}
             >
-              <option value="keep_both">Keep Both (default)</option>
-              <option value="skip">Skip</option>
-              <option value="replace">Replace (overwrite destination)</option>
-            </select>
+              <Select.Option value="keep_both">Keep Both (default)</Select.Option>
+              <Select.Option value="skip">Skip</Select.Option>
+              <Select.Option value="replace">Replace (overwrite destination)</Select.Option>
+            </Select>
 
             {transferDialog.collisionPolicy === 'replace' ? (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <input
-                  type="checkbox"
-                  checked={transferDialog.confirmReplace}
-                  onChange={(e) =>
+              <Checkbox checked={transferDialog.confirmReplace} onChange={(e) =>
                     setTransferDialog({ ...transferDialog, confirmReplace: e.target.checked })
-                  }
-                />
-                Confirm replacing existing destination file
-              </label>
+                  } style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>Confirm replacing existing destination file</Checkbox>
             ) : null}
 
             {transferDialog.operation === 'move' ? (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <input
-                  type="checkbox"
-                  checked={transferDialog.crossProviderApproved}
-                  onChange={(e) =>
+              <Checkbox checked={transferDialog.crossProviderApproved} onChange={(e) =>
                     setTransferDialog({ ...transferDialog, crossProviderApproved: e.target.checked })
-                  }
-                />
-                Approve copy-verify-delete if moving across storage providers
-              </label>
+                  } style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>Approve copy-verify-delete if moving across storage providers</Checkbox>
             ) : null}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>

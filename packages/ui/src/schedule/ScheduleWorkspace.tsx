@@ -24,6 +24,7 @@ import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 export interface ScheduleMemberOption {
   membershipId: string;
@@ -441,33 +442,33 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                 maxWidth: '480px'
               }}
             >
-              <input
+              <Input
                 required
                 placeholder="Reminder description *"
                 value={newRemDesc}
                 onChange={(e) => setNewRemDesc(e.target.value)}
               />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <input required type="date" value={newRemDate} onChange={(e) => setNewRemDate(e.target.value)} />
-                <input required type="time" value={newRemTime} onChange={(e) => setNewRemTime(e.target.value)} />
+                <Input required type="date" value={newRemDate} onChange={(e) => setNewRemDate(e.target.value)} />
+                <Input required type="time" value={newRemTime} onChange={(e) => setNewRemTime(e.target.value)} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <input
+                <Input
                   aria-label="Timezone"
                   value={newRemTz}
                   onChange={(e) => setNewRemTz(e.target.value)}
                   placeholder="IANA timezone (e.g. UTC)"
                 />
-                <select
+                <Select style={{ minWidth: 120 }}
                   aria-label="Repeat"
                   value={newRemRepeat}
-                  onChange={(e) => setNewRemRepeat(e.target.value as RecurrenceFrequency)}
+                  onChange={(value: string) => setNewRemRepeat(value as RecurrenceFrequency)}
                 >
-                  <option value="never">Does not repeat</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                </select>
+                  <Select.Option value="never">Does not repeat</Select.Option>
+                  <Select.Option value="daily">Daily</Select.Option>
+                  <Select.Option value="weekly">Weekly</Select.Option>
+                  <Select.Option value="monthly">Monthly</Select.Option>
+                </Select>
               </div>
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                 <Button variant="secondary" size="sm" onClick={() => setNewRemOpen(false)}>
@@ -594,69 +595,55 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                 ]}
               />
 
-              <select
+              <Select style={{ minWidth: 120 }}
                 aria-label="Filter by Type"
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value as 'all' | ScheduleItemKind)}
+                onChange={(value: string) => setTypeFilter(value as 'all' | ScheduleItemKind)}
               >
-                <option value="all">All types</option>
-                <option value="event">Events</option>
-                <option value="meeting">Meetings</option>
-              </select>
+                <Select.Option value="all">All types</Select.Option>
+                <Select.Option value="event">Events</Select.Option>
+                <Select.Option value="meeting">Meetings</Select.Option>
+              </Select>
 
               {scope === 'my_work' ? (
-                <select
+                <Select style={{ minWidth: 120 }}
                   aria-label="Filter by Project"
                   value={projectFilter}
-                  onChange={(e) => setProjectFilter(e.target.value)}
+                  onChange={(value: string) => setProjectFilter(value)}
                 >
-                  <option value="">All Projects</option>
-                  <option value="__standalone__">Standalone</option>
+                  <Select.Option value="">All Projects</Select.Option>
+                  <Select.Option value="__standalone__">Standalone</Select.Option>
                   {projects.map((p) => (
-                    <option key={p.projectId} value={p.projectId}>
+                    <Select.Option key={p.projectId} value={p.projectId}>
                       {p.name}
-                    </option>
+                    </Select.Option>
                   ))}
-                </select>
+                </Select>
               ) : null}
 
               {members.length > 0 || teams.length > 0 ? (
-                <select
+                <Select style={{ minWidth: 120 }}
                   aria-label="Filter by Participant"
                   value={participantFilter}
-                  onChange={(e) => setParticipantFilter(e.target.value)}
+                  onChange={(value: string) => setParticipantFilter(value)}
                 >
-                  <option value="">All Participants</option>
+                  <Select.Option value="">All Participants</Select.Option>
                   {members.map((m) => (
-                    <option key={m.membershipId} value={m.membershipId}>
+                    <Select.Option key={m.membershipId} value={m.membershipId}>
                       {m.displayName}
-                    </option>
+                    </Select.Option>
                   ))}
                   {teams.map((t) => (
-                    <option key={t.teamId} value={t.teamId}>
+                    <Select.Option key={t.teamId} value={t.teamId}>
                       Team: {t.name}
-                    </option>
+                    </Select.Option>
                   ))}
-                </select>
+                </Select>
               ) : null}
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>
-                <input
-                  type="checkbox"
-                  checked={prefs.showCancelled}
-                  onChange={(e) => void onUpdatePreferences({ showCancelled: e.target.checked })}
-                />
-                Show cancelled
-              </label>
+              <Checkbox checked={prefs.showCancelled} onChange={(e) => void onUpdatePreferences({ showCancelled: e.target.checked })} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>Show cancelled</Checkbox>
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>
-                <input
-                  type="checkbox"
-                  checked={prefs.hideDeclined}
-                  onChange={(e) => void onUpdatePreferences({ hideDeclined: e.target.checked })}
-                />
-                Hide declined
-              </label>
+              <Checkbox checked={prefs.hideDeclined} onChange={(e) => void onUpdatePreferences({ hideDeclined: e.target.checked })} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>Hide declined</Checkbox>
 
               {canCreate && !isRestricted ? (
                 <>
@@ -889,24 +876,12 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                 </button>
                               ))}
                               {hiddenCount > 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
+                                <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={(e) => {
                                     e.stopPropagation();
                                     setExpandedMonthDays((prev) => ({ ...prev, [cell.dateIso]: true }));
-                                  }}
-                                  style={{
-                                    border: 'none',
-                                    background: 'transparent',
-                                    color: 'var(--cw-link)',
-                                    fontSize: '11px',
-                                    textAlign: 'left',
-                                    padding: '1px 4px',
-                                    cursor: 'pointer'
-                                  }}
-                                >
+                                  }}>
                                   +{hiddenCount} more
-                                </button>
+                                </AntButton>
                               ) : null}
                             </div>
                           );
@@ -962,14 +937,9 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                             {dayLabel} {dayIso.slice(8, 10)}
                           </span>
                           {canCreate && !isRestricted ? (
-                            <button
-                              type="button"
-                              aria-label={`Add on ${dayIso}`}
-                              onClick={() => openNewPopover('event', dayIso, 9)}
-                              style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cw-text-secondary)' }}
-                            >
+                            <AntButton type="text" aria-label={`Add on ${dayIso}`} onClick={() => openNewPopover('event', dayIso, 9)}>
                               +
-                            </button>
+                            </AntButton>
                           ) : null}
                         </div>
                       );
@@ -1151,24 +1121,17 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                 </div>
 
                 <form onSubmit={handleCreateSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <input
+                  <Input
                     required
                     placeholder="Title"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                   />
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <input
-                      type="checkbox"
-                      checked={newIsAllDay}
-                      onChange={(e) => setNewIsAllDay(e.target.checked)}
-                    />
-                    All day
-                  </label>
+                  <Checkbox checked={newIsAllDay} onChange={(e) => setNewIsAllDay(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>All day</Checkbox>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                    <input
+                    <Input
                       type={newIsAllDay ? 'date' : 'datetime-local'}
                       value={newIsAllDay ? newStartsAt.slice(0, 10) : newStartsAt}
                       onChange={(e) => {
@@ -1186,7 +1149,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                         }
                       }}
                     />
-                    <input
+                    <Input
                       type={newIsAllDay ? 'date' : 'datetime-local'}
                       value={newIsAllDay ? newEndsAt.slice(0, 10) : newEndsAt}
                       onChange={(e) =>
@@ -1195,26 +1158,27 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                     />
                   </div>
 
-                  <input
+                  <Input
                     placeholder="Location (optional)"
                     value={newLocation}
                     onChange={(e) => setNewLocation(e.target.value)}
                   />
 
-                  <select
-                    multiple
+                  <Select
+                    mode="multiple"
+                    allowClear
+                    style={{ minWidth: 200 }}
+                    placeholder="Participants (Members)"
                     aria-label="Participants (Members)"
                     value={newMemberIds}
-                    onChange={(e) =>
-                      setNewMemberIds(Array.from(e.target.selectedOptions, (o) => o.value))
-                    }
+                    onChange={(values: string[]) => setNewMemberIds(values)}
                   >
                     {members.map((m) => (
-                      <option key={m.membershipId} value={m.membershipId}>
+                      <Select.Option key={m.membershipId} value={m.membershipId}>
                         {m.displayName}
-                      </option>
+                      </Select.Option>
                     ))}
-                  </select>
+                  </Select>
 
                   <Button variant="ghost" size="sm" onClick={() => setNewExpanded((v) => !v)} style={{ alignSelf: 'flex-start' }}>
                     {newExpanded ? 'Less options' : 'More options'}
@@ -1222,48 +1186,49 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
 
                   {newExpanded ? (
                     <>
-                      <select
+                      <Select style={{ minWidth: 120 }}
                         aria-label="Repeat"
                         value={newRepeat}
-                        onChange={(e) => setNewRepeat(e.target.value as RecurrenceFrequency)}
+                        onChange={(value: string) => setNewRepeat(value as RecurrenceFrequency)}
                       >
-                        <option value="never">Does not repeat</option>
-                        <option value="daily">Daily</option>
-                        <option value="weekly">Weekly</option>
-                        <option value="monthly">Monthly</option>
-                        <option value="yearly">Yearly</option>
-                      </select>
+                        <Select.Option value="never">Does not repeat</Select.Option>
+                        <Select.Option value="daily">Daily</Select.Option>
+                        <Select.Option value="weekly">Weekly</Select.Option>
+                        <Select.Option value="monthly">Monthly</Select.Option>
+                        <Select.Option value="yearly">Yearly</Select.Option>
+                      </Select>
 
-                      <select
-                        multiple
-                        aria-label="Participants (Teams)"
-                        value={newTeamIds}
-                        onChange={(e) =>
-                          setNewTeamIds(Array.from(e.target.selectedOptions, (o) => o.value))
-                        }
-                      >
+                      <Select
+                    mode="multiple"
+                    allowClear
+                    style={{ minWidth: 200 }}
+                    placeholder="Participants (Teams)"
+                    aria-label="Participants (Teams)"
+                    value={newTeamIds}
+                    onChange={(values: string[]) => setNewTeamIds(values)}
+                  >
                         {teams.map((tm) => (
-                          <option key={tm.teamId} value={tm.teamId}>
+                          <Select.Option key={tm.teamId} value={tm.teamId}>
                             {tm.name}
-                          </option>
+                          </Select.Option>
                         ))}
-                      </select>
+                      </Select>
 
-                      <input
+                      <Input
                         type="email"
                         placeholder="External invitee email (optional)"
                         value={newExternalEmail}
                         onChange={(e) => setNewExternalEmail(e.target.value)}
                       />
 
-                      <input
+                      <Input
                         placeholder="Link (optional)"
                         value={newLinkUrl}
                         onChange={(e) => setNewLinkUrl(e.target.value)}
                       />
 
                       {newKind === 'event' ? (
-                        <textarea
+                        <Input.TextArea
                           rows={2}
                           placeholder="Description (optional)"
                           value={newDescription}
@@ -1272,29 +1237,22 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                       ) : null}
 
                       {scope === 'project' ? (
-                        <input readOnly value={currentProjectName ?? 'Current Project'} />
+                        <Input readOnly value={currentProjectName ?? 'Current Project'} />
                       ) : (
-                        <select value={newProjectId} onChange={(e) => setNewProjectId(e.target.value)}>
-                          <option value="">No Project (Standalone)</option>
+                        <Select style={{ minWidth: 120 }} value={newProjectId} onChange={(value: string) => setNewProjectId(value)}>
+                          <Select.Option value="">No Project (Standalone)</Select.Option>
                           {projects
                             .filter((p) => p.canEdit)
                             .map((p) => (
-                              <option key={p.projectId} value={p.projectId}>
+                              <Select.Option key={p.projectId} value={p.projectId}>
                                 {p.name}
-                              </option>
+                              </Select.Option>
                             ))}
-                        </select>
+                        </Select>
                       )}
 
                       {newKind === 'event' && (actorRole === 'owner' || actorRole === 'admin') ? (
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <input
-                            type="checkbox"
-                            checked={newIsOrgWide}
-                            onChange={(e) => setNewIsOrgWide(e.target.checked)}
-                          />
-                          Organisation-wide Event
-                        </label>
+                        <Checkbox checked={newIsOrgWide} onChange={(e) => setNewIsOrgWide(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>Organisation-wide Event</Checkbox>
                       ) : null}
                     </>
                   ) : null}

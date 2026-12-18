@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { openModule, openProject, post, startOwner } from './adaptive-ui-helpers';
+import { openModule, openProject, post, startOwner, chooseOption, openSelectOptions } from './adaptive-ui-helpers';
 
 test('Universal shortcuts work from any screen and use the real actions', async ({ page, request }) => {
   test.setTimeout(150_000);
@@ -68,9 +68,12 @@ test('Universal shortcuts work from any screen and use the real actions', async 
   await page.getByRole('searchbox', { name: 'Search shortcuts' }).fill('files');
   await expect(list.getByText('Go to Files (Work Space)')).toBeVisible();
   await expect(list.getByText('Go to Chat', { exact: true })).toHaveCount(0);
-  await expect(list.locator('option', { hasText: 'Alt+Shift+K (used by Go to Projects)' })).toHaveCount(1);
+  // The key list names the command that already uses a key.
+  await list.getByLabel('Go to Files (Work Space)').click();
+  await expect(openSelectOptions(page).filter({ hasText: 'Alt+Shift+K (used by Go to Projects)' })).toHaveCount(1);
+  await page.keyboard.press('Escape');
   // Turning a shortcut off stops it at once.
-  await list.getByLabel('Go to Files (Work Space)').selectOption('');
+  await chooseOption(page, list.getByLabel('Go to Files (Work Space)'), 'Disabled');
   await openProject(page, projectId);
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await blur();

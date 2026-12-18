@@ -14,6 +14,7 @@ import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 export interface MeetingWorkspaceData {
   meeting: ScheduleItemSummary;
@@ -244,27 +245,27 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}
         >
-          <input required placeholder="Meeting title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+          <Input required placeholder="Meeting title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--cw-space-2)' }}>
-            <input type="datetime-local" value={newStartsAt} onChange={(e) => setNewStartsAt(e.target.value)} />
-            <input type="datetime-local" value={newEndsAt} onChange={(e) => setNewEndsAt(e.target.value)} />
+            <Input type="datetime-local" value={newStartsAt} onChange={(e) => setNewStartsAt(e.target.value)} />
+            <Input type="datetime-local" value={newEndsAt} onChange={(e) => setNewEndsAt(e.target.value)} />
           </div>
           {scope === 'project' ? (
-            <input readOnly value={currentProjectName ?? 'Current Project'} />
+            <Input readOnly value={currentProjectName ?? 'Current Project'} />
           ) : (
-            <select value={newProjectId} onChange={(e) => setNewProjectId(e.target.value)}>
-              <option value="">No Project (Standalone)</option>
+            <Select style={{ minWidth: 120 }} value={newProjectId} onChange={(value: string) => setNewProjectId(value)}>
+              <Select.Option value="">No Project (Standalone)</Select.Option>
               {projects
                 .filter((p) => p.canEdit)
                 .map((p) => (
-                  <option key={p.projectId} value={p.projectId}>
+                  <Select.Option key={p.projectId} value={p.projectId}>
                     {p.name}
-                  </option>
+                  </Select.Option>
                 ))}
-            </select>
+            </Select>
           )}
-          <input placeholder="Location (optional)" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
-          <input placeholder="Link (optional)" value={newLinkUrl} onChange={(e) => setNewLinkUrl(e.target.value)} />
+          <Input placeholder="Location (optional)" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
+          <Input placeholder="Link (optional)" value={newLinkUrl} onChange={(e) => setNewLinkUrl(e.target.value)} />
           <div style={{ display: 'flex', gap: 'var(--cw-space-2)', justifyContent: 'flex-end' }}>
             <Button variant="secondary" size="sm" onClick={() => setCreating(false)}>
               Cancel
@@ -357,7 +358,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
 
         {activeTab === 'agenda' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-            <textarea
+            <Input.TextArea
               aria-label="Agenda"
               rows={8}
               disabled={!meeting.permissions.canEdit || isRestricted}
@@ -369,20 +370,12 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                   void onSaveContent(meeting.id, 'agenda', e.target.value, activeMeeting.agendaRevision);
                 }
               }}
-              style={{
-                width: '100%',
-                padding: '10px',
-                fontSize: '14px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: '1px solid var(--cw-border-strong)',
-                background: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)'
-              }}
+              style={{ width: '100%', fontSize: '14px' }}
             />
           </div>
         ) : activeTab === 'minutes' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-            <textarea
+            <Input.TextArea
               aria-label="Minutes"
               rows={10}
               disabled={!meeting.permissions.canEdit || isRestricted}
@@ -394,15 +387,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                   void onSaveContent(meeting.id, 'minutes', e.target.value, activeMeeting.minutesRevision);
                 }
               }}
-              style={{
-                width: '100%',
-                padding: '10px',
-                fontSize: '14px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: '1px solid var(--cw-border-strong)',
-                background: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)'
-              }}
+              style={{ width: '100%', fontSize: '14px' }}
             />
           </div>
         ) : (
@@ -417,7 +402,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                 }}
                 style={{ display: 'flex', gap: 'var(--cw-space-2)' }}
               >
-                <input
+                <Input
                   placeholder="New Task title…"
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
@@ -563,43 +548,17 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', gap: '6px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setAttachMode('existing')}
-                    style={{
-                      padding: '3px 8px',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      border: `1px solid ${attachMode === 'existing' ? 'var(--cw-selection-border)' : 'var(--cw-border-strong)'}`,
-                      background: attachMode === 'existing' ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
-                      color: attachMode === 'existing' ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
-                      fontWeight: attachMode === 'existing' ? 600 : 500,
-                      fontSize: '12px',
-                      cursor: 'pointer'
-                    }}
-                  >
+                  <AntButton type="primary" onClick={() => setAttachMode('existing')}>
                     Link existing file
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAttachMode('upload')}
-                    style={{
-                      padding: '3px 8px',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      border: `1px solid ${attachMode === 'upload' ? 'var(--cw-selection-border)' : 'var(--cw-border-strong)'}`,
-                      background: attachMode === 'upload' ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
-                      color: attachMode === 'upload' ? 'var(--cw-selection)' : 'var(--cw-text-primary)',
-                      fontWeight: attachMode === 'upload' ? 600 : 500,
-                      fontSize: '12px',
-                      cursor: 'pointer'
-                    }}
-                  >
+                  </AntButton>
+                  <AntButton type="primary" onClick={() => setAttachMode('upload')}>
                     Upload / register file
-                  </button>
+                  </AntButton>
                 </div>
 
                 {attachMode === 'existing' ? (
                   <>
-                    <input
+                    <Input
                       aria-label="Search files to attach"
                       placeholder="Search authorised project or library files…"
                       value={attachQuery}
@@ -611,7 +570,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                           setAttachCandidates(rows.filter((r) => r.isFile));
                         }
                       }}
-                      style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)', background: 'var(--cw-bg-surface)', color: 'var(--cw-text-primary)', fontSize: '12px' }}
+                      style={{ fontSize: '12px' }}
                     />
                     {pickerBusy ? (
                       <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>Loading authorised files…</div>
@@ -674,20 +633,20 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                       }}
                       style={{ fontSize: '12px' }}
                     />
-                    <input
+                    <Input
                       required
                       aria-label="Attachment filename"
                       placeholder="Filename (e.g. Facade-Details-Rev02.pdf)"
                       value={attachDisplayName}
                       onChange={(e) => setAttachDisplayName(e.target.value)}
-                      style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)', background: 'var(--cw-bg-surface)', color: 'var(--cw-text-primary)', fontSize: '12px' }}
+                      style={{ fontSize: '12px' }}
                     />
-                    <input
+                    <Input
                       aria-label="Authorised storage location URL (optional)"
                       placeholder="Authorised storage URL (optional)"
                       value={attachExternalUrl}
                       onChange={(e) => setAttachExternalUrl(e.target.value)}
-                      style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)', background: 'var(--cw-bg-surface)', color: 'var(--cw-text-primary)', fontSize: '12px' }}
+                      style={{ fontSize: '12px' }}
                     />
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
                       <Button variant="secondary" size="sm" onClick={() => setAttachPickerOpen(false)}>
@@ -780,7 +739,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                   gap: 'var(--cw-space-2)'
                 }}
               >
-                <input
+                <Input
                   aria-label="Search related records"
                   placeholder="Search Projects, Notes, Contacts, Files, Meetings…"
                   value={relatedQuery}
@@ -794,7 +753,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                       );
                     }
                   }}
-                  style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)', background: 'var(--cw-bg-surface)', color: 'var(--cw-text-primary)', fontSize: '12px' }}
+                  style={{ fontSize: '12px' }}
                 />
                 {pickerBusy ? (
                   <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>Loading accessible records…</div>
@@ -945,32 +904,25 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center', fontSize: '13px', minWidth: 0 }}>
-          <select aria-label="Filter by time" value={filterTime} onChange={(e) => setFilterTime(e.target.value as 'all' | 'upcoming' | 'past')}>
-            <option value="all">Upcoming &amp; Past</option>
-            <option value="upcoming">Upcoming</option>
-            <option value="past">Past</option>
-          </select>
+          <Select style={{ minWidth: 120 }} aria-label="Filter by time" value={filterTime} onChange={(value: string) => setFilterTime(value as 'all' | 'upcoming' | 'past')}>
+            <Select.Option value="all">Upcoming &amp; Past</Select.Option>
+            <Select.Option value="upcoming">Upcoming</Select.Option>
+            <Select.Option value="past">Past</Select.Option>
+          </Select>
           {scope === 'my_work' ? (
-            <select aria-label="Filter by Project" value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)}>
-              <option value="">All Projects</option>
+            <Select style={{ minWidth: 120 }} aria-label="Filter by Project" value={filterProjectId} onChange={(value: string) => setFilterProjectId(value)}>
+              <Select.Option value="">All Projects</Select.Option>
               {projects.map((p) => (
-                <option key={p.projectId} value={p.projectId}>
+                <Select.Option key={p.projectId} value={p.projectId}>
                   {p.name}
-                </option>
+                </Select.Option>
               ))}
-            </select>
+            </Select>
           ) : null}
-          <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>
-            <input
-              type="checkbox"
-              checked={showCancelled}
-              onChange={(e) => {
+          <Checkbox checked={showCancelled} onChange={(e) => {
                 setShowCancelled(e.target.checked);
                 onToggleShowCancelled?.(e.target.checked);
-              }}
-            />
-            Show cancelled
-          </label>
+              }} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>Show cancelled</Checkbox>
           {canCreate && !isRestricted ? (
             <Button variant="primary" size="sm" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
               + New Meeting

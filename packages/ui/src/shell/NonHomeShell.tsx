@@ -16,6 +16,7 @@ import {
 import { HierarchyNode, HierarchyTree } from '../components/StructureAndForms';
 import { AskSearchComposer } from './AskSearchComposer';
 import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
+import { Button } from 'antd';
 
 export type MyWorkSection =
   | 'my_projects'
@@ -255,26 +256,14 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
     <div className="cw-sidebar-header">
       <span className="cw-sidebar-heading">My Work</span>
       {mobile ? (
-        <button
-          type="button"
-          className="cw-sidebar-toggle-btn"
-          aria-label="Close navigation"
-          onClick={onClose}
-        >
+        <Button type="text" className="cw-sidebar-toggle-btn" aria-label="Close navigation" onClick={onClose}>
           <PanelIcon size={16} />
-        </button>
+        </Button>
       ) : onToggleCollapse ? (
-        <button
-          type="button"
-          className="cw-sidebar-toggle-btn"
-          data-testid="sidebar-collapse-btn"
-          aria-expanded={open}
-          title="Collapse sidebar"
-          onClick={onToggleCollapse}
-        >
+        <Button type="text" className="cw-sidebar-toggle-btn" data-testid="sidebar-collapse-btn" aria-expanded={open} title="Collapse sidebar" onClick={onToggleCollapse}>
           <PanelIcon size={16} />
           <span className="cw-sr-only">Hide My Work sidebar</span>
-        </button>
+        </Button>
       ) : null}
     </div>
     <nav aria-label="My Work sections" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -283,41 +272,17 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
         return (
           <div key={item.id}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
-              <button
-                type="button"
-                className="cw-sidebar-nav-btn"
-                data-testid={`sidebar-${item.id}`}
-                title={withShortcutHint(item.label, SECTION_COMMANDS[item.id])}
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => onSelectSection(item.id)}
-              >
+              <Button type="text" className="cw-sidebar-nav-btn" data-testid={`sidebar-${item.id}`} title={withShortcutHint(item.label, SECTION_COMMANDS[item.id])} aria-current={isActive ? 'page' : undefined} onClick={() => onSelectSection(item.id)}>
                 <span aria-hidden="true" className="cw-sidebar-nav-icon">
                   <DestinationIcon kind={item.id} size={16} />
                 </span>
                 <span>{item.label}</span>
-              </button>
+              </Button>
 
               {item.id === 'my_projects' && myProjectsHierarchy.length > 0 ? (
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  aria-label={expanded ? 'Collapse project hierarchy' : 'Expand project hierarchy'}
-                  onClick={() => setExpanded((prev) => !prev)}
-                  style={{
-                    padding: '6px 8px',
-                    border: 'none',
-                    borderRadius: 'var(--cw-radius-sm)',
-                    background: 'transparent',
-                    color: 'var(--cw-text-secondary)',
-                    font: 'inherit',
-                    fontSize: '12px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    cursor: 'pointer'
-                  }}
-                >
+                <Button type="text" aria-expanded={expanded} aria-label={expanded ? 'Collapse project hierarchy' : 'Expand project hierarchy'} onClick={() => setExpanded((prev) => !prev)} style={{ display: 'inline-flex', alignItems: 'center' }}>
                   {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                </button>
+                </Button>
               ) : null}
             </div>
             {item.id === 'my_projects' && expanded && myProjectsHierarchy.length > 0 ? (
@@ -333,15 +298,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
         );
       })}
       {onOpenChat ? (
-        <button
-          type="button"
-          className="cw-sidebar-nav-btn"
-          data-testid="sidebar-chat"
-          title={withShortcutHint('Chat', 'goChat')}
-          aria-current={chatActive ? 'page' : undefined}
-          aria-label={chatUnread ? `Chat, ${chatUnread > 99 ? '99+' : chatUnread} unread` : undefined}
-          onClick={onOpenChat}
-        >
+        <Button type="text" className="cw-sidebar-nav-btn" data-testid="sidebar-chat" title={withShortcutHint('Chat', 'goChat')} aria-current={chatActive ? 'page' : undefined} aria-label={chatUnread ? `Chat, ${chatUnread > 99 ? '99+' : chatUnread} unread` : undefined} onClick={onOpenChat}>
           <span aria-hidden="true" className="cw-sidebar-nav-icon">
             <DestinationIcon kind="chat" size={16} />
           </span>
@@ -351,7 +308,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
               {chatUnread > 99 ? '99+' : chatUnread}
             </span>
           ) : null}
-        </button>
+        </Button>
       ) : null}
     </nav>
 
@@ -367,34 +324,12 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
         borderTop: '1px solid var(--cw-border-subtle)'
       }}
     >
-      <button
-        type="button"
-        data-testid="pin-section-toggle"
-        aria-expanded={quickAccessOpen}
-        onClick={toggleQuickAccess}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          width: '100%',
-          padding: '4px 10px',
-          border: 'none',
-          borderRadius: 'var(--cw-radius-sm)',
-          background: 'transparent',
-          color: 'var(--cw-text-secondary)',
-          font: 'inherit',
-          fontSize: '12px',
-          fontWeight: 600,
-          letterSpacing: '0.02em',
-          textAlign: 'left',
-          cursor: 'pointer'
-        }}
-      >
+      <Button type="text" data-testid="pin-section-toggle" aria-expanded={quickAccessOpen} onClick={toggleQuickAccess} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', letterSpacing: '0.02em' }}>
         <span>Pinned</span>
         <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center' }}>
           {quickAccessOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </span>
-      </button>
+      </Button>
 
       {quickAccessOpen ? (
           <div
@@ -445,16 +380,10 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                     setOpenMenuPinId(pin.id);
                   }}
                 >
-                  <button
-                    type="button"
-                    title={pin.label}
-                    className="cw-sidebar-pin-btn"
-                    aria-current={isPinActive ? 'page' : undefined}
-                    onClick={() => {
+                  <Button type="text" title={pin.label} className="cw-sidebar-pin-btn" aria-current={isPinActive ? 'page' : undefined} onClick={() => {
                       onOpenQuickAccessItem?.(pin);
                       if (mobile) onClose?.();
-                    }}
-                    onKeyDown={(e) => {
+                    }} onKeyDown={(e) => {
                       if (e.altKey && e.key === 'ArrowUp') {
                         e.preventDefault();
                         movePinByDelta(pin.id, -1);
@@ -462,8 +391,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                         e.preventDefault();
                         movePinByDelta(pin.id, 1);
                       }
-                    }}
-                  >
+                    }}>
                     <span aria-hidden="true" className="cw-sidebar-nav-icon">
                       <QuickAccessObjectIcon
                         targetKind={pin.targetKind}
@@ -482,35 +410,15 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                     >
                       {pin.label}
                     </span>
-                  </button>
+                  </Button>
 
                   <div className="cw-sidebar-qa-actions">
-                    <button
-                      type="button"
-                      className="cw-qa-more"
-                      aria-label={`More actions for ${pin.label}`}
-                      aria-haspopup="menu"
-                      aria-expanded={menuOpen}
-                      data-testid={`quick-access-menu-btn-${pin.targetId}`}
-                      onClick={(e) => {
+                    <Button type="text" className="cw-qa-more" aria-label={`More actions for ${pin.label}`} aria-haspopup="menu" aria-expanded={menuOpen} data-testid={`quick-access-menu-btn-${pin.targetId}`} onClick={(e) => {
                         e.stopPropagation();
                         setOpenMenuPinId((prev) => (prev === pin.id ? null : pin.id));
-                      }}
-                      style={{
-                        flexShrink: 0,
-                        padding: '2px 4px',
-                        border: 'none',
-                        borderRadius: 'var(--cw-radius-sm)',
-                        background: 'transparent',
-                        color: 'var(--cw-text-secondary)',
-                        font: 'inherit',
-                        fontSize: '13px',
-                        lineHeight: 1,
-                        cursor: 'pointer'
-                      }}
-                    >
+                      }} style={{ flexShrink: 0 }}>
                       <More size={14} />
-                    </button>
+                    </Button>
                     <PinToggle
                       pinned
                       visibility="always"
@@ -752,17 +660,10 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
       />
 
       {!mobile && !sidebarOpen ? (
-        <button
-          type="button"
-          className="cw-sidebar-expand-btn"
-          data-testid="sidebar-expand-btn"
-          aria-expanded={false}
-          title="Expand sidebar"
-          onClick={onToggleSidebar}
-        >
+        <Button type="text" className="cw-sidebar-expand-btn" data-testid="sidebar-expand-btn" aria-expanded={false} title="Expand sidebar" onClick={onToggleSidebar}>
           <PanelIcon size={16} />
           <span className="cw-sr-only">Show My Work sidebar</span>
-        </button>
+        </Button>
       ) : null}
 
       <main
@@ -781,20 +682,9 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
                   title="This organisation is read-only. You can still view and search existing work."
                   action={
                     isAdminOrOwner && onReviewSubscription ? (
-                      <button
-                        type="button"
-                        onClick={onReviewSubscription}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: 'var(--cw-link)',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          font: 'inherit'
-                        }}
-                      >
+                      <Button type="text" onClick={onReviewSubscription}>
                         Review subscription →
-                      </button>
+                      </Button>
                     ) : undefined
                   }
                 />

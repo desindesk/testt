@@ -463,6 +463,7 @@ body,
 
 .cw-sidebar-nav-btn,
 .cw-sidebar-tree-btn {
+  justify-content: flex-start;
   position: relative;
   overflow: hidden;
   display: flex;
@@ -843,6 +844,7 @@ body,
 }
 
 .cw-sidebar-pin-btn {
+  justify-content: flex-start;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1044,6 +1046,7 @@ body,
   border-radius: var(--cw-radius-sm);
 }
 .cw-stage-option {
+  justify-content: flex-start;
   display: block;
   width: 100%;
   max-width: 300px;
@@ -1184,6 +1187,7 @@ body,
 .cw-attachment img { border-radius: 4px; object-fit: cover; flex-shrink: 0; }
 .cw-attachment .anticon { flex-shrink: 0; color: var(--cw-text-secondary); }
 .cw-attachment-open {
+  justify-content: flex-start;
   display: inline-flex; align-items: center; gap: var(--cw-space-2); min-width: 0; padding: 0;
   border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
 }
@@ -1230,6 +1234,7 @@ body,
 .cw-modeless-dialog { pointer-events: none; }
 .cw-modeless-dialog .ant-modal { pointer-events: auto; }
 .cw-menu-row {
+  justify-content: flex-start;
   display: flex; align-items: center; gap: var(--cw-space-2); width: 100%; padding: 7px 10px; border: 0;
   border-radius: var(--cw-radius-sm); background: transparent; color: var(--cw-text-primary); font: inherit; font-size: 13px;
   text-align: start; cursor: pointer; overflow-wrap: anywhere;
@@ -1259,6 +1264,7 @@ body,
 .cw-chat-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
 .cw-chat-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .cw-chat-row {
+  justify-content: flex-start;
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: var(--cw-radius-md);
   background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
   content-visibility: auto; contain-intrinsic-size: auto 52px;

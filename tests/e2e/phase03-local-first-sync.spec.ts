@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openModule } from './adaptive-ui-helpers';
+import { openModule, chooseOption } from './adaptive-ui-helpers';
 import { computePayloadDigest } from '@cwos/sync-contracts';
 import { expectStoredNote, noteRow, writeNote } from './project-notes';
 
@@ -49,7 +49,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     // Create a Project offline inside the Section -> lands in Work Space & saves atomically to IndexedDB
     await page.getByTestId('new-project-button').click();
     await page.getByLabel(/Project name/i).fill('Offline Civic Library');
-    await page.getByLabel(/Section \(optional\)/i).selectOption({ label: 'Civic Work' });
+    await chooseOption(page, page.getByLabel(/Section \(optional\)/i), 'Civic Work');
     await page.getByTestId('confirm-new-project').click();
 
     await expect(page.getByRole('heading', { name: 'Offline Civic Library' })).toBeVisible();

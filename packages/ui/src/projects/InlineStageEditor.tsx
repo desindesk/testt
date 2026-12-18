@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, DragHandleIcon, EditIcon } from '../components/
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { LoadingRows, LoadingSpinner } from '../components/Loading';
 import type { OrgStageConfigItem } from './OrgSettingsPanels';
+import { Input } from 'antd';
 
 export interface InlineStageConfiguration {
   load: () => Promise<OrgStageConfigItem[]>;
@@ -179,7 +180,7 @@ export function InlineStageEditor({ mode, configuration, onClose, onDraftChange 
       ) : null}
       {renaming ? (
         <form onSubmit={(event) => { event.preventDefault(); rename(); }}>
-          <input autoFocus aria-label="New Stage name" maxLength={80} value={renaming.label} disabled={saving}
+          <Input autoFocus aria-label="New Stage name" maxLength={80} value={renaming.label} disabled={saving}
             onChange={(event) => setRenaming({ ...renaming, label: event.target.value })} />
           <Button type="submit" size="sm" disabled={saving}>{saving ? <LoadingSpinner size={12} label="Saving" /> : 'Rename'}</Button>
           <Button size="sm" variant="ghost" disabled={saving} onClick={() => { setRenaming(null); setError(''); }}>Cancel</Button>
@@ -187,7 +188,7 @@ export function InlineStageEditor({ mode, configuration, onClose, onDraftChange 
       ) : null}
       {loaded && !renaming ? (
         <form onSubmit={(event) => { event.preventDefault(); add(); }}>
-          <input ref={input} aria-label="Stage name" maxLength={80} value={label} disabled={saving}
+          <Input ref={(field) => { input.current = field?.input ?? null; }} aria-label="Stage name" maxLength={80} value={label} disabled={saving}
             aria-invalid={Boolean(error)} onChange={(event) => { setLabel(event.target.value); setError(''); }} placeholder="Stage name" />
           <Button type="submit" size="sm" variant={mode === 'add' ? 'primary' : 'secondary'} disabled={saving}>
             {saving && mode === 'add' ? <LoadingSpinner size={12} label="Saving" /> : 'Add'}

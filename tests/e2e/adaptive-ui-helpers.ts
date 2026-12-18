@@ -166,3 +166,16 @@ export const scanLayout = (page: Page) => page.evaluate(() => {
   }));
   return { pageOverflow: document.documentElement.scrollWidth - view, unreachable: [...new Set(unreachable)].slice(0, 6), overlaps };
 });
+
+/** The open Ant Design Select dropdown's options. */
+export const openSelectOptions = (page: Page) =>
+  page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option');
+
+/** Opens an Ant Design Select (the combobox, its label or its wrapper) and picks an option by its visible label. */
+export async function chooseOption(page: Page, select: Locator, label: string | RegExp) {
+  const combobox = (await select.getAttribute('role')) === 'combobox' ? select : select.getByRole('combobox').first();
+  await combobox.click();
+  const exact = typeof label === 'string' ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : label;
+  await openSelectOptions(page).filter({ hasText: exact }).first().click();
+  await expect(openSelectOptions(page)).toHaveCount(0);
+}
