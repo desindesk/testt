@@ -1,6 +1,5 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import '@fontsource-variable/inter';
 import '@cwos/ui/tokens.css';
 import { DesignSystemProvider, applyAppearanceTheme, type AppearanceMode } from '@cwos/ui';
 import { App } from './App';
@@ -17,7 +16,7 @@ try {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <DesignSystemProvider allowDevOverrides={false}>
+    <DesignSystemProvider>
       <App />
     </DesignSystemProvider>
   </React.StrictMode>

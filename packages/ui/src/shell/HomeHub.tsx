@@ -111,31 +111,6 @@ export function computeTimeOfDayGreeting(
   return resolved ? `${salutation}, ${resolved}.` : `${salutation}.`;
 }
 
-/**
- * Approved semantic colours for the Home destination row (Equilibrium Enhanced module shortcuts):
- * My Work Indigo · Projects Blue · Library Green · People Yellow · Contacts Orange · Organisation Settings Neutral.
- * Values come from the shared --cw-tile-* tokens, which also carry the Dark appearance.
- */
-const TILE_TOKENS: Record<HomeDestination, string> = {
-  my_work: 'my-work',
-  projects: 'projects',
-  library: 'library',
-  people: 'people',
-  contacts: 'contacts',
-  org_settings: 'settings'
-};
-
-const tileStyle = (id: HomeDestination) => {
-  const t = TILE_TOKENS[id];
-  return {
-    '--cw-tile-bg': `var(--cw-tile-${t}-bg)`,
-    '--cw-tile-hover-bg': `var(--cw-tile-${t}-hover-bg)`,
-    '--cw-tile-border': `var(--cw-tile-${t}-border)`,
-    '--cw-tile-hover-border': `var(--cw-tile-${t}-hover-border)`,
-    '--cw-tile-fg': `var(--cw-tile-${t}-fg)`
-  } as React.CSSProperties;
-};
-
 const DESTINATION_COMMANDS: Record<HomeDestination, WorkspaceShortcut> = {
   my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
 };
@@ -234,7 +209,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               title={withShortcutHint(dest.label, DESTINATION_COMMANDS[dest.id])}
               onClick={() => onNavigate(dest.id)}
             >
-              <span className="cw-home-tile-icon" aria-hidden="true" style={tileStyle(dest.id)}>
+              <span className="cw-home-tile-icon" aria-hidden="true">
                 <DestinationIcon kind={dest.id} size={22} />
               </span>
               <span>{dest.label}</span>
