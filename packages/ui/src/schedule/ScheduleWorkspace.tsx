@@ -513,7 +513,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                       <div style={{ fontWeight: 500, color: 'var(--cw-text-primary)' }}>
                         {r.description}
                         {r.isRecurring ? (
-                          <span aria-label="Repeats" style={{ marginLeft: '6px', color: 'var(--cw-ai, #7650A8)', fontWeight: 600 }}>
+                          <span aria-label="Repeats" style={{ marginLeft: '6px', color: 'var(--cw-ai)', fontWeight: 600 }}>
                             ↻
                           </span>
                         ) : null}
@@ -847,7 +847,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                     fontWeight: cell.isToday ? 700 : 500,
                                     background: cell.isToday ? 'var(--cw-selection)' : 'transparent',
                                     color: cell.isToday
-                                      ? 'var(--cw-selection-fg, #FFFFFF)'
+                                      ? 'var(--cw-selection-fg)'
                                       : cell.isCurrentMonth
                                         ? 'var(--cw-text-primary)'
                                         : 'var(--cw-text-disabled)'

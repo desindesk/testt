@@ -160,8 +160,9 @@ function dispatchShortcut(event: KeyboardEvent) {
     target instanceof HTMLElement &&
     (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"], [role="combobox"]'))
   )) return;
+  // An Ant Design overlay that is playing its closing motion (a "-leave" motion class) no longer blocks shortcuts.
   if (Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"], dialog[open]'))
-    .some((element) => element.getClientRects().length > 0)) return;
+    .some((element) => element.getClientRects().length > 0 && !element.closest('[class*="-leave"]'))) return;
 
   const isMac = /Mac/.test(navigator.platform);
   const matching = preferred(Array.from(registrations).filter(({ command }) => {

@@ -910,7 +910,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         <div>
           <strong style={{ color: 'var(--cw-text-primary)' }}>{m.title}</strong>
           {m.recurrenceRule && m.recurrenceRule.frequency !== 'never' ? (
-            <span aria-label="Repeats" style={{ marginLeft: '6px', fontSize: '11px', color: 'var(--cw-ai, #7650A8)', fontWeight: 600 }}>
+            <span aria-label="Repeats" style={{ marginLeft: '6px', fontSize: '11px', color: 'var(--cw-ai)', fontWeight: 600 }}>
               ↻
             </span>
           ) : null}

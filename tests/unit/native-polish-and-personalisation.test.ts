@@ -245,32 +245,24 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
         })
       ).toBeNull();
 
-      // Renders modal cleanly with Manage Subscription and Dismiss actions
-      const modalHtml = renderToStaticMarkup(
-        React.createElement(OwnerExpiryReminderModal, {
-          reminder: at3Days,
-          orgName: 'Studio Meridian',
-          onManageSubscription: () => undefined,
-          onDismiss: () => undefined
-        })
-      );
-      expect(modalHtml).toContain('Your subscription expires in 3 days');
-      expect(modalHtml).toContain('Manage Subscription');
-      expect(modalHtml).toContain('Dismiss');
+      // The modal itself is rendered in tests/unit/design-system.test.tsx (antd Modal renders into a portal).
     });
   });
 
   describe('Profile theme switcher & branded startup surfaces', () => {
-    it('renders Light, Dark, and System Default options with accurate aria-pressed state', () => {
+    it('renders Light, Dark, and System Default as an Ant Design Segmented radio group with the current choice selected', () => {
       const html = renderToStaticMarkup(
         React.createElement(AppearanceSwitcher, {
           value: 'dark',
           onChange: () => undefined
         })
       );
-      expect(html).toContain('data-testid="appearance-option-light" aria-pressed="false"');
-      expect(html).toContain('data-testid="appearance-option-dark" aria-pressed="true"');
-      expect(html).toContain('data-testid="appearance-option-system" aria-pressed="false"');
+      expect(html).toContain('role="radiogroup"');
+      expect(html).toContain('aria-label="Appearance"');
+      for (const id of ['light', 'dark', 'system']) expect(html).toContain(`data-testid="appearance-option-${id}"`);
+      const selected = html.match(/ant-segmented-item-selected[^]*?data-testid="appearance-option-([a-z]+)"/);
+      expect(selected?.[1]).toBe('dark');
+      expect(html.match(/type="radio"[^>]*checked=""/g)).toHaveLength(1);
     });
 
     it('renders branded web bootstrap loader and secure Electron splash window options', () => {

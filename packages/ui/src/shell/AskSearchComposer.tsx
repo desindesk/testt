@@ -252,7 +252,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
       <Sparkle
         size={20}
         style={{
-          color: aiAvailable ? 'var(--cw-ai, #7650A8)' : 'var(--cw-text-secondary)',
+          color: aiAvailable ? 'var(--cw-ai)' : 'var(--cw-text-secondary)',
           flexShrink: 0
         }}
       />

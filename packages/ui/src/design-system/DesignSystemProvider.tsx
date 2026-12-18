@@ -1,6 +1,6 @@
 import { App as AntApp, ConfigProvider, theme, type ThemeConfig } from 'antd';
 import enGB from 'antd/locale/en_GB';
-import { useLayoutEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSystemAppearance, type AppearanceMode } from './appearance.js';
 import { buildAntdCssVariables } from './antdTokenBridge.js';
 
@@ -16,11 +16,28 @@ import { buildAntdCssVariables } from './antdTokenBridge.js';
  * Application layout CSS reads a few CSS variables; they are filled from the resolved official tokens
  * (see antdTokenBridge), so every surface follows the same Ant Design values in both modes.
  */
-export function buildThemeConfig(options: { isDark: boolean; reducedMotion: boolean }): ThemeConfig {
+export function buildThemeConfig(options: { isDark: boolean; reducedMotion: boolean; coarsePointer?: boolean }): ThemeConfig {
   return {
     algorithm: options.isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-    token: options.reducedMotion ? { motion: false } : undefined
+    token: options.reducedMotion ? { motion: false } : undefined,
+    // Finger-sized menu rows on touch screens, through Menu's own component token.
+    components: options.coarsePointer ? { Menu: { itemHeight: 44 } } : undefined
   };
+}
+
+function useCoarsePointer(): boolean {
+  const query = '(hover: none), (pointer: coarse)';
+  const [coarse, setCoarse] = useState(
+    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const list = window.matchMedia(query);
+    const onChange = () => setCoarse(list.matches);
+    list.addEventListener?.('change', onChange);
+    return () => list.removeEventListener?.('change', onChange);
+  }, []);
+  return coarse;
 }
 
 export interface DesignSystemProviderProps {
@@ -31,7 +48,11 @@ export interface DesignSystemProviderProps {
 
 export function DesignSystemProvider({ children, appearance }: DesignSystemProviderProps) {
   const { isDark, reducedMotion } = useSystemAppearance(appearance);
-  const themeConfig = useMemo(() => buildThemeConfig({ isDark, reducedMotion }), [isDark, reducedMotion]);
+  const coarsePointer = useCoarsePointer();
+  const themeConfig = useMemo(
+    () => buildThemeConfig({ isDark, reducedMotion, coarsePointer }),
+    [isDark, reducedMotion, coarsePointer]
+  );
   const cssVariables = useMemo(() => buildAntdCssVariables(theme.getDesignToken(themeConfig)), [themeConfig]);
 
   useLayoutEffect(() => {

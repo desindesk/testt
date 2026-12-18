@@ -787,7 +787,7 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
                         style={{
                           background: 'transparent',
                           border: 'none',
-                          color: 'var(--cw-link, #2458AE)',
+                          color: 'var(--cw-link)',
                           fontWeight: 600,
                           cursor: 'pointer',
                           font: 'inherit'

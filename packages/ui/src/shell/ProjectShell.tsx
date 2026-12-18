@@ -221,9 +221,9 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
                 style={{
                   padding: '8px 12px',
                   border: 'none',
-                  borderBottom: `2px solid ${active ? 'var(--cw-selection, #5046C8)' : 'transparent'}`,
+                  borderBottom: `2px solid ${active ? 'var(--cw-selection)' : 'transparent'}`,
                   background: 'transparent',
-                  color: active ? 'var(--cw-selection, #5046C8)' : 'var(--cw-text-secondary)',
+                  color: active ? 'var(--cw-selection)' : 'var(--cw-text-secondary)',
                   font: 'inherit',
                   fontWeight: active ? 600 : 500,
                   cursor: 'pointer'

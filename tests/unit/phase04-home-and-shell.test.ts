@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import {
   AskSearchComposer,
   ContextualState,
-  EQUILIBRIUM_ENHANCED_COMPONENT_TOKENS,
   GlobalHeader,
   HomeHub,
   NonHomeShell,
@@ -378,15 +377,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     const pinBtnMatch = sidebarPinSelected.match(/<button[^>]*class="cw-sidebar-pin-btn"[^>]*>/);
     expect(pinBtnMatch).toBeTruthy();
     expect(pinBtnMatch![0]).toContain('aria-current="page"');
-    const pinNav = EQUILIBRIUM_ENHANCED_COMPONENT_TOKENS.navigation;
-    expect(pinNav.sidebarItemSelectedBg).toBe('#F2F0F9');
-    expect(pinNav.sidebarItemSelectedText).toBe('#5046C8');
-    expect(pinNav.sidebarItemSelectedIcon).toBe('#5046C8');
-    expect(pinNav.sidebarItemHoverBg).toBe('#F0F1F4');
-    expect(pinNav.sidebarItemText).toBe('#182137');
-    expect(pinNav.sidebarItemIcon).toBe('#646B78');
-
-    // Shared SegmentedControl renders cw-segmented / cw-segmented-btn and clear aria-selected
+    // Shared SegmentedControl (tablist mode) renders official Ant Design Tabs with the current tab selected
     const segmentedHtml = renderToStaticMarkup(
       React.createElement(SegmentedControl, {
         ariaLabel: 'Project lifecycle filter',
@@ -400,9 +391,9 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         ]
       })
     );
-    expect(segmentedHtml).toContain('class="cw-segmented"');
-    expect(segmentedHtml).toContain('class="cw-segmented-btn cw-segmented-btn--sm"');
-    expect(segmentedHtml).toContain('aria-selected="true"');
+    expect(segmentedHtml).toContain('ant-tabs');
+    expect(segmentedHtml).toContain('role="tab"');
+    expect(segmentedHtml.match(/aria-selected="true"/g)).toHaveLength(1);
 
     // Composer placeholder validation
     const homeComposer = renderToStaticMarkup(

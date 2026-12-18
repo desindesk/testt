@@ -41,13 +41,13 @@ export interface ProjectDashboardViewProps {
 }
 
 const CHART_COLOURS = [
-  'var(--cw-chart-1, #4385DE)',
-  'var(--cw-chart-2, #39A982)',
-  'var(--cw-chart-3, #EF965A)',
-  'var(--cw-chart-4, #7971E4)',
-  'var(--cw-chart-5, #D95567)',
-  'var(--cw-chart-6, #A184E3)',
-  'var(--cw-chart-unset, #D5D8DF)'
+  'var(--cw-chart-1)',
+  'var(--cw-chart-2)',
+  'var(--cw-chart-3)',
+  'var(--cw-chart-4)',
+  'var(--cw-chart-5)',
+  'var(--cw-chart-6)',
+  'var(--cw-chart-unset)'
 ];
 
 /** Work Space drill-down filters use '__UNSET__' for the Not set bucket (domain file-engine contract). */

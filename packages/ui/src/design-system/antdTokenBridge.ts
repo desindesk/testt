@@ -5,8 +5,8 @@ import type { GlobalToken } from 'antd';
  * names a few CSS variables; every one of them is filled here from the official resolved design token, so no
  * colour, radius, font, shadow or spacing value is defined anywhere else.
  *
- * Former custom families (Carbon actions, Indigo selection, Violet AI, VIBGYOR tiles, advisory yellow) map onto
- * Ant Design's own semantic families: primary, info (link), success, warning, error and neutral fills.
+ * Former custom colour families map onto Ant Design's own semantic families: primary, info (link), success,
+ * warning, error and neutral fills.
  */
 export function buildAntdCssVariables(token: GlobalToken): Record<string, string> {
   const px = (value: number) => `${value}px`;
@@ -33,6 +33,8 @@ export function buildAntdCssVariables(token: GlobalToken): Record<string, string
     '--cw-bg-canvas': token.colorBgLayout,
     '--cw-surface-canvas': token.colorBgLayout,
     '--cw-bg-surface': token.colorBgContainer,
+    '--cw-bg-elevated': token.colorBgElevated,
+    '--cw-bg-mask': token.colorBgMask,
     '--cw-bg-subtle': token.colorFillQuaternary,
     '--cw-bg-daylight': token.colorFillQuaternary,
     '--cw-surface-daylight': token.colorFillQuaternary,
@@ -48,7 +50,7 @@ export function buildAntdCssVariables(token: GlobalToken): Record<string, string
     '--cw-border-separation': token.colorSplit,
     '--cw-border-strong': token.colorBorder,
     '--cw-border-control': token.colorBorder,
-    '--cw-profile-outline': token.colorBorder,
+    '--cw-profile-outline': token.colorText,
     // Primary (actions, selection, focus)
     '--cw-primary-action': primary.base,
     '--cw-primary-hover': primary.hover,

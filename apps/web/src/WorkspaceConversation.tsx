@@ -125,7 +125,7 @@ export function WorkspaceConversation({
                     fontWeight: 600,
                     fontSize: '14px',
                     color: 'var(--cw-text-primary)',
-                    background: 'var(--cw-user-bubble, #F0F1F4)',
+                    background: 'var(--cw-user-bubble)',
                     padding: '6px 12px',
                     borderRadius: 'var(--cw-radius-md)'
                   }}

@@ -244,7 +244,7 @@ export const ToastUndoBanner: React.FC<{
         style={{
           background: 'transparent',
           border: 'none',
-          color: 'var(--cw-link-soft, #8ABEFF)',
+          color: 'var(--cw-link-soft)',
           fontWeight: 600,
           cursor: 'pointer',
           font: 'inherit'

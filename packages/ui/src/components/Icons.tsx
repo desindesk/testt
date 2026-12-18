@@ -1,7 +1,5 @@
 /**
- * Centralized UI iconography backed by @ant-design/icons v6.3.4.
- * Unifies the Light Spectrum — Equilibrium Enhanced v1.0 icon exports with
- * existing Creative Work OS shell destination & quick-access icons.
+ * Every application icon, from the official @ant-design/icons 6.3.4 set only. No custom SVG icons.
  */
 import {
   AppstoreOutlined,
@@ -35,6 +33,7 @@ import {
   SmileOutlined,
   LogoutOutlined,
   QuestionCircleOutlined,
+  RobotOutlined,
   MoreOutlined,
   PlusOutlined,
   ProjectOutlined,
@@ -69,7 +68,7 @@ function wrap<T extends { style?: CSSProperties; className?: string }>(
   );
 }
 
-/* ── Official Equilibrium Enhanced v1.0 centralized icon exports ── */
+/* ── Shared icon exports ── */
 export const ChevronDown = wrap(DownOutlined, 14);
 export const ChevronRight = wrap(RightOutlined, 14);
 export const ChevronUp = wrap(UpOutlined, 14);
@@ -105,24 +104,10 @@ export const AttachIcon = wrap(PaperClipOutlined, 18);
 export const EmojiIcon = wrap(SmileOutlined, 18);
 export const ChatIcon = wrap(MessageOutlined, 18);
 
-/* ── Product AI brand mark (custom SVG retained) ── */
-export const Sparkle = ({ size = 20, ...rest }: P) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    stroke="none"
-    aria-hidden="true"
-    focusable={false}
-    {...rest}
-  >
-    <path d="M12 2.5c.5 4.8 2.7 7 7.5 7.5-4.8.5-7 2.7-7.5 7.5-.5-4.8-2.7-7-7.5-7.5 4.8-.5 7-2.7 7.5-7.5Z" />
-    <path d="M19 15.5c.2 2 1 2.8 3 3-2 .2-2.8 1-3 3-.2-2-1-2.8-3-3 2-.2 2.8-1 3-3Z" />
-  </svg>
-);
+/* ── AI & Search (official RobotOutlined) ── */
+export const Sparkle = wrap(RobotOutlined, 20);
 
-/* ── Home destination and conversation icons (filled, used on pastel tiles) ── */
+/* ── Home destination and conversation icons (filled) ── */
 export const HomeFilled = wrap(AntHomeFilled, 24);
 export const FolderFilled = wrap(AntFolderFilled, 24);
 export const DocFilled = wrap(FileTextFilled, 24);
@@ -131,30 +116,13 @@ export const PersonFilled = wrap(UserOutlined, 24);
 export const GearFilled = wrap(SettingFilled, 24);
 export const NoteFilled = wrap(FileFilled, 24);
 
-/* ── Formal Luminous outlined destination icons ── */
+/* ── Outlined destination icons ── */
 export const HomeOutlinedIcon = wrap(HomeOutlined, 22);
 export const FileTextOutlinedIcon = wrap(FileTextOutlined, 22);
 export const ContactsOutlinedIcon = wrap(ContactsOutlined, 22);
 export const SettingOutlinedIcon = wrap(SettingOutlined, 22);
 
-/* ── Approved Northlight Studio static geometric brand mark (reference/dev only) ── */
-export const NorthlightLogoMark = ({ size = 52, ...rest }: P) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 48 48"
-    fill="none"
-    aria-hidden="true"
-    focusable={false}
-    {...rest}
-  >
-    <rect width="48" height="48" rx="11" fill="var(--cw-brand-mark-bg, #182137)" />
-    <polygon points="11.5,22.5 23.2,15.5 23.2,25.5 11.5,32.5" fill="var(--cw-brand-mark-fg, #FFFFFF)" />
-    <polygon points="24.8,22.5 36.5,15.5 36.5,25.5 24.8,32.5" fill="var(--cw-brand-mark-fg, #FFFFFF)" />
-  </svg>
-);
-
-/* ── Legacy-compatible CWOS shell icon wrappers (backed by @ant-design/icons) ── */
+/* ── Shell icon helpers ── */
 export interface IconProps {
   size?: number;
 }

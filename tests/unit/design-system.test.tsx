@@ -3,73 +3,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { theme } from 'antd';
+import { evaluateOwnerExpiryReminder } from '@cwos/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  ARCHIVED_REFERENCE_VARIANTS,
-  BALANCED_SECTION_TREATMENTS,
-  Bell,
-  BoardsIcon,
-  ChevronDown,
+  AppearanceSwitcher,
   ContextMenu,
-  CWOS_FONT_FAMILY,
+  OwnerExpiryReminderModal,
   DeleteIcon,
   DesignSystemProvider,
-  DevThemeSwitcher,
-  EQUILIBRIUM_ENHANCED_COMPONENT_TOKENS,
-  EQUILIBRIUM_ENHANCED_FOUNDATION,
-  EQUILIBRIUM_ENHANCED_SEMANTIC,
-  FolderIcon,
-  LIGHT_SPECTRUM_EQUILIBRIUM,
-  LIGHT_SPECTRUM_FOUNDATION,
-  MeetingsIcon,
-  MICRO_SPECTRUM_COLORS,
-  MonitorIcon,
-  MoonIcon,
-  NorthlightLogoMark,
-  OFFICIAL_DESIGN_SYSTEM_VARIANT,
-  OverflowMenu,
-  PinIcon,
-  PinnedIcon,
+  Dialog,
   PinToggle,
-  ScheduleIcon,
-  SearchIcon,
+  SegmentedControl,
   SemanticBanner,
-  SendIcon,
   Sparkle,
   StatusTag,
-  SunIcon,
-  TasksIcon,
-  buildAntTheme,
-  buildEquilibriumEnhancedCssVars,
-  resolveDark,
-  resolveSectionTreatment,
-  useDesignSystem,
+  buildAntdCssVariables,
+  buildThemeConfig,
+  resolveDark
 } from '@cwos/ui';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
-
-function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  return [
-    parseInt(clean.slice(0, 2), 16),
-    parseInt(clean.slice(2, 4), 16),
-    parseInt(clean.slice(4, 6), 16),
-  ];
-}
-
-function relativeLuminance(hex: string): number {
-  const [r, g, b] = hexToRgb(hex).map((c) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-}
-
-function contrastRatio(fg: string, bg: string): number {
-  const l1 = relativeLuminance(fg);
-  const l2 = relativeLuminance(bg);
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-}
 
 function collectSourceFiles(dir: string, exts = new Set(['.ts', '.tsx', '.css'])): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -106,11 +60,17 @@ function installMatchMedia(systemDark = false, reducedMotion = false) {
   });
 }
 
-describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
+describe('Official Ant Design 6.7.2 design system', () => {
   beforeEach(() => {
     installMatchMedia(false, false);
+    // jsdom has no ResizeObserver; antd Tabs measures its tab list with one.
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
     window.localStorage.clear();
-    window.history.replaceState({}, '', '/');
+    document.documentElement.removeAttribute('data-theme');
   });
 
   afterEach(() => {
@@ -118,311 +78,156 @@ describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
     vi.restoreAllMocks();
   });
 
-  it('resolves light, dark, and system appearance modes accurately', () => {
+  it('resolves light, dark, and system appearance modes', () => {
     expect(resolveDark('light', true)).toBe(false);
     expect(resolveDark('dark', false)).toBe(true);
     expect(resolveDark('system', false)).toBe(false);
     expect(resolveDark('system', true)).toBe(true);
   });
 
-  it('builds AntD v6 theme with Inter Variable, popup zIndex, Carbon button primary, and reduced-motion flag', () => {
-    const lightTheme = buildAntTheme({ isDark: false, reducedMotion: false });
-    expect(lightTheme.token?.fontFamily).toBe(CWOS_FONT_FAMILY);
-    expect(lightTheme.token?.fontFamily).toContain('Inter Variable');
-    expect(lightTheme.token?.colorPrimary).toBe('#5046C8');
-    expect(lightTheme.components?.Button?.colorPrimary).toBe('#182137');
-    expect(lightTheme.token?.zIndexPopupBase).toBeGreaterThanOrEqual(1050);
+  it('uses only the official default and dark algorithms, with motion off for reduced motion', () => {
+    const light = buildThemeConfig({ isDark: false, reducedMotion: false });
+    expect(light.algorithm).toBe(theme.defaultAlgorithm);
+    expect(light.token).toBeUndefined();
+    expect(light.components).toBeUndefined();
 
-    const reducedTheme = buildAntTheme({ isDark: true, reducedMotion: true });
-    expect(reducedTheme.token?.motion).toBe(false);
+    const dark = buildThemeConfig({ isDark: true, reducedMotion: true });
+    expect(dark.algorithm).toBe(theme.darkAlgorithm);
+    expect(dark.token).toEqual({ motion: false });
   });
 
-  it('locks Equilibrium Enhanced v1.0 in production mode across all override vectors', () => {
-    expect(OFFICIAL_DESIGN_SYSTEM_VARIANT).toBe('equilibrium-enhanced');
-    expect(ARCHIVED_REFERENCE_VARIANTS).toEqual(['minimal', 'balanced', 'equilibrium']);
-
-    // Simulate hostile URL query param and localStorage dev override
-    window.history.replaceState({}, '', '/?theme=minimal');
-    window.localStorage.setItem('cwos.dev.themeVariant', 'balanced');
-
-    function LockedProbe() {
-      const ds = useDesignSystem();
-      return (
-        <div>
-          <span data-testid="probe-variant">{ds?.variant}</span>
-          <span data-testid="probe-locked">{String(ds?.isLocked)}</span>
-          <span data-testid="probe-page-default">{ds?.pageDefault}</span>
-          <span data-testid="probe-root-default">{ds?.rootDefault}</span>
-          <button
-            type="button"
-            data-testid="attempt-switch"
-            onClick={() => {
-              ds?.setPageDefault('minimal');
-              ds?.setDevVariant('equilibrium');
-            }}
-          >
-            Attempt switch
-          </button>
-          <DevThemeSwitcher enabled />
-        </div>
-      );
+  it('fills layout CSS variables from the official resolved tokens in Light and Dark', () => {
+    for (const isDark of [false, true]) {
+      const token = theme.getDesignToken(buildThemeConfig({ isDark, reducedMotion: false }));
+      const vars = buildAntdCssVariables(token);
+      expect(vars['--cw-text-primary']).toBe(token.colorText);
+      expect(vars['--cw-bg-canvas']).toBe(token.colorBgLayout);
+      expect(vars['--cw-bg-surface']).toBe(token.colorBgContainer);
+      expect(vars['--cw-selection']).toBe(token.colorPrimary);
+      expect(vars['--cw-ai']).toBe(token.colorPrimary);
+      expect(vars['--cw-danger']).toBe(token.colorError);
+      expect(vars['--cw-warning']).toBe(token.colorWarning);
+      expect(vars['--cw-success']).toBe(token.colorSuccess);
+      expect(vars['--cw-radius-md']).toBe(`${token.borderRadius}px`);
+      expect(vars['--cw-font-sans']).toBe(token.fontFamily);
     }
+    const lightPrimary = theme.getDesignToken({ algorithm: theme.defaultAlgorithm }).colorPrimary;
+    expect(lightPrimary.toLowerCase()).toBe('#1677ff');
+  });
 
+  it('applies the chosen appearance to the document so portals inherit it', () => {
+    document.documentElement.setAttribute('data-theme', 'dark');
     render(
-      <DesignSystemProvider
-        allowDevOverrides={false}
-        variant="minimal"
-        defaultVariant="balanced"
-      >
-        <LockedProbe />
+      <DesignSystemProvider>
+        <span>content</span>
       </DesignSystemProvider>
     );
-
-    expect(screen.getByTestId('probe-variant').textContent).toBe('equilibrium-enhanced');
-    expect(screen.getByTestId('probe-page-default').textContent).toBe('equilibrium-enhanced');
-    expect(screen.getByTestId('probe-root-default').textContent).toBe('equilibrium-enhanced');
-    expect(screen.getByTestId('probe-locked').textContent).toBe('true');
-
-    fireEvent.click(screen.getByTestId('attempt-switch'));
-    expect(screen.getByTestId('probe-variant').textContent).toBe('equilibrium-enhanced');
-    expect(screen.getByTestId('probe-page-default').textContent).toBe('equilibrium-enhanced');
-
-    // DevThemeSwitcher must render nothing when production lock is active
-    expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.queryByText(/Theme:/i)).toBeNull();
+    const darkToken = theme.getDesignToken({ algorithm: theme.darkAlgorithm });
+    const root = document.documentElement;
+    expect(root.dataset.cwosMode).toBe('dark');
+    expect(root.style.colorScheme).toBe('dark');
+    expect(root.style.getPropertyValue('--cw-bg-surface')).toBe(darkToken.colorBgContainer);
+    expect(root.classList.contains('cw-theme-equilibrium-enhanced')).toBe(false);
   });
 
-  it('propagates theme attributes, classes, and CSS variables to documentElement for portals in Light mode only', () => {
-    const { rerender } = render(
-      <DesignSystemProvider allowDevOverrides={false} appearance="light">
-        <div data-testid="child">Content</div>
-      </DesignSystemProvider>
-    );
-
-    expect(document.documentElement.dataset.cwosTheme).toBe('equilibrium-enhanced');
-    expect(document.documentElement.dataset.cwosMode).toBe('light');
-    expect(document.documentElement.classList.contains('cw-theme-equilibrium-enhanced')).toBe(true);
-    expect(document.documentElement.classList.contains('cw-theme-light')).toBe(true);
-    expect(document.documentElement.style.getPropertyValue('--cw-primary-action')).toBe('#182137');
-    expect(document.documentElement.style.getPropertyValue('--cw-selection')).toBe('#5046C8');
-
-    // Switching user appearance to dark must remove Light-only inline vars so dark tokens apply
-    rerender(
-      <DesignSystemProvider allowDevOverrides={false} appearance="dark">
-        <div data-testid="child">Content</div>
-      </DesignSystemProvider>
-    );
-
-    expect(document.documentElement.dataset.cwosTheme).toBe('equilibrium-enhanced');
-    expect(document.documentElement.dataset.cwosMode).toBe('dark');
-    expect(document.documentElement.classList.contains('cw-theme-dark')).toBe(true);
-    expect(document.documentElement.style.getPropertyValue('--cw-primary-action')).toBe('');
-  });
-
-  it('preserves frozen 3-layer Equilibrium Enhanced tokens with all 7 VIBGYOR families and WCAG AA contrast', () => {
-    expect(Object.isFrozen(EQUILIBRIUM_ENHANCED_FOUNDATION)).toBe(true);
-    expect(Object.isFrozen(EQUILIBRIUM_ENHANCED_SEMANTIC)).toBe(true);
-    expect(Object.isFrozen(EQUILIBRIUM_ENHANCED_COMPONENT_TOKENS)).toBe(true);
-
-    expect(EQUILIBRIUM_ENHANCED_FOUNDATION.neutral.carbon).toBe('#182137');
-    expect(EQUILIBRIUM_ENHANCED_FOUNDATION.neutral.white).toBe('#FFFFFF');
-    expect(EQUILIBRIUM_ENHANCED_FOUNDATION.neutral.daylight).toBe('#FAFAFC');
-    expect(EQUILIBRIUM_ENHANCED_FOUNDATION.neutral.divider).toBe('#E5E7EC');
-    expect(EQUILIBRIUM_ENHANCED_FOUNDATION.neutral.controlBorder).toBe('#858D9B');
-    expect(EQUILIBRIUM_ENHANCED_FOUNDATION.neutral.secondaryText).toBe('#646B78');
-
-    // Verify all 7 VIBGYOR families x 6 levels exist
-    const families = ['violet', 'indigo', 'blue', 'green', 'yellow', 'orange', 'red'] as const;
-    const levels = ['tint', 'light', 'soft', 'expressive', 'functional', 'deep'] as const;
-    for (const fam of families) {
-      const scale = EQUILIBRIUM_ENHANCED_FOUNDATION.spectrum[fam];
-      expect(scale).toBeDefined();
-      for (const lvl of levels) {
-        expect(scale[lvl]).toMatch(/^#[0-9A-Fa-f]{6}$/);
-      }
-    }
-
-    // Verify approved Home module shortcut assignments
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional['My Work'].family).toBe('indigo');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional['My Work'].foreground).toBe('#5046C8');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.Projects.family).toBe('blue');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.Projects.foreground).toBe('#2458AE');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.Library.family).toBe('green');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.Library.foreground).toBe('#226C53');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.People.family).toBe('yellow');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.People.foreground).toBe('#795300');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.Contacts.family).toBe('orange');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.Contacts.foreground).toBe('#9B4C19');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.Settings.family).toBe('neutral');
-    expect(EQUILIBRIUM_ENHANCED_SEMANTIC.moduleShortcutsOptional.Settings.foreground).toBe('#424956');
-
-    // WCAG 2.2 AA contrast verification on approved functional pairs
-    expect(contrastRatio('#182137', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#646B78', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#5046C8', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#2458AE', '#EDF5FF')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#226C53', '#EDF8F2')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#795300', '#FFF5D9')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#9B4C19', '#FFF1E7')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#A92E43', '#FDECF0')).toBeGreaterThanOrEqual(4.5);
-
-    // Verify approved circular AI Send button tokens
-    expect(EQUILIBRIUM_ENHANCED_COMPONENT_TOKENS.ai.composerSend).toEqual({
-      disabledBg: '#F0F1F4',
-      disabledIcon: '#A2A9B8',
-      readyBg: '#F0EAF8',
-      readyIcon: '#7650A8',
-      hoverBg: '#E5D9F4',
-      hoverIcon: '#7650A8',
-      pressedBg: '#7650A8',
-      pressedIcon: '#FFFFFF',
-    });
-
-    const vars = buildEquilibriumEnhancedCssVars();
-    expect(vars['--cw-surface-canvas']).toBe('#FFFFFF');
-    expect(vars['--cw-selection']).toBe('#5046C8');
-    expect(vars['--cw-ai']).toBe('#7650A8');
-    expect(vars['--cw-ai-send-disabled-bg']).toBe('#F0F1F4');
-    expect(vars['--cw-ai-send-disabled-icon']).toBe('#A2A9B8');
-    expect(vars['--cw-ai-send-bg']).toBe('#F0EAF8');
-    expect(vars['--cw-ai-send-icon']).toBe('#7650A8');
-    expect(vars['--cw-ai-send-hover-bg']).toBe('#E5D9F4');
-    expect(vars['--cw-ai-send-pressed-bg']).toBe('#7650A8');
-    expect(vars['--cw-ai-send-pressed-icon']).toBe('#FFFFFF');
-    expect(LIGHT_SPECTRUM_FOUNDATION.primaryText).toBe('#182137');
-    expect(LIGHT_SPECTRUM_EQUILIBRIUM.selection).toBe('#5046C8');
-  });
-
-  it('preserves archived dev comparison variants only when allowDevOverrides is enabled', () => {
-    expect(resolveSectionTreatment(BALANCED_SECTION_TREATMENTS, 'home-projects')).toBeDefined();
-
-    function SwitchProbe() {
-      const ds = useDesignSystem();
-      return (
-        <div>
-          <span data-testid="dev-variant">{ds?.variant}</span>
-          <DevThemeSwitcher enabled />
-        </div>
-      );
-    }
-
+  it('renders shared components as genuine Ant Design components', () => {
+    const onChange = vi.fn();
     render(
-      <DesignSystemProvider allowDevOverrides defaultVariant="equilibrium-enhanced">
-        <SwitchProbe />
-      </DesignSystemProvider>
-    );
-    expect(screen.getByTestId('dev-variant').textContent).toBe('equilibrium-enhanced');
-  });
-
-  it('renders shared icons, OverflowMenu, SemanticBanner, StatusTag, and static NorthlightLogoMark without SpectralEdge', () => {
-    expect(MICRO_SPECTRUM_COLORS).toEqual([
-      '#D95567',
-      '#EF965A',
-      '#FFD66E',
-      '#39A982',
-      '#4385DE',
-      '#7971E4',
-      '#A184E3',
-    ]);
-
-    const onAction = vi.fn();
-    render(
-      <DesignSystemProvider allowDevOverrides={false}>
-        <SemanticBanner tone="advisory" title="Notice" description="Subscription check" />
+      <DesignSystemProvider>
+        <SemanticBanner tone="advisory" title="Notice">Subscription check</SemanticBanner>
         <StatusTag tone="success">Active</StatusTag>
-        <OverflowMenu
-          label="Item options"
-          actions={[{ id: 'rename', label: 'Rename', onSelect: onAction }]}
-        />
-        <Bell />
-        <FolderIcon />
-        <BoardsIcon />
-        <TasksIcon />
-        <ScheduleIcon />
-        <MeetingsIcon />
-        <PinIcon />
-        <PinnedIcon />
-        <DeleteIcon />
-        <SearchIcon />
-        <SendIcon />
-        <ChevronDown />
-        <SunIcon />
-        <MoonIcon />
-        <MonitorIcon />
+        <SegmentedControl ariaLabel="Views" value="a" onChange={onChange} options={[{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }]} />
+        <SegmentedControl mode="group" ariaLabel="Show" value="x" onChange={onChange} options={[{ id: 'x', label: 'All' }, { id: 'y', label: 'Unread' }]} />
+        <AppearanceSwitcher value="dark" onChange={onChange} />
+        <Dialog open title="Rename" onClose={vi.fn()}>
+          <input aria-label="Name" />
+        </Dialog>
         <Sparkle />
-        <NorthlightLogoMark />
       </DesignSystemProvider>
     );
-
-    expect(screen.getByText('Notice')).toBeTruthy();
-    expect(screen.getByText('Active')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Item options' })).toBeTruthy();
-    // NorthlightLogoMark must remain static without animate/feDropShadow tags
-    const svgs = document.querySelectorAll('svg');
-    expect(svgs.length).toBeGreaterThan(0);
-    for (const svg of svgs) {
-      expect(svg.querySelector('animate, animateTransform, feDropShadow')).toBeNull();
-    }
+    expect(screen.getByText('Notice').closest('.ant-alert')).not.toBeNull();
+    expect(screen.getByText('Active').closest('.ant-tag')).not.toBeNull();
+    const tab = screen.getByRole('tab', { name: 'Beta' });
+    expect(tab.closest('.ant-tabs')).not.toBeNull();
+    fireEvent.click(tab);
+    expect(onChange).toHaveBeenCalledWith('b');
+    expect(screen.getByRole('radiogroup', { name: 'Show' }).classList.contains('ant-segmented')).toBe(true);
+    const appearance = screen.getByRole('radiogroup', { name: 'Appearance' });
+    expect(appearance.querySelector('.ant-segmented-item-selected [data-testid="appearance-option-dark"]')).not.toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Rename' }).closest('.ant-modal')).not.toBeNull();
+    expect(document.querySelector('.anticon-robot')).not.toBeNull();
   });
 
-  it('enforces codebase governance: no @desindesk/ui, no --dd- variables, no competing icon libs, single root provider', () => {
+  it('shows the Owner expiry reminder as an antd Modal with Manage Subscription and Dismiss', () => {
+    const reminder = evaluateOwnerExpiryReminder({
+      role: 'owner',
+      orgId: 'org-1',
+      accountId: 'acc-owner',
+      orgLifecycle: 'active',
+      expiresAtIso: '2026-12-21T12:00:00.000Z',
+      nowMs: Date.parse('2026-12-18T12:00:00.000Z')
+    });
+    const onDismiss = vi.fn();
+    render(
+      <DesignSystemProvider>
+        <OwnerExpiryReminderModal reminder={reminder} orgName="Studio Meridian" onManageSubscription={vi.fn()} onDismiss={onDismiss} />
+      </DesignSystemProvider>
+    );
+    const dialog = screen.getByRole('dialog', { name: /Your subscription expires in 3 days/ });
+    expect(dialog.closest('.ant-modal')).not.toBeNull();
+    expect(screen.getByTestId('owner-expiry-manage-btn').textContent).toBe('Manage Subscription');
+    fireEvent.click(screen.getByTestId('owner-expiry-dismiss-btn'));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps no legacy design system: no custom theme, variants, palettes, fonts or decorative edges', () => {
     const uiFiles = collectSourceFiles(path.join(REPO_ROOT, 'packages/ui/src'));
     const webFiles = collectSourceFiles(path.join(REPO_ROOT, 'apps/web/src'));
     const mobileFiles = collectSourceFiles(path.join(REPO_ROOT, 'apps/mobile/src'));
-    const desktopFiles = collectSourceFiles(path.join(REPO_ROOT, 'apps/desktop'));
-    const allUiSource = [...uiFiles, ...webFiles, ...mobileFiles, ...desktopFiles];
-
-    for (const file of allUiSource) {
+    const desktopFiles = ['main', 'preload', 'renderer', 'demo-server'].flatMap((dir) => collectSourceFiles(path.join(REPO_ROOT, 'apps/desktop', dir)));
+    const source = [...uiFiles, ...webFiles, ...mobileFiles, ...desktopFiles];
+    const banned: Array<[RegExp, string]> = [
+      [/@desindesk\/ui|@equilibrium\/ui/, 'legacy package'],
+      [/--dd-[a-z0-9-]+/, 'legacy --dd- variable'],
+      [/Equilibrium|Formal Luminous|Light Spectrum|VIBGYOR|SpectralEdge|cw-spectral-edge/, 'legacy design-system name'],
+      [/cw-theme-(?:equilibrium|minimal|balanced|light|dark)\b/, 'legacy theme class'],
+      [/allowDevOverrides|DevThemeSwitcher|themeVariant/, 'variant switching'],
+      [/@fontsource|Inter Variable/, 'custom font override'],
+      [/from ['"](?:lucide-react|@mui\/icons-material|react-icons|@fortawesome\/[^'"]+|@radix-ui\/[^'"]+)['"]/, 'unapproved library']
+    ];
+    for (const file of source) {
       const content = fs.readFileSync(file, 'utf8');
-      expect(content, `Unexpected @desindesk/ui in ${file}`).not.toMatch(/@desindesk\/ui/);
-      expect(content, `Unexpected @equilibrium/ui in ${file}`).not.toMatch(/@equilibrium\/ui/);
-      expect(content, `Legacy --dd- token in ${file}`).not.toMatch(/--dd-[a-z0-9-]+/);
-      expect(content, `Prohibited SpectralEdge reference in ${file}`).not.toMatch(/\bcw-spectral-edge\b/);
-      expect(content, `Unapproved icon library in ${file}`).not.toMatch(
-        /from ['"](?:lucide-react|@mui\/icons-material|react-icons|@fortawesome\/[^'"]+)['"]/
-      );
+      for (const [pattern, what] of banned) expect(content, `${what} in ${file}`).not.toMatch(pattern);
     }
+    expect(fs.existsSync(path.join(REPO_ROOT, 'packages/ui/src/design-system/theme.ts'))).toBe(false);
+    expect(fs.existsSync(path.join(REPO_ROOT, 'packages/ui/src/design-system/tokens.ts'))).toBe(false);
 
-    // Legacy Tailwind fallback colors must not remain in migrated production components
-    for (const file of [...uiFiles, ...webFiles, ...mobileFiles]) {
-      const content = fs.readFileSync(file, 'utf8');
-      expect(content, `Legacy Tailwind fallback hex in ${file}`).not.toMatch(
-        /#(?:fecaca|991b1b|1d4ed8|0b1120|6366f1|fef2f2)\b/i
-      );
-    }
+    const css = fs.readFileSync(path.join(REPO_ROOT, 'packages/ui/src/tokens/tokens.css'), 'utf8');
+    expect(css, 'tokens.css defines its own colours').not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+    expect(css, 'tokens.css overrides antd component colours').not.toMatch(/\.ant-btn-primary/);
 
-    // Verify package.json has no @desindesk/ui
     const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
-    expect(rootPkg.dependencies?.['@desindesk/ui']).toBeUndefined();
-    expect(rootPkg.dependencies?.['@ant-design/icons']).toBe('6.3.4');
     expect(rootPkg.dependencies?.antd).toBe('6.7.2');
+    expect(rootPkg.dependencies?.['@ant-design/icons']).toBe('6.3.4');
+    const uiPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/ui/package.json'), 'utf8'));
+    expect(uiPkg.dependencies?.['@fontsource-variable/inter']).toBeUndefined();
 
-    // Verify web & mobile entry points mount DesignSystemProvider locked to Equilibrium Enhanced
     const webMain = fs.readFileSync(path.join(REPO_ROOT, 'apps/web/src/main.tsx'), 'utf8');
-    expect(webMain).toContain('<DesignSystemProvider allowDevOverrides={false}>');
+    expect(webMain.match(/<DesignSystemProvider\b/g)).toHaveLength(1);
+    const provider = fs.readFileSync(path.join(REPO_ROOT, 'packages/ui/src/design-system/DesignSystemProvider.tsx'), 'utf8');
+    expect(provider.match(/<ConfigProvider\b/g)).toHaveLength(1);
 
-    const mobileApp = fs.readFileSync(path.join(REPO_ROOT, 'apps/mobile/src/App.tsx'), 'utf8');
-    const mobileProviders = mobileApp.match(/<DesignSystemProvider\b[^>]*>/g) ?? [];
-    expect(mobileProviders).toHaveLength(2);
-    for (const provider of mobileProviders) {
-      expect(provider).toContain('allowDevOverrides={false}');
-      expect(provider).toContain('appearance={appearance}');
-    }
-
-    // Verify no unicode pushpin emoji remains in UI components
-    for (const file of uiFiles) {
-      const content = fs.readFileSync(file, 'utf8');
-      expect(content, `Unexpected pushpin emoji in ${file}`).not.toContain('\u{1F4CC}');
-    }
+    const icons = fs.readFileSync(path.join(REPO_ROOT, 'packages/ui/src/components/Icons.tsx'), 'utf8');
+    expect(icons, 'Icons.tsx draws its own SVG').not.toContain('<svg');
   });
 
-  it('renders shared PinToggle states and ContextMenu destructive Delete Task item cleanly', () => {
+  it('renders PinToggle states and the ContextMenu destructive item as an official antd danger menu item', () => {
     const onParentClick = vi.fn();
     const onToggle = vi.fn();
     const onDelete = vi.fn();
 
     render(
-      <DesignSystemProvider allowDevOverrides={false}>
+      <DesignSystemProvider>
         <div onClick={onParentClick}>
           <PinToggle
             pinned={false}
@@ -471,7 +276,7 @@ describe('Light Spectrum — Equilibrium Enhanced v1.0 Design System', () => {
     expect(onParentClick).not.toHaveBeenCalled();
 
     const deleteItem = screen.getByRole('menuitem', { name: 'Delete Task' });
-    expect(deleteItem.className).toContain('cw-menu-item--danger');
+    expect(deleteItem.className).toContain('ant-menu-item-danger');
     expect(deleteItem.querySelector('.anticon-delete')).not.toBeNull();
     fireEvent.click(deleteItem);
     expect(onDelete).toHaveBeenCalledTimes(1);

@@ -313,8 +313,8 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                         fontSize: '10.5px',
                         padding: '2px 7px',
                         borderRadius: '99px',
-                        background: b.sharingMode === 'shared' ? 'var(--cw-success-bg, #EDF8F2)' : 'var(--cw-bg-subtle)',
-                        color: b.sharingMode === 'shared' ? 'var(--cw-success, #226C53)' : 'var(--cw-text-muted)',
+                        background: b.sharingMode === 'shared' ? 'var(--cw-success-bg)' : 'var(--cw-bg-subtle)',
+                        color: b.sharingMode === 'shared' ? 'var(--cw-success)' : 'var(--cw-text-muted)',
                         fontWeight: 600
                       }}
                     >
@@ -435,7 +435,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                   gap: '6px'
                 }}
               >
-                <div style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--cw-selection, #5046C8)', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--cw-selection)', textTransform: 'uppercase' }}>
                   {tpl.isCustom ? 'Custom · ' : ''}{tpl.category}
                 </div>
                 <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{tpl.name}</div>

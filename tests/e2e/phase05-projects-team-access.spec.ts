@@ -38,7 +38,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // 2. Navigate to Global Projects, verify compact UI, build Section + Subsection hierarchy, reorder, rename & create Project
     await openModule(page, 'projects');
     await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
-    await expect(page.getByTestId('projects-filter-active')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Active', exact: true })).toHaveAttribute('aria-selected', 'true');
 
     await page.getByLabel('New section name').focus();
     await page.keyboard.press('Alt+Shift+p');

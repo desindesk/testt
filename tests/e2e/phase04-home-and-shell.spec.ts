@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeNote } from './project-notes';
-import { goHome, openModule } from './adaptive-ui-helpers';
+import { SELECTED_BG, TEXT, goHome, openModule } from './adaptive-ui-helpers';
 
 const VALID_1X1_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -65,11 +65,11 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     const accountTrigger = page.getByRole('button', { name: /Account menu/i });
     await accountTrigger.hover();
     await expect(accountTrigger).toHaveAttribute('aria-expanded', 'false');
-    await expect(accountTrigger).toHaveCSS('border-top-color', 'rgb(24, 33, 55)');
-    await expect(accountTrigger).toHaveCSS('background-color', 'rgb(242, 240, 249)');
+    await expect(accountTrigger).toHaveCSS('border-top-color', TEXT);
+    await expect(accountTrigger).toHaveCSS('background-color', SELECTED_BG);
     await page.screenshot({ path: test.info().outputPath('profile-hover-light.png') });
     await accountTrigger.click();
-    await expect(accountTrigger).toHaveCSS('border-top-color', 'rgb(24, 33, 55)');
+    await expect(accountTrigger).toHaveCSS('border-top-color', TEXT);
     await page.screenshot({ path: test.info().outputPath('profile-open-light.png') });
     await expect(page.getByTestId('account-menu-identity')).toContainText('phase04.owner@atelier.test');
     await expect(page.getByTestId('account-menu-identity')).not.toContainText('Role:');

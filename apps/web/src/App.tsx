@@ -1453,7 +1453,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       const mac = /Mac/.test(navigator.platform);
       const target = event.target instanceof HTMLElement ? event.target : null;
       const typing = Boolean(target && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"], [role="combobox"]')));
-      const overlayOpen = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')).some((el) => el.getClientRects().length > 0);
+      const overlayOpen = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')).some((el) => el.getClientRects().length > 0 && !el.closest('[class*="-leave"]'));
       // Ctrl/Cmd+K: AI & Search. Works while typing elsewhere too, as search shortcuts do in most apps.
       if ((mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k' && !overlayOpen) {
         if (invokeWorkspaceShortcut('focusSearch')) event.preventDefault();
@@ -4568,7 +4568,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         </div>
       ))}
       {quarantineError ? (
-        <span data-testid="quarantine-error-msg" style={{ color: 'var(--cw-danger, #A92E43)' }}>
+        <span data-testid="quarantine-error-msg" style={{ color: 'var(--cw-danger)' }}>
           {quarantineError}
         </span>
       ) : null}

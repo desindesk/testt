@@ -20,7 +20,7 @@ function outsideOverlays(event: Event): TemporaryOverlay[] {
 
 function isDestructiveTarget(event: Event): boolean {
   return event.composedPath().some((target) =>
-    target instanceof Element && target.matches('.ant-btn-dangerous, .cw-menu-item--danger, [data-destructive="true"]')
+    target instanceof Element && target.matches('.ant-btn-dangerous, .ant-menu-item-danger, .ant-dropdown-menu-item-danger, [data-destructive="true"]')
   );
 }
 
