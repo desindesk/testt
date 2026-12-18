@@ -17,6 +17,7 @@ import {
   PeopleWorkspaceProps,
   TeamImpactSummaryView
 } from './PeopleTypes';
+import { Checkbox } from 'antd';
 
 function initialsFor(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -1350,17 +1351,10 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             </p>
           ) : (
             eligibleAddMembers.map((m) => (
-              <label key={m.membershipId} style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', fontSize: '13px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={selectedAddMemberIds.includes(m.membershipId)}
-                  onChange={() => void toggleAddMemberSelection(m.membershipId)}
-                />
-                <span>
+              <Checkbox checked={selectedAddMemberIds.includes(m.membershipId)} onChange={() => void toggleAddMemberSelection(m.membershipId)} key={m.membershipId} style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', fontSize: '13px', cursor: 'pointer' }}><span>
                   <strong>{m.displayName}</strong>
                   {m.designation ? ` · ${m.designation}` : ''}
-                </span>
-              </label>
+                </span></Checkbox>
             ))
           )}
         </div>
@@ -1415,20 +1409,13 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                   {delta.preservedReason}
                 </div>
                 {delta.canRetainAsIndividualWithFullAccess ? (
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '12px', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={retainProjectIds.includes(delta.projectId)}
-                      onChange={(e) => {
+                  <Checkbox checked={retainProjectIds.includes(delta.projectId)} onChange={(e) => {
                         setRetainProjectIds((prev) =>
                           e.target.checked
                             ? [...prev, delta.projectId]
                             : prev.filter((id) => id !== delta.projectId)
                         );
-                      }}
-                    />
-                    <span>Retain individually as Project Team Member (Full Access action)</span>
-                  </label>
+                      }} style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '12px', cursor: 'pointer' }}><span>Retain individually as Project Team Member (Full Access action)</span></Checkbox>
                 ) : null}
               </div>
             ))}

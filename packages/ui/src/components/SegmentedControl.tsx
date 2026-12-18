@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { Segmented } from 'antd';
+import { Tabs } from './StructureAndForms';
 
 export interface SegmentedOption<T extends string = string> {
   id: T;
@@ -21,7 +23,8 @@ export interface SegmentedControlProps<T extends string = string> {
 }
 
 /**
- * Shared segmented control built on Equilibrium Enhanced Indigo selection tokens.
+ * Switches between views (`tablist`, official Ant Design Tabs) or picks one value (`group`, official Ant Design
+ * Segmented, a labelled radio group).
  */
 export function SegmentedControl<T extends string = string>({
   options,
@@ -32,38 +35,43 @@ export function SegmentedControl<T extends string = string>({
   size = 'md',
   testId,
   className,
-  style,
+  style
 }: SegmentedControlProps<T>) {
-  const isTablist = mode === 'tablist';
-  const btnClass = size === 'sm' ? 'cw-segmented-btn cw-segmented-btn--sm' : 'cw-segmented-btn';
-
+  if (mode === 'tablist') {
+    return (
+      <Tabs
+        items={options}
+        activeId={value}
+        onSelect={(id) => onChange(id as T)}
+        ariaLabel={ariaLabel}
+        size={size === 'sm' ? 'small' : 'middle'}
+        testId={testId}
+        className={className}
+        style={style}
+      />
+    );
+  }
   return (
-    <div
-      role={isTablist ? 'tablist' : 'group'}
+    <Segmented<T>
       aria-label={ariaLabel}
       data-testid={testId}
-      className={className ? `cw-segmented ${className}` : 'cw-segmented'}
+      className={className}
       style={style}
-    >
-      {options.map((opt) => {
-        const selected = opt.id === value;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            role={isTablist ? 'tab' : undefined}
-            aria-selected={isTablist ? selected : undefined}
-            aria-pressed={!isTablist ? selected : undefined}
-            aria-label={opt.ariaLabel}
-            data-testid={opt.testId}
-            disabled={opt.disabled}
-            className={btnClass}
-            onClick={() => onChange(opt.id)}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
+      size={size === 'sm' ? 'small' : 'middle'}
+      value={value}
+      onChange={(next) => onChange(next)}
+      options={options.map((opt) => ({
+        value: opt.id,
+        disabled: opt.disabled,
+        label:
+          opt.testId || opt.ariaLabel ? (
+            <span data-testid={opt.testId} aria-label={opt.ariaLabel}>
+              {opt.label}
+            </span>
+          ) : (
+            opt.label
+          )
+      }))}
+    />
   );
 }

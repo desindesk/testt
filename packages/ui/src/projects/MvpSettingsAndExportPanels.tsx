@@ -3,6 +3,7 @@ import { Button } from '../components/Button';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { Dialog } from '../components/Overlays';
 import { ContextualState, StructuredFormWrapper } from '../components/StructureAndForms';
+import { Checkbox } from 'antd';
 
 export interface BillingStatusViewModel {
   orgId: string;
@@ -585,17 +586,17 @@ export const ProfileNotificationPreferencesPanel: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--cw-space-4)', marginTop: '4px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <strong>In-app Notifications</strong>
-          <label><input type="checkbox" checked={Boolean(inApp.tasks)} onChange={() => toggleInApp('tasks')} /> Task assignments &amp; updates</label>
-          <label><input type="checkbox" checked={Boolean(inApp.mentions)} onChange={() => toggleInApp('mentions')} /> Direct mentions &amp; replies</label>
-          <label><input type="checkbox" checked={Boolean(inApp.schedule)} onChange={() => toggleInApp('schedule')} /> Schedule invitations &amp; changes</label>
-          <label><input type="checkbox" checked={Boolean(inApp.reminders)} onChange={() => toggleInApp('reminders')} /> Due Reminders</label>
+          <Checkbox checked={Boolean(inApp.tasks)} onChange={() => toggleInApp('tasks')}>Task assignments &amp; updates</Checkbox>
+          <Checkbox checked={Boolean(inApp.mentions)} onChange={() => toggleInApp('mentions')}>Direct mentions &amp; replies</Checkbox>
+          <Checkbox checked={Boolean(inApp.schedule)} onChange={() => toggleInApp('schedule')}>Schedule invitations &amp; changes</Checkbox>
+          <Checkbox checked={Boolean(inApp.reminders)} onChange={() => toggleInApp('reminders')}>Due Reminders</Checkbox>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <strong>Email Notifications</strong>
-          <label><input type="checkbox" checked={Boolean(email.tasks)} onChange={() => toggleEmail('tasks')} /> Task assignments &amp; updates</label>
-          <label><input type="checkbox" checked={Boolean(email.mentions)} onChange={() => toggleEmail('mentions')} /> Direct mentions &amp; replies</label>
-          <label><input type="checkbox" checked={Boolean(email.schedule)} onChange={() => toggleEmail('schedule')} /> Schedule invitations &amp; changes</label>
-          <label><input type="checkbox" checked={Boolean(email.reminders)} onChange={() => toggleEmail('reminders')} /> Due Reminders</label>
+          <Checkbox checked={Boolean(email.tasks)} onChange={() => toggleEmail('tasks')}>Task assignments &amp; updates</Checkbox>
+          <Checkbox checked={Boolean(email.mentions)} onChange={() => toggleEmail('mentions')}>Direct mentions &amp; replies</Checkbox>
+          <Checkbox checked={Boolean(email.schedule)} onChange={() => toggleEmail('schedule')}>Schedule invitations &amp; changes</Checkbox>
+          <Checkbox checked={Boolean(email.reminders)} onChange={() => toggleEmail('reminders')}>Due Reminders</Checkbox>
         </div>
       </div>
       {statusMsg ? (

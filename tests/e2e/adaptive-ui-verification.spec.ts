@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CARBON, CLEAR, INDIGO, LAVENDER, LONG_NAME, LONG_STAGE, insideViewport, look, openModule, openProject, openSidebar, persona, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { CLEAR, DARK_TEXT, PRIMARY, SELECTED_BG, TEXT, LONG_NAME, LONG_STAGE, insideViewport, look, openModule, openProject, openSidebar, persona, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
 
 test.use({ video: process.env.CWOS_E2E_VIDEO === '1' ? 'on' : 'off', viewport: { width: 1280, height: 800 } });
 
@@ -14,18 +14,18 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   await away();
   const rest = await look(trigger);
   const bellAt = await bell.boundingBox();
-  expect(rest).toMatchObject({ border: CLEAR, borderWidth: '1px', background: CLEAR, nameColour: CARBON });
+  expect(rest).toMatchObject({ border: CLEAR, borderWidth: '1px', background: CLEAR, nameColour: TEXT });
   await shot(page, info, 'profile-1-rest');
 
   // Hover anywhere: avatar, name and arrow are one control.
   for (const part of [0.06, 0.5, 0.95]) {
     await away();
     await page.mouse.move(rest.box[0]! + rest.box[2]! * part, rest.box[1]! + rest.box[3]! / 2);
-    await expect(trigger).toHaveCSS('border-top-color', CARBON);
-    await expect(trigger).toHaveCSS('background-color', LAVENDER);
+    await expect(trigger).toHaveCSS('border-top-color', TEXT);
+    await expect(trigger).toHaveCSS('background-color', SELECTED_BG);
   }
   const hover = await look(trigger);
-  expect(hover.nameColour).toBe(CARBON);
+  expect(hover.nameColour).toBe(TEXT);
   expect(hover.box).toEqual(rest.box);
   expect(hover.radius).toBeGreaterThanOrEqual(hover.box[3]! / 2);
   await expect(trigger).toHaveCSS('cursor', 'pointer');
@@ -36,8 +36,8 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   await trigger.click();
   await expect(menu).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Help & Guide' }).hover();
-  await expect(trigger).toHaveCSS('border-top-color', CARBON);
-  await expect(trigger).toHaveCSS('background-color', LAVENDER);
+  await expect(trigger).toHaveCSS('border-top-color', TEXT);
+  await expect(trigger).toHaveCSS('background-color', SELECTED_BG);
   expect((await look(trigger)).box).toEqual(rest.box);
   expect(await bell.boundingBox()).toEqual(bellAt);
   await expect(page.getByTestId('account-menu-identity')).toContainText(LONG_NAME);
@@ -54,14 +54,14 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   const theme = (name: string) => menu.getByRole('menuitemradio', { name, exact: true });
   await theme('Light').click();
   await away();
-  await expect(theme('Light')).toHaveCSS('background-color', LAVENDER);
-  await expect(theme('Light')).toHaveCSS('color', INDIGO);
+  await expect(theme('Light')).toHaveCSS('background-color', SELECTED_BG);
+  await expect(theme('Light')).toHaveCSS('color', PRIMARY);
   await theme('Dark').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(menu).toBeVisible();
   await away();
   await expect(theme('Dark')).toHaveAttribute('aria-checked', 'true');
-  await expect(trigger).toHaveCSS('border-top-color', 'rgb(244, 246, 251)');
+  await expect(trigger).toHaveCSS('border-top-color', DARK_TEXT);
   await shot(page, info, 'profile-4-dark');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -116,8 +116,8 @@ test('Stages: inline add, validate, rename, reorder, deactivate, sync and permis
   await page.getByRole('option', { name: 'Concept Design' }).click();
   await expect(pill(0)).toHaveText('Concept Design');
   await pill(0).click();
-  await expect(page.getByRole('option', { name: 'Concept Design' })).toHaveCSS('background-color', LAVENDER);
-  await expect(page.getByRole('option', { name: 'Concept Design' })).toHaveCSS('color', INDIGO);
+  await expect(page.getByRole('option', { name: 'Concept Design' })).toHaveCSS('background-color', SELECTED_BG);
+  await expect(page.getByRole('option', { name: 'Concept Design' })).toHaveCSS('color', PRIMARY);
   await shot(page, info, 'stage-1-picker');
 
   // Empty, duplicate, outside click with a draft, Escape, then one request for a double submit.

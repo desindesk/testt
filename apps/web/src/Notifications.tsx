@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button, SegmentedControl, SemanticBanner } from '@cwos/ui';
 import { webApiClient } from './api/client';
+import { Button as AntButton } from 'antd';
 
 export type ConsolidatedNotice = Awaited<
   ReturnType<typeof webApiClient.listConsolidatedNotifications>
@@ -145,29 +146,15 @@ export function Notifications({
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 'var(--cw-space-2)' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
+                  <AntButton type="text" onClick={() => {
                       setError('');
                       if (isUnread && !offline) {
                         void onRead(n.id).catch(() => undefined);
                       }
                       onOpenTarget?.(n);
-                    }}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      padding: 0,
-                      margin: 0,
-                      textAlign: 'left',
-                      color: 'var(--cw-text-primary)',
-                      font: 'inherit',
-                      fontWeight: isUnread ? 600 : 500,
-                      cursor: onOpenTarget ? 'pointer' : 'default'
-                    }}
-                  >
+                    }} style={{ justifyContent: 'flex-start', textAlign: 'start', margin: 0 }}>
                     {n.title}
-                  </button>
+                  </AntButton>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                     {isUnread ? (
                       <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-link)' }}>

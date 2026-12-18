@@ -21,6 +21,7 @@ import {
   AttachmentChip, Avatar, MessageText, QUICK_REACTIONS, canEditMessage, dayLabel, fileSize, isImageAttachment, listTime, referenceLabel, timeLabel
 } from './ChatParts';
 import { useChatTimeline } from './useChatTimeline';
+import { Checkbox, Input, Button as AntButton } from 'antd';
 
 export interface ChatWorkspaceProps {
   api: ChatApi;
@@ -191,7 +192,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
             <PlusIcon size={13} /> New
           </Button>
         </header>
-        <input ref={searchInput} type="search" className="cw-chat-search" aria-label="Search conversations and messages" placeholder="Search conversations and messages"
+        <Input ref={(field) => { searchInput.current = field?.input ?? null; }} type="search" className="cw-chat-search" aria-label="Search conversations and messages" placeholder="Search conversations and messages"
           title={workspaceShortcutLabel('searchChat')} value={query} onChange={(e) => { setError(''); setQuery(e.target.value); }}
           onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }} />
         {!searching ? (
@@ -209,12 +210,12 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
               {shown.map(row)}
               {results.messages.length ? <h2>Messages</h2> : null}
               {results.messages.map((hit) => (
-                <button key={hit.messageId} type="button" className="cw-chat-row" data-testid="chat-search-hit" onClick={() => onSelect({ conversationId: hit.conversationId, messageId: hit.messageId })}>
+                <AntButton type="text" key={hit.messageId} className="cw-chat-row" data-testid="chat-search-hit" onClick={() => onSelect({ conversationId: hit.conversationId, messageId: hit.messageId })}>
                   <span className="cw-chat-row-text">
                     <span className="cw-chat-row-top"><span className="cw-chat-row-title">{hit.conversationTitle}</span><time dateTime={hit.createdAt}>{listTime(hit.createdAt)}</time></span>
                     <span className="cw-chat-row-preview">{hit.senderName}: {hit.excerpt}</span>
                   </span>
-                </button>
+                </AntButton>
               ))}
               {!shown.length && !results.messages.length ? <p className="cw-menu-note">Nothing found.</p> : null}
             </>
@@ -373,7 +374,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
       onDragLeave={() => { if (dragging && (dragDepth.current -= 1) <= 0) { dragDepth.current = 0; setDragging(false); } }}
       onDrop={(e) => { if (!files(e) || !canPost) return; e.preventDefault(); dragDepth.current = 0; setDragging(false); setDropped([...e.dataTransfer.files]); }}>
       <header className="cw-chat-header">
-        {narrow ? <button type="button" className="cw-icon-button" aria-label="Back to conversations" onClick={() => onSelect(null)}><ArrowLeft size={16} /></button> : null}
+        {narrow ? <AntButton type="text" className="cw-icon-button" aria-label="Back to conversations" onClick={() => onSelect(null)}><ArrowLeft size={16} /></AntButton> : null}
         <Avatar name={conversation.title} size={32} />
         <button type="button" className="cw-chat-title" onClick={() => setModal({ kind: 'details' })} title="View details">
           <h2>{conversation.title}</h2>
@@ -428,7 +429,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
                   if (action) { event.preventDefault(); action.onSelect(); }
                 }} {...trigger(m)}>
                 {picking && !m.deletedAt && m.body ? (
-                  <input type="checkbox" aria-label="Select message" checked={picking.includes(m.id)}
+                  <Checkbox  aria-label="Select message" checked={picking.includes(m.id)}
                     onChange={(e) => setPicking(e.target.checked ? [...picking, m.id] : picking.filter((id) => id !== m.id))} />
                 ) : null}
                 <div className="cw-chat-bubble">
@@ -465,13 +466,11 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
                 </div>
                 {m.reactions.length ? (
                   <div className="cw-chat-reactions">{m.reactions.map((r) => (
-                    <button key={r.emoji} type="button" aria-pressed={r.mine} aria-label={`${r.emoji} ${r.count}`} disabled={!canPost || isOffline}
-                      onClick={() => act(async () => timeline.replace(await api.react(conversation.id, m.id, r.emoji, !r.mine)), 'The reaction could not be saved.')}>{r.emoji} {r.count}</button>
+                    <AntButton type="text" key={r.emoji} aria-pressed={r.mine} aria-label={`${r.emoji} ${r.count}`} disabled={!canPost || isOffline} onClick={() => act(async () => timeline.replace(await api.react(conversation.id, m.id, r.emoji, !r.mine)), 'The reaction could not be saved.')}>{r.emoji} {r.count}</AntButton>
                   ))}</div>
                 ) : null}
                 {!m.deletedAt ? (
-                  <button type="button" className="cw-chat-more" aria-label="Message actions" aria-haspopup="menu" title="Message actions (Shift+F10)"
-                    onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); setMenu({ message: m, x: at.left, y: at.bottom }); }}>⋯</button>
+                  <AntButton type="text" className="cw-chat-more" aria-label="Message actions" aria-haspopup="menu" title="Message actions (Shift+F10)" onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); setMenu({ message: m, x: at.left, y: at.bottom }); }}>⋯</AntButton>
                 ) : null}
               </div>
             </React.Fragment>
@@ -548,9 +547,9 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
         <div className="cw-chat-side" role="dialog" aria-label="Pinned messages">
           <header><h3>Pinned messages</h3><Button size="sm" variant="ghost" onClick={() => setModal(null)}>Close</Button></header>
           {pinned === null ? <LoadingRows label="Loading pinned messages" /> : pinned.length === 0 ? <p className="cw-menu-note">No pinned messages.</p> : pinned.map((m) => (
-            <button key={m.id} type="button" className="cw-chat-row" onClick={() => { setModal(null); onSelect({ conversationId: conversation.id, messageId: m.id }); }}>
+            <AntButton type="text" key={m.id} className="cw-chat-row" onClick={() => { setModal(null); onSelect({ conversationId: conversation.id, messageId: m.id }); }}>
               <span className="cw-chat-row-text"><span className="cw-chat-row-title">{m.sender.displayName}</span><span className="cw-chat-row-preview">{m.body || 'Attachment'}</span></span>
-            </button>
+            </AntButton>
           ))}
         </div>
       ) : null}

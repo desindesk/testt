@@ -18,6 +18,7 @@ import { Button } from '../components/Button';
 import { Dialog } from '../components/Overlays';
 import { BoardPickerItem } from './BoardsWorkspace';
 import { STICKY_COLORS, VisualBoardCardRenderer } from './VisualBoardCardRenderer';
+import { Input, Select, Button as AntButton } from 'antd';
 
 export interface VisualBoardMemberOption {
   accountId: string;
@@ -1009,36 +1010,13 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
 
         {/* Edge connector handle */}
         {!inColumn && canEdit && !presentationMode && (isSel || isConnectingSource) ? (
-          <button
-            type="button"
-            title="Click then click another card to connect with an arrow"
-            aria-label="Connect arrow from this card"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
+          <AntButton danger type="primary" title="Click then click another card to connect with an arrow" aria-label="Connect arrow from this card" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => {
               e.stopPropagation();
               setConnectFromId((cur) => (cur === item.id ? null : item.id));
               showToast('Click a destination card to attach arrow');
-            }}
-            style={{
-              position: 'absolute',
-              right: '-9px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              width: '18px',
-              height: '18px',
-              borderRadius: '50%',
-              border: '2px solid var(--cw-bg-surface)',
-              background: isConnectingSource ? 'var(--cw-danger)' : 'var(--cw-selection)',
-              color: 'var(--cw-text-on-solid)',
-              fontSize: '11px',
-              lineHeight: 1,
-              cursor: 'crosshair',
-              padding: 0,
-              zIndex: 6
-            }}
-          >
+            }} style={{ position: 'absolute', right: '-9px', top: '50%', transform: 'translateY(-50%)', width: '18px', zIndex: 6 }}>
             +
-          </button>
+          </AntButton>
         ) : null}
 
         {/* Bottom-right resize handle */}
@@ -1121,19 +1099,15 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             <nav aria-label="Board breadcrumbs" style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-muted)' }}>
               {workspace.breadcrumbs.slice(0, -1).map((bc) => (
                 <React.Fragment key={bc.id}>
-                  <button
-                    type="button"
-                    onClick={() => onOpenBoard(bc.id)}
-                    style={{ border: 'none', background: 'transparent', color: 'var(--cw-accent-text)', cursor: 'pointer', font: 'inherit', padding: '2px 4px' }}
-                  >
+                  <AntButton type="text" onClick={() => onOpenBoard(bc.id)}>
                     {bc.name}
-                  </button>
+                  </AntButton>
                   <span>/</span>
                 </React.Fragment>
               ))}
             </nav>
           ) : null}
-          <input
+          <Input
             type="text"
             aria-label="Board name"
             data-testid="visual-board-title-input"
@@ -1145,16 +1119,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 void onUpdateBoardMeta(workspace.board.id, { name: boardName.trim() });
               }
             }}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              font: 'inherit',
-              fontWeight: 700,
-              fontSize: '15px',
-              color: 'var(--cw-text-primary)',
-              width: '200px',
-              outline: 'none'
-            }}
+            variant="borderless" style={{ fontWeight: 700, fontSize: '15px', width: '200px' }}
           />
           {workspace.board.sharingMode === 'shared' ? (
             <span style={{ fontSize: '11px', padding: '2px 7px', borderRadius: '99px', background: 'var(--cw-success-bg)', color: 'var(--cw-success-text)', fontWeight: 600 }}>
@@ -1166,7 +1131,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
           {!presentationMode ? (
             <>
-              <input
+              <Input
                 type="search"
                 aria-label="Search this board"
                 placeholder="Search board…"
@@ -1175,15 +1140,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && searchMatches[0]) focusItem(searchMatches[0]);
                 }}
-                style={{
-                  width: '140px',
-                  padding: '4px 8px',
-                  fontSize: '12px',
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: '6px',
-                  background: 'var(--cw-bg-subtle)',
-                  color: 'var(--cw-text-primary)'
-                }}
+                style={{ width: '140px', fontSize: '12px' }}
               />
               <Button size="sm" variant="ghost" disabled={!canEdit || undoStack.length === 0} onClick={() => void handleUndo()} title="Undo (Ctrl+Z)">
                 ↶
@@ -1196,10 +1153,10 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
 
           {/* Zoom Controls */}
           <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--cw-border-subtle)', borderRadius: '6px', overflow: 'hidden' }}>
-            <button type="button" aria-label="Zoom out" onClick={() => setViewport((v) => ({ ...v, zoom: Math.max(0.25, Number((v.zoom - 0.15).toFixed(2))) }))} style={{ border: 'none', background: 'var(--cw-bg-surface)', padding: '3px 7px', cursor: 'pointer' }}>−</button>
-            <button type="button" aria-label="Reset zoom to 100%" onClick={() => setViewport((v) => ({ ...v, zoom: 1 }))} style={{ border: 'none', background: 'var(--cw-bg-surface)', padding: '3px 6px', fontSize: '11.5px', cursor: 'pointer', minWidth: '42px' }}>{Math.round(viewport.zoom * 100)}%</button>
-            <button type="button" aria-label="Zoom in" onClick={() => setViewport((v) => ({ ...v, zoom: Math.min(2.5, Number((v.zoom + 0.15).toFixed(2))) }))} style={{ border: 'none', background: 'var(--cw-bg-surface)', padding: '3px 7px', cursor: 'pointer' }}>+</button>
-            <button type="button" onClick={fitToContent} style={{ border: 'none', borderLeft: '1px solid var(--cw-border-subtle)', background: 'var(--cw-bg-subtle)', padding: '3px 7px', fontSize: '11px', cursor: 'pointer' }}>Fit</button>
+            <AntButton type="text" aria-label="Zoom out" onClick={() => setViewport((v) => ({ ...v, zoom: Math.max(0.25, Number((v.zoom - 0.15).toFixed(2))) }))}>−</AntButton>
+            <AntButton type="text" aria-label="Reset zoom to 100%" onClick={() => setViewport((v) => ({ ...v, zoom: 1 }))} style={{ minWidth: '42px' }}>{Math.round(viewport.zoom * 100)}%</AntButton>
+            <AntButton type="text" aria-label="Zoom in" onClick={() => setViewport((v) => ({ ...v, zoom: Math.min(2.5, Number((v.zoom + 0.15).toFixed(2))) }))}>+</AntButton>
+            <AntButton type="text" onClick={fitToContent}>Fit</AntButton>
           </div>
 
           {!presentationMode ? (
@@ -1289,7 +1246,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   {ls}
                 </Button>
               ))}
-              <input
+              <Input
                 type="text"
                 placeholder="Arrow label…"
                 value={selectedConnector.label}
@@ -1298,7 +1255,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   setConnectors((prev) => prev.map((c) => (c.id === selectedConnector.id ? { ...c, label: lbl } : c)));
                   void onUpdateConnector(workspace.board.id, selectedConnector.id, { label: lbl });
                 }}
-                style={{ padding: '3px 6px', borderRadius: '4px', border: '1px solid var(--cw-border-subtle)', fontSize: '12px' }}
+                style={{ fontSize: '12px' }}
               />
               <Button size="sm" variant="danger" onClick={() => void handleDeleteSelected()}>
                 Delete Arrow
@@ -1443,16 +1400,9 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             }}
           >
             {TOOLBAR_ITEMS.map((tool) => (
-              <button
-                key={tool.kind}
-                type="button"
-                draggable={tool.kind !== 'connector'}
-                data-testid={`tool-${tool.kind}`}
-                title={`Click or drag ${tool.label} onto the canvas`}
-                onDragStart={(e) => {
+              <AntButton type="text" key={tool.kind} draggable={tool.kind !== 'connector'} data-testid={`tool-${tool.kind}`} title={`Click or drag ${tool.label} onto the canvas`} onDragStart={(e) => {
                   e.dataTransfer.setData('application/x-cwos-tool', tool.kind);
-                }}
-                onClick={() => {
+                }} onClick={() => {
                   if (tool.kind === 'connector') {
                     if (selectedItems.length >= 2) {
                       const c1 = getCardCenter(selectedItems[0]!);
@@ -1480,54 +1430,17 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   }
                   const offset = (canvasItems.length % 6) * 28;
                   void spawnItem(tool.kind, Math.round((140 - viewport.x) / viewport.zoom) + offset, Math.round((100 - viewport.y) / viewport.zoom) + offset);
-                }}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '2px',
-                  padding: '6px 4px',
-                  border: '1px solid transparent',
-                  borderRadius: '8px',
-                  background: 'transparent',
-                  color: 'var(--cw-text-primary)',
-                  font: 'inherit',
-                  fontSize: '10.5px',
-                  fontWeight: 500,
-                  cursor: 'pointer'
-                }}
-              >
+                }} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px' }}>
                 <span style={{ fontSize: '15px', lineHeight: 1.1 }}>{tool.icon}</span>
                 <span>{tool.label}</span>
-              </button>
+              </AntButton>
             ))}
 
             {onBrowseCwosRecords ? (
-              <button
-                type="button"
-                data-testid="tool-cwos-record"
-                onClick={() => setCwosPickerOpen(true)}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '2px',
-                  padding: '6px 4px',
-                  marginTop: '4px',
-                  border: '1px dashed var(--cw-border-strong)',
-                  borderRadius: '8px',
-                  background: 'var(--cw-selection-bg)',
-                  color: 'var(--cw-selection-text)',
-                  font: 'inherit',
-                  fontSize: '10px',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
+              <AntButton type="primary" data-testid="tool-cwos-record" onClick={() => setCwosPickerOpen(true)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', marginTop: '4px' }}>
                 <span style={{ fontSize: '14px' }}>⊕</span>
                 <span>CWOS</span>
-              </button>
+              </AntButton>
             ) : null}
           </aside>
         ) : null}
@@ -1782,23 +1695,9 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               }}
             >
               {(['dots', 'grid', 'plain'] as BoardBackgroundStyle[]).map((bg) => (
-                <button
-                  key={bg}
-                  type="button"
-                  onClick={() => void onUpdateBoardMeta(workspace.board.id, { backgroundStyle: bg })}
-                  style={{
-                    border: 'none',
-                    borderRadius: '5px',
-                    padding: '3px 7px',
-                    fontSize: '11px',
-                    textTransform: 'capitalize',
-                    background: workspace.board.backgroundStyle === bg ? 'var(--cw-bg-active-soft)' : 'transparent',
-                    color: workspace.board.backgroundStyle === bg ? 'var(--cw-accent-text)' : 'var(--cw-text-secondary)',
-                    cursor: 'pointer'
-                  }}
-                >
+                <AntButton type="text" key={bg} onClick={() => void onUpdateBoardMeta(workspace.board.id, { backgroundStyle: bg })} style={{ textTransform: 'capitalize' }}>
                   {bg}
-                </button>
+                </AntButton>
               ))}
             </div>
           ) : null}
@@ -1925,18 +1824,12 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 }}
                 style={{ display: 'flex', gap: '4px' }}
               >
-                <input
+                <Input
                   type="text"
                   value={unsortedQuickText}
                   onChange={(e) => setUnsortedQuickText(e.target.value)}
                   placeholder="Quick capture note or URL…"
-                  style={{
-                    flex: 1,
-                    padding: '6px 8px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--cw-border-subtle)',
-                    fontSize: '12px'
-                  }}
+                  style={{ flex: 1, fontSize: '12px' }}
                 />
                 <Button size="sm" type="submit" variant="primary">Add</Button>
               </form>
@@ -2033,12 +1926,12 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 }}
                 style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
               >
-                <textarea
+                <Input.TextArea
                   rows={2}
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   placeholder={replyToId ? 'Write a reply…' : 'Add comment or @mention…'}
-                  style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)', font: 'inherit', fontSize: '12px' }}
+                  style={{ fontSize: '12px' }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
                   {replyToId ? <Button size="sm" variant="ghost" onClick={() => setReplyToId(null)}>Cancel reply</Button> : null}
@@ -2064,32 +1957,15 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                     {['👍', '❤️', '✅'].map((emoji) => {
                       const count = c.reactions[emoji]?.length ?? 0;
                       return (
-                        <button
-                          key={emoji}
-                          type="button"
-                          disabled={!canComment}
-                          onClick={() => void onToggleCommentReaction(workspace.board.id, c.id, emoji)}
-                          style={{
-                            border: '1px solid var(--cw-border-subtle)',
-                            borderRadius: '99px',
-                            padding: '1px 6px',
-                            fontSize: '11px',
-                            background: count > 0 ? 'var(--cw-selection-bg)' : 'var(--cw-bg-surface)',
-                            cursor: canComment ? 'pointer' : 'default'
-                          }}
-                        >
+                        <AntButton type="primary" key={emoji} disabled={!canComment} onClick={() => void onToggleCommentReaction(workspace.board.id, c.id, emoji)}>
                           {emoji} {count > 0 ? count : ''}
-                        </button>
+                        </AntButton>
                       );
                     })}
                     {canComment ? (
-                      <button
-                        type="button"
-                        onClick={() => setReplyToId(c.id)}
-                        style={{ marginLeft: 'auto', border: 'none', background: 'transparent', fontSize: '11px', color: 'var(--cw-accent-text)', cursor: 'pointer' }}
-                      >
+                      <AntButton type="text" onClick={() => setReplyToId(c.id)} style={{ marginLeft: 'auto' }}>
                         Reply
-                      </button>
+                      </AntButton>
                     ) : null}
                   </div>
                 </div>
@@ -2154,25 +2030,25 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               }}
               style={{ display: 'flex', gap: '8px' }}
             >
-              <select
+              <Select
                 value={shareAccountId}
-                onChange={(e) => setShareAccountId(e.target.value)}
-                style={{ flex: 1, padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)' }}
+                onChange={(value: string) => setShareAccountId(value)}
+                style={{ minWidth: 120, flex: 1 }}
               >
-                <option value="">Select organisation member…</option>
+                <Select.Option value="">Select organisation member…</Select.Option>
                 {orgMembers.map((m) => (
-                  <option key={m.accountId} value={m.accountId}>{m.displayName} ({m.email})</option>
+                  <Select.Option key={m.accountId} value={m.accountId}>{m.displayName} ({m.email})</Select.Option>
                 ))}
-              </select>
-              <select
+              </Select>
+              <Select
                 value={shareLevel}
-                onChange={(e) => setShareLevel(e.target.value as BoardShareAccessLevel)}
-                style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)' }}
+                onChange={(value: string) => setShareLevel(value as BoardShareAccessLevel)}
+                style={{ minWidth: 120 }}
               >
-                <option value="view">View</option>
-                <option value="comment">Comment</option>
-                <option value="edit">Edit</option>
-              </select>
+                <Select.Option value="view">View</Select.Option>
+                <Select.Option value="comment">Comment</Select.Option>
+                <Select.Option value="edit">Edit</Select.Option>
+              </Select>
               <Button size="sm" type="submit" variant="primary">Share</Button>
             </form>
           ) : null}
@@ -2206,12 +2082,12 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               </Button>
             ))}
           </div>
-          <input
+          <Input
             type="search"
             value={pickerQuery}
             onChange={(e) => setPickerQuery(e.target.value)}
             placeholder={`Search ${pickerCategory}…`}
-            style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)' }}
+            
           />
           <div style={{ maxHeight: '280px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {pickerItems.length === 0 ? (
@@ -2258,8 +2134,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
         >
-          <input type="text" value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="Template name" required style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)' }} />
-          <input type="text" value={tplCategory} onChange={(e) => setTplCategory(e.target.value)} placeholder="Category (e.g. Architecture, Interiors)" style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)' }} />
+          <Input type="text" value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="Template name" required  />
+          <Input type="text" value={tplCategory} onChange={(e) => setTplCategory(e.target.value)} placeholder="Category (e.g. Architecture, Interiors)"  />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setTemplateSaveOpen(false)}>Cancel</Button>
             <Button size="sm" type="submit" variant="primary">Save Template</Button>
@@ -2297,19 +2173,19 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       <Dialog open={Boolean(expandedDoc)} title={String(expandedDoc?.payload.title ?? 'Document')} onClose={() => setExpandedDoc(null)}>
         {expandedDoc ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <input
+            <Input
               type="text"
               readOnly={!canEdit}
               value={String(itemById.get(expandedDoc.id)?.payload.title ?? '')}
               onChange={(e) => handleUpdatePayload(expandedDoc.id, { title: e.target.value })}
-              style={{ padding: '8px', fontSize: '16px', fontWeight: 600, border: '1px solid var(--cw-border-subtle)', borderRadius: '6px' }}
+              style={{ fontSize: '16px', fontWeight: 600 }}
             />
-            <textarea
+            <Input.TextArea
               rows={14}
               readOnly={!canEdit}
               value={String(itemById.get(expandedDoc.id)?.payload.content ?? '')}
               onChange={(e) => handleUpdatePayload(expandedDoc.id, { content: e.target.value })}
-              style={{ padding: '10px', fontSize: '13.5px', lineHeight: 1.6, border: '1px solid var(--cw-border-subtle)', borderRadius: '6px', font: 'inherit' }}
+              style={{ fontSize: '13.5px', lineHeight: 1.6 }}
             />
           </div>
         ) : null}

@@ -7,6 +7,7 @@ import {
   hexToRgbString,
   normalizeHexColor
 } from '@cwos/domain';
+import { Input, Checkbox, Slider, ColorPicker, Button } from 'antd';
 
 export const STICKY_COLORS = [
   { label: 'Butter', value: '#FFF4C4' },
@@ -77,22 +78,9 @@ const SketchPad: React.FC<{
           style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px', fontSize: '11px' }}
         >
           {(['pen', 'marker', 'eraser'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTool(t)}
-              style={{
-                padding: '2px 6px',
-                borderRadius: '4px',
-                border: '1px solid var(--cw-border-subtle)',
-                background: tool === t ? 'var(--cw-accent-primary)' : 'var(--cw-bg-surface)',
-                color: tool === t ? 'var(--cw-text-on-accent)' : 'var(--cw-text-primary)',
-                cursor: 'pointer',
-                textTransform: 'capitalize'
-              }}
-            >
+            <Button type="primary" key={t} onClick={() => setTool(t)} style={{ textTransform: 'capitalize' }}>
               {t}
-            </button>
+            </Button>
           ))}
           {['#182137', '#5046C8', '#A92E43', '#226C53', '#9B4C19'].map((c) => (
             <button
@@ -114,29 +102,17 @@ const SketchPad: React.FC<{
               }}
             />
           ))}
-          <input
-            type="range"
+          <Slider
             min={1}
             max={12}
             value={strokeWidth}
-            onChange={(e) => setStrokeWidth(Number(e.target.value))}
-            aria-label="Stroke width"
+            onChange={(value: number) => setStrokeWidth(value)}
+            ariaLabelForHandle="Stroke width"
             style={{ width: '50px' }}
           />
-          <button
-            type="button"
-            disabled={strokes.length === 0}
-            onClick={() => onChangeStrokes(strokes.slice(0, -1))}
-            style={{
-              padding: '2px 6px',
-              borderRadius: '4px',
-              border: '1px solid var(--cw-border-subtle)',
-              background: 'var(--cw-bg-surface)',
-              cursor: strokes.length ? 'pointer' : 'not-allowed'
-            }}
-          >
+          <Button disabled={strokes.length === 0} onClick={() => onChangeStrokes(strokes.slice(0, -1))}>
             Undo
-          </button>
+          </Button>
         </div>
       ) : null}
       <svg
@@ -260,25 +236,14 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             boxShadow: 'var(--cw-shadow-sm)'
           }}
         >
-          <textarea
+          <Input.TextArea
             aria-label="Sticky note text"
             readOnly={!canEdit}
             value={String(p.text ?? '')}
             placeholder="Write a sticky note…"
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdatePayload(item.id, { text: e.target.value })}
-            style={{
-              width: '100%',
-              minHeight: '88px',
-              border: 'none',
-              background: 'transparent',
-              resize: 'none',
-              font: 'inherit',
-              fontSize: '13px',
-              lineHeight: 1.45,
-              color: 'var(--cw-text-primary)',
-              outline: 'none'
-            }}
+            variant="borderless" style={{ width: '100%', minHeight: '88px', resize: 'none', fontSize: '13px', lineHeight: 1.45 }}
           />
         </div>
       );
@@ -289,7 +254,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
       const align = (p.align as 'left' | 'center' | 'right') ?? 'left';
       return (
         <div style={{ padding: '4px 6px' }}>
-          <textarea
+          <Input.TextArea
             aria-label="Text label"
             readOnly={!canEdit}
             value={String(p.text ?? '')}
@@ -297,20 +262,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdatePayload(item.id, { text: e.target.value })}
             rows={2}
-            style={{
-              width: '100%',
-              border: 'none',
-              background: 'transparent',
-              resize: 'none',
-              font: 'inherit',
-              fontSize: `${fontSize}px`,
-              fontWeight: p.bold === false ? 400 : 700,
-              fontStyle: p.italic ? 'italic' : 'normal',
-              textDecoration: p.underline ? 'underline' : 'none',
-              textAlign: align,
-              color: String(p.textColor ?? 'var(--cw-text-primary)'),
-              outline: 'none'
-            }}
+            variant="borderless" style={{ width: '100%', resize: 'none', fontSize: `${fontSize}px`, fontWeight: p.bold === false ? 400 : 700, fontStyle: p.italic ? 'italic' : 'normal', textDecoration: p.underline ? 'underline' : 'none', textAlign: align }}
           />
         </div>
       );
@@ -322,7 +274,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-            <input
+            <Input
               type="text"
               aria-label={isDoc ? 'Document title' : 'Note title'}
               readOnly={!canEdit}
@@ -330,17 +282,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
               placeholder={isDoc ? 'Document title…' : 'Note title…'}
               onPointerDown={(e) => e.stopPropagation()}
               onChange={(e) => onUpdatePayload(item.id, { title: e.target.value })}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                fontWeight: 600,
-                fontSize: isDoc ? '15px' : '14px',
-                color: 'var(--cw-text-primary)',
-                outline: 'none'
-              }}
+              variant="borderless" style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: isDoc ? '15px' : '14px' }}
             />
             {item.syncedNoteGroupId ? (
               <span
@@ -358,25 +300,12 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
               </span>
             ) : null}
             {isDoc && onExpandDocument ? (
-              <button
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => onExpandDocument(item)}
-                style={{
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: '4px',
-                  background: 'var(--cw-bg-subtle)',
-                  color: 'var(--cw-text-secondary)',
-                  fontSize: '11px',
-                  padding: '2px 6px',
-                  cursor: 'pointer'
-                }}
-              >
+              <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => onExpandDocument(item)}>
                 Expand
-              </button>
+              </Button>
             ) : null}
           </div>
-          <textarea
+          <Input.TextArea
             aria-label={isDoc ? 'Document body' : 'Note body'}
             readOnly={!canEdit}
             value={String(p.content ?? '')}
@@ -384,20 +313,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdatePayload(item.id, { content: e.target.value })}
             rows={isDoc ? 8 : 4}
-            style={{
-              width: '100%',
-              border: 'none',
-              background: 'transparent',
-              resize: 'vertical',
-              font: 'inherit',
-              fontSize: '13px',
-              fontWeight: p.bold ? 600 : 400,
-              fontStyle: p.italic ? 'italic' : 'normal',
-              textAlign: (p.align as 'left' | 'center' | 'right') ?? 'left',
-              lineHeight: 1.5,
-              color: String(p.textColor ?? 'var(--cw-text-secondary)'),
-              outline: 'none'
-            }}
+            variant="borderless" style={{ width: '100%', resize: 'vertical', fontSize: '13px', fontWeight: p.bold ? 600 : 400, fontStyle: p.italic ? 'italic' : 'normal', textAlign: (p.align as 'left' | 'center' | 'right') ?? 'left', lineHeight: 1.5 }}
           />
         </div>
       );
@@ -410,23 +326,14 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-            <input
+            <Input
               type="text"
               aria-label="To-do list title"
               readOnly={!canEdit}
               value={String(p.title ?? 'To-do List')}
               onPointerDown={(e) => e.stopPropagation()}
               onChange={(e) => onUpdatePayload(item.id, { title: e.target.value })}
-              style={{
-                flex: 1,
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                fontWeight: 600,
-                fontSize: '13px',
-                color: 'var(--cw-text-primary)',
-                outline: 'none'
-              }}
+              variant="borderless" style={{ flex: 1, fontWeight: 600, fontSize: '13px' }}
             />
             <span style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>
               {doneCount}/{todos.length}
@@ -439,69 +346,29 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                 onPointerDown={(e) => e.stopPropagation()}
                 style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}
               >
-                <input
-                  type="checkbox"
-                  checked={t.done}
-                  disabled={!canEdit}
-                  onChange={() =>
+                <Checkbox checked={t.done} disabled={!canEdit} onChange={() =>
                     updateTodos(todos.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))
-                  }
-                />
-                <input
+                  } />
+                <Input
                   type="text"
                   readOnly={!canEdit}
                   value={t.text}
                   onChange={(e) =>
                     updateTodos(todos.map((x) => (x.id === t.id ? { ...x, text: e.target.value } : x)))
                   }
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    border: 'none',
-                    background: 'transparent',
-                    font: 'inherit',
-                    fontSize: '12.5px',
-                    textDecoration: t.done ? 'line-through' : 'none',
-                    color: t.done ? 'var(--cw-text-muted)' : 'var(--cw-text-primary)',
-                    outline: 'none'
-                  }}
+                  variant="borderless" style={{ flex: 1, minWidth: 0, fontSize: '12.5px', textDecoration: t.done ? 'line-through' : 'none' }}
                 />
                 {canEdit && onConvertTodoToTask && !t.linkedTaskId ? (
-                  <button
-                    type="button"
-                    title="Convert checklist item to a Creative Work OS Task"
-                    onClick={() => onConvertTodoToTask(t.text, item.id, t.id)}
-                    style={{
-                      border: '1px solid var(--cw-border-subtle)',
-                      borderRadius: '4px',
-                      background: 'var(--cw-bg-subtle)',
-                      color: 'var(--cw-accent-text)',
-                      fontSize: '10px',
-                      padding: '1px 5px',
-                      cursor: 'pointer'
-                    }}
-                  >
+                  <Button title="Convert checklist item to a Creative Work OS Task" onClick={() => onConvertTodoToTask(t.text, item.id, t.id)}>
                     → Task
-                  </button>
+                  </Button>
                 ) : t.linkedTaskId ? (
                   <span style={{ fontSize: '10px', color: 'var(--cw-success-text)', fontWeight: 600 }}>Task</span>
                 ) : null}
                 {canEdit ? (
-                  <button
-                    type="button"
-                    aria-label={`Remove todo ${idx + 1}`}
-                    onClick={() => updateTodos(todos.filter((x) => x.id !== t.id))}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      color: 'var(--cw-text-muted)',
-                      cursor: 'pointer',
-                      fontSize: '12px',
-                      padding: '0 2px'
-                    }}
-                  >
+                  <Button type="text" aria-label={`Remove todo ${idx + 1}`} onClick={() => updateTodos(todos.filter((x) => x.id !== t.id))}>
                     ×
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             ))}
@@ -517,21 +384,12 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
               }}
               style={{ display: 'flex', gap: '4px', marginTop: '2px' }}
             >
-              <input
+              <Input
                 type="text"
                 value={newTodoText}
                 onChange={(e) => setNewTodoText(e.target.value)}
                 placeholder="+ Add checklist item…"
-                style={{
-                  flex: 1,
-                  padding: '4px 6px',
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: '4px',
-                  font: 'inherit',
-                  fontSize: '12px',
-                  background: 'var(--cw-bg-subtle)',
-                  color: 'var(--cw-text-primary)'
-                }}
+                style={{ flex: 1, fontSize: '12px' }}
               />
             </form>
           ) : null}
@@ -546,81 +404,47 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: '8px' }}>
           <div style={{ height: '84px', background: hex, position: 'relative' }}>
             {canEdit ? (
-              <input
-                type="color"
-                aria-label="Pick swatch colour"
-                value={hex}
+              <span
+                style={{ position: 'absolute', right: '8px', bottom: '8px' }}
                 onPointerDown={(e) => e.stopPropagation()}
-                onChange={(e) => onUpdatePayload(item.id, { hex: normalizeHexColor(e.target.value) })}
-                style={{
-                  position: 'absolute',
-                  right: '8px',
-                  bottom: '8px',
-                  width: '26px',
-                  height: '26px',
-                  border: '2px solid var(--cw-bg-surface)',
-                  borderRadius: '50%',
-                  cursor: 'pointer',
-                  padding: 0
-                }}
-              />
+              >
+                <ColorPicker
+                  size="small"
+                  value={hex}
+                  aria-label="Pick swatch colour"
+                  onChangeComplete={(colour) => onUpdatePayload(item.id, { hex: normalizeHexColor(colour.toHexString()) })}
+                />
+              </span>
             ) : null}
           </div>
           <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <input
+            <Input
               type="text"
               readOnly={!canEdit}
               value={String(p.name ?? hex)}
               placeholder="Colour name"
               onPointerDown={(e) => e.stopPropagation()}
               onChange={(e) => onUpdatePayload(item.id, { name: e.target.value })}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                fontWeight: 600,
-                fontSize: '13px',
-                color: 'var(--cw-text-primary)',
-                outline: 'none'
-              }}
+              variant="borderless" style={{ fontWeight: 600, fontSize: '13px' }}
             />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
               <span style={{ fontFamily: 'var(--cw-font-mono)' }}>{hex} · {rgb}</span>
-              <button
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => {
+              <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => {
                   void navigator.clipboard?.writeText(hex).catch(() => undefined);
                   setCopiedHex(true);
                   setTimeout(() => setCopiedHex(false), 1200);
-                }}
-                style={{
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: '4px',
-                  background: 'var(--cw-bg-subtle)',
-                  fontSize: '10px',
-                  padding: '1px 5px',
-                  cursor: 'pointer'
-                }}
-              >
+                }}>
                 {copiedHex ? 'Copied' : 'Copy'}
-              </button>
+              </Button>
             </div>
-            <input
+            <Input
               type="text"
               readOnly={!canEdit}
               value={String(p.description ?? '')}
               placeholder="Material / finish note…"
               onPointerDown={(e) => e.stopPropagation()}
               onChange={(e) => onUpdatePayload(item.id, { description: e.target.value })}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                fontSize: '11.5px',
-                color: 'var(--cw-text-muted)',
-                outline: 'none'
-              }}
+              variant="borderless" style={{ fontSize: '11.5px' }}
             />
           </div>
         </div>
@@ -639,37 +463,21 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
           style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-            <input
+            <Input
               type="text"
               readOnly={!canEdit}
               value={String(p.title ?? 'Table')}
               onChange={(e) => onUpdatePayload(item.id, { title: e.target.value })}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                fontWeight: 600,
-                fontSize: '13px',
-                color: 'var(--cw-text-primary)',
-                outline: 'none'
-              }}
+              variant="borderless" style={{ fontWeight: 600, fontSize: '13px' }}
             />
             {canEdit ? (
               <div style={{ display: 'flex', gap: '4px' }}>
-                <button
-                  type="button"
-                  onClick={() => setTable(headers, [...rows, headers.map(() => '')])}
-                  style={{ fontSize: '11px', padding: '2px 6px', border: '1px solid var(--cw-border-subtle)', borderRadius: '4px', background: 'var(--cw-bg-subtle)', cursor: 'pointer' }}
-                >
+                <Button onClick={() => setTable(headers, [...rows, headers.map(() => '')])}>
                   + Row
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTable([...headers, `Col ${headers.length + 1}`], rows.map((r) => [...r, '']))}
-                  style={{ fontSize: '11px', padding: '2px 6px', border: '1px solid var(--cw-border-subtle)', borderRadius: '4px', background: 'var(--cw-bg-subtle)', cursor: 'pointer' }}
-                >
+                </Button>
+                <Button onClick={() => setTable([...headers, `Col ${headers.length + 1}`], rows.map((r) => [...r, '']))}>
                   + Col
-                </button>
+                </Button>
               </div>
             ) : null}
           </div>
@@ -687,7 +495,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                         textAlign: 'left'
                       }}
                     >
-                      <input
+                      <Input
                         type="text"
                         readOnly={!canEdit}
                         value={h}
@@ -696,15 +504,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                           next[ci] = e.target.value;
                           setTable(next, rows);
                         }}
-                        style={{
-                          width: '100%',
-                          border: 'none',
-                          background: 'transparent',
-                          font: 'inherit',
-                          fontWeight: 600,
-                          color: 'var(--cw-text-primary)',
-                          outline: 'none'
-                        }}
+                        variant="borderless" style={{ width: '100%', fontWeight: 600 }}
                       />
                     </th>
                   ))}
@@ -729,7 +529,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                             background: 'var(--cw-bg-surface)'
                           }}
                         >
-                          <input
+                          <Input
                             type="text"
                             readOnly={!canEdit}
                             value={display}
@@ -759,15 +559,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                               });
                               setTable(headers, next);
                             }}
-                            style={{
-                              width: '100%',
-                              border: 'none',
-                              background: 'transparent',
-                              font: 'inherit',
-                              fontWeight: raw.trim().startsWith('=') ? 600 : 400,
-                              color: 'var(--cw-text-primary)',
-                              outline: 'none'
-                            }}
+                            variant="borderless" style={{ width: '100%', fontWeight: raw.trim().startsWith('=') ? 600 : 400 }}
                           />
                         </td>
                       );
@@ -785,21 +577,13 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
       const strokes = Array.isArray(p.strokes) ? (p.strokes as DrawingStroke[]) : [];
       return (
         <div style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <input
+          <Input
             type="text"
             readOnly={!canEdit}
             value={String(p.title ?? 'Sketch')}
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdatePayload(item.id, { title: e.target.value })}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              font: 'inherit',
-              fontWeight: 600,
-              fontSize: '13px',
-              color: 'var(--cw-text-primary)',
-              outline: 'none'
-            }}
+            variant="borderless" style={{ fontWeight: 600, fontSize: '13px' }}
           />
           <SketchPad
             strokes={strokes}
@@ -875,38 +659,18 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             onPointerDown={(e) => e.stopPropagation()}
             style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <input
+            <Input
               type="text"
               readOnly={!canEdit}
               value={String(p.caption ?? '')}
               placeholder="Add caption…"
               onChange={(e) => onUpdatePayload(item.id, { caption: e.target.value })}
-              style={{
-                flex: 1,
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                fontSize: '12px',
-                color: 'var(--cw-text-secondary)',
-                outline: 'none'
-              }}
+              variant="borderless" style={{ flex: 1, fontSize: '12px' }}
             />
             {src && canEdit ? (
-              <button
-                type="button"
-                onClick={() => setAnnotateImage((v) => !v)}
-                style={{
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: '4px',
-                  background: annotateImage ? 'var(--cw-accent-primary)' : 'var(--cw-bg-subtle)',
-                  color: annotateImage ? 'var(--cw-text-on-accent)' : 'var(--cw-text-secondary)',
-                  fontSize: '10px',
-                  padding: '2px 6px',
-                  cursor: 'pointer'
-                }}
-              >
+              <Button type="primary" onClick={() => setAnnotateImage((v) => !v)}>
                 {annotateImage ? 'Done' : 'Annotate'}
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
@@ -925,41 +689,24 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
         <div style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span aria-hidden="true" style={{ fontSize: '14px' }}>🔗</span>
-            <input
+            <Input
               type="text"
               readOnly={!canEdit}
               value={String(p.title ?? '')}
               placeholder="Website title…"
               onPointerDown={(e) => e.stopPropagation()}
               onChange={(e) => onUpdatePayload(item.id, { title: e.target.value })}
-              style={{
-                flex: 1,
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                fontWeight: 600,
-                fontSize: '13px',
-                color: 'var(--cw-text-primary)',
-                outline: 'none'
-              }}
+              variant="borderless" style={{ flex: 1, fontWeight: 600, fontSize: '13px' }}
             />
           </div>
-          <input
+          <Input
             type="url"
             readOnly={!canEdit}
             value={url}
             placeholder="https://example.com"
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdatePayload(item.id, { url: e.target.value })}
-            style={{
-              border: '1px solid var(--cw-border-subtle)',
-              borderRadius: '4px',
-              padding: '4px 6px',
-              font: 'inherit',
-              fontSize: '11.5px',
-              background: 'var(--cw-bg-subtle)',
-              color: 'var(--cw-text-secondary)'
-            }}
+            style={{ fontSize: '11.5px' }}
           />
           {p.description ? (
             <div style={{ fontSize: '12px', color: 'var(--cw-text-muted)' }}>{String(p.description)}</div>
@@ -984,12 +731,12 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
       const url = String(p.url ?? '');
       return (
         <div onPointerDown={(e) => e.stopPropagation()} style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <input
+          <Input
             type="text"
             readOnly={!canEdit}
             value={String(p.title ?? (item.kind === 'video' ? 'Video' : 'Audio'))}
             onChange={(e) => onUpdatePayload(item.id, { title: e.target.value })}
-            style={{ border: 'none', background: 'transparent', font: 'inherit', fontWeight: 600, fontSize: '13px', color: 'var(--cw-text-primary)', outline: 'none' }}
+            variant="borderless" style={{ fontWeight: 600, fontSize: '13px' }}
           />
           {url ? (
             item.kind === 'video' ? (
@@ -999,12 +746,12 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             )
           ) : null}
           {canEdit ? (
-            <input
+            <Input
               type="url"
               value={url}
               placeholder={`Paste ${item.kind} URL…`}
               onChange={(e) => onUpdatePayload(item.id, { url: e.target.value })}
-              style={{ border: '1px solid var(--cw-border-subtle)', borderRadius: '4px', padding: '4px 6px', fontSize: '11.5px', background: 'var(--cw-bg-subtle)' }}
+              style={{ fontSize: '11.5px' }}
             />
           ) : null}
         </div>
@@ -1020,21 +767,21 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
         <div onPointerDown={(e) => e.stopPropagation()} style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span aria-hidden="true">📍</span>
-            <input
+            <Input
               type="text"
               readOnly={!canEdit}
               value={String(p.title ?? 'Site Location')}
               onChange={(e) => onUpdatePayload(item.id, { title: e.target.value })}
-              style={{ flex: 1, border: 'none', background: 'transparent', font: 'inherit', fontWeight: 600, fontSize: '13px', outline: 'none' }}
+              variant="borderless" style={{ flex: 1, fontWeight: 600, fontSize: '13px' }}
             />
           </div>
-          <input
+          <Input
             type="text"
             readOnly={!canEdit}
             value={address}
             placeholder="Site address or parcel…"
             onChange={(e) => onUpdatePayload(item.id, { address: e.target.value })}
-            style={{ border: '1px solid var(--cw-border-subtle)', borderRadius: '4px', padding: '4px 6px', fontSize: '12px', background: 'var(--cw-bg-subtle)' }}
+            style={{ fontSize: '12px' }}
           />
           <div style={{ display: 'flex', gap: '6px', fontSize: '11px', color: 'var(--cw-text-muted)' }}>
             <span>Lat: {lat.toFixed(4)}</span>
@@ -1065,24 +812,14 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             padding: '10px'
           }}
         >
-          <input
+          <Input
             type="text"
             readOnly={!canEdit}
             value={String(p.label ?? '')}
             placeholder="Shape label"
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdatePayload(item.id, { label: e.target.value })}
-            style={{
-              width: '100%',
-              textAlign: 'center',
-              border: 'none',
-              background: 'transparent',
-              font: 'inherit',
-              fontWeight: 600,
-              fontSize: '13px',
-              color: 'var(--cw-text-primary)',
-              outline: 'none'
-            }}
+            variant="borderless" style={{ width: '100%', textAlign: 'center', fontWeight: 600, fontSize: '13px' }}
           />
         </div>
       );
@@ -1112,22 +849,13 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
               {isShortcut ? '↗' : '▦'}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <input
+              <Input
                 type="text"
                 readOnly={!canEdit || isShortcut}
                 value={String(p.title ?? 'Sub-Board')}
                 onPointerDown={(e) => e.stopPropagation()}
                 onChange={(e) => onUpdatePayload(item.id, { title: e.target.value })}
-                style={{
-                  width: '100%',
-                  border: 'none',
-                  background: 'transparent',
-                  font: 'inherit',
-                  fontWeight: 600,
-                  fontSize: '13.5px',
-                  color: 'var(--cw-text-primary)',
-                  outline: 'none'
-                }}
+                variant="borderless" style={{ width: '100%', fontWeight: 600, fontSize: '13.5px' }}
               />
               <div style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>
                 {isShortcut ? 'Board Shortcut' : 'Nested Board'}
@@ -1135,25 +863,9 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             </div>
           </div>
           {item.linkedBoardId && onOpenNestedBoard ? (
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => onOpenNestedBoard(item.linkedBoardId!)}
-              style={{
-                width: '100%',
-                padding: '6px 10px',
-                borderRadius: '6px',
-                border: '1px solid var(--cw-border-subtle)',
-                background: 'var(--cw-bg-subtle)',
-                color: 'var(--cw-text-primary)',
-                font: 'inherit',
-                fontSize: '12px',
-                fontWeight: 500,
-                cursor: 'pointer'
-              }}
-            >
+            <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpenNestedBoard(item.linkedBoardId!)} style={{ width: '100%' }}>
               Open Board →
-            </button>
+            </Button>
           ) : null}
         </div>
       );
@@ -1213,59 +925,25 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
               </div>
             </div>
           </div>
-          <input
+          <Input
             type="text"
             readOnly={!canEdit}
             value={String(p.caption ?? '')}
             placeholder="Add file note / caption…"
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdatePayload(item.id, { caption: e.target.value })}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              font: 'inherit',
-              fontSize: '12px',
-              color: 'var(--cw-text-secondary)',
-              outline: 'none'
-            }}
+            variant="borderless" style={{ fontSize: '12px' }}
           />
           <div style={{ display: 'flex', gap: '6px' }}>
             {onOpenFileRef ? (
-              <button
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => onOpenFileRef(item)}
-                style={{
-                  flex: 1,
-                  padding: '5px 8px',
-                  borderRadius: '5px',
-                  border: '1px solid var(--cw-border-subtle)',
-                  background: 'var(--cw-bg-subtle)',
-                  color: 'var(--cw-text-primary)',
-                  fontSize: '11.5px',
-                  cursor: 'pointer'
-                }}
-              >
+              <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpenFileRef(item)} style={{ flex: 1 }}>
                 {isFolder ? 'Open Folder' : 'Open Original'}
-              </button>
+              </Button>
             ) : null}
             {onRevealFileRef ? (
-              <button
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => onRevealFileRef(item)}
-                style={{
-                  padding: '5px 8px',
-                  borderRadius: '5px',
-                  border: '1px solid var(--cw-border-subtle)',
-                  background: 'transparent',
-                  color: 'var(--cw-text-secondary)',
-                  fontSize: '11.5px',
-                  cursor: 'pointer'
-                }}
-              >
+              <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => onRevealFileRef(item)}>
                 Reveal
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
@@ -1282,23 +960,9 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
           </div>
           <div style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--cw-text-primary)' }}>{label}</div>
           {onOpenCwosRecord ? (
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => onOpenCwosRecord(item)}
-              style={{
-                alignSelf: 'flex-start',
-                padding: '4px 9px',
-                borderRadius: '5px',
-                border: '1px solid var(--cw-border-subtle)',
-                background: 'var(--cw-bg-subtle)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '11.5px',
-                cursor: 'pointer'
-              }}
-            >
+            <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpenCwosRecord(item)} style={{ alignSelf: 'flex-start' }}>
               Open original →
-            </button>
+            </Button>
           ) : null}
         </div>
       );
@@ -1340,40 +1004,18 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
               borderBottom: collapsed ? 'none' : '1px solid var(--cw-border-subtle)'
             }}
           >
-            <input
+            <Input
               type="text"
               readOnly={!canEdit}
               value={String(p.title ?? 'Column')}
               onPointerDown={(e) => e.stopPropagation()}
               onChange={(e) => onUpdatePayload(item.id, { title: e.target.value })}
-              style={{
-                flex: 1,
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                fontWeight: 700,
-                fontSize: '13.5px',
-                color: 'var(--cw-text-primary)',
-                outline: 'none'
-              }}
+              variant="borderless" style={{ flex: 1, fontWeight: 700, fontSize: '13.5px' }}
             />
             <span style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>{childItems.length}</span>
-            <button
-              type="button"
-              aria-label={collapsed ? 'Expand column' : 'Collapse column'}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => onUpdatePayload(item.id, { collapsed: !collapsed })}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--cw-text-secondary)',
-                cursor: 'pointer',
-                fontSize: '13px',
-                padding: '0 4px'
-              }}
-            >
+            <Button type="text" aria-label={collapsed ? 'Expand column' : 'Collapse column'} onPointerDown={(e) => e.stopPropagation()} onClick={() => onUpdatePayload(item.id, { collapsed: !collapsed })}>
               {collapsed ? '+' : '−'}
-            </button>
+            </Button>
           </div>
           {!collapsed ? (
             <div style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px', minHeight: '60px' }}>
@@ -1388,27 +1030,15 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
               )}
               {canEdit && onAddCardInColumn ? (
                 <div onPointerDown={(e) => e.stopPropagation()} style={{ display: 'flex', gap: '4px', paddingTop: '4px' }}>
-                  <button
-                    type="button"
-                    onClick={() => onAddCardInColumn(item.id, 'note')}
-                    style={{ flex: 1, fontSize: '11px', padding: '4px 6px', borderRadius: '5px', border: '1px dashed var(--cw-border-strong)', background: 'var(--cw-bg-surface)', cursor: 'pointer' }}
-                  >
+                  <Button onClick={() => onAddCardInColumn(item.id, 'note')} style={{ flex: 1 }}>
                     + Note
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onAddCardInColumn(item.id, 'sticky_note')}
-                    style={{ flex: 1, fontSize: '11px', padding: '4px 6px', borderRadius: '5px', border: '1px dashed var(--cw-border-strong)', background: 'var(--cw-bg-surface)', cursor: 'pointer' }}
-                  >
+                  </Button>
+                  <Button onClick={() => onAddCardInColumn(item.id, 'sticky_note')} style={{ flex: 1 }}>
                     + Sticky
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onAddCardInColumn(item.id, 'todo_list')}
-                    style={{ flex: 1, fontSize: '11px', padding: '4px 6px', borderRadius: '5px', border: '1px dashed var(--cw-border-strong)', background: 'var(--cw-bg-surface)', cursor: 'pointer' }}
-                  >
+                  </Button>
+                  <Button onClick={() => onAddCardInColumn(item.id, 'todo_list')} style={{ flex: 1 }}>
                     + To-do
-                  </button>
+                  </Button>
                 </div>
               ) : null}
             </div>
@@ -1421,14 +1051,14 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
       return (
         <div style={{ padding: '10px 12px', background: 'var(--cw-warning-bg)', border: '1px solid var(--cw-warning-border)', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--cw-warning-text)' }}>💬 Canvas Comment</div>
-          <textarea
+          <Input.TextArea
             readOnly={!canEdit}
             value={String(p.text ?? '')}
             placeholder="Leave visual feedback…"
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdatePayload(item.id, { text: e.target.value })}
             rows={2}
-            style={{ border: 'none', background: 'transparent', font: 'inherit', fontSize: '12.5px', resize: 'none', outline: 'none', color: '#182137' }}
+            variant="borderless" style={{ fontSize: '12.5px', resize: 'none' }}
           />
         </div>
       );

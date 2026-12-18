@@ -4,6 +4,7 @@ import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { DestinationIcon } from '../components/Icons';
 import { AskSearchComposer } from './AskSearchComposer';
 import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
+import { Button } from 'antd';
 
 export type HomeDestination =
   | 'my_work'
@@ -111,31 +112,6 @@ export function computeTimeOfDayGreeting(
   return resolved ? `${salutation}, ${resolved}.` : `${salutation}.`;
 }
 
-/**
- * Approved semantic colours for the Home destination row (Equilibrium Enhanced module shortcuts):
- * My Work Indigo · Projects Blue · Library Green · People Yellow · Contacts Orange · Organisation Settings Neutral.
- * Values come from the shared --cw-tile-* tokens, which also carry the Dark appearance.
- */
-const TILE_TOKENS: Record<HomeDestination, string> = {
-  my_work: 'my-work',
-  projects: 'projects',
-  library: 'library',
-  people: 'people',
-  contacts: 'contacts',
-  org_settings: 'settings'
-};
-
-const tileStyle = (id: HomeDestination) => {
-  const t = TILE_TOKENS[id];
-  return {
-    '--cw-tile-bg': `var(--cw-tile-${t}-bg)`,
-    '--cw-tile-hover-bg': `var(--cw-tile-${t}-hover-bg)`,
-    '--cw-tile-border': `var(--cw-tile-${t}-border)`,
-    '--cw-tile-hover-border': `var(--cw-tile-${t}-hover-border)`,
-    '--cw-tile-fg': `var(--cw-tile-${t}-fg)`
-  } as React.CSSProperties;
-};
-
 const DESTINATION_COMMANDS: Record<HomeDestination, WorkspaceShortcut> = {
   my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
 };
@@ -202,9 +178,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               title="This organisation is read-only. You can still view and search existing work."
               action={
                 canSeeOrgSettings && onReviewSubscription ? (
-                  <button type="button" className="cw-link-button" onClick={onReviewSubscription}>
+                  <Button type="text" className="cw-link-button" onClick={onReviewSubscription}>
                     Review subscription →
-                  </button>
+                  </Button>
                 ) : undefined
               }
             />
@@ -226,19 +202,12 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
         <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={destinations.length}>
           {destinations.map((dest) => (
-            <button
-              key={dest.id}
-              type="button"
-              className="cw-home-dest"
-              data-testid={`home-dest-${dest.id}`}
-              title={withShortcutHint(dest.label, DESTINATION_COMMANDS[dest.id])}
-              onClick={() => onNavigate(dest.id)}
-            >
-              <span className="cw-home-tile-icon" aria-hidden="true" style={tileStyle(dest.id)}>
+            <Button type="text" key={dest.id} className="cw-home-dest" data-testid={`home-dest-${dest.id}`} title={withShortcutHint(dest.label, DESTINATION_COMMANDS[dest.id])} onClick={() => onNavigate(dest.id)}>
+              <span className="cw-home-tile-icon" aria-hidden="true">
                 <DestinationIcon kind={dest.id} size={22} />
               </span>
               <span>{dest.label}</span>
-            </button>
+            </Button>
           ))}
         </nav>
       </div>

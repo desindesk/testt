@@ -7,7 +7,6 @@ export * from './components/Icons';
 export * from './components/OverflowMenu';
 export * from './components/PinToggle';
 export * from './components/DesignSystemPrimitives';
-export * from './components/DevThemeSwitcher';
 export * from './components/Loading';
 export * from './components/AppearanceSwitcher';
 export * from './components/ImageAssetPicker';

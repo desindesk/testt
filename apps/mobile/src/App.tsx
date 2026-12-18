@@ -94,7 +94,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
   if (!signedIn || !orgName || !userEmail || !userRole || !orgLifecycle) {
     return (
-      <DesignSystemProvider appearance={appearance} allowDevOverrides={false}>
+      <DesignSystemProvider appearance={appearance}>
         <PreHomeShell isOffline={isOffline}>
           <AuthEntryView
             mode={mode}
@@ -133,7 +133,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                   : undefined;
 
   return (
-    <DesignSystemProvider appearance={appearance} allowDevOverrides={false}>
+    <DesignSystemProvider appearance={appearance}>
       <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <GlobalHeader
         appearance={appearance}

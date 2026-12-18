@@ -1,5 +1,5 @@
 import { APIRequestContext, Browser, Page, expect, test } from '@playwright/test';
-import { openModule } from './adaptive-ui-helpers';
+import { openModule, chooseOption } from './adaptive-ui-helpers';
 
 async function signUpOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/');
@@ -145,7 +145,7 @@ test.describe('Phase 12 — Tasks', () => {
 
     // --- Done leaves the active list, Undo restores it, Show completed reveals it
     await detail(page).getByRole('button', { name: 'Close' }).click();
-    await row(page, 'Order stone samples').getByRole('combobox').selectOption('completed');
+    await chooseOption(page, row(page, 'Order stone samples').getByRole('combobox'), 'Done');
     await expect(row(page, 'Order stone samples')).toHaveCount(0);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(row(page, 'Order stone samples')).toBeVisible();
@@ -220,7 +220,7 @@ test.describe('Phase 12 — Tasks', () => {
     await detail(m).getByRole('button', { name: 'Task actions' }).click();
     await expect(m.getByRole('menuitem', { name: 'Delete Task' })).toHaveCount(0);
     await m.keyboard.press('Escape');
-    await detail(m).getByLabel('Task status').selectOption('in_progress');
+    await chooseOption(m, detail(m).getByLabel('Task status'), 'In Progress');
     await expect(m.getByTestId('task-group').first()).toContainText('In Progress');
 
     // --- Comments with a keyboard mention, one-level reply, deletion that keeps the thread
@@ -268,7 +268,7 @@ test.describe('Phase 12 — Tasks', () => {
     await detail(page).getByLabel('Task title').fill('Offline idea refined');
     await detail(page).getByLabel('Task title').press('Enter');
     await expect(row(page, 'Offline idea refined')).toContainText('Saved on this device');
-    await row(page, 'Order stone samples').getByRole('combobox').selectOption('in_progress');
+    await chooseOption(page, row(page, 'Order stone samples').getByRole('combobox'), 'In Progress');
     await expect(row(page, 'Order stone samples')).toContainText('Saved on this device');
 
     await page.context().setOffline(false);

@@ -1,9 +1,26 @@
 import crypto from 'node:crypto';
 import { expect, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { theme } from 'antd';
 
-export const CARBON = 'rgb(24, 33, 55)';
-export const LAVENDER = 'rgb(242, 240, 249)';
-export const INDIGO = 'rgb(80, 70, 200)';
+/** A colour as the browser reports it in computed style: rgb(r, g, b) or rgba(r, g, b, a). */
+export function cssColour(colour: string): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(colour);
+  if (hex) {
+    const n = parseInt(hex[1]!, 16);
+    return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  }
+  const parts = /^rgba?\(([^)]+)\)$/.exec(colour)?.[1]?.split(',').map((part) => part.trim());
+  if (!parts) throw new Error(`Unsupported colour ${colour}`);
+  return parts.length === 4 && parts[3] !== '1' ? `rgba(${parts.join(', ')})` : `rgb(${parts.slice(0, 3).join(', ')})`;
+}
+
+// Expected colours come from Ant Design's own resolved tokens, never from fixed custom values.
+const LIGHT = theme.getDesignToken({ algorithm: theme.defaultAlgorithm });
+const DARK = theme.getDesignToken({ algorithm: theme.darkAlgorithm });
+export const TEXT = cssColour(LIGHT.colorText);
+export const DARK_TEXT = cssColour(DARK.colorText);
+export const SELECTED_BG = cssColour(LIGHT.colorPrimaryBg);
+export const PRIMARY = cssColour(LIGHT.colorPrimary);
 export const CLEAR = 'rgba(0, 0, 0, 0)';
 export const LONG_NAME = 'Alexandria Montgomery-Featherstonehaugh de la Cruz Villanueva';
 export const LONG_STAGE = 'Issued for coordination with structural, acoustic and facade consultants before tender'.slice(0, 79);
@@ -123,6 +140,10 @@ export async function insideViewport(page: Page, panel: Locator) {
 export const scanLayout = (page: Page) => page.evaluate(() => {
   const view = document.documentElement.clientWidth;
   const scrolls = (el: Element) => {
+    // Ant Design Tabs moves tabs that do not fit behind its own visible "more" menu, which lists every one of them.
+    const tabs = el.closest('.ant-tabs-nav');
+    const more = tabs?.querySelector('.ant-tabs-nav-operations:not(.ant-tabs-nav-operations-hidden) .ant-tabs-nav-more');
+    if (el.closest('.ant-tabs-nav-wrap') && more && more.getBoundingClientRect().right <= view + 1) return true;
     for (let p = el.parentElement; p; p = p.parentElement) {
       if (/(auto|scroll)/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth + 1) return true;
     }
@@ -145,3 +166,16 @@ export const scanLayout = (page: Page) => page.evaluate(() => {
   }));
   return { pageOverflow: document.documentElement.scrollWidth - view, unreachable: [...new Set(unreachable)].slice(0, 6), overlaps };
 });
+
+/** The open Ant Design Select dropdown's options. */
+export const openSelectOptions = (page: Page) =>
+  page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option');
+
+/** Opens an Ant Design Select (the combobox, its label or its wrapper) and picks an option by its visible label. */
+export async function chooseOption(page: Page, select: Locator, label: string | RegExp) {
+  const combobox = (await select.getAttribute('role')) === 'combobox' ? select : select.getByRole('combobox').first();
+  await combobox.click();
+  const exact = typeof label === 'string' ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : label;
+  await openSelectOptions(page).filter({ hasText: exact }).first().click();
+  await expect(openSelectOptions(page)).toHaveCount(0);
+}

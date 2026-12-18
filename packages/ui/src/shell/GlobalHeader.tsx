@@ -5,6 +5,7 @@ import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
 import { BellIcon, ChevronDown, ChevronUp, HelpIcon, MonitorIcon, MoonIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
 import { PopoverMenu } from '../components/Overlays';
 import { StatusPill } from '../components/InputsAndPills';
+import { Button } from 'antd';
 
 export type TopNavDestination =
   | 'home'
@@ -116,23 +117,9 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
     <header className="cw-shell-header">
       <div className="cw-header-left">
         {showPersistentTopNav && onToggleMobileSidebar ? (
-          <button
-            type="button"
-            className="cw-mobile-sidebar-toggle"
-            aria-label="Toggle workspace navigation"
-            onClick={onToggleMobileSidebar}
-            style={{
-              border: '1px solid var(--cw-border-strong)',
-              borderRadius: 'var(--cw-radius-sm)',
-              background: 'var(--cw-bg-surface)',
-              color: 'var(--cw-text-primary)',
-              padding: '5px 10px',
-              cursor: 'pointer',
-              flexShrink: 0
-            }}
-          >
+          <Button className="cw-mobile-sidebar-toggle" aria-label="Toggle workspace navigation" onClick={onToggleMobileSidebar} style={{ flexShrink: 0 }}>
             Menu
-          </button>
+          </Button>
         ) : null}
 
         {/* Organisation identity: its logo (when one is set) beside its name. Inside the workspace it also returns Home. */}
@@ -147,16 +134,9 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
             </>
           );
           return showPersistentTopNav && onNavigateTopNav ? (
-            <button
-              type="button"
-              data-testid="global-org-identity"
-              className="cw-org-identity cw-org-identity--link"
-              aria-label={`${name}, Home`}
-              title={withShortcutHint('Home', 'goHome')}
-              onClick={() => onNavigateTopNav('home')}
-            >
+            <Button type="text" data-testid="global-org-identity" className="cw-org-identity cw-org-identity--link" aria-label={`${name}, Home`} title={withShortcutHint('Home', 'goHome')} onClick={() => onNavigateTopNav('home')}>
               {content}
-            </button>
+            </Button>
           ) : (
             <div data-testid="global-org-identity" className="cw-org-identity">{content}</div>
           );
@@ -168,17 +148,9 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
             {visibleNavItems.map((item) => {
               const isActive = activeTopNav === item.id;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="cw-header-nav-btn"
-                  data-testid={`global-nav-${item.id}`}
-                  title={TOP_NAV_COMMANDS[item.id] ? withShortcutHint(item.label, TOP_NAV_COMMANDS[item.id]!) : undefined}
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => onNavigateTopNav?.(item.id)}
-                >
+                <Button type="text" key={item.id} className="cw-header-nav-btn" data-testid={`global-nav-${item.id}`} title={TOP_NAV_COMMANDS[item.id] ? withShortcutHint(item.label, TOP_NAV_COMMANDS[item.id]!) : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => onNavigateTopNav?.(item.id)}>
                   {item.label}
-                </button>
+                </Button>
               );
             })}
           </nav>
@@ -193,33 +165,11 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           </div>
         ) : null}
 
-        <button
-          type="button"
-          data-testid="global-notifications-button"
-          title={withShortcutHint('Notifications', 'openNotifications')}
-          aria-haspopup="dialog"
-          aria-expanded={notificationsOpen}
-          aria-label={
+        <Button type="text" data-testid="global-notifications-button" title={withShortcutHint('Notifications', 'openNotifications')} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-label={
             unreadNotificationsCount > 0
               ? `Notifications (${badgeText} unread)`
               : 'Notifications'
-          }
-          onClick={onOpenNotifications}
-          style={{
-            position: 'relative',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '34px',
-            height: '34px',
-            padding: 0,
-            border: '1px solid transparent',
-            borderRadius: 'var(--cw-radius-md)',
-            background: 'transparent',
-            color: 'var(--cw-text-primary)',
-            cursor: 'pointer'
-          }}
-        >
+          } onClick={onOpenNotifications} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '34px' }}>
           <BellIcon size={18} />
           {unreadNotificationsCount > 0 ? (
             <span
@@ -232,7 +182,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                 height: '17px',
                 padding: '0 4px',
                 borderRadius: 'var(--cw-radius-pill)',
-                background: 'var(--cw-danger, #A92E43)',
+                background: 'var(--cw-danger)',
                 border: '1.5px solid var(--cw-bg-surface)',
                 color: '#FFFFFF',
                 fontSize: '10px',
@@ -246,7 +196,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               {badgeText}
             </span>
           ) : null}
-        </button>
+        </Button>
 
         <PopoverMenu
           ariaLabel={`Account menu for ${label}`}
@@ -287,7 +237,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                   width: '28px',
                   height: '28px',
                   borderRadius: 'var(--cw-radius-pill)',
-                  background: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg, #182137)',
+                  background: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)',
                   border: userAvatarUrl ? '1px solid var(--cw-border-divider)' : '1px solid transparent',
                   display: 'inline-flex',
                   alignItems: 'center',

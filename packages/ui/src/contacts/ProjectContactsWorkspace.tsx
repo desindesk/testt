@@ -14,6 +14,7 @@ import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { Dialog, PopoverMenu } from '../components/Overlays';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { Input, Select, Button as AntButton } from 'antd';
 
 export interface ProjectContactsWorkspaceProps {
   loadState?: ListLoadState;
@@ -168,22 +169,9 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <button
-              type="button"
-              onClick={() => onOpenContactDetails(item.contactKind, item.contactId)}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                padding: 0,
-                font: 'inherit',
-                fontSize: '14px',
-                fontWeight: 600,
-                color: 'var(--cw-text-primary)',
-                cursor: 'pointer'
-              }}
-            >
+            <AntButton type="text" onClick={() => onOpenContactDetails(item.contactKind, item.contactId)}>
               {item.name}
-            </button>
+            </AntButton>
             {item.contactLifecycle === 'archived' ? <StatusPill tone="neutral">Archived</StatusPill> : null}
           </div>
           {item.projectRole ? (
@@ -229,57 +217,49 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
     <div data-testid="project-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       {/* Search, Filters & Sort */}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-        <input
+        <Input
           type="search"
           aria-label="Search Project Contacts"
           placeholder="Search by Name, Company, Designation, or Project Role…"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          style={{
-            flex: '1 1 240px',
-            padding: '6px 10px',
-            borderRadius: 'var(--cw-radius-md)',
-            border: '1px solid var(--cw-border-strong)',
-            background: 'var(--cw-bg-surface)',
-            font: 'inherit',
-            fontSize: '13px'
-          }}
+          style={{ flex: '1 1 240px', fontSize: '13px' }}
         />
-        <select
+        <Select
           aria-label="Filter by Project Role"
           value={selectedRoleFilter}
-          onChange={(e) => setSelectedRoleFilter(e.target.value)}
-          style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)', fontSize: '13px' }}
+          onChange={(value: string) => setSelectedRoleFilter(value)}
+          style={{ minWidth: 120 }}
         >
-          <option value="">All Roles</option>
+          <Select.Option value="">All Roles</Select.Option>
           {distinctRoles.map((r) => (
-            <option key={r} value={r}>
+            <Select.Option key={r} value={r}>
               {r}
-            </option>
+            </Select.Option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Filter by Company"
           value={selectedCompanyFilter}
-          onChange={(e) => setSelectedCompanyFilter(e.target.value)}
-          style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)', fontSize: '13px' }}
+          onChange={(value: string) => setSelectedCompanyFilter(value)}
+          style={{ minWidth: 120 }}
         >
-          <option value="">All Companies</option>
+          <Select.Option value="">All Companies</Select.Option>
           {distinctCompanies.map(([id, name]) => (
-            <option key={id} value={id}>
+            <Select.Option key={id} value={id}>
               {name}
-            </option>
+            </Select.Option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Sort Project Contacts"
           value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as ProjectContactsSortOption)}
-          style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)', fontSize: '13px' }}
+          onChange={(value: string) => setSortBy(value as ProjectContactsSortOption)}
+          style={{ minWidth: 120 }}
         >
-          <option value="name">Sort: Name</option>
-          <option value="project_role">Sort: Project Role</option>
-        </select>
+          <Select.Option value="name">Sort: Name</Select.Option>
+          <Select.Option value="project_role">Sort: Project Role</Select.Option>
+        </Select>
       </div>
 
       {/* Reversible Undo banner */}
@@ -414,92 +394,92 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           />
 
           {addMode === 'existing' ? (
-            <select
+            <Select
               value={selectedExistingId}
-              onChange={(e) => setSelectedExistingId(e.target.value)}
-              style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+              onChange={(value: string) => setSelectedExistingId(value)}
+              style={{ minWidth: 120 }}
             >
-              <option value="">Select active Contact from directory…</option>
+              <Select.Option value="">Select active Contact from directory…</Select.Option>
               {(addModalKind === 'person' ? directoryPeople : directoryCompanies)
                 .filter((c) => c.lifecycle === 'active')
                 .map((c) => (
-                  <option key={c.id} value={c.id}>
+                  <Select.Option key={c.id} value={c.id}>
                     {c.name}
                     {'companyName' in c && c.companyName ? ` (${c.companyName})` : ''}
-                  </option>
+                  </Select.Option>
                 ))}
-            </select>
+            </Select>
           ) : (
             <>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
                 This Contact will be saved to your Organisation's shared Contacts directory and added to this Project.
               </p>
-              <input
+              <Input
                 type="text"
                 placeholder={addModalKind === 'person' ? 'Name *' : 'Company Name *'}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                
               />
               {addModalKind === 'person' ? (
                 <>
-                  <input
+                  <Input
                     type="text"
                     placeholder="Designation (optional)"
                     value={newDesignation}
                     onChange={(e) => setNewDesignation(e.target.value)}
-                    style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                    
                   />
-                  <select
+                  <Select
                     value={newCompanyId}
-                    onChange={(e) => setNewCompanyId(e.target.value)}
-                    style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                    onChange={(value: string) => setNewCompanyId(value)}
+                    style={{ minWidth: 120 }}
                   >
-                    <option value="">No Company (optional)</option>
+                    <Select.Option value="">No Company (optional)</Select.Option>
                     {directoryCompanies
                       .filter((c) => c.lifecycle === 'active')
                       .map((c) => (
-                        <option key={c.id} value={c.id}>
+                        <Select.Option key={c.id} value={c.id}>
                           {c.name}
-                        </option>
+                        </Select.Option>
                       ))}
-                  </select>
-                  <input
+                  </Select>
+                  <Input
                     type="email"
                     placeholder="Email (optional)"
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
-                    style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                    
                   />
                 </>
               ) : (
                 <>
-                  <input
+                  <Input
                     type="text"
                     placeholder="Website (optional)"
                     value={newWebsite}
                     onChange={(e) => setNewWebsite(e.target.value)}
-                    style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                    
                   />
-                  <input
+                  <Input
                     type="email"
                     placeholder="General email (optional)"
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
-                    style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                    
                   />
                 </>
               )}
             </>
           )}
 
-          <input
+          <Input
             type="text"
             list="cw-project-role-suggestions"
             placeholder="Project Role (optional, e.g. Structural Consultant)"
             value={newProjectRole}
             onChange={(e) => setNewProjectRole(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
           <datalist id="cw-project-role-suggestions">
             {roleSuggestions.map((r) => (
@@ -556,13 +536,13 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         onClose={() => setEditingRoleItem(null)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-          <input
+          <Input
             type="text"
             list="cw-project-role-suggestions"
             placeholder="Project Role (optional)"
             value={editRoleValue}
             onChange={(e) => setEditRoleValue(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button size="sm" variant="ghost" onClick={() => setEditingRoleItem(null)}>

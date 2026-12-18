@@ -6,6 +6,7 @@ import { Dialog } from '../components/Overlays';
 import { SegmentedControl } from '../components/SegmentedControl';
 import type { ChatApi, ChatNewConversation, ChatShareItem } from './chatApi';
 import { Avatar, referenceLabel } from './ChatParts';
+import { Input, Select, Checkbox, Radio, Button as AntButton } from 'antd';
 
 export interface ChatDirectoryPerson { accountId: string; displayName: string; detail?: string }
 export interface ChatDirectoryItem { id: string; name: string }
@@ -22,15 +23,20 @@ const PeoplePicker: React.FC<{
   const visible = people.filter((p) => `${p.displayName} ${p.detail ?? ''}`.toLowerCase().includes(filter.trim().toLowerCase())).slice(0, 100);
   return (
     <div className="cw-chat-picker">
-      <input type="search" className="cw-chat-search" aria-label="Find people" placeholder="Find people" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <Input type="search" className="cw-chat-search" aria-label="Find people" placeholder="Find people" value={filter} onChange={(e) => setFilter(e.target.value)} />
       <div className="cw-chat-picker-list">
         {visible.length === 0 ? <p className="cw-menu-note">No one matches.</p> : visible.map((person) => (
-          <label key={person.accountId} className="cw-menu-row">
-            <input type={multiple ? 'checkbox' : 'radio'} name="cw-chat-person" checked={selected.includes(person.accountId)}
-              onChange={(e) => onChange(multiple ? (e.target.checked ? [...selected, person.accountId] : selected.filter((id) => id !== person.accountId)) : [person.accountId])} />
+          React.createElement(multiple ? Checkbox : Radio, {
+            key: person.accountId,
+            className: 'cw-menu-row',
+            name: 'cw-chat-person',
+            checked: selected.includes(person.accountId),
+            onChange: (e: { target: { checked?: boolean } }) =>
+              onChange(multiple ? (e.target.checked ? [...selected, person.accountId] : selected.filter((id) => id !== person.accountId)) : [person.accountId])
+          }, <>
             <Avatar name={person.displayName} size={26} />
             <span>{person.displayName}{person.detail ? <small>{person.detail}</small> : null}</span>
-          </label>
+          </>)
         ))}
       </div>
     </div>
@@ -71,16 +77,16 @@ export const NewConversationDialog: React.FC<{
         options={[{ id: 'direct', label: 'Direct' }, { id: 'group', label: 'Group' }, { id: 'project', label: 'Project' }, ...(teams.length ? [{ id: 'team' as const, label: 'Team' }] : [])]} />
       <form onSubmit={(e) => { e.preventDefault(); if (ready && !busy) void submit(); }} className="cw-chat-form">
         {kind === 'group' ? (
-          <label>Group name<input className="cw-chat-search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label>Group name<Input className="cw-chat-search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
         ) : null}
         {kind === 'direct' || kind === 'group' ? (
           <PeoplePicker key={kind} people={people} selected={selected} multiple={kind === 'group'} onChange={setSelected} />
         ) : (
           <label>{kind === 'project' ? 'Project' : 'Team'}
-            <select className="cw-chat-search" value={target} onChange={(e) => setTarget(e.target.value)}>
-              <option value="">Choose…</option>
-              {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
+            <Select style={{ minWidth: 120 }} className="cw-chat-search" value={target} onChange={(value: string) => setTarget(value)}>
+              <Select.Option value="">Choose…</Select.Option>
+              {options.map((o) => <Select.Option key={o.id} value={o.id}>{o.name}</Select.Option>)}
+            </Select>
             <small>{kind === 'project' ? 'Everyone with access to the Project can read and write here. It does not give anyone Project access.' : 'For current members of the Team.'}</small>
           </label>
         )}
@@ -121,14 +127,14 @@ export const RecordPickerDialog: React.FC<{
   return (
     <Dialog open title={title} onClose={onClose}>
       <div className="cw-chat-picker">
-        <input type="search" className="cw-chat-search" aria-label="Search" placeholder={kinds?.[0] === 'project' ? 'Project name' : 'Project, Task, Meeting, Note or file name'} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input type="search" className="cw-chat-search" aria-label="Search" placeholder={kinds?.[0] === 'project' ? 'Project name' : 'Project, Task, Meeting, Note or file name'} value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="cw-chat-picker-list" aria-live="polite">
           {items === null ? <LoadingRows label="Searching" rowHeight={28} /> : items.length === 0
             ? <p className="cw-menu-note">{error || (query.trim().length < 2 ? 'Type at least two letters.' : 'Nothing found that you can share.')}</p>
             : items.map((item) => (
-              <button key={`${item.kind}:${item.id}`} type="button" className="cw-menu-row" onClick={() => onPick(item)}>
+              <AntButton type="text" key={`${item.kind}:${item.id}`} className="cw-menu-row" onClick={() => onPick(item)}>
                 <span>{item.label}<small>{referenceLabel(item.kind)}</small></span>
-              </button>
+              </AntButton>
             ))}
         </div>
       </div>
@@ -155,14 +161,14 @@ export const ForwardDialog: React.FC<{ api: ChatApi; onClose: () => void; onForw
   return (
     <Dialog open title="Forward message" onClose={onClose}>
       <div className="cw-chat-picker">
-        <input type="search" className="cw-chat-search" aria-label="Find a conversation" placeholder="Find a conversation" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input type="search" className="cw-chat-search" aria-label="Find a conversation" placeholder="Find a conversation" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="cw-chat-picker-list">
           {items === null ? <LoadingRows label="Loading conversations" rowHeight={28} /> : items.map((c) => (
-            <button key={c.id} type="button" className="cw-menu-row" disabled={Boolean(busy)} onClick={() => {
+            <AntButton type="text" key={c.id} className="cw-menu-row" disabled={Boolean(busy)} onClick={() => {
               setBusy(c.id);
               setError('');
               onForward(c).catch((cause: unknown) => { setError(message(cause, 'The message could not be forwarded.')); setBusy(''); });
-            }}><Avatar name={c.title} size={26} /><span>{c.title}</span></button>
+            }}><Avatar name={c.title} size={26} /><span>{c.title}</span></AntButton>
           ))}
         </div>
       </div>
@@ -209,7 +215,7 @@ export const ConversationDetailsDialog: React.FC<{
           e.preventDefault();
           void run({ title: title.trim() !== conversation.title ? title.trim() : undefined, addAccountIds: adding }, () => { setAdding([]); onChanged(); });
         }}>
-          <label>Group name<input className="cw-chat-search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label>Group name<Input className="cw-chat-search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
           <details><summary>Add people</summary>
             <PeoplePicker people={people.filter((p) => !present.has(p.accountId))} selected={adding} multiple onChange={setAdding} />
             <p className="cw-menu-note">People you add see messages sent from now on.</p>

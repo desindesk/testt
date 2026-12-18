@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, ListStatus, type ChatSettings, type ListLoadState } from '@cwos/ui';
 import type { ChatNotifyMode } from '@cwos/domain';
 import { getChatOrgSettings, updateChatOrgSettings, type ChatClient, type ChatOrgSettings } from './chatClient';
+import { Select, Checkbox } from 'antd';
 
 const panel: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', padding: 'var(--cw-space-4)', fontSize: '13px',
@@ -43,17 +44,14 @@ export function ChatPreferences({ client }: { client: ChatClient }) {
       {!value ? <ListStatus state={state === 'ready' ? 'loading' : state} label="Chat preferences" onRetry={retry} /> : (
         <>
           <label style={row}>Notify me about
-            <select value={value.notify} onChange={(e) => update({ notify: e.target.value as ChatNotifyMode })}>
-              <option value="all">All messages</option>
-              <option value="mentions">Mentions only</option>
-              <option value="none">Nothing</option>
-            </select>
+            <Select style={{ minWidth: 120 }} value={value.notify} onChange={(value: string) => update({ notify: value as ChatNotifyMode })}>
+              <Select.Option value="all">All messages</Select.Option>
+              <Select.Option value="mentions">Mentions only</Select.Option>
+              <Select.Option value="none">Nothing</Select.Option>
+            </Select>
           </label>
           <span style={{ color: 'var(--cw-text-secondary)' }}>Notifications never include message text. Muted conversations do not notify you.</span>
-          <label style={row}>
-            <input type="checkbox" checked={value.shareReadReceipts} onChange={(e) => update({ shareReadReceipts: e.target.checked })} />
-            Share read receipts
-          </label>
+          <Checkbox checked={value.shareReadReceipts} onChange={(e) => update({ shareReadReceipts: e.target.checked })} style={row}>Share read receipts</Checkbox>
           <span style={{ color: 'var(--cw-text-secondary)' }}>When this is off, others do not see when you read messages, and you do not see when they do.</span>
         </>
       )}
@@ -75,20 +73,17 @@ export function ChatOrgSettingsPanel({ readOnly }: { readOnly: boolean }) {
       <h2 id="chat-org-title" style={{ margin: 0, fontSize: '14px' }}>Chat</h2>
       {!value ? <ListStatus state={state === 'ready' ? 'loading' : state} label="Chat settings" onRetry={retry} /> : (
         <>
-          <label style={row}>
-            <input type="checkbox" checked={value.uploadsEnabled} disabled={readOnly || !value.storageConfigured} onChange={(e) => update({ uploadsEnabled: e.target.checked })} />
-            Allow file uploads in Chat
-          </label>
+          <Checkbox checked={value.uploadsEnabled} disabled={readOnly || !value.storageConfigured} onChange={(e) => update({ uploadsEnabled: e.target.checked })} style={row}>Allow file uploads in Chat</Checkbox>
           <span style={{ color: 'var(--cw-text-secondary)' }}>
             {value.storageConfigured
               ? 'Uploaded files are encrypted and kept in the storage folder set up for this workspace. Sharing existing records and files never makes a copy.'
               : 'Not available yet. Whoever runs your Creative Work OS server needs to set a storage folder and encryption key first.'}
           </span>
           <label style={row}>Keep messages for
-            <select value={String(pending === undefined ? value.retentionDays : pending)} disabled={readOnly}
-              onChange={(e) => setPending(e.target.value === 'null' ? null : Number(e.target.value))}>
-              {options.map((days) => <option key={String(days)} value={String(days)}>{label(days)}</option>)}
-            </select>
+            <Select style={{ minWidth: 120 }} value={String(pending === undefined ? value.retentionDays : pending)} disabled={readOnly}
+              onChange={(value: string) => setPending(value === 'null' ? null : Number(value))}>
+              {options.map((days) => <Select.Option key={String(days)} value={String(days)}>{label(days)}</Select.Option>)}
+            </Select>
             {pending !== undefined && pending !== value.retentionDays ? (
               <>
                 <Button size="sm" variant={pending === null ? 'primary' : 'danger'} onClick={() => { update({ retentionDays: pending }); setPending(undefined); }}>

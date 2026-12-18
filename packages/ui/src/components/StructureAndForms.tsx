@@ -1,55 +1,60 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Tabs as AntTabs, Button as AntButton } from 'antd';
 import { EmptyState, LoadingState, SemanticBanner } from './DesignSystemPrimitives';
 import { Button } from './Button';
 import { ChevronIcon } from './Icons';
 
 export interface TabItem {
   id: string;
-  label: string;
+  label: React.ReactNode;
+  testId?: string;
+  disabled?: boolean;
+  ariaLabel?: string;
 }
 
+/**
+ * Section tabs: the official Ant Design Tabs navigation. Content is rendered by the caller below the tabs,
+ * so the Tabs content holder stays empty and hidden; the tab list carries the accessible name.
+ */
 export const Tabs: React.FC<{
-  items: TabItem[];
+  items: readonly TabItem[];
   activeId: string;
   onSelect: (id: string) => void;
-  ariaLabel: string;
-}> = ({ items, activeId, onSelect, ariaLabel }) => (
-  <div
-    role="tablist"
-    aria-label={ariaLabel}
-    style={{
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: 'var(--cw-space-2)',
-      borderBottom: '1px solid var(--cw-border-subtle)'
-    }}
-  >
-    {items.map((item) => {
-      const selected = item.id === activeId;
-      return (
-        <button
-          key={item.id}
-          type="button"
-          role="tab"
-          aria-selected={selected}
-          onClick={() => onSelect(item.id)}
-          style={{
-            padding: '8px 12px',
-            border: 'none',
-            borderBottom: `2px solid ${selected ? 'var(--cw-selection, #5046C8)' : 'transparent'}`,
-            background: 'transparent',
-            color: selected ? 'var(--cw-selection, #5046C8)' : 'var(--cw-text-secondary)',
-            font: 'inherit',
-            fontWeight: selected ? 600 : 500,
-            cursor: 'pointer'
-          }}
-        >
-          {item.label}
-        </button>
-      );
-    })}
-  </div>
-);
+  ariaLabel?: string;
+  size?: 'small' | 'middle' | 'large';
+  testId?: string;
+  className?: string;
+  style?: React.CSSProperties;
+}> = ({ items, activeId, onSelect, ariaLabel, size = 'middle', testId, className, style }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = ref.current?.querySelector('[role="tablist"]');
+    if (!list) return;
+    if (ariaLabel) list.setAttribute('aria-label', ariaLabel);
+    else list.removeAttribute('aria-label');
+  });
+  return (
+    <div ref={ref} className={className ? `cw-nav-tabs ${className}` : 'cw-nav-tabs'} data-testid={testId} style={style}>
+      <AntTabs
+        activeKey={activeId}
+        onChange={onSelect}
+        size={size}
+        items={items.map((item) => ({
+          key: item.id,
+          disabled: item.disabled,
+          label:
+            item.testId || item.ariaLabel ? (
+              <span data-testid={item.testId} aria-label={item.ariaLabel}>
+                {item.label}
+              </span>
+            ) : (
+              item.label
+            )
+        }))}
+      />
+    </div>
+  );
+};
 
 export interface HierarchyNode {
   id: string;
@@ -77,29 +82,10 @@ export const HierarchyTree: React.FC<{
     if (isGroup) {
       return (
         <div key={node.id} style={{ paddingLeft: `${depth * 12}px` }}>
-          <button
-            type="button"
-            aria-expanded={isOpen}
-            onClick={() => setExpanded((prev) => ({ ...prev, [node.id]: !isOpen }))}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              width: '100%',
-              padding: '4px 6px',
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--cw-text-secondary)',
-              font: 'inherit',
-              fontSize: '12px',
-              fontWeight: 600,
-              textAlign: 'left',
-              cursor: 'pointer'
-            }}
-          >
+          <AntButton type="text" aria-expanded={isOpen} onClick={() => setExpanded((prev) => ({ ...prev, [node.id]: !isOpen }))} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', gap: '4px', width: '100%' }}>
             <ChevronIcon expanded={isOpen} size={12} />
             <span>{node.label}</span>
-          </button>
+          </AntButton>
           {isOpen && node.children ? node.children.map((child) => renderNode(child, depth + 1)) : null}
         </div>
       );
@@ -107,16 +93,9 @@ export const HierarchyTree: React.FC<{
 
     const active = selectedProjectId === node.id;
     return (
-      <button
-        key={node.id}
-        type="button"
-        className="cw-sidebar-tree-btn"
-        aria-current={active ? 'page' : undefined}
-        onClick={() => onSelectProject(node.id)}
-        style={{ paddingLeft: `${depth * 12 + 18}px` }}
-      >
+      <AntButton type="text" key={node.id} className="cw-sidebar-tree-btn" aria-current={active ? 'page' : undefined} onClick={() => onSelectProject(node.id)}>
         {node.label}
-      </button>
+      </AntButton>
     );
   };
 
@@ -233,35 +212,13 @@ export const ToastUndoBanner: React.FC<{
   >
     <span style={{ fontSize: '13px' }}>{message}</span>
     {onUndo ? (
-      <button
-        type="button"
-        onClick={onUndo}
-        style={{
-          background: 'transparent',
-          border: 'none',
-          color: 'var(--cw-link-soft, #8ABEFF)',
-          fontWeight: 600,
-          cursor: 'pointer',
-          font: 'inherit'
-        }}
-      >
+      <AntButton type="text" onClick={onUndo}>
         Undo
-      </button>
+      </AntButton>
     ) : null}
-    <button
-      type="button"
-      aria-label="Dismiss"
-      onClick={onDismiss}
-      style={{
-        background: 'transparent',
-        border: 'none',
-        color: 'inherit',
-        cursor: 'pointer',
-        font: 'inherit'
-      }}
-    >
+    <AntButton type="text" aria-label="Dismiss" onClick={onDismiss}>
       ×
-    </button>
+    </AntButton>
   </div>
 );
 

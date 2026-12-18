@@ -7,6 +7,7 @@ import { Button } from './Button';
 import { ChevronDown, ChevronRight, DragHandleIcon } from './Icons';
 import { useItemDrag } from './useItemDrag';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from './workspaceShortcuts';
+import { Button as AntButton } from 'antd';
 
 export interface LayoutStore {
   layouts: Record<string, PanelLayout>;
@@ -172,8 +173,7 @@ export const CustomPanels: React.FC<{ layoutKey: string; panels: CustomPanel[] }
               {hidden ? null : (
                 <>
                   {editable ? (
-                    <button type="button" className="cw-panel-collapse" aria-expanded={!collapsed} aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${panel.label}`}
-                      title={collapsed ? 'Expand' : 'Collapse'} onClick={() => toggle('collapsed', id)}>{collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}</button>
+                    <AntButton type="text" className="cw-panel-collapse" aria-expanded={!collapsed} aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${panel.label}`} title={collapsed ? 'Expand' : 'Collapse'} onClick={() => toggle('collapsed', id)}>{collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}</AntButton>
                   ) : null}
                   {collapsed ? <div className="cw-panel-collapsed">{panel.label}</div> : (
                     <div className="cw-panel-body" data-sized={height ? 'true' : undefined} style={height ? { height } : undefined}>{panel.content}</div>

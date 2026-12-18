@@ -6,6 +6,7 @@ import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import type { ChatApi, ChatDraft, ChatShareItem } from './chatApi';
 import { AttachmentChip, EMOJI, fileSize, referenceLabel, useImagePreview } from './ChatParts';
+import { Input, Button } from 'antd';
 
 interface PendingFile {
   key: string;
@@ -189,7 +190,7 @@ export const ChatComposer: React.FC<{
             <strong>{editing ? 'Edit message' : `Reply to ${replyTo!.sender.displayName}`}</strong>
             {replyTo ? <span>{replyTo.body || 'Attachment'}</span> : null}
           </span>
-          <button type="button" className="cw-icon-button" aria-label={editing ? 'Cancel editing' : 'Cancel reply'} title="Cancel (Esc)" onClick={onCancelContext}><CloseIcon size={13} /></button>
+          <Button type="text" className="cw-icon-button" aria-label={editing ? 'Cancel editing' : 'Cancel reply'} title="Cancel (Esc)" onClick={onCancelContext}><CloseIcon size={13} /></Button>
         </div>
       ) : null}
       {files.length || references.length ? (
@@ -205,8 +206,7 @@ export const ChatComposer: React.FC<{
         {!editing ? (
           <div ref={tools} className="cw-chat-tools">
             <div>
-              <button type="button" className="cw-icon-button" aria-label="Add attachment" title={`Attach (${workspaceShortcutLabel('attachFile')})`} aria-haspopup="menu"
-                aria-expanded={menu === 'attach'} onClick={() => setMenu(menu === 'attach' ? null : 'attach')}><AttachIcon /></button>
+              <Button type="text" className="cw-icon-button" aria-label="Add attachment" title={`Attach (${workspaceShortcutLabel('attachFile')})`} aria-haspopup="menu" aria-expanded={menu === 'attach'} onClick={() => setMenu(menu === 'attach' ? null : 'attach')}><AttachIcon /></Button>
               {menu === 'attach' ? (
                 <div ref={anchorPanelStart} role="menu" aria-label="Add attachment" className="cw-menu-panel">
                   <button type="button" role="menuitem" className="cw-menu-row" disabled={!uploads?.enabled} title={uploads?.reason ?? undefined}
@@ -217,11 +217,10 @@ export const ChatComposer: React.FC<{
               ) : null}
             </div>
             <div>
-              <button type="button" className="cw-icon-button" aria-label="Add emoji" title="Emoji" aria-haspopup="dialog" aria-expanded={menu === 'emoji'}
-                onClick={() => setMenu(menu === 'emoji' ? null : 'emoji')}><EmojiIcon /></button>
+              <Button type="text" className="cw-icon-button" aria-label="Add emoji" title="Emoji" aria-haspopup="dialog" aria-expanded={menu === 'emoji'} onClick={() => setMenu(menu === 'emoji' ? null : 'emoji')}><EmojiIcon /></Button>
               {menu === 'emoji' ? (
                 <div ref={anchorPanelStart} role="dialog" aria-label="Emoji" className="cw-menu-panel cw-emoji-grid">
-                  {EMOJI.map((emoji) => <button key={emoji} type="button" aria-label={emoji} onClick={() => insert(emoji)}>{emoji}</button>)}
+                  {EMOJI.map((emoji) => <Button type="text" key={emoji} aria-label={emoji} onClick={() => insert(emoji)}>{emoji}</Button>)}
                 </div>
               ) : null}
             </div>
@@ -236,7 +235,7 @@ export const ChatComposer: React.FC<{
               ))}
             </ul>
           ) : null}
-          <textarea ref={input} rows={1} value={body} maxLength={CHAT_MAX_BODY} placeholder="Write a message" aria-label="Message"
+          <Input.TextArea variant="borderless" ref={(field) => { input.current = field?.resizableTextArea?.textArea ?? null; }} rows={1} value={body} maxLength={CHAT_MAX_BODY} placeholder="Write a message" aria-label="Message"
             aria-autocomplete="list" aria-controls={mention && people.length ? 'cw-chat-mentions' : undefined}
             aria-activedescendant={mention && people.length ? `cw-chat-mention-${mention.index}` : undefined}
             onChange={(event) => {
@@ -273,9 +272,9 @@ export const ChatComposer: React.FC<{
             }}
           />
         </div>
-        <button type="submit" className="cw-composer-send" aria-label={editing ? 'Save message' : 'Send message'} title={editing ? 'Save (Enter)' : 'Send (Enter)'} disabled={!canSend}>
+        <Button type="text" htmlType="submit" className="cw-composer-send" aria-label={editing ? 'Save message' : 'Send message'} title={editing ? 'Save (Enter)' : 'Send (Enter)'} disabled={!canSend}>
           <SendIcon style={{ fontSize: 18 }} />
-        </button>
+        </Button>
       </form>
       <input ref={picker} type="file" multiple hidden aria-hidden="true" tabIndex={-1} accept={uploads?.accept.join(',')}
         onChange={(event) => { addFiles([...(event.target.files ?? [])]); event.target.value = ''; }} />

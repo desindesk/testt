@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { openModule, goHome, openSidebar } from './adaptive-ui-helpers';
+import { openModule, goHome, openSidebar, chooseOption } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -598,7 +598,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '17-tasks-no-three-dots.png') });
 
     // Inline StatusControl click opens dropdown without opening Task detail panel
-    await stoneRow.getByRole('combobox').selectOption('in_progress');
+    await chooseOption(page, stoneRow.getByRole('combobox'), 'In Progress');
     await expect(page.getByRole('complementary', { name: 'Task detail' })).toHaveCount(0);
 
     // Direct single-click opens Task details

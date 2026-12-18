@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PinIcon, PinnedIcon } from './Icons';
+import { Button } from 'antd';
 
 export interface PinToggleProps {
   pinned: boolean;
@@ -39,28 +40,15 @@ export const PinToggle: React.FC<PinToggleProps> = ({
   };
 
   return (
-    <button
-      type="button"
-      className={className ? `cw-pin-btn ${className}` : 'cw-pin-btn'}
-      data-testid={testId}
-      data-pinned={pinned ? 'true' : 'false'}
-      data-visibility={visibility}
-      aria-label={pinned ? `Unpin ${itemLabel}` : `Pin ${itemLabel}`}
-      aria-pressed={pinned}
-      title={pinned ? 'Unpin' : 'Pin'}
-      disabled={disabled || busy}
-      onClick={(e) => {
+    <Button type="text" className={className ? `cw-pin-btn ${className}` : 'cw-pin-btn'} data-testid={testId} data-pinned={pinned ? 'true' : 'false'} data-visibility={visibility} aria-label={pinned ? `Unpin ${itemLabel}` : `Pin ${itemLabel}`} aria-pressed={pinned} title={pinned ? 'Unpin' : 'Pin'} disabled={disabled || busy} onClick={(e) => {
         e.stopPropagation();
         void runToggle();
-      }}
-      onDoubleClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
+      }} onDoubleClick={(e) => e.stopPropagation()} onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.stopPropagation();
         }
-      }}
-    >
+      }}>
       {pinned ? <PinnedIcon size={size} /> : <PinIcon size={size} />}
-    </button>
+    </Button>
   );
 };

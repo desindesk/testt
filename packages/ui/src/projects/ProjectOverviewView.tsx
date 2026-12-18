@@ -29,6 +29,7 @@ import {
   SaveSyncStatus
 } from './OverviewTypes';
 import { RichTextEditor, RichTextView } from './RichTextEditor';
+import { Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 function formatSubduedDate(iso: string): string {
   const parsed = Date.parse(iso);
@@ -775,8 +776,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         >
           {/* Title */}
           <div>
-            <input
-              ref={titleInputRef}
+            <Input
+              ref={(field) => { titleInputRef.current = field?.input ?? null; }}
               type="text"
               aria-label="Note Title"
               data-testid="note-title-input"
@@ -826,13 +827,13 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             >
               Category:
             </label>
-            <select
+            <Select
               id="cw-note-category-select"
               data-testid="note-category-select"
               disabled={!canEdit}
               value={editorCategoryId ?? ''}
-              onChange={(e) => {
-                const val = e.target.value;
+              onChange={(value: string) => {
+                const val = value;
                 if (val === '__new__') {
                   setAddingCategoryInEditor(true);
                   return;
@@ -845,28 +846,20 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   categoryId: nextCat
                 });
               }}
-              style={{
-                padding: '4px 8px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: '1px solid var(--cw-border-strong)',
-                background: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                font: 'inherit',
-                fontSize: '13px'
-              }}
+              style={{ minWidth: 120 }}
             >
-              <option value="">None</option>
+              <Select.Option value="">None</Select.Option>
               {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
+                <Select.Option key={cat.id} value={cat.id}>
                   {cat.name}
-                </option>
+                </Select.Option>
               ))}
-              {canEdit ? <option value="__new__">+ New Category</option> : null}
-            </select>
+              {canEdit ? <Select.Option value="__new__">+ New Category</Select.Option> : null}
+            </Select>
 
             {addingCategoryInEditor && canEdit ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <input
+                <Input
                   type="text"
                   aria-label="New Category name"
                   placeholder="Category name"
@@ -876,12 +869,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     if (e.key === 'Enter') void handleCreateCategoryInline('editor');
                     if (e.key === 'Escape') setAddingCategoryInEditor(false);
                   }}
-                  style={{
-                    padding: '4px 8px',
-                    borderRadius: 'var(--cw-radius-sm)',
-                    border: '1px solid var(--cw-border-strong)',
-                    fontSize: '13px'
-                  }}
+                  style={{ fontSize: '13px' }}
                 />
                 <Button size="sm" variant="primary" onClick={() => void handleCreateCategoryInline('editor')}>
                   Add
@@ -1170,41 +1158,29 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
                   Destination storage connection
-                  <select
+                  <Select
                     aria-label="Destination storage connection"
                     value={uploadSelectedConnId}
-                    onChange={(e) => setUploadSelectedConnId(e.target.value)}
-                    style={{
-                      padding: '6px 8px',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      border: '1px solid var(--cw-border-strong)',
-                      background: 'var(--cw-bg-surface)',
-                      font: 'inherit'
-                    }}
+                    onChange={(value: string) => setUploadSelectedConnId(value)}
+                    style={{ minWidth: 120 }}
                   >
-                    <option value="">Choose storage destination…</option>
+                    <Select.Option value="">Choose storage destination…</Select.Option>
                     {storageDestinations.map((dest) => (
-                      <option key={dest.connectionId} value={dest.connectionId}>
+                      <Select.Option key={dest.connectionId} value={dest.connectionId}>
                         {dest.displayName} ({dest.providerKind})
-                      </option>
+                      </Select.Option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
 
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
                   Destination folder path (optional)
-                  <input
+                  <Input
                     type="text"
                     placeholder="e.g. Notes/Site Photos"
                     value={uploadDestPath}
                     onChange={(e) => setUploadDestPath(e.target.value)}
-                    style={{
-                      padding: '6px 8px',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      border: '1px solid var(--cw-border-strong)',
-                      background: 'var(--cw-bg-surface)',
-                      font: 'inherit'
-                    }}
+                    
                   />
                 </label>
 
@@ -1214,14 +1190,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   </div>
                 ) : null}
 
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-                  <input
-                    type="checkbox"
-                    checked={uploadRememberDefault}
-                    onChange={(e) => setUploadRememberDefault(e.target.checked)}
-                  />
-                  Remember as optional default destination for Project Notes
-                </label>
+                <Checkbox checked={uploadRememberDefault} onChange={(e) => setUploadRememberDefault(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>Remember as optional default destination for Project Notes</Checkbox>
 
                 <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
                   <Button
@@ -1422,14 +1391,14 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     >
                       {renamingCategory?.id === cat.id ? (
                         <div style={{ display: 'flex', gap: '4px', flex: 1 }}>
-                          <input
+                          <Input
                             type="text"
                             aria-label="Rename Category"
                             value={renamingCategory.name}
                             onChange={(e) =>
                               setRenamingCategory({ id: cat.id, name: e.target.value })
                             }
-                            style={{ flex: 1, padding: '2px 6px', fontSize: '12px' }}
+                            style={{ flex: 1, fontSize: '12px' }}
                           />
                           <Button
                             size="sm"
@@ -1489,7 +1458,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       <div style={{ borderTop: '1px solid var(--cw-border-subtle)', margin: '4px 0' }} />
                       {addingCategoryInList ? (
                         <div style={{ display: 'flex', gap: '4px' }}>
-                          <input
+                          <Input
                             type="text"
                             aria-label="New Category name"
                             placeholder="Category name"
@@ -1499,7 +1468,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                               if (e.key === 'Enter') void handleCreateCategoryInline('list');
                               if (e.key === 'Escape') setAddingCategoryInList(false);
                             }}
-                            style={{ flex: 1, padding: '4px 6px', fontSize: '12px' }}
+                            style={{ flex: 1, fontSize: '12px' }}
                           />
                           <Button
                             size="sm"
@@ -1589,22 +1558,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-text-secondary)' }}>
                       Show details
                     </div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
-                      <input
-                        type="checkbox"
-                        checked={preferences.showCategory}
-                        onChange={(e) => void onUpdatePreferences({ showCategory: e.target.checked })}
-                      />
-                      Category
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
-                      <input
-                        type="checkbox"
-                        checked={preferences.showLastEdited}
-                        onChange={(e) => void onUpdatePreferences({ showLastEdited: e.target.checked })}
-                      />
-                      Last edited
-                    </label>
+                    <Checkbox checked={preferences.showCategory} onChange={(e) => void onUpdatePreferences({ showCategory: e.target.checked })} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>Category</Checkbox>
+                    <Checkbox checked={preferences.showLastEdited} onChange={(e) => void onUpdatePreferences({ showLastEdited: e.target.checked })} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>Last edited</Checkbox>
                   </div>
                 ) : null}
               </div>
@@ -1735,22 +1690,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                               if (neighbour) moveNote(note.id, neighbour.id);
                             }} />
                         ) : null}
-                        <button
-                          type="button"
-                          onClick={() => openExistingNote(note, 'notes_list')}
-                          style={{
-                            border: 'none',
-                            background: 'transparent',
-                            padding: 0,
-                            font: 'inherit',
-                            fontWeight: 500,
-                            color: 'var(--cw-text-primary)',
-                            cursor: 'pointer',
-                            textAlign: 'left'
-                          }}
-                        >
+                        <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={() => openExistingNote(note, 'notes_list')}>
                           {note.title}
-                        </button>
+                        </AntButton>
                       </td>
                       {preferences.showCategory ? (
                         <td style={{ padding: '10px 14px', color: 'var(--cw-text-secondary)' }}>
@@ -2087,24 +2029,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   border: '1px solid var(--cw-border-subtle)'
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => openExistingNote(note, 'overview')}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    padding: 0,
-                    font: 'inherit',
-                    fontSize: '14px',
-                    fontWeight: 500,
-                    color: 'var(--cw-text-primary)',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    flex: 1
-                  }}
-                >
+                <AntButton type="text" onClick={() => openExistingNote(note, 'overview')} style={{ justifyContent: 'flex-start', textAlign: 'start', flex: 1 }}>
                   {note.title}
-                </button>
+                </AntButton>
                 {/* Overview preview NEVER displays Category; Last edited is subdued & personally hideable */}
                 {preferences.showLastEdited ? (
                   <span
@@ -2175,28 +2102,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 }}
               >
                 {entry.isDirectory ? (
-                  <button
-                    type="button"
-                    onClick={() => {
+                  <AntButton type="text" onClick={() => {
                       setFocusedDocumentsFolder(entry.relativePath || entry.displayName);
                       setSubView('documents_browser');
-                    }}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      padding: 0,
-                      font: 'inherit',
-                      fontSize: '14px',
-                      fontWeight: 500,
-                      color: 'var(--cw-text-primary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 'var(--cw-space-2)',
-                      flex: 1,
-                      textAlign: 'left'
-                    }}
-                  >
+                    }} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flex: 1 }}>
                     <span aria-hidden="true">📁</span>
                     <span>{entry.displayName}</span>
                     {entry.hasDuplicateName ? (
@@ -2204,32 +2113,14 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                         ({entry.connectionDisplayName})
                       </span>
                     ) : null}
-                  </button>
+                  </AntButton>
                 ) : (
-                  <button
-                    type="button"
-                    onDoubleClick={() => void onOpenDocumentFile(entry)}
-                    onClick={(e) => {
+                  <AntButton type="text" onDoubleClick={() => void onOpenDocumentFile(entry)} onClick={(e) => {
                       // Single tap on touch devices opens verified original source; desktop uses double-click
                       if ('pointerType' in e.nativeEvent && (e.nativeEvent as PointerEvent).pointerType === 'touch') {
                         void onOpenDocumentFile(entry);
                       }
-                    }}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      padding: 0,
-                      font: 'inherit',
-                      fontSize: '14px',
-                      color: 'var(--cw-text-primary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 'var(--cw-space-2)',
-                      flex: 1,
-                      textAlign: 'left'
-                    }}
-                  >
+                    }} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flex: 1 }}>
                     <span aria-hidden="true">📄</span>
                     <span>{entry.displayName}</span>
                     {entry.hasDuplicateName ? (
@@ -2237,7 +2128,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                         ({entry.connectionDisplayName})
                       </span>
                     ) : null}
-                  </button>
+                  </AntButton>
                 )}
               </li>
             ))}

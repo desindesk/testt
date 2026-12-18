@@ -156,6 +156,7 @@ import {
   saveLocalWorkSpaceMetadataDraftAndQueueSync,
   setBrowserOfflineScope
 } from './offline/indexedDbStore';
+import { Select, Input } from 'antd';
 
 type PreHomeStage =
   | 'loading'
@@ -1453,7 +1454,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       const mac = /Mac/.test(navigator.platform);
       const target = event.target instanceof HTMLElement ? event.target : null;
       const typing = Boolean(target && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"], [role="combobox"]')));
-      const overlayOpen = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')).some((el) => el.getClientRects().length > 0);
+      const overlayOpen = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')).some((el) => el.getClientRects().length > 0 && !el.closest('[class*="-leave"]'));
       // Ctrl/Cmd+K: AI & Search. Works while typing elsewhere too, as search shortcuts do in most apps.
       if ((mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k' && !overlayOpen) {
         if (invokeWorkspaceShortcut('focusSearch')) event.preventDefault();
@@ -4568,7 +4569,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         </div>
       ))}
       {quarantineError ? (
-        <span data-testid="quarantine-error-msg" style={{ color: 'var(--cw-danger, #A92E43)' }}>
+        <span data-testid="quarantine-error-msg" style={{ color: 'var(--cw-danger)' }}>
           {quarantineError}
         </span>
       ) : null}
@@ -6830,8 +6831,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     <p style={{ margin: '0 0 var(--cw-space-2)', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
                       Change a key, or choose Disabled to turn a shortcut off. A key already in use shows which command has it, so two commands never share one.
                     </p>
-                    <input
-                      ref={shortcutSearchRef}
+                    <Input
+                      ref={(field) => { shortcutSearchRef.current = field?.input ?? null; }}
                       type="search"
                       aria-label="Search shortcuts"
                       placeholder="Search shortcuts"
@@ -6846,25 +6847,25 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     }).map((command) => (
                       <div key={command} style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center', marginBottom: 'var(--cw-space-2)' }}>
                         <label htmlFor={`shortcut-${command}`} style={{ minWidth: '240px' }}>{workspaceShortcuts[command].label}</label>
-                        <select
+                        <Select style={{ minWidth: 120 }}
                           id={`shortcut-${command}`}
                           value={currentShortcutKey(command) ?? ''}
-                          onChange={(event) => {
-                            const key = workspaceShortcutKeys.find((candidate) => candidate === event.target.value);
+                          onChange={(value: string) => {
+                            const key = workspaceShortcutKeys.find((candidate) => candidate === value);
                             setShortcutPreferenceError(!shortcutPreferences.assign(command, key ?? null));
                           }}
                         >
-                          <option value="">Disabled</option>
+                          <Select.Option value="">Disabled</Select.Option>
                           {workspaceShortcutKeys.map((key) => {
                             const owner = (Object.keys(workspaceShortcuts) as WorkspaceShortcut[])
                               .find((other) => other !== command && currentShortcutKey(other) === key);
                             return (
-                              <option key={key} value={key} disabled={Boolean(owner)}>
+                              <Select.Option key={key} value={key} disabled={Boolean(owner)}>
                                 {/Mac/.test(navigator.platform) ? 'Option' : 'Alt'}+Shift+{key}{owner ? ` (used by ${workspaceShortcuts[owner].label})` : ''}
-                              </option>
+                              </Select.Option>
                             );
                           })}
-                        </select>
+                        </Select>
                         <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{workspaceShortcuts[command].scope}</span>
                       </div>
                     ))}
@@ -7688,54 +7689,42 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             <>
               <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 500 }}>
                 Section (optional)
-                <select
+                <Select
                   aria-label="Section (optional)"
                   value={newProjectSectionId}
-                  onChange={(e) => {
-                    setNewProjectSectionId(e.target.value);
+                  onChange={(value: string) => {
+                    setNewProjectSectionId(value);
                     setNewProjectSubsectionId('');
                   }}
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 'var(--cw-radius-md)',
-                    border: '1px solid var(--cw-border-strong)',
-                    background: 'var(--cw-bg-surface)',
-                    color: 'var(--cw-text-primary)'
-                  }}
+                  style={{ minWidth: 120 }}
                 >
-                  <option value="">Ungrouped</option>
+                  <Select.Option value="">Ungrouped</Select.Option>
                   {sections.map((s) => (
-                    <option key={s.id} value={s.id}>
+                    <Select.Option key={s.id} value={s.id}>
                       {s.name}
-                    </option>
+                    </Select.Option>
                   ))}
-                </select>
+                </Select>
               </label>
               {newProjectSectionId &&
               subsections.some((sub) => sub.sectionId === newProjectSectionId) ? (
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 500 }}>
                   Subsection (optional)
-                  <select
+                  <Select
                     aria-label="Subsection (optional)"
                     value={newProjectSubsectionId}
-                    onChange={(e) => setNewProjectSubsectionId(e.target.value)}
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: 'var(--cw-radius-md)',
-                      border: '1px solid var(--cw-border-strong)',
-                      background: 'var(--cw-bg-surface)',
-                      color: 'var(--cw-text-primary)'
-                    }}
+                    onChange={(value: string) => setNewProjectSubsectionId(value)}
+                    style={{ minWidth: 120 }}
                   >
-                    <option value="">Direct in Section</option>
+                    <Select.Option value="">Direct in Section</Select.Option>
                     {subsections
                       .filter((sub) => sub.sectionId === newProjectSectionId)
                       .map((sub) => (
-                        <option key={sub.id} value={sub.id}>
+                        <Select.Option key={sub.id} value={sub.id}>
                           {sub.name}
-                        </option>
+                        </Select.Option>
                       ))}
-                  </select>
+                  </Select>
                 </label>
               ) : null}
             </>

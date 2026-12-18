@@ -23,6 +23,7 @@ import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { PinToggle } from '../components/PinToggle';
+import { Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 export interface ProjectDocumentsConnectionItem {
   connectionId: string;
@@ -637,24 +638,12 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
             {entry.isDirectory ? (
-              <button
-                type="button"
-                aria-label={isExpanded ? `Collapse ${entry.displayName}` : `Expand ${entry.displayName}`}
-                onClick={(e) => {
+              <AntButton type="text" aria-label={isExpanded ? `Collapse ${entry.displayName}` : `Expand ${entry.displayName}`} onClick={(e) => {
                   e.stopPropagation();
                   toggleFolder(node.key);
-                }}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  padding: '0 2px',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  color: 'var(--cw-text-secondary)'
-                }}
-              >
+                }}>
                 {isExpanded ? '▾' : '▸'}
-              </button>
+              </AntButton>
             ) : (
               <span style={{ width: '16px', display: 'inline-block' }} aria-hidden="true" />
             )}
@@ -1130,36 +1119,28 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
             Folder name
-            <input
+            <Input
               type="text"
               placeholder="e.g. Permits"
               value={newFolderName}
               onChange={(e) => setNewFolderName(e.target.value)}
-              style={{
-                padding: '6px 8px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: '1px solid var(--cw-border-strong)'
-              }}
+              
             />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
             Real storage destination
-            <select
+            <Select
               value={newFolderDestConnId}
-              onChange={(e) => setNewFolderDestConnId(e.target.value)}
-              style={{
-                padding: '6px 8px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: '1px solid var(--cw-border-strong)'
-              }}
+              onChange={(value: string) => setNewFolderDestConnId(value)}
+              style={{ minWidth: 120 }}
             >
-              <option value="">Select real storage destination…</option>
+              <Select.Option value="">Select real storage destination…</Select.Option>
               {activeConnections.map((c) => (
-                <option key={c.connectionId} value={c.connectionId}>
+                <Select.Option key={c.connectionId} value={c.connectionId}>
                   {c.displayName} ({c.providerKind})
-                </option>
+                </Select.Option>
               ))}
-            </select>
+            </Select>
           </label>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setNewFolderOpen(false)}>
@@ -1197,16 +1178,12 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
           <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
             This renames the actual physical file in storage and updates all verified references.
           </p>
-          <input
+          <Input
             type="text"
             aria-label="New filename"
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
-            style={{
-              padding: '6px 8px',
-              borderRadius: 'var(--cw-radius-sm)',
-              border: '1px solid var(--cw-border-strong)'
-            }}
+            
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setRenameTarget(null)}>
@@ -1241,61 +1218,42 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
             Real storage destination
-            <select
+            <Select
               value={transferDestConnId}
-              onChange={(e) => setTransferDestConnId(e.target.value)}
-              style={{
-                padding: '6px 8px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: '1px solid var(--cw-border-strong)'
-              }}
+              onChange={(value: string) => setTransferDestConnId(value)}
+              style={{ minWidth: 120 }}
             >
-              <option value="">Choose destination…</option>
+              <Select.Option value="">Choose destination…</Select.Option>
               {activeConnections.map((c) => (
-                <option key={c.connectionId} value={c.connectionId}>
+                <Select.Option key={c.connectionId} value={c.connectionId}>
                   {c.displayName} ({c.providerKind})
-                </option>
+                </Select.Option>
               ))}
-            </select>
+            </Select>
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
             Target filename
-            <input
+            <Input
               type="text"
               value={transferTargetName}
               onChange={(e) => setTransferTargetName(e.target.value)}
-              style={{
-                padding: '6px 8px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: '1px solid var(--cw-border-strong)'
-              }}
+              
             />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
             If a file with the same name exists
-            <select
+            <Select
               value={transferCollision}
-              onChange={(e) => setTransferCollision(e.target.value as CollisionPolicy)}
-              style={{
-                padding: '6px 8px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: '1px solid var(--cw-border-strong)'
-              }}
+              onChange={(value: string) => setTransferCollision(value as CollisionPolicy)}
+              style={{ minWidth: 120 }}
             >
-              <option value="keep_both">Keep Both (default)</option>
-              <option value="skip">Skip</option>
-              <option value="replace">Replace (overwrites existing file)</option>
-            </select>
+              <Select.Option value="keep_both">Keep Both (default)</Select.Option>
+              <Select.Option value="skip">Skip</Select.Option>
+              <Select.Option value="replace">Replace (overwrites existing file)</Select.Option>
+            </Select>
           </label>
           {transferCollision === 'replace' ? (
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-              <input
-                type="checkbox"
-                checked={transferConfirmReplace}
-                onChange={(e) => setTransferConfirmReplace(e.target.checked)}
-              />
-              Confirm overwriting an existing destination file
-            </label>
+            <Checkbox checked={transferConfirmReplace} onChange={(e) => setTransferConfirmReplace(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>Confirm overwriting an existing destination file</Checkbox>
           ) : null}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setTransferTarget(null)}>
@@ -1447,14 +1405,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             The physical identity of "{locateTarget?.displayName}" could not be automatically verified.
             Select the real file/folder in storage to restore this reference without filename-only guessing.
           </p>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <input
-              type="checkbox"
-              checked={locateUseReplacement}
-              onChange={(e) => setLocateUseReplacement(e.target.checked)}
-            />
-            Explicitly approve "Use as Replacement" if a different physical object is chosen
-          </label>
+          <Checkbox checked={locateUseReplacement} onChange={(e) => setLocateUseReplacement(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>Explicitly approve "Use as Replacement" if a different physical object is chosen</Checkbox>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button size="sm" variant="ghost" onClick={() => setLocateTarget(null)}>
               Cancel

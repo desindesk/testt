@@ -5,6 +5,7 @@ import { ImageAssetPicker } from '../components/ImageAssetPicker';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
 import { ContextualState, StructuredFormWrapper } from '../components/StructureAndForms';
+import { Input } from 'antd';
 
 export interface OrgStageConfigItem {
   id?: string;
@@ -454,7 +455,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
         )}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-          <input
+          <Input
             type="text"
             aria-label="New Work Space Stage label"
             data-testid="org-stage-new-input"
@@ -468,14 +469,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
                 handleAddStage();
               }
             }}
-            style={{
-              flex: '1 1 220px',
-              padding: '7px 10px',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-strong)',
-              font: 'inherit',
-              fontSize: '13px'
-            }}
+            style={{ flex: '1 1 220px', fontSize: '13px' }}
           />
           <Button
             type="button"
@@ -672,18 +666,12 @@ export const OrgSettingsConnectionsPanel: React.FC<OrgSettingsConnectionsPanelPr
             Confirm the authorised provider account reference for this storage connection. Sign-in
             identity is kept separate from cloud storage access.
           </p>
-          <input
+          <Input
             type="text"
             aria-label="Provider account identifier"
             value={accountRefInput}
             onChange={(e) => setAccountRefInput(e.target.value)}
-            style={{
-              padding: '8px 10px',
-              border: '1px solid var(--cw-border-strong)',
-              borderRadius: 'var(--cw-radius-md)',
-              font: 'inherit',
-              fontSize: '13px'
-            }}
+            style={{ fontSize: '13px' }}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button type="button" variant="secondary" onClick={() => setAuthDialogConn(null)}>

@@ -90,7 +90,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByRole('button', { name: 'New conversation' }).click();
     await page.getByRole('button', { name: 'Back to Home' }).click();
     await page.getByTestId('global-notifications-button').click();
-    await expect(page.getByRole('button', { name: 'Unread', exact: true })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Notification filter' }).getByText('Unread', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'View All Notifications' }).click();
     await primary.getByRole('button', { name: 'Home' }).click();
 

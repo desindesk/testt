@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Dialog, ListStatus, type ComposerFile, type ListLoadState, type TaskProjectOption } from '@cwos/ui';
 import type { CreativeWorkDesktopApi, DesktopSourceEntrySummary } from '@cwos/desktop-contracts';
+import { Input, Select, Checkbox } from 'antd';
 
 export interface WorkspaceFileRequest {
   resolve: (files: ComposerFile[]) => void;
@@ -73,22 +74,19 @@ export function WorkspaceFilePicker({
   return (
     <Dialog open title="Attach from Creative Work OS" onClose={cancel}>
       <div className="cw-chat-picker">
-        <select className="cw-chat-search" aria-label="Project or Library" value={place} onChange={(e) => setPlace(e.target.value)}>
-          {projects.map((p) => <option key={p.projectId} value={p.projectId}>{p.name}</option>)}
-          <option value={LIBRARY}>Organisation Library</option>
-        </select>
-        <input type="search" className="cw-chat-search" aria-label="Filter files" placeholder="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <Select style={{ minWidth: 120 }} className="cw-chat-search" aria-label="Project or Library" value={place} onChange={(value: string) => setPlace(value)}>
+          {projects.map((p) => <Select.Option key={p.projectId} value={p.projectId}>{p.name}</Select.Option>)}
+          <Select.Option value={LIBRARY}>Organisation Library</Select.Option>
+        </Select>
+        <Input type="search" className="cw-chat-search" aria-label="Filter files" placeholder="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <div className="cw-chat-picker-list">
           {state !== 'ready' ? <ListStatus state={state} label="Files" /> : visible.length === 0 ? <p className="cw-menu-note">No readable files here.</p> : visible.map((entry) => (
-            <label key={entry.sourceIdentityId} className="cw-menu-row">
-              <input type="checkbox" checked={chosen.has(entry.sourceIdentityId)} onChange={(e) => {
+            <Checkbox checked={chosen.has(entry.sourceIdentityId)} onChange={(e) => {
                 const next = new Map(chosen);
                 if (e.target.checked) next.set(entry.sourceIdentityId, entry);
                 else next.delete(entry.sourceIdentityId);
                 setChosen(next);
-              }} />
-              <span>{entry.displayName}{entry.parentRelativePath ? <small>{entry.parentRelativePath}</small> : null}</span>
-            </label>
+              }} key={entry.sourceIdentityId}><span>{entry.displayName}{entry.parentRelativePath ? <small>{entry.parentRelativePath}</small> : null}</span></Checkbox>
           ))}
         </div>
       </div>

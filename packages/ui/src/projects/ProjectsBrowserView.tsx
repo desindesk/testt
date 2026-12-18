@@ -15,6 +15,7 @@ import {
   ProjectSectionModel,
   ProjectSubsectionModel
 } from './ProjectsTypes';
+import { Input, Select, Button as AntButton } from 'antd';
 
 const ProjectThumbnail: React.FC<{ name: string; thumbnailUrl?: string | null }> = ({
   name,
@@ -173,11 +174,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
         background: 'var(--cw-bg-surface)'
       }}
     >
-      <button
-        type="button"
-        data-testid={`project-row-${project.id}`}
-        disabled={isTrashed}
-        onKeyDown={(event) => {
+      <AntButton type="text" data-testid={`project-row-${project.id}`} disabled={isTrashed} onKeyDown={(event) => {
           if (!menuItems.length) return;
           // Delete runs the row's Delete action, which asks for confirmation before moving the Project to Trash.
           if (event.key === 'Delete' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
@@ -186,28 +183,11 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
           }
           const anchor = contextMenuKeyboardAnchor(event);
           if (anchor) setContextAnchor(anchor);
-        }}
-        onClick={() => {
+        }} onClick={() => {
           if (!isTrashed) {
             onOpenProject(project.id);
           }
-        }}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 'var(--cw-space-3)',
-          padding: '4px',
-          border: 'none',
-          background: 'transparent',
-          color: 'var(--cw-text-primary)',
-          textAlign: 'left',
-          font: 'inherit',
-          cursor: isTrashed ? 'default' : 'pointer',
-          borderRadius: 'var(--cw-radius-sm)'
-        }}
-      >
+        }} style={{ justifyContent: 'flex-start', textAlign: 'start', flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
         <ProjectThumbnail name={project.name} thumbnailUrl={project.thumbnailUrl} />
         <span
           style={{
@@ -236,7 +216,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
             Awaiting sync
           </span>
         ) : null}
-      </button>
+      </AntButton>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
         {canPinProject && onTogglePinProject ? (
@@ -534,27 +514,10 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
               borderBottom: '1px solid var(--cw-border-subtle)'
             }}
           >
-            <button
-              type="button"
-              aria-expanded={isSecOpen}
-              onClick={() => toggleSection(sec.id)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--cw-text-secondary)',
-                font: 'inherit',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                padding: '2px 4px'
-              }}
-            >
+            <AntButton type="text" aria-expanded={isSecOpen} onClick={() => toggleSection(sec.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <ChevronIcon expanded={isSecOpen} />
               <span>{sec.name}</span>
-            </button>
+            </AntButton>
 
             {showHierarchyControls ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
@@ -670,27 +633,10 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                         padding: '4px 4px'
                       }}
                     >
-                      <button
-                        type="button"
-                        aria-expanded={isSubOpen}
-                        onClick={() => toggleSubsection(sub.id)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          border: 'none',
-                          background: 'transparent',
-                          color: 'var(--cw-text-secondary)',
-                          font: 'inherit',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          padding: '2px 4px'
-                        }}
-                      >
+                      <AntButton type="text" aria-expanded={isSubOpen} onClick={() => toggleSubsection(sub.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                         <ChevronIcon expanded={isSubOpen} />
                         <span>{sub.name}</span>
-                      </button>
+                      </AntButton>
 
                       {showHierarchyControls ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -936,21 +882,12 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
       {showHierarchyControls && onCreateSection ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center' }}>
-          <input
+          <Input
             aria-label="New section name"
             value={newSectionName}
             onChange={(e) => setNewSectionName(e.target.value)}
             placeholder="New section..."
-            style={{
-              padding: '6px 10px',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-strong)',
-              background: 'var(--cw-bg-surface)',
-              color: 'var(--cw-text-primary)',
-              font: 'inherit',
-              fontSize: '13px',
-              minWidth: '200px'
-            }}
+            style={{ fontSize: '13px', minWidth: '200px' }}
           />
           <Button
             variant="secondary"
@@ -1018,29 +955,22 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
             <label htmlFor="cw-move-section" style={{ fontSize: '13px', fontWeight: 500 }}>
               Section
             </label>
-            <select
+            <Select
               id="cw-move-section"
               value={moveSectionId}
-              onChange={(e) => {
-                setMoveSectionId(e.target.value);
+              onChange={(value: string) => {
+                setMoveSectionId(value);
                 setMoveSubsectionId('');
               }}
-              style={{
-                padding: '8px 10px',
-                borderRadius: 'var(--cw-radius-md)',
-                border: '1px solid var(--cw-border-strong)',
-                background: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                font: 'inherit'
-              }}
+              style={{ minWidth: 120 }}
             >
-              <option value="">Ungrouped</option>
+              <Select.Option value="">Ungrouped</Select.Option>
               {sortedSections.map((sec) => (
-                <option key={sec.id} value={sec.id}>
+                <Select.Option key={sec.id} value={sec.id}>
                   {sec.name}
-                </option>
+                </Select.Option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {moveSectionId && modalSubsections.length > 0 ? (
@@ -1048,26 +978,19 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
               <label htmlFor="cw-move-subsection" style={{ fontSize: '13px', fontWeight: 500 }}>
                 Subsection (optional)
               </label>
-              <select
+              <Select
                 id="cw-move-subsection"
                 value={moveSubsectionId}
-                onChange={(e) => setMoveSubsectionId(e.target.value)}
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 'var(--cw-radius-md)',
-                  border: '1px solid var(--cw-border-strong)',
-                  background: 'var(--cw-bg-surface)',
-                  color: 'var(--cw-text-primary)',
-                  font: 'inherit'
-                }}
+                onChange={(value: string) => setMoveSubsectionId(value)}
+                style={{ minWidth: 120 }}
               >
-                <option value="">Direct in Section</option>
+                <Select.Option value="">Direct in Section</Select.Option>
                 {modalSubsections.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
+                  <Select.Option key={sub.id} value={sub.id}>
                     {sub.name}
-                  </option>
+                  </Select.Option>
                 ))}
-              </select>
+              </Select>
             </div>
           ) : null}
 

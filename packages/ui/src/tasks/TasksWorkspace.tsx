@@ -46,6 +46,7 @@ import {
   errorText,
   fieldStyle
 } from './TaskParts';
+import { Input, Select, Checkbox } from 'antd';
 
 export interface TaskCreateInput {
   /** Also becomes the Task's id, so an offline save and an online retry are one Task. */
@@ -685,13 +686,13 @@ const ViewMenu: React.FC<{
     options: ReadonlyArray<readonly [string, string]>
   ) => (
     <Field label={label}>
-      <select value={value} onChange={(e) => onSelect(e.target.value)} style={fieldStyle}>
+      <Select value={value} onChange={(value: string) => onSelect(value)} style={fieldStyle}>
         {options.map(([id, text]) => (
-          <option key={id} value={id}>
+          <Select.Option key={id} value={id}>
             {text}
-          </option>
+          </Select.Option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
   const heading = (text: string) => (
@@ -751,14 +752,7 @@ const ViewMenu: React.FC<{
                 ['updated_at', 'Recently updated'],
                 ['title', 'Title']
               ])}
-              <label style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center' }}>
-                <input
-                  type="checkbox"
-                  checked={prefs.showCompleted}
-                  onChange={(e) => onChange({ showCompleted: e.target.checked })}
-                />
-                Show completed
-              </label>
+              <Checkbox checked={prefs.showCompleted} onChange={(e) => onChange({ showCompleted: e.target.checked })} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center' }}>Show completed</Checkbox>
               {heading('Filters')}
               {select('Assignee', f.assigneeIds[0] ?? '', (v) => setFilter({ assigneeIds: single(v) }), [
                 ['', 'Anyone'],
@@ -792,14 +786,7 @@ const ViewMenu: React.FC<{
               ])}
               {heading('Columns')}
               {columns.map((c) => (
-                <label key={c} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center' }}>
-                  <input
-                    type="checkbox"
-                    checked={prefs.visibleColumns[c]}
-                    onChange={(e) => onChange({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })}
-                  />
-                  {columnLabel[c]}
-                </label>
+                <Checkbox checked={prefs.visibleColumns[c]} onChange={(e) => onChange({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })} key={c} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center' }}>{columnLabel[c]}</Checkbox>
               ))}
             </>
           )}
@@ -998,7 +985,7 @@ export const CreatePanel: React.FC<{
         <h2 style={{ margin: 0, fontSize: '16px' }}>New Task</h2>
         {error ? <Notice kind="error">{error}</Notice> : null}
         <Field label="Title *">
-          <input
+          <Input
             autoFocus
             required
             maxLength={300}
@@ -1009,17 +996,17 @@ export const CreatePanel: React.FC<{
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
           <Field label="Status">
-            <select
+            <Select
               value={form.status}
-              onChange={(e) => set({ status: e.target.value as TaskStatus })}
+              onChange={(value: string) => set({ status: value as TaskStatus })}
               style={fieldStyle}
             >
               {TASK_STATUS_ORDER.map((s) => (
-                <option key={s} value={s}>
+                <Select.Option key={s} value={s}>
                   {TASK_STATUS_LABELS[s]}
-                </option>
+                </Select.Option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Priority">
             <PrioritySelect value={form.priority} onChange={(priority) => set({ priority })} />
@@ -1037,27 +1024,27 @@ export const CreatePanel: React.FC<{
         </div>
         <Field label="Project">
           {scope === 'project' ? (
-            <input readOnly value={projectName ?? ''} style={fieldStyle} />
+            <Input readOnly value={projectName ?? ''} style={fieldStyle} />
           ) : (
-            <select
+            <Select
               value={form.projectId ?? ''}
-              onChange={(e) => set({ projectId: e.target.value || null })}
+              onChange={(value: string) => set({ projectId: value || null })}
               style={fieldStyle}
             >
-              <option value="">No Project</option>
+              <Select.Option value="">No Project</Select.Option>
               {projects
                 .filter((p) => p.canEdit)
                 .map((p) => (
-                  <option key={p.projectId} value={p.projectId}>
+                  <Select.Option key={p.projectId} value={p.projectId}>
                     {p.name}
-                  </option>
+                  </Select.Option>
                 ))}
-            </select>
+            </Select>
           )}
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
           <Field label="Start">
-            <input
+            <Input
               type="date"
               value={form.startDate ?? ''}
               onChange={(e) => set({ startDate: e.target.value || null })}
@@ -1065,7 +1052,7 @@ export const CreatePanel: React.FC<{
             />
           </Field>
           <Field label="Due">
-            <input
+            <Input
               type="date"
               value={form.dueDate ?? ''}
               onChange={(e) => set({ dueDate: e.target.value || null })}
@@ -1074,7 +1061,7 @@ export const CreatePanel: React.FC<{
           </Field>
         </div>
         <Field label="Description">
-          <textarea
+          <Input.TextArea
             rows={4}
             maxLength={10000}
             value={form.description}
