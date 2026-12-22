@@ -1,0 +1,9 @@
+Capability,Entry Point,Model / Adapter,Local Avail,Cloud Avail,Offline Avail,Credit Metered,Impl Status,Verification
+Permission-Filtered Full-Text Search,Home / Floating AI / AI Window,PostgreSQL FTS GIN,N/A,Yes,Local Cache Only,No (Free),PARTIAL (AUD-20),VERIFIED INTEGRATION
+Grounded AI Q&A with Citations,Home / Floating AI / AI Window,OpenAiAdapterBoundary (/responses),No (Weights Missing),Yes (Requires Key),No,NO (Unmetered),PARTIAL,VERIFIED INTEGRATION (Mock)
+Adaptive Home & Persistent AI Companion,HomeHub / Floating / Docked,Ui State + Search/AI API,No,Yes,No,NO,COMPLETE (UI),VERIFIED UNIT
+Hybrid AI Router & Confidentiality Gate,packages/domain/src/ai-intelligence/hybrid-router.ts,Deterministic Router,Logic Only,Logic Only,Blocks Cloud,Logic Only,PARTIAL (Domain Only),VERIFIED UNIT
+Structured Content Element Sanitizer (17 types),hybrid-router.ts,Schema Validator,Logic Only,Logic Only,Yes,No,PARTIAL (Domain Only),VERIFIED UNIT
+Chat Conversation Summarisation,ChatDialogs (SummariseDialog),AI API,No,Yes (Requires Key),No,NO,PARTIAL,STATIC REVIEW ONLY
+Minutes Assistant / Meeting Prep / Project Onboarding,Meetings / Projects,Not wired to dedicated prompts,No,No,No,NO,MISSING,NOT VERIFIED
+OCR / Audio Transcription / Video Understanding,Attachments / Worker,None bundled,No,No,No,NO,MISSING,NOT VERIFIED

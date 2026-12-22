@@ -1,0 +1,8 @@
+Integration,Adapter Location,Protocol,Local / Mock Verified,Live Production Verified,Gate / Blocker
+Auth0 Identity (OIDC/PKCE/JWKS),apps/api/src/modules/identity/; apps/desktop/main/auth/,OIDC RS256 + PKCE S256,Yes,NO,AUTH-01 (No live tenant creds)
+Stripe Billing & Webhooks,apps/api/src/modules/billing/,REST + HMAC-SHA256,Yes,NO,BILL-01 (No live keys)
+Transactional Email (Resend/Postmark/Webhook),apps/worker/src/outbox-processor.ts,HTTPS REST,Yes,NO,EMAIL-VENDOR-01 (No live key/DKIM)
+External Calendar iTIP Invites & RSVP,apps/api/src/modules/schedule/,RFC 5545 / 5546 ICS,Yes,NO,CAL-RSVP-01 (Live Gmail/Outlook roundtrip)
+OpenAI Responses API,apps/api/src/modules/search-ai/,HTTPS REST (/responses),Yes,NO,AI-DATA-01 (No valid live key)
+Google Drive / OneDrive / Dropbox,apps/desktop/main/providers/,OAuth 2.0 PKCE + REST,Yes (Mock HTTP),NO,GAP-010 (No live OAuth client IDs)
+Chrome Web Clipper Extension,apps/web-clipper/,Manifest V3 Popup,Static Only,NO,Unverified in browser

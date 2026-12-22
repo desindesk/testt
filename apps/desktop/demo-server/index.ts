@@ -22,6 +22,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { DatabaseService, JsonWebKeyWithKid, createConfiguredNestApp } from '@cwos/api';
+import { seedStudioPopulateDatabase } from './studio-populate-seed';
 
 /** Fixed so the browser address stays the same between launches; a free port is used if it's taken. */
 export const LOCAL_DEMO_PREFERRED_PORT = 47321;
@@ -150,6 +151,12 @@ export async function startLocalDemoServer(
 
   const db = new DatabaseService();
   await db.init({ pgliteDataDir: path.join(dataDir, 'pgdata') });
+  if (process.env.CWOS_POPULATE_STUDIO === '1' || process.argv.includes('--populate')) {
+    const seedRes = await seedStudioPopulateDatabase(db, dataDir);
+    if (seedRes.seeded) {
+      console.info('[creative-os-populate] seeded studio QA dataset:', JSON.stringify(seedRes.counts));
+    }
+  }
 
   const signInServer = http.createServer((req, res) => {
     void (async () => {

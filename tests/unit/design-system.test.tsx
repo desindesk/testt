@@ -60,7 +60,7 @@ function installMatchMedia(systemDark = false, reducedMotion = false) {
   });
 }
 
-describe('Official Ant Design 6.7.2 design system', () => {
+describe('Official Ant Design 6.7.4 design system', () => {
   beforeEach(() => {
     installMatchMedia(false, false);
     // jsdom has no ResizeObserver; antd Tabs measures its tab list with one.
@@ -85,26 +85,46 @@ describe('Official Ant Design 6.7.2 design system', () => {
     expect(resolveDark('system', true)).toBe(true);
   });
 
-  it('uses only the official default and dark algorithms, with motion off for reduced motion', () => {
+  it('applies the Light-mode Color Foundation (Blue primary, Carbon button, Violet collab, Indigo AI, Yellow advisory) and preserves Dark mode', () => {
     const light = buildThemeConfig({ isDark: false, reducedMotion: false });
     expect(light.algorithm).toBe(theme.defaultAlgorithm);
-    expect(light.token).toBeUndefined();
-    expect(light.components).toBeUndefined();
+    expect(light.token?.colorPrimary).toBe('#4385DE');
+    expect(light.token?.colorSuccess).toBe('#39A982');
+    expect(light.token?.colorWarning).toBe('#EF965A');
+    expect(light.token?.colorError).toBe('#D95567');
+    expect(light.token?.colorText).toBe('#182137');
+    expect(light.token?.colorBgLayout).toBe('#FAFAFC');
+    expect(light.components?.Button?.colorPrimary).toBe('#182137');
+    expect(light.components?.Button?.colorPrimaryHover).toBe('#424956');
+    expect(light.components?.Button?.colorPrimaryActive).toBe('#101827');
+    expect(light.components?.Button?.primaryColor).toBe('#FFFFFF');
+    expect(light.components?.Button?.primaryShadow).toBe('none');
+
+    const lightVars = buildAntdCssVariables(theme.getDesignToken(light), false);
+    expect(lightVars['--cw-primary-action']).toBe('#182137');
+    expect(lightVars['--cw-collab-accent']).toBe('#A184E3');
+    expect(lightVars['--cw-collab-bg']).toBe('#F3EDFF');
+    expect(lightVars['--cw-innovation-accent']).toBe('#7971E4');
+    expect(lightVars['--cw-ai']).toBe('#7971E4');
+    expect(lightVars['--cw-ai-bg']).toBe('#F3F2FC');
+    expect(lightVars['--cw-advisory-accent']).toBe('#FFD66E');
+    expect(lightVars['--cw-advisory-bg']).toBe('#FFF5D9');
 
     const dark = buildThemeConfig({ isDark: true, reducedMotion: true });
     expect(dark.algorithm).toBe(theme.darkAlgorithm);
     expect(dark.token).toEqual({ motion: false });
+    expect(dark.components).toBeUndefined();
   });
 
   it('fills layout CSS variables from the official resolved tokens in Light and Dark', () => {
     for (const isDark of [false, true]) {
       const token = theme.getDesignToken(buildThemeConfig({ isDark, reducedMotion: false }));
-      const vars = buildAntdCssVariables(token);
+      const vars = buildAntdCssVariables(token, isDark);
       expect(vars['--cw-text-primary']).toBe(token.colorText);
       expect(vars['--cw-bg-canvas']).toBe(token.colorBgLayout);
       expect(vars['--cw-bg-surface']).toBe(token.colorBgContainer);
       expect(vars['--cw-selection']).toBe(token.colorPrimary);
-      expect(vars['--cw-ai']).toBe(token.colorPrimary);
+      expect(vars['--cw-ai']).toBe(isDark ? token.colorPrimary : '#7971E4');
       expect(vars['--cw-danger']).toBe(token.colorError);
       expect(vars['--cw-warning']).toBe(token.colorWarning);
       expect(vars['--cw-success']).toBe(token.colorSuccess);
@@ -207,10 +227,17 @@ describe('Official Ant Design 6.7.2 design system', () => {
     expect(css, 'tokens.css overrides antd component colours').not.toMatch(/\.ant-btn-primary/);
 
     const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
-    expect(rootPkg.dependencies?.antd).toBe('6.7.2');
+    expect(rootPkg.dependencies?.antd).toBe('6.7.4');
     expect(rootPkg.dependencies?.['@ant-design/icons']).toBe('6.3.4');
+    expect(rootPkg.dependencies?.tailwindcss).toBeUndefined();
+    expect(rootPkg.dependencies?.['class-variance-authority']).toBeUndefined();
     const uiPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/ui/package.json'), 'utf8'));
+    expect(uiPkg.dependencies?.antd).toBe('6.7.4');
     expect(uiPkg.dependencies?.['@fontsource-variable/inter']).toBeUndefined();
+    const resolvedAntdPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'node_modules/antd/package.json'), 'utf8'));
+    expect(resolvedAntdPkg.version).toBe('6.7.4');
+    expect(fs.existsSync(path.join(REPO_ROOT, 'DESIGN-SYSTEM-RULES.md'))).toBe(true);
+    expect(fs.existsSync(path.join(REPO_ROOT, '.agent/rules/design-system-antd-6.7.4.md'))).toBe(true);
 
     const webMain = fs.readFileSync(path.join(REPO_ROOT, 'apps/web/src/main.tsx'), 'utf8');
     expect(webMain.match(/<DesignSystemProvider\b/g)).toHaveLength(1);

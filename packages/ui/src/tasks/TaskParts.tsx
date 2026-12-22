@@ -7,8 +7,8 @@ import {
   TaskStatus,
   TaskSummaryRecord
 } from '@cwos/domain';
-import { Button } from '../components/Button';
-import { Input, Select, Checkbox, Alert } from 'antd';
+import dayjs from 'dayjs';
+import { DatePicker, Input, Select, Checkbox, Alert } from 'antd';
 
 export interface TaskReminderItem {
   id: string;
@@ -233,16 +233,16 @@ export const DateField: React.FC<{
   useEffect(() => setDraft(value ?? ''), [value]);
   return (
     <Field label={label}>
-      <Input
-        type="date"
-        value={draft}
+      <DatePicker
+        value={draft ? dayjs(draft) : null}
         disabled={disabled}
-        onChange={(e) => {
-          const next = e.target.value;
+        onChange={(_date, dateString) => {
+          const next = typeof dateString === 'string' ? dateString : '';
           setDraft(next);
-          if (next === '' || next >= '1900-01-01') onCommit(next || null);
+          onCommit(next || null);
         }}
-        style={fieldStyle}
+        style={{ ...fieldStyle, width: '100%' }}
+        placeholder="Select Date"
       />
     </Field>
   );

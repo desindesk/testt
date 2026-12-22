@@ -81,7 +81,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error' | 'offline'>('loading');
-  const [filter, setFilter] = useState<'all' | 'direct' | 'group' | 'project'>('all');
+  const [filter, setFilter] = useState<'direct' | 'team' | 'group' | 'project'>('direct');
   const [archived, setArchived] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ conversations: ChatConversation[]; messages: ChatSearchResult[] } | null>(null);
@@ -157,7 +157,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   useWorkspaceShortcut('newConversation', !readOnly && !isOffline && !creating, () => setCreating(true));
   useWorkspaceShortcut('searchChat', true, () => { if (narrow) onSelect(null); requestAnimationFrame(() => searchInput.current?.focus()); });
 
-  const shown = (results?.conversations ?? conversations).filter((c) => searching || filter === 'all' || c.kind === filter || (filter === 'project' && c.kind === 'team'));
+  const shown = (results?.conversations ?? conversations).filter((c) => searching || c.kind === filter);
   const loadMore = async () => {
     if (!cursor) return;
     const page = await api.conversations({ cursor, archived });
@@ -197,8 +197,8 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
           onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }} />
         {!searching ? (
           <div className="cw-chat-filters">
-            <SegmentedControl mode="group" size="sm" ariaLabel="Show" value={filter} onChange={setFilter}
-              options={[{ id: 'all', label: 'All' }, { id: 'direct', label: 'Direct' }, { id: 'group', label: 'Groups' }, { id: 'project', label: 'Projects' }]} />
+            <SegmentedControl mode="group" size="sm" ariaLabel="Chat categories" value={filter} onChange={setFilter}
+              options={[{ id: 'direct', label: 'Members' }, { id: 'team', label: 'Teams' }, { id: 'group', label: 'Groups' }, { id: 'project', label: 'Projects' }]} />
             <Button size="sm" variant="ghost" aria-pressed={archived} onClick={() => setArchived(!archived)}>{archived ? 'Back' : 'Archived'}</Button>
           </div>
         ) : null}
@@ -224,7 +224,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
           ) : (
             <>
               {shown.map(row)}
-              {shown.length === 0 ? <p className="cw-menu-note">{archived ? 'No archived conversations.' : filter === 'all' ? 'No conversations yet. Choose New to start one.' : 'No conversations of this type.'}</p> : null}
+              {shown.length === 0 ? <p className="cw-menu-note">{archived ? 'No archived conversations.' : 'No conversations in this category yet. Choose New to start one.'}</p> : null}
               {cursor ? <Button size="sm" variant="ghost" onClick={() => void loadMore().catch(() => setError('More conversations could not be loaded.'))}>Show more</Button> : null}
             </>
           )}

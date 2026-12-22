@@ -19,6 +19,29 @@ import { Dialog } from '../components/Overlays';
 import { BoardPickerItem } from './BoardsWorkspace';
 import { STICKY_COLORS, VisualBoardCardRenderer } from './VisualBoardCardRenderer';
 import { Input, Select, Button as AntButton } from 'antd';
+import {
+  AppstoreOutlined,
+  BgColorsOutlined,
+  BorderOutlined,
+  CheckSquareOutlined,
+  CommentOutlined,
+  EnvironmentOutlined,
+  FileOutlined,
+  FileTextOutlined,
+  FolderOutlined,
+  FontSizeOutlined,
+  FormOutlined,
+  HighlightOutlined,
+  InsertRowRightOutlined,
+  LinkOutlined,
+  PictureOutlined,
+  PlusCircleOutlined,
+  RiseOutlined,
+  SnippetsOutlined,
+  SoundOutlined,
+  TableOutlined,
+  VideoCameraOutlined
+} from '@ant-design/icons';
 
 export interface VisualBoardMemberOption {
   accountId: string;
@@ -63,31 +86,31 @@ export interface VisualBoardStudioProps {
 const TOOLBAR_ITEMS: Array<{
   kind: BoardCanvasItemKind | 'connector';
   label: string;
-  icon: string;
+  icon: React.ReactNode;
   defaultWidth: number;
   defaultHeight?: number | null;
   defaultPayload: Record<string, unknown>;
 }> = [
-  { kind: 'note', label: 'Note', icon: '📝', defaultWidth: 260, defaultPayload: { title: '', content: '' } },
-  { kind: 'sticky_note', label: 'Sticky', icon: '🟨', defaultWidth: 220, defaultPayload: { text: '', color: '#FFF4C4' } },
-  { kind: 'text', label: 'Text', icon: 'T', defaultWidth: 260, defaultPayload: { text: 'Heading', fontSize: 22, bold: true } },
-  { kind: 'todo_list', label: 'To-do', icon: '☑', defaultWidth: 260, defaultPayload: { title: 'Checklist', items: [] } },
-  { kind: 'column', label: 'Column', icon: '▥', defaultWidth: 300, defaultPayload: { title: 'Column', color: '#F7F8FA', collapsed: false } },
-  { kind: 'nested_board', label: 'Board', icon: '▦', defaultWidth: 240, defaultPayload: { title: 'New Sub-Board', coverColor: '#5046C8' } },
-  { kind: 'connector', label: 'Arrow', icon: '↗', defaultWidth: 180, defaultPayload: {} },
-  { kind: 'image', label: 'Image', icon: '🖼', defaultWidth: 280, defaultPayload: { src: '', caption: '' } },
-  { kind: 'file_ref', label: 'File', icon: '📄', defaultWidth: 260, defaultPayload: { fileName: 'Drawing.dwg', sourcePath: 'Connected storage' } },
-  { kind: 'folder_ref', label: 'Folder', icon: '📂', defaultWidth: 260, defaultPayload: { fileName: 'Project Folder', sourcePath: 'Connected folder' } },
-  { kind: 'link', label: 'Link', icon: '🔗', defaultWidth: 270, defaultPayload: { url: 'https://', title: 'Reference Link' } },
-  { kind: 'swatch', label: 'Swatch', icon: '🎨', defaultWidth: 200, defaultPayload: { hex: '#5046C8', name: 'Studio Indigo', description: '' } },
-  { kind: 'table', label: 'Table', icon: '⊞', defaultWidth: 440, defaultPayload: { title: 'Schedule / Budget', headers: ['Item', 'Qty', 'Rate', 'Total'], rows: [['Timber Cladding', '10', '120', '=B1*C1'], ['Total', '', '', '=SUM(D1:D1)']] } },
-  { kind: 'drawing', label: 'Sketch', icon: '✏️', defaultWidth: 340, defaultHeight: 240, defaultPayload: { title: 'Concept Sketch', strokes: [] } },
-  { kind: 'shape', label: 'Shape', icon: '▢', defaultWidth: 180, defaultHeight: 96, defaultPayload: { shapeType: 'rounded_rect', label: 'Zone', fillColor: '#F3F2FC', strokeColor: '#5046C8' } },
-  { kind: 'document', label: 'Doc', icon: '📑', defaultWidth: 360, defaultPayload: { title: 'Brief Document', content: '' } },
-  { kind: 'video', label: 'Video', icon: '🎬', defaultWidth: 300, defaultPayload: { title: 'Video Reference', url: '' } },
-  { kind: 'audio', label: 'Audio', icon: '🔊', defaultWidth: 280, defaultPayload: { title: 'Audio Note', url: '' } },
-  { kind: 'map', label: 'Map', icon: '📍', defaultWidth: 300, defaultPayload: { title: 'Site Pin', address: '', lat: 37.7955, lng: -122.3937 } },
-  { kind: 'comment_pin', label: 'Comment', icon: '💬', defaultWidth: 220, defaultPayload: { text: '' } }
+  { kind: 'note', label: 'Note', icon: <FormOutlined />, defaultWidth: 260, defaultPayload: { title: '', content: '' } },
+  { kind: 'sticky_note', label: 'Sticky', icon: <SnippetsOutlined />, defaultWidth: 220, defaultPayload: { text: '', color: '#FFF4C4' } },
+  { kind: 'text', label: 'Text', icon: <FontSizeOutlined />, defaultWidth: 260, defaultPayload: { text: 'Heading', fontSize: 22, bold: true } },
+  { kind: 'todo_list', label: 'To-do', icon: <CheckSquareOutlined />, defaultWidth: 260, defaultPayload: { title: 'Checklist', items: [] } },
+  { kind: 'column', label: 'Column', icon: <InsertRowRightOutlined />, defaultWidth: 300, defaultPayload: { title: 'Column', color: '#F7F8FA', collapsed: false } },
+  { kind: 'nested_board', label: 'Board', icon: <AppstoreOutlined />, defaultWidth: 240, defaultPayload: { title: 'New Sub-Board', coverColor: '#5046C8' } },
+  { kind: 'connector', label: 'Arrow', icon: <RiseOutlined />, defaultWidth: 180, defaultPayload: {} },
+  { kind: 'image', label: 'Image', icon: <PictureOutlined />, defaultWidth: 280, defaultPayload: { src: '', caption: '' } },
+  { kind: 'file_ref', label: 'File', icon: <FileOutlined />, defaultWidth: 260, defaultPayload: { fileName: 'Drawing.dwg', sourcePath: 'Connected storage' } },
+  { kind: 'folder_ref', label: 'Folder', icon: <FolderOutlined />, defaultWidth: 260, defaultPayload: { fileName: 'Project Folder', sourcePath: 'Connected folder' } },
+  { kind: 'link', label: 'Link', icon: <LinkOutlined />, defaultWidth: 270, defaultPayload: { url: 'https://', title: 'Reference Link' } },
+  { kind: 'swatch', label: 'Swatch', icon: <BgColorsOutlined />, defaultWidth: 200, defaultPayload: { hex: '#5046C8', name: 'Studio Indigo', description: '' } },
+  { kind: 'table', label: 'Table', icon: <TableOutlined />, defaultWidth: 440, defaultPayload: { title: 'Schedule / Budget', headers: ['Item', 'Qty', 'Rate', 'Total'], rows: [['Timber Cladding', '10', '120', '=B1*C1'], ['Total', '', '', '=SUM(D1:D1)']] } },
+  { kind: 'drawing', label: 'Sketch', icon: <HighlightOutlined />, defaultWidth: 340, defaultHeight: 240, defaultPayload: { title: 'Concept Sketch', strokes: [] } },
+  { kind: 'shape', label: 'Shape', icon: <BorderOutlined />, defaultWidth: 180, defaultHeight: 96, defaultPayload: { shapeType: 'rounded_rect', label: 'Zone', fillColor: '#F3F2FC', strokeColor: '#5046C8' } },
+  { kind: 'document', label: 'Doc', icon: <FileTextOutlined />, defaultWidth: 360, defaultPayload: { title: 'Brief Document', content: '' } },
+  { kind: 'video', label: 'Video', icon: <VideoCameraOutlined />, defaultWidth: 300, defaultPayload: { title: 'Video Reference', url: '' } },
+  { kind: 'audio', label: 'Audio', icon: <SoundOutlined />, defaultWidth: 280, defaultPayload: { title: 'Audio Note', url: '' } },
+  { kind: 'map', label: 'Map', icon: <EnvironmentOutlined />, defaultWidth: 300, defaultPayload: { title: 'Site Pin', address: '', lat: 37.7955, lng: -122.3937 } },
+  { kind: 'comment_pin', label: 'Comment', icon: <CommentOutlined />, defaultWidth: 220, defaultPayload: { text: '' } }
 ];
 
 function downloadBlob(filename: string, content: string, mime: string) {
@@ -1438,7 +1461,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
 
             {onBrowseCwosRecords ? (
               <AntButton type="primary" data-testid="tool-cwos-record" onClick={() => setCwosPickerOpen(true)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', marginTop: '4px' }}>
-                <span style={{ fontSize: '14px' }}>⊕</span>
+                <span style={{ fontSize: '15px', lineHeight: 1.1, display: 'inline-flex', alignItems: 'center' }}><PlusCircleOutlined /></span>
                 <span>CWOS</span>
               </AntButton>
             ) : null}

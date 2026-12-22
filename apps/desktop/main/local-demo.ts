@@ -6,9 +6,14 @@ import type { UtilityProcess } from 'electron';
  * so a standard build can't be switched into the Local Demo's built-in sign-in.
  */
 declare const __CWOS_EDITION__: string | undefined;
-export const IS_LOCAL_DEMO_EDITION = typeof __CWOS_EDITION__ !== 'undefined' && __CWOS_EDITION__ === 'local-demo';
+export const IS_POPULATE_EDITION = typeof __CWOS_EDITION__ !== 'undefined' && __CWOS_EDITION__ === 'populate';
+export const IS_LOCAL_DEMO_EDITION =
+  typeof __CWOS_EDITION__ !== 'undefined' &&
+  (__CWOS_EDITION__ === 'local-demo' || __CWOS_EDITION__ === 'populate');
 
-export const LOCAL_DEMO_WINDOW_TITLE = 'Creative Work OS — Local Demo (this computer only)';
+export const LOCAL_DEMO_WINDOW_TITLE = IS_POPULATE_EDITION
+  ? 'creative os populate — Studio QA Environment'
+  : 'Creative Work OS — Local Demo (this computer only)';
 
 /** Window title including the browser address, so the same studio can be opened in a web browser on this PC. */
 export const localDemoWindowTitle = (webUrl: string | null) =>
@@ -43,8 +48,10 @@ export async function startEmbeddedLocalDemo(params: {
   webDistDir?: string;
   timeoutMs?: number;
 }): Promise<EmbeddedLocalDemo> {
-  const dataDir = path.join(params.userDataDir, 'local-demo-data');
-  const child = params.fork(params.serverEntryPath, params.webDistDir ? [dataDir, params.webDistDir] : [dataDir]);
+  const dataDir = path.join(params.userDataDir, IS_POPULATE_EDITION ? 'studio-populate-data' : 'local-demo-data');
+  const childArgs = params.webDistDir ? [dataDir, params.webDistDir] : [dataDir];
+  if (IS_POPULATE_EDITION) childArgs.push('--populate');
+  const child = params.fork(params.serverEntryPath, childArgs);
   let exited = false;
   child.once('exit', () => {
     exited = true;

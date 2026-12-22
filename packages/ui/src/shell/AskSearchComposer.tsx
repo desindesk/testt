@@ -306,7 +306,16 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
           ) : null}
         </div>
       ) : null}
-      <AntButton type="text" htmlType="submit" className="cw-composer-send" data-testid="ask-search-send-btn" aria-label="Send" title="Send" disabled={!canSubmit}>
+      <AntButton
+        type="text"
+        htmlType="button"
+        className="cw-composer-send"
+        data-testid="ask-search-send-btn"
+        aria-label="Send"
+        title="Send"
+        disabled={!canSubmit}
+        onClick={() => void submitCurrent()}
+      >
         {submitting ? (
           <LoadingSpinner size={15} label="Sending" />
         ) : (

@@ -113,7 +113,6 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(activeHome.indexOf('ask-search-composer-home')).toBeLessThan(activeHome.indexOf('home-dest-my_work'));
     const order = [...activeHome.matchAll(/data-testid="home-dest-([a-z_]+)"/g)].map((m) => m[1]);
     expect(order).toEqual(['my_work', 'projects', 'library', 'people', 'contacts', 'org_settings']);
-    expect(activeHome).not.toContain('home-dest-chat');
     expect(activeHome).not.toContain('Customise Home');
     expect(activeHome).not.toContain('Add Widget');
     expect(activeHome).not.toContain('Mail Inbox');
@@ -175,10 +174,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
       'Home',
       'My Work',
       'Projects',
-      'Library',
-      'People',
-      'Contacts',
-      'Organisation Settings'
+      'Library'
     ]);
 
     const memberHeader = renderToStaticMarkup(
@@ -201,7 +197,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     );
     const memberNavMatch = memberHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
     const memberLabels = [...memberNavMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
-    expect(memberLabels).toEqual(['Home', 'My Work', 'Projects', 'Library', 'People', 'Contacts']);
+    expect(memberLabels).toEqual(['Home', 'My Work', 'Projects', 'Library']);
 
     // Bottom composer appears normally in NonHomeShell, hidden on Home or when Dashboard overrides it
     const nonHomeNormal = renderToStaticMarkup(
@@ -254,7 +250,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(standaloneHome).not.toContain('cw-bottom-composer-bar');
     expect(standaloneHome).not.toContain('home-dest-org_settings');
     expect([...standaloneHome.matchAll(/data-testid="home-dest-([a-z_]+)"/g)].map((m) => m[1]))
-      .toEqual(['my_work', 'projects', 'library', 'people', 'contacts']);
+      .toEqual(['my_work', 'projects', 'library', 'people', 'contacts', 'settings']);
 
     // With >= 1 pin, exact "Pinned" heading appears immediately below Meetings with filled unpin control
     const nonHomeWithPin = renderToStaticMarkup(

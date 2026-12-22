@@ -8,6 +8,7 @@ import {
   ConversationTurn,
   WorkspaceConversation
 } from './WorkspaceConversation';
+import { populateDevDemoData } from './devDemoSeeder';
 import { ConsolidatedNotice, Notifications } from './Notifications';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { InvitationLookupResponse, PostAuthBootstrapResponse } from '@cwos/api-contracts';
@@ -44,10 +45,19 @@ import {
   sanitizeProtectedDeepLinkPath
 } from '@cwos/domain';
 import {
+  AdaptiveHome,
+  AICompanionMode,
   AppearanceSwitcher,
   AskSearchComposer,
   AppearanceMode,
   AuthEntryView,
+  ConnectionsStorageWorkspace,
+  FloatingAISearch,
+  HomeLayoutOption,
+  PersistentAICompanionFloating,
+  PersistentAICompanionPanel,
+  SplitLauncherHome,
+  StorageConnectionRecord,
   BillingStatusViewModel,
   BrandedBootstrapLoader,
   Button,
@@ -179,6 +189,7 @@ type WorkspaceRoute =
   | { view: 'chat'; conversationId?: string; messageId?: string | null }
   | { view: 'project'; origin?: 'my_work' | 'projects'; projectId: string; destination: ProjectDestination; dashboardOpen: boolean }
   | { view: 'library' }
+  | { view: 'storage' }
   | { view: 'people' }
   | { view: 'contacts' }
   | { view: 'org_settings'; tab: 'general' | 'connections' | 'billing' | 'management' }
@@ -598,6 +609,8 @@ function formatOriginBackLabel(r: WorkspaceRoute, projectName?: string): string 
       return '← Back to Chat';
     case 'library':
       return '← Back to Library';
+    case 'storage':
+      return '← Back to Connections & Storage';
     case 'people':
       return '← Back to People';
     case 'contacts':
@@ -761,6 +774,63 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
     return 'system';
   });
+  const [homeLayout, setHomeLayoutState] = useState<HomeLayoutOption>(() => {
+    try {
+      const saved = localStorage.getItem('cwos-home-layout-preference');
+      if (saved === 'current' || saved === 'split_launcher' || saved === 'adaptive_home') return saved;
+    } catch {
+      // Optional preference
+    }
+    return 'current';
+  });
+  const setHomeLayout = useCallback((next: HomeLayoutOption) => {
+    setHomeLayoutState(next);
+    try {
+      localStorage.setItem('cwos-home-layout-preference', next);
+    } catch {
+      // Optional preference
+    }
+  }, []);
+  const [companionMode, setCompanionMode] = useState<AICompanionMode>('hidden');
+  const [floatingAiOpen, setFloatingAiOpen] = useState(false);
+  const [storageConnections, setStorageConnections] = useState<StorageConnectionRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem('cwos-storage-connections');
+      if (raw) return JSON.parse(raw) as StorageConnectionRecord[];
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const saveStorageConnections = useCallback((next: StorageConnectionRecord[]) => {
+    setStorageConnections(next);
+    try {
+      localStorage.setItem('cwos-storage-connections', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }, []);
+  const [selectedStorageConnectionId, setSelectedStorageConnectionId] = useState<string>('');
+  const [newProjectMode, setNewProjectMode] = useState<'create_new' | 'use_existing'>('create_new');
+  const [existingFolderRelPath, setExistingFolderRelPath] = useState<string>('');
+  const [existingFolderBrowse, setExistingFolderBrowse] = useState<{
+    currentPath: string;
+    relativePath: string;
+    parentRelativePath: string | null;
+    totalEntries: number;
+    entries: Array<{ name: string; relativePath: string; fullPath: string; isDirectory: boolean }>;
+  } | null>(null);
+  const [existingFolderLoading, setExistingFolderLoading] = useState(false);
+  const usableStorageConnections = useMemo(
+    () => storageConnections.filter((c) => c.status === 'connected' && c.writable),
+    [storageConnections]
+  );
+  const effectiveStorageConnection = useMemo(
+    () => usableStorageConnections.find((c) => c.id === selectedStorageConnectionId) ?? usableStorageConnections[0] ?? null,
+    [usableStorageConnections, selectedStorageConnectionId]
+  );
+  const lastCompanionWidthRef = useRef<'docked' | 'expanded'>('docked');
+  const prevRouteViewRef = useRef<string>('home');
   const [route, updateRoute] = useState<WorkspaceRoute>({ view: 'home' });
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   const [desktopSidebar, setDesktopSidebar] = useState(true);
@@ -803,6 +873,26 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [activePinId, setActivePinId] = useState<string | null>(null);
 
   const [askOpen, setAskOpen] = useState(false);
+
+  useEffect(() => {
+    const prev = prevRouteViewRef.current;
+    prevRouteViewRef.current = route.view;
+    if (homeLayout !== 'adaptive_home') return;
+    if (prev === 'home' && route.view !== 'home' && askOpen) {
+      setCompanionMode(lastCompanionWidthRef.current);
+      setAskOpen(false);
+    } else if (prev !== 'home' && route.view === 'home') {
+      if (companionMode === 'docked' || companionMode === 'expanded') {
+        setAskOpen(true);
+      } else {
+        setAskOpen(false);
+      }
+    }
+  }, [route.view, homeLayout, askOpen, companionMode]);
+
+  useEffect(() => {
+    setCompanionMode('hidden');
+  }, [orgId]);
   const [threadsByScope, setThreadsByScope] = useState<Record<string, ConversationThread[]>>({});
   const [activeThreadIdByScope, setActiveThreadIdByScope] = useState<Record<string, string | null>>({});
   const scopeKey = getAskScopeKey(route);
@@ -6825,6 +6915,50 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   <strong style={{ fontSize: '14px' }}>Appearance</strong>
                   <AppearanceSwitcher value={appearance} onChange={setAppearance} />
                 </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }} data-testid="home-layout-preference">
+                  <strong style={{ fontSize: '14px' }}>Home Layout</strong>
+                  <div role="radiogroup" aria-label="Home layout" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {(
+                      [
+                        { id: 'current', label: '01 Current Home' },
+                        { id: 'split_launcher', label: '02 Split Launcher' },
+                        { id: 'adaptive_home', label: '03 Adaptive Home' }
+                      ] as const
+                    ).map((opt) => (
+                      <Button
+                        key={opt.id}
+                        size="sm"
+                        variant={homeLayout === opt.id ? 'primary' : 'secondary'}
+                        role="radio"
+                        aria-checked={homeLayout === opt.id}
+                        data-testid={`home-layout-option-${opt.id}`}
+                        onClick={() => setHomeLayout(opt.id)}
+                      >
+                        {opt.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                {import.meta.env.DEV ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+                    <strong style={{ fontSize: '14px' }}>Development Demo Data</strong>
+                    <div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        data-testid="dev-seed-demo-btn"
+                        onClick={() => {
+                          void populateDevDemoData(orgId).then((res) => {
+                            window.alert(`Populated demo data: ${JSON.stringify(res)}`);
+                            window.location.reload();
+                          });
+                        }}
+                      >
+                        Populate 10+ Demo Items Across All Sections
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
                 {accountIdState ? (
                   <section aria-labelledby="shortcut-preferences-title" data-testid="shortcut-preferences">
                     <h2 id="shortcut-preferences-title" style={{ fontSize: '14px' }}>Keyboard shortcuts</h2>
@@ -7424,6 +7558,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         onChangeAppearance={setAppearance}
         onOpenHelp={() => setRoute({ view: 'help' })}
         onSignOut={() => void handleSignOut()}
+        sidebarOpen={route.view !== 'home' && sidebarOpen}
         onToggleMobileSidebar={toggleSidebar}
       />
 
@@ -7434,7 +7569,74 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       )}
 
       {route.view === 'home' ? (
-          askOpen ? (
+          homeLayout === 'adaptive_home' ? (
+            <AdaptiveHome
+              role={role}
+              orgName={orgName}
+              orgLogoUrl={orgLogoUrl}
+              orgLifecycle={orgLifecycle}
+              preferredDisplayName={
+                (myProfile as { preferredDisplayName?: string | null } | null)?.preferredDisplayName ?? null
+              }
+              userDisplayName={myProfile?.displayName || profileName || bootstrap?.account?.displayName || null}
+              userEmail={userEmail}
+              aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
+              isSubmittingQuery={isSearchLoading}
+              conversationActive={askOpen}
+              onActivateConversation={() => setAskOpen(true)}
+              onCloseConversation={() => setAskOpen(false)}
+              recentThreadTitle={scopeThreads[0]?.title ?? null}
+              onResumeRecent={
+                scopeThreads[0]
+                  ? () => {
+                      setActiveThreadIdByScope((prev) => ({ ...prev, home: scopeThreads[0]!.id }));
+                      setAskOpen(true);
+                    }
+                  : undefined
+              }
+              onNavigate={(dest) => {
+                if (askOpen) {
+                  setCompanionMode(lastCompanionWidthRef.current);
+                }
+                setAskOpen(false);
+                if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
+                if (dest === 'projects') setRoute({ view: 'projects_browser' });
+                if (dest === 'library') setRoute({ view: 'library' });
+                if (dest === 'chat') setRoute({ view: 'chat' });
+                if (dest === 'storage') setRoute({ view: 'storage' });
+                if (dest === 'people') setRoute({ view: 'people' });
+                if (dest === 'contacts') setRoute({ view: 'contacts' });
+                if (dest === 'org_settings' && (role === 'admin' || role === 'owner')) setRoute({ view: 'org_settings', tab: 'general' });
+              }}
+              onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
+              onSubmitAskSearch={submitQuery}
+              conversationContent={conversation}
+              conversationScrollKey={`${activeThread?.id ?? 'none'}:${activeThread?.turns.length ?? 0}:${activeThread?.turns[activeThread.turns.length - 1]?.status ?? ''}`}
+            />
+          ) : homeLayout === 'split_launcher' ? (
+            <SplitLauncherHome
+              role={role}
+              orgLifecycle={orgLifecycle}
+              aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
+              isSubmittingQuery={isSearchLoading}
+              onNavigate={(dest) => {
+                if (askOpen) {
+                  setCompanionMode(lastCompanionWidthRef.current);
+                }
+                setAskOpen(false);
+                if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
+                if (dest === 'projects') setRoute({ view: 'projects_browser' });
+                if (dest === 'library') setRoute({ view: 'library' });
+                if (dest === 'chat') setRoute({ view: 'chat' });
+                if (dest === 'storage') setRoute({ view: 'storage' });
+                if (dest === 'people') setRoute({ view: 'people' });
+                if (dest === 'contacts') setRoute({ view: 'contacts' });
+                if (dest === 'org_settings' && (role === 'admin' || role === 'owner')) setRoute({ view: 'org_settings', tab: 'general' });
+              }}
+              onSubmitAskSearch={submitQuery}
+              conversationContent={conversation}
+            />
+          ) : askOpen ? (
             <main
               className="cw-home-conversation"
               style={{
@@ -7477,10 +7679,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   : undefined
               }
               onNavigate={(dest) => {
+                if (askOpen) {
+                  setCompanionMode(lastCompanionWidthRef.current);
+                }
                 setAskOpen(false);
                 if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
                 if (dest === 'projects') setRoute({ view: 'projects_browser' });
                 if (dest === 'library') setRoute({ view: 'library' });
+                if (dest === 'chat') setRoute({ view: 'chat' });
+                if (dest === 'storage') setRoute({ view: 'storage' });
                 if (dest === 'people') setRoute({ view: 'people' });
                 if (dest === 'contacts') setRoute({ view: 'contacts' });
                 if (dest === 'org_settings' && (role === 'admin' || role === 'owner')) setRoute({ view: 'org_settings', tab: 'general' });
@@ -7540,27 +7747,130 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }}
         chatActive={route.view === 'chat'}
         chatUnread={unreadChat}
-        hideBottomAskSearch={
-          route.view === 'chat' ||
-          (route.view === 'project' && route.dashboardOpen) ||
-          (route.view === 'my_work' && route.section === 'boards' && activeVisualBoard !== null)
-        }
+        hideBottomAskSearch={true}
         onSubmitAskSearch={submitQuery}
+        rightCompanion={
+          companionMode === 'docked' || companionMode === 'expanded' ? (
+            <PersistentAICompanionPanel
+              mode={companionMode}
+              threadTitle={activeThread?.title ?? null}
+              aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
+              isSubmittingQuery={isSearchLoading}
+              conversationContent={conversation}
+              conversationScrollKey={`${activeThread?.id ?? 'none'}:${activeThread?.turns.length ?? 0}:${activeThread?.turns[activeThread.turns.length - 1]?.status ?? ''}`}
+              onExpandToggle={() => {
+                const next = companionMode === 'expanded' ? 'docked' : 'expanded';
+                lastCompanionWidthRef.current = next;
+                setCompanionMode(next);
+              }}
+              onMinimize={() => setCompanionMode('minimized')}
+              onClose={() => setCompanionMode('closed')}
+              onReopen={() => setCompanionMode(lastCompanionWidthRef.current)}
+              onSubmitAskSearch={submitQuery}
+            />
+          ) : null
+        }
       >
-        {renderMainNonHomeContent()}
+        {route.view === 'storage' ? (
+          <ConnectionsStorageWorkspace
+            connections={storageConnections}
+            canManageConnections={role === 'admin' || role === 'owner' || orgLifecycle !== 'restricted'}
+            nativePickerAvailable={Boolean(desktopBridge)}
+            onPickNativeFolder={
+              desktopBridge
+                ? async () => {
+                    const ticket = await desktopBridge.selectSourceFolder(
+                      orgId ?? '11111111-1111-4111-8111-111111111111'
+                    );
+                    if (ticket.cancelled) return null;
+                    return ticket.resolvedPath ?? ticket.label ?? null;
+                  }
+                : undefined
+            }
+            onBrowseStorage={(rootPath, relativePath) =>
+              webApiClient.browseStorageDirectory({ rootPath, relativePath })
+            }
+            onConnectStorage={async (input) => {
+              const verified = await webApiClient.verifyStorageLocation({
+                kind: input.kind,
+                location: input.location,
+                providerLabel: input.providerLabel
+              });
+              if (verified.status !== 'connected' && verified.status !== 'read_only') {
+                throw new Error(verified.message || 'Storage location could not be verified.');
+              }
+              const record: StorageConnectionRecord = {
+                id: crypto.randomUUID(),
+                name: input.name,
+                kind: input.kind,
+                location: verified.resolvedPath ?? input.location,
+                status: verified.status,
+                writable: verified.writable,
+                providerLabel: input.providerLabel
+              };
+              saveStorageConnections([...storageConnections, record]);
+            }}
+            onReconnectStorage={async (id) => {
+              const target = storageConnections.find((c) => c.id === id);
+              if (!target) return;
+              const verified = await webApiClient.verifyStorageLocation({
+                kind: target.kind,
+                location: target.location,
+                providerLabel: target.providerLabel
+              });
+              saveStorageConnections(
+                storageConnections.map((c) =>
+                  c.id === id
+                    ? {
+                        ...c,
+                        location: verified.resolvedPath ?? c.location,
+                        status: verified.status,
+                        writable: verified.writable
+                      }
+                    : c
+                )
+              );
+            }}
+            onDisconnectStorage={(id) => {
+              saveStorageConnections(storageConnections.filter((c) => c.id !== id));
+            }}
+          />
+        ) : (
+          renderMainNonHomeContent()
+        )}
       </NonHomeShell>
       )}
+
+      {companionMode === 'hidden' ? (
+        <FloatingAISearch
+          open={floatingAiOpen}
+          onOpenChange={setFloatingAiOpen}
+          mobile={mobile}
+          aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
+          isSubmittingQuery={isSearchLoading}
+          conversationContent={conversation}
+          onSubmitAskSearch={submitQuery}
+        />
+      ) : null}
+
+      {route.view !== 'home' ? (
+        <PersistentAICompanionFloating
+          mode={companionMode}
+          isProcessing={isSearchLoading}
+          onReopen={() => setCompanionMode(lastCompanionWidthRef.current)}
+        />
+      ) : null}
 
       <Dialog
         open={newProjectOpen}
         title="New Project"
-        description="Only Project Name is required; storage connections and Team access remain optional."
+        description="Connect and verify a writable storage destination to create a real Project directory."
         onClose={() => setNewProjectOpen(false)}
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!newProjectName.trim() || orgLifecycle === 'restricted' || newProjectSubmitting) return;
+            if (!newProjectName.trim() || !effectiveStorageConnection || orgLifecycle === 'restricted' || newProjectSubmitting) return;
             const trimmed = newProjectName.trim();
             const chosenSection = newProjectSectionId || null;
             const chosenSubsection = chosenSection && newProjectSubsectionId ? newProjectSubsectionId : null;
@@ -7570,6 +7880,29 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               let id: string = newProjectDraftId;
               let syncState = 'server_accepted';
               try {
+                try {
+                  if (newProjectMode === 'create_new') {
+                    await webApiClient.createPhysicalProjectDirectory({
+                      rootPath: effectiveStorageConnection.location,
+                      projectName: trimmed
+                    });
+                  } else {
+                    const targetPath = existingFolderBrowse?.currentPath ?? effectiveStorageConnection.location;
+                    const verified = await webApiClient.verifyStorageLocation({
+                      kind: effectiveStorageConnection.kind,
+                      location: targetPath,
+                      providerLabel: effectiveStorageConnection.providerLabel
+                    });
+                    if (verified.status !== 'connected' && verified.status !== 'read_only') {
+                      throw new Error(verified.message || 'Selected existing folder is unavailable.');
+                    }
+                  }
+                } catch (dirErr) {
+                  setNewProjectError(
+                    dirErr instanceof Error ? dirErr.message : 'Unable to verify or create physical Project directory.'
+                  );
+                  return;
+                }
                 if (desktopBridge) {
                   await desktopBridge.saveLocalDraftAndEnqueueOp({
                     recordKind: 'project',
@@ -7679,6 +8012,182 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               {newProjectError}
             </div>
           ) : null}
+          {usableStorageConnections.length === 0 ? (
+            <div
+              role="alert"
+              data-testid="storage-required-banner"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--cw-radius-sm)',
+                background: 'var(--cw-bg-subtle)',
+                border: '1px solid var(--cw-border-subtle)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                fontSize: '13px'
+              }}
+            >
+              <span>Connect and verify a writable storage location before creating a new Project.</span>
+              <div>
+                <Button
+                  variant="secondary"
+                  data-testid="open-connect-storage-from-project"
+                  onClick={() => {
+                    setNewProjectOpen(false);
+                    setRoute({ view: 'storage' });
+                  }}
+                >
+                  Connect Storage
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '6px' }} role="radiogroup" aria-label="Project setup method">
+                <Button
+                  variant={newProjectMode === 'create_new' ? 'primary' : 'secondary'}
+                  size="sm"
+                  data-testid="new-project-mode-create"
+                  onClick={() => {
+                    setNewProjectMode('create_new');
+                    setNewProjectError(null);
+                  }}
+                >
+                  Create New Folder
+                </Button>
+                <Button
+                  variant={newProjectMode === 'use_existing' ? 'primary' : 'secondary'}
+                  size="sm"
+                  data-testid="new-project-mode-existing"
+                  onClick={() => {
+                    setNewProjectMode('use_existing');
+                    setNewProjectError(null);
+                    if (effectiveStorageConnection) {
+                      setExistingFolderLoading(true);
+                      void webApiClient
+                        .browseStorageDirectory({ rootPath: effectiveStorageConnection.location, relativePath: '' })
+                        .then((res) => {
+                          setExistingFolderBrowse(res);
+                          setExistingFolderRelPath(res.relativePath);
+                        })
+                        .catch((err) => setNewProjectError(err instanceof Error ? err.message : 'Unable to browse storage.'))
+                        .finally(() => setExistingFolderLoading(false));
+                    }
+                  }}
+                >
+                  Use Existing Folder
+                </Button>
+              </div>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 500 }}>
+                Storage destination
+                <Select
+                  aria-label="Storage destination"
+                  value={effectiveStorageConnection?.id ?? ''}
+                  onChange={(value: string) => {
+                    setSelectedStorageConnectionId(value);
+                    setExistingFolderBrowse(null);
+                    setExistingFolderRelPath('');
+                  }}
+                  style={{ width: '100%' }}
+                >
+                  {usableStorageConnections.map((conn) => (
+                    <Select.Option key={conn.id} value={conn.id}>
+                      {conn.name} ({conn.location})
+                    </Select.Option>
+                  ))}
+                </Select>
+                {newProjectMode === 'create_new' && effectiveStorageConnection && newProjectName.trim() ? (
+                  <span style={{ fontSize: 12, color: 'var(--cw-text-secondary)' }} data-testid="intended-physical-destination">
+                    Final destination: {effectiveStorageConnection.location}
+                    {effectiveStorageConnection.location.includes('\\') ? '\\' : '/'}
+                    {newProjectName.trim()}
+                  </span>
+                ) : null}
+              </label>
+
+              {newProjectMode === 'use_existing' && effectiveStorageConnection ? (
+                <div
+                  data-testid="existing-folder-picker"
+                  style={{
+                    border: '1px solid var(--cw-border-subtle)',
+                    borderRadius: 'var(--cw-radius-sm)',
+                    padding: '10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    maxHeight: 220,
+                    overflowY: 'auto'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 12, fontWeight: 600 }}>
+                      Selected folder: {existingFolderBrowse?.currentPath ?? effectiveStorageConnection.location}
+                    </span>
+                    {existingFolderBrowse && existingFolderBrowse.parentRelativePath !== null ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setExistingFolderLoading(true);
+                          void webApiClient
+                            .browseStorageDirectory({
+                              rootPath: effectiveStorageConnection.location,
+                              relativePath: existingFolderBrowse.parentRelativePath ?? ''
+                            })
+                            .then((res) => {
+                              setExistingFolderBrowse(res);
+                              setExistingFolderRelPath(res.relativePath);
+                            })
+                            .finally(() => setExistingFolderLoading(false));
+                        }}
+                      >
+                        Up
+                      </Button>
+                    ) : null}
+                  </div>
+                  {existingFolderLoading ? (
+                    <span style={{ fontSize: 12, color: 'var(--cw-text-secondary)' }}>Loading folder contents…</span>
+                  ) : existingFolderBrowse ? (
+                    <>
+                      <span style={{ fontSize: 12, color: 'var(--cw-text-secondary)' }}>
+                        Preview: {existingFolderBrowse.totalEntries} item(s) in this folder (no duplicate subfolder will be created)
+                      </span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        {existingFolderBrowse.entries
+                          .filter((e) => e.isDirectory)
+                          .slice(0, 30)
+                          .map((dir) => (
+                            <Button
+                              key={dir.relativePath}
+                              variant="ghost"
+                              size="sm"
+                              style={{ justifyContent: 'flex-start' }}
+                              onClick={() => {
+                                setExistingFolderLoading(true);
+                                setNewProjectName(dir.name);
+                                void webApiClient
+                                  .browseStorageDirectory({
+                                    rootPath: effectiveStorageConnection.location,
+                                    relativePath: dir.relativePath
+                                  })
+                                  .then((res) => {
+                                    setExistingFolderBrowse(res);
+                                    setExistingFolderRelPath(res.relativePath);
+                                  })
+                                  .finally(() => setExistingFolderLoading(false));
+                              }}
+                            >
+                              {dir.name}
+                            </Button>
+                          ))}
+                      </div>
+                    </>
+                  ) : null}
+                  {existingFolderRelPath ? null : null}
+                </div>
+              ) : null}
+            </div>
+          )}
           <TextField
             label="Project name"
             required
@@ -7737,9 +8246,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               type="submit"
               variant="primary"
               data-testid="confirm-new-project"
-              disabled={newProjectSubmitting || !newProjectName.trim()}
+              disabled={newProjectSubmitting || !newProjectName.trim() || !effectiveStorageConnection}
             >
-              {newProjectSubmitting ? 'Creating…' : 'Create Project'}
+              {newProjectSubmitting
+                ? newProjectMode === 'use_existing'
+                  ? 'Connecting…'
+                  : 'Creating…'
+                : newProjectMode === 'use_existing'
+                  ? 'Connect Project'
+                  : 'Create Project'}
             </Button>
           </div>
         </form>

@@ -1,0 +1,14 @@
+Capability / Action,Primary Owner,Owner,Admin,Member (Proj Full),Member (Proj Edit),Member (Proj View),Restricted Org,Enforcement Boundary
+View Home & My Work,Allowed,Allowed,Allowed,Allowed,Allowed,Allowed,Read-Only,UI + API
+Create Organisation Project (Storage-First),Allowed,Allowed,Allowed,Allowed,Allowed,Allowed,Denied,API + OS Storage
+Edit Project About / Notes / Tasks,Allowed,Allowed,Allowed,Allowed,Allowed,Denied,Denied,API + Policy + Sync
+Work Space Physical Rename/Move/Copy,Allowed*,Allowed*,Allowed*,Allowed*,Allowed*,Denied,Denied,Desktop Main + OS ACL
+Work Space Physical Delete from Storage,Allowed*,Allowed*,Allowed*,Allowed*,Denied,Denied,Denied,Desktop Main + Full Access + OS ACL
+Configure Organisation Stages,Allowed,Allowed,Allowed,Denied,Denied,Denied,Denied,API + UI
+Edit Personal Board / Live Progress,Own Only + Proj Edit,Own Only + Proj Edit,Own Only + Proj Edit,Own Only + Proj Edit,Own Only + Proj Edit,Own Only (Read-Only),Read-Only,API + Policy
+View Other User's Personal Board / AI / Reminders,DENIED,DENIED,DENIED,DENIED,DENIED,DENIED,DENIED,API + Policy
+View Direct/Group Chat (Non-Member),DENIED,DENIED,DENIED,DENIED,DENIED,DENIED,DENIED,API + Policy
+Manage Members / Invitations / Teams,Allowed,Allowed,Allowed,Denied,Denied,Denied,Denied,API + Policy
+Org Library Master Mutation,Allowed*,Allowed*,Allowed*,Denied,Denied,Denied,Denied,Desktop Broker + Policy
+Org Settings — Billing & Cancel Subscription,Allowed,Allowed,View/Billing Only,Denied,Denied,Denied,Owner Manage Billing,API + Policy
+Transfer Primary Ownership / Delete Org,Allowed (Reauth),Denied,Denied,Denied,Denied,Denied,Allowed (Reauth),API + DB Trigger

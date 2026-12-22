@@ -26,3 +26,6 @@ export * from './portability/portability-links-help';
 export * from './platform/platform-capabilities';
 export * from './chat/chat';
 export * from './layout/layout';
+export * from './ai-intelligence/hybrid-router';
+export * from './billing/ai-credits';
+export * from './platform/remote-config-and-release';

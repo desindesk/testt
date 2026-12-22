@@ -19,8 +19,9 @@ const webDist = path.join(root, 'apps/web/dist/index.html');
 const cliArgs = process.argv.slice(2);
 const editionArg = cliArgs.find((a) => a.startsWith('--edition='));
 const edition = editionArg ? editionArg.slice('--edition='.length) : 'standard';
-if (!['standard', 'local-demo'].includes(edition)) throw new Error(`Unknown edition: ${edition}`);
-const isDemo = edition === 'local-demo';
+if (!['standard', 'local-demo', 'populate'].includes(edition)) throw new Error(`Unknown edition: ${edition}`);
+const isDemo = edition === 'local-demo' || edition === 'populate';
+const isPopulate = edition === 'populate';
 const passthrough = cliArgs.filter((a) => a !== editionArg);
 
 if (!fs.existsSync(webDist)) throw new Error('apps/web/dist is missing: run `npm run build` first.');
@@ -86,15 +87,23 @@ if (process.platform !== 'win32' && !builderEnv.ELECTRON_BUILDER_WINE_TOOLSET_DI
 
 const rootPkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const electronVersion = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/electron/package.json'), 'utf8')).version;
-const productName = isDemo ? 'Creative Work OS Local Demo' : 'Creative Work OS';
+const productName = isPopulate
+  ? 'creative os populate'
+  : isDemo
+    ? 'Creative Work OS Local Demo'
+    : 'Creative Work OS';
 fs.writeFileSync(
   path.join(stage, 'package.json'),
   JSON.stringify(
     {
-      name: isDemo ? 'creative-work-os-local-demo' : 'creative-work-os',
+      name: isPopulate ? 'creative-os-populate' : isDemo ? 'creative-work-os-local-demo' : 'creative-work-os',
       productName,
       version: rootPkg.version,
-      description: isDemo ? 'Creative Work OS Local Demo (single computer, not for production)' : 'Creative Work OS desktop',
+      description: isPopulate
+        ? 'creative os populate — Populated Architecture Studio QA Environment'
+        : isDemo
+          ? 'Creative Work OS Local Demo (single computer, not for production)'
+          : 'Creative Work OS desktop',
       author: 'Creative Work OS',
       main: 'dist/main/index.js'
     },
@@ -108,7 +117,14 @@ const args = [
   '--win',
   '--x64',
   '--projectDir', desktop,
-  '--config', path.join(desktop, isDemo ? 'packaging/electron-builder.local-demo.yml' : 'packaging/electron-builder.yml'),
+  '--config', path.join(
+    desktop,
+    isPopulate
+      ? 'packaging/electron-builder.populate.yml'
+      : isDemo
+        ? 'packaging/electron-builder.local-demo.yml'
+        : 'packaging/electron-builder.yml'
+  ),
   `-c.electronVersion=${electronVersion}`,
   `-c.electronDist=${electronDist}`,
   '--publish', 'never',

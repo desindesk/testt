@@ -113,15 +113,17 @@ describe('Phase 14 Integration — Meetings Workspace, Agenda/Minutes Conflicts,
       body: JSON.stringify({ level: 'view' })
     });
 
-    // Create Meeting via shared Schedule API
+    // Create Meeting via shared Schedule API (always 7 days in the future so it stays upcoming)
+    const futureStart = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const futureEnd = new Date(futureStart.getTime() + 60 * 60 * 1000);
     const createRes = await req('/v1/schedule', {
       method: 'POST',
       headers: owner.headers,
       body: JSON.stringify({
         itemKind: 'meeting',
         title: 'Design Review',
-        startsAt: '2026-12-20T10:00:00.000Z',
-        endsAt: '2026-12-20T11:00:00.000Z',
+        startsAt: futureStart.toISOString(),
+        endsAt: futureEnd.toISOString(),
         projectId
       })
     });

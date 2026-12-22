@@ -1,0 +1,10 @@
+Module / Capability,Windows Desktop,macOS Desktop,Desktop Web,Mobile Web,Android Native,iOS Native,Evidence Basis
+"Auth, Pre-Home, Org Creation, Invites",VERIFIED,UNVERIFIED (No macOS host),VERIFIED,VERIFIED (Responsive),NOT BUILT,NOT BUILT,Integration + Security tests
+"Home, Non-Home Shell, Navigation, Chat",VERIFIED,UNVERIFIED,VERIFIED,VERIFIED,NOT BUILT,NOT BUILT,Unit + E2E tests
+Storage-First Projects & Local OS Disk,VERIFIED,UNVERIFIED,VERIFIED (via local API),LIMITED (No local disk),NOT BUILT,NOT BUILT,Native disk tests
+"Work Space, Flexible Table, Inline Stages",VERIFIED,UNVERIFIED,VERIFIED,VERIFIED (Stacked),NOT BUILT,NOT BUILT,Unit + Native tests
+"Tasks, Schedule, Meetings, Reminders",VERIFIED,UNVERIFIED,VERIFIED,VERIFIED,NOT BUILT,NOT BUILT,Integration tests
+Personal Boards & Live Progress,VERIFIED,UNVERIFIED,VERIFIED,VERIFIED,NOT BUILT,NOT BUILT,Unit + Integration tests
+Offline Encrypted SQLite / IndexedDB,VERIFIED (DPAPI),UNVERIFIED (Keychain),VERIFIED (IndexedDB),VERIFIED (IndexedDB),TS ADAPTER ONLY,TS ADAPTER ONLY,Security tests
+Local SLM Offline AI,MISSING,MISSING,NOT APPLICABLE,NOT APPLICABLE,MISSING,MISSING,No bundled weights
+Packaged Installer,BUILT (Unsigned 122.3 MB),MISSING,DEPLOYABLE,DEPLOYABLE,MISSING,MISSING,electron-builder

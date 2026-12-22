@@ -1,0 +1,16 @@
+Record Type,Personal or Shared,Owner,Central Persistence,Local Persistence,Physical Storage Relationship,Sync Eligible,Export Eligible
+Organisation & Memberships,Shared,Organisation,PostgreSQL,SQLite/IDB cache,None,Yes,Yes (Org Export)
+Projects & Hierarchy,Shared,Organisation/Project,PostgreSQL,SQLite/IDB,Verified Physical Folder Root,Yes,Yes
+Work Space File Metadata,Shared,Project,PostgreSQL,SQLite/IDB,Reference to Customer Storage (no binary upload),Yes,Metadata Only
+Physical Files & Folders,Customer Storage,Customer,NEVER UPLOADED,OS Local / NAS / Cloud,Authoritative Customer Binary,No (Ref Sync Only),No (Customer Owned)
+Project About & Notes,Shared,Project,PostgreSQL,SQLite/IDB,Optional attachment references,Yes,Yes
+Project Tasks,Shared,Project,PostgreSQL,SQLite/IDB,Optional attachment references,Yes,Yes
+Personal Standalone Tasks,Personal,Account,PostgreSQL,SQLite/IDB,None,Yes,Yes (Personal Export)
+Personal Boards & Placements,Personal,Account,PostgreSQL,SQLite/IDB,References only (never copies),Yes,Yes (Personal Export)
+Pins (Sidebar Shortcuts),Personal,Account,PostgreSQL,SQLite/IDB,References only (deleted on revoke),Yes,Yes
+Reminders,Personal,Account,PostgreSQL,SQLite/IDB,Optional reference,Yes,Yes
+Schedule Events & Meetings,Shared,Organisation/Project,PostgreSQL,SQLite/IDB,iTIP ICS invitations,Yes,Yes
+Chat Messages (Direct/Group),Private to Members,Participants,PostgreSQL,Cache,Optional approved customer storage upload,Yes,Scoped
+Chat Messages (Project/Team),Shared (Live ACL),Project/Team,PostgreSQL,Cache,Optional approved customer storage upload,Yes,Scoped
+AI Conversations,Personal,Account,PostgreSQL,Local cache,Citations only,Yes,Yes
+AI Credit Ledger,Commercial,Organisation/Account,MISSING (Domain Only),Signed Offline Allowance (Domain Only),None,Pending WP07,Pending WP07

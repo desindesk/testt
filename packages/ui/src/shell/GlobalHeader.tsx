@@ -5,7 +5,7 @@ import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
 import { BellIcon, ChevronDown, ChevronUp, HelpIcon, MonitorIcon, MoonIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
 import { PopoverMenu } from '../components/Overlays';
 import { StatusPill } from '../components/InputsAndPills';
-import { Button } from 'antd';
+import { Avatar, Badge, Button, Tooltip } from 'antd';
 
 export type TopNavDestination =
   | 'home'
@@ -41,6 +41,7 @@ export interface GlobalHeaderProps {
   onChangeAppearance?: (mode: AppearanceMode) => void;
   onOpenHelp: () => void;
   onSignOut: () => void;
+  sidebarOpen?: boolean;
   onToggleMobileSidebar?: () => void;
 }
 
@@ -78,10 +79,7 @@ const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string; adminOnly?: b
   { id: 'home', label: 'Home' },
   { id: 'my_work', label: 'My Work' },
   { id: 'projects', label: 'Projects' },
-  { id: 'library', label: 'Library' },
-  { id: 'people', label: 'People' },
-  { id: 'contacts', label: 'Contacts' },
-  { id: 'org_settings', label: 'Organisation Settings', adminOnly: true }
+  { id: 'library', label: 'Library' }
 ];
 
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
@@ -102,6 +100,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   onOpenProfile, onOpenSettings, appearance, onChangeAppearance,
   onOpenHelp,
   onSignOut,
+  sidebarOpen = false,
   onToggleMobileSidebar
 }) => {
   useShortcutHints();
@@ -114,7 +113,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   const visibleNavItems = TOP_NAV_ITEMS.filter((item) => !item.adminOnly || canSeeOrgSettings);
 
   return (
-    <header className="cw-shell-header">
+    <header className="cw-shell-header" data-sidebar-open={showPersistentTopNav && sidebarOpen ? 'true' : 'false'}>
       <div className="cw-header-left">
         {showPersistentTopNav && onToggleMobileSidebar ? (
           <Button className="cw-mobile-sidebar-toggle" aria-label="Toggle workspace navigation" onClick={onToggleMobileSidebar} style={{ flexShrink: 0 }}>
@@ -165,38 +164,17 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           </div>
         ) : null}
 
-        <Button type="text" data-testid="global-notifications-button" title={withShortcutHint('Notifications', 'openNotifications')} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-label={
-            unreadNotificationsCount > 0
-              ? `Notifications (${badgeText} unread)`
-              : 'Notifications'
-          } onClick={onOpenNotifications} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '34px' }}>
-          <BellIcon size={18} />
-          {unreadNotificationsCount > 0 ? (
-            <span
-              data-testid="global-notifications-badge"
-              style={{
-                position: 'absolute',
-                top: '0px',
-                right: '-1px',
-                minWidth: '17px',
-                height: '17px',
-                padding: '0 4px',
-                borderRadius: 'var(--cw-radius-pill)',
-                background: 'var(--cw-danger)',
-                border: '1.5px solid var(--cw-bg-surface)',
-                color: '#FFFFFF',
-                fontSize: '10px',
-                fontWeight: 700,
-                lineHeight: 1,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              {badgeText}
-            </span>
-          ) : null}
-        </Button>
+        <Tooltip title={withShortcutHint('Notifications', 'openNotifications')}>
+          <Button type="text" data-testid="global-notifications-button" aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-label={
+              unreadNotificationsCount > 0
+                ? `Notifications (${badgeText} unread)`
+                : 'Notifications'
+            } onClick={onOpenNotifications} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '34px' }}>
+            <Badge count={unreadNotificationsCount} overflowCount={99} size="small" data-testid={unreadNotificationsCount > 0 ? 'global-notifications-badge' : undefined}>
+              <BellIcon size={18} />
+            </Badge>
+          </Button>
+        </Tooltip>
 
         <PopoverMenu
           ariaLabel={`Account menu for ${label}`}
@@ -231,24 +209,18 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           }
           triggerLabel={(open) => (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-              <span
-                aria-hidden="true"
+              <Avatar
+                size={28}
+                src={userAvatarUrl || undefined}
                 style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: 'var(--cw-radius-pill)',
-                  background: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)',
-                  border: userAvatarUrl ? '1px solid var(--cw-border-divider)' : '1px solid transparent',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  backgroundColor: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)',
                   fontSize: '12px',
                   fontWeight: 600,
-                  color: '#FFFFFF'
+                  flexShrink: 0
                 }}
               >
-                {userAvatarUrl ? <img src={userAvatarUrl} alt="" width={28} height={28} style={{ borderRadius: '50%', objectFit: 'cover' }} /> : initialsFrom(label, userEmail)}
-              </span>
+                {!userAvatarUrl ? initialsFrom(label, userEmail) : null}
+              </Avatar>
               <span
                 className="cw-user-name-label"
                 style={{

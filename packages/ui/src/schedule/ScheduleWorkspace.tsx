@@ -24,7 +24,8 @@ import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { Input, Select, Checkbox, Button as AntButton } from 'antd';
+import dayjs from 'dayjs';
+import { DatePicker, TimePicker, Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 export interface ScheduleMemberOption {
   membershipId: string;
@@ -449,8 +450,19 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                 onChange={(e) => setNewRemDesc(e.target.value)}
               />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <Input required type="date" value={newRemDate} onChange={(e) => setNewRemDate(e.target.value)} />
-                <Input required type="time" value={newRemTime} onChange={(e) => setNewRemTime(e.target.value)} />
+                <DatePicker
+                  style={{ width: '100%' }}
+                  value={newRemDate ? dayjs(newRemDate) : null}
+                  onChange={(_date, dateString) => setNewRemDate(typeof dateString === 'string' ? dateString : '')}
+                  placeholder="Select Date"
+                />
+                <TimePicker
+                  style={{ width: '100%' }}
+                  format="HH:mm"
+                  value={newRemTime ? dayjs(newRemTime, 'HH:mm') : null}
+                  onChange={(_t, timeStr) => setNewRemTime(typeof timeStr === 'string' ? timeStr : '')}
+                  placeholder="Select Time"
+                />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <Input
@@ -1131,11 +1143,13 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                   <Checkbox checked={newIsAllDay} onChange={(e) => setNewIsAllDay(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>All day</Checkbox>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                    <Input
-                      type={newIsAllDay ? 'date' : 'datetime-local'}
-                      value={newIsAllDay ? newStartsAt.slice(0, 10) : newStartsAt}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                    <DatePicker
+                      showTime={!newIsAllDay ? { format: 'HH:mm' } : false}
+                      format={newIsAllDay ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm'}
+                      value={newStartsAt ? dayjs(newStartsAt) : null}
+                      onChange={(d) => {
+                        if (!d) return;
+                        const val = newIsAllDay ? d.format('YYYY-MM-DD') : d.format('YYYY-MM-DDTHH:mm');
                         if (!newIsAllDay) {
                           const nextEnd = preserveDurationOnStartChange(
                             new Date(newStartsAt).toISOString(),
@@ -1149,12 +1163,14 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                         }
                       }}
                     />
-                    <Input
-                      type={newIsAllDay ? 'date' : 'datetime-local'}
-                      value={newIsAllDay ? newEndsAt.slice(0, 10) : newEndsAt}
-                      onChange={(e) =>
-                        setNewEndsAt(newIsAllDay ? `${e.target.value}T10:00` : e.target.value)
-                      }
+                    <DatePicker
+                      showTime={!newIsAllDay ? { format: 'HH:mm' } : false}
+                      format={newIsAllDay ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm'}
+                      value={newEndsAt ? dayjs(newEndsAt) : null}
+                      onChange={(d) => {
+                        if (!d) return;
+                        setNewEndsAt(newIsAllDay ? `${d.format('YYYY-MM-DD')}T10:00` : d.format('YYYY-MM-DDTHH:mm'));
+                      }}
                     />
                   </div>
 

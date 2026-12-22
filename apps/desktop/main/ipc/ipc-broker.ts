@@ -85,7 +85,6 @@ export class DesktopIpcBroker {
 
   private registerAllowlistedHandlers(): void {
     this.handlers.set(DESKTOP_IPC_CHANNELS.SELECT_SOURCE_FOLDER, async (_caller, raw) => {
-      this.localStore.getActiveSession();
       const input = ContextIdSchema.parse(raw);
       const picked = await this.osPlatformActions.promptFolderSelection(input.contextId);
       if (picked.cancelled || !picked.folderPath) {
@@ -105,6 +104,7 @@ export class DesktopIpcBroker {
       return {
         selectionToken: ticket.selectionToken,
         label: ticket.resolvedPath.split(/[\\/]/).filter(Boolean).pop() ?? 'Selected Folder',
+        resolvedPath: ticket.resolvedPath,
         selectionKind: 'folder',
         providerKind: ticket.providerKind,
         cancelled: false

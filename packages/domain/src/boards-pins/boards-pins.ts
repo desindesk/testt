@@ -59,6 +59,27 @@ export interface BoardSectionItem {
   isCollapsed: boolean;
 }
 
+export const BOARD_WORK_SPACE_PROGRESS_VALUES = [
+  'Not Started',
+  'In Progress',
+  'Nearly Complete',
+  'Complete'
+] as const;
+
+export type BoardWorkSpaceProgressValue = (typeof BOARD_WORK_SPACE_PROGRESS_VALUES)[number];
+
+export const BOARD_TASK_STATUS_VALUES = [
+  'to_do',
+  'in_progress',
+  'completed'
+] as const;
+
+export type BoardTaskStatusValue = (typeof BOARD_TASK_STATUS_VALUES)[number];
+
+export function isEligibleProgressTargetKind(kind: string): kind is 'work_space_file' | 'task' {
+  return kind === 'work_space_file' || kind === 'task';
+}
+
 export interface BoardPlacementItem {
   id: string;
   boardId: string;
@@ -70,6 +91,10 @@ export interface BoardPlacementItem {
   status: 'active' | 'unavailable';
   unavailableReason: string | null;
   sortOrder: number;
+  /** Live source Progress (work_space_file) or Task status (task); null/undefined for other kinds or unavailable */
+  progress?: string | null;
+  /** Server-evaluated hint for whether the current account may edit the source Progress/status */
+  canEditProgress?: boolean;
 }
 
 export interface UserPinItem {

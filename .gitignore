@@ -18,6 +18,8 @@ apps/desktop/release/
 Thumbs.db
 apps/desktop/.package/
 apps/desktop/release-local-demo/
+apps/desktop/release-populate/
+demo-studio-storage/
 /audit-*/
 /creative-work-os-full-audit/
 /design system/

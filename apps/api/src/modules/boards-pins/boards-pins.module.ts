@@ -31,6 +31,8 @@ import {
   UpdatePersonalBoardRequestSchema
 } from '@cwos/api-contracts';
 import {
+  BOARD_TASK_STATUS_VALUES,
+  BOARD_WORK_SPACE_PROGRESS_VALUES,
   BoardLayout,
   BoardPlacementItem,
   BoardSectionItem,
@@ -38,6 +40,7 @@ import {
   DomainError,
   UserPinItem,
   computeDuplicateBoardName,
+  isEligibleProgressTargetKind,
   validatePlacementMove
 } from '@cwos/domain';
 import {
@@ -1210,6 +1213,130 @@ export class BoardsPinsService {
     return { removedPinId: pinId };
   }
 
+  async updatePlacementProgress(
+    auth: AuthenticatedRequestContext,
+    boardId: string,
+    placementId: string,
+    body: { value?: string }
+  ) {
+    const actor = this.assertActiveMember(auth);
+    if (actor.orgLifecycle === 'restricted') {
+      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot update source Progress while organisation is read-only');
+    }
+    const nextValue = typeof body?.value === 'string' ? body.value.trim() : '';
+    if (!nextValue) {
+      throw new DomainError('VALIDATION_ERROR', 'A valid Progress or Task status value is required');
+    }
+
+    const placementRes = await this.db.query<{
+      id: string;
+      board_id: string;
+      target_kind: string;
+      target_id: string;
+      project_id: string | null;
+    }>(
+      `SELECT bp.id, bp.board_id, bp.target_kind, bp.target_id, bp.project_id
+         FROM board_placements bp
+         JOIN private_boards pb ON pb.id = bp.board_id
+        WHERE bp.id = $1 AND bp.board_id = $2
+          AND pb.org_id = $3 AND pb.owner_account_id = $4 AND pb.lifecycle = 'active'`,
+      [placementId, boardId, actor.orgId, actor.accountId]
+    );
+    const placement = placementRes.rows[0];
+    if (!placement) {
+      throw new DomainError('NOT_FOUND', 'Board placement not found');
+    }
+    if (!isEligibleProgressTargetKind(placement.target_kind)) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        'Direct Progress editing is only permitted for eligible Work Space files and Tasks'
+      );
+    }
+
+    if (placement.target_kind === 'work_space_file') {
+      if (!(BOARD_WORK_SPACE_PROGRESS_VALUES as readonly string[]).includes(nextValue)) {
+        throw new DomainError('VALIDATION_ERROR', `Invalid Work Space Progress value: ${nextValue}`);
+      }
+      if (!placement.project_id) {
+        throw new DomainError('FORBIDDEN', 'Source Project context could not be established');
+      }
+      const access = await this.policy.resolveEffectiveProjectAccess(
+        null,
+        auth,
+        placement.project_id
+      );
+      if (
+        access.projectLifecycle !== 'active' ||
+        (access.effective.level !== 'edit' && access.effective.level !== 'full')
+      ) {
+        throw new DomainError('FORBIDDEN', 'Edit or Full Access on the active source Project is required to update Progress');
+      }
+      // Update authoritative Work Space metadata without touching physical file bytes or Board updated_at
+      await this.db.query(
+        `UPDATE source_inclusions
+            SET progress = $1, updated_at = NOW(), row_revision = row_revision + 1
+          WHERE id = $2 AND org_id = $3 AND project_id = $4 AND section_scope = 'work_space'`,
+        [nextValue, placement.target_id, actor.orgId, placement.project_id]
+      );
+      return {
+        placementId: placement.id,
+        targetKind: placement.target_kind,
+        targetId: placement.target_id,
+        projectId: placement.project_id,
+        progress: nextValue
+      };
+    }
+
+    // target_kind === 'task'
+    if (!(BOARD_TASK_STATUS_VALUES as readonly string[]).includes(nextValue)) {
+      throw new DomainError('VALIDATION_ERROR', `Invalid Task status value: ${nextValue}`);
+    }
+    const taskRes = await this.db.query<{
+      id: string;
+      project_id: string | null;
+      created_by_account_id: string;
+      lifecycle: string;
+    }>(
+      `SELECT id, project_id, created_by_account_id, lifecycle
+         FROM tasks
+        WHERE id = $1 AND org_id = $2`,
+      [placement.target_id, actor.orgId]
+    );
+    const task = taskRes.rows[0];
+    if (!task || task.lifecycle !== 'active') {
+      throw new DomainError('NOT_FOUND', 'Active source Task not found');
+    }
+    if (task.project_id) {
+      const access = await this.policy.resolveEffectiveProjectAccess(
+        null,
+        auth,
+        task.project_id
+      );
+      if (
+        access.projectLifecycle !== 'active' ||
+        (access.effective.level !== 'edit' && access.effective.level !== 'full')
+      ) {
+        throw new DomainError('FORBIDDEN', 'Edit or Full Access on the active source Project is required to update Task status');
+      }
+    } else if (task.created_by_account_id !== actor.accountId) {
+      throw new DomainError('FORBIDDEN', 'Only the Task owner may update this personal Task');
+    }
+    // Update authoritative Task status without touching Board updated_at
+    await this.db.query(
+      `UPDATE tasks
+          SET status = $1, updated_at = NOW(), row_revision = row_revision + 1
+        WHERE id = $2 AND org_id = $3`,
+      [nextValue, task.id, actor.orgId]
+    );
+    return {
+      placementId: placement.id,
+      targetKind: placement.target_kind,
+      targetId: task.id,
+      projectId: task.project_id,
+      progress: nextValue
+    };
+  }
+
   async removePinByTarget(auth: AuthenticatedRequestContext, targetKind: string, targetId: string) {
     const actor = this.assertActiveMember(auth);
     if (actor.orgLifecycle === 'restricted') {
@@ -1373,6 +1500,16 @@ export class BoardsController {
     @Body(new ZodValidationPipe(MoveBoardPlacementRequestSchema)) body: MoveBoardPlacementRequest
   ) {
     return this.service.movePlacement(auth, boardId, placementId, body);
+  }
+
+  @Patch(':boardId/placements/:placementId/progress')
+  updatePlacementProgress(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('boardId') boardId: string,
+    @Param('placementId') placementId: string,
+    @Body() body: { value?: string }
+  ) {
+    return this.service.updatePlacementProgress(auth, boardId, placementId, body);
   }
 
   @Delete(':boardId/placements/:placementId')

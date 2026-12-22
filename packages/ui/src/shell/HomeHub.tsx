@@ -10,8 +10,11 @@ export type HomeDestination =
   | 'my_work'
   | 'projects'
   | 'library'
+  | 'chat'
+  | 'storage'
   | 'people'
   | 'contacts'
+  | 'settings'
   | 'org_settings';
 
 export interface HomeHubProps {
@@ -112,8 +115,8 @@ export function computeTimeOfDayGreeting(
   return resolved ? `${salutation}, ${resolved}.` : `${salutation}.`;
 }
 
-const DESTINATION_COMMANDS: Record<HomeDestination, WorkspaceShortcut> = {
-  my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
+const DESTINATION_COMMANDS: Partial<Record<HomeDestination, WorkspaceShortcut>> = {
+  my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', chat: 'goChat', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
 };
 
 const CORE_HOME_DESTINATIONS: Array<{ id: HomeDestination; label: string }> = [
@@ -124,11 +127,12 @@ const CORE_HOME_DESTINATIONS: Array<{ id: HomeDestination; label: string }> = [
   { id: 'contacts', label: 'Contacts' }
 ];
 
-/** The destinations a person may open from Home. Organisation Settings is for Admins and Owners only. */
+/** Adaptive Home shortcuts: Owner/Admin get Organisation Settings; Members get personal Settings. */
 export function homeDestinationsFor(role: OrganisationRole): Array<{ id: HomeDestination; label: string }> {
-  return role === 'admin' || role === 'owner'
-    ? [...CORE_HOME_DESTINATIONS, { id: 'org_settings', label: 'Organisation Settings' }]
-    : CORE_HOME_DESTINATIONS;
+  if (role === 'owner' || role === 'admin') {
+    return [...CORE_HOME_DESTINATIONS, { id: 'org_settings', label: 'Organisation Settings' }];
+  }
+  return [...CORE_HOME_DESTINATIONS, { id: 'settings', label: 'Settings' }];
 }
 
 /**
@@ -202,7 +206,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
         <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={destinations.length}>
           {destinations.map((dest) => (
-            <Button type="text" key={dest.id} className="cw-home-dest" data-testid={`home-dest-${dest.id}`} title={withShortcutHint(dest.label, DESTINATION_COMMANDS[dest.id])} onClick={() => onNavigate(dest.id)}>
+            <Button type="text" key={dest.id} className="cw-home-dest" data-testid={`home-dest-${dest.id}`} title={DESTINATION_COMMANDS[dest.id] ? withShortcutHint(dest.label, DESTINATION_COMMANDS[dest.id]!) : dest.label} onClick={() => onNavigate(dest.id)}>
               <span className="cw-home-tile-icon" aria-hidden="true">
                 <DestinationIcon kind={dest.id} size={22} />
               </span>

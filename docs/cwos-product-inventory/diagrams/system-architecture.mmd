@@ -1,0 +1,8 @@
+flowchart LR
+    Web["apps/web (React 19 + Ant Design 6.7.4)"] --> API["apps/api (NestJS 11, 334 endpoints)"]
+    Desktop["apps/desktop (Electron 45, 42 IPC channels)"] --> LocalSQLite["Encrypted SQLite (DPAPI + AES-256-GCM)"]
+    Desktop --> OSFiles["Customer OS / NAS / Cloud Storage"]
+    Desktop --> API
+    Mobile["apps/mobile (Capacitor TS Shell)"] --> API
+    API --> PG["PostgreSQL 17 (94 tables)"]
+    Worker["apps/worker (Outbox Processor)"] --> PG

@@ -1,0 +1,1042 @@
+Control ID,Module,Component,Visible Label / Placeholder,data-testid,aria-label,Handler Wired,Source File,Line
+CTRL-0001,boards,Button,void commitInlineNewBoard(false)} > ← Back to Boards,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,359
+CTRL-0002,boards,Input,Board name,new-board-name-input,Board name,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,367
+CTRL-0003,boards,Input,Board description,,Board description,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,387
+CTRL-0004,boards,Select,Select@621,,,Implicit/Form/Wrapper,packages/ui/src/boards/BoardsWorkspace.tsx,621
+CTRL-0005,boards,Button,} > ⋯,,Card actions for ${p.label},Yes,packages/ui/src/boards/BoardsWorkspace.tsx,658
+CTRL-0006,boards,Button,setMoveCardId(p.id)} > Move to…,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,690
+CTRL-0007,boards,Button,"void handleMoveCardTo(p.id, null)} > Board (Unsectioned)",,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,708
+CTRL-0008,boards,Button,"void handleMoveCardTo(p.id, s.id)} >",,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,717
+CTRL-0009,boards,Button,void handleRemoveCardWithUndo(p)} > Remove from Board,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,729
+CTRL-0010,boards,Button,void onSelectBoard(null)}> ← Back to Boards,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,748
+CTRL-0011,boards,Button,openPickerFor(null)} > + Add Items,board-add-items-btn,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,767
+CTRL-0012,boards,Button,setAddingSection(true)} > + Add Section,board-add-section-btn,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,775
+CTRL-0013,boards,Input,Board name,active-board-name-input,Board name,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,790
+CTRL-0014,boards,Input,Board description,,Board description,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,809
+CTRL-0015,boards,Button,void undoBanner.onUndo()}> Undo,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,846
+CTRL-0016,boards,Button,setUndoBanner(null)}> Dismiss,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,849
+CTRL-0017,boards,Input,New section name,new-section-name-input,New section name,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,910
+CTRL-0018,boards,Button,Add,,,Implicit/Form/Wrapper,packages/ui/src/boards/BoardsWorkspace.tsx,922
+CTRL-0019,boards,Button,setAddingSection(false)}> Cancel,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,925
+CTRL-0020,boards,Input,Rename section,,Rename section,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,990
+CTRL-0021,boards,Button,Save,,,Implicit/Form/Wrapper,packages/ui/src/boards/BoardsWorkspace.tsx,997
+CTRL-0022,boards,Button,setRenamingSectionId(null)}>Cancel,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,998
+CTRL-0023,boards,Button,openPickerFor(sec.id)}> + Add Items,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1008
+CTRL-0024,boards,Button,setSectionMenuId((cur) => (cur === sec.id ? null : sec.id))},,Section actions for ${sec.name},Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1011
+CTRL-0025,boards,Button,Button@1039,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1039
+CTRL-0026,boards,Button,Button@1051,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1051
+CTRL-0027,boards,Button,Button@1063,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1063
+CTRL-0028,boards,Button,void handleRemoveSectionWithUndo(sec)} > Remove Section,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1074
+CTRL-0029,boards,Input,Search Creative Work OS,picker-search-input,Search Creative Work OS,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1110
+CTRL-0030,boards,Button,setPickerCategory(cat)} >,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1126
+CTRL-0031,boards,Checkbox,Checkbox@1187,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1187
+CTRL-0032,boards,Button,setPickerTargetSectionId(undefined)}> Cancel,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1215
+CTRL-0033,boards,Button,void commitPickerSelections()} >,picker-confirm-add-btn,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1218
+CTRL-0034,boards,Button,setTrashMode(false)}> ← Back to Boards,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1246
+CTRL-0035,boards,Button,} > View ▾,boards-view-menu-btn,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1252
+CTRL-0036,boards,button,button@1297,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1297
+CTRL-0037,boards,Checkbox,Checkbox@1320,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1320
+CTRL-0038,boards,Checkbox,Checkbox@1321,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1321
+CTRL-0039,boards,Button,} > ⋯,boards-list-overflow-btn,Boards overflow actions,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1327
+CTRL-0040,boards,Button,Button@1357,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1357
+CTRL-0041,boards,Button,+ New Board,new-board-btn,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1376
+CTRL-0042,boards,Button,void undoBanner.onUndo()}> Undo,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1408
+CTRL-0043,boards,Button,setUndoBanner(null)}> Dismiss,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1411
+CTRL-0044,boards,Button,Button@1448,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1448
+CTRL-0045,boards,Input,Rename board,,Rename board,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1520
+CTRL-0046,boards,Button,Save,,,Implicit/Form/Wrapper,packages/ui/src/boards/BoardsWorkspace.tsx,1527
+CTRL-0047,boards,Button,setRenamingBoardId(null)}>Cancel,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1528
+CTRL-0048,boards,Button,setBoardRowMenuId((cur) => (cur === b.id ? null : b.id))} > ,,Board actions for ${b.name},Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1556
+CTRL-0049,boards,Button,Button@1584,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1584
+CTRL-0050,boards,Button,Button@1595,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1595
+CTRL-0051,boards,Button,Button@1605,,,Yes,packages/ui/src/boards/BoardsWorkspace.tsx,1605
+CTRL-0052,boards,Button,setTool(t)} style=}>,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,81
+CTRL-0053,boards,button,Ink ${c},,Ink ${c},Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,86
+CTRL-0054,boards,Button,"onChangeStrokes(strokes.slice(0, -1))}> Undo",,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,113
+CTRL-0055,boards,Input,Sticky note text,,Sticky note text,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,239
+CTRL-0056,boards,Input,Text label,,Text label,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,257
+CTRL-0057,boards,Input,Input@277,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,277
+CTRL-0058,boards,Button,e.stopPropagation()} onClick=> Expand,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,303
+CTRL-0059,boards,Input,Input@308,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,308
+CTRL-0060,boards,Input,To-do list title,,To-do list title,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,329
+CTRL-0061,boards,Checkbox,Checkbox@349,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,349
+CTRL-0062,boards,Input,Input@352,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,352
+CTRL-0063,boards,Button,"onConvertTodoToTask(t.text, item.id, t.id)}> → Task",,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,362
+CTRL-0064,boards,Button,updateTodos(todos.filter((x) => x.id !== t.id))}> ×,,Remove todo ${idx + 1},Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,369
+CTRL-0065,boards,Input,Input@387,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,387
+CTRL-0066,boards,Input,Colour name,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,421
+CTRL-0067,boards,Button,Button@432,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,432
+CTRL-0068,boards,Input,Material / finish note…,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,440
+CTRL-0069,boards,Input,Input@466,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,466
+CTRL-0070,boards,Button,"setTable(headers, [...rows, headers.map(() => '')])}> + Row",,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,475
+CTRL-0071,boards,Button,"setTable([...headers, `Col $`], rows.map((r) => [...r, '']))",,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,478
+CTRL-0072,boards,Input,Input@498,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,498
+CTRL-0073,boards,Input,Input@532,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,532
+CTRL-0074,boards,Input,Input@580,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,580
+CTRL-0075,boards,input,input@625,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,625
+CTRL-0076,boards,Input,Add caption…,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,662
+CTRL-0077,boards,Button,setAnnotateImage((v) => !v)}>,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,671
+CTRL-0078,boards,Input,Website title…,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,692
+CTRL-0079,boards,Input,https://example.com,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,702
+CTRL-0080,boards,a,a@715,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,715
+CTRL-0081,boards,Input,Input@734,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,734
+CTRL-0082,boards,Input,Input@749,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,749
+CTRL-0083,boards,Input,Input@770,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,770
+CTRL-0084,boards,Input,Site address or parcel…,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,778
+CTRL-0085,boards,a,Open Map ↗,,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,789
+CTRL-0086,boards,Input,Shape label,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,815
+CTRL-0087,boards,Input,Input@852,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,852
+CTRL-0088,boards,Button,e.stopPropagation()} onClick= style=}> Open Board →,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,866
+CTRL-0089,boards,Input,Add file note / caption…,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,928
+CTRL-0090,boards,Button,e.stopPropagation()} onClick= style=}>,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,939
+CTRL-0091,boards,Button,e.stopPropagation()} onClick=> Reveal,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,944
+CTRL-0092,boards,Button,e.stopPropagation()} onClick= style=}> Open original →,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,963
+CTRL-0093,boards,Input,Input@1007,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1007
+CTRL-0094,boards,Button,e.stopPropagation()} onClick=)}>,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1016
+CTRL-0095,boards,Button,"onAddCardInColumn(item.id, 'note')} style=}> + Note",,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1033
+CTRL-0096,boards,Button,"onAddCardInColumn(item.id, 'sticky_note')} style=}> + Sticky",,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1036
+CTRL-0097,boards,Button,"onAddCardInColumn(item.id, 'todo_list')} style=}> + To-do",,,Yes,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1039
+CTRL-0098,boards,Input,Leave visual feedback…,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1054
+CTRL-0099,boards,Input,Search Boards and cards,,Search Boards and cards,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,145
+CTRL-0100,boards,Button,setTemplatesOpen(true)}> Templates (),boards-templates-btn,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,155
+CTRL-0101,boards,Button,+ New Board,boards-new-btn,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,158
+CTRL-0102,boards,Button,} > Trash,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,164
+CTRL-0103,boards,button,button@199,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,199
+CTRL-0104,boards,Button,setNewOpen(true)}> + New Blank Board,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,242
+CTRL-0105,boards,Button,setTemplatesOpen(true)}> Browse Templates,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,245
+CTRL-0106,boards,Button,onOpenBoard(b.id)}>Open,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,319
+CTRL-0107,boards,Button,void onDuplicateBoard(b.id)}>Duplicate,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,322
+CTRL-0108,boards,Button,void onDeleteBoard(b.id)}>Trash,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,323
+CTRL-0109,boards,Input,Input@350,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,350
+CTRL-0110,boards,Input,Input@359,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,359
+CTRL-0111,boards,Button,setNewOpen(false)}>Cancel,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,367
+CTRL-0112,boards,Button,Create Board,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardsHome.tsx,368
+CTRL-0113,boards,Button,setTemplateCat(cat)}>,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,383
+CTRL-0114,boards,Button,Button@408,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,408
+CTRL-0115,boards,Button,Button@434,,,Yes,packages/ui/src/boards/VisualBoardsHome.tsx,434
+CTRL-0116,boards,Button,← Boards,board-back-home,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1113
+CTRL-0117,boards,Button,"setPresentationMode(false)} data-testid=""exit-presentation"">",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1117
+CTRL-0118,boards,Input,Board name,visual-board-title-input,Board name,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1133
+CTRL-0119,boards,Input,Search this board,,Search this board,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1157
+CTRL-0120,boards,Button,"void handleUndo()} title=""Undo (Ctrl+Z)""> ↶",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1168
+CTRL-0121,boards,Button,"void handleRedo()} title=""Redo (Ctrl+Y)""> ↷",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1171
+CTRL-0122,boards,Button,} > Unsorted (),toggle-unsorted-btn,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1187
+CTRL-0123,boards,Button,Button@1198,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1198
+CTRL-0124,boards,Button,"setShareOpen(true)} data-testid=""board-share-btn""> Share",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1208
+CTRL-0125,boards,Button,"setExportOpen((o) => !o)} data-testid=""board-export-btn""> Ex",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1211
+CTRL-0126,boards,Button,"setPresentationMode(true)} data-testid=""board-present-btn""> ",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1214
+CTRL-0127,boards,Button,"setTemplateSaveOpen(true)} title=""Save layout as reusable te",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1218
+CTRL-0128,boards,Button,Button@1247,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1247
+CTRL-0129,boards,Button,Button@1260,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1260
+CTRL-0130,boards,Input,Arrow label…,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1272
+CTRL-0131,boards,Button,void handleDeleteSelected()}> Delete Arrow,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1283
+CTRL-0132,boards,button,button@1293,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1293
+CTRL-0133,boards,Button,"handleUpdatePayload(selectedItems[0]!.id, )}> B",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1312
+CTRL-0134,boards,Button,"handleUpdatePayload(selectedItems[0]!.id, )}> I",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1315
+CTRL-0135,boards,Button,Button@1318,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1318
+CTRL-0136,boards,Button,"handleUpdatePayload(selectedItems[0]!.id, )}>",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1336
+CTRL-0137,boards,Button,void handleLayerChange('front')}>Front,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1342
+CTRL-0138,boards,Button,void handleLayerChange('back')}>Back,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1343
+CTRL-0139,boards,Button,Button@1344,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1344
+CTRL-0140,boards,Button,void handleDuplicateSelected()}>Duplicate,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1355
+CTRL-0141,boards,Button,Button@1356,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1356
+CTRL-0142,boards,Button,setMoveBoardOpen(true)}>Move to Board…,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1370
+CTRL-0143,boards,Button,void handleDeleteSelected()}>Remove,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1372
+CTRL-0144,boards,Button,void applyAlignment('left')}>Align Left,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1377
+CTRL-0145,boards,Button,void applyAlignment('center')}>Center,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1378
+CTRL-0146,boards,Button,void applyAlignment('top')}>Align Top,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1379
+CTRL-0147,boards,Button,void applyDistribution('horizontal')}>Distribute H,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1382
+CTRL-0148,boards,Button,void applyDistribution('vertical')}>Distribute V,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1383
+CTRL-0149,boards,Button,Button@1386,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1386
+CTRL-0150,boards,Button,void handleGroupIntoColumn()}>Group into Column,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1398
+CTRL-0151,boards,Button,void handleDeleteSelected()}>Remove Selected,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1399
+CTRL-0152,boards,Button,}> Export PNG Image,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1749
+CTRL-0153,boards,Button,}> Print / Save as PDF,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1752
+CTRL-0154,boards,Button,Button@1755,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1755
+CTRL-0155,boards,Button,Button@1766,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1766
+CTRL-0156,boards,Button,Button@1777,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1777
+CTRL-0157,boards,Button,setUnsortedOpen(false)}>✕,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1833
+CTRL-0158,boards,Input,Input@1850,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1850
+CTRL-0159,boards,Button,Add,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardStudio.tsx,1857
+CTRL-0160,boards,Button,Button@1885,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1885
+CTRL-0161,boards,Button,Button@1897,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1897
+CTRL-0162,boards,Button,setCommentsOpen(false)}>✕,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1934
+CTRL-0163,boards,Input,Input@1952,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1952
+CTRL-0164,boards,Button,setReplyToId(null)}>Cancel reply,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,1960
+CTRL-0165,boards,Button,Post,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardStudio.tsx,1961
+CTRL-0166,boards,Button,}>Duplicate,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2023
+CTRL-0167,boards,Button,}>Bring to Front,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2024
+CTRL-0168,boards,Button,}>Send to Back,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2025
+CTRL-0169,boards,Button,}>Move to Board…,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2026
+CTRL-0170,boards,Button,}>Remove from Board,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2027
+CTRL-0171,boards,Button,}>Add Note here,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2031
+CTRL-0172,boards,Button,}>Add Sticky Note here,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2032
+CTRL-0173,boards,Button,}>Add Column here,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2033
+CTRL-0174,boards,Button,}>Add Sub-Board here,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2034
+CTRL-0175,boards,Button,}>Fit Canvas to Content,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2035
+CTRL-0176,boards,Select,Select@2056,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2056
+CTRL-0177,boards,Select,Select@2061,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardStudio.tsx,2061
+CTRL-0178,boards,Select,Select@2063,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardStudio.tsx,2063
+CTRL-0179,boards,Select,Select@2066,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2066
+CTRL-0180,boards,Select,Select@2071,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardStudio.tsx,2071
+CTRL-0181,boards,Select,Select@2072,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardStudio.tsx,2072
+CTRL-0182,boards,Select,Select@2073,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardStudio.tsx,2073
+CTRL-0183,boards,Button,Share,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardStudio.tsx,2075
+CTRL-0184,boards,Button,"void onRemoveShare(workspace.board.id, s.accountId)}>Revoke",,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2089
+CTRL-0185,boards,Button,setPickerCategory(cat)}>,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2103
+CTRL-0186,boards,Input,Input@2108,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2108
+CTRL-0187,boards,Button,Button@2125,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2125
+CTRL-0188,boards,Input,Input@2160,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2160
+CTRL-0189,boards,Input,Input@2161,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2161
+CTRL-0190,boards,Button,setTemplateSaveOpen(false)}>Cancel,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2163
+CTRL-0191,boards,Button,Save Template,,,Implicit/Form/Wrapper,packages/ui/src/boards/VisualBoardStudio.tsx,2164
+CTRL-0192,boards,Button,Button@2175,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2175
+CTRL-0193,boards,Input,Input@2199,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2199
+CTRL-0194,boards,Input,Input@2206,,,Yes,packages/ui/src/boards/VisualBoardStudio.tsx,2206
+CTRL-0195,chat,Button,Cancel (Esc),,,Yes,packages/ui/src/chat/ChatComposer.tsx,193
+CTRL-0196,chat,Button,setMenu(menu === 'attach' ? null : 'attach')}>,,Add attachment,Yes,packages/ui/src/chat/ChatComposer.tsx,209
+CTRL-0197,chat,button,}>Upload a file,,,Yes,packages/ui/src/chat/ChatComposer.tsx,212
+CTRL-0198,chat,button,}>Share from Creative Work OS,,,Yes,packages/ui/src/chat/ChatComposer.tsx,214
+CTRL-0199,chat,Button,setMenu(menu === 'emoji' ? null : 'emoji')}>,,Add emoji,Yes,packages/ui/src/chat/ChatComposer.tsx,220
+CTRL-0200,chat,Button,insert(emoji)}>,,,Yes,packages/ui/src/chat/ChatComposer.tsx,223
+CTRL-0201,chat,Input,Input@238,,,Implicit/Form/Wrapper,packages/ui/src/chat/ChatComposer.tsx,238
+CTRL-0202,chat,Button,Button@275,,,Implicit/Form/Wrapper,packages/ui/src/chat/ChatComposer.tsx,275
+CTRL-0203,chat,input,input@279,,,Yes,packages/ui/src/chat/ChatComposer.tsx,279
+CTRL-0204,chat,Input,Find people,,Find people,Yes,packages/ui/src/chat/ChatDialogs.tsx,26
+CTRL-0205,chat,Input,Input@80,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,80
+CTRL-0206,chat,Select,Select@86,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,86
+CTRL-0207,chat,Select,Select@87,,,Implicit/Form/Wrapper,packages/ui/src/chat/ChatDialogs.tsx,87
+CTRL-0208,chat,Select,Select@88,,,Implicit/Form/Wrapper,packages/ui/src/chat/ChatDialogs.tsx,88
+CTRL-0209,chat,Button,Cancel,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,95
+CTRL-0210,chat,Button,Button@96,,,Implicit/Form/Wrapper,packages/ui/src/chat/ChatDialogs.tsx,96
+CTRL-0211,chat,Input,Search,,Search,Yes,packages/ui/src/chat/ChatDialogs.tsx,130
+CTRL-0212,chat,Button,Cancel,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,142
+CTRL-0213,chat,Input,Find a conversation,,Find a conversation,Yes,packages/ui/src/chat/ChatDialogs.tsx,164
+CTRL-0214,chat,Button,Cancel,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,176
+CTRL-0215,chat,Input,Input@218,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,218
+CTRL-0216,chat,Button,Save,,,Implicit/Form/Wrapper,packages/ui/src/chat/ChatDialogs.tsx,224
+CTRL-0217,chat,Button,"void run(, onChanged)}>Remove",,Remove ${p.displayName},Yes,packages/ui/src/chat/ChatDialogs.tsx,232
+CTRL-0218,chat,Button,"void run(, onLeft)}>Leave this group",,,Yes,packages/ui/src/chat/ChatDialogs.tsx,239
+CTRL-0219,chat,Button,setLeaving(true)}>Leave group…,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,240
+CTRL-0220,chat,Button,Close,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,241
+CTRL-0221,chat,Button,onCreateTask(task)}>Review as Task,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,283
+CTRL-0222,chat,Button,Close,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,287
+CTRL-0223,chat,Button,void run()}>,,,Yes,packages/ui/src/chat/ChatDialogs.tsx,288
+CTRL-0224,chat,a,}>,,,Yes,packages/ui/src/chat/ChatParts.tsx,63
+CTRL-0225,chat,Button,Button@92,,,Yes,packages/ui/src/chat/ChatParts.tsx,92
+CTRL-0226,chat,Button,Remove ${name},,Remove ${name},Yes,packages/ui/src/chat/ChatParts.tsx,98
+CTRL-0227,chat,button,chat-conversation,chat-conversation,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,169
+CTRL-0228,chat,Button,setCreating(true)}> New,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,191
+CTRL-0229,chat,Input,Input@195,,,Implicit/Form/Wrapper,packages/ui/src/chat/ChatWorkspace.tsx,195
+CTRL-0230,chat,Button,setArchived(!archived)}>,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,202
+CTRL-0231,chat,Button,void loadMore().catch(() => setError('More conversations cou,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,228
+CTRL-0232,chat,Button,onSelect(null)}>Back to conversations,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,364
+CTRL-0233,chat,button,button@379,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,379
+CTRL-0234,chat,Button,onOpenProject(conversation.projectId!)}>Open Project,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,385
+CTRL-0235,chat,Button,void older()}>Show earlier messages,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,406
+CTRL-0236,chat,Checkbox,Select message,,Select message,Yes,packages/ui/src/chat/ChatWorkspace.tsx,432
+CTRL-0237,chat,button,button@441,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,441
+CTRL-0238,chat,a,a@448,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,448
+CTRL-0239,chat,a,a@452,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,452
+CTRL-0240,chat,Button,); void timeline.reload(); }}>Go to newest messages,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,481
+CTRL-0241,chat,Button,setPicking(null)}>Cancel,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,486
+CTRL-0242,chat,Button,setModal()}>Use AI…,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,487
+CTRL-0243,chat,button,React ${emoji},,React ${emoji},Yes,packages/ui/src/chat/ChatWorkspace.tsx,505
+CTRL-0244,chat,Button,setModal(null)}>Close,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,548
+CTRL-0245,chat,Button,api.retry(message.id)}>Try again,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,587
+CTRL-0246,chat,Button,api.discard(message.id)}>Discard,,,Yes,packages/ui/src/chat/ChatWorkspace.tsx,588
+CTRL-0247,components,button,Move ${label},,Move ${label},Yes,packages/ui/src/components/CustomPanels.tsx,49
+CTRL-0248,components,Button,Reset layout,,,Yes,packages/ui/src/components/CustomPanels.tsx,143
+CTRL-0249,components,Button,setEditing(!editing)}>,,,Yes,packages/ui/src/components/CustomPanels.tsx,144
+CTRL-0250,components,Button,"setHeight(id, null)}>Auto height",,Fit ${panel.label} to its content,Yes,packages/ui/src/components/CustomPanels.tsx,168
+CTRL-0251,components,Button,"toggle('hidden', id)}>",,,Yes,packages/ui/src/components/CustomPanels.tsx,170
+CTRL-0252,components,button,Resize ${panel.label} width,,Resize ${panel.label} width,Implicit/Form/Wrapper,packages/ui/src/components/CustomPanels.tsx,185
+CTRL-0253,components,button,Resize ${panel.label} height,,Resize ${panel.label} height,Implicit/Form/Wrapper,packages/ui/src/components/CustomPanels.tsx,196
+CTRL-0254,components,input,${testIdPrefix}-file-input,${testIdPrefix}-file-input,,Yes,packages/ui/src/components/ImageAssetPicker.tsx,164
+CTRL-0255,components,Button,inputRef.current?.click()} >,${testIdPrefix}-choose-btn,,Yes,packages/ui/src/components/ImageAssetPicker.tsx,214
+CTRL-0256,components,Button,${testIdPrefix}-remove-btn,${testIdPrefix}-remove-btn,,Yes,packages/ui/src/components/ImageAssetPicker.tsx,224
+CTRL-0257,components,Button,Cancel,${testIdPrefix}-cancel-btn,,Yes,packages/ui/src/components/ImageAssetPicker.tsx,262
+CTRL-0258,components,Button,${testIdPrefix}-save-btn,${testIdPrefix}-save-btn,,Yes,packages/ui/src/components/ImageAssetPicker.tsx,271
+CTRL-0259,components,Input,Input@19,,,Implicit/Form/Wrapper,packages/ui/src/components/InputsAndPills.tsx,19
+CTRL-0260,components,Button,Try again,,,Yes,packages/ui/src/components/Loading.tsx,70
+CTRL-0261,components,Button,Retry,,,Yes,packages/ui/src/components/Loading.tsx,110
+CTRL-0262,components,Button,Button@73,,,Implicit/Form/Wrapper,packages/ui/src/components/OverflowMenu.tsx,73
+CTRL-0263,components,Button,setOpen((prev) => !prev)} >,,,Yes,packages/ui/src/components/Overlays.tsx,128
+CTRL-0264,components,Input,Input@407,,,Yes,packages/ui/src/components/Overlays.tsx,407
+CTRL-0265,components,Button,Cancel,,,Yes,packages/ui/src/components/Overlays.tsx,415
+CTRL-0266,components,Button,Button@418,,,Yes,packages/ui/src/components/Overlays.tsx,418
+CTRL-0267,components,Button,Dismiss,owner-expiry-dismiss-btn,,Yes,packages/ui/src/components/OwnerExpiryReminderModal.tsx,72
+CTRL-0268,components,Button,Manage Subscription,owner-expiry-manage-btn,,Yes,packages/ui/src/components/OwnerExpiryReminderModal.tsx,75
+CTRL-0269,components,Button,Button@43,,,Yes,packages/ui/src/components/PinToggle.tsx,43
+CTRL-0270,components,Tabs,Tabs@42,,,Yes,packages/ui/src/components/SegmentedControl.tsx,42
+CTRL-0271,components,Button,Close,,,Yes,packages/ui/src/components/StructureAndForms.tsx,127
+CTRL-0272,components,Button,Edit,,,Yes,packages/ui/src/components/StructureAndForms.tsx,258
+CTRL-0273,components,Button,} > Cancel,,,Yes,packages/ui/src/components/StructureAndForms.tsx,266
+CTRL-0274,components,Button,Button@276,,,Yes,packages/ui/src/components/StructureAndForms.tsx,276
+CTRL-0275,components,Button,setConfirmDiscard(false)}> Stay,,,Yes,packages/ui/src/components/StructureAndForms.tsx,288
+CTRL-0276,components,Button,} > Discard changes,,,Yes,packages/ui/src/components/StructureAndForms.tsx,291
+CTRL-0277,contacts,Button,openAddPerson()}> + Add Person,add-person-contact-btn,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,313
+CTRL-0278,contacts,Button,+ Add Company,add-company-contact-btn,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,317
+CTRL-0279,contacts,Input,Search Contacts,,Search Contacts,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,326
+CTRL-0280,contacts,Button,← Back,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,351
+CTRL-0281,contacts,Button,openEditPerson(selectedPersonDetails.person)}> Edit,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,361
+CTRL-0282,contacts,Button,void onRestorePerson(selectedPersonDetails.person.id)}> Rest,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,365
+CTRL-0283,contacts,Button,void onArchivePerson(selectedPersonDetails.person.id)}> Arch,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,373
+CTRL-0284,contacts,Button,Button@382,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,382
+CTRL-0285,contacts,button,button@431,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,431
+CTRL-0286,contacts,Button,← Back,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,471
+CTRL-0287,contacts,Button,openAddPerson(selectedCompanyDetails.company)} > + Add Perso,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,482
+CTRL-0288,contacts,Button,openEditCompany(selectedCompanyDetails.company)}> Edit,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,490
+CTRL-0289,contacts,Button,void onRestoreCompany(selectedCompanyDetails.company.id)}> R,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,494
+CTRL-0290,contacts,Button,void onArchiveCompany(selectedCompanyDetails.company.id)}> A,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,503
+CTRL-0291,contacts,Button,Button@513,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,513
+CTRL-0292,contacts,button,button@551,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,551
+CTRL-0293,contacts,button,button@585,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,585
+CTRL-0294,contacts,button,button@632,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,632
+CTRL-0295,contacts,Input,Company Name *,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,710
+CTRL-0296,contacts,Input,Website (optional),,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,717
+CTRL-0297,contacts,Input,General email (optional),,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,724
+CTRL-0298,contacts,Input,Phone (optional),,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,731
+CTRL-0299,contacts,Button,setCreatingProvisionalComp(false)}> Back,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,739
+CTRL-0300,contacts,Button,Button@742,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,742
+CTRL-0301,contacts,Input,Person Name,,Person Name,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,766
+CTRL-0302,contacts,Input,Designation,,Designation,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,774
+CTRL-0303,contacts,Input,Company picker,,Company picker,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,785
+CTRL-0304,contacts,Button,Button@804,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,804
+CTRL-0305,contacts,Button,Button@819,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,819
+CTRL-0306,contacts,Button,Button@832,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,832
+CTRL-0307,contacts,Input,"Email(s), comma-separated (optional)",,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,855
+CTRL-0308,contacts,Input,"Phone(s), comma-separated (optional)",,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,862
+CTRL-0309,contacts,Button,Button@890,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,890
+CTRL-0310,contacts,Button,} > Cancel,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,906
+CTRL-0311,contacts,Button,Button@916,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,916
+CTRL-0312,contacts,Input,Company Name,,Company Name,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,970
+CTRL-0313,contacts,Input,Description (optional),,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,978
+CTRL-0314,contacts,Input,Website / domain (optional),,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,985
+CTRL-0315,contacts,Input,General email (optional),,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,992
+CTRL-0316,contacts,Input,Phone (optional),,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,999
+CTRL-0317,contacts,Input,Address (optional),,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,1006
+CTRL-0318,contacts,Button,setCompanyModalOpen(false)}> Cancel,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,1022
+CTRL-0319,contacts,Button,Button@1025,,,Yes,packages/ui/src/contacts/ContactsWorkspace.tsx,1025
+CTRL-0320,contacts,Input,Search Project Contacts,,Search Project Contacts,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,220
+CTRL-0321,contacts,Select,Filter by Project Role,,Filter by Project Role,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,228
+CTRL-0322,contacts,Select,Select@234,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,234
+CTRL-0323,contacts,Select,Select@236,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,236
+CTRL-0324,contacts,Select,Filter by Company,,Filter by Company,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,241
+CTRL-0325,contacts,Select,Select@247,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,247
+CTRL-0326,contacts,Select,Select@249,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,249
+CTRL-0327,contacts,Select,Sort Project Contacts,,Sort Project Contacts,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,254
+CTRL-0328,contacts,Select,Select@260,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,260
+CTRL-0329,contacts,Select,Select@261,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,261
+CTRL-0330,contacts,Button,Button@282,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,282
+CTRL-0331,contacts,Button,setUndoRemove(null)}> Dismiss,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,296
+CTRL-0332,contacts,Button,openAddModal('person')}> + Add Person,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,321
+CTRL-0333,contacts,Button,openAddModal('company')}> + Add Company,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,358
+CTRL-0334,contacts,Select,Select@397,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,397
+CTRL-0335,contacts,Select,Select@402,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,402
+CTRL-0336,contacts,Select,Select@406,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,406
+CTRL-0337,contacts,Input,Input@417,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,417
+CTRL-0338,contacts,Input,Designation (optional),,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,426
+CTRL-0339,contacts,Select,Select@433,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,433
+CTRL-0340,contacts,Select,Select@438,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,438
+CTRL-0341,contacts,Select,Select@442,,,Implicit/Form/Wrapper,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,442
+CTRL-0342,contacts,Input,Email (optional),,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,447
+CTRL-0343,contacts,Input,Website (optional),,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,457
+CTRL-0344,contacts,Input,General email (optional),,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,464
+CTRL-0345,contacts,Input,"Project Role (optional, e.g. Structural Consultant)",,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,476
+CTRL-0346,contacts,Button,setAddModalKind(null)}> Cancel,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,491
+CTRL-0347,contacts,Button,Button@494,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,494
+CTRL-0348,contacts,Input,Project Role (optional),,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,539
+CTRL-0349,contacts,Button,setEditingRoleItem(null)}> Cancel,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,548
+CTRL-0350,contacts,Button,Button@551,,,Yes,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,551
+CTRL-0351,meetings,Button,setCreating(false)}> Back to Meetings,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,216
+CTRL-0352,meetings,Input,Meeting title,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,248
+CTRL-0353,meetings,Input,Input@250,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,250
+CTRL-0354,meetings,Input,Input@251,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,251
+CTRL-0355,meetings,Input,Input@254,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,254
+CTRL-0356,meetings,Select,Select@256,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,256
+CTRL-0357,meetings,Select,Select@257,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,257
+CTRL-0358,meetings,Select,Select@261,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,261
+CTRL-0359,meetings,Input,Location (optional),,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,267
+CTRL-0360,meetings,Input,Link (optional),,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,268
+CTRL-0361,meetings,Button,setCreating(false)}> Cancel,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,270
+CTRL-0362,meetings,Button,Create Meeting,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,273
+CTRL-0363,meetings,Button,void onSelectMeeting(null)}> ← Back to Meetings,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,299
+CTRL-0364,meetings,Button,void onSendInvitations(meeting.id)}> Send…,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,304
+CTRL-0365,meetings,Button,Open in Schedule,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,309
+CTRL-0366,meetings,Button,void onCancelMeeting(meeting.id)}> Cancel Meeting,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,314
+CTRL-0367,meetings,Button,void onDeleteMeeting(meeting.id)}> Delete,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,319
+CTRL-0368,meetings,Input,Agenda,,Agenda,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,361
+CTRL-0369,meetings,Input,Minutes,,Minutes,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,378
+CTRL-0370,meetings,Input,New Task title…,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,405
+CTRL-0371,meetings,Button,+ Create Task,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,411
+CTRL-0372,meetings,Button,Button@420,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,420
+CTRL-0373,meetings,Button,Button@460,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,460
+CTRL-0374,meetings,Button,setShowCompletedTasks((v) => !v)}> Completed (),,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,480
+CTRL-0375,meetings,Button,meeting-add-attachment-btn,meeting-add-attachment-btn,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,513
+CTRL-0376,meetings,Input,Search files to attach,,Search files to attach,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,561
+CTRL-0377,meetings,button,button@584,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,584
+CTRL-0378,meetings,input,Choose file to upload,,Choose file to upload,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,627
+CTRL-0379,meetings,Input,Attachment filename,,Attachment filename,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,636
+CTRL-0380,meetings,Input,Authorised storage location URL (optional),,Authorised storage location URL (optional),Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,644
+CTRL-0381,meetings,Button,setAttachPickerOpen(false)}> Cancel,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,652
+CTRL-0382,meetings,Button,Attach file,meeting-attachment-submit,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,655
+CTRL-0383,meetings,Button,"void onRemoveAttachment(meeting.id, a.id)} > Remove",,Remove attachment ${a.displayName},Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,683
+CTRL-0384,meetings,Button,meeting-add-related-btn,meeting-add-related-btn,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,703
+CTRL-0385,meetings,Input,Search related records,,Search related records,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,742
+CTRL-0386,meetings,button,meeting-related-candidate,meeting-related-candidate,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,765
+CTRL-0387,meetings,Button,setRelatedPickerOpen(false)}> Close,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,797
+CTRL-0388,meetings,Button,"void onRemoveRelatedItem(meeting.id, r.id)} > Remove",,Remove related ${r.displayLabel || r.targetId},Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,826
+CTRL-0389,meetings,Select,Filter by time,,Filter by time,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,907
+CTRL-0390,meetings,Select,Select@908,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,908
+CTRL-0391,meetings,Select,Select@909,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,909
+CTRL-0392,meetings,Select,Select@910,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,910
+CTRL-0393,meetings,Select,Filter by Project,,Filter by Project,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,913
+CTRL-0394,meetings,Select,Select@914,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,914
+CTRL-0395,meetings,Select,Select@916,,,Implicit/Form/Wrapper,packages/ui/src/meetings/MeetingsWorkspace.tsx,916
+CTRL-0396,meetings,Checkbox,Checkbox@922,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,922
+CTRL-0397,meetings,Button,+ New Meeting,,,Yes,packages/ui/src/meetings/MeetingsWorkspace.tsx,927
+CTRL-0398,people,Button,setMainTab('members')} > ← Back to People,back-to-people-btn,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,452
+CTRL-0399,people,Button,manage-members-btn,manage-members-btn,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,460
+CTRL-0400,people,Tabs,Tabs@524,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,524
+CTRL-0401,people,button,member-row-${m.membershipId},member-row-${m.membershipId},,Yes,packages/ui/src/people/PeopleWorkspace.tsx,567
+CTRL-0402,people,Button,setSelectedMemberId(null)}> Close,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,701
+CTRL-0403,people,Tabs,Tabs@751,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,751
+CTRL-0404,people,Button,} > Invite Member,open-invite-member-btn,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,761
+CTRL-0405,people,Button,Button@821,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,821
+CTRL-0406,people,Button,Button@839,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,839
+CTRL-0407,people,Button,Button@897,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,897
+CTRL-0408,people,Button,Button@913,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,913
+CTRL-0409,people,Button,Button@970,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,970
+CTRL-0410,people,Button,} > + New Team,new-team-btn,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1026
+CTRL-0411,people,button,button@1075,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1075
+CTRL-0412,people,Button,Button@1095,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1095
+CTRL-0413,people,Button,Button@1141,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1141
+CTRL-0414,people,Button,void openAddMembersPicker()} > + Add Members,team-add-members-btn,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1152
+CTRL-0415,people,Button,void requestArchiveTeam()} > Archive Team,archive-team-btn,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1161
+CTRL-0416,people,Button,setSelectedTeamId(null)}> Close,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1172
+CTRL-0417,people,Button,"void requestRemoveTeamMember(tm.membershipId, tm.displayName",,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1203
+CTRL-0418,people,Button,setInviteOpen(false)}> Cancel,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1253
+CTRL-0419,people,Button,Send Invitation,confirm-send-invite,,Implicit/Form/Wrapper,packages/ui/src/people/PeopleWorkspace.tsx,1256
+CTRL-0420,people,Button,setNewTeamOpen(false)}> Cancel,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1305
+CTRL-0421,people,Button,Create Team,confirm-create-team,,Implicit/Form/Wrapper,packages/ui/src/people/PeopleWorkspace.tsx,1308
+CTRL-0422,people,Button,setRenameTeamOpen(false)}> Cancel,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1330
+CTRL-0423,people,Button,Save,,,Implicit/Form/Wrapper,packages/ui/src/people/PeopleWorkspace.tsx,1333
+CTRL-0424,people,Checkbox,Checkbox@1354,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1354
+CTRL-0425,people,Button,setAddMembersOpen(false)}> Cancel,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1374
+CTRL-0426,people,Button,void confirmAddTeamMembers()} > Add Selected (),,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1377
+CTRL-0427,people,Checkbox,Checkbox@1412,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1412
+CTRL-0428,people,Button,setRemoveMemberTarget(null)}> Cancel,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1425
+CTRL-0429,people,Button,void confirmRemoveTeamMember()}> Confirm Remove,,,Yes,packages/ui/src/people/PeopleWorkspace.tsx,1428
+CTRL-0430,pre-home,Button,Cancel browser sign-in,,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,231
+CTRL-0431,pre-home,Button,onProviderContinue('google')} >,auth-provider-google,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,240
+CTRL-0432,pre-home,Button,onProviderContinue('microsoft')} >,auth-provider-microsoft,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,248
+CTRL-0433,pre-home,Input,Input@288,,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,288
+CTRL-0434,pre-home,Checkbox,signup-terms-checkbox,signup-terms-checkbox,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,301
+CTRL-0435,pre-home,Checkbox,signup-marketing-checkbox,signup-marketing-checkbox,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,304
+CTRL-0436,pre-home,Button,auth-email-submit,auth-email-submit,,Implicit/Form/Wrapper,packages/ui/src/pre-home/PreHomeFlow.tsx,327
+CTRL-0437,pre-home,Button,Forgot password?,forgot-password-link,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,344
+CTRL-0438,pre-home,Button,void onSubmitToken(devVerificationCode)} > Verify now (local,dev-verify-now-btn,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,421
+CTRL-0439,pre-home,Button,Verify email,,,Implicit/Form/Wrapper,packages/ui/src/pre-home/PreHomeFlow.tsx,465
+CTRL-0440,pre-home,Button,void onResend()} > Resend verification email,resend-verification-btn,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,472
+CTRL-0441,pre-home,Button,void onRecheck()} > I&apos;ve verified — continue,recheck-verification-btn,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,480
+CTRL-0442,pre-home,Button,void onSignOut()}> Sign out,,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,488
+CTRL-0443,pre-home,Button,forgot-submit-btn,forgot-submit-btn,,Implicit/Form/Wrapper,packages/ui/src/pre-home/PreHomeFlow.tsx,566
+CTRL-0444,pre-home,Button,reset-password-submit,reset-password-submit,,Implicit/Form/Wrapper,packages/ui/src/pre-home/PreHomeFlow.tsx,599
+CTRL-0445,pre-home,Button,Back to Sign in,,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,606
+CTRL-0446,pre-home,Button,void onAcceptPendingInvite(inv)} > Accept Invitation,accept-pending-invite-${inv.invitationId},,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,691
+CTRL-0447,pre-home,Button,create-org-submit,create-org-submit,,Implicit/Form/Wrapper,packages/ui/src/pre-home/PreHomeFlow.tsx,732
+CTRL-0448,pre-home,Button,void onSignOut()}> Sign out,,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,743
+CTRL-0449,pre-home,Button,Sign in,invite-signin-btn,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,830
+CTRL-0450,pre-home,Button,Sign up,invite-signup-btn,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,835
+CTRL-0451,pre-home,Button,void onAccept()} >,accept-invitation-btn,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,843
+CTRL-0452,pre-home,Button,void onSwitchAccount()} > Sign out / Switch account,switch-account-btn,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,854
+CTRL-0453,pre-home,Button,Continue,invite-continue-btn,,Yes,packages/ui/src/pre-home/PreHomeFlow.tsx,866
+CTRL-0454,projects,Input,Input@138,,,Yes,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,138
+CTRL-0455,projects,Button,Button@149,,,Yes,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,149
+CTRL-0456,projects,Select,Color for ${stage.label},,Color for ${stage.label},Implicit/Form/Wrapper,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,168
+CTRL-0457,projects,Button,Move ${stage.label} up,,Move ${stage.label} up,Yes,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,179
+CTRL-0458,projects,Button,Move ${stage.label} down,,Move ${stage.label} down,Yes,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,192
+CTRL-0459,projects,Button,Button@208,,,Yes,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,208
+CTRL-0460,projects,Button,Button@220,,,Implicit/Form/Wrapper,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,220
+CTRL-0461,projects,Input,New stage name,,,Yes,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,237
+CTRL-0462,projects,Select,New stage color,,New stage color,Implicit/Form/Wrapper,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,243
+CTRL-0463,projects,Button,Button@251,,,Yes,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,251
+CTRL-0464,projects,Button,⋮,col-reorder-${key},Reorder ${key} column,Implicit/Form/Wrapper,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,299
+CTRL-0465,projects,Button,Button@314,,,Yes,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,314
+CTRL-0466,projects,Button,Configure Stages,inline-stages-trigger,Configure Stages,Implicit/Form/Wrapper,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,339
+CTRL-0467,projects,Button,}>Try again,,,Yes,packages/ui/src/projects/InlineStageEditor.tsx,132
+CTRL-0468,projects,Button,"move(index, -1)}>",,Move ${stage.label} up,Yes,packages/ui/src/projects/InlineStageEditor.tsx,162
+CTRL-0469,projects,Button,"move(index, 1)}>",,Move ${stage.label} down,Yes,packages/ui/src/projects/InlineStageEditor.tsx,163
+CTRL-0470,projects,Button,); }}>,,Rename Stage ${stage.label},Yes,packages/ui/src/projects/InlineStageEditor.tsx,165
+CTRL-0471,projects,Button,Button@171,,,Yes,packages/ui/src/projects/InlineStageEditor.tsx,171
+CTRL-0472,projects,Input,New Stage name,,New Stage name,Yes,packages/ui/src/projects/InlineStageEditor.tsx,183
+CTRL-0473,projects,Button,Button@185,,,Implicit/Form/Wrapper,packages/ui/src/projects/InlineStageEditor.tsx,185
+CTRL-0474,projects,Button,}>Cancel,,,Yes,packages/ui/src/projects/InlineStageEditor.tsx,186
+CTRL-0475,projects,Input,Input@191,,,Implicit/Form/Wrapper,packages/ui/src/projects/InlineStageEditor.tsx,191
+CTRL-0476,projects,Button,Button@193,,,Implicit/Form/Wrapper,packages/ui/src/projects/InlineStageEditor.tsx,193
+CTRL-0477,projects,Button,Cancel,,,Yes,packages/ui/src/projects/InlineStageEditor.tsx,196
+CTRL-0478,projects,Button,Cancel,,,Yes,packages/ui/src/projects/InlineStageEditor.tsx,200
+CTRL-0479,projects,Button,}>,,,Yes,packages/ui/src/projects/InlineStageEditor.tsx,202
+CTRL-0480,projects,Input,Edit description for ${entry.displayName},library-desc-input-${entry.inclusionId},Edit description for ${entry.displayName},Yes,packages/ui/src/projects/LibraryView.tsx,477
+CTRL-0481,projects,Input,Search Library,library-search-input,Search Library,Yes,packages/ui/src/projects/LibraryView.tsx,905
+CTRL-0482,projects,Button,setSearchQuery('')}> Clear,,,Yes,packages/ui/src/projects/LibraryView.tsx,923
+CTRL-0483,projects,Button,setNeedsAttentionActive((v) => !v)} > Needs Attention (),library-needs-attention-btn,,Yes,packages/ui/src/projects/LibraryView.tsx,931
+CTRL-0484,projects,Button,} > + Add ▾,library-add-btn,,Yes,packages/ui/src/projects/LibraryView.tsx,948
+CTRL-0485,projects,Button,Button@981,,,Yes,packages/ui/src/projects/LibraryView.tsx,981
+CTRL-0486,projects,Button,Button@991,,,Yes,packages/ui/src/projects/LibraryView.tsx,991
+CTRL-0487,projects,Button,library-new-folder-btn,library-new-folder-btn,,Yes,packages/ui/src/projects/LibraryView.tsx,1005
+CTRL-0488,projects,Button,} > View ▾,library-view-btn,,Yes,packages/ui/src/projects/LibraryView.tsx,1027
+CTRL-0489,projects,Button,Button@1090,,,Yes,packages/ui/src/projects/LibraryView.tsx,1090
+CTRL-0490,projects,Checkbox,Checkbox@1104,,,Yes,packages/ui/src/projects/LibraryView.tsx,1104
+CTRL-0491,projects,Button,setNeedsAttentionActive(false)}> Back to Library,,,Yes,packages/ui/src/projects/LibraryView.tsx,1165
+CTRL-0492,projects,Button,void onReconnectSource(issue.connectionId)} > Reconnect Stor,,,Yes,packages/ui/src/projects/LibraryView.tsx,1189
+CTRL-0493,projects,Button,Button@1197,,,Yes,packages/ui/src/projects/LibraryView.tsx,1197
+CTRL-0494,projects,Button,"void handleAction('open', entry)}> Open",,,Yes,packages/ui/src/projects/LibraryView.tsx,1271
+CTRL-0495,projects,Button,setDropError(null)}>Dismiss,,,Yes,packages/ui/src/projects/LibraryView.tsx,1312
+CTRL-0496,projects,Input,Folder name,,,Yes,packages/ui/src/projects/LibraryView.tsx,1378
+CTRL-0497,projects,Select,Select@1385,,,Yes,packages/ui/src/projects/LibraryView.tsx,1385
+CTRL-0498,projects,Select,Select@1390,,,Implicit/Form/Wrapper,packages/ui/src/projects/LibraryView.tsx,1390
+CTRL-0499,projects,Select,Select@1392,,,Implicit/Form/Wrapper,packages/ui/src/projects/LibraryView.tsx,1392
+CTRL-0500,projects,Button,setNewFolderOpen(false)}> Cancel,,,Yes,packages/ui/src/projects/LibraryView.tsx,1398
+CTRL-0501,projects,Button,Button@1401,,,Yes,packages/ui/src/projects/LibraryView.tsx,1401
+CTRL-0502,projects,Select,Select@1437,,,Yes,packages/ui/src/projects/LibraryView.tsx,1437
+CTRL-0503,projects,Select,Select@1442,,,Implicit/Form/Wrapper,packages/ui/src/projects/LibraryView.tsx,1442
+CTRL-0504,projects,Select,Select@1444,,,Implicit/Form/Wrapper,packages/ui/src/projects/LibraryView.tsx,1444
+CTRL-0505,projects,Select,Select@1449,,,Yes,packages/ui/src/projects/LibraryView.tsx,1449
+CTRL-0506,projects,Select,Select@1454,,,Implicit/Form/Wrapper,packages/ui/src/projects/LibraryView.tsx,1454
+CTRL-0507,projects,Select,Select@1456,,,Implicit/Form/Wrapper,packages/ui/src/projects/LibraryView.tsx,1456
+CTRL-0508,projects,Button,setCopyToProjTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/LibraryView.tsx,1462
+CTRL-0509,projects,Button,Button@1465,,,Yes,packages/ui/src/projects/LibraryView.tsx,1465
+CTRL-0510,projects,Input,Input@1490,,,Yes,packages/ui/src/projects/LibraryView.tsx,1490
+CTRL-0511,projects,Button,setRenameTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/LibraryView.tsx,1497
+CTRL-0512,projects,Button,Button@1500,,,Yes,packages/ui/src/projects/LibraryView.tsx,1500
+CTRL-0513,projects,Button,void onReconnectSource(conn.connectionId)}> Reconnect,,,Yes,packages/ui/src/projects/LibraryView.tsx,1571
+CTRL-0514,projects,Button,void onDiscardDisconnectedMetadata(entryForConn.inclusionId),,,Yes,packages/ui/src/projects/LibraryView.tsx,1575
+CTRL-0515,projects,Button,setDisconnectTarget(conn)}> Disconnect,,,Yes,packages/ui/src/projects/LibraryView.tsx,1585
+CTRL-0516,projects,Checkbox,Checkbox@1618,,,Yes,packages/ui/src/projects/LibraryView.tsx,1618
+CTRL-0517,projects,Button,setLocateTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/LibraryView.tsx,1620
+CTRL-0518,projects,Button,Button@1623,,,Yes,packages/ui/src/projects/LibraryView.tsx,1623
+CTRL-0519,projects,Button,Button@91,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,91
+CTRL-0520,projects,Button,Button@104,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,104
+CTRL-0521,projects,Button,Button@237,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,237
+CTRL-0522,projects,Button,Button@270,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,270
+CTRL-0523,projects,Button,Close,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,344
+CTRL-0524,projects,Button,setPrepared(true)}> Prepare Export,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,347
+CTRL-0525,projects,Button,Button@401,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,401
+CTRL-0526,projects,Button,setSecurityNotice('Password change requires fresh reauthenti,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,423
+CTRL-0527,projects,Button,setSecurityNotice('Deliberate Google sign-in linking require,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,431
+CTRL-0528,projects,Button,setSecurityNotice('Deliberate Microsoft sign-in linking requ,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,439
+CTRL-0529,projects,Button,Export My Data,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,482
+CTRL-0530,projects,Button,Leave,leave-organisation-btn,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,494
+CTRL-0531,projects,Button,Button@498,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,498
+CTRL-0532,projects,Checkbox,Checkbox@589,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,589
+CTRL-0533,projects,Checkbox,Checkbox@590,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,590
+CTRL-0534,projects,Checkbox,Checkbox@591,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,591
+CTRL-0535,projects,Checkbox,Checkbox@592,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,592
+CTRL-0536,projects,Checkbox,Checkbox@596,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,596
+CTRL-0537,projects,Checkbox,Checkbox@597,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,597
+CTRL-0538,projects,Checkbox,Checkbox@598,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,598
+CTRL-0539,projects,Checkbox,Checkbox@599,,,Yes,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,599
+CTRL-0540,projects,Button,Export Organisation Data,,,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,334
+CTRL-0541,projects,Button,"handleMove(idx, -1)} > ↑",,Move Stage ${st.label} up,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,418
+CTRL-0542,projects,Button,"handleMove(idx, 1)} > ↓",,Move Stage ${st.label} down,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,427
+CTRL-0543,projects,Button,Button@436,,,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,436
+CTRL-0544,projects,Input,New Work Space Stage label,org-stage-new-input,New Work Space Stage label,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,458
+CTRL-0545,projects,Button,+ Add Stage,org-stage-add-btn,,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,474
+CTRL-0546,projects,Button,void handleSave()} >,org-stage-save-btn,,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,483
+CTRL-0547,projects,Button,Button@611,,,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,611
+CTRL-0548,projects,Button,Button@624,,,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,624
+CTRL-0549,projects,Button,setDisconnectConn(conn)} > Disconnect,,,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,643
+CTRL-0550,projects,Input,Provider account identifier,,Provider account identifier,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,669
+CTRL-0551,projects,Button,setAuthDialogConn(null)}> Cancel,,,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,677
+CTRL-0552,projects,Button,Button@680,,,Yes,packages/ui/src/projects/OrgSettingsPanels.tsx,680
+CTRL-0553,projects,Button,Button@85,,,Yes,packages/ui/src/projects/ProjectDashboardView.tsx,85
+CTRL-0554,projects,button,${ariaPrefix}${b.label}: ${b.count},,${ariaPrefix}${b.label}: ${b.count},Yes,packages/ui/src/projects/ProjectDashboardView.tsx,104
+CTRL-0555,projects,Button,onOpenMeeting(item.id)}> Open,,,Yes,packages/ui/src/projects/ProjectDashboardView.tsx,244
+CTRL-0556,projects,button,button@329,,,Yes,packages/ui/src/projects/ProjectDashboardView.tsx,329
+CTRL-0557,projects,Button,← Overview,documents-back-to-overview-btn,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,742
+CTRL-0558,projects,Button,Show all folders,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,757
+CTRL-0559,projects,Button,} > + Add ▾,documents-add-btn,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,784
+CTRL-0560,projects,Button,documents-add-files-option,documents-add-files-option,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,817
+CTRL-0561,projects,Button,documents-add-folder-option,documents-add-folder-option,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,828
+CTRL-0562,projects,Button,openNewFolderModal()} > + New Folder,documents-new-folder-btn,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,843
+CTRL-0563,projects,Button,} > Sort: ▾,documents-sort-btn,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,859
+CTRL-0564,projects,Button,Button@899,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,899
+CTRL-0565,projects,Button,} > Cancel,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,959
+CTRL-0566,projects,Button,void undoBanner.onUndo()}> Undo,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,990
+CTRL-0567,projects,Button,setUndoBanner(null)}> Dismiss,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,993
+CTRL-0568,projects,Button,void onAddFiles()}> Add Files,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1042
+CTRL-0569,projects,Button,void onAddFolder()}> Add Folder,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1045
+CTRL-0570,projects,Input,e.g. Permits,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1122
+CTRL-0571,projects,Select,Select@1132,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1132
+CTRL-0572,projects,Select,Select@1137,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1137
+CTRL-0573,projects,Select,Select@1139,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1139
+CTRL-0574,projects,Button,setNewFolderOpen(false)}> Cancel,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1146
+CTRL-0575,projects,Button,Button@1149,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1149
+CTRL-0576,projects,Input,New filename,,New filename,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1181
+CTRL-0577,projects,Button,setRenameTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1189
+CTRL-0578,projects,Button,Button@1192,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1192
+CTRL-0579,projects,Select,Select@1221,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1221
+CTRL-0580,projects,Select,Select@1226,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1226
+CTRL-0581,projects,Select,Select@1228,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1228
+CTRL-0582,projects,Input,Input@1236,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1236
+CTRL-0583,projects,Select,Select@1245,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1245
+CTRL-0584,projects,Select,Select@1250,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1250
+CTRL-0585,projects,Select,Select@1251,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1251
+CTRL-0586,projects,Select,Select@1252,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1252
+CTRL-0587,projects,Checkbox,Checkbox@1256,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1256
+CTRL-0588,projects,Button,setTransferTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1259
+CTRL-0589,projects,Button,Button@1262,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1262
+CTRL-0590,projects,Button,void onReconnectSource(conn.connectionId)} > Reconnect,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1346
+CTRL-0591,projects,Button,Button@1354,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1354
+CTRL-0592,projects,Button,setDisconnectTarget(conn)} > Disconnect,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1366
+CTRL-0593,projects,Checkbox,Checkbox@1408,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1408
+CTRL-0594,projects,Button,setLocateTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1410
+CTRL-0595,projects,Button,Button@1413,,,Yes,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1413
+CTRL-0596,projects,Button,"void onResolveConflict(c.conflictId, 'keep_authoritative')} ",,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,660
+CTRL-0597,projects,Button,"void onResolveConflict(c.conflictId, 'apply_local')} > Apply",,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,667
+CTRL-0598,projects,Button,← Back to Notes,back-to-notes-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,715
+CTRL-0599,projects,Input,Input@779,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectOverviewView.tsx,779
+CTRL-0600,projects,Select,note-category-select,note-category-select,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,830
+CTRL-0601,projects,Select,Select@851,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectOverviewView.tsx,851
+CTRL-0602,projects,Select,Select@853,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectOverviewView.tsx,853
+CTRL-0603,projects,Select,Select@857,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectOverviewView.tsx,857
+CTRL-0604,projects,Input,New Category name,,New Category name,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,862
+CTRL-0605,projects,Button,void handleCreateCategoryInline('editor')}> Add,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,874
+CTRL-0606,projects,Button,setAddingCategoryInEditor(false)}> Cancel,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,877
+CTRL-0607,projects,Button,setAttachmentMenuOpen((o) => !o)} > + Add Attachment ▾,add-attachment-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,941
+CTRL-0608,projects,Button,handleAttachmentActionGuard('link')} > Link Existing File,link-existing-file-option,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,970
+CTRL-0609,projects,Button,handleAttachmentActionGuard('upload')} > Upload New File,upload-new-file-option,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,978
+CTRL-0610,projects,Button,void onOpenAttachment(att)}> Open,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1042
+CTRL-0611,projects,Button,"void onRemoveAttachment(activeNoteId, att.id)} > Remove",,Remove ${att.displayName},Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1047
+CTRL-0612,projects,Button,setLinkPickerOpen(false)}> Close,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1078
+CTRL-0613,projects,Button,Button@1108,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1108
+CTRL-0614,projects,Button,setUploadDialogOpen(false)}> Close,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1141
+CTRL-0615,projects,input,Select files to upload,,Select files to upload,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1148
+CTRL-0616,projects,Select,Destination storage connection,,Destination storage connection,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1161
+CTRL-0617,projects,Select,Select@1167,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectOverviewView.tsx,1167
+CTRL-0618,projects,Select,Select@1169,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectOverviewView.tsx,1169
+CTRL-0619,projects,Input,e.g. Notes/Site Photos,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1178
+CTRL-0620,projects,Checkbox,Checkbox@1193,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1193
+CTRL-0621,projects,Button,void handleCommitUpload()} >,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1196
+CTRL-0622,projects,Button,setUploadDialogOpen(false)}> Cancel,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1204
+CTRL-0623,projects,Button,} > Add title,untitled-prompt-add-title-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1226
+CTRL-0624,projects,Button,untitled-prompt-discard-btn,untitled-prompt-discard-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1237
+CTRL-0625,projects,Button,} > ← Overview,back-to-overview-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1285
+CTRL-0626,projects,Button,openNewNoteEditor('notes_list')} > + New Note,notes-list-new-note-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1303
+CTRL-0627,projects,Button,notes-categories-menu-btn,notes-categories-menu-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1329
+CTRL-0628,projects,Button,Button@1362,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1362
+CTRL-0629,projects,Button,Button@1372,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1372
+CTRL-0630,projects,Input,Rename Category,,Rename Category,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1394
+CTRL-0631,projects,Button,Button@1403,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1403
+CTRL-0632,projects,Button,Button@1418,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1418
+CTRL-0633,projects,Button,setRenamingCategory()} > Rename,,Rename ${cat.name},Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1430
+CTRL-0634,projects,Button,Delete ${cat.name},,Delete ${cat.name},Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1438
+CTRL-0635,projects,Input,New Category name,,New Category name,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1461
+CTRL-0636,projects,Button,void handleCreateCategoryInline('list')} > Add,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1473
+CTRL-0637,projects,Button,setAddingCategoryInList(true)} > + New Category,new-category-menu-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1482
+CTRL-0638,projects,Button,} > View ▾,notes-view-menu-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1500
+CTRL-0639,projects,Button,Button@1544,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1544
+CTRL-0640,projects,Checkbox,Checkbox@1561,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1561
+CTRL-0641,projects,Checkbox,Checkbox@1562,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1562
+CTRL-0642,projects,Button,setShowingRecentlyDeleted(false)} > ← Back to All Notes,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1585
+CTRL-0643,projects,Button,void onRestoreNote(note.id)} > Restore,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1631
+CTRL-0644,projects,Button,} > ← Overview,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1767
+CTRL-0645,projects,Button,void onOpenDocumentFile(entry)}> Open,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1820
+CTRL-0646,projects,Button,} > Edit,about-edit-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1868
+CTRL-0647,projects,Button,Done,about-done-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1881
+CTRL-0648,projects,Button,setAboutExpanded((e) => !e)} >,about-toggle-expand-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1930
+CTRL-0649,projects,Button,openNewNoteEditor('overview')} > + New Note,overview-new-note-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1962
+CTRL-0650,projects,Button,setSubView('notes_list')} > View all,overview-notes-view-all-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1972
+CTRL-0651,projects,Button,openNewNoteEditor('overview')}> Resume draft,,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,1998
+CTRL-0652,projects,Button,} > View all,overview-documents-view-all-btn,,Yes,packages/ui/src/projects/ProjectOverviewView.tsx,2066
+CTRL-0653,projects,Button,} > + Subsection,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,525
+CTRL-0654,projects,Button,"void handleMoveSectionOrder(secIdx, -1)} > ↑",,Move section ${sec.name} up,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,538
+CTRL-0655,projects,Button,"void handleMoveSectionOrder(secIdx, 1)} > ↓",,Move section ${sec.name} down,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,547
+CTRL-0656,projects,Button,"void handleMoveSubsectionOrder(sec.id, secSubs, subIdx, -1)}",,Move subsection ${sub.name} up,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,645
+CTRL-0657,projects,Button,"void handleMoveSubsectionOrder(sec.id, secSubs, subIdx, 1)} ",,Move subsection ${sub.name} down,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,654
+CTRL-0658,projects,Button,+ New Project,new-project-button,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,872
+CTRL-0659,projects,Input,New section name,,New section name,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,885
+CTRL-0660,projects,Button,add-section-btn,add-section-btn,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,892
+CTRL-0661,projects,Button,+ New Project,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,924
+CTRL-0662,projects,Select,Select@958,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,958
+CTRL-0663,projects,Select,Select@967,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectsBrowserView.tsx,967
+CTRL-0664,projects,Select,Select@969,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectsBrowserView.tsx,969
+CTRL-0665,projects,Select,Select@981,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,981
+CTRL-0666,projects,Select,Select@987,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectsBrowserView.tsx,987
+CTRL-0667,projects,Select,Select@989,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectsBrowserView.tsx,989
+CTRL-0668,projects,Button,setMoveTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,998
+CTRL-0669,projects,Button,void handleMoveConfirm()}> Move,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,1001
+CTRL-0670,projects,Button,setAddSubTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,1021
+CTRL-0671,projects,Button,Button@1024,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,1024
+CTRL-0672,projects,Button,setRenameSectionTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,1054
+CTRL-0673,projects,Button,Button@1057,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,1057
+CTRL-0674,projects,Button,setRenameSubTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,1093
+CTRL-0675,projects,Button,Button@1096,,,Yes,packages/ui/src/projects/ProjectsBrowserView.tsx,1096
+CTRL-0676,projects,Button,add-project-team-members-btn,add-project-team-members-btn,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,159
+CTRL-0677,projects,Button,add-project-linked-team-btn,add-project-linked-team-btn,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,171
+CTRL-0678,projects,Button,new-project-group-btn,new-project-group-btn,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,187
+CTRL-0679,projects,Button,setAccessDialogOpen(true)} > Manage Project Access,manage-project-access-btn,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,202
+CTRL-0680,projects,Button,remove-team-member-${member.membershipId},remove-team-member-${member.membershipId},,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,274
+CTRL-0681,projects,button,button@334,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,334
+CTRL-0682,projects,Select,Access level for team ${team.name},,Access level for team ${team.name},Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,362
+CTRL-0683,projects,Select,Select@372,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,372
+CTRL-0684,projects,Select,Select@373,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,373
+CTRL-0685,projects,Button,setUnlinkTarget(team)} > Remove,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,375
+CTRL-0686,projects,Button,Button@461,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,461
+CTRL-0687,projects,Button,setDeleteGroupTarget(grp)} > Delete,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,471
+CTRL-0688,projects,Select,Add Project Team participant to ${grp.name},,Add Project Team participant to ${grp.name},Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,515
+CTRL-0689,projects,Select,Select@523,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,523
+CTRL-0690,projects,Button,"void runAction(() => onAddGroupMember(grp.id, pickedId))} > ",,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,528
+CTRL-0691,projects,Select,Select@562,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,562
+CTRL-0692,projects,Select,Select@569,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,569
+CTRL-0693,projects,Select,Select@570,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,570
+CTRL-0694,projects,Select,Select@571,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,571
+CTRL-0695,projects,Checkbox,Checkbox@590,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,590
+CTRL-0696,projects,Button,setAddMembersOpen(false)}> Cancel,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,613
+CTRL-0697,projects,Button,confirm-add-project-team-members,confirm-add-project-team-members,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,616
+CTRL-0698,projects,Select,Select@653,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,653
+CTRL-0699,projects,Select,Select@660,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,660
+CTRL-0700,projects,Select,Select@671,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,671
+CTRL-0701,projects,Select,Select@677,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,677
+CTRL-0702,projects,Select,Select@678,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,678
+CTRL-0703,projects,Button,setAddTeamOpen(false)}> Cancel,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,685
+CTRL-0704,projects,Button,confirm-add-project-linked-team,confirm-add-project-linked-team,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,688
+CTRL-0705,projects,Select,Project access for ${row.displayName},,Project access for ${row.displayName},Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,756
+CTRL-0706,projects,Select,Select@772,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,772
+CTRL-0707,projects,Select,Select@773,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,773
+CTRL-0708,projects,Select,Select@774,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,774
+CTRL-0709,projects,Select,Select@775,,,Implicit/Form/Wrapper,packages/ui/src/projects/ProjectTeamWorkspace.tsx,775
+CTRL-0710,projects,Button,setAccessDialogOpen(false)}> Done,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,784
+CTRL-0711,projects,Checkbox,Checkbox@821,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,821
+CTRL-0712,projects,Button,setCreateGroupOpen(false)}> Cancel,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,834
+CTRL-0713,projects,Button,confirm-create-project-group,confirm-create-project-group,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,837
+CTRL-0714,projects,Button,setRenameGroupTarget(null)}> Cancel,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,868
+CTRL-0715,projects,Button,Button@871,,,Yes,packages/ui/src/projects/ProjectTeamWorkspace.tsx,871
+CTRL-0716,projects,a,$,,,Yes,packages/ui/src/projects/RichTextEditor.tsx,119
+CTRL-0717,projects,Button,"applyCommand('formatBlock', ' ')} > H2",,Heading 2,Yes,packages/ui/src/projects/RichTextEditor.tsx,156
+CTRL-0718,projects,Button,"applyCommand('formatBlock', ' ')} > H3",,Heading 3,Yes,packages/ui/src/projects/RichTextEditor.tsx,166
+CTRL-0719,projects,Button,applyCommand('bold')} > B,,Bold,Yes,packages/ui/src/projects/RichTextEditor.tsx,176
+CTRL-0720,projects,Button,applyCommand('italic')} > I,,Italic,Yes,packages/ui/src/projects/RichTextEditor.tsx,186
+CTRL-0721,projects,Button,applyCommand('insertUnorderedList')} > • List,,Bulleted list,Yes,packages/ui/src/projects/RichTextEditor.tsx,196
+CTRL-0722,projects,Button,applyCommand('insertOrderedList')} > 1. List,,Numbered list,Yes,packages/ui/src/projects/RichTextEditor.tsx,206
+CTRL-0723,projects,Button,} > Link,,Insert link,Yes,packages/ui/src/projects/RichTextEditor.tsx,216
+CTRL-0724,projects,Input,Link URL,,Link URL,Yes,packages/ui/src/projects/RichTextEditor.tsx,243
+CTRL-0725,projects,Input,Link text,,Link text,Yes,packages/ui/src/projects/RichTextEditor.tsx,251
+CTRL-0726,projects,Button,Insert,,,Yes,packages/ui/src/projects/RichTextEditor.tsx,259
+CTRL-0727,projects,Button,setLinkPromptOpen(false)}> Close,,,Yes,packages/ui/src/projects/RichTextEditor.tsx,262
+CTRL-0728,projects,Input,Description for ${entry.displayName},ws-input-description-${entry.inclusionId},Description for ${entry.displayName},Yes,packages/ui/src/projects/WorkSpaceView.tsx,734
+CTRL-0729,projects,button,button@823,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,823
+CTRL-0730,projects,button,button@838,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,838
+CTRL-0731,projects,button,button@901,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,901
+CTRL-0732,projects,button,button@925,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,925
+CTRL-0733,projects,Input,Reference number for ${entry.displayName},ws-input-ref-${entry.inclusionId},Reference number for ${entry.displayName},Yes,packages/ui/src/projects/WorkSpaceView.tsx,959
+CTRL-0734,projects,Button,ws-new-folder-btn,ws-new-folder-btn,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1290
+CTRL-0735,projects,Button,Clear filter,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1399
+CTRL-0736,projects,Button,Dismiss,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1424
+CTRL-0737,projects,Button,void onResolveMetadataConflict('keep_authoritative')} > Keep,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1454
+CTRL-0738,projects,Button,void onResolveMetadataConflict('apply_local')} > Apply my ed,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1461
+CTRL-0739,projects,Button,setDropError(null)}>Dismiss,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1474
+CTRL-0740,projects,Button,Add Files,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1503
+CTRL-0741,projects,Button,Add Folder,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1506
+CTRL-0742,projects,Button,Button@1509,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1509
+CTRL-0743,projects,Button,setDismissedEmptyPrompt(true)} > Do this later,ws-empty-later-btn,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1520
+CTRL-0744,projects,Button,setDetailsEntry(null)}> Close,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1593
+CTRL-0745,projects,Button,Button@1596,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1596
+CTRL-0746,projects,Button,void onReconnectConnection(conn)} > Reconnect,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1647
+CTRL-0747,projects,Button,void onDiscardConnectionMetadata(conn)} > Discard Metadata,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1655
+CTRL-0748,projects,Button,setDisconnectTargetConn(conn)} > Disconnect,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1665
+CTRL-0749,projects,Button,setManageSourcesOpen(false)}> Done,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1679
+CTRL-0750,projects,Input,Folder name,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1733
+CTRL-0751,projects,Select,Select@1743,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1743
+CTRL-0752,projects,Select,Select@1755,,,Implicit/Form/Wrapper,packages/ui/src/projects/WorkSpaceView.tsx,1755
+CTRL-0753,projects,Select,Select@1757,,,Implicit/Form/Wrapper,packages/ui/src/projects/WorkSpaceView.tsx,1757
+CTRL-0754,projects,Select,Select@1761,,,Implicit/Form/Wrapper,packages/ui/src/projects/WorkSpaceView.tsx,1761
+CTRL-0755,projects,Button,setNewFolderDialog()} > Cancel,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1766
+CTRL-0756,projects,Button,Button@1773,,,Implicit/Form/Wrapper,packages/ui/src/projects/WorkSpaceView.tsx,1773
+CTRL-0757,projects,Input,Input@1809,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1809
+CTRL-0758,projects,Button,setRenameDialog(null)}> Cancel,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1816
+CTRL-0759,projects,Button,Button@1819,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1819
+CTRL-0760,projects,Select,Select@1845,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1845
+CTRL-0761,projects,Select,Select@1854,,,Implicit/Form/Wrapper,packages/ui/src/projects/WorkSpaceView.tsx,1854
+CTRL-0762,projects,Select,Select@1861,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1861
+CTRL-0763,projects,Select,Select@1870,,,Implicit/Form/Wrapper,packages/ui/src/projects/WorkSpaceView.tsx,1870
+CTRL-0764,projects,Select,Select@1871,,,Implicit/Form/Wrapper,packages/ui/src/projects/WorkSpaceView.tsx,1871
+CTRL-0765,projects,Select,Select@1872,,,Implicit/Form/Wrapper,packages/ui/src/projects/WorkSpaceView.tsx,1872
+CTRL-0766,projects,Checkbox,Checkbox@1876,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1876
+CTRL-0767,projects,Checkbox,Checkbox@1882,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1882
+CTRL-0768,projects,Button,setTransferDialog(null)}> Cancel,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1888
+CTRL-0769,projects,Button,Button@1891,,,Yes,packages/ui/src/projects/WorkSpaceView.tsx,1891
+CTRL-0770,schedule,Button,+ New Reminder,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,409
+CTRL-0771,schedule,Input,Reminder description *,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,446
+CTRL-0772,schedule,DatePicker,DatePicker@453,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,453
+CTRL-0773,schedule,TimePicker,TimePicker@459,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,459
+CTRL-0774,schedule,Input,Timezone,,Timezone,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,468
+CTRL-0775,schedule,Select,Repeat,,Repeat,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,474
+CTRL-0776,schedule,Select,Select@479,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,479
+CTRL-0777,schedule,Select,Select@480,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,480
+CTRL-0778,schedule,Select,Select@481,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,481
+CTRL-0779,schedule,Select,Select@482,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,482
+CTRL-0780,schedule,Button,setNewRemOpen(false)}> Cancel,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,486
+CTRL-0781,schedule,Button,Save Reminder,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,489
+CTRL-0782,schedule,Button,void onDismissReminder(r.occurrenceId)}> Dismiss,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,543
+CTRL-0783,schedule,Button,void onDeleteReminder(r.reminderId)} > Delete,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,548
+CTRL-0784,schedule,Button,"setCursorDate((cur) => navigateCalendarCursor(cur, prefs.cal",,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,568
+CTRL-0785,schedule,Button,"setCursorDate((cur) => navigateCalendarCursor(cur, prefs.cal",,Previous,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,575
+CTRL-0786,schedule,Button,"setCursorDate((cur) => navigateCalendarCursor(cur, prefs.cal",,Next,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,583
+CTRL-0787,schedule,Select,Filter by Type,,Filter by Type,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,610
+CTRL-0788,schedule,Select,Select@615,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,615
+CTRL-0789,schedule,Select,Select@616,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,616
+CTRL-0790,schedule,Select,Select@617,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,617
+CTRL-0791,schedule,Select,Filter by Project,,Filter by Project,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,621
+CTRL-0792,schedule,Select,Select@626,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,626
+CTRL-0793,schedule,Select,Select@627,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,627
+CTRL-0794,schedule,Select,Select@629,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,629
+CTRL-0795,schedule,Select,Filter by Participant,,Filter by Participant,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,637
+CTRL-0796,schedule,Select,Select@642,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,642
+CTRL-0797,schedule,Select,Select@644,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,644
+CTRL-0798,schedule,Select,Select@649,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,649
+CTRL-0799,schedule,Checkbox,Checkbox@656,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,656
+CTRL-0800,schedule,Checkbox,Checkbox@658,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,658
+CTRL-0801,schedule,Button,openNewPopover('event')}> + New Event,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,662
+CTRL-0802,schedule,Button,openNewPopover('meeting')}> + New Meeting,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,665
+CTRL-0803,schedule,button,button@859,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,859
+CTRL-0804,schedule,button,button@989,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,989
+CTRL-0805,schedule,button,button@1067,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1067
+CTRL-0806,schedule,Button,setNewOpen(false)}> Close,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1130
+CTRL-0807,schedule,Input,Title,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1136
+CTRL-0808,schedule,Checkbox,Checkbox@1143,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1143
+CTRL-0809,schedule,DatePicker,DatePicker@1146,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1146
+CTRL-0810,schedule,DatePicker,DatePicker@1166,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1166
+CTRL-0811,schedule,Input,Location (optional),,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1177
+CTRL-0812,schedule,Select,Participants (Members),,Participants (Members),Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1183
+CTRL-0813,schedule,Select,Select@1193,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1193
+CTRL-0814,schedule,Button,setNewExpanded((v) => !v)} style=}>,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1199
+CTRL-0815,schedule,Select,Repeat,,Repeat,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1205
+CTRL-0816,schedule,Select,Select@1210,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1210
+CTRL-0817,schedule,Select,Select@1211,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1211
+CTRL-0818,schedule,Select,Select@1212,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1212
+CTRL-0819,schedule,Select,Select@1213,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1213
+CTRL-0820,schedule,Select,Select@1214,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1214
+CTRL-0821,schedule,Select,Participants (Teams),,Participants (Teams),Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1217
+CTRL-0822,schedule,Select,Select@1227,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1227
+CTRL-0823,schedule,Input,External invitee email (optional),,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1233
+CTRL-0824,schedule,Input,Link (optional),,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1240
+CTRL-0825,schedule,Input,Description (optional),,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1247
+CTRL-0826,schedule,Input,Input@1256,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1256
+CTRL-0827,schedule,Select,Select@1258,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1258
+CTRL-0828,schedule,Select,Select@1259,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1259
+CTRL-0829,schedule,Select,Select@1263,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1263
+CTRL-0830,schedule,Checkbox,Checkbox@1271,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1271
+CTRL-0831,schedule,Button,setNewOpen(false)}> Cancel,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1277
+CTRL-0832,schedule,Button,Save,,,Implicit/Form/Wrapper,packages/ui/src/schedule/ScheduleWorkspace.tsx,1280
+CTRL-0833,schedule,Button,setSelectedItemId(null)}> Close,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1308
+CTRL-0834,schedule,Button,"void onUpdateRsvp(selectedItem.id, st)} style=} >",,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1329
+CTRL-0835,schedule,Button,void onSendInvitations(selectedItem.id)} > Send invitations ,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1343
+CTRL-0836,schedule,Button,setSelectedExpanded((v) => !v)} style=} >,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1352
+CTRL-0837,schedule,Button,onOpenInMeetings(selectedItem.id)}> Open in Meetings,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1377
+CTRL-0838,schedule,Button,void onConvertToMeeting(selectedItem.id)}> Convert to meetin,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1382
+CTRL-0839,schedule,Button,void onCancelItem(selectedItem.id)}> Cancel item,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1387
+CTRL-0840,schedule,Button,void onTrashItem(selectedItem.id)} > Delete,,,Yes,packages/ui/src/schedule/ScheduleWorkspace.tsx,1392
+CTRL-0841,shell,Button,Continue your conversation:,home-resume-conversation-btn,,Yes,packages/ui/src/shell/AdaptiveHome.tsx,291
+CTRL-0842,shell,Button,Review subscription →,,,Yes,packages/ui/src/shell/AdaptiveHome.tsx,323
+CTRL-0843,shell,Button,Close conversation,adaptive-home-close,Close conversation,Implicit/Form/Wrapper,packages/ui/src/shell/AdaptiveHome.tsx,380
+CTRL-0844,shell,Button,home-dest-${dest.id},home-dest-${dest.id},,Yes,packages/ui/src/shell/AdaptiveHome.tsx,445
+CTRL-0845,shell,Button,} onClick= > AI &amp; Search s` : ''},,,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,386
+CTRL-0846,shell,Input,Input@441,,,Yes,packages/ui/src/shell/AiSearchWindow.tsx,441
+CTRL-0847,shell,Button,Actions for ${conv.title},,Actions for ${conv.title},Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,499
+CTRL-0848,shell,Button,Toggle sidebar,,Toggle sidebar,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,540
+CTRL-0849,shell,Button,"} data-testid=""ai-header-home"" onClick= > Home",,,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,554
+CTRL-0850,shell,Button,Button@563,,,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,563
+CTRL-0851,shell,Button,Minimize AI window,ai-window-minimize,Minimize AI window,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,579
+CTRL-0852,shell,Button,ai-window-maximize,ai-window-maximize,,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,589
+CTRL-0853,shell,Button,Close AI window,ai-window-close,Close AI window,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,599
+CTRL-0854,shell,Button,CWOS AI,,CWOS AI,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,629
+CTRL-0855,shell,Button,New Chat,ai-sidebar-new-chat,New Chat,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,632
+CTRL-0856,shell,Button,Conversation History,ai-sidebar-history,Conversation History,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,642
+CTRL-0857,shell,Button,Search Chats,ai-sidebar-search,Search Chats,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,652
+CTRL-0858,shell,Button,Pin,ai-sidebar-pin,Pin,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,662
+CTRL-0859,shell,Input,Search titles & messages...,ai-search-chats-input,,Yes,packages/ui/src/shell/AiSearchWindow.tsx,695
+CTRL-0860,shell,Button,Copy response,,Copy response,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,785
+CTRL-0861,shell,Button,Retry response,ai-response-retry-${msg.id},Retry response,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,810
+CTRL-0862,shell,input,input@835,,,Yes,packages/ui/src/shell/AiSearchWindow.tsx,835
+CTRL-0863,shell,textarea,Ask anything,ai-composer-textarea,Ask anything,Yes,packages/ui/src/shell/AiSearchWindow.tsx,874
+CTRL-0864,shell,Button,Add attachments,ai-composer-plus,Add attachments,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,934
+CTRL-0865,shell,Button,Stop generation,ai-composer-stop,Stop generation,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,947
+CTRL-0866,shell,Button,Send message,ai-composer-send,Send message,Implicit/Form/Wrapper,packages/ui/src/shell/AiSearchWindow.tsx,960
+CTRL-0867,shell,Input,Input@262,,,Implicit/Form/Wrapper,packages/ui/src/shell/AskSearchComposer.tsx,262
+CTRL-0868,shell,button,Attach File,,,Yes,packages/ui/src/shell/AskSearchComposer.tsx,291
+CTRL-0869,shell,button,Attach Image,,,Yes,packages/ui/src/shell/AskSearchComposer.tsx,292
+CTRL-0870,shell,button,pickExisting('project')}>Select from Project Files,,,Yes,packages/ui/src/shell/AskSearchComposer.tsx,295
+CTRL-0871,shell,button,pickExisting('library')}>Select from Library,,,Yes,packages/ui/src/shell/AskSearchComposer.tsx,296
+CTRL-0872,shell,input,composer-file-input,composer-file-input,,Yes,packages/ui/src/shell/AskSearchComposer.tsx,301
+CTRL-0873,shell,input,composer-image-input,composer-image-input,,Yes,packages/ui/src/shell/AskSearchComposer.tsx,304
+CTRL-0874,shell,Button,home-resume-conversation-btn,home-resume-conversation-btn,,Implicit/Form/Wrapper,packages/ui/src/shell/AskSearchComposer.tsx,356
+CTRL-0875,shell,FloatButton,FloatButton@61,,,Implicit/Form/Wrapper,packages/ui/src/shell/FloatingAISearch.tsx,61
+CTRL-0876,shell,Button,Close AI and Search,floating-ai-search-close,Close AI and Search,Implicit/Form/Wrapper,packages/ui/src/shell/FloatingAISearch.tsx,116
+CTRL-0877,shell,Button,Menu,,Toggle workspace navigation,Yes,packages/ui/src/shell/GlobalHeader.tsx,119
+CTRL-0878,shell,Button,onNavigateTopNav('home')}>,global-org-identity,"${name}, Home",Yes,packages/ui/src/shell/GlobalHeader.tsx,136
+CTRL-0879,shell,Button,onNavigateTopNav?.(item.id)}>,global-nav-${item.id},,Yes,packages/ui/src/shell/GlobalHeader.tsx,150
+CTRL-0880,shell,Button,global-notifications-button,global-notifications-button,,Implicit/Form/Wrapper,packages/ui/src/shell/GlobalHeader.tsx,168
+CTRL-0881,shell,button,onChangeAppearance(mode)}>,,,Yes,packages/ui/src/shell/GlobalHeader.tsx,192
+CTRL-0882,shell,Button,Review subscription →,,,Yes,packages/ui/src/shell/HomeHub.tsx,185
+CTRL-0883,shell,Button,home-dest-${dest.id},home-dest-${dest.id},,Yes,packages/ui/src/shell/HomeHub.tsx,209
+CTRL-0884,shell,Button,Close navigation,,Close navigation,Yes,packages/ui/src/shell/NonHomeShell.tsx,259
+CTRL-0885,shell,Button,Hide My Work sidebar,sidebar-collapse-btn,,Yes,packages/ui/src/shell/NonHomeShell.tsx,264
+CTRL-0886,shell,Button,sidebar-${item.id},sidebar-${item.id},,Yes,packages/ui/src/shell/NonHomeShell.tsx,277
+CTRL-0887,shell,Button,setExpanded((prev) => !prev)} style=}>,,,Yes,packages/ui/src/shell/NonHomeShell.tsx,285
+CTRL-0888,shell,Button,sidebar-chat,sidebar-chat,,Implicit/Form/Wrapper,packages/ui/src/shell/NonHomeShell.tsx,303
+CTRL-0889,shell,Button,pin-section-toggle,pin-section-toggle,,Yes,packages/ui/src/shell/NonHomeShell.tsx,327
+CTRL-0890,shell,Button,Button@383,,,Yes,packages/ui/src/shell/NonHomeShell.tsx,383
+CTRL-0891,shell,Button,More actions for ${pin.label},quick-access-menu-btn-${pin.targetId},More actions for ${pin.label},Yes,packages/ui/src/shell/NonHomeShell.tsx,416
+CTRL-0892,shell,button,button@454,,,Yes,packages/ui/src/shell/NonHomeShell.tsx,454
+CTRL-0893,shell,button,button@480,,,Yes,packages/ui/src/shell/NonHomeShell.tsx,480
+CTRL-0894,shell,button,button@506,,,Yes,packages/ui/src/shell/NonHomeShell.tsx,506
+CTRL-0895,shell,button,button@531,,,Yes,packages/ui/src/shell/NonHomeShell.tsx,531
+CTRL-0896,shell,Button,Show My Work sidebar,sidebar-expand-btn,,Yes,packages/ui/src/shell/NonHomeShell.tsx,665
+CTRL-0897,shell,Button,Review subscription →,,,Yes,packages/ui/src/shell/NonHomeShell.tsx,687
+CTRL-0898,shell,Button,ai-companion-expand-btn,ai-companion-expand-btn,,Yes,packages/ui/src/shell/PersistentAICompanion.tsx,85
+CTRL-0899,shell,Button,—,ai-companion-minimize-btn,Minimize AI companion,Yes,packages/ui/src/shell/PersistentAICompanion.tsx,96
+CTRL-0900,shell,Button,Close AI companion,ai-companion-close-btn,Close AI companion,Implicit/Form/Wrapper,packages/ui/src/shell/PersistentAICompanion.tsx,107
+CTRL-0901,shell,button,AI &amp; Search,ai-companion-floating-pill,Reopen AI and Search conversation,Yes,packages/ui/src/shell/PersistentAICompanion.tsx,154
+CTRL-0902,shell,button,Reopen AI and Search conversation,ai-companion-floating-icon,Reopen AI and Search conversation,Yes,packages/ui/src/shell/PersistentAICompanion.tsx,171
+CTRL-0903,shell,Button,Project Dashboard,project-dashboard-button,,Yes,packages/ui/src/shell/ProjectShell.tsx,90
+CTRL-0904,shell,Button,← Back to Project,project-dashboard-close,,Yes,packages/ui/src/shell/ProjectShell.tsx,94
+CTRL-0905,shell,button,button@189,,,Yes,packages/ui/src/shell/ProjectShell.tsx,189
+CTRL-0906,storage,Button,setModalOpen(true)}> Connect Storage,connect-storage-btn,,Yes,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,169
+CTRL-0907,storage,Button,"void loadBrowseDir(conn, '')} > Browse",browse-storage-${conn.id},,Yes,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,201
+CTRL-0908,storage,Button,void onReconnectStorage(conn.id)}> Reconnect,,,Yes,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,210
+CTRL-0909,storage,Button,void onDisconnectStorage(conn.id)}> Disconnect,,,Yes,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,215
+CTRL-0910,storage,Input,Input@267,,,Yes,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,267
+CTRL-0911,storage,Input,Input@291,,,Yes,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,291
+CTRL-0912,storage,Button,void handlePickFolder()}>Browse,,,Yes,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,297
+CTRL-0913,storage,Button,} onClick= > Up,,,Implicit/Form/Wrapper,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,317
+CTRL-0914,storage,Button,} onClick= > Refresh,,,Implicit/Form/Wrapper,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,325
+CTRL-0915,storage,Button,Button@364,,,Implicit/Form/Wrapper,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,364
+CTRL-0916,tasks,Button,Button@156,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,156
+CTRL-0917,tasks,Button,setAssigning(null)}> Cancel,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,220
+CTRL-0918,tasks,Button,Button@223,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,223
+CTRL-0919,tasks,Button,Button@244,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,244
+CTRL-0920,tasks,Button,setRequesting(true)} >,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,258
+CTRL-0921,tasks,Input,Note for reassignment request,,Note for reassignment request,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,284
+CTRL-0922,tasks,Button,setRequesting(false)}> Cancel,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,293
+CTRL-0923,tasks,Button,Send request,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,296
+CTRL-0924,tasks,Select,Select@313,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,313
+CTRL-0925,tasks,Select,Select@319,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,319
+CTRL-0926,tasks,Select,Select@321,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,321
+CTRL-0927,tasks,Select,Select@326,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,326
+CTRL-0928,tasks,Button,"void run(() => props.onDismissReminder(task.id, r.id), 'The ",,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,358
+CTRL-0929,tasks,Button,setAddingReminder(true)}> + Add reminder,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,384
+CTRL-0930,tasks,Select,Select@459,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,459
+CTRL-0931,tasks,Select,Select@460,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,460
+CTRL-0932,tasks,Select,Select@461,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,461
+CTRL-0933,tasks,Select,Select@462,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,462
+CTRL-0934,tasks,Input,Input@467,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,467
+CTRL-0935,tasks,Select,Select@478,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,478
+CTRL-0936,tasks,Select,Select@479,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,479
+CTRL-0937,tasks,Select,Select@480,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,480
+CTRL-0938,tasks,Select,Select@481,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,481
+CTRL-0939,tasks,Select,Select@482,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,482
+CTRL-0940,tasks,Input,Input@486,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,486
+CTRL-0941,tasks,Button,Cancel,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,497
+CTRL-0942,tasks,Button,Save reminder,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,500
+CTRL-0943,tasks,Input,Edit comment,,Edit comment,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,636
+CTRL-0944,tasks,Button,setEditing(null)}> Cancel,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,645
+CTRL-0945,tasks,Button,Save,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,648
+CTRL-0946,tasks,Button,} > Reply,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,665
+CTRL-0947,tasks,Button,Button@694,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,694
+CTRL-0948,tasks,Button,setReplyTo(null)}> Cancel reply,,,Yes,packages/ui/src/tasks/TaskDetailPanel.tsx,731
+CTRL-0949,tasks,Input,Input@779,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,779
+CTRL-0950,tasks,Button,Comment,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskDetailPanel.tsx,810
+CTRL-0951,tasks,Select,Select@116,,,Yes,packages/ui/src/tasks/TaskParts.tsx,116
+CTRL-0952,tasks,Select,Select@124,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskParts.tsx,124
+CTRL-0953,tasks,Select,Select@136,,,Yes,packages/ui/src/tasks/TaskParts.tsx,136
+CTRL-0954,tasks,Select,Select@143,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskParts.tsx,143
+CTRL-0955,tasks,Input,Input@219,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskParts.tsx,219
+CTRL-0956,tasks,Input,Input@221,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TaskParts.tsx,221
+CTRL-0957,tasks,DatePicker,DatePicker@236,,,Yes,packages/ui/src/tasks/TaskParts.tsx,236
+CTRL-0958,tasks,Checkbox,Checkbox@263,,,Yes,packages/ui/src/tasks/TaskParts.tsx,263
+CTRL-0959,tasks,Input,Find a Member or Team,,Find a Member or Team,Yes,packages/ui/src/tasks/TaskParts.tsx,282
+CTRL-0960,tasks,Button,review-reassignment-btn,review-reassignment-btn,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,155
+CTRL-0961,tasks,Button,void onWithdrawRequest(pendingRequest.id)} > Withdraw reques,withdraw-reassignment-btn,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,168
+CTRL-0962,tasks,Button,setRequestOpen(true)} > Request reassignment,request-reassignment-btn,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,181
+CTRL-0963,tasks,Input,Input@209,,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,209
+CTRL-0964,tasks,Select,Select an eligible member,,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,219
+CTRL-0965,tasks,Button,setReviewOpen(false)}>Cancel,,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,237
+CTRL-0966,tasks,Button,void handleDecline()}> Decline request,decline-reassignment-btn,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,238
+CTRL-0967,tasks,Button,void handleApprove()}> Approve and reassign,approve-reassignment-btn,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,241
+CTRL-0968,tasks,Select,Select an eligible member,,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,255
+CTRL-0969,tasks,Input,Input@266,,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,266
+CTRL-0970,tasks,Button,setModalOpen(true)} > Add to Board,add-task-to-board-btn,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,331
+CTRL-0971,tasks,Select,Select an authorised Board,,,Yes,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,351
+CTRL-0972,tasks,Button,+ New Task,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,256
+CTRL-0973,tasks,Button,Clear filters,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,298
+CTRL-0974,tasks,Button,void props.onReload()}>Try again,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,321
+CTRL-0975,tasks,Button,Clear filters,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,329
+CTRL-0976,tasks,Select,Select@690,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,690
+CTRL-0977,tasks,Select,Select@692,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TasksWorkspace.tsx,692
+CTRL-0978,tasks,Button,setOpen(!open)}> View ▾,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,713
+CTRL-0979,tasks,Checkbox,Checkbox@756,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,756
+CTRL-0980,tasks,Checkbox,Checkbox@790,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,790
+CTRL-0981,tasks,Button,} >,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,794
+CTRL-0982,tasks,Button,onRestore(t.id)}> Restore Task,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,845
+CTRL-0983,tasks,Button,onResolve('local')}> Use mine,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,893
+CTRL-0984,tasks,Button,onResolve('authoritative')}> Keep current,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,896
+CTRL-0985,tasks,Input,Input@989,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,989
+CTRL-0986,tasks,Select,Select@1000,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,1000
+CTRL-0987,tasks,Select,Select@1006,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TasksWorkspace.tsx,1006
+CTRL-0988,tasks,Input,Input@1028,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TasksWorkspace.tsx,1028
+CTRL-0989,tasks,Select,Select@1030,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,1030
+CTRL-0990,tasks,Select,Select@1035,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TasksWorkspace.tsx,1035
+CTRL-0991,tasks,Select,Select@1039,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TasksWorkspace.tsx,1039
+CTRL-0992,tasks,DatePicker,DatePicker@1048,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,1048
+CTRL-0993,tasks,DatePicker,DatePicker@1056,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,1056
+CTRL-0994,tasks,Input,Input@1065,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,1065
+CTRL-0995,tasks,Button,(dirty ? setConfirmDiscard(true) : onCancel())}> Cancel,,,Yes,packages/ui/src/tasks/TasksWorkspace.tsx,1074
+CTRL-0996,tasks,Button,Button@1077,,,Implicit/Form/Wrapper,packages/ui/src/tasks/TasksWorkspace.tsx,1077
+CTRL-0997,web-app,Button,setStage('entry')}> Return to Sign in,,,Yes,apps/web/src/App.tsx,4259
+CTRL-0998,web-app,Button,void handleSignOut()}> Sign out,,,Yes,apps/web/src/App.tsx,4363
+CTRL-0999,web-app,Button,void handleSignOut()}> Sign out,,,Yes,apps/web/src/App.tsx,4374
+CTRL-1000,web-app,Button,deeplink-go-home-btn,deeplink-go-home-btn,,Yes,apps/web/src/App.tsx,4384
+CTRL-1001,web-app,Button,void handleRetryQuarantinedItem(q)} > Retry if permitted,quarantine-retry-${q.opId},,Yes,apps/web/src/App.tsx,4642
+CTRL-1002,web-app,Button,void handleDiscardQuarantinedItem(q.opId)} > Discard,quarantine-discard-${q.opId},,Yes,apps/web/src/App.tsx,4650
+CTRL-1003,web-app,Button,setRoute()}> Back to Projects,,,Yes,apps/web/src/App.tsx,4680
+CTRL-1004,web-app,Button,setRoute()}> Go to Home,,,Yes,apps/web/src/App.tsx,4698
+CTRL-1005,web-app,Tabs,Tabs@6575,,,Yes,apps/web/src/App.tsx,6575
+CTRL-1006,web-app,Tabs,Tabs@6742,,,Yes,apps/web/src/App.tsx,6742
+CTRL-1007,web-app,Button,setHomeLayout(opt.id)} >,home-layout-option-${opt.id},,Yes,apps/web/src/App.tsx,6928
+CTRL-1008,web-app,Button,dev-seed-demo-btn,dev-seed-demo-btn,,Yes,apps/web/src/App.tsx,6946
+CTRL-1009,web-app,Input,Input@6968,,,Implicit/Form/Wrapper,apps/web/src/App.tsx,6968
+CTRL-1010,web-app,Select,Select@6984,,,Yes,apps/web/src/App.tsx,6984
+CTRL-1011,web-app,Select,Select@6992,,,Implicit/Form/Wrapper,apps/web/src/App.tsx,6992
+CTRL-1012,web-app,Select,Select@6997,,,Implicit/Form/Wrapper,apps/web/src/App.tsx,6997
+CTRL-1013,web-app,Button,setShortcutPreferenceError(!shortcutPreferences.reset())}> R,,,Yes,apps/web/src/App.tsx,7025
+CTRL-1014,web-app,Button,setRoute(topic.targetRoute!)}>,,,Yes,apps/web/src/App.tsx,7192
+CTRL-1015,web-app,Button,); }} > Connect Storage,open-connect-storage-from-project,,Yes,apps/web/src/App.tsx,8032
+CTRL-1016,web-app,Button,new-project-mode-create,new-project-mode-create,,Yes,apps/web/src/App.tsx,8047
+CTRL-1017,web-app,Button,new-project-mode-existing,new-project-mode-existing,,Yes,apps/web/src/App.tsx,8058
+CTRL-1018,web-app,Select,Storage destination,,Storage destination,Yes,apps/web/src/App.tsx,8083
+CTRL-1019,web-app,Select,Select@8094,,,Implicit/Form/Wrapper,apps/web/src/App.tsx,8094
+CTRL-1020,web-app,Button,Button@8127,,,Yes,apps/web/src/App.tsx,8127
+CTRL-1021,web-app,Button,Button@8160,,,Yes,apps/web/src/App.tsx,8160
+CTRL-1022,web-app,Select,Section (optional),,Section (optional),Yes,apps/web/src/App.tsx,8201
+CTRL-1023,web-app,Select,Select@8210,,,Implicit/Form/Wrapper,apps/web/src/App.tsx,8210
+CTRL-1024,web-app,Select,Select@8212,,,Implicit/Form/Wrapper,apps/web/src/App.tsx,8212
+CTRL-1025,web-app,Select,Subsection (optional),,Subsection (optional),Yes,apps/web/src/App.tsx,8222
+CTRL-1026,web-app,Select,Select@8228,,,Implicit/Form/Wrapper,apps/web/src/App.tsx,8228
+CTRL-1027,web-app,Select,Select@8232,,,Implicit/Form/Wrapper,apps/web/src/App.tsx,8232
+CTRL-1028,web-app,Button,setNewProjectOpen(false)}> Cancel,,,Yes,apps/web/src/App.tsx,8242
+CTRL-1029,web-app,Button,confirm-new-project,confirm-new-project,,Implicit/Form/Wrapper,apps/web/src/App.tsx,8245
+CTRL-1030,web-app,Button,Button@75,,,Yes,apps/web/src/WorkspaceConversation.tsx,75
+CTRL-1031,web-app,Button,New conversation,,,Yes,apps/web/src/WorkspaceConversation.tsx,78
+CTRL-1032,web-app,Button,Cancel,,,Yes,apps/web/src/WorkspaceConversation.tsx,148
+CTRL-1033,web-app,Button,"onRetryTurn(activeThread.id, turn)}>Search again",,,Yes,apps/web/src/WorkspaceConversation.tsx,153
+CTRL-1034,web-app,Button,"onRetryTurn(activeThread.id, turn)}>Try again",,,Yes,apps/web/src/WorkspaceConversation.tsx,158
+CTRL-1035,web-app,Button,"onOpenTask(item.sourceRecordId, item.projectId ?? null)} > O",,,Yes,apps/web/src/WorkspaceConversation.tsx,177
+CTRL-1036,web-app,Button,onOpenProjectSource(item.projectId!)} > Open Project,,,Yes,apps/web/src/WorkspaceConversation.tsx,185
+CTRL-1037,web-app,Button,Save,,,Implicit/Form/Wrapper,apps/web/src/WorkspaceConversation.tsx,262
+CTRL-1038,web-app,Button,setRenamingId(null)}> Cancel,,,Yes,apps/web/src/WorkspaceConversation.tsx,265
+CTRL-1039,web-app,Button,onResumeThread(thread.id)} > ` : `Resume: $`},,,Yes,apps/web/src/WorkspaceConversation.tsx,271
+CTRL-1040,web-app,Button,Button@279,,,Yes,apps/web/src/WorkspaceConversation.tsx,279
+CTRL-1041,web-app,Button,onDeleteThread(thread.id)} > Delete,,,Yes,apps/web/src/WorkspaceConversation.tsx,289

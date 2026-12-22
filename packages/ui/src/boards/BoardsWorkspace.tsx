@@ -3,11 +3,14 @@ import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/work
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BOARD_BROWSE_CATEGORIES,
+  BOARD_TASK_STATUS_VALUES,
+  BOARD_WORK_SPACE_PROGRESS_VALUES,
   BoardLayout,
   BoardListSort,
   BoardPlacementItem,
   BoardSectionItem,
   BoardSummaryItem,
+  isEligibleProgressTargetKind,
   sortBoards
 } from '@cwos/domain';
 import { Button } from '../components/Button';
@@ -15,7 +18,7 @@ import { Dialog } from '../components/Overlays';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState } from '../components/StructureAndForms';
-import { Input, Checkbox, Button as AntButton } from 'antd';
+import { Input, Checkbox, Button as AntButton, Select, Tag } from 'antd';
 
 export interface BoardDetailsPayload {
   board: BoardSummaryItem;
@@ -92,6 +95,11 @@ export interface BoardsWorkspaceProps {
     sortOrder: number
   ) => Promise<void>;
   onRemovePlacement: (boardId: string, placementId: string) => Promise<void>;
+  onUpdatePlacementProgress?: (
+    boardId: string,
+    placement: BoardPlacementItem,
+    nextValue: string
+  ) => Promise<void>;
   onBrowsePickerItems?: (params: { category?: string; q?: string }) => Promise<BoardPickerItem[]>;
   onOpenProject?: (projectId: string) => void;
   onOpenSourceItem?: (placement: BoardPlacementItem) => void;
@@ -142,6 +150,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
   onAddPlacement,
   onMovePlacement,
   onRemovePlacement,
+  onUpdatePlacementProgress,
   onBrowsePickerItems,
   onOpenProject,
   onOpenSourceItem
@@ -214,6 +223,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
   const [renameSectionDraft, setRenameSectionDraft] = useState('');
   const [sectionMenuId, setSectionMenuId] = useState<string | null>(null);
   const [cardMenuId, setCardMenuId] = useState<string | null>(null);
+  const [savingProgressId, setSavingProgressId] = useState<string | null>(null);
   const [moveCardId, setMoveCardId] = useState<string | null>(null);
   const [dragCardId, setDragCardId] = useState<string | null>(null);
   const [dragSectionId, setDragSectionId] = useState<string | null>(null);
@@ -600,6 +610,47 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
             <div style={{ fontSize: '11px', color: 'var(--cw-text-secondary)', marginTop: '2px' }}>
               {isUnavailable ? (p.unavailableReason || 'Access revoked or unavailable') : p.targetKind.replace(/_/g, ' ')}
             </div>
+            {!isUnavailable && isEligibleProgressTargetKind(p.targetKind) && activeBoard ? (
+              <div
+                style={{ marginTop: 6 }}
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                data-testid={`board-card-progress-${p.id}`}
+              >
+                {p.canEditProgress && !isRestricted && onUpdatePlacementProgress ? (
+                  <Select<string>
+                    size="small"
+                    aria-label={`Progress for ${p.label}`}
+                    data-testid={`board-card-progress-select-${p.id}`}
+                    value={p.progress ?? (p.targetKind === 'task' ? 'to_do' : 'Not Started')}
+                    loading={savingProgressId === p.id}
+                    disabled={savingProgressId === p.id}
+                    style={{ minWidth: 132 }}
+                    options={
+                      p.targetKind === 'task'
+                        ? BOARD_TASK_STATUS_VALUES.map((v): { value: string; label: string } => ({
+                            value: v,
+                            label: v === 'to_do' ? 'To Do' : v === 'in_progress' ? 'In Progress' : 'Completed'
+                          }))
+                        : BOARD_WORK_SPACE_PROGRESS_VALUES.map((v): { value: string; label: string } => ({
+                            value: v,
+                            label: v
+                          }))
+                    }
+                    onChange={(nextValue: string) => {
+                      setSavingProgressId(p.id);
+                      void onUpdatePlacementProgress(activeBoard.board.id, p, nextValue).finally(() => {
+                        setSavingProgressId((cur) => (cur === p.id ? null : cur));
+                      });
+                    }}
+                  />
+                ) : (
+                  <Tag data-testid={`board-card-progress-readonly-${p.id}`}>
+                    {p.progress ?? (p.targetKind === 'task' ? 'To Do' : 'Not Started')}
+                  </Tag>
+                )}
+              </div>
+            ) : null}
           </div>
 
           {!isRestricted ? (

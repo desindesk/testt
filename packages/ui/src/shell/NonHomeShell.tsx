@@ -16,7 +16,7 @@ import {
 import { HierarchyNode, HierarchyTree } from '../components/StructureAndForms';
 import { AskSearchComposer } from './AskSearchComposer';
 import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
-import { Button } from 'antd';
+import { Badge, Button, Layout, Tooltip } from 'antd';
 
 export type MyWorkSection =
   | 'my_projects'
@@ -260,10 +260,12 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
           <PanelIcon size={16} />
         </Button>
       ) : onToggleCollapse ? (
-        <Button type="text" className="cw-sidebar-toggle-btn" data-testid="sidebar-collapse-btn" aria-expanded={open} title="Collapse sidebar" onClick={onToggleCollapse}>
-          <PanelIcon size={16} />
-          <span className="cw-sr-only">Hide My Work sidebar</span>
-        </Button>
+        <Tooltip title="Collapse sidebar">
+          <Button type="text" className="cw-sidebar-toggle-btn" data-testid="sidebar-collapse-btn" aria-expanded={open} onClick={onToggleCollapse}>
+            <PanelIcon size={16} />
+            <span className="cw-sr-only">Hide My Work sidebar</span>
+          </Button>
+        </Tooltip>
       ) : null}
     </div>
     <nav aria-label="My Work sections" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -304,9 +306,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
           </span>
           <span>Chat</span>
           {chatUnread ? (
-            <span className="cw-chat-badge cw-sidebar-badge" data-testid="chat-unread-badge" aria-hidden="true">
-              {chatUnread > 99 ? '99+' : chatUnread}
-            </span>
+            <Badge count={chatUnread} overflowCount={99} size="small" className="cw-sidebar-badge" data-testid="chat-unread-badge" />
           ) : null}
         </Button>
       ) : null}
@@ -324,7 +324,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
         borderTop: '1px solid var(--cw-border-subtle)'
       }}
     >
-      <Button type="text" data-testid="pin-section-toggle" aria-expanded={quickAccessOpen} onClick={toggleQuickAccess} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', letterSpacing: '0.02em' }}>
+      <Button type="text" data-testid="pin-section-toggle" aria-expanded={quickAccessOpen} onClick={toggleQuickAccess} style={{ textAlign: 'start', display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', letterSpacing: '0.02em' }}>
         <span>Pinned</span>
         <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center' }}>
           {quickAccessOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -599,6 +599,7 @@ export interface NonHomeShellProps {
   isHome?: boolean;
   hideBottomAskSearch?: boolean;
   onSubmitAskSearch: (query: string) => void;
+  rightCompanion?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -627,13 +628,14 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   isHome = false,
   hideBottomAskSearch = false,
   onSubmitAskSearch,
+  rightCompanion,
   children
 }) => {
   const isAdminOrOwner = role === 'admin' || role === 'owner';
   const showBottomComposer = !isHome && !hideBottomAskSearch;
 
   return (
-    <div className="cw-nonhome-body">
+    <Layout className="cw-nonhome-body" hasSider>
       <MyWorkSidebar
         open={sidebarOpen}
         mobile={mobile}
@@ -699,6 +701,7 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
           <AskSearchComposer variant="bottom" scope={composerScope} isSubmitting={composerSubmitting} aiAvailable={aiAvailable} onSubmitQuery={onSubmitAskSearch} />
         ) : null}
       </main>
-    </div>
+      {rightCompanion}
+    </Layout>
   );
 };

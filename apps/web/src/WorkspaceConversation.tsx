@@ -167,29 +167,29 @@ export function WorkspaceConversation({
                     ) : null}
                     {turn.answer ? <p style={{ margin: 0, color: 'var(--cw-text-primary)' }}>{turn.answer}</p> : null}
                     {turn.evidence.length > 0 ? (
-                      <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         {turn.evidence.map((item) => (
-                          <li key={item.sourceRecordId}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-                              <span>{item.citableExcerptOrField ?? item.sourceTitle ?? item.sourceRecordId}</span>
-                              {item.sourceType === 'task' && onOpenTask ? (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => onOpenTask(item.sourceRecordId, item.projectId ?? null)}
-                                >
-                                  Open Task
-                                </Button>
-                              ) : item.projectId && onOpenProjectSource ? (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => onOpenProjectSource(item.projectId!)}
-                                >
-                                  Open Project
-                                </Button>
-                              ) : null}
-                            </div>
+                          <li key={item.sourceRecordId} className="cw-search-result-card">
+                            <span style={{ color: 'var(--cw-text-primary)', fontWeight: 500 }}>
+                              {item.citableExcerptOrField ?? item.sourceTitle ?? item.sourceRecordId}
+                            </span>
+                            {item.sourceType === 'task' && onOpenTask ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onOpenTask(item.sourceRecordId, item.projectId ?? null)}
+                              >
+                                Open Task
+                              </Button>
+                            ) : item.projectId && onOpenProjectSource ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onOpenProjectSource(item.projectId!)}
+                              >
+                                Open Project
+                              </Button>
+                            ) : null}
                           </li>
                         ))}
                       </ul>

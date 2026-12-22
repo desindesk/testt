@@ -23,6 +23,7 @@ import {
   FileTextOutlined,
   FolderFilled as AntFolderFilled,
   FolderOutlined,
+  HddOutlined,
   HolderOutlined,
   HomeFilled as AntHomeFilled,
   HomeOutlined,
@@ -103,6 +104,7 @@ export const DragHandleIcon = wrap(HolderOutlined, 14);
 export const AttachIcon = wrap(PaperClipOutlined, 18);
 export const EmojiIcon = wrap(SmileOutlined, 18);
 export const ChatIcon = wrap(MessageOutlined, 18);
+export const StorageIcon = wrap(HddOutlined, 18);
 
 /* ── AI & Search (official RobotOutlined) ── */
 export const Sparkle = wrap(RobotOutlined, 20);
@@ -149,6 +151,7 @@ export const DestinationIcon: FC<{
     | 'library'
     | 'people'
     | 'contacts'
+    | 'settings'
     | 'org_settings'
     | 'my_projects'
     | 'boards'
@@ -156,6 +159,7 @@ export const DestinationIcon: FC<{
     | 'schedule'
     | 'meetings'
     | 'chat'
+    | 'storage'
     | 'pinned';
   size?: number;
 }> = ({ kind, size = 22 }) => {
@@ -172,6 +176,7 @@ export const DestinationIcon: FC<{
       return <TeamOutlined style={style} aria-hidden="true" />;
     case 'contacts':
       return <ContactsOutlined style={style} aria-hidden="true" />;
+    case 'settings':
     case 'org_settings':
       return <SettingOutlined style={style} aria-hidden="true" />;
     case 'boards':
@@ -184,6 +189,8 @@ export const DestinationIcon: FC<{
       return <TeamOutlined style={style} aria-hidden="true" />;
     case 'chat':
       return <MessageOutlined style={style} aria-hidden="true" />;
+    case 'storage':
+      return <HddOutlined style={style} aria-hidden="true" />;
     case 'pinned':
       return <PushpinOutlined style={style} aria-hidden="true" />;
   }

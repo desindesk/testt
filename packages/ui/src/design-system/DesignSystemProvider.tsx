@@ -3,9 +3,10 @@ import enGB from 'antd/locale/en_GB';
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSystemAppearance, type AppearanceMode } from './appearance.js';
 import { buildAntdCssVariables } from './antdTokenBridge.js';
+import { LIGHT_ANTD_BUTTON_TOKENS, LIGHT_ANTD_COLOR_TOKENS } from './colorFoundation.js';
 
 /**
- * The application's one design foundation: official Ant Design 6.7.2.
+ * The application's one permanent design foundation: official Ant Design 6.7.4.
  *
  * - Official default and dark theme algorithms; no seed, map or alias token is overridden.
  * - Light, Dark or System appearance (the only appearance choice), following the OS live for System.
@@ -17,11 +18,27 @@ import { buildAntdCssVariables } from './antdTokenBridge.js';
  * (see antdTokenBridge), so every surface follows the same Ant Design values in both modes.
  */
 export function buildThemeConfig(options: { isDark: boolean; reducedMotion: boolean; coarsePointer?: boolean }): ThemeConfig {
+  const token = options.isDark
+    ? options.reducedMotion
+      ? { motion: false }
+      : undefined
+    : {
+        ...LIGHT_ANTD_COLOR_TOKENS,
+        ...(options.reducedMotion ? { motion: false } : {})
+      };
+
+  const components: ThemeConfig['components'] = {};
+  if (!options.isDark) {
+    components.Button = LIGHT_ANTD_BUTTON_TOKENS;
+  }
+  if (options.coarsePointer) {
+    components.Menu = { itemHeight: 44 };
+  }
+
   return {
     algorithm: options.isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-    token: options.reducedMotion ? { motion: false } : undefined,
-    // Finger-sized menu rows on touch screens, through Menu's own component token.
-    components: options.coarsePointer ? { Menu: { itemHeight: 44 } } : undefined
+    token,
+    components: Object.keys(components).length > 0 ? components : undefined
   };
 }
 
@@ -53,7 +70,7 @@ export function DesignSystemProvider({ children, appearance }: DesignSystemProvi
     () => buildThemeConfig({ isDark, reducedMotion, coarsePointer }),
     [isDark, reducedMotion, coarsePointer]
   );
-  const cssVariables = useMemo(() => buildAntdCssVariables(theme.getDesignToken(themeConfig)), [themeConfig]);
+  const cssVariables = useMemo(() => buildAntdCssVariables(theme.getDesignToken(themeConfig), isDark), [themeConfig, isDark]);
 
   useLayoutEffect(() => {
     if (typeof document === 'undefined') return;

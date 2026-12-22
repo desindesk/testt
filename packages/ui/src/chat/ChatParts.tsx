@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { ChatAttachment, ChatMessage } from '@cwos/domain';
 import { AttachIcon, CloseIcon } from '../components/Icons';
-import { Button } from 'antd';
+import { Avatar as AntAvatar, Button } from 'antd';
 
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅'];
 /** A small everyday set. The operating system's emoji keyboard covers the rest. */
@@ -16,7 +16,9 @@ export const initials = (name: string) => {
 };
 
 export const Avatar: React.FC<{ name: string; size?: number }> = ({ name, size = 36 }) => (
-  <span className="cw-chat-avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.36 }}>{initials(name)}</span>
+  <AntAvatar size={size} className="cw-chat-avatar" aria-hidden="true" style={{ backgroundColor: 'var(--cw-avatar-bg)', fontSize: size * 0.36, flexShrink: 0 }}>
+    {initials(name)}
+  </AntAvatar>
 );
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();

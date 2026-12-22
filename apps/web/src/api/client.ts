@@ -1661,6 +1661,61 @@ export const webApiClient = {
     });
   },
 
+  verifyStorageLocation(body: { kind: 'local' | 'nas' | 'cloud'; location: string; providerLabel?: string }) {
+    return apiFetch<{
+      status:
+        | 'not_connected'
+        | 'connecting'
+        | 'connected'
+        | 'read_only'
+        | 'unavailable'
+        | 'permission_denied'
+        | 'auth_required'
+        | 'failed';
+      writable: boolean;
+      resolvedPath: string | null;
+      message: string;
+    }>('/v1/sources/storage/verify', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  createPhysicalProjectDirectory(body: { rootPath: string; projectName: string }) {
+    return apiFetch<{
+      created: boolean;
+      directoryPath: string;
+      rootPath: string;
+    }>('/v1/sources/storage/create-project-dir', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  browseStorageDirectory(body: { rootPath: string; relativePath?: string; limit?: number }) {
+    return apiFetch<{
+      rootPath: string;
+      currentPath: string;
+      relativePath: string;
+      parentRelativePath: string | null;
+      totalEntries: number;
+      truncated: boolean;
+      entries: Array<{
+        name: string;
+        relativePath: string;
+        fullPath: string;
+        isDirectory: boolean;
+        sizeBytes: number | null;
+        extension: string;
+        modifiedAt: string | null;
+        inaccessible?: boolean;
+      }>;
+    }>('/v1/sources/storage/browse', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
   // Phase 11 — Organisation Contacts & Project Contacts
   listContactPeople(lifecycle: 'active' | 'archived' = 'active') {
     return apiFetch<{
@@ -2332,6 +2387,22 @@ export const webApiClient = {
     return apiFetch<{ removedPlacementId: string }>(
       `/v1/boards/${encodeURIComponent(boardId)}/placements/${encodeURIComponent(placementId)}`,
       { method: 'DELETE' }
+    );
+  },
+
+  updateBoardPlacementProgress(boardId: string, placementId: string, value: string) {
+    return apiFetch<{
+      placementId: string;
+      targetKind: string;
+      targetId: string;
+      projectId: string | null;
+      progress: string;
+    }>(
+      `/v1/boards/${encodeURIComponent(boardId)}/placements/${encodeURIComponent(placementId)}/progress`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ value })
+      }
     );
   },
 

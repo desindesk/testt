@@ -46,7 +46,8 @@ import {
   errorText,
   fieldStyle
 } from './TaskParts';
-import { Input, Select, Checkbox } from 'antd';
+import dayjs from 'dayjs';
+import { DatePicker, Input, Select, Checkbox } from 'antd';
 
 export interface TaskCreateInput {
   /** Also becomes the Task's id, so an offline save and an online retry are one Task. */
@@ -1044,19 +1045,19 @@ export const CreatePanel: React.FC<{
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
           <Field label="Start">
-            <Input
-              type="date"
-              value={form.startDate ?? ''}
-              onChange={(e) => set({ startDate: e.target.value || null })}
-              style={fieldStyle}
+            <DatePicker
+              value={form.startDate ? dayjs(form.startDate) : null}
+              onChange={(_date, dateString) => set({ startDate: typeof dateString === 'string' && dateString ? dateString : null })}
+              style={{ ...fieldStyle, width: '100%' }}
+              placeholder="Select Date"
             />
           </Field>
           <Field label="Due">
-            <Input
-              type="date"
-              value={form.dueDate ?? ''}
-              onChange={(e) => set({ dueDate: e.target.value || null })}
-              style={fieldStyle}
+            <DatePicker
+              value={form.dueDate ? dayjs(form.dueDate) : null}
+              onChange={(_date, dateString) => set({ dueDate: typeof dateString === 'string' && dateString ? dateString : null })}
+              style={{ ...fieldStyle, width: '100%' }}
+              placeholder="Select Date"
             />
           </Field>
         </div>

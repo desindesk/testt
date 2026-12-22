@@ -8,7 +8,6 @@ import {
   BrandedBootstrapLoader,
   GlobalHeader,
   HomeHub,
-  OwnerExpiryReminderModal,
   computeTimeOfDayGreeting,
   formatHomeCurrentDate
 } from '@cwos/ui';

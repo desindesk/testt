@@ -680,7 +680,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
             </p>
           ) : (
             visibleCompanies.map((comp) => (
-              <AntButton type="text" key={comp.id} onClick={() => void onSelectCompany(comp.id)} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <AntButton type="text" key={comp.id} onClick={() => void onSelectCompany(comp.id)} style={{ textAlign: 'start', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: '14px', fontWeight: 500 }}>{comp.name}</span>
                 {comp.lifecycle === 'archived' ? <StatusPill tone="neutral">Archived</StatusPill> : null}
               </AntButton>

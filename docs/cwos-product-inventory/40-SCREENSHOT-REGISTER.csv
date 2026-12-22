@@ -1,0 +1,120 @@
+Screenshot ID,Module,Platform,App Version,Original Repo Path,Verification Notes
+SHOT-001,MOD-L,Desktop Web,0.1.0,audit-output/boards-improvement/screenshots/01-desktop-light.png,Genuine existing repo capture
+SHOT-002,MOD-L,Desktop Web,0.1.0,audit-output/boards-improvement/screenshots/02-desktop-dark.png,Genuine existing repo capture
+SHOT-003,MOD-L,Desktop Web,0.1.0,audit-output/boards-improvement/screenshots/03-tablet-1024.png,Genuine existing repo capture
+SHOT-004,MOD-L,Mobile Viewport,0.1.0,audit-output/boards-improvement/screenshots/04-mobile-390.png,Genuine existing repo capture
+SHOT-005,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/after-1-home.png,Genuine existing repo capture
+SHOT-006,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/after-2-profile-hover.png,Genuine existing repo capture
+SHOT-007,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/after-3-profile-open.png,Genuine existing repo capture
+SHOT-008,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/after-4-stage-picker.png,Genuine existing repo capture
+SHOT-009,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/after-5-conversation.png,Genuine existing repo capture
+SHOT-010,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/after/after-6-meetings-390.png,Genuine existing repo capture
+SHOT-011,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/loading-1-meetings.png,Genuine existing repo capture
+SHOT-012,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/loading-2-error.png,Genuine existing repo capture
+SHOT-013,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/profile-1-rest.png,Genuine existing repo capture
+SHOT-014,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/profile-2-hover.png,Genuine existing repo capture
+SHOT-015,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/profile-3-open.png,Genuine existing repo capture
+SHOT-016,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/profile-4-dark.png,Genuine existing repo capture
+SHOT-017,MOD-L,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/profile-5-keyboard-focus.png,Genuine existing repo capture
+SHOT-018,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/search-1-suggestion.png,Genuine existing repo capture
+SHOT-019,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/search-2-processing.png,Genuine existing repo capture
+SHOT-020,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/search-3-cancelled.png,Genuine existing repo capture
+SHOT-021,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/search-4-error.png,Genuine existing repo capture
+SHOT-022,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/stage-1-picker.png,Genuine existing repo capture
+SHOT-023,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/stage-2-duplicate.png,Genuine existing repo capture
+SHOT-024,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/stage-3-added-long-name.png,Genuine existing repo capture
+SHOT-025,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/stage-4-configure.png,Genuine existing repo capture
+SHOT-026,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/stage-5-bottom-edge.png,Genuine existing repo capture
+SHOT-027,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/after/stage-6-mobile-width.png,Genuine existing repo capture
+SHOT-028,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/stage-7-member-picker.png,Genuine existing repo capture
+SHOT-029,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/touch-1-menu-dark.png,Genuine existing repo capture
+SHOT-030,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/after/touch-2-drawer.png,Genuine existing repo capture
+SHOT-031,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/before/before-1-home.png,Genuine existing repo capture
+SHOT-032,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/before/before-2-profile-hover.png,Genuine existing repo capture
+SHOT-033,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/before/before-3-profile-open.png,Genuine existing repo capture
+SHOT-034,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/before/before-4-stage-picker.png,Genuine existing repo capture
+SHOT-035,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/before/before-5-conversation.png,Genuine existing repo capture
+SHOT-036,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/before/before-6-meetings-390.png,Genuine existing repo capture
+SHOT-037,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-ai-conversation.png,Genuine existing repo capture
+SHOT-038,MOD-L,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-boards.png,Genuine existing repo capture
+SHOT-039,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-contacts.png,Genuine existing repo capture
+SHOT-040,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-help-guide.png,Genuine existing repo capture
+SHOT-041,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-home.png,Genuine existing repo capture
+SHOT-042,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-library.png,Genuine existing repo capture
+SHOT-043,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-meetings.png,Genuine existing repo capture
+SHOT-044,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-my-projects.png,Genuine existing repo capture
+SHOT-045,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-organisation-settings.png,Genuine existing repo capture
+SHOT-046,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-people.png,Genuine existing repo capture
+SHOT-047,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-profile-settings.png,Genuine existing repo capture
+SHOT-048,MOD-L,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-project-dashboard.png,Genuine existing repo capture
+SHOT-049,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-project-overview.png,Genuine existing repo capture
+SHOT-050,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-project-work-space.png,Genuine existing repo capture
+SHOT-051,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-projects.png,Genuine existing repo capture
+SHOT-052,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-schedule.png,Genuine existing repo capture
+SHOT-053,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-1920-tasks.png,Genuine existing repo capture
+SHOT-054,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-ai-conversation.png,Genuine existing repo capture
+SHOT-055,MOD-L,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-boards.png,Genuine existing repo capture
+SHOT-056,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-contacts.png,Genuine existing repo capture
+SHOT-057,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-help-guide.png,Genuine existing repo capture
+SHOT-058,MOD-B,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-home.png,Genuine existing repo capture
+SHOT-059,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-library.png,Genuine existing repo capture
+SHOT-060,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-meetings.png,Genuine existing repo capture
+SHOT-061,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-my-projects.png,Genuine existing repo capture
+SHOT-062,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-organisation-settings.png,Genuine existing repo capture
+SHOT-063,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-people.png,Genuine existing repo capture
+SHOT-064,MOD-B,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-profile-settings.png,Genuine existing repo capture
+SHOT-065,MOD-L,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-project-dashboard.png,Genuine existing repo capture
+SHOT-066,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-project-overview.png,Genuine existing repo capture
+SHOT-067,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-project-work-space.png,Genuine existing repo capture
+SHOT-068,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-projects.png,Genuine existing repo capture
+SHOT-069,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-schedule.png,Genuine existing repo capture
+SHOT-070,MOD-F,Mobile Viewport,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-390-tasks.png,Genuine existing repo capture
+SHOT-071,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-ai-conversation.png,Genuine existing repo capture
+SHOT-072,MOD-L,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-boards.png,Genuine existing repo capture
+SHOT-073,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-contacts.png,Genuine existing repo capture
+SHOT-074,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-help-guide.png,Genuine existing repo capture
+SHOT-075,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-home.png,Genuine existing repo capture
+SHOT-076,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-library.png,Genuine existing repo capture
+SHOT-077,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-meetings.png,Genuine existing repo capture
+SHOT-078,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-my-projects.png,Genuine existing repo capture
+SHOT-079,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-organisation-settings.png,Genuine existing repo capture
+SHOT-080,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-people.png,Genuine existing repo capture
+SHOT-081,MOD-B,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-profile-settings.png,Genuine existing repo capture
+SHOT-082,MOD-L,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-project-dashboard.png,Genuine existing repo capture
+SHOT-083,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-project-overview.png,Genuine existing repo capture
+SHOT-084,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-project-work-space.png,Genuine existing repo capture
+SHOT-085,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-projects.png,Genuine existing repo capture
+SHOT-086,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-schedule.png,Genuine existing repo capture
+SHOT-087,MOD-F,Desktop Web,0.1.0,docs/adaptive-ui-evidence/screenshots/responsive/fit-768-tasks.png,Genuine existing repo capture
+SHOT-088,MOD-B,Windows Desktop (Packaged),0.1.0,docs/adaptive-ui-evidence/screenshots/windows-exe/native-home-dark.png,Genuine existing repo capture
+SHOT-089,MOD-B,Windows Desktop (Packaged),0.1.0,docs/adaptive-ui-evidence/screenshots/windows-exe/native-profile-hover.png,Genuine existing repo capture
+SHOT-090,MOD-F,Windows Desktop (Packaged),0.1.0,docs/adaptive-ui-evidence/screenshots/windows-exe/native-stage-renamed.png,Genuine existing repo capture
+SHOT-091,MOD-F,Desktop Web,0.1.0,docs/audit/evidence/local-demo/demo-01-entry.png,Genuine existing repo capture
+SHOT-092,MOD-B,Desktop Web,0.1.0,docs/audit/evidence/local-demo/demo-02-home.png,Genuine existing repo capture
+SHOT-093,MOD-F,Desktop Web,0.1.0,docs/audit/evidence/local-demo/demo-03-task.png,Genuine existing repo capture
+SHOT-094,MOD-F,Desktop Web,0.1.0,docs/audit/evidence/local-demo/demo-04-relaunch.png,Genuine existing repo capture
+SHOT-095,MOD-F,Desktop Web,0.1.0,docs/audit/evidence/local-demo/sync-01-browser-signin-page.png,Genuine existing repo capture
+SHOT-096,MOD-F,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/local-demo/sync-02-exe-sees-browser-project.png,Genuine existing repo capture
+SHOT-097,MOD-F,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/local-demo/sync-03-browser-sees-exe-project.png,Genuine existing repo capture
+SHOT-098,MOD-F,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/packaged-app/flow-00-entry.png,Genuine existing repo capture
+SHOT-099,MOD-B,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/packaged-app/flow-01-home.png,Genuine existing repo capture
+SHOT-100,MOD-F,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/packaged-app/flow-02-workspace.png,Genuine existing repo capture
+SHOT-101,MOD-F,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/packaged-app/flow-03-task.png,Genuine existing repo capture
+SHOT-102,MOD-L,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/packaged-app/flow-04-dashboard.png,Genuine existing repo capture
+SHOT-103,MOD-F,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/packaged-app/flow-06-billing.png,Genuine existing repo capture
+SHOT-104,MOD-F,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/packaged-app/flow-07-relaunch-task.png,Genuine existing repo capture
+SHOT-105,MOD-F,Windows Desktop (Packaged),0.1.0,docs/audit/evidence/packaged-app/installed-window.png,Genuine existing repo capture
+SHOT-106,MOD-W,Desktop Web,0.1.0,docs/audit/evidence/storage-first/01-home-or-signin.png,Genuine existing repo capture
+SHOT-107,MOD-W,Mobile Viewport,0.1.0,docs/audit/evidence/storage-first/04-mobile-responsive.png,Genuine existing repo capture
+SHOT-108,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-initial-run/test-failed-1.png,Genuine existing repo capture
+SHOT-109,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-initial-run/test-failed-2.png,Genuine existing repo capture
+SHOT-110,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-project-shortcut/phase05-desktop-project-team.png,Genuine existing repo capture
+SHOT-111,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-project-shortcut/phase05-desktop-projects-browser.png,Genuine existing repo capture
+SHOT-112,MOD-F,Mobile Viewport,0.1.0,docs/usability-evidence/chrome-project-shortcut/phase05-mobile-projects.png,Genuine existing repo capture
+SHOT-113,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-project-shortcut/test-finished-1.png,Genuine existing repo capture
+SHOT-114,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-project-shortcut/test-finished-2.png,Genuine existing repo capture
+SHOT-115,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-project-shortcut/test-finished-3.png,Genuine existing repo capture
+SHOT-116,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-verified-run/project-tasks-desktop.png,Genuine existing repo capture
+SHOT-117,MOD-F,Mobile Viewport,0.1.0,docs/usability-evidence/chrome-verified-run/task-detail-mobile.png,Genuine existing repo capture
+SHOT-118,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-verified-run/test-finished-1.png,Genuine existing repo capture
+SHOT-119,MOD-F,Desktop Web,0.1.0,docs/usability-evidence/chrome-verified-run/test-finished-2.png,Genuine existing repo capture

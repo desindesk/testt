@@ -298,6 +298,7 @@ export type SaveLocalDraftAndEnqueueInput = z.infer<typeof SaveLocalDraftAndEnqu
 export interface SourceSelectionTicket {
   selectionToken: string;
   label: string;
+  resolvedPath?: string;
   selectionKind?: 'folder' | 'files';
   providerKind: 'local_fs' | 'nas_smb';
   cancelled: boolean;
