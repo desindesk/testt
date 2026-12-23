@@ -1,0 +1,24 @@
+﻿ID,Preferred word,Meaning,Avoid,Where,State
+TERM-01,Pin,Personal shortcuts in the sidebar,"Pinned, Quick Access",Sidebar,Fixed. Exact approved label.
+TERM-02,Work Space,The Project’s files,"Files, Workspace",Project tab,Keep. “workspace” is also used for the whole app in the search field.
+TERM-03,Complete,A finished Task,"Done, Completed",Tasks,Proposed
+TERM-04,Trash,"Deleted native records, 30 days","Recently deleted, Bin","Tasks, Projects, Boards, Notes",Proposed. §20C uses both names.
+TERM-05,Archive,"Finished, read-only, kept",Close,"Projects, Contacts, Teams",Keep
+TERM-06,Delete,Move a native record to Trash,Remove,Records,Keep
+TERM-07,Remove,Take a reference or person out. The record stays.,Delete,"Boards, files, members",Keep
+TERM-08,Delete from Storage,Erase the real file,Delete file,"Work Space, Library",Keep exactly
+TERM-09,Hide,Hide from this view only,Remove,Work Space,Keep
+TERM-10,Stage,"Phase of a file, set by the Organisation","Status, Phase",Work Space,Keep
+TERM-11,Progress,State of work on a file,Status,Work Space,Keep
+TERM-12,Status,State of a Task,"Progress, Stage",Tasks,Keep
+TERM-13,Team,A named group of members that can be linked to Projects,Group,"People, Project Team",Keep. Groups confer no access.
+TERM-14,Member,A person in the Organisation,"User, Employee",People,Keep
+TERM-15,Contact,A person outside the Organisation,"Member, Person",Contacts,Keep
+TERM-16,Connections,Linked storage and services,"Storage, Integrations",Organisation Settings,Keep. Say “storage” in the text beneath.
+TERM-17,Organisation,The studio,"Workspace, Company, Org",Everywhere,Keep
+TERM-18,Schedule,Calendar and Reminders,Calendar as the module name,Sidebar,Keep
+TERM-19,Event,A time without minutes,Appointment,Schedule,Keep
+TERM-20,Meeting,A time with Agenda and Minutes,Event,Meetings,Keep
+TERM-21,AI & Search,The one field that finds and answers,"Ask, Companion, Assistant","Home, header",Proposed. “Ask or search” is good as a hint.
+TERM-22,Saved on this device,"Kept locally, not yet accepted by the server","Queued, Outbox",Offline,Fixed
+TERM-23,Home style names,Say what the layout looks like,"Home Layout 01, 02, 03",Preferences,Proposed

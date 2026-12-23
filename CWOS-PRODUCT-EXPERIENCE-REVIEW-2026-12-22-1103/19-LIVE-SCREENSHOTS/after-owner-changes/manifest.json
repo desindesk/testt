@@ -1,0 +1,454 @@
+{
+ "manifest": [
+  {
+   "set": "after-owner-changes",
+   "file": "01-terms.png",
+   "name": "terms",
+   "note": "",
+   "persona": "edit",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Terms and Conditions"
+    ],
+    "btnH": [
+     32
+    ],
+    "radii": [
+     "6px"
+    ],
+    "fonts": {
+     "15/600": 1,
+     "20/600": 1,
+     "13/400": 2,
+     "14/400": 3
+    },
+    "controls": 2,
+    "primary": [
+     "Accept and continue rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-owner-changes",
+   "file": "02-home-guide-offer.png",
+   "name": "home-guide-offer",
+   "note": "",
+   "persona": "edit",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 29/600 Good afternoon, Ananya Sharma."
+    ],
+    "btnH": [
+     24,
+     32,
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/400": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13/400": 1,
+     "14/400": 2,
+     "13.5/500": 6
+    },
+    "controls": 13,
+    "primary": [
+     "Start the guide rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-owner-changes",
+   "file": "03-guide-step-1.png",
+   "name": "guide-step-1",
+   "note": "",
+   "persona": "edit",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Projects",
+     "H2 15/600 Find your Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 15,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/500": 14,
+     "15/600": 1
+    },
+    "controls": 56,
+    "primary": [
+     "+ New Project rgb(24, 33, 55)",
+     "Next rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-owner-changes",
+   "file": "04-guide-step-2.png",
+   "name": "guide-step-2",
+   "note": "",
+   "persona": "edit",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Timber Pavilion Competition",
+     "H2 16/600 Work Space starts empty",
+     "H2 15/600 Open Work Space"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 3,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "16/600": 1,
+     "15/600": 1
+    },
+    "controls": 48,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)",
+     "Add Files rgb(24, 33, 55)",
+     "Next rgb(66, 73, 86)"
+    ]
+   }
+  },
+  {
+   "set": "after-owner-changes",
+   "file": "05-page-tip.png",
+   "name": "page-tip",
+   "note": "",
+   "persona": "edit",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Close tip 14x14"
+    ],
+    "contrast": [],
+    "h": [
+     "H2 18/600 Library"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 1,
+     "12/600": 7,
+     "14/400": 15,
+     "13.5/400": 6,
+     "13/400": 5,
+     "18/600": 1,
+     "14/700": 3,
+     "14/500": 5
+    },
+    "controls": 42,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-owner-changes",
+   "file": "06-preferences-guide.png",
+   "name": "preferences-guide",
+   "note": "",
+   "persona": "edit",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Profile Information 116x22",
+     "Account & Security 119x22",
+     "Preferences 72x22",
+     "ant-switch css-13xtzji css-var-_r_0_ ant-switch-checked 44x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 Profile",
+     "H2 15/700 Guide and tips",
+     "H2 14/700 Keyboard shortcuts",
+     "H3 13/700 Fixed keys",
+     "H2 15/700 Notification Preferences",
+     "H2 14/700 Chat"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "100px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 23,
+     "12/400": 35,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 94,
+     "13.5/400": 6,
+     "13/400": 44,
+     "20/700": 1,
+     "15/700": 2,
+     "14/700": 4,
+     "13/700": 3,
+     "16/400": 1
+    },
+    "controls": 71,
+    "primary": [
+     "01 Current Home rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-owner-changes",
+   "file": "07-projects-member.png",
+   "name": "projects-member",
+   "note": "",
+   "persona": "edit",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Close tip 14x14",
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 1,
+     "12/600": 1,
+     "14/400": 14,
+     "13.5/400": 6,
+     "13/400": 5,
+     "20/600": 1,
+     "14/500": 14
+    },
+    "controls": 54,
+    "primary": [
+     "+ New Project rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-owner-changes",
+   "file": "08-chat-with-tip.png",
+   "name": "chat-with-tip",
+   "note": "",
+   "persona": "edit",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Karthik Subramanian .cw-chat-row cw-virtual-row"
+    ],
+    "small": [
+     "Close tip 14x14"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 18/600 Chat"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     38,
+     57
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "13/600": 2,
+     "12/400": 1,
+     "12/600": 1,
+     "14/400": 12,
+     "13.5/400": 6,
+     "13/400": 7,
+     "18/600": 1,
+     "12.96/600": 1,
+     "11/400": 1
+    },
+    "controls": 33,
+    "primary": [
+     "New rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

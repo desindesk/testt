@@ -1,0 +1,459 @@
+{
+ "manifest": [
+  {
+   "set": "smoke",
+   "file": "01-home.png",
+   "name": "home",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 29/600 Good morning, Karthik Subramanian."
+    ],
+    "btnH": [
+     32,
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/400": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 12,
+    "primary": []
+   }
+  },
+  {
+   "set": "smoke",
+   "file": "02-my-work.png",
+   "name": "my-work",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 My Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 12,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/500": 4
+    },
+    "controls": 41,
+    "primary": []
+   }
+  },
+  {
+   "set": "smoke",
+   "file": "03-projects.png",
+   "name": "projects",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Active",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 27,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/500": 14
+    },
+    "controls": 68,
+    "primary": [
+     "+ New Project rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "smoke",
+   "file": "04-work-space.png",
+   "name": "work-space",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "Projects",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Work Space",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "Concept",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Concept",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Concept",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Design Development",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Design Development",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Nearly Complete",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Design Development",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 74,
+     "12/600": 25,
+     "14/400": 115,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 173,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

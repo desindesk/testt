@@ -1,0 +1,348 @@
+{
+ "manifest": [
+  {
+   "set": "after-roles-view",
+   "file": "01-home.png",
+   "name": "home",
+   "note": "",
+   "persona": "view",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 29/600 Good afternoon, Sanjay Pillai."
+    ],
+    "btnH": [
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 11,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-roles-view",
+   "file": "02-projects.png",
+   "name": "projects",
+   "note": "",
+   "persona": "view",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/600": 1,
+     "14/400": 12,
+     "13.5/400": 6,
+     "13/400": 4,
+     "12/400": 1,
+     "20/600": 1,
+     "14/500": 14
+    },
+    "controls": 51,
+    "primary": [
+     "+ New Project rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-roles-view",
+   "file": "03-work-space.png",
+   "name": "work-space",
+   "note": "",
+   "persona": "view",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/600": 37,
+     "14/400": 112,
+     "13.5/400": 6,
+     "13/400": 4,
+     "12/400": 47,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 167,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-roles-view",
+   "file": "04-file-menu.png",
+   "name": "file-menu",
+   "note": "",
+   "persona": "view",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/600": 37,
+     "14/400": 116,
+     "13.5/400": 6,
+     "13/400": 4,
+     "12/400": 47,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 171,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-roles-view",
+   "file": "05-tasks.png",
+   "name": "tasks",
+   "note": "",
+   "persona": "view",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Tasks"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 7,
+     "13.5/400": 6,
+     "13/400": 4,
+     "12/400": 1,
+     "20/600": 1,
+     "14/600": 1
+    },
+    "controls": 28,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-roles-view",
+   "file": "06-people.png",
+   "name": "people",
+   "note": "",
+   "persona": "view",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button AM\nAarav Menon .",
+     "button:button AS\nAnanya Sharma .",
+     "button:button AV\nArjun Verma .",
+     "button:button DM\nDeepak Malhotra .",
+     "button:button DK\nDivya Krishnan .",
+     "button:button KS\nKarthik Subramanian .",
+     "button:button KR\nKavya Reddy .",
+     "button:button LS\nLakshmi Sundaram .",
+     "button:button MI\nMeera Iyer .",
+     "button:button NK\nNeha Kulkarni .",
+     "button:button NJ\nNikhil Joshi .",
+     "button:button PN\nPriya Nair .",
+     "button:button RK\nRohan Kapoor .",
+     "button:button SP\nSanjay Pillai .",
+     "button:button SB\nShruti Bose .",
+     "button:button SR\nSiddharth Rao .",
+     "button:button TB\nTara Bhatia .",
+     "button:button VD\nVikram Desai ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36,
+     51
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 19,
+     "13/600": 1,
+     "14/400": 6,
+     "13.5/400": 6,
+     "13/400": 5,
+     "12/400": 1,
+     "20/700": 1,
+     "14/500": 18
+    },
+    "controls": 47,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

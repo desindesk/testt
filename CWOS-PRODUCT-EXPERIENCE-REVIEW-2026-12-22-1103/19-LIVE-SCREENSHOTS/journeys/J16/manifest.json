@@ -1,0 +1,152 @@
+{
+ "manifest": [
+  {
+   "set": "journeys/J16",
+   "file": "01-detail.png",
+   "name": "detail",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 12.5,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 20/600 Tasks"
+    ],
+    "btnH": [
+     24,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 15,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 9,
+     "12/600": 1,
+     "20/600": 1,
+     "13/400": 3,
+     "13/600": 1,
+     "13/700": 1,
+     "12/700": 2
+    },
+    "controls": 28,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)",
+     "Comment rgb(240, 241, 244)"
+    ]
+   }
+  },
+  {
+   "set": "journeys/J16",
+   "file": "02-end.png",
+   "name": "end",
+   "note": "completed",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 12.5,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 20/600 Tasks"
+    ],
+    "btnH": [
+     24,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 15,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 9,
+     "12/600": 1,
+     "20/600": 1,
+     "13/400": 3,
+     "13/600": 1,
+     "13/700": 1,
+     "12/700": 2
+    },
+    "controls": 28,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)",
+     "Comment rgb(240, 241, 244)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

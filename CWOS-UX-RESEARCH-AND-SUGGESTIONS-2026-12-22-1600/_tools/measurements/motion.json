@@ -1,0 +1,143 @@
+{
+ "tasksPage": [
+  [
+   "transition 0.12s ease",
+   15
+  ],
+  [
+   "transition 0.2s cubic-bezier(0.645, 0.045, 0.355, 1",
+   14
+  ],
+  [
+   "transition 0.14s ease, ease",
+   12
+  ],
+  [
+   "transition 0.14s ease",
+   9
+  ],
+  [
+   "transition 0.3s ease",
+   9
+  ],
+  [
+   "transition 0.2s cubic-bezier(0.645, 0.045, 0.355, 1)",
+   9
+  ],
+  [
+   "transition 0.2s ease, ease",
+   9
+  ],
+  [
+   "transition 0.16s ease, ease",
+   4
+  ],
+  [
+   "transition 0.12s ease, ease, ease",
+   3
+  ],
+  [
+   "transition 0.2s cubic-bezier(0.12, 0.4, 0.29, 1.46)",
+   2
+  ],
+  [
+   "transition 0.15s ease, ease",
+   1
+  ],
+  [
+   "transition 0.22s cubic-bezier(0.22, 1, 0.36, 1",
+   1
+  ],
+  [
+   "transition 0.15s ease, ease, ease",
+   1
+  ]
+ ],
+ "newTaskPanelAnimations": [
+  [
+   "background-color",
+   140
+  ],
+  [
+   "color",
+   140
+  ],
+  [
+   "background-color",
+   200
+  ],
+  [
+   "border-bottom-color",
+   200
+  ],
+  [
+   "border-bottom-left-radius",
+   200
+  ],
+  [
+   "border-bottom-right-radius",
+   200
+  ],
+  [
+   "border-left-color",
+   200
+  ],
+  [
+   "border-right-color",
+   200
+  ]
+ ],
+ "contextMenuAnimations": [
+  [
+   "background-color",
+   200
+  ],
+  [
+   "opacity",
+   120
+  ]
+ ],
+ "dialogAnimations": [
+  [
+   "background-color",
+   61.57818712709398
+  ],
+  [
+   "opacity",
+   118.0215147743082
+  ],
+  [
+   "border-bottom-color",
+   300
+  ],
+  [
+   "border-left-color",
+   300
+  ],
+  [
+   "border-right-color",
+   300
+  ],
+  [
+   "border-top-color",
+   300
+  ]
+ ],
+ "durationsInTokensCss": {
+  "160ms": 2,
+  "260ms": 1,
+  "150ms": 10,
+  "220ms": 4,
+  "140ms": 3,
+  "120ms": 6,
+  "200ms": 8,
+  "180ms": 1,
+  "250ms": 1,
+  "320ms": 1,
+  "240ms": 1
+ },
+ "motionVariables": [
+  "--motion-fast: 0ms",
+  "--motion-base: 0ms"
+ ]
+}

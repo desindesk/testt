@@ -1,0 +1,48 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+AM
+Aarav Menon
+My Work
+Hide My Work sidebar
+My Projects
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+2
+Pinned
+Courtyard House
+Hillside Retreat
+Contemporary Dental Clinic
+Organisation Settings
+General
+Connections
+Subscription & Billing
+Organisation Management
+1. Subscription
+
+All core Creative Work OS features are included across every active-Member size band.
+
+30-Day Full Trial / Active
+Entitlement verified through: 2027-12-22
+Billing cadence: Monthly / Annual (configured via Stripe BILL-01)
+Manage Subscription
+Cancel Subscription (Owner)
+2. Members & Seats
+Active Organisation Members: 18
+Pending Invitations (do not consume seats): 1
+Applicable Pricing Band: Up to 20 Members
+
+Seats are Organisation-owned and immediately reusable when a Member departs. Downward billed-seat adjustments apply at the next billing cycle (monthly) or renewal (annual).
+
+3. Billing Details
+Edit
+Billing Contact: Not configured
+Legal Billing Address: Not configured
+4. Payment & Invoices
+Payment Method: No payment card required during 30-day trial.
+Invoices: No invoices generated yet (Stripe live billing portal pending BILL-01).

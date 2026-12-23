@@ -1,0 +1,307 @@
+{
+ "manifest": [
+  {
+   "set": "journeys/J12",
+   "file": "01-team-page.png",
+   "name": "team-page",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Interiors\n3 members\nEdit ."
+    ],
+    "small": [
+     "Interiors\n3 members\nEdit 205x22"
+    ],
+    "contrast": [
+     {
+      "t": "Projects",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Edit",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 17/600 Project Team",
+     "H3 15/600 Members",
+     "H3 15/600 Teams"
+    ],
+    "btnH": [
+     22,
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 13,
+     "13.5/400": 6,
+     "12/400": 13,
+     "13/400": 4,
+     "20/600": 1,
+     "14/500": 6,
+     "17/600": 1,
+     "15/600": 2,
+     "14/700": 4
+    },
+    "controls": 40,
+    "primary": [
+     "+ Add Members rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "journeys/J12",
+   "file": "02-link-team-dialog.png",
+   "name": "link-team-dialog",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Interiors\n3 members\nEdit ."
+    ],
+    "small": [
+     "Interiors\n3 members\nEdit 205x22"
+    ],
+    "contrast": [
+     {
+      "t": "Projects",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Edit",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 17/600 Project Team",
+     "H3 15/600 Members",
+     "H3 15/600 Teams"
+    ],
+    "btnH": [
+     22,
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "12/400": 13,
+     "13/400": 4,
+     "20/600": 1,
+     "14/500": 6,
+     "17/600": 1,
+     "15/600": 2,
+     "14/700": 4,
+     "16/600": 1
+    },
+    "controls": 45,
+    "primary": [
+     "+ Add Members rgb(24, 33, 55)",
+     "Add Team rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "journeys/J12",
+   "file": "03-end.png",
+   "name": "end",
+   "note": "completed",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Interiors\n3 members\nEdit ."
+    ],
+    "small": [
+     "Interiors\n3 members\nEdit 205x22"
+    ],
+    "contrast": [
+     {
+      "t": "Projects",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Edit",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 17/600 Project Team",
+     "H3 15/600 Members",
+     "H3 15/600 Teams"
+    ],
+    "btnH": [
+     22,
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "12/400": 13,
+     "13/400": 4,
+     "20/600": 1,
+     "14/500": 6,
+     "17/600": 1,
+     "15/600": 2,
+     "14/700": 4,
+     "16/600": 1
+    },
+    "controls": 45,
+    "primary": [
+     "+ Add Members rgb(24, 33, 55)",
+     "Add Team rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

@@ -1,0 +1,291 @@
+{
+ "manifest": [
+  {
+   "set": "chat",
+   "file": "01-chat.png",
+   "name": "chat",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Ananya Sharma, 1 unread .cw-chat-row cw-virtual-row"
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 18/600 Chat"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     57
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 11,
+     "13.5/400": 6,
+     "13/400": 9,
+     "18/600": 1,
+     "12.96/600": 1,
+     "11/400": 1,
+     "11/600": 1
+    },
+    "controls": 34,
+    "primary": [
+     "New rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "chat",
+   "file": "02-chat-conversation.png",
+   "name": "chat-conversation",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Ananya Sharma .cw-chat-row cw-virtual-row",
+     "button:button Ananya Sharma\nDirect message .cw-chat-title"
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 18/600 Chat",
+     "H2 15/600 Ananya Sharma"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     46,
+     57
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "13/600": 2,
+     "12/400": 4,
+     "12/600": 3,
+     "14/400": 15,
+     "13.5/400": 6,
+     "13/400": 11,
+     "18/600": 1,
+     "12.96/600": 1,
+     "11/400": 5,
+     "11.52/600": 1,
+     "15/600": 1,
+     "10.8333/400": 1
+    },
+    "controls": 40,
+    "primary": [
+     "New rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "chat",
+   "file": "03-chat-new.png",
+   "name": "chat-new",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Ananya Sharma .cw-chat-row cw-virtual-row",
+     "button:button Ananya Sharma\nDirect message .cw-chat-title"
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 18/600 Chat",
+     "H2 15/600 Ananya Sharma"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     46,
+     57
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "13/600": 2,
+     "12/400": 4,
+     "12/600": 3,
+     "14/400": 20,
+     "13.5/400": 6,
+     "13/400": 28,
+     "18/600": 1,
+     "12.96/600": 1,
+     "11/400": 5,
+     "11.52/600": 1,
+     "15/600": 1,
+     "10.8333/400": 1,
+     "16/600": 1,
+     "9.36/600": 17
+    },
+    "controls": 44,
+    "primary": [
+     "New rgb(24, 33, 55)",
+     "Start rgb(240, 241, 244)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

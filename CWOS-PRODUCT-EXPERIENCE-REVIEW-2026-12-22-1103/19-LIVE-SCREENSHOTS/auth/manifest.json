@@ -1,0 +1,203 @@
+{
+ "manifest": [
+  {
+   "set": "auth",
+   "file": "01-entry.png",
+   "name": "entry",
+   "note": "",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Sign in 42x22",
+     "Sign up 47x22"
+    ],
+    "contrast": [
+     {
+      "t": "Sign in",
+      "r": 3.72,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Sign in"
+    ],
+    "btnH": [
+     24,
+     32
+    ],
+    "radii": [
+     "6px",
+     "4px"
+    ],
+    "fonts": {
+     "15/600": 1,
+     "20/600": 1,
+     "14/400": 7,
+     "12/400": 2,
+     "13/500": 3
+    },
+    "controls": 9,
+    "primary": [
+     "Sign in rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "auth",
+   "file": "02-sign-up.png",
+   "name": "sign-up",
+   "note": "",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Sign in 42x22",
+     "Sign up 47x22"
+    ],
+    "contrast": [
+     {
+      "t": "Sign up",
+      "r": 3.72,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Create your account"
+    ],
+    "btnH": [
+     32
+    ],
+    "radii": [
+     "6px"
+    ],
+    "fonts": {
+     "15/600": 1,
+     "20/600": 1,
+     "14/400": 8,
+     "12/400": 2,
+     "13/500": 3
+    },
+    "controls": 8,
+    "primary": [
+     "Create account rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "auth",
+   "file": "03-forgot-password.png",
+   "name": "forgot-password",
+   "note": "",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Reset your password"
+    ],
+    "btnH": [
+     24,
+     32
+    ],
+    "radii": [
+     "6px",
+     "4px"
+    ],
+    "fonts": {
+     "15/600": 1,
+     "20/600": 1,
+     "13/400": 1,
+     "13/500": 2,
+     "14/400": 2
+    },
+    "controls": 3,
+    "primary": [
+     "Request password reset rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "auth",
+   "file": "04-sign-in-error.png",
+   "name": "sign-in-error",
+   "note": "",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Sign in 42x22",
+     "Sign up 47x22"
+    ],
+    "contrast": [
+     {
+      "t": "Sign in",
+      "r": 3.72,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Sign in"
+    ],
+    "btnH": [
+     24,
+     32
+    ],
+    "radii": [
+     "6px",
+     "4px"
+    ],
+    "fonts": {
+     "15/600": 1,
+     "20/600": 1,
+     "14/400": 7,
+     "12/400": 2,
+     "13/500": 3,
+     "13/400": 1
+    },
+    "controls": 9,
+    "primary": [
+     "Sign in rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+ ],
+ "bad": [
+  "401 GET /v1/auth/bootstrap",
+  "401 POST /v1/auth/login/email"
+ ]
+}

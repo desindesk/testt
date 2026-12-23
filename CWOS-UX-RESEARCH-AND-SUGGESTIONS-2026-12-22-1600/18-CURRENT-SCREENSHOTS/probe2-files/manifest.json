@@ -1,0 +1,328 @@
+{
+ "manifest": [
+  {
+   "set": "probe2-files",
+   "file": "01-shift-range.png",
+   "name": "shift-range",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 15,
+     "13/600": 2,
+     "12/400": 64,
+     "12/600": 31,
+     "14/400": 100,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 155,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe2-files",
+   "file": "02-move-to.png",
+   "name": "move-to",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<input id=\"_r_12_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"lis",
+     "<input id=\"_r_14_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"lis"
+    ],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 64,
+     "12/600": 31,
+     "14/400": 105,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7,
+     "16/600": 1
+    },
+    "controls": 159,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)",
+     "Move rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe2-files",
+   "file": "03-copy-to.png",
+   "name": "copy-to",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<input id=\"_r_12_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"lis",
+     "<input id=\"_r_14_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"lis"
+    ],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 64,
+     "12/600": 31,
+     "14/400": 104,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7,
+     "16/600": 1
+    },
+    "controls": 159,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)",
+     "Copy rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe2-files",
+   "file": "04-delete-from-storage.png",
+   "name": "delete-from-storage",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 15,
+     "13/600": 2,
+     "12/400": 64,
+     "12/600": 31,
+     "14/400": 103,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7,
+     "16/600": 1
+    },
+    "controls": 157,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)",
+     "Delete from Storage rgb(169, 46, 67)"
+    ]
+   }
+  },
+  {
+   "set": "probe2-files",
+   "file": "05-hide.png",
+   "name": "hide",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 14,
+     "13/600": 2,
+     "12/400": 60,
+     "12/600": 25,
+     "14/400": 86,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 139,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

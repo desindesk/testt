@@ -1,0 +1,43 @@
+[
+ {
+  "id": "J05",
+  "title": "Find drawing A-101 by browsing",
+  "persona": "lead",
+  "clicks": 3,
+  "fields": 0,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "",
+  "ms": 2725,
+  "errors": []
+ },
+ {
+  "id": "J05b",
+  "title": "Find drawing A-101 by search",
+  "persona": "lead",
+  "clicks": 1,
+  "fields": 1,
+  "keys": 2,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "lands on: Courtyard House Project Dashboard Work Space Overview Project Tasks Project Schedule Project Meetings Project Library More ▾ + Add ▾ + New F | file row selected: 0",
+  "ms": 1676,
+  "errors": []
+ },
+ {
+  "id": "J06",
+  "title": "Capture an idea as a Project Note",
+  "persona": "lead",
+  "clicks": 5,
+  "fields": 2,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "save status: Saved",
+  "ms": 3808,
+  "errors": [
+   "403 GET /v1/sources/connections?scope=organisation"
+  ]
+ }
+]

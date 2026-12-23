@@ -1,0 +1,31 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+RK
+Rohan Kapoor
+My Work
+Hide My Work sidebar
+My Projects
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+2
+Pin
+Lakeview Apartments
+Greenfield School
+Civic Library Extension
+Connections & Storage
+Connect Storage
+Connect real studio storage locations (Local Storage, NAS / Network, or supported Cloud Storage). Creative Work OS manages project metadata around your actual files without duplicating binaries.
+No storage locations connected yet. Connect a verified writable location before creating new Projects.
+Step 1 of 5
+Connect storage
+
+Your files stay in your own storage. Choose Connect Storage and pick the folder your studio works in.
+
+Skip guide
+Next

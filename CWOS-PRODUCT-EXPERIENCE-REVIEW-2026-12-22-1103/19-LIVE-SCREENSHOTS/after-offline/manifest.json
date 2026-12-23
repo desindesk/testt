@@ -1,0 +1,298 @@
+{
+ "manifest": [
+  {
+   "set": "after-offline",
+   "file": "01-work-space-offline.png",
+   "name": "work-space-offline",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 73,
+     "12/600": 37,
+     "14/400": 115,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 171,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-offline",
+   "file": "02-tasks-offline.png",
+   "name": "tasks-offline",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Tasks",
+     "H2 13/600 In Progress 3",
+     "H2 13/600 Not Started 6"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 13,
+     "13/600": 7,
+     "12/400": 1,
+     "12/600": 1,
+     "14/400": 16,
+     "13.5/400": 6,
+     "13/400": 36,
+     "20/600": 1,
+     "12/700": 12
+    },
+    "controls": 40,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-offline",
+   "file": "03-new-task-offline.png",
+   "name": "new-task-offline",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Tasks",
+     "H2 13/600 In Progress 3",
+     "H2 13/600 Not Started 6",
+     "H2 16/700 New Task"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 7,
+     "12/400": 9,
+     "12/600": 1,
+     "14/400": 21,
+     "13.5/400": 6,
+     "13/400": 33,
+     "20/600": 1,
+     "14/500": 9,
+     "16/700": 1
+    },
+    "controls": 49,
+    "primary": [
+     "+ New Task rgb(66, 73, 86)",
+     "Create Task rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-offline",
+   "file": "04-schedule-offline.png",
+   "name": "schedule-offline",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Schedule"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 3,
+     "12/600": 1,
+     "14/400": 16,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1
+    },
+    "controls": 36,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-offline",
+   "file": "05-back-online.png",
+   "name": "back-online",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 13/600 13 Dec 2026",
+     "H2 13/600 18 Dec 2026",
+     "H2 13/600 22 Dec 2026",
+     "H2 13/600 23 Dec 2026",
+     "H2 13/600 24 Dec 2026",
+     "H2 13/600 25 Dec 2026",
+     "H2 13/600 26 Dec 2026",
+     "H2 13/600 31 Dec 2026"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 11,
+     "12/400": 20,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 16,
+     "20/600": 1,
+     "13/700": 10
+    },
+    "controls": 49,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

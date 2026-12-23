@@ -1,0 +1,329 @@
+{
+ "manifest": [
+  {
+   "set": "probe3",
+   "file": "01-after-hide.png",
+   "name": "after-hide",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 15,
+     "13/600": 2,
+     "12/400": 65,
+     "12/600": 31,
+     "14/400": 100,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 154,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe3",
+   "file": "02-move-dialog-shows-code.png",
+   "name": "move-dialog-shows-code",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<input id=\"_r_12_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"lis",
+     "<input id=\"_r_14_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"lis"
+    ],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 65,
+     "12/600": 31,
+     "14/400": 105,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7,
+     "16/600": 1
+    },
+    "controls": 159,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)",
+     "Move rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe3",
+   "file": "03-move-dialog-destinations.png",
+   "name": "move-dialog-destinations",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<input id=\"_r_12_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"true\" aria-haspopup=\"list",
+     "<input id=\"_r_14_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"lis"
+    ],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 65,
+     "12/600": 31,
+     "14/400": 105,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 2,
+     "14/500": 5,
+     "14/700": 7,
+     "16/600": 1
+    },
+    "controls": 159,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)",
+     "Move rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe3",
+   "file": "04-rename.png",
+   "name": "rename",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<input class=\"ant-input css-13xtzji ant-input-outlined css-var-_r_0_ ant-input-css-var\" type=\"text\" value=\"Courtyard model.rvt\" style=\"\">"
+    ],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 15,
+     "13/600": 2,
+     "12/400": 65,
+     "12/600": 31,
+     "14/400": 103,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7,
+     "16/600": 1
+    },
+    "controls": 158,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)",
+     "Save Name rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe3",
+   "file": "05-new-reminder.png",
+   "name": "new-reminder",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 15/700 Reminders",
+     "H3 12/700 OVERDUE (1)",
+     "H3 12/700 UPCOMING (2)",
+     "H3 12/700 PAST (0)"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 7,
+     "13/600": 2,
+     "12/400": 6,
+     "12/600": 1,
+     "14/400": 17,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "15/700": 1,
+     "12/700": 3
+    },
+    "controls": 47,
+    "primary": [
+     "+ New Reminder rgb(66, 73, 86)",
+     "Save Reminder rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

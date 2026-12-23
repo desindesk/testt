@@ -1,0 +1,39 @@
+Menu
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+1
+KS
+Library
+View ▾
+Name / Thumbnail
+Description
+▸
+📁
+Material Specs
+⋯
+▸
+📁
+Standard Details
+⋯
+▸
+📁
+Templates
+⋯
+CAD
+Door types.dwg
+⋯
+PDF
+Lime plaster.pdf
+⋯
+📄
+Meeting minutes.docx
+⋯
+PDF
+Office manual.pdf
+⋯
+CAD
+Window types.dwg
+⋯

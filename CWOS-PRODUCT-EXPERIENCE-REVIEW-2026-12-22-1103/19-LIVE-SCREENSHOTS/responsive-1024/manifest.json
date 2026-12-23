@@ -1,0 +1,1524 @@
+{
+ "manifest": [
+  {
+   "set": "responsive-1024",
+   "file": "01-home.png",
+   "name": "home",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 25.088/600 Good morning, Karthik Subramanian."
+    ],
+    "btnH": [
+     32,
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "12/400": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "25.088/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 12,
+    "primary": []
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "02-projects.png",
+   "name": "projects",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22"
+    ],
+    "contrast": [
+     {
+      "t": "Projects",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Active",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 27,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/500": 14
+    },
+    "controls": 68,
+    "primary": [
+     "+ New Project rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "03-work-space.png",
+   "name": "work-space",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "Projects",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Work Space",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "Concept",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Concept",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Concept",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Design Development",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Design Development",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Nearly Complete",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Design Development",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 74,
+     "12/600": 19,
+     "14/400": 115,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 173,
+    "primary": []
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "04-dashboard.png",
+   "name": "dashboard",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Not Started: 1 .",
+     "button:button In Progress: 4 .",
+     "button:button Nearly Complete: 1 .",
+     "button:button Complete: 4 .",
+     "button:button Not set: 3 .",
+     "button:button Stage Tender: 4 .",
+     "button:button Stage Concept: 3 .",
+     "button:button Stage Design Development: 3 .",
+     "button:button Stage Not set: 3 .",
+     "button:button Karthik Subramanian\n3 .cw-dash-metric",
+     "button:button Ananya Sharma\n2 .cw-dash-metric"
+    ],
+    "small": [
+     "Collapse Up Next 22x22",
+     "Collapse Work Space 22x22",
+     "Collapse Tasks 22x22",
+     "Collapse Responsibility 22x22",
+     "Collapse Needs Attention 22x22"
+    ],
+    "contrast": [
+     {
+      "t": "Projects",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Needs Attention",
+      "r": 2.29,
+      "px": 15,
+      "color": "rgb(239, 150, 90)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 15/600 Up Next",
+     "H2 15/600 Work Space (13 files)",
+     "H2 15/600 Tasks",
+     "H2 15/600 Responsibility · Project Team · 3 members",
+     "H2 15/600 Needs Attention"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     30,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 4,
+     "12/600": 1,
+     "14/400": 13,
+     "13.5/400": 6,
+     "13/400": 29,
+     "20/600": 1,
+     "15/600": 5,
+     "13/700": 19
+    },
+    "controls": 61,
+    "primary": []
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "05-tasks.png",
+   "name": "tasks",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Tasks",
+     "H2 13/600 In Progress 3",
+     "H2 13/600 Not Started 5"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 12,
+     "13/600": 7,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 15,
+     "13.5/400": 6,
+     "13/400": 36,
+     "20/600": 1,
+     "12/700": 12
+    },
+    "controls": 40,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "06-schedule.png",
+   "name": "schedule",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Calendar",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Conflict",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Conflict",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 13/600 2026-12-13",
+     "H2 13/600 2026-12-18",
+     "H2 13/600 2026-12-22",
+     "H2 13/600 2026-12-23",
+     "H2 13/600 2026-12-24",
+     "H2 13/600 2026-12-25",
+     "H2 13/600 2026-12-26",
+     "H2 13/600 2026-12-31"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 4,
+     "13/600": 11,
+     "12/400": 20,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 17,
+     "20/600": 1,
+     "13/700": 10
+    },
+    "controls": 50,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "07-meetings.png",
+   "name": "meetings",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Meetings",
+     "H2 13/700 UPCOMING (4)",
+     "H2 13/700 PAST (2)"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 15,
+     "12/600": 1,
+     "14/400": 8,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "13/700": 8
+    },
+    "controls": 39,
+    "primary": [
+     "+ New Meeting rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "08-boards.png",
+   "name": "boards",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Pending Tasks 35 .cw-move-handle",
+     "button:button Move Pending Tasks 5 .cw-move-handle"
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Boards"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 20,
+     "13.5/400": 6,
+     "13/400": 8,
+     "20/600": 1,
+     "10.5/600": 3,
+     "11.5/400": 3,
+     "12.5/400": 2
+    },
+    "controls": 49,
+    "primary": [
+     "+ New Board rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "09-chat.png",
+   "name": "chat",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Ananya Sharma .cw-chat-row cw-virtual-row"
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 18/600 Chat"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36,
+     38,
+     57
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 5,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 11,
+     "13.5/400": 6,
+     "13/400": 9,
+     "18/600": 1,
+     "12.96/600": 1,
+     "11/400": 1
+    },
+    "controls": 34,
+    "primary": [
+     "New rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "10-task-detail.png",
+   "name": "task-detail",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Tasks",
+     "H2 13/600 In Progress 3",
+     "H2 13/600 Not Started 5"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 4,
+     "13/600": 8,
+     "12/400": 10,
+     "12/600": 1,
+     "14/400": 27,
+     "13.5/400": 6,
+     "13/400": 38,
+     "20/600": 1,
+     "14/500": 8,
+     "13/700": 1,
+     "12/700": 2
+    },
+    "controls": 57,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)",
+     "Comment rgb(240, 241, 244)"
+    ]
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "11-library.png",
+   "name": "library",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "Library",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H2 18/600 Library"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 8,
+     "14/400": 20,
+     "13.5/400": 6,
+     "13/400": 7,
+     "18/600": 1,
+     "14/700": 3,
+     "14/500": 5
+    },
+    "controls": 44,
+    "primary": []
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "12-people.png",
+   "name": "people",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button AM\nAarav Menon .",
+     "button:button AS\nAnanya Sharma .",
+     "button:button AV\nArjun Verma .",
+     "button:button DM\nDeepak Malhotra .",
+     "button:button DK\nDivya Krishnan .",
+     "button:button KS\nKarthik Subramanian .",
+     "button:button KR\nKavya Reddy .",
+     "button:button LS\nLakshmi Sundaram .",
+     "button:button MI\nMeera Iyer .",
+     "button:button NK\nNeha Kulkarni .",
+     "button:button NJ\nNikhil Joshi .",
+     "button:button PN\nPriya Nair .",
+     "button:button RK\nRohan Kapoor .",
+     "button:button SP\nSanjay Pillai .",
+     "button:button SB\nShruti Bose .",
+     "button:button SR\nSiddharth Rao .",
+     "button:button TB\nTara Bhatia .",
+     "button:button VD\nVikram Desai ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Members",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     26,
+     28,
+     32,
+     36,
+     51
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 6,
+     "12/400": 2,
+     "12/600": 19,
+     "13/600": 1,
+     "14/400": 7,
+     "13.5/400": 6,
+     "13/400": 8,
+     "20/700": 1,
+     "14/500": 18
+    },
+    "controls": 51,
+    "primary": []
+   }
+  },
+  {
+   "set": "responsive-1024",
+   "file": "13-contacts.png",
+   "name": "contacts",
+   "note": "",
+   "persona": "lead",
+   "width": 1024,
+   "height": 768,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; "
+    ],
+    "native": [
+     "button:button Asha Menon .cw-virtual-row",
+     "button:button Ravi Shankar\nSenior Engineer · Apex Stru .cw-virtual-row",
+     "button:button Studio Contact 1\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 10\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 11\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 12\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 13\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 14\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 15\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 16\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 17\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 18\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 19\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 2\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 20\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 21\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 22\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 23\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 24\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 25\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 26\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 27\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 28\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 29\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 3\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 30\nStructural Engineer .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row"
+    ],
+    "small": [
+     "People 42x22",
+     "Companies 69x22"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "People",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/600 Contacts"
+    ],
+    "btnH": [
+     24,
+     26,
+     28,
+     32,
+     36,
+     43,
+     61
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "16/700": 1,
+     "13/500": 5,
+     "12/400": 93,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 10,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/500": 92
+    },
+    "controls": 126,
+    "primary": [
+     "+ Add Person rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

@@ -1,0 +1,176 @@
+{
+ "manifest": [
+  {
+   "set": "journeys/J11",
+   "file": "01-offline-create.png",
+   "name": "offline-create",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "Offline",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "No Project",
+      "r": 2.09,
+      "px": 14,
+      "color": "rgb(162, 169, 184)",
+      "cls": "ant-select-content ant-select-content-has-value"
+     }
+    ],
+    "h": [
+     "H1 20/600 Tasks",
+     "H2 13/600 In Progress 3",
+     "H2 13/600 Not Started 7"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 7,
+     "12/400": 7,
+     "12/600": 1,
+     "14/400": 23,
+     "13.5/400": 6,
+     "13/400": 39,
+     "20/600": 1,
+     "14/500": 10,
+     "11/500": 1,
+     "13/700": 1
+    },
+    "controls": 54,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "journeys/J11",
+   "file": "02-end.png",
+   "name": "end",
+   "note": "completed",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Tasks",
+     "H2 13/600 In Progress 3",
+     "H2 13/600 Not Started 7"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 7,
+     "12/400": 8,
+     "12/600": 1,
+     "14/400": 25,
+     "13.5/400": 6,
+     "13/400": 39,
+     "20/600": 1,
+     "14/500": 10,
+     "13/700": 1
+    },
+    "controls": 56,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)",
+     "Comment rgb(240, 241, 244)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

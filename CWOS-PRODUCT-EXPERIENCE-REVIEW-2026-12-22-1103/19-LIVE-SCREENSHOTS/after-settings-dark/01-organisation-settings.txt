@@ -1,0 +1,72 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+AM
+Aarav Menon
+My Work
+Hide My Work sidebar
+My Projects
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+2
+Pin
+Courtyard House
+Hillside Retreat
+Contemporary Dental Clinic
+Organisation Settings
+General
+Connections
+Subscription & Billing
+Organisation Management
+ORGANISATION NAME
+Meridian Architecture Studio
+ORGANISATION LOGO
+None
+Choose Logo
+No logo selected. Global header displays Organisation Name alone until you choose an image.
+General — Basic Organisation Information (Optional)
+Edit
+Website: —
+Contact Email: —
+Phone Number: —
+Address: —
+Organisation Data Portability
+Export authorised Organisation-native shared records and reference-only source manifests.
+Export Organisation Data
+General — Studio Work Space Stages (Optional)
+
+Approved Stages appear in Project Work Space Stage selectors and Dashboard summaries. Leave empty if your studio does not require Work Space Stages.
+
+Concept
+↑
+↓
+Deactivate
+Schematic Design
+↑
+↓
+Deactivate
+Design Development
+↑
+↓
+Deactivate
+Tender
+↑
+↓
+Deactivate
+Construction
+↑
+↓
+Deactivate
++ Add Stage
+Save Stages
+Chat
+Allow file uploads in Chat
+Uploaded files are encrypted and kept in the storage folder set up for this workspace. Sharing existing records and files never makes a copy.
+Keep messages for
+Keep until deleted
+Applies to every conversation, including direct messages. Admins and Owners cannot read direct or group conversations they are not part of.

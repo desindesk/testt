@@ -1,0 +1,463 @@
+{
+ "manifest": [
+  {
+   "set": "after-schedule-dark",
+   "file": "01-schedule-week.png",
+   "name": "schedule-week",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 13/600 13 Dec 2026",
+     "H2 13/600 18 Dec 2026",
+     "H2 13/600 22 Dec 2026",
+     "H2 13/600 23 Dec 2026",
+     "H2 13/600 24 Dec 2026",
+     "H2 13/600 25 Dec 2026",
+     "H2 13/600 26 Dec 2026",
+     "H2 13/600 31 Dec 2026"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 11,
+     "12/400": 20,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 16,
+     "20/600": 1,
+     "13/700": 10
+    },
+    "controls": 49,
+    "primary": [
+     "+ New Event rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-schedule-dark",
+   "file": "02-schedule-month.png",
+   "name": "schedule-month",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button 10:00 Planning pre-application .cw-cal-block",
+     "button:button 14:00 Consultant kick-off .cw-cal-block",
+     "button:button 09:00 Site visit: Courtyard House .cw-cal-block",
+     "button:button 16:00 Design review: courtyard elevation .cw-cal-block",
+     "button:button 11:00 Structural coordination .cw-cal-block",
+     "button:button 11:00 Client meeting: material selection .cw-cal-block",
+     "button:button 17:00 Tender issue deadline .cw-cal-block",
+     "button:button 10:00 Weekly studio crit .cw-cal-block",
+     "button:button 15:00 Material library visit .cw-cal-block",
+     "button:button Studio closed: year end .cw-cal-block",
+     "button:button Studio closed: year end .cw-cal-block"
+    ],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24",
+     "10:00 Planning pre-application 155x18",
+     "14:00 Consultant kick-off 154x18",
+     "09:00 Site visit: Courtyard House 154x18",
+     "16:00 Design review: courtyard elevation 154x18",
+     "11:00 Structural coordination 154x18",
+     "11:00 Client meeting: material selection 154x18",
+     "17:00 Tender issue deadline 154x18",
+     "10:00 Weekly studio crit 154x18",
+     "15:00 Material library visit 154x18",
+     "Studio closed: year end 154x18",
+     "Studio closed: year end 154x18"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "30",
+      "r": 2.28,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.25)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 2.28,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.25)",
+      "cls": ""
+     },
+     {
+      "t": "2",
+      "r": 2.28,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.25)",
+      "cls": ""
+     },
+     {
+      "t": "3",
+      "r": 2.28,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.25)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule"
+    ],
+    "btnH": [
+     18,
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 4,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "11/600": 7,
+     "12/500": 34,
+     "11/400": 11,
+     "12/700": 1
+    },
+    "controls": 50,
+    "primary": [
+     "+ New Event rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-schedule-dark",
+   "file": "03-schedule-agenda.png",
+   "name": "schedule-agenda",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 13/600 13 Dec 2026",
+     "H2 13/600 18 Dec 2026",
+     "H2 13/600 22 Dec 2026",
+     "H2 13/600 23 Dec 2026",
+     "H2 13/600 24 Dec 2026",
+     "H2 13/600 25 Dec 2026",
+     "H2 13/600 26 Dec 2026",
+     "H2 13/600 31 Dec 2026"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 11,
+     "12/400": 20,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 16,
+     "20/600": 1,
+     "13/700": 10
+    },
+    "controls": 49,
+    "primary": [
+     "+ New Event rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-schedule-dark",
+   "file": "04-schedule-new-menu-or-form.png",
+   "name": "schedule-new-menu-or-form",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "+ New Event",
+      "r": 3.54,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Participants (Members)",
+      "r": 2.24,
+      "px": 14,
+      "color": "rgba(255, 255, 255, 0.25)",
+      "cls": "ant-select-placeholder"
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 13/600 13 Dec 2026",
+     "H2 13/600 18 Dec 2026",
+     "H2 13/600 22 Dec 2026",
+     "H2 13/600 23 Dec 2026",
+     "H2 13/600 24 Dec 2026",
+     "H2 13/600 25 Dec 2026",
+     "H2 13/600 26 Dec 2026",
+     "H2 13/600 31 Dec 2026"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 11,
+     "12/400": 20,
+     "12/600": 1,
+     "14/400": 24,
+     "13.5/400": 6,
+     "13/400": 16,
+     "20/600": 1,
+     "13/700": 11
+    },
+    "controls": 58,
+    "primary": [
+     "+ New Event rgb(60, 137, 232)",
+     "Save rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-schedule-dark",
+   "file": "05-reminders.png",
+   "name": "reminders",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 15/700 Reminders",
+     "H3 12/700 OVERDUE (1)",
+     "H3 12/700 UPCOMING (2)",
+     "H3 12/700 PAST (0)"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 7,
+     "13/600": 2,
+     "12/400": 6,
+     "12/600": 1,
+     "14/400": 14,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "15/700": 1,
+     "12/700": 3
+    },
+    "controls": 38,
+    "primary": [
+     "+ New Reminder rgb(22, 104, 220)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

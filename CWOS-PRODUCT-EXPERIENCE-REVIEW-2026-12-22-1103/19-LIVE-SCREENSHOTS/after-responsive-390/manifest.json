@@ -1,0 +1,957 @@
+{
+ "manifest": [
+  {
+   "set": "after-responsive-390",
+   "file": "01-home.png",
+   "name": "home",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 24/600 Good afternoon, Karthik Subramanian."
+    ],
+    "btnH": [
+     32,
+     36,
+     84
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px"
+    ],
+    "fonts": {
+     "15/700": 1,
+     "12/400": 1,
+     "12/600": 1,
+     "24/600": 1,
+     "16/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 11,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "02-projects.png",
+   "name": "projects",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 23,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 1,
+     "12/600": 1,
+     "20/600": 1,
+     "14/500": 14,
+     "13/600": 1
+    },
+    "controls": 48,
+    "primary": [
+     "+ New Project rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "03-work-space.png",
+   "name": "work-space",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "0px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 111,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 73,
+     "12/600": 37,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7,
+     "13/500": 13
+    },
+    "controls": 152,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "04-dashboard.png",
+   "name": "dashboard",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Not Started: 1 .",
+     "button:button In Progress: 4 .",
+     "button:button Nearly Complete: 1 .",
+     "button:button Complete: 4 .",
+     "button:button Not set: 3 .",
+     "button:button Stage Tender: 4 .",
+     "button:button Stage Concept: 3 .",
+     "button:button Stage Design Development: 3 .",
+     "button:button Stage Not set: 3 .",
+     "button:button Karthik Subramanian\n3 .cw-dash-metric",
+     "button:button Ananya Sharma\n2 .cw-dash-metric"
+    ],
+    "small": [
+     "Collapse Up Next 22x22",
+     "Collapse Work Space 22x22",
+     "Collapse Tasks 22x22",
+     "Collapse Responsibility 22x22",
+     "Collapse Needs Attention 22x22"
+    ],
+    "contrast": [
+     {
+      "t": "Needs Attention",
+      "r": 2.29,
+      "px": 15,
+      "color": "rgb(239, 150, 90)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 15/600 Up Next",
+     "H2 15/600 Work Space (13 files)",
+     "H2 15/600 Tasks",
+     "H2 15/600 Responsibility · Project Team · 3 members",
+     "H2 15/600 Needs Attention"
+    ],
+    "btnH": [
+     24,
+     30,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 8,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 3,
+     "12/600": 1,
+     "20/600": 1,
+     "16/400": 1,
+     "15/600": 5,
+     "13/700": 19,
+     "13/400": 22
+    },
+    "controls": 40,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "05-tasks.png",
+   "name": "tasks",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Tasks",
+     "H2 13/600 In Progress 3",
+     "H2 13/600 Not Started 6"
+    ],
+    "btnH": [
+     24,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 12,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 1,
+     "12/600": 1,
+     "20/600": 1,
+     "13/600": 5,
+     "13/400": 27,
+     "14/500": 9
+    },
+    "controls": 20,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "06-schedule.png",
+   "name": "schedule",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Site visit: Courtyard House\n09:00–10:30 .cw-cal-block",
+     "button:button Weekly studio crit\n10:00–11:00 · Meeting .cw-cal-block",
+     "button:button Structural coordination\n11:00–12:00 · Me .cw-cal-block",
+     "button:button Client meeting: material selection\n11:00 .cw-cal-block",
+     "button:button Material library visit\n15:00–16:30 .cw-cal-block",
+     "button:button Design review: courtyard elevations\n16:0 .cw-cal-block",
+     "button:button Tender issue deadline\n17:00–18:30 .cw-cal-block"
+    ],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Schedule"
+    ],
+    "btnH": [
+     24,
+     32,
+     36,
+     68,
+     80,
+     90,
+     100,
+     102,
+     124
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 21,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 3,
+     "12/600": 8,
+     "20/600": 1,
+     "13/600": 1,
+     "11/400": 12,
+     "10/400": 8,
+     "11/600": 7
+    },
+    "controls": 33,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "07-meetings.png",
+   "name": "meetings",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Meetings",
+     "H2 13/700 UPCOMING (4)",
+     "H2 13/700 PAST (2)"
+    ],
+    "btnH": [
+     24,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 4,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 14,
+     "12/600": 1,
+     "20/600": 1,
+     "13/700": 8
+    },
+    "controls": 18,
+    "primary": [
+     "+ New Meeting rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "08-boards.png",
+   "name": "boards",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Stone references .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Pending Tasks 35 .cw-move-handle",
+     "button:button Move Pending Tasks 5 .cw-move-handle"
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Boards"
+    ],
+    "btnH": [
+     24,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 48,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 1,
+     "12/600": 1,
+     "20/600": 1,
+     "13/400": 1,
+     "10.5/600": 11,
+     "11.5/400": 11,
+     "12.5/400": 2
+    },
+    "controls": 68,
+    "primary": [
+     "+ New Board rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "09-chat.png",
+   "name": "chat",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Ananya Sharma .cw-chat-row cw-virtual-row"
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 18/600 Chat"
+    ],
+    "btnH": [
+     24,
+     32,
+     36,
+     57
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 7,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 1,
+     "12/600": 1,
+     "18/600": 1,
+     "12.96/600": 1,
+     "13/500": 1,
+     "11/400": 1,
+     "13/400": 1
+    },
+    "controls": 13,
+    "primary": [
+     "New rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "10-task-detail.png",
+   "name": "task-detail",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Tasks"
+    ],
+    "btnH": [
+     24,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 15,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 9,
+     "12/600": 1,
+     "20/600": 1,
+     "13/400": 3,
+     "13/600": 1,
+     "13/700": 1,
+     "12/700": 2
+    },
+    "controls": 28,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)",
+     "Comment rgb(240, 241, 244)"
+    ]
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "11-library.png",
+   "name": "library",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H2 18/600 Library"
+    ],
+    "btnH": [
+     24,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 10,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 1,
+     "12/600": 7,
+     "18/600": 1,
+     "14/700": 3,
+     "14/500": 5
+    },
+    "controls": 23,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "12-people.png",
+   "name": "people",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button AM\nAarav Menon .",
+     "button:button AS\nAnanya Sharma .",
+     "button:button AV\nArjun Verma .",
+     "button:button DM\nDeepak Malhotra .",
+     "button:button DK\nDivya Krishnan .",
+     "button:button KS\nKarthik Subramanian .",
+     "button:button KR\nKavya Reddy .",
+     "button:button LS\nLakshmi Sundaram .",
+     "button:button MI\nMeera Iyer .",
+     "button:button NK\nNeha Kulkarni .",
+     "button:button NJ\nNikhil Joshi .",
+     "button:button PN\nPriya Nair .",
+     "button:button RK\nRohan Kapoor .",
+     "button:button SP\nSanjay Pillai .",
+     "button:button SB\nShruti Bose .",
+     "button:button SR\nSiddharth Rao .",
+     "button:button TB\nTara Bhatia .",
+     "button:button VD\nVikram Desai ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     32,
+     36,
+     51
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "0px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 3,
+     "15/700": 1,
+     "12.5/500": 4,
+     "12/400": 1,
+     "12/600": 19,
+     "20/700": 1,
+     "13/400": 1,
+     "13/500": 1,
+     "14/500": 18
+    },
+    "controls": 30,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "13-contacts.png",
+   "name": "contacts",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; ",
+     "<button type=\"button\" class=\"cw-virtual-row\" style=\"display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; "
+    ],
+    "native": [
+     "button:button Asha Menon .cw-virtual-row",
+     "button:button Ravi Shankar\nSenior Engineer · Apex Stru .cw-virtual-row",
+     "button:button Studio Contact 1\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 10\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 11\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 12\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 13\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 14\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 15\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 16\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 17\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 18\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 19\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 2\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 20\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 21\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 22\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 23\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 24\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 25\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 26\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 27\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 28\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 29\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 3\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 30\nStructural Engineer .cw-virtual-row",
+     "button:button Studio Contact 31\nMEP Consultant .cw-virtual-row",
+     "button:button Studio Contact 32\nClient Representative .cw-virtual-row",
+     "button:button Studio Contact 33\nStructural Engineer .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row",
+     "button:button  .cw-virtual-row"
+    ],
+    "small": [
+     "People 42x22",
+     "Companies 69x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Contacts"
+    ],
+    "btnH": [
+     24,
+     32,
+     36,
+     43,
+     61
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 6,
+     "15/700": 1,
+     "12.5/500": 4,
+     "12/400": 92,
+     "12/600": 1,
+     "20/600": 1,
+     "14/500": 92
+    },
+    "controls": 105,
+    "primary": [
+     "+ Add Person rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-responsive-390",
+   "file": "14-nav-drawer.png",
+   "name": "nav-drawer",
+   "note": "",
+   "persona": "lead",
+   "width": 390,
+   "height": 844,
+   "theme": "light",
+   "mobile": true,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 My Projects"
+    ],
+    "btnH": [
+     24,
+     32,
+     36
+    ],
+    "radii": [
+     "6px",
+     "4px",
+     "9999px",
+     "50%"
+    ],
+    "fonts": {
+     "14/400": 11,
+     "15/700": 1,
+     "12.5/500": 3,
+     "12.5/600": 1,
+     "12/400": 2,
+     "12/600": 1,
+     "13/600": 1,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/500": 3
+    },
+    "controls": 42,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

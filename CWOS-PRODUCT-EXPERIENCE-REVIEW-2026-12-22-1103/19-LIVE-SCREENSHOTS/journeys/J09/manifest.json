@@ -1,0 +1,201 @@
+{
+ "manifest": [
+  {
+   "set": "journeys/J09",
+   "file": "01-picker.png",
+   "name": "picker",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 23,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 72,
+     "13.5/400": 7,
+     "13/400": 7,
+     "16/600": 1,
+     "11/400": 19
+    },
+    "controls": 102,
+    "primary": [
+     "CWOS rgb(24, 33, 55)",
+     "Work Space rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "journeys/J09",
+   "file": "02-end.png",
+   "name": "end",
+   "note": "completed",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Remove",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "+",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 50,
+     "13.5/400": 6,
+     "13/400": 7,
+     "12/700": 1,
+     "10.5/600": 1,
+     "13.5/600": 1
+    },
+    "controls": 78,
+    "primary": [
+     "Remove rgb(217, 85, 103)",
+     "CWOS rgb(24, 33, 55)",
+     "Connect arrow from this card rgb(217, 85, 103)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

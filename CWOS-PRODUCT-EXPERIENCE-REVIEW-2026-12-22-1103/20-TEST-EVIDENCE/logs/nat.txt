@@ -1,0 +1,9 @@
+
+ RUN  v5.1.2 C:/Users/ADMIN/Desktop/final test/New folder/.claude/worktrees/objective-wescoff-11b2ce
+
+
+ Test Files  12 passed (12)
+      Tests  25 passed (25)
+   Start at  15:43:52
+   Duration  3.47s (tests 42%, import 40%, transform 17%, worker 1%)
+

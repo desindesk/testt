@@ -1,0 +1,76 @@
+{
+ "manifest": [
+  {
+   "set": "journeys/J17",
+   "file": "01-end.png",
+   "name": "end",
+   "note": "completed",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Members 58x22",
+     "Invitations 64x22",
+     "Former Members 106x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "Members",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 8,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 10,
+     "13.5/400": 6,
+     "13/400": 4,
+     "20/700": 1,
+     "16/600": 1
+    },
+    "controls": 32,
+    "primary": [
+     "Invite Member rgb(24, 33, 55)",
+     "Send Invitation rgb(66, 73, 86)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

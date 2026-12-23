@@ -1,0 +1,9 @@
+// Checks the package: links, evidence paths, counts, placeholders. usage: node verify.mjs
+import fs from 'node:fs'; import path from 'node:path'; import { recs } from './data/recs.mjs'; import { fixes, pages } from './data/pages.mjs';
+const R = path.resolve(import.meta.dirname, '../..'); const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]); const files = walk(R); let bad = 0; const say = (m) => { bad++; console.log('BAD', m); };
+const has = (p) => fs.existsSync(path.join(R, p)); let links = 0;
+for (const f of files.filter((x) => x.endsWith('.md'))) { const t = fs.readFileSync(f, 'utf8'); if (/\b(undefined|NaN|\[object Object\])\b|pending\b.*pending/.test(t)) say(`placeholder in ${path.relative(R, f)}: ${/.*(undefined|NaN|\[object Object\]).*/.exec(t)?.[0].slice(0, 120)}`); for (const m of t.matchAll(/\]\((?!https?:|#|mailto:)([^)\s]+?)(#[^)]*)?\)/g)) { links++; if (!fs.existsSync(path.resolve(path.dirname(f), decodeURIComponent(m[1])))) say(`link ${path.relative(R, f)} -> ${m[1]}`); } }
+for (const r of recs) for (const e of r.evidence ?? []) if (!has(e)) say(`${r.id} evidence ${e}`);
+for (const x of fixes) for (const s of [x[6], x[7]]) if (s && !fs.readdirSync(path.join(R, '19-LIVE-SCREENSHOTS', path.dirname(s))).some((n) => n.replace(/^\d+-/, '') === path.basename(s).replace(/^\d+-/, ''))) say(`${x[0]} picture ${s}`);
+console.log({ files: files.length, png: files.filter((x) => x.endsWith('.png')).length, links, recs: recs.length, fixes: fixes.length, pages: pages.length, bad });
+for (const n of ['EXECUTIVE-SUMMARY', 'PRODUCT-DECISION-REGISTER', 'FINAL-VERIFICATION-RESULTS', 'PRIORITISED-ROADMAP']) if (!files.some((f) => path.basename(f).includes(n))) console.log('not found by name', n);

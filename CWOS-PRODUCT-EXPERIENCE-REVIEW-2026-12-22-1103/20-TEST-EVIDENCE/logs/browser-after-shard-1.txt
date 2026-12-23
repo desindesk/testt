@@ -1,0 +1,90 @@
+    +     "pageOverflow": 0,
+    +     "problem": "TimeoutError: locator.waitFor: Timeout 8000ms exceeded.",
+    +     "status": "FAIL",
+    +     "unreachable": Array [],
+    +     "view": "Organisation Settings",
+    +     "width": 640,
+    +   },
+    + ]
+
+      78 |   }
+      79 |   await fs.writeFile(info.outputPath('responsive.json'), JSON.stringify(rows, null, 2));
+    > 80 |   expect(rows.filter((row) => row.status === 'FAIL')).toEqual([]);
+         |                                                       ^
+      81 | });
+      82 |
+        at C:\Users\ADMIN\Desktop\final test\New folder\.claude\worktrees\objective-wescoff-11b2ce\tests\e2e\adaptive-ui-responsive.spec.ts:80:55
+
+    Error Context: ..\..\..\..\..\..\AppData\Local\Temp\claude\s\376233993955\scratchpad\pwh-1\adaptive-ui-responsive-Eve-f614b-ion-fits-every-target-width\error-context.md
+
+
+[3/7] tests\e2e\boards-improvement-screenshots.spec.ts:11:1 › captures Boards improvement screenshots across desktop, dark theme, and mobile
+[4/7] tests\e2e\equilibrium-enhanced-verification.spec.ts:100:3 › Equilibrium Enhanced v1.0 — Full Product Visual & Functional Verification › verifies Light/Dark/Responsive/Portals/Pin/Modules and captures studio evidence
+  2) tests\e2e\equilibrium-enhanced-verification.spec.ts:100:3 › Equilibrium Enhanced v1.0 — Full Product Visual & Functional Verification › verifies Light/Dark/Responsive/Portals/Pin/Modules and captures studio evidence 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "equilibrium-enhanced"
+    Received: undefined
+
+      129 |     });
+      130 |
+    > 131 |     expect(rootLock.theme).toBe('equilibrium-enhanced');
+          |                            ^
+      132 |     expect(rootLock.hasEnhancedClass).toBe(true);
+      133 |     expect(rootLock.hasLightClass).toBe(true);
+      134 |     expect(rootLock.primaryAction.toUpperCase()).toBe('#182137');
+        at C:\Users\ADMIN\Desktop\final test\New folder\.claude\worktrees\objective-wescoff-11b2ce\tests\e2e\equilibrium-enhanced-verification.spec.ts:131:28
+
+    Error Context: ..\..\..\..\..\..\AppData\Local\Temp\claude\s\376233993955\scratchpad\pwh-1\equilibrium-enhanced-verif-31e9e-nd-captures-studio-evidence\error-context.md
+
+
+[5/7] tests\e2e\final-home-verification.spec.ts:13:3 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies exact Home reference geometry, states, Pin conditional visibility, Ask/Search, Light/Dark, and captures all 10 screenshots
+  3) tests\e2e\final-home-verification.spec.ts:13:3 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies exact Home reference geometry, states, Pin conditional visibility, Ask/Search, Light/Dark, and captures all 10 screenshots 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator: getByRole('navigation', { name: 'Primary' }).getByRole('button')
+    Timeout: 5000ms
+    - Expected  - 3
+    + Received  + 0
+
+      Array [
+        "Home",
+        "My Work",
+        "Projects",
+        "Library",
+    -   "People",
+    -   "Contacts",
+    -   "Organisation Settings",
+      ]
+
+    Call log:
+      - Expect "toHaveText" getByRole('navigation', { name: 'Primary' }).getByRole('button') with timeout 5000ms
+      - waiting for getByRole('navigation', { name: 'Primary' }).getByRole('button')
+        14 × locator resolved to 4 elements
+
+
+      84 |     // Inside the workspace: header navigation order & active Indigo treatment, sidebar order with Chat, Pin absent initially
+      85 |     await page.getByTestId('home-dest-my_work').click();
+    > 86 |     await expect(navButtons).toHaveText(['Home', 'My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings']);
+         |                              ^
+      87 |     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
+      88 |     await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText([
+      89 |       'My Projects',
+        at C:\Users\ADMIN\Desktop\final test\New folder\.claude\worktrees\objective-wescoff-11b2ce\tests\e2e\final-home-verification.spec.ts:86:30
+
+    Error Context: ..\..\..\..\..\..\AppData\Local\Temp\claude\s\376233993955\scratchpad\pwh-1\final-home-verification-Fi-79f26-captures-all-10-screenshots\error-context.md
+
+
+[6/7] tests\e2e\final-home-verification.spec.ts:471:3 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies Quick Access Pin/Pinned interactions, Task click & right-click Delete Task ACLs, and Light/Dark screenshots
+[7/7] tests\e2e\flexible-workspace.spec.ts:5:1 › Project workspace: Files stays first, other panels move and resize by pointer or keyboard, and the layout is personal
+
+  Slow test file: tests\e2e\adaptive-ui-responsive.spec.ts (6.1m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  3 failed
+    tests\e2e\adaptive-ui-responsive.spec.ts:10:1 › Every destination fits every target width ──────
+    tests\e2e\equilibrium-enhanced-verification.spec.ts:100:3 › Equilibrium Enhanced v1.0 — Full Product Visual & Functional Verification › verifies Light/Dark/Responsive/Portals/Pin/Modules and captures studio evidence 
+    tests\e2e\final-home-verification.spec.ts:13:3 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies exact Home reference geometry, states, Pin conditional visibility, Ask/Search, Light/Dark, and captures all 10 screenshots 
+  1 skipped
+  3 passed (6.9m)

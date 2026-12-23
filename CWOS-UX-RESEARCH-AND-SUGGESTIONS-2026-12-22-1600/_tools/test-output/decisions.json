@@ -1,0 +1,167 @@
+{
+  "review": "CWOS UX suggestions",
+  "date": "22 December 2026",
+  "decisions": [
+    {
+      "id": "UX-101",
+      "title": "Two storage lists contradict each other",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. One list, one page (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-102",
+      "title": "New Project sends people away to connect storage",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. Connect inside dialog (approved earlier, not built)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-103",
+      "title": "Move and Copy show a code instead of a folder",
+      "choice": "Approve option B",
+      "note": "",
+      "at": "2026-12-22T12:34:42.896Z"
+    },
+    {
+      "id": "UX-104",
+      "title": "A file result opens the Project, not the file",
+      "choice": "Approve option A",
+      "note": "",
+      "at": "2026-12-22T12:34:42.933Z"
+    },
+    {
+      "id": "UX-105",
+      "title": "The View menu is one long list of technical lines",
+      "choice": "Reject",
+      "note": "",
+      "at": "2026-12-22T12:34:42.967Z"
+    },
+    {
+      "id": "UX-106",
+      "title": "The column header repeats for every folder and group",
+      "choice": "Keep existing",
+      "note": "",
+      "at": "2026-12-22T12:34:43.013Z"
+    },
+    {
+      "id": "UX-107",
+      "title": "File Details opens far from the file and ignores Escape",
+      "choice": "Approve option C",
+      "note": "",
+      "at": "2026-12-22T12:34:43.146Z"
+    },
+    {
+      "id": "UX-108",
+      "title": "Selecting several items gives no count and no actions",
+      "choice": "Review later",
+      "note": "",
+      "at": "2026-12-22T12:34:43.113Z"
+    },
+    {
+      "id": "UX-109",
+      "title": "Hiding a file gives no message and no Undo",
+      "choice": "Custom feedback",
+      "note": "=1+1 \"ok\", <b>ü</b>\nline two",
+      "at": "2026-12-22T12:34:43.189Z"
+    },
+    {
+      "id": "UX-112",
+      "title": "Pages have no address, so reload and Back lose the place",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. Every page and record (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-113",
+      "title": "People and Contacts can be reached only through Home",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. Add both under More (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-114",
+      "title": "The My Work sidebar stays open on pages that are not My Work",
+      "choice": "Approve option A",
+      "note": "Chosen in the review: A. Follow Notion: no work sidebar in Settings and Preferences (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-115",
+      "title": "Project tabs should be few, short and personal",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. Work Space, About and Notes by default; everything else under More; each person can change the row; Work Space fixed (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-116",
+      "title": "Overview becomes three tabs: About, Notes and Documents",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. Overview is replaced by About, Notes and Documents (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-119",
+      "title": "Completing a Task needs a drop-down",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. Circle with Undo (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-120",
+      "title": "New Task is a tall form, and ten Tasks need ten forms",
+      "choice": "Approve option A",
+      "note": "Chosen in the review: A. Create and add another (approved earlier, not built)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-122",
+      "title": "Deleting a Task offers no Undo",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. No dialog, Undo and Trash (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-123",
+      "title": "Request reassignment exists but no page offers it",
+      "choice": "Approve option A",
+      "note": "Chosen in the review: A. Approved earlier, not built",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-128",
+      "title": "Seven “New” buttons open five different layouts",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. Same side panel (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-131",
+      "title": "The Board editor shows about twenty tools at once",
+      "choice": "Approve option A",
+      "note": "Chosen in the review: A. Canvas, simplified (approved earlier, not built)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-137",
+      "title": "The floating AI button covers row actions",
+      "choice": "Approve option A",
+      "note": "Chosen in the review: A. Keep floating, add space (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-140",
+      "title": "Preferences hides notifications below 33 shortcut fields",
+      "choice": "Approve option B",
+      "note": "Chosen in the review: B. Three tabs (22 December 2026)",
+      "at": "2026-12-22"
+    },
+    {
+      "id": "UX-143",
+      "title": "The same parts come in different sizes",
+      "choice": "Approve option A",
+      "note": "Chosen in the review: A. 32 px on pages (22 December 2026)",
+      "at": "2026-12-22"
+    }
+  ]
+}

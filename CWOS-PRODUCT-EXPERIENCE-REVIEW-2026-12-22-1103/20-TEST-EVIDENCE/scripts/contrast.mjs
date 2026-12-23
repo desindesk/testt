@@ -1,0 +1,4 @@
+// Low-contrast text grouped by theme and colour. usage: node contrast.mjs [before|after]
+import fs from 'node:fs'; import path from 'node:path'; const S = path.resolve(import.meta.dirname, '../../19-LIVE-SCREENSHOTS'), after = process.argv[2] !== 'before';
+const g = {}; for (const d of fs.readdirSync(S)) { const f = path.join(S, d, 'manifest.json'); if (d.startsWith('after-') !== after || !fs.existsSync(f)) continue; for (const m of JSON.parse(fs.readFileSync(f)).manifest) for (const c of m.probe?.contrast ?? []) { const kind = /tag/.test(c.cls) ? 'tag' : /avatar/.test(c.cls) ? 'avatar' : /scroll-number|badge/.test(c.cls) ? 'badge' : 'text'; const k = `${m.theme} | ${kind} | ${c.color} | ${c.r}`; g[k] ??= { n: 0, t: new Set() }; g[k].n += 1; g[k].t.add(c.t.slice(0, 22)); } }
+for (const [k, v] of Object.entries(g).sort((a, b) => b[1].n - a[1].n)) console.log(k, 'x' + v.n, [...v.t].slice(0, 5).join('; '));

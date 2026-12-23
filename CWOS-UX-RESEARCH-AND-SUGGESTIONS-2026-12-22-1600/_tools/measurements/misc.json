@@ -1,0 +1,76 @@
+{
+ "Active sessions list": {
+  "devices": 77,
+  "signOutButtons": 0
+ },
+ "Help topics": {
+  "topics": 98,
+  "categoryLinks": 0,
+  "first": [
+   "Use the Profile menu",
+   "Accept the Terms and Conditions",
+   "Use, stop or restart the guide",
+   "Tips on each page",
+   "Change Theme: Light, Dark or System",
+   "Add a Stage from Work Space"
+  ],
+  "screens": 14
+ },
+ "Preferences sections": {
+  "headings": [
+   "Guide and tips",
+   "Appearance",
+   "Home Layout",
+   "Keyboard shortcuts",
+   "Fixed keys",
+   "Rename",
+   "Copy, cut or paste a file",
+   "Select all, or clear the selection",
+   "Open the context menu",
+   "Open the focused item",
+   "Undo or redo",
+   "Send a message, or add a line",
+   "Edit your last message",
+   "Close a menu, dialog or reply",
+   "Search with AI & Search",
+   "Show the keyboard shortcuts list",
+   "Remove the focused item",
+   "Reply to, or edit, the focused message",
+   "Next or previous Project section",
+   "Back or forward",
+   "Move a panel, tab or Stage",
+   "Resize a panel",
+   "Notification Preferences",
+   "In-app Notifications",
+   "Email Notifications",
+   "Chat"
+  ],
+  "selects": 33
+ },
+ "Contacts list": {
+  "rows": 94,
+  "showsPhone": false,
+  "letterIndex": 0
+ },
+ "Board cards": [
+  "Templates (12)",
+  "+ New Board",
+  "Trash",
+  "Design Inspiration 31",
+  "Open",
+  "Duplicate",
+  "Trash",
+  "Design Inspiration 1",
+  "Open",
+  "Duplicate",
+  "Trash"
+ ],
+ "Search result types": {
+  "openProjectButtons": 15,
+  "headings": [],
+  "sample": "Back to Home\nNew conversation\nPrivate to your account · Courtyard\nCourtyard\nWork Space file: Courtyard dusk.png\nOpen Project\nWork Space file: Courtyard model.rvt [Ref: CH-100]\nOpen Project\nCourtyard House A single-storey family house arranged around a planted courtyard. 1,450 sqm site, 320 sqm built area. Client: the Menon family Honed Kota stone, oak louvres, lime p\nOpen Project\nProject: Courtyard House\nOpen Project\nMeeting: Design review: courtyard elevations (2026-12-22 10:30)\nOpen Project\nEv"
+ },
+ "Library heading": [
+  "H2 Library"
+ ]
+}

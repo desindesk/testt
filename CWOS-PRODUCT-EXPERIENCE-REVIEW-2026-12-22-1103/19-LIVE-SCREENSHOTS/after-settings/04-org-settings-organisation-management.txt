@@ -1,0 +1,38 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+AM
+Aarav Menon
+My Work
+Hide My Work sidebar
+My Projects
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+2
+Pin
+Courtyard House
+Hillside Retreat
+Contemporary Dental Clinic
+Organisation Settings
+General
+Connections
+Subscription & Billing
+Organisation Management
+Primary Ownership Governance
+Current Designation: Primary Owner (designated)
+
+Exactly one active Primary Owner is required per Organisation. Transferring Primary Ownership requires fresh security reauthentication and explicit acceptance by the receiving Owner.
+
+Transfer Primary Ownership to Owner Email
+Initiate Transfer
+Delete Organisation
+
+Deleting Meridian Architecture Studio starts a protected 30-day pending-deletion recovery window restricted to the Primary Owner. Customer-controlled physical files on local disks, NAS, or cloud storage are never deleted.
+
+Type "Meridian Architecture Studio" to confirm
+Delete Organisation

@@ -1,0 +1,53 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+1
+KS
+Karthik Subramanian
+My Work
+Hide My Work sidebar
+My Projects
+Residential
+Private Houses
+The Brick Residence
+Courtyard House
+Lakeview Apartments
+Cultural & Civic
+Riverfront Cultural Centre
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+2
+Pinned
+Urban Grove Office
+Botanical Landscape Park
+Harbour Mixed-Use Tower
+Courtyard House
+Project Dashboard
+Work Space
+Overview
+Project Tasks
+Project Schedule
+Project Meetings
+Project Library
+More ▾
+← Back to Notes
+Category:
+None
+H2
+H3
+B
+I
+• List
+1. List
+Link
+Attachments
++ Add Attachment ▾
+
+No attachments linked to this Note.
+
+Browser IndexedDB is subject to browser quota eviction and private-mode limits (MOBILE-01 validation gate); Desktop Electron SQLite and installed Capacitor native SQLite provide durable offline guarantees.

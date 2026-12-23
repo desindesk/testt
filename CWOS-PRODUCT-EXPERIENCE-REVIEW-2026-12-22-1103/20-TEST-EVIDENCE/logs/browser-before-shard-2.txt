@@ -1,0 +1,59 @@
+
+Running 6 tests using 1 worker, shard 2 of 4
+
+[1/6] tests\e2e\flexible-workspace.spec.ts:5:1 › Project workspace: Files stays first, other panels move and resize by pointer or keyboard, and the layout is personal
+
+[2/6] tests\e2e\personal-ordering.spec.ts:8:1 › Notes My order and Board order: drag or arrow keys, saved per person, survive a reload
+[3/6] tests\e2e\phase02-people.spec.ts:5:3 › Creative Work OS — Phase 02 People, Member Details, Manage Members, Teams, Leave & Former Members E2E › executes People directory, shared Member Details <-> Profile edits, Invitations, Roles, Teams impact/archive/restore, Offboarding -> Former Reinvite & Leave Organisation
+[4/6] tests\e2e\phase03-local-first-sync.spec.ts:7:3 › Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarchy, Conflicts & Account Isolation E2E › supports offline Project & Note creation, Shared Hierarchy, API-offline reload recovery, reconnect sync, conflict UI & SYNC-07 sign-out purge
+  1) tests\e2e\phase03-local-first-sync.spec.ts:7:3 › Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarchy, Conflicts & Account Isolation E2E › supports offline Project & Note creation, Shared Hierarchy, API-offline reload recovery, reconnect sync, conflict UI & SYNC-07 sign-out purge 
+
+    Test timeout of 90000ms exceeded.
+
+    Error Context: ..\pwb-2\phase03-local-first-sync-C-1f3cb-t-UI-SYNC-07-sign-out-purge\error-context.md
+
+
+[5/6] tests\e2e\phase03-local-first-sync.spec.ts:231:3 › Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarchy, Conflicts & Account Isolation E2E › supports mobile 390x844 responsive offline drafts, IndexedDB eviction recovery (MOB-02), and REC-01 quarantine retry/discard UI
+
+
+
+[6/6] tests\e2e\phase04-home-and-shell.spec.ts:9:3 › Phase 04 — Home, Global Shell, Live Role/Identity Updates, Notifications, Origin & Viewports › verifies full-stack final Home & shell across Desktop/Tablet/Mobile, live Org identity & role demotion, Notifications actions, Ask/Search history & Restricted Search/AI, Navigation Origin, Help & Sign out isolation
+
+  2) tests\e2e\phase04-home-and-shell.spec.ts:9:3 › Phase 04 — Home, Global Shell, Live Role/Identity Updates, Notifications, Origin & Viewports › verifies full-stack final Home & shell across Desktop/Tablet/Mobile, live Org identity & role demotion, Notifications actions, Ask/Search history & Restricted Search/AI, Navigation Origin, Help & Sign out isolation 
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('button', { name: /Account menu/i })
+    Expected: "rgba(0, 0, 0, 0.88)"
+    Received: "rgb(24, 33, 55)"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCSS" getByRole('button', { name: /Account menu/i }) with timeout 5000ms
+      - waiting for getByRole('button', { name: /Account menu/i })
+        - locator resolved to <button type="button" aria-haspopup="menu" aria-expanded="false" title="phase04.owner@atelier.test" aria-label="Account menu for phase04.owner@atelier.test" class="ant-btn css-dev-only-do-not-override-13xtzji css-var-_r_0_ ant-btn-text ant-btn-color-default ant-btn-variant-text ant-btn-sm cw-profile-trigger">…</button>
+        - unexpected value "rgba(0, 0, 0, 0)"
+        - locator resolved to <button type="button" aria-haspopup="menu" aria-expanded="false" title="phase04.owner@atelier.test" aria-label="Account menu for phase04.owner@atelier.test" class="ant-btn css-dev-only-do-not-override-13xtzji css-var-_r_0_ ant-btn-text ant-btn-color-default ant-btn-variant-text ant-btn-sm cw-profile-trigger">…</button>
+        - unexpected value "rgba(24, 33, 55, 0.345)"
+        - locator resolved to <button type="button" aria-haspopup="menu" aria-expanded="false" title="phase04.owner@atelier.test" aria-label="Account menu for phase04.owner@atelier.test" class="ant-btn css-dev-only-do-not-override-13xtzji css-var-_r_0_ ant-btn-text ant-btn-color-default ant-btn-variant-text ant-btn-sm cw-profile-trigger">…</button>
+        - unexpected value "rgba(24, 33, 55, 0.85)"
+        11 × locator resolved to <button type="button" aria-haspopup="menu" aria-expanded="false" title="phase04.owner@atelier.test" aria-label="Account menu for phase04.owner@atelier.test" class="ant-btn css-dev-only-do-not-override-13xtzji css-var-_r_0_ ant-btn-text ant-btn-color-default ant-btn-variant-text ant-btn-sm cw-profile-trigger">…</button>
+           - unexpected value "rgb(24, 33, 55)"
+
+
+      66 |     await accountTrigger.hover();
+      67 |     await expect(accountTrigger).toHaveAttribute('aria-expanded', 'false');
+    > 68 |     await expect(accountTrigger).toHaveCSS('border-top-color', TEXT);
+         |                                  ^
+      69 |     await expect(accountTrigger).toHaveCSS('background-color', SELECTED_BG);
+      70 |     await page.screenshot({ path: test.info().outputPath('profile-hover-light.png') });
+      71 |     await accountTrigger.click();
+        at C:\Users\ADMIN\AppData\Local\Temp\claude\s\376233993955\scratchpad\base\tests\e2e\phase04-home-and-shell.spec.ts:68:34
+
+    Error Context: ..\pwb-2\phase04-home-and-shell-Pha-9b2d3-gin-Help-Sign-out-isolation\error-context.md
+
+
+  2 failed
+    tests\e2e\phase03-local-first-sync.spec.ts:7:3 › Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarchy, Conflicts & Account Isolation E2E › supports offline Project & Note creation, Shared Hierarchy, API-offline reload recovery, reconnect sync, conflict UI & SYNC-07 sign-out purge 
+    tests\e2e\phase04-home-and-shell.spec.ts:9:3 › Phase 04 — Home, Global Shell, Live Role/Identity Updates, Notifications, Origin & Viewports › verifies full-stack final Home & shell across Desktop/Tablet/Mobile, live Org identity & role demotion, Notifications actions, Ask/Search history & Restricted Search/AI, Navigation Origin, Help & Sign out isolation 
+  4 passed (2.5m)

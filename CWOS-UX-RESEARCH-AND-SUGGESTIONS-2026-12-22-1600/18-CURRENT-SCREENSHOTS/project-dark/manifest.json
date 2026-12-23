@@ -1,0 +1,1340 @@
+{
+ "manifest": [
+  {
+   "set": "project-dark",
+   "file": "01-work-space.png",
+   "name": "work-space",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 74,
+     "12/600": 37,
+     "14/400": 115,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 172,
+    "primary": [
+     "Add storage files or folders rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "02-work-space-add-menu.png",
+   "name": "work-space-add-menu",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "+ Add ▾",
+      "r": 3.54,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 74,
+     "12/600": 37,
+     "14/400": 117,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 173,
+    "primary": [
+     "Add storage files or folders rgb(60, 137, 232)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "03-work-space-view-menu.png",
+   "name": "work-space-view-menu",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 74,
+     "12/600": 37,
+     "14/400": 136,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 192,
+    "primary": [
+     "Add storage files or folders rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "04-work-space-file-context-menu.png",
+   "name": "work-space-file-context-menu",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 74,
+     "12/600": 37,
+     "14/400": 129,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 183,
+    "primary": [
+     "Add storage files or folders rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "05-work-space-stage-picker.png",
+   "name": "work-space-stage-picker",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Concept .cw-stage-option",
+     "button:button Schematic Design .cw-stage-option",
+     "button:button Design Development .cw-stage-option",
+     "button:button Tender .cw-stage-option",
+     "button:button Construction .cw-stage-option",
+     "button:button Clear (Not set) .cw-stage-option cw-stage-option--muted"
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 18,
+     "13/600": 2,
+     "12/400": 74,
+     "12/600": 37,
+     "14/400": 115,
+     "13.5/400": 6,
+     "13/400": 11,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 178,
+    "primary": [
+     "Add storage files or folders rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "06-work-space-progress-picker.png",
+   "name": "work-space-progress-picker",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Not Started .",
+     "button:button In Progress .",
+     "button:button Nearly Complete .",
+     "button:button Complete .",
+     "button:button Clear (Not set) ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     26,
+     27,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 79,
+     "12/600": 37,
+     "14/400": 115,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 177,
+    "primary": [
+     "Add storage files or folders rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "07-project-dashboard.png",
+   "name": "project-dashboard",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Not Started: 1 .",
+     "button:button In Progress: 4 .",
+     "button:button Nearly Complete: 1 .",
+     "button:button Complete: 4 .",
+     "button:button Not set: 3 .",
+     "button:button Stage Tender: 4 .",
+     "button:button Stage Concept: 3 .",
+     "button:button Stage Design Development: 3 .",
+     "button:button Stage Not set: 3 .",
+     "button:button Karthik Subramanian\n3 .cw-dash-metric",
+     "button:button Ananya Sharma\n2 .cw-dash-metric"
+    ],
+    "small": [
+     "Collapse Up Next 22x22",
+     "Collapse Work Space 22x22",
+     "Collapse Tasks 22x22",
+     "Collapse Responsibility 22x22",
+     "Collapse Needs Attention 22x22"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 15/600 Up Next",
+     "H2 15/600 Work Space (13 files)",
+     "H2 15/600 Tasks",
+     "H2 15/600 Responsibility · Project Team · 3 members",
+     "H2 15/600 Needs Attention"
+    ],
+    "btnH": [
+     24,
+     28,
+     30,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 3,
+     "12/600": 1,
+     "14/400": 12,
+     "13.5/400": 6,
+     "13/400": 28,
+     "20/600": 1,
+     "15/600": 5,
+     "13/700": 19
+    },
+    "controls": 59,
+    "primary": []
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "08-project-overview.png",
+   "name": "project-overview",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [
+     "Collapse About 22x22",
+     "Collapse Project Notes 22x22",
+     "Collapse Project Documents 22x22"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 16/600 About",
+     "H2 21/700 Courtyard House",
+     "H2 16/600 Project Notes",
+     "H2 16/600 Project Documents"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 7,
+     "12/600": 1,
+     "14/400": 29,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/500": 5,
+     "14/600": 1,
+     "16/600": 3,
+     "21/700": 1,
+     "11/400": 1
+    },
+    "controls": 54,
+    "primary": []
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "09-project-library.png",
+   "name": "project-library",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 18/600 Project Library"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 4,
+     "14/400": 15,
+     "13.5/400": 6,
+     "13/400": 9,
+     "20/600": 1,
+     "14/500": 8,
+     "14/600": 1,
+     "18/600": 1,
+     "14/700": 1
+    },
+    "controls": 47,
+    "primary": [
+     "Add files or a folder rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "10-project-tasks.png",
+   "name": "project-tasks",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.41,
+      "px": 13,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Task title",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Status",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Assignee",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Due",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Priority",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "No Priority",
+      "r": 4.41,
+      "px": 13,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "4",
+      "r": 4.41,
+      "px": 13,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Task title",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Status",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Assignee",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Due",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "Priority",
+      "r": 4.41,
+      "px": 12,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "No Priority",
+      "r": 4.41,
+      "px": 13,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     },
+     {
+      "t": "No Priority",
+      "r": 4.41,
+      "px": 13,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H1 20/600 Project Tasks",
+     "H2 13/600 In Progress 2",
+     "H2 13/600 Not Started 4"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 10,
+     "13/600": 7,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 15,
+     "13.5/400": 6,
+     "13/400": 22,
+     "20/600": 2,
+     "14/500": 5,
+     "14/600": 1,
+     "12/700": 10
+    },
+    "controls": 45,
+    "primary": [
+     "+ New Task rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "11-project-schedule.png",
+   "name": "project-schedule",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Site visit: Courtyard House\n09:00–10:30 .cw-cal-block",
+     "button:button Client meeting: material selection\n11:00 .cw-cal-block",
+     "button:button Material library visit\n15:00–16:30 .cw-cal-block",
+     "button:button Design review: courtyard elevations\n16:0 .cw-cal-block",
+     "button:button Tender issue deadline\n17:00–18:30 .cw-cal-block"
+    ],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H1 20/600 Project Schedule"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     33,
+     36,
+     39,
+     45
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 4,
+     "12/600": 8,
+     "14/400": 26,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 2,
+     "14/500": 5,
+     "14/600": 1,
+     "11/400": 12,
+     "10/400": 6,
+     "11/600": 5
+    },
+    "controls": 58,
+    "primary": [
+     "+ New Event rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "12-project-meetings.png",
+   "name": "project-meetings",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H1 20/600 Project Meetings",
+     "H2 13/700 UPCOMING (1)",
+     "H2 13/700 PAST (2)"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 9,
+     "12/600": 1,
+     "14/400": 9,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 2,
+     "14/500": 5,
+     "14/600": 1,
+     "13/700": 5
+    },
+    "controls": 42,
+    "primary": [
+     "+ New Meeting rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "13-notes-list.png",
+   "name": "notes-list",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 18/600 Project Notes"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 5,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 22,
+     "13.5/400": 6,
+     "13/400": 16,
+     "20/600": 1,
+     "14/500": 5,
+     "14/600": 1,
+     "18/600": 1,
+     "11/400": 1
+    },
+    "controls": 52,
+    "primary": [
+     "+ New Note rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "14-note-editor.png",
+   "name": "note-editor",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [
+     "Italic 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H3 14/600 Attachments"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/500": 5,
+     "14/600": 2,
+     "14/700": 1,
+     "11/400": 1
+    },
+    "controls": 49,
+    "primary": []
+   }
+  },
+  {
+   "set": "project-dark",
+   "file": "15-documents-browser.png",
+   "name": "documents-browser",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 18/600 Project Documents"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 19,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/500": 5,
+     "14/600": 2,
+     "18/600": 1,
+     "11/400": 1
+    },
+    "controls": 47,
+    "primary": [
+     "Add files or a folder rgb(22, 104, 220)"
+    ]
+   }
+  }
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "bad": [
+  "403 GET /v1/sources/connections?scope=organisation"
+ ]
+}

@@ -1,0 +1,40 @@
+[
+ {
+  "id": "J12",
+  "title": "Give a Team access to a Project",
+  "persona": "owner",
+  "clicks": 3,
+  "fields": 0,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "STOPPED",
+  "note": " locator.click: Timeout 6000ms exceeded. Call log: \u001b[2m  - waiting for getByRole('menuitem', { name: 'Team' }).first()\u001b[22m",
+  "errors": []
+ },
+ {
+  "id": "J13",
+  "title": "Act on a notification",
+  "persona": "lead",
+  "clicks": 1,
+  "fields": 0,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "Meridian Architecture Studio / 1 / KS / Karthik Subramanian / NOTIFICATIONS / 1 unread / Mark all as read / All / Unread / New comment on Task: Issue A-101 for tender review / Unread / 9 min ago /  / Ananya Sharma added a comment.",
+  "ms": 1004,
+  "errors": []
+ },
+ {
+  "id": "J14",
+  "title": "Delete and recover a Task",
+  "persona": "lead",
+  "clicks": 5,
+  "fields": 0,
+  "keys": 0,
+  "dialogs": 1,
+  "result": "completed",
+  "note": "undo offered: 0",
+  "ms": 2232,
+  "errors": []
+ }
+]

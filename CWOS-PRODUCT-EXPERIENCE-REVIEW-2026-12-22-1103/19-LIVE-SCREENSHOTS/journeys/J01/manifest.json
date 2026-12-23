@@ -1,0 +1,195 @@
+{
+ "manifest": [
+  {
+   "set": "journeys/J01",
+   "file": "01-after-create.png",
+   "name": "after-create",
+   "note": "",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Verify your email address"
+    ],
+    "btnH": [
+     24,
+     32
+    ],
+    "radii": [
+     "4px",
+     "6px"
+    ],
+    "fonts": {
+     "15/600": 1,
+     "20/600": 1,
+     "13/400": 1,
+     "12/700": 1,
+     "12/400": 1,
+     "14/400": 4,
+     "13/500": 1
+    },
+    "controls": 6,
+    "primary": [
+     "Verify email rgb(240, 241, 244)",
+     "Resend verification email rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "journeys/J01",
+   "file": "02-after-verify.png",
+   "name": "after-verify",
+   "note": "",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Verify your email address"
+    ],
+    "btnH": [
+     24,
+     32
+    ],
+    "radii": [
+     "4px",
+     "6px"
+    ],
+    "fonts": {
+     "15/600": 1,
+     "20/600": 1,
+     "13/400": 2,
+     "12/700": 1,
+     "12/400": 1,
+     "13/500": 1
+    },
+    "controls": 6,
+    "primary": [
+     "Verify email rgb(240, 241, 244)",
+     "Resend verification email rgb(240, 241, 244)"
+    ]
+   }
+  },
+  {
+   "set": "journeys/J01",
+   "file": "03-first-home.png",
+   "name": "first-home",
+   "note": "",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "FI",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 29/600 Good morning."
+    ],
+    "btnH": [
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 12,
+    "primary": []
+   }
+  },
+  {
+   "set": "journeys/J01",
+   "file": "04-end.png",
+   "name": "end",
+   "note": "completed",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "FI",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 29/600 Good morning."
+    ],
+    "btnH": [
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 12,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+ ],
+ "bad": [
+  "401 GET /v1/auth/bootstrap"
+ ]
+}

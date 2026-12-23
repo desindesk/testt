@@ -1,0 +1,560 @@
+{
+ "manifest": [
+  {
+   "set": "after-approved-dark",
+   "file": "01-home.png",
+   "name": "home",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 29/600 Good afternoon, Aarav Menon."
+    ],
+    "btnH": [
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 11,
+    "primary": []
+   }
+  },
+  {
+   "set": "after-approved-dark",
+   "file": "02-settings-from-menu.png",
+   "name": "settings-from-menu",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Profile Information 116x22",
+     "Account & Security 119x22",
+     "Preferences 72x22"
+    ],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/700 Profile",
+     "H2 14/700 Keyboard shortcuts",
+     "H3 13/700 Fixed keys",
+     "H2 15/700 Notification Preferences",
+     "H2 14/700 Chat"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 23,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 90,
+     "13.5/400": 6,
+     "12/400": 34,
+     "13/400": 41,
+     "20/700": 1,
+     "14/700": 4,
+     "13/700": 3,
+     "15/700": 1,
+     "16/400": 1
+    },
+    "controls": 63,
+    "primary": [
+     "01 Current Home rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-approved-dark",
+   "file": "03-projects.png",
+   "name": "projects",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22",
+     "Move section Residential up 23x24",
+     "Move section Residential down 23x24",
+     "Move section Cultural & Civic up 23x24",
+     "Move section Cultural & Civic down 23x24",
+     "Move section Commercial up 23x24",
+     "Move section Commercial down 23x24"
+    ],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/600": 1,
+     "14/400": 36,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 3,
+     "20/600": 1,
+     "14/500": 14
+    },
+    "controls": 75,
+    "primary": [
+     "+ New Project rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-approved-dark",
+   "file": "04-add-section.png",
+   "name": "add-section",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22",
+     "Move section Residential up 23x24",
+     "Move section Residential down 23x24",
+     "Move section Cultural & Civic up 23x24",
+     "Move section Cultural & Civic down 23x24",
+     "Move section Commercial up 23x24",
+     "Move section Commercial down 23x24"
+    ],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/600": 1,
+     "14/400": 36,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 3,
+     "20/600": 1,
+     "14/500": 14
+    },
+    "controls": 77,
+    "primary": [
+     "+ New Project rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-approved-dark",
+   "file": "05-archive-question.png",
+   "name": "archive-question",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22",
+     "Move section Residential up 23x24",
+     "Move section Residential down 23x24",
+     "Move section Cultural & Civic up 23x24",
+     "Move section Cultural & Civic down 23x24",
+     "Move section Commercial up 23x24",
+     "Move section Commercial down 23x24"
+    ],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "It becomes read-only for everyone and mo",
+      "r": 4.4,
+      "px": 14,
+      "color": "rgba(255, 255, 255, 0.45)",
+      "cls": "ant-typography ant-typography-secondary css-13xtzji css-var-"
+     }
+    ],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/600": 1,
+     "14/400": 39,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 3,
+     "20/600": 1,
+     "14/500": 14,
+     "16/600": 1
+    },
+    "controls": 78,
+    "primary": [
+     "+ New Project rgb(22, 104, 220)",
+     "Archive Project rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-approved-dark",
+   "file": "06-archive-undo.png",
+   "name": "archive-undo",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22",
+     "Move section Residential up 23x24",
+     "Move section Residential down 23x24",
+     "Move section Cultural & Civic up 23x24",
+     "Move section Cultural & Civic down 23x24",
+     "Move section Commercial up 23x24",
+     "Move section Commercial down 23x24"
+    ],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/600": 1,
+     "14/400": 37,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 3,
+     "20/600": 1,
+     "14/500": 13
+    },
+    "controls": 74,
+    "primary": [
+     "+ New Project rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-approved-dark",
+   "file": "07-billing-ai.png",
+   "name": "billing-ai",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "General 48x22",
+     "Connections 77x22",
+     "Subscription & Billing 133x22",
+     "Organisation Management 166x22"
+    ],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/700 Organisation Settings",
+     "H2 15/700 1. Subscription",
+     "H2 15/700 2. Members & Seats",
+     "H3 15/600 3. Billing Details",
+     "H2 15/700 4. Payment & Invoices",
+     "H2 15/700 5. AI & Search"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 9,
+     "13.5/400": 6,
+     "12/400": 3,
+     "13/400": 15,
+     "20/700": 1,
+     "15/700": 4,
+     "13/700": 11,
+     "15/600": 1
+    },
+    "controls": 29,
+    "primary": [
+     "Manage Subscription rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-approved-dark",
+   "file": "08-people.png",
+   "name": "people",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button AM\nAarav Menon .",
+     "button:button AS\nAnanya Sharma .",
+     "button:button AV\nArjun Verma .",
+     "button:button DM\nDeepak Malhotra .",
+     "button:button DK\nDivya Krishnan .",
+     "button:button KS\nKarthik Subramanian .",
+     "button:button KR\nKavya Reddy .",
+     "button:button LS\nLakshmi Sundaram .",
+     "button:button MI\nMeera Iyer .",
+     "button:button NK\nNeha Kulkarni .",
+     "button:button NJ\nNikhil Joshi .",
+     "button:button PN\nPriya Nair .",
+     "button:button RK\nRohan Kapoor .",
+     "button:button SP\nSanjay Pillai .",
+     "button:button SB\nShruti Bose .",
+     "button:button SR\nSiddharth Rao .",
+     "button:button TB\nTara Bhatia .",
+     "button:button VD\nVikram Desai ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36,
+     51
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 19,
+     "13/600": 1,
+     "14/400": 5,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 18
+    },
+    "controls": 44,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

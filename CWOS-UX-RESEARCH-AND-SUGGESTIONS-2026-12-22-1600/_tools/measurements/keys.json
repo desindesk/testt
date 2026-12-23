@@ -1,0 +1,33 @@
+{
+ "Tasks: Down arrow moves between rows": {
+  "from": "task-row Issue A-101 for tender review\t In Progre",
+  "to": "task-row Issue A-101 for tender review\t In Progre"
+ },
+ "Work Space: Down arrow moves between files": {
+  "from": "ws-progress-pill-c0e3b008-53db-471e-a586-fa334bfb44d8 Complete",
+  "to": "ws-progress-pill-c0e3b008-53db-471e-a586-fa334bfb44d8 Complete",
+  "selected": 1
+ },
+ "Work Space: Shift-click selects a range": {
+  "selected": 1,
+  "text": "no count shown"
+ },
+ "Work Space: Space previews a file": {
+  "dialogs": 0
+ },
+ "Tasks: more than one can be selected": {
+  "selected": 0,
+  "toolbar": 0
+ },
+ "Tasks: Ctrl+Z after status change": {
+  "checkboxToComplete": 0,
+  "statusControlIsDropdown": 9
+ },
+ "Schedule: click an empty hour starts an Event there": {
+  "forms": 0,
+  "values": []
+ },
+ "Schedule: details of an Event": {
+  "text": "\nClose\n25 Dec 2026, 10:00 – 11:00\nSend invitations / updates…\nShow more"
+ }
+}

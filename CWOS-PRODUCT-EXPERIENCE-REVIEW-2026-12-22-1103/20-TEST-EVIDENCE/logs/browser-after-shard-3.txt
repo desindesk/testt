@@ -1,0 +1,90 @@
+           - unexpected value ""
+
+
+      93 |     await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
+      94 |     const create = page.getByRole('complementary', { name: 'New Task' });
+    > 95 |     await expect(create.getByLabel('Status')).toHaveValue('open');
+         |                                               ^
+      96 |     await expect(create.getByLabel('Priority')).toHaveValue('none');
+      97 |     await expect(create.getByText('Comments')).toHaveCount(0);
+      98 |     await create.getByRole('button', { name: 'Create Task' }).click();
+        at C:\Users\ADMIN\Desktop\final test\New folder\.claude\worktrees\objective-wescoff-11b2ce\tests\e2e\phase12-tasks.spec.ts:95:47
+
+    Error Context: ..\..\..\..\..\..\AppData\Local\Temp\claude\s\376233993955\scratchpad\pwh-3\phase12-tasks-Phase-12-—-T-93cc0--Tasks-through-the-real-app\error-context.md
+
+
+[8/10] tests\e2e\terms-guide.spec.ts:4:1 › asks for the terms once, then offers the guide and tips without blocking work
+
+
+[9/10] tests\e2e\universal-shortcuts.spec.ts:5:1 › Universal shortcuts work from any screen and use the real actions
+  5) tests\e2e\universal-shortcuts.spec.ts:5:1 › Universal shortcuts work from any screen and use the real actions 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator: locator(':focus')
+    Expected pattern: /Project/
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveAttribute" locator(':focus') with timeout 5000ms
+      - waiting for locator(':focus')
+
+
+      40 |   await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Work Space$/ })).toBeVisible();
+      41 |   await page.keyboard.press('Control+K');
+    > 42 |   await expect(page.locator(':focus')).toHaveAttribute('placeholder', /Project/);
+         |                                        ^
+      43 |
+      44 |   // Delete on a focused Task asks first, using the Delete Task confirmation.
+      45 |   await page.getByRole('button', { name: 'Project Tasks', exact: true }).click();
+        at C:\Users\ADMIN\Desktop\final test\New folder\.claude\worktrees\objective-wescoff-11b2ce\tests\e2e\universal-shortcuts.spec.ts:42:40
+
+    Error Context: ..\..\..\..\..\..\AppData\Local\Temp\claude\s\376233993955\scratchpad\pwh-3\universal-shortcuts-Univer-ca3b8-en-and-use-the-real-actions\error-context.md
+
+
+[10/10] tests\e2e\web-shell.spec.ts:6:3 › Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitations & Final Home Shell E2E › executes Pre-Home Email signup, verification, Name-only Create Org (30-day trial), Home & IndexedDB, Sign out, Google PKCE, Invite mismatch/acceptance & Deep Links
+  6) tests\e2e\web-shell.spec.ts:6:3 › Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitations & Final Home Shell E2E › executes Pre-Home Email signup, verification, Name-only Create Org (30-day trial), Home & IndexedDB, Sign out, Google PKCE, Invite mismatch/acceptance & Deep Links 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator: getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button')
+    Timeout: 5000ms
+    - Expected  - 0
+    + Received  + 1
+
+    @@ -2,6 +2,7 @@
+        "My Work",
+        "Projects",
+        "Library",
+        "People",
+        "Contacts",
+    +   "Settings",
+      ]
+
+    Call log:
+      - Expect "toHaveText" getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button') with timeout 5000ms
+      - waiting for getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button')
+        14 × locator resolved to 6 elements
+
+
+      71 |     });
+      72 |     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    > 73 |     await expect(dock.getByRole('button')).toHaveText(memberNav);
+         |                                            ^
+      74 |     await expect(page.getByTestId('restricted-home-banner')).toContainText('This organisation is read-only. You can still view and search existing work.');
+      75 |     await expect(page.getByRole('button', { name: /Review subscription/i })).toHaveCount(0);
+      76 |     await page.context().setOffline(true);
+        at C:\Users\ADMIN\Desktop\final test\New folder\.claude\worktrees\objective-wescoff-11b2ce\tests\e2e\web-shell.spec.ts:73:44
+
+    Error Context: ..\..\..\..\..\..\AppData\Local\Temp\claude\s\376233993955\scratchpad\pwh-3\web-shell-Creative-Work-OS-ee867-match-acceptance-Deep-Links\error-context.md
+
+
+  6 failed
+    tests\e2e\adaptive-ui-verification.spec.ts:248:1 › AI & Search: suggestions, processing, cancel, retry, and loading versus empty 
+    tests\e2e\adaptive-ui-verification.spec.ts:333:1 › Touch: tap, dismiss and Theme with finger-sized targets (browser emulation) 
+    tests\e2e\phase07-work-space.spec.ts:6:3 › Phase 07 — Work Space, Stage, Progress, Folder Sections, Personal Preferences & Offline Edits › verifies empty Work Space, nested real-folder sections, direct-only counts, repeated 6-column headers, inline Stage/Progress/Description/Ref edits, Details popover, Pins, Dashboard drill-down & offline persistence 
+    tests\e2e\phase12-tasks.spec.ts:72:3 › Phase 12 — Tasks › creates, edits, completes, comments, recovers and syncs Tasks through the real app 
+    tests\e2e\universal-shortcuts.spec.ts:5:1 › Universal shortcuts work from any screen and use the real actions 
+    tests\e2e\web-shell.spec.ts:6:3 › Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitations & Final Home Shell E2E › executes Pre-Home Email signup, verification, Name-only Create Org (30-day trial), Home & IndexedDB, Sign out, Google PKCE, Invite mismatch/acceptance & Deep Links 
+  4 passed (4.1m)

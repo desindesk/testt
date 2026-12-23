@@ -1,0 +1,69 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+AM
+Aarav Menon
+My Work
+Hide My Work sidebar
+My Projects
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+2
+Pin
+Courtyard House
+Hillside Retreat
+Contemporary Dental Clinic
+Courtyard House
+Project Dashboard
+Work Space
+Overview
+Project Tasks
+Project Schedule
+Project Meetings
+Project Library
+More ▾
+Project Team
+
+Manage individually added Members, linked Organisation Teams, and access separation for Courtyard House.
+
++ Add Members
++ Add Team
++ New Group
+Manage Project Access
+Members
+3
+Ananya Sharma
+Edit
+architect2@meridian-arch.test
+Org Teams: Architecture
+Remove
+Karthik Subramanian
+Full Access
+architect1@meridian-arch.test
+Org Teams: Architecture
+Remove
+Sanjay Pillai
+View
+viewer1@meridian-arch.test
+Remove
+Teams
+1
+Interiors
+3 members
+Edit
+Edit
+Remove
+Add Organisation Team
+Linking an Organisation Team grants View or Edit access dynamically to its current members and never grants Full Access.
+Organisation Team
+b5b43a5a-0857-4c48-8544-ae3f6f760979
+Architecture (3 members)
+Team Project access level
+View (default)
+Cancel
+Add Team

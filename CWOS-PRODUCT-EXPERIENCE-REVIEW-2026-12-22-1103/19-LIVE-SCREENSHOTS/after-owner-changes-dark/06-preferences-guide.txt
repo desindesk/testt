@@ -1,0 +1,183 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+RK
+Rohan Kapoor
+My Work
+Hide My Work sidebar
+My Projects
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+2
+Pin
+Lakeview Apartments
+Greenfield School
+Civic Library Extension
+Profile
+Appearance
+Light
+Dark
+System Default
+Profile Information
+Account & Security
+Preferences
+Guide and tips
+
+A short guide on first sign in, and one tip the first time you open each main page. Your progress follows your account.
+
+Show guide and tips
+Restart guide
+Appearance
+Light
+Dark
+System Default
+Home Layout
+01 Current Home
+02 Split Launcher
+03 Adaptive Home
+Keyboard shortcuts
+
+Change a key, or choose Disabled to turn a shortcut off. A key already in use shows which command has it, so two commands never share one.
+
+Create Task
+Alt+Shift+T
+any screen
+Create Meeting
+Alt+Shift+M
+any screen
+Create Schedule Event
+Alt+Shift+E
+any screen
+Create Reminder
+Alt+Shift+R
+any screen
+Create Note
+Alt+Shift+N
+a Project (Notes belong to a Project)
+Create Project
+Alt+Shift+P
+any screen
+Create Board
+Alt+Shift+B
+any screen
+Go to Home
+Alt+Shift+1
+any screen
+Go to My Work and My Projects
+Alt+Shift+2
+any screen
+Go to Tasks
+Alt+Shift+3
+any screen
+Go to Boards
+Alt+Shift+4
+any screen
+Go to Schedule
+Alt+Shift+5
+any screen
+Go to Meetings
+Alt+Shift+6
+any screen
+Go to Library
+Alt+Shift+7
+any screen
+Go to Help & Guides
+Alt+Shift+8
+any screen
+Focus AI & Search
+Alt+Shift+9
+any screen with a search bar
+Go to Chat
+Alt+Shift+0
+any screen
+Go to Projects
+Alt+Shift+K
+any screen
+Go to People
+Alt+Shift+H
+any screen
+Go to Contacts
+Alt+Shift+C
+any screen
+Go to Settings
+Alt+Shift+S
+any screen
+Start a conversation
+Alt+Shift+J
+Chat
+Search conversations
+Alt+Shift+Q
+Chat
+Attach a file
+Alt+Shift+U
+Chat or AI & Search
+Show or hide the sidebar
+Alt+Shift+Y
+any screen
+Customise layout
+Alt+Shift+L
+Project Dashboard, Project Overview or a Project
+Go to Files (Work Space)
+Alt+Shift+W
+a Project
+Open Notifications
+Alt+Shift+O
+any screen
+Open My Profile
+Alt+Shift+V
+any screen
+Open the keyboard shortcuts list
+Alt+Shift+G
+any screen
+Pin or unpin the focused item
+Alt+Shift+D
+a focused file, folder or Project row
+Expand or collapse the focused panel
+Alt+Shift+Z
+Project Dashboard or Project Overview
+Fixed keys
+Rename F2 · a file or folder
+Copy, cut or paste a file Ctrl+C, Ctrl+X, Ctrl+V · a file or folder in the Desktop app
+Select all, or clear the selection Ctrl+A, Escape · a file list
+Open the context menu Shift+F10 · a focused row, message or file
+Open the focused item Enter · a list
+Undo or redo Ctrl+Z, Ctrl+Y · a text field or an open Board
+Send a message, or add a line Enter, Shift+Enter · Chat
+Edit your last message Up arrow · an empty message box in Chat
+Close a menu, dialog or reply Escape · anywhere
+Search with AI & Search Ctrl+K · any screen with a search bar (in a Project, it searches that Project)
+Show the keyboard shortcuts list ? · anywhere outside a text field
+Remove the focused item Delete · a focused Work Space file (removes it from Work Space; the file stays in storage), Task or Project; asks first where required
+Reply to, or edit, the focused message R, E · a focused message in Chat
+Next or previous Project section Alt+Page Down, Alt+Page Up · a Project
+Back or forward Alt+Left, Alt+Right · anywhere (the browser provides this on the web)
+Move a panel, tab or Stage Arrow keys on its handle; Ctrl+Shift+Left or Right on a Project tab · Customise layout, Configure Stages or Project tabs
+Resize a panel Arrow keys on its resize handle; Home fits the content · Customise layout
+Reset shortcuts to defaults
+Notification Preferences
+
+In-app and Email delivery channels are configured independently. Mandatory account security, ownership governance, and subscription notices remain active and cannot be disabled.
+
+In-app Notifications
+Task assignments & updates
+Direct mentions & replies
+Schedule invitations & changes
+Due Reminders
+Email Notifications
+Task assignments & updates
+Direct mentions & replies
+Schedule invitations & changes
+Due Reminders
+Chat
+Notify me about
+Mentions only
+Notifications never include message text. Muted conversations do not notify you.
+Share read receipts
+When this is off, others do not see when you read messages, and you do not see when they do.
+Offline work on this device
+Offline work is kept in this browser, which may clear it when space runs low or in a private window. The desktop and installed mobile apps keep it more reliably.

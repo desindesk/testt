@@ -1,0 +1,41 @@
+[
+ {
+  "id": "J07",
+  "title": "Create, assign and complete a Task",
+  "persona": "lead",
+  "clicks": 7,
+  "fields": 1,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "visible in My Work after creation: 1; still listed after completion: 1",
+  "ms": 2843,
+  "errors": []
+ },
+ {
+  "id": "J08",
+  "title": "Prepare a Meeting and add a follow-up Task",
+  "persona": "lead",
+  "clicks": 6,
+  "fields": 2,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "task listed: 1",
+  "ms": 1673,
+  "errors": []
+ },
+ {
+  "id": "J12",
+  "title": "Give a Team access to a Project",
+  "persona": "owner",
+  "clicks": 5,
+  "fields": 0,
+  "keys": 0,
+  "dialogs": 1,
+  "result": "completed",
+  "note": "",
+  "ms": 2506,
+  "errors": []
+ }
+]

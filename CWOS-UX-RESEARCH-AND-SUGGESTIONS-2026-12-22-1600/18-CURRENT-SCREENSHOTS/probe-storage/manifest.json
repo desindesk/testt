@@ -1,0 +1,174 @@
+{
+ "manifest": [
+  {
+   "set": "probe-storage",
+   "file": "01-org-settings-connections.png",
+   "name": "org-settings-connections",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/org-settings/connections",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "General 48x22",
+     "Connections 77x22",
+     "Subscription & Billing 133x22",
+     "Organisation Management 166x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 Organisation Settings"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 10,
+     "13.5/400": 6,
+     "12/400": 9,
+     "13/400": 8,
+     "20/700": 1,
+     "14/700": 4
+    },
+    "controls": 30,
+    "primary": []
+   }
+  },
+  {
+   "set": "probe-storage",
+   "file": "02-new-project-asks-for-storage.png",
+   "name": "new-project-asks-for-storage",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22",
+     "Move section Residential up 23x24",
+     "Move section Residential down 23x24",
+     "Move section Cultural & Civic up 23x24",
+     "Move section Cultural & Civic down 23x24",
+     "Move section Commercial up 23x24",
+     "Move section Commercial down 23x24"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 7,
+     "13/600": 3,
+     "12/600": 1,
+     "14/400": 38,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 4,
+     "20/600": 1,
+     "14/500": 15,
+     "16/600": 1
+    },
+    "controls": 81,
+    "primary": [
+     "+ New Project rgb(24, 33, 55)",
+     "Create Project rgb(240, 241, 244)"
+    ]
+   }
+  },
+  {
+   "set": "probe-storage",
+   "file": "03-connections-and-storage-says-none.png",
+   "name": "connections-and-storage-says-none",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H3 24/600 Connections & Storage"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 5,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 3,
+     "24/600": 1
+    },
+    "controls": 23,
+    "primary": [
+     "Connect Storage rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}
