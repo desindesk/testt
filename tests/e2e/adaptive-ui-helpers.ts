@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { expect, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { theme } from 'antd';
+import { LIGHT_ANTD_COLOR_TOKENS } from '../../packages/ui/src/design-system/colorFoundation';
 
 /** A colour as the browser reports it in computed style: rgb(r, g, b) or rgba(r, g, b, a). */
 export function cssColour(colour: string): string {
@@ -14,13 +15,14 @@ export function cssColour(colour: string): string {
   return parts.length === 4 && parts[3] !== '1' ? `rgba(${parts.join(', ')})` : `rgb(${parts.slice(0, 3).join(', ')})`;
 }
 
-// Expected colours come from Ant Design's own resolved tokens, never from fixed custom values.
-const LIGHT = theme.getDesignToken({ algorithm: theme.defaultAlgorithm });
+// Expected colours are resolved from the approved Color Foundation, exactly as the app resolves them.
+const LIGHT = theme.getDesignToken({ algorithm: theme.defaultAlgorithm, token: LIGHT_ANTD_COLOR_TOKENS });
 const DARK = theme.getDesignToken({ algorithm: theme.darkAlgorithm });
 export const TEXT = cssColour(LIGHT.colorText);
 export const DARK_TEXT = cssColour(DARK.colorText);
 export const SELECTED_BG = cssColour(LIGHT.colorPrimaryBg);
 export const PRIMARY = cssColour(LIGHT.colorPrimary);
+export const PRIMARY_TEXT = cssColour(LIGHT.colorPrimaryText);
 export const CLEAR = 'rgba(0, 0, 0, 0)';
 export const LONG_NAME = 'Alexandria Montgomery-Featherstonehaugh de la Cruz Villanueva';
 export const LONG_STAGE = 'Issued for coordination with structural, acoustic and facade consultants before tender'.slice(0, 79);
@@ -33,12 +35,18 @@ export async function persona(request: APIRequestContext, email: string, name: s
   });
 }
 
+/** Google and Microsoft accounts accept the terms after their first sign in. */
+export async function acceptTerms(page: Page) {
+  await page.getByTestId('terms-acceptance-checkbox').check();
+  await page.getByTestId('terms-accept-btn').click();
+}
+
 export async function startOwner(page: Page, request: APIRequestContext, email: string, name: string, org: string) {
   await persona(request, email, name);
   await page.goto('/');
   await page.getByTestId('entry-tab-signup').click();
-  await page.getByTestId('signup-terms-checkbox').check();
   await page.getByTestId('auth-provider-google').click();
+  await acceptTerms(page);
   await page.getByLabel(/Organisation name/i).fill(org);
   await page.getByTestId('create-org-submit').click();
   await expect(page.getByTestId('home-workspace')).toBeVisible();

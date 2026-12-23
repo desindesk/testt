@@ -41,6 +41,7 @@ import { LocalSqliteStore } from './local-data/sqlite-store';
 import { FileOperationsBroker } from './operations/file-operations-broker';
 import { createStorageProviderAdapter } from './providers/storage-providers';
 import { SourceCapabilityRegistry } from './source-registry/capability-registry';
+import { ProjectStorage } from './storage/project-storage';
 import { DesktopSyncClient } from './sync/desktop-sync-client';
 import { HttpSyncTransport } from './sync/http-sync-transport';
 import { UtilityWorkerCoordinator } from './utility/utility-runner';
@@ -53,6 +54,7 @@ export * from './local-data/sqlite-store';
 export * from './operations/file-operations-broker';
 export * from './providers/storage-providers';
 export * from './source-registry/capability-registry';
+export * from './storage/project-storage';
 export * from './sync/desktop-sync-client';
 export * from './sync/http-sync-transport';
 export * from './utility/utility-runner';
@@ -260,6 +262,27 @@ async function bootstrapDesktopApp(): Promise<void> {
   });
   let syncClient: DesktopSyncClient | null = null;
 
+  let mainWindow: BrowserWindow | null = null;
+
+  const projectStorage = new ProjectStorage(localStore, sourceRegistry, async ({ title, defaultPath }) => {
+    if (!mainWindow) return null;
+    const res = await dialog.showOpenDialog(mainWindow, { title, defaultPath, properties: ['openDirectory', 'createDirectory'] });
+    return res.canceled ? null : (res.filePaths[0] ?? null);
+  });
+  const publishProjectFolders = () => {
+    const sessionToken = desktopAuth.getActiveSessionForMainProcess()?.sessionToken;
+    if (!sessionToken) return;
+    void projectStorage.publish(async (route, body) => {
+      const res = await fetch(apiBaseUrl + route, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`Project folder registration refused (${res.status})`);
+      return (await res.json()) as Record<string, unknown>;
+    });
+  };
+
   const fetchActiveMembership = async (
     sessionToken: string
   ): Promise<DesktopEstablishedSession['activeMembership']> => {
@@ -277,10 +300,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     }
   };
 
-  const hydrateLocalWorkspace = async (session: DesktopEstablishedSession): Promise<void> => {
-    const membership = session.activeMembership ?? (await fetchActiveMembership(session.sessionToken));
-    if (!membership) return;
-
+  const openLocalWorkspace = (session: DesktopEstablishedSession, membership: DesktopEstablishedMembership): void => {
     localStore.unlockSession({
       accountId: session.accountId,
       orgId: membership.orgId,
@@ -292,6 +312,13 @@ async function bootstrapDesktopApp(): Promise<void> {
       authorizationEpoch: membership.authorizationEpoch
     });
     localStore.recoverAuthExpiredOps(session.accountId);
+    projectStorage.restore();
+  };
+
+  const hydrateLocalWorkspace = async (session: DesktopEstablishedSession): Promise<void> => {
+    const membership = session.activeMembership ?? (await fetchActiveMembership(session.sessionToken));
+    if (!membership) return;
+    openLocalWorkspace(session, membership);
 
     try {
       const lease = await syncTransport.issueOfflineLease(session.deviceId, membership.orgId);
@@ -306,6 +333,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       // Offline start or CURSOR_REBOOTSTRAP_REQUIRED handled gracefully while keeping pending local ops intact.
       await syncClient?.bootstrapAndApply().catch(() => undefined);
     }
+    publishProjectFolders();
   };
 
   const desktopAuth = new DesktopAuthService({
@@ -329,8 +357,6 @@ async function bootstrapDesktopApp(): Promise<void> {
       void desktopAuth.handleCallbackUrl(url).catch(() => undefined);
     }
   });
-
-  let mainWindow: BrowserWindow | null = null;
 
   const ipcBroker = new DesktopIpcBroker(
     allowedOrigins,
@@ -368,7 +394,9 @@ async function bootstrapDesktopApp(): Promise<void> {
       }
     },
     desktopAuth,
-    syncClient ?? undefined
+    syncClient ?? undefined,
+    projectStorage,
+    publishProjectFolders
   );
 
   // Strict CSP header & default-deny Chromium permission handlers on Electron defaultSession
@@ -406,7 +434,8 @@ async function bootstrapDesktopApp(): Promise<void> {
       const authRoute = url.pathname.startsWith('/v1/auth/');
       const emailLogin = ['/v1/auth/login/email', '/v1/auth/signup/email'].includes(url.pathname);
       const allowedAuth = ['/v1/auth/bootstrap', '/v1/auth/sign-out', '/v1/auth/verify-email',
-        '/v1/auth/resend-verification', '/v1/auth/reset-password', '/v1/auth/forgot-password'];
+        '/v1/auth/resend-verification', '/v1/auth/reset-password', '/v1/auth/forgot-password',
+        '/v1/auth/accept-terms', '/v1/auth/entry-config'];
       if (authRoute ? !emailLogin && !allowedAuth.includes(url.pathname) :
           !/^\/v1\/(orgs|invitations|projects|navigation|profile|people|teams|notifications|sync|search|sources|preferences|contacts|tasks|schedule|meetings|reminders|boards|visual-boards|pins|my-work|billing|chat)(\/|$)/.test(url.pathname)) {
         return new Response(null, { status: 404 });
@@ -533,6 +562,10 @@ async function bootstrapDesktopApp(): Promise<void> {
     });
   }
 
+  // Open the local workspace before the page can ask for it. This needs no connection.
+  const restored = desktopAuth.getActiveSessionForMainProcess();
+  if (restored?.activeMembership) openLocalWorkspace(restored, restored.activeMembership);
+
   updateSplashStage('Loading workspace...');
   mainWindow = new BrowserWindow(createSecureBrowserWindowOptions(preloadPath));
   if (process.platform !== 'darwin') {
@@ -550,7 +583,17 @@ async function bootstrapDesktopApp(): Promise<void> {
       event.preventDefault();
     }
   });
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // Popups stay blocked. The published Terms and Privacy Policy open in the system browser instead.
+  const openLegalDocument = async (url: string) => {
+    const response = await fetch(`${apiBaseUrl}/v1/auth/entry-config`);
+    const { terms } = (await response.json()) as { terms: { termsUrl: string | null; privacyUrl: string | null } };
+    const allowed = [terms.termsUrl, terms.privacyUrl].filter((u): u is string => Boolean(u?.startsWith('https://')));
+    if (allowed.some((u) => new URL(u).href === url)) await shell.openExternal(url);
+  };
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    void openLegalDocument(url).catch(() => undefined);
+    return { action: 'deny' };
+  });
 
   mainWindow.once('ready-to-show', () => {
     closeSplash();
@@ -581,8 +624,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     localStore.close();
   });
 
-  // Restored encrypted session: rehydrate the device-local workspace and refresh the 14-day lease.
-  const restored = desktopAuth.getActiveSessionForMainProcess();
+  // Restored encrypted session: refresh the 14-day lease and sync.
   if (restored) {
     await hydrateLocalWorkspace(restored);
   }

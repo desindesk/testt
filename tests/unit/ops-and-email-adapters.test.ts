@@ -29,6 +29,7 @@ describe('Ops Preflight, Email Vendor Adapters (Resend/Postmark) & SQLite Crypto
     expect(invalidProd.ok).toBe(false);
     expect(invalidProd.issues.some((i) => i.code === 'PROD_POSTGRES_REQUIRED')).toBe(true);
     expect(invalidProd.issues.some((i) => i.code === 'RESEND_KEY_MISSING')).toBe(true);
+    expect(invalidProd.issues.some((i) => i.code === 'TERMS_DOCUMENT_MISSING')).toBe(true);
     expect(invalidProd.issues.some((i) => i.code === 'DKIM_SENDER_DOMAIN_INVALID')).toBe(true);
 
     const validProd = validateRuntimeConfig({
@@ -38,7 +39,10 @@ describe('Ops Preflight, Email Vendor Adapters (Resend/Postmark) & SQLite Crypto
       AUTH0_AUDIENCE: 'https://api.creativeworkos.com/v1',
       EMAIL_PROVIDER: 'resend',
       RESEND_API_KEY: 're_live_example_key',
-      EMAIL_FROM_ADDRESS: 'noreply@studio-verified-domain.com'
+      EMAIL_FROM_ADDRESS: 'noreply@studio-verified-domain.com',
+      CWOS_TERMS_VERSION: '2027-01',
+      CWOS_TERMS_URL: 'https://creativeworkos.com/terms',
+      CWOS_PRIVACY_URL: 'https://creativeworkos.com/privacy'
     });
     expect(validProd.ok).toBe(true);
     expect(validProd.issues).toHaveLength(0);

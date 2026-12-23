@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { goHome, openChat, openModule, openProject, persona, post, scanLayout, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { goHome, openChat, openModule, openProject, persona, post, scanLayout, seedProject, shot, startOwner, acceptTerms } from './adaptive-ui-helpers';
 
 test.use({ video: process.env.CWOS_E2E_VIDEO === '1' ? 'on' : 'off', viewport: { width: 1280, height: 800 } });
 
@@ -21,6 +21,7 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await ben.goto(`/?invite=${encodeURIComponent(invitationToken)}`);
   await ben.getByTestId('invite-signin-btn').click();
   await ben.getByTestId('auth-provider-google').click();
+  await acceptTerms(ben);
   await ben.getByTestId('accept-invitation-btn').click();
   await expect(ben.getByTestId('global-org-name')).toBeVisible();
 

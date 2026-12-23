@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { Button, LoadingSpinner, SemanticBanner, Sparkle, TextField } from '@cwos/ui';
 import { Button as AntButton } from 'antd';
+import { stripRichTextToPlainText } from '@cwos/domain';
+
+/** Notes are stored as rich text. The API keeps their markup so the AI boundary can escape it; people read plain text. */
+const readableExcerpt = (excerpt: string) =>
+  stripRichTextToPlainText(excerpt.replace(/<[^>]*$/, '')).replace(/\s+/g, ' ');
 
 export interface ConversationEvidenceItem {
   sourceType?: string;
@@ -171,7 +176,7 @@ export function WorkspaceConversation({
                         {turn.evidence.map((item) => (
                           <li key={item.sourceRecordId} className="cw-search-result-card">
                             <span style={{ color: 'var(--cw-text-primary)', fontWeight: 500 }}>
-                              {item.citableExcerptOrField ?? item.sourceTitle ?? item.sourceRecordId}
+                              {item.citableExcerptOrField ? readableExcerpt(item.citableExcerptOrField) : (item.sourceTitle ?? item.sourceRecordId)}
                             </span>
                             {item.sourceType === 'task' && onOpenTask ? (
                               <Button

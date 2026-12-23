@@ -76,6 +76,7 @@ export interface AuthEntryViewProps {
   onSubmitEmailSignUp: (params: {
     email: string;
     password: string;
+    displayName?: string;
     termsAccepted: boolean;
     privacyAcknowledged: boolean;
     marketingOptIn: boolean;
@@ -88,7 +89,86 @@ export interface AuthEntryViewProps {
   hasPreservedInvite?: boolean;
   hasPreservedDeepLink?: boolean;
   errorMessage?: string | null;
+  terms?: TermsDocumentLinks | null;
 }
+
+export interface TermsDocumentLinks {
+  termsUrl: string | null;
+  privacyUrl: string | null;
+}
+
+const TermsStatement: React.FC<{ terms?: TermsDocumentLinks | null }> = ({ terms }) => {
+  const document = (label: string, url?: string | null) =>
+    url ? <a href={url} target="_blank" rel="noopener noreferrer">{label}</a> : label;
+  return (
+    <>
+      I accept the {document('Terms and Conditions', terms?.termsUrl)} and acknowledge the{' '}
+      {document('Privacy Policy', terms?.privacyUrl)}.
+    </>
+  );
+};
+
+/** Asked once per terms version, before anything in the workspace opens. */
+export const TermsAcceptanceView: React.FC<{
+  canonicalEmail: string;
+  terms?: TermsDocumentLinks | null;
+  submitting?: boolean;
+  isOffline?: boolean;
+  errorMessage?: string | null;
+  onAccept: () => Promise<void>;
+  onDecline: () => Promise<void>;
+}> = ({ canonicalEmail, terms, submitting = false, isOffline = false, errorMessage = null, onAccept, onDecline }) => {
+  const [accepted, setAccepted] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const error = missing ? 'Tick the box to accept, or choose Decline and sign out.' : errorMessage;
+  return (
+    <form
+      noValidate
+      data-testid="terms-acceptance-view"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!accepted) setMissing(true);
+        else void onAccept();
+      }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
+    >
+      <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Terms and Conditions</h1>
+      <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+        Signed in as {canonicalEmail}. Please read and accept these before your workspace opens. You are asked once for each version.
+      </p>
+      {terms?.termsUrl && terms.privacyUrl ? null : (
+        <p data-testid="terms-not-published" style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+          The full text is not published in this version of the app.
+        </p>
+      )}
+      <Checkbox
+        data-testid="terms-acceptance-checkbox"
+        checked={accepted}
+        disabled={submitting || isOffline}
+        aria-invalid={missing}
+        aria-describedby={error ? 'cw-terms-error' : undefined}
+        onChange={(e) => {
+          setAccepted(e.target.checked);
+          setMissing(false);
+        }}
+      >
+        <TermsStatement terms={terms} />
+      </Checkbox>
+      {isOffline ? <p role="status" style={{ margin: 0, fontSize: '13px' }}>Connect to the internet to accept.</p> : null}
+      {error ? (
+        <div id="cw-terms-error" role="alert" style={{ fontSize: '13px', color: 'var(--cw-status-danger-text)' }}>{error}</div>
+      ) : null}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+        <Button type="submit" variant="primary" disabled={submitting || isOffline} data-testid="terms-accept-btn">
+          {submitting ? 'Saving...' : 'Accept and continue'}
+        </Button>
+        <Button variant="secondary" disabled={submitting} data-testid="terms-decline-btn" onClick={() => void onDecline()}>
+          Decline and sign out
+        </Button>
+      </div>
+    </form>
+  );
+};
 
 export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
   mode,
@@ -105,9 +185,11 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
   isOffline = false,
   hasPreservedInvite = false,
   hasPreservedDeepLink = false,
-  errorMessage = null
+  errorMessage = null,
+  terms = null
 }) => {
   const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [termsPrivacyAccepted, setTermsPrivacyAccepted] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
@@ -132,7 +214,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
         return;
       }
       if (!termsPrivacyAccepted) {
-        setValidationError('Accept the Terms of Service and acknowledge the Privacy Policy to continue.');
+        setValidationError('Accept the Terms and Conditions and acknowledge the Privacy Policy to continue.');
         return;
       }
     }
@@ -144,6 +226,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
       await onSubmitEmailSignUp({
         email: trimmedEmail,
         password,
+        displayName: displayName.trim() || undefined,
         termsAccepted: termsPrivacyAccepted,
         privacyAcknowledged: termsPrivacyAccepted,
         marketingOptIn
@@ -266,6 +349,17 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
       </div>
 
       <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }} noValidate>
+        {mode === 'signup' ? (
+          <TextField
+            label="Your name"
+            autoComplete="name"
+            maxLength={120}
+            value={displayName}
+            disabled={submitting || isOffline}
+            onChange={(e) => setDisplayName(e.target.value)}
+          />
+        ) : null}
+
         <TextField
           label="Email"
           type="email"
@@ -299,7 +393,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
         {mode === 'signup' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '12px' }}>
             <Checkbox data-testid="signup-terms-checkbox" checked={termsPrivacyAccepted} disabled={submitting || isOffline} onChange={(e) => setTermsPrivacyAccepted(e.target.checked)} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start', color: 'var(--cw-text-primary)' }}><span>
-                I accept the Terms of Service and acknowledge the Privacy Policy.
+                <TermsStatement terms={terms} />
               </span></Checkbox>
             <Checkbox data-testid="signup-marketing-checkbox" checked={marketingOptIn} disabled={submitting || isOffline} onChange={(e) => setMarketingOptIn(e.target.checked)} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start', color: 'var(--cw-text-secondary)' }}><span>
                 Send optional product announcements and updates.

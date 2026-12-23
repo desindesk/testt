@@ -154,6 +154,8 @@ export async function startLocalDemoServer(
   if (process.env.CWOS_POPULATE_STUDIO === '1' || process.argv.includes('--populate')) {
     const seedRes = await seedStudioPopulateDatabase(db, dataDir);
     if (seedRes.seeded) {
+      // The seed wrote its accounts after `users` was read, so load them before anyone signs in.
+      Object.assign(users, JSON.parse(fs.readFileSync(usersFile, 'utf8')) as Record<string, StoredUser>);
       console.info('[creative-os-populate] seeded studio QA dataset:', JSON.stringify(seedRes.counts));
     }
   }

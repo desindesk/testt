@@ -19,7 +19,8 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     bgHover: token.colorPrimaryBgHover,
     border: token.colorPrimaryBorder,
     borderHover: token.colorPrimaryBorderHover,
-    text: token.colorPrimaryText
+    // In Dark, the official text blue is 2.5:1 on its own tint; blue-8 of the same official palette meets WCAG AA.
+    text: isDark ? token.blue8 : token.colorPrimaryText
   };
   const vars: Record<string, string> = {
     // Text
@@ -83,7 +84,7 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-collab-accent': isDark ? primary.base : SEMANTIC_COLOR_TOKENS.collaboration.accent,
     '--cw-collab-fg': isDark ? primary.text : SEMANTIC_COLOR_TOKENS.collaboration.fg,
     '--cw-collab-deep': isDark ? primary.active : SEMANTIC_COLOR_TOKENS.collaboration.deep,
-    '--cw-avatar-bg': isDark ? token.colorFill : SEMANTIC_COLOR_TOKENS.collaboration.accent,
+    '--cw-avatar-bg': isDark ? token.colorFill : SEMANTIC_COLOR_TOKENS.collaboration.fg,
     // Innovation & AI (Indigo in Light mode)
     '--cw-innovation-bg': isDark ? primary.bg : SEMANTIC_COLOR_TOKENS.innovation.bg,
     '--cw-innovation-bg-hover': isDark ? primary.bgHover : SEMANTIC_COLOR_TOKENS.innovation.bgHover,
@@ -156,7 +157,7 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-danger-accent': token.colorError,
     '--cw-danger-bg': token.colorErrorBg,
     '--cw-danger-border': token.colorErrorBorder,
-    '--cw-danger-text': token.colorErrorText,
+    '--cw-danger-text': isDark ? token.colorErrorTextHover : token.colorErrorText,
     '--cw-status-danger': token.colorError,
     '--cw-status-danger-bg': token.colorErrorBg,
     '--cw-status-danger-border': token.colorErrorBorder,
@@ -192,13 +193,13 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-status-neutral-bg': token.colorFillQuaternary,
     '--cw-status-neutral-border': token.colorBorderSecondary,
     '--cw-status-neutral-text': token.colorTextSecondary,
-    // Charts: Ant Design preset colours, step 6.
-    '--cw-chart-1': token.blue6,
-    '--cw-chart-2': token.green6,
-    '--cw-chart-3': token.gold6,
-    '--cw-chart-4': token.purple6,
-    '--cw-chart-5': token.cyan6,
-    '--cw-chart-6': token.magenta6,
+    // Charts: Color Foundation spectrum. Red stays reserved for errors.
+    '--cw-chart-1': COLOR_FOUNDATION.blue.spectrum,
+    '--cw-chart-2': COLOR_FOUNDATION.green.spectrum,
+    '--cw-chart-3': COLOR_FOUNDATION.yellow.spectrum,
+    '--cw-chart-4': COLOR_FOUNDATION.violet.spectrum,
+    '--cw-chart-5': COLOR_FOUNDATION.orange.spectrum,
+    '--cw-chart-6': COLOR_FOUNDATION.indigo.spectrum,
     '--cw-chart-unset': token.colorFill,
     // Geometry
     '--cw-radius-sm': px(token.borderRadiusSM),

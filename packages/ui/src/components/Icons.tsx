@@ -9,20 +9,25 @@ import {
   CalendarOutlined,
   CheckSquareOutlined,
   CloseOutlined,
+  CloudOutlined,
+  ClusterOutlined,
   ContactsOutlined,
   DashboardOutlined,
   DeleteOutlined,
   DesktopOutlined,
   DownOutlined,
+  DropboxOutlined,
   EditOutlined,
   EllipsisOutlined,
   ExportOutlined,
   FileFilled,
   FileOutlined,
+  PictureOutlined,
   FileTextFilled,
   FileTextOutlined,
   FolderFilled as AntFolderFilled,
   FolderOutlined,
+  GoogleOutlined,
   HddOutlined,
   HolderOutlined,
   HomeFilled as AntHomeFilled,
@@ -76,6 +81,8 @@ export const ChevronUp = wrap(UpOutlined, 14);
 export const More = wrap(EllipsisOutlined, 18);
 export const Bell = wrap(BellOutlined, 18);
 export const FolderIcon = wrap(FolderOutlined, 18);
+export const FileIcon = wrap(FileOutlined, 18);
+export const PictureIcon = wrap(PictureOutlined, 18);
 export const BoardsIcon = wrap(AppstoreOutlined, 18);
 export const TasksIcon = wrap(CheckSquareOutlined, 18);
 export const ScheduleIcon = wrap(CalendarOutlined, 18);
@@ -105,6 +112,12 @@ export const AttachIcon = wrap(PaperClipOutlined, 18);
 export const EmojiIcon = wrap(SmileOutlined, 18);
 export const ChatIcon = wrap(MessageOutlined, 18);
 export const StorageIcon = wrap(HddOutlined, 18);
+export const ComputerIcon = wrap(DesktopOutlined, 20);
+export const NetworkIcon = wrap(ClusterOutlined, 20);
+export const GoogleIcon = wrap(GoogleOutlined, 20);
+/** Ant Design has no OneDrive mark, so its plain cloud stands beside the name. */
+export const OneDriveIcon = wrap(CloudOutlined, 20);
+export const DropboxIcon = wrap(DropboxOutlined, 20);
 
 /* ── AI & Search (official RobotOutlined) ── */
 export const Sparkle = wrap(RobotOutlined, 20);

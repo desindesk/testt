@@ -9,9 +9,9 @@ import {
   sortWorkSpaceFiles
 } from '@cwos/domain';
 import {
-  OrgSettingsConnectionsPanel,
   OrgSettingsGeneralPanel,
   ProjectShell,
+  StorageConnectionsPanel,
   WorkSpaceEntryItem,
   WorkSpaceView,
   WorkSpaceViewPreferences
@@ -395,10 +395,12 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
     expect(restrictedGeneralHtml).toContain('Concept Design');
 
     const connectionsHtml = renderToStaticMarkup(
-      React.createElement(OrgSettingsConnectionsPanel, {
-        orgLifecycle: 'active',
+      React.createElement(StorageConnectionsPanel, {
+        overview: { localDisk: { state: 'connected' }, recentFolders: [], connections: [] },
+        isDesktop: true,
+        readOnly: false,
         isOffline: false,
-        connections: [
+        organisationConnections: [
           {
             connectionId: 'c-1',
             providerKind: 'google_drive',
@@ -410,14 +412,16 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
             disconnectedAt: null
           }
         ],
-        onAuthorizeConnection: async () => undefined,
-        onReconnectConnection: async () => undefined,
-        onDisconnectConnection: async () => undefined
+        onConnect: async () => undefined,
+        onReconnect: async () => undefined,
+        onDisconnect: async () => undefined,
+        onReconnectOrganisation: async () => undefined,
+        onDisconnectOrganisation: async () => undefined
       })
     );
     expect(connectionsHtml).toContain('Google Drive');
-    expect(connectionsHtml).toContain('Needs reauthorisation');
-    expect(connectionsHtml).toContain('Affected Projects: 2');
+    expect(connectionsHtml).toContain('Needs sign-in');
+    expect(connectionsHtml).toContain('Used by 2 Projects');
 
     // Never collapse >6 custom Stage values into an artificial 'Other' bucket (§15 / Dashboard contract)
     const manyStageSummary = computeProjectWorkSpaceDashboardSummary(

@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import crypto from 'node:crypto';
 import {
   AcceptInvitationRequest,
+  AcceptTermsRequest,
   ConfirmEmailChangeRequest,
   EmailLoginRequest,
   EmailSignupRequest,
@@ -43,6 +44,7 @@ import {
   createPkceAuthorizationRequest,
   exchangeAuth0AuthorizationCode
 } from '../../common/auth/auth-context.guard';
+import { currentTerms } from '../../common/config/terms';
 import { DatabaseService } from '../../common/database/database.service';
 import { SqlExecutor } from '@cwos/database';
 import { AuditJobsService } from '../audit-jobs/audit-jobs.module';
@@ -160,7 +162,8 @@ export class IdentityService {
     return {
       auth0Configured: cfg.configured,
       domain: cfg.configured ? cfg.domain : null,
-      connections: ['google', 'microsoft', 'email'] as const
+      connections: ['google', 'microsoft', 'email'] as const,
+      terms: currentTerms()
     };
   }
 
@@ -219,8 +222,6 @@ export class IdentityService {
       mode: input.mode,
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath,
-      termsAccepted: input.termsAccepted,
-      privacyAcknowledged: input.privacyAcknowledged,
       marketingOptIn: input.marketingOptIn
     });
   }
@@ -231,8 +232,6 @@ export class IdentityService {
     providerKind?: AuthProviderKind;
     deviceId?: string;
     deepLinkPath?: string;
-    termsAccepted?: boolean;
-    privacyAcknowledged?: boolean;
     marketingOptIn?: boolean;
   }): Promise<AuthSessionEstablishmentResult> {
     const claims = await this.identityAdapter.verifyBearerToken(input.bearerToken, {
@@ -247,11 +246,8 @@ export class IdentityService {
     return this.establishSessionFromClaims({
       claims,
       providerKind,
-      mode: input.mode ?? 'signin',
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath,
-      termsAccepted: input.termsAccepted,
-      privacyAcknowledged: input.privacyAcknowledged,
       marketingOptIn: input.marketingOptIn
     });
   }
@@ -287,17 +283,16 @@ export class IdentityService {
       providerSubject: signedUp.auth0UserId,
       email: normalizedEmail,
       emailVerified: false,
+      displayName: input.displayName,
       reauthenticatedAt: new Date().toISOString()
     };
 
     return this.establishSessionFromClaims({
       claims,
       providerKind: 'email_password',
-      mode: 'signup',
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath,
-      termsAccepted: input.termsAccepted,
-      privacyAcknowledged: input.privacyAcknowledged,
+      acceptedTermsInForm: true,
       marketingOptIn: input.marketingOptIn
     });
   }
@@ -363,11 +358,10 @@ export class IdentityService {
   private async establishSessionFromClaims(params: {
     claims: VerifiedTokenClaims;
     providerKind: AuthProviderKind;
-    mode: 'signin' | 'signup';
     deviceId?: string;
     deepLinkPath?: string;
-    termsAccepted?: boolean;
-    privacyAcknowledged?: boolean;
+    /** Only the email sign-up form shows the terms. Everyone else is asked after signing in. */
+    acceptedTermsInForm?: boolean;
     marketingOptIn?: boolean;
   }): Promise<AuthSessionEstablishmentResult> {
     const normalizedEmail = normalizeCanonicalEmail(params.claims.email || '');
@@ -426,21 +420,12 @@ export class IdentityService {
           }
         }
 
-        if (
-          params.mode === 'signup' &&
-          (!params.termsAccepted || !params.privacyAcknowledged)
-        ) {
-          throw new DomainError(
-            'VALIDATION_ERROR',
-            'Accept the Terms of Service and acknowledge the Privacy Policy to create an account'
-          );
-        }
-
         const effectiveEmail =
           normalizedEmail || `pending-${crypto.randomUUID()}@unverified.invalid`;
         resolvedAccountId = crypto.randomUUID();
         const emailVerifiedAtSql =
           normalizedEmail && params.claims.emailVerified ? 'now()' : 'NULL';
+        const acceptedAtSql = params.acceptedTermsInForm ? 'now()' : 'NULL';
 
         try {
           await tx.query(
@@ -448,7 +433,7 @@ export class IdentityService {
                id, canonical_email, email_verified_at, display_name, account_status,
                primary_auth_method, terms_accepted_at, privacy_acknowledged_at, marketing_opt_in
              )
-             VALUES ($1, $2, ${emailVerifiedAtSql}, $3, 'active', $4, now(), now(), $5)`,
+             VALUES ($1, $2, ${emailVerifiedAtSql}, $3, 'active', $4, ${acceptedAtSql}, ${acceptedAtSql}, $5)`,
             [
               resolvedAccountId,
               effectiveEmail,
@@ -468,6 +453,8 @@ export class IdentityService {
           }
           throw err;
         }
+
+        if (params.acceptedTermsInForm) await this.recordTermsAcceptance(tx, resolvedAccountId, currentTerms().version);
 
         await tx.query(
           `INSERT INTO auth_identities (account_id, issuer, provider_subject, provider_kind, verified_provider_email, is_primary)
@@ -526,6 +513,22 @@ export class IdentityService {
 
     const bootstrap = await this.buildBootstrapForAccount(accountId, params.deepLinkPath);
     return { sessionToken, expiresAt, bootstrap };
+  }
+
+  private async recordTermsAcceptance(executor: Pick<SqlExecutor, 'query'>, accountId: string, version: string): Promise<void> {
+    await executor.query(
+      `INSERT INTO terms_acceptances (account_id, terms_version) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [accountId, version]
+    );
+  }
+
+  /** The version the person read must still be the current one. */
+  async acceptTerms(auth: AuthenticatedRequestContext, input: AcceptTermsRequest): Promise<{ accepted: true }> {
+    if (input.termsVersion !== currentTerms().version) {
+      throw new DomainError('CONFLICT', 'The terms have changed. Read the new version before you accept.');
+    }
+    await this.recordTermsAcceptance(this.db, auth.accountId, input.termsVersion);
+    return { accepted: true };
   }
 
   async verifyEmailToken(input: VerifyEmailRequest): Promise<{
@@ -844,15 +847,17 @@ export class IdentityService {
       email_verified_at: string | null;
       display_name: string | null;
       primary_auth_method: AuthProviderKind | null;
+      terms_accepted: boolean;
     }>(
       `SELECT id,
               canonical_email::text AS canonical_email,
               email_verified_at::text,
               display_name,
-              primary_auth_method
+              primary_auth_method,
+              EXISTS (SELECT 1 FROM terms_acceptances WHERE account_id = accounts.id AND terms_version = $2) AS terms_accepted
          FROM accounts
         WHERE id = $1`,
-      [accountId]
+      [accountId, currentTerms().version]
     );
     if (acctRes.rows.length === 0) {
       throw new DomainError('UNAUTHENTICATED', 'Account not found');
@@ -871,6 +876,27 @@ export class IdentityService {
     );
     const linkedProviders = Array.from(new Set(linkedRes.rows.map((r) => r.provider_kind)));
     const providerIdentity = this.formatProviderIdentity(acct.primary_auth_method, linkedRes.rows);
+    const account = {
+      accountId: acct.id,
+      canonicalEmail: acct.canonical_email,
+      emailVerified,
+      displayName: acct.display_name,
+      providerIdentity,
+      primaryAuthMethod: acct.primary_auth_method,
+      linkedProviders
+    };
+
+    // Until the terms are accepted, nothing about the Organisation is sent, so no app can open a workspace from this.
+    if (!acct.terms_accepted) {
+      return {
+        account,
+        activeMembership: null,
+        pendingInvitations: [],
+        nextDestination: 'terms_required',
+        terms: currentTerms(),
+        sanitizedDeepLink: null
+      };
+    }
 
     const memRes = await this.db.query<{
       membership_id: string;
@@ -1009,15 +1035,7 @@ export class IdentityService {
     }
 
     return {
-      account: {
-        accountId: acct.id,
-        canonicalEmail: acct.canonical_email,
-        emailVerified,
-        displayName: acct.display_name,
-        providerIdentity,
-        primaryAuthMethod: acct.primary_auth_method,
-        linkedProviders
-      },
+      account,
       activeMembership,
       pendingInvitations,
       nextDestination,

@@ -2,8 +2,11 @@ import { z } from 'zod';
 import {
   AuthorizeCloudProviderInputSchema,
   CancelFileActionInputSchema,
+  ChooseProjectFolderInputSchema,
   ConnectCloudSourceInputSchema,
   ConnectSourceInputSchema,
+  ConnectStorageInputSchema,
+  CreateProjectInFolderInputSchema,
   DESKTOP_IPC_CHANNELS,
   DesktopIpcChannel,
   DiscardSourceMetadataInputSchema,
@@ -29,6 +32,7 @@ import {
   ShowInFolderInputSchema,
   SourceSelectionTicket,
   StartDesktopAuthInputSchema,
+  StorageLocationInputSchema,
   UpdateSourceMetadataInputSchema
 } from '@cwos/desktop-contracts';
 import { DomainError } from '@cwos/domain';
@@ -36,6 +40,7 @@ import { DesktopAuthService } from '../auth/desktop-auth-service';
 import { LocalSqliteStore } from '../local-data/sqlite-store';
 import { FileOperationsBroker } from '../operations/file-operations-broker';
 import { SourceCapabilityRegistry } from '../source-registry/capability-registry';
+import { ProjectStorage } from '../storage/project-storage';
 import { DesktopSyncClient } from '../sync/desktop-sync-client';
 
 export interface IpcCallerContext {
@@ -74,7 +79,9 @@ export class DesktopIpcBroker {
       showItemInFolder?: (verifiedPath: string) => Promise<{ shown: boolean; reason?: string }>;
     },
     private readonly authService?: DesktopAuthService,
-    private readonly syncClient?: DesktopSyncClient
+    private readonly syncClient?: DesktopSyncClient,
+    private readonly projectStorage?: ProjectStorage,
+    private readonly afterSync?: () => void
   ) {
     this.registerAllowlistedHandlers();
   }
@@ -496,6 +503,7 @@ export class DesktopIpcBroker {
         throw new DomainError('PRECONDITION_FAILED', 'Desktop sync client not configured');
       }
       const { push, pull } = await this.syncClient.syncNow();
+      this.afterSync?.();
       const summary = this.localStore.getSyncStatusSummary();
       return {
         pushedCount: push?.results.length ?? 0,
@@ -507,6 +515,22 @@ export class DesktopIpcBroker {
         serverTime: push?.serverTime ?? null
       };
     });
+
+    const storage = () => {
+      if (!this.projectStorage) throw new DomainError('PRECONDITION_FAILED', 'Desktop storage is not configured');
+      return this.projectStorage;
+    };
+    this.handlers.set(DESKTOP_IPC_CHANNELS.GET_STORAGE_OVERVIEW, async () => storage().overview());
+    this.handlers.set(DESKTOP_IPC_CHANNELS.CHOOSE_PROJECT_FOLDER, async (_caller, raw) =>
+      storage().chooseFolder(ChooseProjectFolderInputSchema.parse(raw)));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.CONNECT_STORAGE, async (_caller, raw) =>
+      storage().connect(ConnectStorageInputSchema.parse(raw).provider));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.RECHECK_STORAGE, async (_caller, raw) =>
+      storage().recheck(StorageLocationInputSchema.parse(raw).locationId));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.DISCONNECT_STORAGE, async (_caller, raw) =>
+      storage().disconnect(StorageLocationInputSchema.parse(raw).locationId));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.CREATE_PROJECT_IN_FOLDER, async (_caller, raw) =>
+      storage().createProject(CreateProjectInFolderInputSchema.parse(raw)));
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.START_DESKTOP_AUTH, async (_caller, raw) => {
       if (!this.authService) {

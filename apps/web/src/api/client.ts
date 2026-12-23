@@ -5,6 +5,7 @@ import type {
   ManageMemberItem,
   MemberDetailsViewModel,
   OffboardingImpactSummaryView,
+  OnboardingState,
   OrgTeamDetailsViewModel,
   OrgTeamSummary,
   TeamImpactSummaryView,
@@ -41,6 +42,7 @@ import {
   PostAuthBootstrapResponse,
   ResendVerificationRequest,
   ResetPasswordRequest,
+  TermsDocument,
   VerifyEmailRequest
 } from '@cwos/api-contracts';
 import type {
@@ -122,11 +124,12 @@ export const webApiClient = {
     }>('/v1/search/capabilities');
   },
 
-  askWithFiles(query: string, projectId: string | undefined, files: Array<{ file: File; inclusionId?: string }>, signal: AbortSignal) {
+  askWithFiles(query: string, projectId: string | undefined, files: Array<{ file: File; inclusionId?: string }>, signal: AbortSignal, requestId: string) {
     const data = new FormData();
     data.append('query', query);
     if (projectId) data.append('projectId', projectId);
     const sources = files.flatMap((f, index) => (f.inclusionId ? [{ index, inclusionId: f.inclusionId }] : []));
+    data.append('requestId', requestId);
     if (sources.length) data.append('sources', JSON.stringify(sources));
     for (const { file } of files) data.append('files', file);
     return apiFetch<{
@@ -136,7 +139,7 @@ export const webApiClient = {
     }>('/v1/search/ask-files', { method: 'POST', body: data, signal });
   },
 
-  queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal) {
+  queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal, requestId?: string) {
     return apiFetch<{
       answer?: string;
       nasDefaultPolicy?: string;
@@ -149,8 +152,24 @@ export const webApiClient = {
       }>;
     }>(
       ask ? '/v1/search/ask' : '/v1/search',
-      { method: 'POST', body: JSON.stringify({ query, projectId }), signal }
+      { method: 'POST', body: JSON.stringify({ query, projectId, requestId: ask ? requestId : undefined }), signal }
     );
+  },
+
+  getEntryConfig(): Promise<{ terms: TermsDocument }> {
+    return apiFetch('/v1/auth/entry-config', { method: 'GET' });
+  },
+
+  acceptTerms(termsVersion: string): Promise<{ accepted: true }> {
+    return apiFetch('/v1/auth/accept-terms', { method: 'POST', body: JSON.stringify({ termsVersion }) });
+  },
+
+  getOnboarding(): Promise<OnboardingState> {
+    return apiFetch<{ onboarding: OnboardingState }>('/v1/profile/preferences').then((r) => r.onboarding);
+  },
+
+  updateOnboarding(onboarding: Partial<OnboardingState>): Promise<unknown> {
+    return apiFetch('/v1/profile/preferences', { method: 'PATCH', body: JSON.stringify({ onboarding }) });
   },
 
   getBootstrap(deepLink?: string): Promise<PostAuthBootstrapResponse> {
@@ -1656,61 +1675,6 @@ export const webApiClient = {
       destinationSectionScope: 'project_library' | 'work_space';
       copiedDescription: string | null;
     }>('/v1/sources/library/copy-to-project', {
-      method: 'POST',
-      body: JSON.stringify(body)
-    });
-  },
-
-  verifyStorageLocation(body: { kind: 'local' | 'nas' | 'cloud'; location: string; providerLabel?: string }) {
-    return apiFetch<{
-      status:
-        | 'not_connected'
-        | 'connecting'
-        | 'connected'
-        | 'read_only'
-        | 'unavailable'
-        | 'permission_denied'
-        | 'auth_required'
-        | 'failed';
-      writable: boolean;
-      resolvedPath: string | null;
-      message: string;
-    }>('/v1/sources/storage/verify', {
-      method: 'POST',
-      body: JSON.stringify(body)
-    });
-  },
-
-  createPhysicalProjectDirectory(body: { rootPath: string; projectName: string }) {
-    return apiFetch<{
-      created: boolean;
-      directoryPath: string;
-      rootPath: string;
-    }>('/v1/sources/storage/create-project-dir', {
-      method: 'POST',
-      body: JSON.stringify(body)
-    });
-  },
-
-  browseStorageDirectory(body: { rootPath: string; relativePath?: string; limit?: number }) {
-    return apiFetch<{
-      rootPath: string;
-      currentPath: string;
-      relativePath: string;
-      parentRelativePath: string | null;
-      totalEntries: number;
-      truncated: boolean;
-      entries: Array<{
-        name: string;
-        relativePath: string;
-        fullPath: string;
-        isDirectory: boolean;
-        sizeBytes: number | null;
-        extension: string;
-        modifiedAt: string | null;
-        inaccessible?: boolean;
-      }>;
-    }>('/v1/sources/storage/browse', {
       method: 'POST',
       body: JSON.stringify(body)
     });

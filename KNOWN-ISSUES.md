@@ -81,3 +81,26 @@ Native Project file pins are device-local and are shown only when the source can
 - **Select from Project Files / Library is desktop-only.** The web app cannot read customer storage, so those menu options are not offered there.
 - **Back and Forward keys are added only in the desktop app**, because browsers already provide them.
 - **Native Android and iOS projects still do not exist**, so no mobile app package can be produced. The Capacitor shell packages the web build.
+
+## Product experience review · 2026-12-22
+
+- **Browser tests lag behind approved designs.** `phase03`, `phase04`, `phase05` and `phase07` create a Project without storage, which New Project no longer allows (UX-002). `final-home`, `equilibrium-enhanced`, `web-shell`, `universal-shortcuts`, `phase12-tasks`, `chat`, two `adaptive-ui-verification` tests and most of `adaptive-ui-responsive` expect earlier navigation, texts or themes.
+- **Schedule on phones:** the Add button of the last day in the week view cannot be reached (UX-022).
+- **Events cannot be edited after creation** (UX-003), and a file found by search opens the Project instead of showing the file (UX-004).
+- **Five finished parts are used by no page:** Task reassignment, the Task to Board panel, `AiSearchWindow`, `FlexibleWorkspaceTable` and the Control Center (UX-033). Control Center access waits for the owner's founder choice.
+- **No published Terms or Privacy Policy exist.** Until the three `CWOS_TERMS_*` and `CWOS_PRIVACY_URL` settings are filled, people accept version `draft` and the screen says the text is not published. `npm run doctor` reports this as an error for production. Setting a real version asks everyone once more.
+- **The phone app has no terms screen.** The server refuses its workspace requests until the person accepts in the web or desktop app.
+- **AI use:** a request that times out is not counted, although the provider may still charge for it. Use before migration 0024 was never recorded.
+- **Dark mode, long pages:** the top bar is slightly see-through, so scrolled content shows behind it. `--cw-bg-daylight` is a transparent colour in Dark.
+- **Dark mode:** white on the blue main button is 3.5:1 and white counts are 4.2:1, both Ant Design values (UX-017).
+
+## Built-in Local Disk (UX-101) · 2026-12-23
+
+- **Projects cannot be created in a browser.** A browser cannot make folders on the computer, so New Project explains it. `phase03`, `phase04`, `phase05`, `phase07` and `web-shell` still create Projects there and need rewriting.
+- **Network and cloud connections belong to one computer and one account.** Each colleague connects their own. Only Owners and Admins can open the Connections page. Others can still pick a network folder with Choose folder.
+- **Cloud means the folder the provider's app keeps on the computer.** CWOS recognises it by its folder name. Signing in to the provider from CWOS is not built. The old dialog, which marked an account as connected after typing its name, was removed.
+- **Not checked:** the real Windows folder dialog by hand, a real NAS, real Google Drive, OneDrive or Dropbox apps, macOS, and two physical computers.
+- **First folder read after installing** can pause the app for up to about 2 seconds while Windows starts its helper process.
+- **`flexible-workspace.spec.ts` can fail on a busy computer.** It measures the page straight after resizing it.
+- **`storage-first-verification.spec.ts` proves nothing.** It creates its own folder and never uses the product. `storage-connections.spec.ts` and `project-storage.test.ts` test the real behaviour.
+- **Changing the local encryption key** does not re-encrypt stored cloud tokens or `local_source_metadata`. Older gap. The new storage records are covered.

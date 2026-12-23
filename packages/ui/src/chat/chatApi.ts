@@ -88,6 +88,6 @@ export interface ChatApi {
   upload(id: string, file: File, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<ChatAttachment>;
   discardUpload(attachmentId: string): Promise<void>;
   attachmentUrl(attachmentId: string): string;
-  summarise(id: string, messageIds: string[], mode: 'summary' | 'tasks'): Promise<string>;
+  summarise(id: string, messageIds: string[], mode: 'summary' | 'tasks', requestId: string): Promise<string>;
   link(conversationId: string, messageId: string): string;
 }

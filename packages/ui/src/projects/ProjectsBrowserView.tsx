@@ -7,6 +7,7 @@ import { ChevronIcon } from '../components/Icons';
 import { TextField } from '../components/InputsAndPills';
 import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, Dialog, MenuItem, PopoverMenu } from '../components/Overlays';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { OverflowMenu } from '../components/OverflowMenu';
 import { PinToggle } from '../components/PinToggle';
 import { ContextualState } from '../components/StructureAndForms';
 import {
@@ -15,7 +16,7 @@ import {
   ProjectSectionModel,
   ProjectSubsectionModel
 } from './ProjectsTypes';
-import { Input, Select, Button as AntButton } from 'antd';
+import { Select, Button as AntButton } from 'antd';
 
 const ProjectThumbnail: React.FC<{ name: string; thumbnailUrl?: string | null }> = ({
   name,
@@ -349,6 +350,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     }
   };
   const [newSectionName, setNewSectionName] = useState('');
+  const [addingSection, setAddingSection] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [moveTarget, setMoveTarget] = useState<ProjectBrowserItem | null>(null);
@@ -868,44 +870,25 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           ) : null}
         </div>
 
-        {mode === 'global' && canCreateProject && onOpenNewProject ? (
-          <Button
-            variant="primary"
-            size="sm"
-            data-testid="new-project-button"
-            onClick={onOpenNewProject}
-          >
-            + New Project
-          </Button>
-        ) : null}
-      </div>
-
-      {showHierarchyControls && onCreateSection ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center' }}>
-          <Input
-            aria-label="New section name"
-            value={newSectionName}
-            onChange={(e) => setNewSectionName(e.target.value)}
-            placeholder="New section..."
-            style={{ fontSize: '13px', minWidth: '200px' }}
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="add-section-btn"
-            disabled={busy || !newSectionName.trim()}
-            onClick={() => {
-              const trimmed = newSectionName.trim();
-              if (!trimmed) return;
-              setNewSectionName('');
-              setBusy(true);
-              Promise.resolve(onCreateSection(trimmed)).finally(() => setBusy(false));
-            }}
-          >
-            + Section
-          </Button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
+          {mode === 'global' && canCreateProject && onOpenNewProject ? (
+            <Button
+              variant="primary"
+              size="sm"
+              data-testid="new-project-button"
+              onClick={onOpenNewProject}
+            >
+              + New Project
+            </Button>
+          ) : null}
+          {showHierarchyControls && onCreateSection ? (
+            <OverflowMenu
+              label="Projects page actions"
+              actions={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]}
+            />
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
       {projects.length === 0 && loadState !== 'ready' ? (
         <ListStatus state={loadState} label="Projects" rowHeight={48} onRetry={onReload} />
@@ -1003,6 +986,31 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
             </Button>
           </div>
         </div>
+      </Dialog>
+
+      <Dialog open={addingSection} title="Add Section" onClose={() => setAddingSection(false)}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = newSectionName.trim();
+            if (!trimmed || busy || !onCreateSection) return;
+            setBusy(true);
+            Promise.resolve(onCreateSection(trimmed))
+              .then(() => setAddingSection(false))
+              .finally(() => setBusy(false));
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
+        >
+          <TextField label="Section name" value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} required />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
+            <Button variant="secondary" onClick={() => setAddingSection(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" data-testid="add-section-btn" disabled={busy || !newSectionName.trim()}>
+              Add Section
+            </Button>
+          </div>
+        </form>
       </Dialog>
 
       <Dialog

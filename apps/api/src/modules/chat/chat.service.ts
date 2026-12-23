@@ -35,7 +35,7 @@ import { IMAGE_TYPES, inspectFile } from '../../common/files/file-types';
 import { AuthRateLimitService } from '../identity/auth-rate-limit.service';
 import { PolicyService } from '../policy/policy.module';
 import { ScheduleService } from '../schedule/schedule.module';
-import { OpenAiAdapterBoundary } from '../search-ai/search-ai.module';
+import { AiUsageService, OpenAiAdapterBoundary } from '../search-ai/search-ai.module';
 import { TaskCoreService } from '../tasks/task-core.service';
 import { ChatFilesService } from './chat-files.service';
 
@@ -120,7 +120,8 @@ export class ChatService {
     private readonly schedule: ScheduleService,
     private readonly files: ChatFilesService,
     private readonly limits: AuthRateLimitService,
-    private readonly ai: OpenAiAdapterBoundary
+    private readonly ai: OpenAiAdapterBoundary,
+    private readonly aiUsage: AiUsageService
   ) {}
 
   // ------------------------------------------------------------------ access
@@ -1044,6 +1045,7 @@ export class ChatService {
 
   /** Sends only the messages this person selected, and only when they ask. */
   async summarise(auth: AuthenticatedRequestContext, id: string, input: ChatSummariseRequest) {
+    const actor = this.policy.toActorContext(auth);
     this.writer(auth);
     const access = await this.access(auth, id);
     if (!this.ai.configured) throw new DomainError('PRECONDITION_FAILED', 'AI is not set up for this workspace.');
@@ -1052,13 +1054,14 @@ export class ChatService {
       `${MESSAGE_SELECT} WHERE m.conversation_id = $1 AND m.id = ANY($2::uuid[]) AND m.seq > $3 AND m.deleted_at IS NULL AND m.body <> '' ORDER BY m.seq`,
       [id, input.messageIds, access.visibleFromSeq])).rows;
     if (rows.length === 0) throw new DomainError('VALIDATION_ERROR', 'Select at least one message with text.');
-    const answer = await this.ai.analyse({
+    const { answer, usage } = await this.ai.analyse({
       task: input.mode === 'summary'
         ? 'Summarise these messages in a few short sentences. Include decisions and open questions only if they are stated.'
         : 'List the tasks these messages ask for, one per line, each starting with "- ". Use only what is stated. If there are none, reply exactly: No tasks found.',
       sources: [{ label: 'Selected chat messages', text: rows.map((r) => `${r.sender_name}: ${r.body}`).join('\n') }],
       files: []
     });
+    await this.aiUsage.record(actor, 'chat', input.requestId, [id, input.mode, input.messageIds], usage);
     return { answer, messageCount: rows.length };
   }
 }

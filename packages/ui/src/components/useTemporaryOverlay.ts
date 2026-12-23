@@ -78,3 +78,16 @@ export function useTemporaryOverlay(open: boolean, options: TemporaryOverlay) {
     };
   }, [open]);
 }
+
+/** Closes a menu on an outside press or Escape. Put the returned ref on the element that holds the trigger and the panel. */
+export function useMenuDismissal(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useTemporaryOverlay(open, {
+    contains: (path) => ref.current !== null && path.includes(ref.current),
+    dismiss: (reason) => {
+      if (reason === 'escape') ref.current?.querySelector('button')?.focus();
+      close();
+    }
+  });
+  return ref;
+}

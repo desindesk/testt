@@ -234,7 +234,7 @@ export async function probeBrowserPersistenceDiagnostics(): Promise<BrowserPersi
     quotaBytes,
     usageBytes,
     limitationNote:
-      'Browser IndexedDB is subject to browser quota eviction and private-mode limits (MOBILE-01 validation gate); Desktop Electron SQLite and installed Capacitor native SQLite provide durable offline guarantees.'
+      'Offline work is kept in this browser, which may clear it when space runs low or in a private window. The desktop and installed mobile apps keep it more reliably.'
   };
 }
 

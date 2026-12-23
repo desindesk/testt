@@ -314,7 +314,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     expect(pinRes.ok()).toBe(true);
     await page.goto('/my-work');
     await expect(page.getByTestId('sidebar-pin-section')).toBeVisible();
-    await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pinned');
+    await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pin');
     await capture(page, '06-mywork-projects-pin-populated-light.png', {
       screenId: 'MYWORK-PROJECTS-PIN',
       module: 'My Work & Pin',

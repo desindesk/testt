@@ -31,6 +31,7 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['tests/integration/**/*.test.ts'],
+          setupFiles: ['tests/integration/setup-accepted-terms.ts'],
           environment: 'node',
           testTimeout: 30_000,
           hookTimeout: 30_000

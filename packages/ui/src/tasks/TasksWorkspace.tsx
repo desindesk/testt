@@ -253,7 +253,7 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
         </div>
         <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start' }}>
           {props.canCreateTask && !recovering ? (
-            <Button variant="primary" size="sm" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
+            <Button variant="primary" size="sm" data-testid="new-task-btn" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
               + New Task
             </Button>
           ) : null}
@@ -965,6 +965,13 @@ export const CreatePanel: React.FC<{
   return (
     <aside
       aria-label="New Task"
+      onKeyDown={(e) => {
+        // An open picker or list takes Escape first.
+        if (e.key !== 'Escape' || confirmDiscard || document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-picker-dropdown:not(.ant-picker-dropdown-hidden)')) return;
+        e.stopPropagation();
+        if (dirty) setConfirmDiscard(true);
+        else onCancel();
+      }}
       style={{
         flex: narrow ? '1 1 100%' : '0 0 400px',
         boxSizing: 'border-box',
@@ -1070,7 +1077,7 @@ export const CreatePanel: React.FC<{
             style={{ ...fieldStyle, resize: 'vertical' }}
           />
         </Field>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
+        <div className="cw-panel-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
           <Button variant="ghost" onClick={() => (dirty ? setConfirmDiscard(true) : onCancel())}>
             Cancel
           </Button>

@@ -75,6 +75,18 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
     init?: { method?: string; headers?: Record<string, string>; body?: string }
   ) => invokeNestHttp(app, urlPath, init);
 
+  /** People who sign in with a provider accept the terms afterwards. */
+  const acceptTerms = async (sessionToken: string) => {
+    const accepted = await request('/v1/auth/accept-terms', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ termsVersion: 'draft' })
+    });
+    expect(accepted.status).toBe(200);
+    const boot = await request('/v1/auth/bootstrap', { headers: { Authorization: `Bearer ${sessionToken}` } });
+    return boot.json<PostAuthBootstrapResponse>();
+  };
+
   beforeAll(async () => {
     db = new DatabaseService();
     await db.init();
@@ -403,6 +415,8 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
       bootstrap: PostAuthBootstrapResponse;
     }>();
     const accountId = bootstrap.account.accountId;
+    expect(bootstrap.nextDestination).toBe('terms_required');
+    await acceptTerms(sessionToken);
 
     const connCount = await db.query<{ cnt: string }>(
       `SELECT COUNT(*)::text AS cnt FROM storage_connections WHERE owner_account_id = $1`,
@@ -475,12 +489,11 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
         code: 'other_ms_user',
         codeVerifier: 'verifier_min_length_16_chars',
         redirectUri: 'http://localhost:5173/auth/callback',
-        mode: 'signup',
-        termsAccepted: true,
-        privacyAcknowledged: true
+        mode: 'signup'
       })
     });
     const otherToken = (await otherLogin.json<{ sessionToken: string }>()).sessionToken;
+    await acceptTerms(otherToken);
     const stealCredential = await request('/v1/auth/link-method', {
       method: 'POST',
       headers: { Authorization: `Bearer ${otherToken}`, 'Content-Type': 'application/json' },
@@ -593,12 +606,11 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
           code: 'org_owner_g',
           codeVerifier: 'verifier_min_length_16_chars',
           redirectUri: 'http://localhost:5173/auth/callback',
-          mode: 'signup',
-          termsAccepted: true,
-          privacyAcknowledged: true
+          mode: 'signup'
         })
       })
     ).json<{ sessionToken: string }>();
+    await acceptTerms(ownerAuth.sessionToken);
 
     const orgCreated = await (
       await request('/v1/orgs', {
@@ -662,12 +674,11 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
           code: 'wrong_user_g',
           codeVerifier: 'verifier_min_length_16_chars',
           redirectUri: 'http://localhost:5173/auth/callback',
-          mode: 'signup',
-          termsAccepted: true,
-          privacyAcknowledged: true
+          mode: 'signup'
         })
       })
     ).json<{ sessionToken: string }>();
+    await acceptTerms(wrongAuth.sessionToken);
 
     const mismatchLookup = await (
       await request(`/v1/invitations/lookup?token=${encodeURIComponent(invToken)}`, {
@@ -702,13 +713,11 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
           code: 'unverified_ms_invitee',
           codeVerifier: 'verifier_min_length_16_chars',
           redirectUri: 'http://localhost:5173/auth/callback',
-          mode: 'signup',
-          termsAccepted: true,
-          privacyAcknowledged: true
+          mode: 'signup'
         })
       })
     ).json<{ sessionToken: string; bootstrap: PostAuthBootstrapResponse }>();
-    expect(unverifiedAuth.bootstrap.nextDestination).toBe('verification_required');
+    expect((await acceptTerms(unverifiedAuth.sessionToken)).nextDestination).toBe('verification_required');
 
     expect(
       (

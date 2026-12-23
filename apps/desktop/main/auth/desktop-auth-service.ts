@@ -30,8 +30,6 @@ export interface DesktopAuthBackendClient {
     mode: 'signin' | 'signup';
     deviceId: string;
     deepLinkPath?: string;
-    termsAccepted?: boolean;
-    privacyAcknowledged?: boolean;
   }): Promise<{
     sessionToken: string;
     expiresAt: string;
@@ -386,9 +384,7 @@ export class DesktopAuthService {
       redirectUri: attempt.redirectUri,
       mode: attempt.mode,
       deviceId,
-      deepLinkPath: attempt.pendingDeepLinkPath ?? undefined,
-      // Parity with the web PKCE flow: choosing a "Sign up with …" entry is the consent the API requires.
-      ...(attempt.mode === 'signup' ? { termsAccepted: true, privacyAcknowledged: true } : {})
+      deepLinkPath: attempt.pendingDeepLinkPath ?? undefined
     });
 
     await this.acceptBackendSession(established, deviceId);

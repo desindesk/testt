@@ -202,3 +202,34 @@ Completed on 2026-12-16 in the `claude/creative-work-os-ui-e59536` worktree, on 
   - **Downloads:** each run attaches `creative-work-os-installer` and `creative-work-os-local-demo-installer`, kept for 30 days, with SHA-256 checksums.
   - **First run:** succeeded, [run 50018458921](https://github.com/desindesk/testt/actions/runs/50018458921) (116 MB and 123 MB).
   - **Why CI:** GitHub Releases cannot be created from this session type.
+
+## Product experience review · 2026-12-22
+
+Review package: [CWOS-PRODUCT-EXPERIENCE-REVIEW-2026-12-22-1103](CWOS-PRODUCT-EXPERIENCE-REVIEW-2026-12-22-1103/00-EXECUTIVE-SUMMARY/EXECUTIVE-PRODUCT-EXPERIENCE-REVIEW.md) with 34 recommendations. The owner decided all 12 open questions on 2026-12-22.
+
+- **Corrected (28):** listed with files and before and after pictures in the package. The most important is UX-034: `pullDeltas` in `sync.module.ts` now sends each reader's Project access, so Work Space opens on a newly signed-in Windows device. Others include local dates and times (`components/dateTime.ts`), shared menu dismissal, text contrast, and labels that were cut off. Built after approval: UX-001 archive question and Undo, UX-008, UX-017 (Light), UX-018 and UX-024.
+- **Verified:** typecheck, lint, build and `package:populate` exit 0. Unit and security 226 of 226, integration and native 119 of 119. The packaged Windows app opened with an empty data folder, signed in and showed Work Space.
+- **Browser suite:** 13 of 24 fail (16 before the review). None of them passed before. Causes are in [known issues](KNOWN-ISSUES.md).
+- **Approved, not built:** UX-002, UX-009, UX-011 and the Task parts of UX-033. The locked specifications are unchanged. The amendments the owner needs to make are listed in the package's decision register.
+
+## Owner changes after the review · 2026-12-22
+
+- **Terms (UX-031):** `terms_acceptances` (migration 0024) holds account, version and time. `AuthContextGuard` refuses every route outside `/v1/auth/` with `TERMS_REQUIRED` until the current version is accepted, and the bootstrap carries no Organisation before that. Apps can no longer claim acceptance for a provider sign up. Version and links come from `CWOS_TERMS_VERSION`, `CWOS_TERMS_URL` and `CWOS_PRIVACY_URL`.
+- **Guide and tips (UX-007):** `FirstSignInGuide.tsx`, `useOnboarding.ts` and `account_preferences.onboarding`. Five steps by role, one tip per main page, on/off and restart in Preferences, restart in Help & Guides. The first Project line shows only when the guide offer does not.
+- **Projects (UX-018):** Add Section moved from the page into the page actions menu.
+- **AI use (UX-024):** `ai_usage_events` counts every answered question per Organisation, once per retried request, for AI & Search, attached files and Chat. Billing shows use this month and the renewal date.
+- **Verified:** typecheck, lint, build and `package:populate` exit 0. Unit and security 236 of 236, integration and native 126 of 126. Browser suite: 13 of 25 fail, the same 13 as before; the new `terms-guide.spec.ts` passes. The packaged Windows app asked for the terms, then opened Work Space.
+- **Waiting for the owner:** how the founder account is recognised (Control Center, UX-033), and the AI allowance, unit and limit.
+
+## Built-in Local Disk and one Connections page (UX-101) · 2026-12-23
+
+Evidence: [CWOS-UX-101-LOCAL-DISK-EVIDENCE-2026-12-23](CWOS-UX-101-LOCAL-DISK-EVIDENCE-2026-12-23/README.md), with the [UX-102 handoff](CWOS-UX-101-LOCAL-DISK-EVIDENCE-2026-12-23/UX-102-HANDOFF.md).
+
+- **Local Disk:** `ProjectStorage` in the desktop main process picks, checks, creates or links the Project folder, registers it and saves the Project together, or leaves nothing behind. Paths stay on the device. The server gets the folder name only.
+- **Restart:** registered folders and their Stage, progress and description are now kept, encrypted per account (`local_storage_records`). Before, they lived in memory only.
+- **Connections:** `StorageConnectionsPanel` is the only storage page. Network, Google Drive, OneDrive and Dropbox folders are optional. The browser-kept list and the second page are gone.
+- **Second computer:** Work Space says when the Project folder is elsewhere, and links a folder only after a confirmation.
+- **Also fixed:** Projects missing after an offline start, files added in Explorer not shown until a restart, and three API routes (`/v1/sources/storage/verify`, `browse`, `create-project-dir`) that let any signed-in account reach the server's own disk.
+- **Local development:** `dev:api` in `.claude/launch.json` runs `scripts/dev-api.ts`, an API with built-in sign-in for `dev:web`.
+- **Verified:** typecheck, lint and build exit 0. Unit and security 243 of 243, native 40 of 40, integration 103 of 103. The packaged Windows apps pass every check in `desktop-results.csv`. Browser suite: 11 pass, 14 fail, 1 skipped. 13 of the failures are the known ones. `flexible-workspace` failed once and passed three of three alone.
+- **2026-12-23 Windows exe refresh (UX-101 included):** `npm run build` and all three `package:desktop` editions exit 0, unsigned. Installers: `release/Creative Work OS Setup 0.1.0.exe` (SHA-256 `27dc09cc…011a31a`), `release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe` (`dcba4f8f…b70acb4`), `release-populate/creative os populate Setup 0.1.0.exe` (`b70a0bab…8ca8286`). Each unpacked exe started on a clean profile without page errors; populate also started on a copy of existing data with the same Project counts. The installers were not run. `release-populate/win-unpacked` was replaced after the owner closed the app, and starts.

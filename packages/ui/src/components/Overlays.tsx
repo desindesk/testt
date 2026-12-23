@@ -1,5 +1,5 @@
-import { anchorPanelEnd } from './anchorPanel';
-import { useTemporaryOverlay } from './useTemporaryOverlay';
+import { anchorPanelEnd, anchorPanelStart } from './anchorPanel';
+import { useMenuDismissal, useTemporaryOverlay } from './useTemporaryOverlay';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Input, Menu as AntMenu, Modal, Typography, type MenuProps } from 'antd';
 import { Button } from './Button';
@@ -41,7 +41,7 @@ function moveMenuFocus(event: React.KeyboardEvent<HTMLElement>) {
 function shortcutHint(item: MenuItem): string | null {
   if (item.disabled) return null;
   if (item.id === 'rename') return 'F2';
-  if (item.deleteShortcut) return 'Delete';
+  if (item.deleteShortcut) return 'Del';
   if (item.clipboardShortcut) return `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+${item.clipboardShortcut}`;
   return null;
 }
@@ -95,27 +95,23 @@ export const PopoverMenu: React.FC<{
   triggerLabel: React.ReactNode | ((open: boolean) => React.ReactNode);
   triggerClassName?: string;
   triggerTitle?: string;
+  triggerVariant?: 'primary' | 'ghost';
+  triggerTestId?: string;
+  disabled?: boolean;
+  align?: 'start' | 'end';
   menuWidth?: number;
   inlineAfter?: { id: string; content: React.ReactNode };
   ariaLabel: string;
   header?: React.ReactNode;
   items: MenuItem[];
-}> = ({ triggerLabel, triggerClassName, triggerTitle, menuWidth = 240, inlineAfter, ariaLabel, header, items }) => {
+}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, disabled, align = 'end', menuWidth = 240, inlineAfter, ariaLabel, header, items }) => {
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useMenuDismissal(open, () => setOpen(false));
   const menuRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     if (open) menuRef.current?.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus({ preventScroll: true });
   }, [open]);
-
-  useTemporaryOverlay(open, {
-    contains: (path) => containerRef.current !== null && path.includes(containerRef.current),
-    dismiss: (reason) => {
-      if (reason === 'escape') containerRef.current?.querySelector('button')?.focus();
-      setOpen(false);
-    }
-  });
 
   return (
     <div
@@ -127,7 +123,9 @@ export const PopoverMenu: React.FC<{
     >
       <Button
         className={triggerClassName}
-        variant="ghost"
+        variant={triggerVariant}
+        disabled={disabled}
+        data-testid={triggerTestId}
         size="sm"
         aria-label={ariaLabel}
         title={triggerTitle}
@@ -138,7 +136,7 @@ export const PopoverMenu: React.FC<{
         {typeof triggerLabel === 'function' ? triggerLabel(open) : triggerLabel}
       </Button>
       {open ? (
-        <div ref={anchorPanelEnd} className="cw-menu-panel" style={{ position: 'absolute', width: menuWidth }}>
+        <div ref={align === 'start' ? anchorPanelStart : anchorPanelEnd} className="cw-menu-panel" style={{ position: 'absolute', width: menuWidth }}>
           {header ? <div className="cw-menu-panel-header">{header}</div> : null}
           <div ref={menuRef} onKeyDownCapture={moveMenuFocus}>
             <SharedMenu
@@ -303,7 +301,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ open, x, y, ariaLabel,
         position: 'fixed',
         maxWidth: 'calc(100vw - 16px)',
         maxHeight: 'calc(100dvh - 16px)',
-        minWidth: 'min(176px, calc(100vw - 16px))',
+        minWidth: 'min(200px, calc(100vw - 16px))',
         overflow: 'auto'
       }}
     >

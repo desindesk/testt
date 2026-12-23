@@ -34,14 +34,20 @@ describe('creative os populate — Deterministic Studio Population Seeder', () =
         pins: 100
       });
 
-      // Verify users.json has all 30 sign-in credentials
-      const users = JSON.parse(fs.readFileSync(path.join(dir, 'users.json'), 'utf8')) as Record<string, unknown>;
+      // Verify local-users.json has all 30 sign-in credentials
+      const users = JSON.parse(fs.readFileSync(path.join(dir, 'local-users.json'), 'utf8')) as Record<string, unknown>;
       expect(Object.keys(users)).toHaveLength(30);
       expect(users['owner@meridian-arch.test']).toBeTruthy();
 
       // Verify idempotency on second run
       const second = await seedStudioPopulateDatabase(db, dir);
       expect(second.seeded).toBe(false);
+
+      // Devices learn Projects from the change feed: one entry each, and none added twice.
+      const feed = await db.query<{ entries: string; projects: string }>(
+        `SELECT COUNT(*)::text AS entries, COUNT(DISTINCT record_id)::text AS projects FROM sync_change_log WHERE record_kind = 'project'`
+      );
+      expect(feed.rows[0]).toEqual({ entries: '25', projects: '25' });
     } finally {
       await db.onModuleDestroy();
     }

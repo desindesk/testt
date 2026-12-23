@@ -97,6 +97,8 @@ export interface WorkSpaceViewProps {
   ) => Promise<void>;
   onResolveMetadataConflict?: (resolution: 'keep_authoritative' | 'apply_local') => Promise<void>;
   stageConfiguration?: InlineStageConfiguration;
+  /** The Project's folder is registered on another computer and not mapped here. */
+  folderElsewhere?: { name: string; onChoose: () => void } | null;
 }
 
 const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
@@ -207,7 +209,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   onLocateEntry,
   onUpdateMetadata,
   onResolveMetadataConflict,
-  stageConfiguration
+  stageConfiguration,
+  folderElsewhere
 }) => {
   const canEditWorkSpace =
     (effectiveAccess === 'edit' || effectiveAccess === 'full') &&
@@ -691,25 +694,26 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             gap: '4px',
             paddingRight: '6px',
             borderRight: '1px solid var(--cw-border-subtle)',
-            overflow: 'hidden'
+            overflow: 'hidden',
+            position: 'relative'
           }}
         >
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {COLUMN_LABELS[col]}
           </span>
-          <span style={{ display: 'inline-flex', gap: '2px', opacity: 0.7 }}>
+          <span className="cw-column-tools">
             {idx > 0 ? (
-              <AntButton type="text" aria-label={`Move ${COLUMN_LABELS[col]} column left`} onClick={() => moveColumn(col, -1)}>
+              <AntButton type="text" size="small" title="Move left" aria-label={`Move ${COLUMN_LABELS[col]} column left`} onClick={() => moveColumn(col, -1)}>
                 ←
               </AntButton>
             ) : null}
             {idx < orderedMetaCols.length - 1 ? (
-              <AntButton type="text" aria-label={`Move ${COLUMN_LABELS[col]} column right`} onClick={() => moveColumn(col, 1)}>
+              <AntButton type="text" size="small" title="Move right" aria-label={`Move ${COLUMN_LABELS[col]} column right`} onClick={() => moveColumn(col, 1)}>
                 →
               </AntButton>
             ) : null}
-            <AntButton type="text" aria-label={`Widen ${COLUMN_LABELS[col]} column`} onClick={() => adjustColumnWidth(col, 24)}>
-              |
+            <AntButton type="text" size="small" title="Widen" aria-label={`Widen ${COLUMN_LABELS[col]} column`} onClick={() => adjustColumnWidth(col, 24)}>
+              ↔
             </AntButton>
           </span>
         </div>
@@ -1281,6 +1285,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             <>
               <PopoverMenu
                 triggerLabel="+ Add ▾"
+                triggerVariant="primary"
+                align="start"
                 ariaLabel="Add storage files or folders"
                 items={[
                   { id: 'add-files', label: 'Add Files', onSelect: onAddFiles },
@@ -1474,9 +1480,17 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       {dropError ? <p role="alert" className="cw-chat-notice">{dropError} <Button size="sm" variant="ghost" onClick={() => setDropError(null)}>Dismiss</Button></p> : null}
       {loading && !hasAnySources ? <LoadingRows label="Loading Work Space files" columns={2} /> : null}
 
-      {/* Empty Work Space State (§5): Never forces storage setup */}
-      {!loading && !hasAnySources ? (
-        canEditWorkSpace && !dismissedEmptyPrompt ? (
+      {/* Empty Work Space State (§5): Never forces storage setup, and never stands in for a load that failed */}
+      {!loading && !hasAnySources && !actionError ? (
+        folderElsewhere ? (
+          <ContextualState
+            kind="unavailable"
+            headingLevel={2}
+            title="The Project folder is not on this computer"
+            message={`“${folderElsewhere.name}” was set up on another computer, and its files stay there. If you also have this folder here, choose it.`}
+            action={canEditWorkSpace ? <Button variant="primary" data-testid="ws-choose-folder-here" onClick={folderElsewhere.onChoose}>Choose folder</Button> : undefined}
+          />
+        ) : canEditWorkSpace && !dismissedEmptyPrompt ? (
           <div
             data-testid="ws-empty-state"
             style={{

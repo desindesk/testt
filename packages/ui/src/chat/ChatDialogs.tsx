@@ -255,6 +255,8 @@ export const SummariseDialog: React.FC<{
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** Kept while a request is being retried, so it counts once. Running again after an answer is a new request. */
+  const requestId = useRef(crypto.randomUUID());
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const run = async () => {
@@ -262,7 +264,8 @@ export const SummariseDialog: React.FC<{
     setError('');
     setAnswer('');
     try {
-      const result = await api.summarise(conversationId, messageIds, mode);
+      const result = await api.summarise(conversationId, messageIds, mode, requestId.current);
+      requestId.current = crypto.randomUUID();
       if (alive.current) setAnswer(result);
     } catch (cause) {
       if (alive.current) setError(message(cause, 'The AI service is unavailable.'));

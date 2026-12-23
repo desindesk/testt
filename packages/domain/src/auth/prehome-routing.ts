@@ -5,6 +5,7 @@ export type AuthEntryMethod = 'google' | 'microsoft' | 'email';
 
 export type PreHomeRouteDestination =
   | 'entry'
+  | 'terms_required'
   | 'verification_required'
   | 'no_active_org'
   | 'workspace_home'

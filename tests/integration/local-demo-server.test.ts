@@ -58,11 +58,14 @@ describe('Local Demo Edition embedded server', () => {
       expect(posted.status).toBe(302);
       const code = new URL(posted.headers.get('location')!).searchParams.get('code')!;
 
-      const exchange = { code, codeVerifier: start.codeVerifier, redirectUri: REDIRECT, mode: 'signup', deviceId: crypto.randomUUID(), termsAccepted: true, privacyAcknowledged: true };
+      const exchange = { code, codeVerifier: start.codeVerifier, redirectUri: REDIRECT, mode: 'signup', deviceId: crypto.randomUUID() };
       const established = await json<Established>(server.apiUrl, 'POST', '/v1/auth/pkce/callback', exchange);
       expect(established.status).toBe(200);
       expect(established.body.bootstrap.account.emailVerified).toBe(true);
       expect((await json(server.apiUrl, 'POST', '/v1/auth/pkce/callback', exchange)).status).not.toBe(200);
+
+      expect((await json(server.apiUrl, 'POST', '/v1/orgs', { displayName: 'Demo Studio' }, established.body.sessionToken)).status).toBe(403);
+      expect((await json(server.apiUrl, 'POST', '/v1/auth/accept-terms', { termsVersion: 'draft' }, established.body.sessionToken)).status).toBe(200);
 
       const org = await json(server.apiUrl, 'POST', '/v1/orgs', { displayName: 'Demo Studio' }, established.body.sessionToken);
       expect(org.status).toBe(201);
@@ -90,7 +93,7 @@ describe('Local Demo Edition embedded server', () => {
       const code = new URL(posted.headers.get('location')!).searchParams.get('code')!;
       const again = await json<Established>(server.apiUrl, 'POST', '/v1/auth/pkce/callback', { code, codeVerifier: start.codeVerifier, redirectUri: REDIRECT, mode: 'signin', deviceId: crypto.randomUUID() });
       expect(again.status).toBe(200);
-      expect(again.body.bootstrap.activeMembership?.orgName).toBe('Demo Studio');
+      expect(again.body.bootstrap).toMatchObject({ nextDestination: 'workspace_home', activeMembership: { orgName: 'Demo Studio' } });
       expect((await json(server.apiUrl, 'POST', '/v1/auth/login/email', { email: 'ben@studio.example', password: 'LocalDemo#2026' })).status).toBe(200);
     } finally {
       await server.close();

@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
-  ConnectionsStorageWorkspace,
   DesignSystemProvider,
   FlexibleWorkspaceTable,
   FloatingAISearch
@@ -15,7 +14,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('Storage-First Architecture, Flexible Workspace & Floating AI', () => {
+describe('Flexible Workspace & Floating AI', () => {
   it('keeps File Name fixed and supports drag-reordering Description, Stages and Progress', () => {
     render(
       <DesignSystemProvider appearance="light">
@@ -41,23 +40,6 @@ describe('Storage-First Architecture, Flexible Workspace & Floating AI', () => {
 
     expect(table.getAttribute('data-column-order')).toBe('fileName,progress,description,stages');
     expect(localStorage.getItem('cwos-workspace-column-order')).toBe(JSON.stringify(['progress', 'description', 'stages']));
-  });
-
-  it('renders Connections & Storage with Local/NAS/Cloud support and empty state', () => {
-    render(
-      <DesignSystemProvider appearance="light">
-        <ConnectionsStorageWorkspace
-          connections={[]}
-          canManageConnections
-          nativePickerAvailable={false}
-          onConnectStorage={vi.fn()}
-          onReconnectStorage={vi.fn()}
-          onDisconnectStorage={vi.fn()}
-        />
-      </DesignSystemProvider>
-    );
-    expect(screen.getByTestId('connections-storage-workspace')).toBeTruthy();
-    expect(screen.getByTestId('connect-storage-btn')).toBeTruthy();
   });
 
   it('opens and closes Floating AI & Search from bottom-right FloatButton and Escape', () => {

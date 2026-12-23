@@ -1,9 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   AuthorizeCloudProviderInput,
+  ChooseProjectFolderInput,
   ConnectCloudSourceInput,
   ConnectSourceInput,
+  CreateProjectInFolderInput,
   CreativeWorkDesktopApi,
+  ExternalStorageProvider,
   PrepareFileActionInput,
   SaveLocalDraftAndEnqueueInput,
   StartDesktopAuthInput,
@@ -58,90 +61,108 @@ const CHANNELS = {
   LIST_LOCAL_CONFLICTS: 'cwos:local:list-conflicts',
   LIST_LOCAL_HIERARCHY: 'cwos:local:list-hierarchy',
   LIST_LOCAL_BOARDS_AND_PINS: 'cwos:local:list-boards-and-pins',
-  RUN_SYNC_NOW: 'cwos:sync:run-now'
+  RUN_SYNC_NOW: 'cwos:sync:run-now',
+  GET_STORAGE_OVERVIEW: 'cwos:storage:overview',
+  CHOOSE_PROJECT_FOLDER: 'cwos:storage:choose-folder',
+  CONNECT_STORAGE: 'cwos:storage:connect',
+  RECHECK_STORAGE: 'cwos:storage:recheck',
+  DISCONNECT_STORAGE: 'cwos:storage:disconnect',
+  CREATE_PROJECT_IN_FOLDER: 'cwos:storage:create-project'
 } as const;
+
+/** Electron wraps a refused command as "Error invoking remote method 'x': DomainError: reason"; people only need the reason. */
+const invoke = (channel: string, ...args: unknown[]) =>
+  ipcRenderer.invoke(channel, ...args).catch((cause: unknown) => {
+    throw new Error(String(cause instanceof Error ? cause.message : cause).replace(/^Error invoking remote method '[^']+': (\w+: )?/, ''));
+  });
 
 const desktopApi: CreativeWorkDesktopApi = {
   selectSourceFolder: (contextId: string) =>
-    ipcRenderer.invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId }),
+    invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId }),
   selectSourceFiles: (contextId: string) =>
-    ipcRenderer.invoke(CHANNELS.SELECT_SOURCE_FILES, { contextId }),
+    invoke(CHANNELS.SELECT_SOURCE_FILES, { contextId }),
   connectSource: (input: ConnectSourceInput) =>
-    ipcRenderer.invoke(CHANNELS.CONNECT_SOURCE, input),
+    invoke(CHANNELS.CONNECT_SOURCE, input),
   authorizeCloudProvider: (input: AuthorizeCloudProviderInput) =>
-    ipcRenderer.invoke(CHANNELS.AUTHORIZE_CLOUD_PROVIDER, input),
+    invoke(CHANNELS.AUTHORIZE_CLOUD_PROVIDER, input),
   connectCloudSource: (input: ConnectCloudSourceInput) =>
-    ipcRenderer.invoke(CHANNELS.CONNECT_CLOUD_SOURCE, input),
+    invoke(CHANNELS.CONNECT_CLOUD_SOURCE, input),
   revokeCloudProvider: (input: { connectionId: string }) =>
-    ipcRenderer.invoke(CHANNELS.REVOKE_CLOUD_PROVIDER, input),
+    invoke(CHANNELS.REVOKE_CLOUD_PROVIDER, input),
   disconnectSource: (input: { connectionId: string; confirmDisconnect: boolean }) =>
-    ipcRenderer.invoke(CHANNELS.DISCONNECT_SOURCE, input),
+    invoke(CHANNELS.DISCONNECT_SOURCE, input),
   reconnectSource: (input: { connectionId: string; selectionToken: string }) =>
-    ipcRenderer.invoke(CHANNELS.RECONNECT_SOURCE, input),
+    invoke(CHANNELS.RECONNECT_SOURCE, input),
   removeInclusion: (input: { inclusionId: string; contextId: string }) =>
-    ipcRenderer.invoke(CHANNELS.REMOVE_INCLUSION, input),
+    invoke(CHANNELS.REMOVE_INCLUSION, input),
   setSourceVisibility: (input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }) =>
-    ipcRenderer.invoke(CHANNELS.SET_SOURCE_VISIBILITY, input),
+    invoke(CHANNELS.SET_SOURCE_VISIBILITY, input),
   locateSource: (input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }) =>
-    ipcRenderer.invoke(CHANNELS.LOCATE_SOURCE, input),
+    invoke(CHANNELS.LOCATE_SOURCE, input),
   listSourceEntries: (input: {
     contextId: string;
     sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
     includeHidden?: boolean;
     offset?: number;
     limit?: number;
-  }) => ipcRenderer.invoke(CHANNELS.LIST_SOURCE_ENTRIES, input),
+  }) => invoke(CHANNELS.LIST_SOURCE_ENTRIES, input),
   listSourceConnections: (input: {
     contextId: string;
     sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
-  }) => ipcRenderer.invoke(CHANNELS.LIST_SOURCE_CONNECTIONS, input),
+  }) => invoke(CHANNELS.LIST_SOURCE_CONNECTIONS, input),
   updateSourceMetadata: (input: UpdateSourceMetadataInput) =>
-    ipcRenderer.invoke(CHANNELS.UPDATE_SOURCE_METADATA, input),
+    invoke(CHANNELS.UPDATE_SOURCE_METADATA, input),
   showInFolder: (input: { sourceIdentityId: string; contextId: string }) =>
-    ipcRenderer.invoke(CHANNELS.SHOW_IN_FOLDER, input),
+    invoke(CHANNELS.SHOW_IN_FOLDER, input),
   discardSourceMetadata: (input: { inclusionId: string; contextId: string }) =>
-    ipcRenderer.invoke(CHANNELS.DISCARD_SOURCE_METADATA, input),
+    invoke(CHANNELS.DISCARD_SOURCE_METADATA, input),
   getSourceStatus: (connectionId: string) =>
-    ipcRenderer.invoke(CHANNELS.GET_SOURCE_STATUS, { connectionId }),
+    invoke(CHANNELS.GET_SOURCE_STATUS, { connectionId }),
   readSourceForAttachment: (input: { sourceIdentityId: string; contextId: string }) =>
-    ipcRenderer.invoke(CHANNELS.READ_SOURCE_FOR_ATTACHMENT, input),
+    invoke(CHANNELS.READ_SOURCE_FOR_ATTACHMENT, input),
   openVerifiedSource: (input: { sourceIdentityId: string; contextId: string }) =>
-    ipcRenderer.invoke(CHANNELS.OPEN_VERIFIED_SOURCE, input),
+    invoke(CHANNELS.OPEN_VERIFIED_SOURCE, input),
   observeSource: (input: { connectionId: string; checkpoint?: string }) =>
-    ipcRenderer.invoke(CHANNELS.OBSERVE_SOURCE, input),
+    invoke(CHANNELS.OBSERVE_SOURCE, input),
   prepareFileAction: (input: PrepareFileActionInput) =>
-    ipcRenderer.invoke(CHANNELS.PREPARE_FILE_ACTION, input),
+    invoke(CHANNELS.PREPARE_FILE_ACTION, input),
   executeFileAction: (input: { preparedActionId: string; confirmationId: string }) =>
-    ipcRenderer.invoke(CHANNELS.EXECUTE_FILE_ACTION, input),
+    invoke(CHANNELS.EXECUTE_FILE_ACTION, input),
   cancelFileAction: (input: { preparedActionId: string }) =>
-    ipcRenderer.invoke(CHANNELS.CANCEL_FILE_ACTION, input),
+    invoke(CHANNELS.CANCEL_FILE_ACTION, input),
   getPhysicalOpState: (input: { preparedActionId: string }) =>
-    ipcRenderer.invoke(CHANNELS.GET_PHYSICAL_OP_STATE, input),
+    invoke(CHANNELS.GET_PHYSICAL_OP_STATE, input),
   setFileClipboard: (input: {
     intent: 'cut' | 'copy';
     sourceIdentityId: string;
     sourceConnectionId: string;
     sourceContextId: string;
-  }) => ipcRenderer.invoke(CHANNELS.SET_FILE_CLIPBOARD, input),
-  clearFileClipboard: () => ipcRenderer.invoke(CHANNELS.CLEAR_FILE_CLIPBOARD),
-  getLocalSyncStatus: () => ipcRenderer.invoke(CHANNELS.GET_LOCAL_SYNC_STATUS),
-  getOfflineLeaseState: () => ipcRenderer.invoke(CHANNELS.GET_OFFLINE_LEASE_STATE),
+  }) => invoke(CHANNELS.SET_FILE_CLIPBOARD, input),
+  clearFileClipboard: () => invoke(CHANNELS.CLEAR_FILE_CLIPBOARD),
+  getLocalSyncStatus: () => invoke(CHANNELS.GET_LOCAL_SYNC_STATUS),
+  getOfflineLeaseState: () => invoke(CHANNELS.GET_OFFLINE_LEASE_STATE),
   startDesktopAuth: (input: StartDesktopAuthInput) =>
-    ipcRenderer.invoke(CHANNELS.START_DESKTOP_AUTH, input),
-  cancelDesktopAuth: () => ipcRenderer.invoke(CHANNELS.CANCEL_DESKTOP_AUTH),
-  getDesktopAuthState: () => ipcRenderer.invoke(CHANNELS.GET_DESKTOP_AUTH_STATE),
-  signOutDesktop: () => ipcRenderer.invoke(CHANNELS.SIGN_OUT_DESKTOP),
+    invoke(CHANNELS.START_DESKTOP_AUTH, input),
+  cancelDesktopAuth: () => invoke(CHANNELS.CANCEL_DESKTOP_AUTH),
+  getDesktopAuthState: () => invoke(CHANNELS.GET_DESKTOP_AUTH_STATE),
+  signOutDesktop: () => invoke(CHANNELS.SIGN_OUT_DESKTOP),
   saveLocalDraftAndEnqueueOp: (input: SaveLocalDraftAndEnqueueInput) =>
-    ipcRenderer.invoke(CHANNELS.SAVE_LOCAL_DRAFT_AND_ENQUEUE, input),
-  listLocalRecords: () => ipcRenderer.invoke(CHANNELS.LIST_LOCAL_RECORDS),
-  listLocalConflicts: () => ipcRenderer.invoke(CHANNELS.LIST_LOCAL_CONFLICTS),
-  listLocalHierarchy: () => ipcRenderer.invoke(CHANNELS.LIST_LOCAL_HIERARCHY),
-  listLocalBoardsAndPins: () => ipcRenderer.invoke(CHANNELS.LIST_LOCAL_BOARDS_AND_PINS),
-  syncNow: () => ipcRenderer.invoke(CHANNELS.RUN_SYNC_NOW),
-  lockLocalSession: () => ipcRenderer.invoke(CHANNELS.LOCK_LOCAL_SESSION),
-  getQuarantinedWorkSummary: () => ipcRenderer.invoke(CHANNELS.GET_QUARANTINED_SUMMARY),
-  retryQuarantinedOp: (opId: string) => ipcRenderer.invoke(CHANNELS.RETRY_QUARANTINED_OP, { opId }),
-  discardQuarantinedOp: (opId: string) => ipcRenderer.invoke(CHANNELS.DISCARD_QUARANTINED_OP, { opId })
+    invoke(CHANNELS.SAVE_LOCAL_DRAFT_AND_ENQUEUE, input),
+  listLocalRecords: () => invoke(CHANNELS.LIST_LOCAL_RECORDS),
+  listLocalConflicts: () => invoke(CHANNELS.LIST_LOCAL_CONFLICTS),
+  listLocalHierarchy: () => invoke(CHANNELS.LIST_LOCAL_HIERARCHY),
+  listLocalBoardsAndPins: () => invoke(CHANNELS.LIST_LOCAL_BOARDS_AND_PINS),
+  syncNow: () => invoke(CHANNELS.RUN_SYNC_NOW),
+  lockLocalSession: () => invoke(CHANNELS.LOCK_LOCAL_SESSION),
+  getQuarantinedWorkSummary: () => invoke(CHANNELS.GET_QUARANTINED_SUMMARY),
+  retryQuarantinedOp: (opId: string) => invoke(CHANNELS.RETRY_QUARANTINED_OP, { opId }),
+  discardQuarantinedOp: (opId: string) => invoke(CHANNELS.DISCARD_QUARANTINED_OP, { opId }),
+  getStorageOverview: () => invoke(CHANNELS.GET_STORAGE_OVERVIEW),
+  chooseProjectFolder: (input: ChooseProjectFolderInput) => invoke(CHANNELS.CHOOSE_PROJECT_FOLDER, input),
+  connectStorage: (input: { provider: ExternalStorageProvider }) => invoke(CHANNELS.CONNECT_STORAGE, input),
+  recheckStorage: (input: { locationId: string }) => invoke(CHANNELS.RECHECK_STORAGE, input),
+  disconnectStorage: (input: { locationId: string }) => invoke(CHANNELS.DISCONNECT_STORAGE, input),
+  createProjectInFolder: (input: CreateProjectInFolderInput) => invoke(CHANNELS.CREATE_PROJECT_IN_FOLDER, input)
 };
 
 contextBridge.exposeInMainWorld('creativeWorkDesktop', desktopApi);

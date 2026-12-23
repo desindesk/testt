@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { TaskCommentRecord, TaskStatus, formatTaskDate, isTaskOverdue, validateTaskDates } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { formatDateTime } from '../components/dateTime';
 import { PopoverMenu } from '../components/Overlays';
 import {
   AssigneePicker,
@@ -71,17 +72,14 @@ interface TaskDetailPanelProps extends TaskDetailActions {
 
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const formatInstant = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
 function reminderSummary(r: TaskReminderItem): string {
-  if (r.reminderKind === 'fixed') return r.remindAt ? formatInstant(r.remindAt) : 'Reminder';
+  if (r.reminderKind === 'fixed') return r.remindAt ? formatDateTime(r.remindAt) : 'Reminder';
   const days = -(r.relativeOffsetDays ?? 0);
   const field = r.relativeField === 'start_date' ? 'Start' : 'Due';
   const when = days <= 0 ? `On the ${field} date` : `${days} ${days === 1 ? 'day' : 'days'} before ${field}`;
   const zone = r.timeZone && r.timeZone !== deviceZone() ? ` (${r.timeZone})` : '';
   return r.remindAt
-    ? `${when}, ${r.wallTime}${zone} · ${formatInstant(r.remindAt)}`
+    ? `${when}, ${r.wallTime}${zone} · ${formatDateTime(r.remindAt)}`
     : `${when}, ${r.wallTime}${zone} · waiting for a ${field} date`;
 }
 
@@ -600,7 +598,7 @@ const Comments: React.FC<{
         <span style={{ fontSize: '12px' }}>
           {c.deletedAt ? null : <strong>{c.authorDisplayName} </strong>}
           <span style={{ color: 'var(--cw-text-muted)' }}>
-            {formatInstant(c.createdAt)}
+            {formatDateTime(c.createdAt)}
             {!c.deletedAt && c.updatedAt !== c.createdAt ? ' · edited' : ''}
           </span>
         </span>

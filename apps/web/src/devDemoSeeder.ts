@@ -115,7 +115,6 @@ export interface DemoSeedSummary {
   notes: number;
   companies: number;
   boards: number;
-  storageConnections: number;
 }
 
 export async function populateDevDemoData(orgId: string | null): Promise<DemoSeedSummary> {
@@ -129,8 +128,7 @@ export async function populateDevDemoData(orgId: string | null): Promise<DemoSee
     reminders: 0,
     notes: 0,
     companies: 0,
-    boards: 0,
-    storageConnections: 3
+    boards: 0
   };
 
   // 1. Projects (10)
@@ -260,20 +258,6 @@ export async function populateDevDemoData(orgId: string | null): Promise<DemoSee
       projectId
     });
     if (res) summary.boards += 1;
-  }
-
-  // 10. Storage Connections (3)
-  try {
-    localStorage.setItem(
-      'cwos-storage-connections',
-      JSON.stringify([
-        { id: 'conn-local-1', name: 'Studio Projects Drive (Local Real Storage)', kind: 'local', location: 'C:\\Users\\ADMIN\\Desktop\\final test\\New folder\\demo-studio-storage', status: 'connected', writable: true },
-        { id: 'conn-nas-1', name: 'Studio NAS Share', kind: 'nas', location: '\\\\STUDIO-NAS\\Projects', status: 'connected', writable: true },
-        { id: 'conn-cloud-1', name: 'Studio Google Drive', kind: 'cloud', location: 'C:\\Users\\Studio\\Google Drive\\Projects', status: 'connected', writable: true, providerLabel: 'Google Drive' }
-      ])
-    );
-  } catch {
-    // ignore
   }
 
   return summary;

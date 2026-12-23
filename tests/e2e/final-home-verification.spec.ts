@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { openModule, goHome, openSidebar, chooseOption } from './adaptive-ui-helpers';
+import { openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -533,6 +533,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await memberPage.goto(`/?invite=${encodeURIComponent(invitationToken)}`);
     await memberPage.getByTestId('invite-signin-btn').click();
     await memberPage.getByTestId('auth-provider-google').click();
+    await acceptTerms(memberPage);
     await memberPage.getByTestId('accept-invitation-btn').click();
     await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
     const membersRes = (await (await page.request.get('/v1/people/members')).json()) as {
@@ -573,7 +574,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(projectPinBtn).toHaveAttribute('title', 'Unpin');
     await expect(page.getByTestId('global-nav-projects')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('sidebar-pin-section')).toBeVisible();
-    await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pinned');
+    await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pin');
     await expect(page.getByTestId(`quick-access-unpin-btn-${projectId}`)).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '15-pin-populated-pinned-sidebar.png') });
 
@@ -614,7 +615,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // One action, named Delete Task, with its Delete key hint.
     await expect(authMenu.getByRole('menuitem')).toHaveCount(1);
     await expect(authMenu.getByRole('menuitem')).toHaveAccessibleName('Delete Task');
-    await expect(authMenu.getByRole('menuitem').locator('kbd')).toHaveText('Delete');
+    await expect(authMenu.getByRole('menuitem').locator('kbd')).toHaveText('Del');
     const deleteColor = await authMenu
       .getByRole('menuitem', { name: 'Delete Task' })
       .evaluate((el) => getComputedStyle(el).color);

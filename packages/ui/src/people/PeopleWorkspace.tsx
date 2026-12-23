@@ -1,6 +1,7 @@
 import { LoadingRows } from '../components/Loading';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../components/Button';
+import { formatDate } from '../components/dateTime';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -887,7 +888,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                     <div>
                       <div style={{ fontWeight: 500, fontSize: '14px' }}>{inv.invitedEmail}</div>
                       <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                        Sent {inv.resendCount + 1} time(s) · Expires {new Date(inv.expiresAt).toLocaleDateString()}
+                        Sent {inv.resendCount + 1} time(s) · Expires {formatDate(inv.expiresAt)}
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
@@ -937,7 +938,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                 <ContextualState
                   kind="empty"
                   title="No Former Members"
-                  message="Former Members remain visible here for administrative provenance and reinvitation."
+                  message="Former Members stay listed here so you can review their history or invite them again."
                 />
               ) : (
                 formerMembers.map((fm) => (

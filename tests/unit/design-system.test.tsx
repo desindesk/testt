@@ -101,6 +101,11 @@ describe('Official Ant Design 6.7.4 design system', () => {
     expect(light.components?.Button?.primaryShadow).toBe('none');
 
     const lightVars = buildAntdCssVariables(theme.getDesignToken(light), false);
+    // White text sits on these fills, so each must reach 4.5:1 (WCAG 1.4.3).
+    const luminance = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+    for (const fill of [lightVars['--cw-avatar-bg']!, light.components!.Badge!.colorError!, light.components!.Button!.colorError!, light.components!.Button!.colorErrorHover!]) {
+      expect(1.05 / (luminance(fill) + 0.05), fill).toBeGreaterThanOrEqual(4.5);
+    }
     expect(lightVars['--cw-primary-action']).toBe('#182137');
     expect(lightVars['--cw-collab-accent']).toBe('#A184E3');
     expect(lightVars['--cw-collab-bg']).toBe('#F3EDFF');

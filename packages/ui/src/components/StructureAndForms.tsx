@@ -93,7 +93,7 @@ export const HierarchyTree: React.FC<{
 
     const active = selectedProjectId === node.id;
     return (
-      <AntButton type="text" key={node.id} className="cw-sidebar-tree-btn" aria-current={active ? 'page' : undefined} onClick={() => onSelectProject(node.id)}>
+      <AntButton type="text" key={node.id} className="cw-sidebar-tree-btn" style={depth > 0 ? { paddingInlineStart: '31px' } : undefined} aria-current={active ? 'page' : undefined} onClick={() => onSelectProject(node.id)}>
         {node.label}
       </AntButton>
     );

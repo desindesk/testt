@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { acceptTerms } from './adaptive-ui-helpers';
 import { writeNote } from './project-notes';
 
 test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitations & Final Home Shell E2E', () => {
@@ -224,6 +225,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
       }
     });
     await page.getByTestId('auth-provider-google').click();
+    await acceptTerms(page);
 
     // Should land on eligible Invitation acceptance showing Studio North & Accept Invitation!
     await expect(page.getByRole('heading', { name: 'Join Studio North' })).toBeVisible();

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Button } from '../components/Button';
+import { formatDate, formatDateTime } from '../components/dateTime';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { Dialog } from '../components/Overlays';
 import { ContextualState, StructuredFormWrapper } from '../components/StructureAndForms';
@@ -13,6 +14,7 @@ export interface BillingStatusViewModel {
   band: string;
   requiresContactUs: boolean;
   entitlementVerifiedThrough: string | null;
+  aiUse?: { questionsThisMonth: number; monthStart: string; renewsAt: string | null };
 }
 
 const BAND_LABELS: Record<string, string> = {
@@ -81,11 +83,11 @@ export const OrgSubscriptionBillingPanel: React.FC<{
         <div>
           <strong>Entitlement verified through:</strong>{' '}
           {billing?.entitlementVerifiedThrough
-            ? billing.entitlementVerifiedThrough.slice(0, 10)
+            ? formatDate(billing.entitlementVerifiedThrough)
             : 'Unavailable'}
         </div>
         <div>
-          <strong>Billing cadence:</strong> Monthly / Annual (configured via Stripe BILL-01)
+          <strong>Billing cadence:</strong> Monthly or annual
         </div>
         <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap', marginTop: '4px' }}>
           <Button
@@ -94,7 +96,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
             disabled={isOffline}
             onClick={() =>
               setStripeNotice(
-                'Live Stripe Checkout is not configured in this environment (BILL-01 gate). No charge was created.'
+                'Online payment is not set up for this installation yet. Nothing was charged.'
               )
             }
           >
@@ -107,7 +109,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
               disabled={isOffline}
               onClick={() =>
                 setStripeNotice(
-                  'Subscription cancellation requires a live active Stripe subscription (BILL-01 gate).'
+                  'There is no paid subscription to cancel. Nothing was changed.'
                 )
               }
             >
@@ -154,7 +156,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
           onSave={() => {
             setEditingDetails(false);
             setSavedBillingMsg(
-              'Local draft reviewed; live Stripe customer billing-detail sync requires BILL-01 provider configuration.'
+              'These details are not saved yet, because online payment is not set up for this installation.'
             );
           }}
           onCancel={() => setEditingDetails(false)}
@@ -192,7 +194,26 @@ export const OrgSubscriptionBillingPanel: React.FC<{
       <section style={cardStyle} aria-labelledby="billing-sec-invoices">
         <h2 id="billing-sec-invoices" style={{ margin: 0, fontSize: '15px' }}>4. Payment &amp; Invoices</h2>
         <div><strong>Payment Method:</strong> No payment card required during 30-day trial.</div>
-        <div><strong>Invoices:</strong> No invoices generated yet (Stripe live billing portal pending BILL-01).</div>
+        <div><strong>Invoices:</strong> No invoices yet.</div>
+      </section>
+
+      {/* 5. AI & Search */}
+      <section style={cardStyle} aria-labelledby="billing-sec-ai">
+        <h2 id="billing-sec-ai" style={{ margin: 0, fontSize: '15px' }}>5. AI &amp; Search</h2>
+        <div><strong>Search:</strong> Included for every Member.</div>
+        <div data-testid="billing-ai-use">
+          <strong>AI use this month:</strong>{' '}
+          {billing?.aiUse
+            ? `${billing.aiUse.questionsThisMonth.toLocaleString()} ${billing.aiUse.questionsThisMonth === 1 ? 'question' : 'questions'} answered by AI since ${formatDate(billing.aiUse.monthStart)}`
+            : '—'}
+        </div>
+        <div><strong>AI allowance:</strong> Not set yet.</div>
+        <div>
+          <strong>Renewal date:</strong> {billing?.aiUse?.renewsAt ? formatDate(billing.aiUse.renewsAt) : 'No paid subscription to renew yet.'}
+        </div>
+        <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
+          Counts every question AI answered for anyone in your Organisation. A repeated try counts once. Search and failed requests are not counted.
+        </p>
       </section>
     </div>
   );
@@ -384,7 +405,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
       <section style={cardStyle}>
         <h2 style={{ margin: 0, fontSize: '15px' }}>1. Email Address &amp; Verification</h2>
         <div>
-          <strong>Canonical Email:</strong> {userEmail} · <StatusPill tone="success">Verified</StatusPill>
+          <strong>Email:</strong> {userEmail} · <StatusPill tone="success">Verified</StatusPill>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
           Other active Organisation Members can view this Email in authorised Member Details. Changing Email requires fresh reauthentication and verification of the new address before activation.
@@ -404,7 +425,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
             disabled={isOffline || !newEmail.trim()}
             onClick={() =>
               setSecurityNotice(
-                `Email change to "${newEmail.trim()}" requires live Auth0 fresh reauthentication and verification of the new address (AUTH-01 gate).`
+                `Changing your email to "${newEmail.trim()}" needs you to sign in again and verify the new address. That is not available in this installation yet, so nothing was changed.`
               )
             }
           >
@@ -424,7 +445,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
             variant="secondary"
             size="sm"
             disabled={isOffline}
-            onClick={() => setSecurityNotice('Password change requires fresh reauthentication via Auth0 (AUTH-01).')}
+            onClick={() => setSecurityNotice('Changing your password needs you to sign in again. That is not available in this installation yet, so nothing was changed.')}
           >
             Change Password
           </Button>
@@ -432,7 +453,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
             variant="secondary"
             size="sm"
             disabled={isOffline}
-            onClick={() => setSecurityNotice('Deliberate Google sign-in linking requires fresh reauthentication (AUTH-01).')}
+            onClick={() => setSecurityNotice('Linking Google needs you to sign in again. That is not available in this installation yet, so nothing was changed.')}
           >
             Link Google Sign-in
           </Button>
@@ -440,7 +461,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
             variant="secondary"
             size="sm"
             disabled={isOffline}
-            onClick={() => setSecurityNotice('Deliberate Microsoft sign-in linking requires fresh reauthentication (AUTH-01).')}
+            onClick={() => setSecurityNotice('Linking Microsoft needs you to sign in again. That is not available in this installation yet, so nothing was changed.')}
           >
             Link Microsoft Sign-in
           </Button>
@@ -457,7 +478,7 @@ export const ProfileAccountSecurityPanel: React.FC<{
             {sessions.map((s) => (
               <li key={s.sessionId}>
                 <strong>{s.isCurrent ? 'This device' : `Device ${s.deviceId.slice(0, 8)}`}</strong> · Last seen{' '}
-                {s.lastSeenAt.slice(0, 16).replace('T', ' ')}
+                {formatDateTime(s.lastSeenAt)}
               </li>
             ))}
           </ul>

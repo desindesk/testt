@@ -114,6 +114,7 @@ describe('Phase 04 Backend Integration — Notifications Lifecycle, Permission-S
        VALUES ($1, $2, now(), $3, $4)`,
       [accountId, params.email, params.displayName, params.providerKind]
     );
+    await db.query(`INSERT INTO terms_acceptances (account_id, terms_version) VALUES ($1, 'draft')`, [accountId]);
     await db.query(
       `INSERT INTO auth_identities (account_id, issuer, provider_subject, provider_kind, verified_provider_email, is_primary)
        VALUES ($1, 'https://mock.auth/', $2, $3, $4, true)`,

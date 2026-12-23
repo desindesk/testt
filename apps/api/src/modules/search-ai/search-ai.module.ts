@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Injectable, Module, Optional, Post, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import {
   AiConsentMode,
@@ -43,7 +44,19 @@ export interface AiProviderPort {
   synthesiseGroundedAnswer(input: {
     question: string;
     evidence: SearchEvidenceRecord[];
-  }): Promise<{ answer: string; abstained: boolean; model?: string }>;
+  }): Promise<{ answer: string; abstained: boolean; model?: string; usage?: AiUsage }>;
+}
+
+/** Present only when the provider really answered, so failed and unsent requests are never counted. */
+export interface AiUsage {
+  model: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+}
+
+function readUsage(model: string, payload: { usage?: { input_tokens?: number; output_tokens?: number } }): AiUsage {
+  const whole = (value?: number) => (Number.isInteger(value) && value! >= 0 ? value! : null);
+  return { model, inputTokens: whole(payload.usage?.input_tokens), outputTokens: whole(payload.usage?.output_tokens) };
 }
 
 function escapeUntrustedEvidenceTags(text: string): string {
@@ -102,7 +115,7 @@ export class OpenAiAdapterBoundary implements AiProviderPort {
     task: string;
     sources: Array<{ label: string; text: string }>;
     files: InspectedFile[];
-  }): Promise<string> {
+  }): Promise<{ answer: string; usage: AiUsage }> {
     const apiKey = this.options?.apiKey ?? process.env.OPENAI_API_KEY;
     if (!apiKey) throw new DomainError('PRECONDITION_FAILED', 'AI is not set up for this workspace.');
     const baseUrl = (this.options?.baseUrl ?? process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
@@ -115,12 +128,13 @@ export class OpenAiAdapterBoundary implements AiProviderPort {
         ? { type: 'input_file', filename: file.name, file_data: dataUrl(file) }
         : { type: 'input_image', image_url: dataUrl(file) })
     ];
+    const model = this.options?.model ?? process.env.OPENAI_MODEL ?? 'gpt-4.1-mini';
     const unavailable = () => new DomainError('PRECONDITION_FAILED', 'The AI service could not read this right now. Try again.');
     const response = await (this.options?.fetchImpl ?? fetch)(`${baseUrl}/responses`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: this.options?.model ?? process.env.OPENAI_MODEL ?? 'gpt-4.1-mini',
+        model,
         // Ask the provider not to keep the request or its answer.
         store: false,
         instructions:
@@ -130,16 +144,16 @@ export class OpenAiAdapterBoundary implements AiProviderPort {
       signal: AbortSignal.timeout(this.options?.timeoutMs ?? 90_000)
     }).catch(() => { throw unavailable(); });
     if (!response.ok) throw unavailable();
-    const payload = (await response.json().catch(() => ({}))) as { output_text?: string; output?: Array<{ content?: Array<{ text?: string }> }> };
+    const payload = (await response.json().catch(() => ({}))) as { output_text?: string; output?: Array<{ content?: Array<{ text?: string }> }>; usage?: { input_tokens?: number; output_tokens?: number } };
     const answer = (payload.output_text ?? (payload.output ?? []).flatMap((o) => o.content ?? []).map((c) => c.text ?? '').join('\n')).trim();
     if (!answer) throw unavailable();
-    return answer;
+    return { answer, usage: readUsage(model, payload) };
   }
 
   async synthesiseGroundedAnswer(input: {
     question: string;
     evidence: SearchEvidenceRecord[];
-  }): Promise<{ answer: string; abstained: boolean; model?: string }> {
+  }): Promise<{ answer: string; abstained: boolean; model?: string; usage?: AiUsage }> {
     if (input.evidence.length === 0) {
       return {
         abstained: true,
@@ -191,7 +205,9 @@ export class OpenAiAdapterBoundary implements AiProviderPort {
       const payload = (await response.json()) as {
         output_text?: string;
         output?: Array<{ content?: Array<{ type?: string; text?: string }> }>;
+        usage?: { input_tokens?: number; output_tokens?: number };
       };
+      const usage = readUsage(model, payload);
 
       const extracted =
         typeof payload.output_text === 'string' && payload.output_text.trim().length > 0
@@ -206,6 +222,7 @@ export class OpenAiAdapterBoundary implements AiProviderPort {
         return {
           abstained: true,
           model,
+          usage,
           answer: 'I cannot verify that from the available information.'
         };
       }
@@ -217,6 +234,7 @@ export class OpenAiAdapterBoundary implements AiProviderPort {
       return {
         abstained,
         model,
+        usage,
         answer: extracted
       };
     } catch {
@@ -235,9 +253,13 @@ const SearchQuerySchema = z.object({
   projectId: z.string().uuid().optional()
 });
 
+/** The app sends the same id when it retries a question, so the question is counted once. */
+const AskQuerySchema = SearchQuerySchema.extend({ requestId: z.string().uuid().optional() });
+
 const AskFilesSchema = z.object({
   query: z.string().trim().min(1).max(400),
   projectId: z.string().uuid().optional(),
+  requestId: z.string().uuid().optional(),
   /** Maps a file position to the Creative Work OS file it came from, so that file's own rules apply. */
   sources: z.string().max(4000).optional()
 });
@@ -248,6 +270,28 @@ const UpdateAiConsentSchema = z.object({
   consentMode: z.enum(['metadata_only', 'cloud_content_authorised'])
 });
 
+/** Counts AI answers per Organisation. Every caller of the AI provider must record its use here. */
+@Injectable()
+export class AiUsageService {
+  constructor(private readonly db: DatabaseService) {}
+
+  /** `question` is everything that makes this request what it is. The same id with a different question counts again. */
+  async record(
+    actor: { orgId: string; accountId: string },
+    kind: 'ask' | 'ask_files' | 'chat',
+    requestId: string | undefined,
+    question: unknown,
+    usage: AiUsage
+  ) {
+    const key = crypto.createHash('sha256').update(JSON.stringify([requestId ?? crypto.randomUUID(), kind, question])).digest('hex');
+    await this.db.query(
+      `INSERT INTO ai_usage_events (org_id, account_id, request_key, kind, model, input_tokens, output_tokens)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+      [actor.orgId, actor.accountId, key, kind, usage.model, usage.inputTokens, usage.outputTokens]
+    );
+  }
+}
+
 @Injectable()
 export class SearchAiService {
   constructor(
@@ -255,7 +299,8 @@ export class SearchAiService {
     private readonly policy: PolicyService,
     private readonly aiAdapter: OpenAiAdapterBoundary,
     private readonly taskCore: TaskCoreService,
-    private readonly limits: AuthRateLimitService
+    private readonly limits: AuthRateLimitService,
+    private readonly usage: AiUsageService
   ) {}
 
   capabilities(auth: AuthenticatedRequestContext) {
@@ -277,7 +322,7 @@ export class SearchAiService {
 
   async askWithFiles(
     auth: AuthenticatedRequestContext,
-    input: { query: string; projectId?: string; sources?: string },
+    input: { query: string; projectId?: string; requestId?: string; sources?: string },
     uploads: Array<{ originalname: string; buffer: Buffer }>
   ) {
     const actor = this.policy.toActorContext(auth);
@@ -317,7 +362,9 @@ export class SearchAiService {
       if (extracted?.truncated) notes.push(`Only the first part of ${file.name} was read.`);
       evidence.push({ sourceType: 'attachment', sourceRecordId: `attachment:${index}`, sourceTitle: file.name, citableExcerptOrField: `Attachment: ${file.name}` });
     }
-    const answer = await this.aiAdapter.analyse({ task: input.query, sources: texts, files });
+    const { answer, usage } = await this.aiAdapter.analyse({ task: input.query, sources: texts, files });
+    const contents = uploads.map((u) => crypto.createHash('sha256').update(u.buffer).digest('hex'));
+    await this.usage.record(actor, 'ask_files', input.requestId, [input.query, input.projectId ?? null, contents], usage);
     return { answer, evidence, nasDefaultPolicy: notes.length ? notes.join(' ') : undefined };
   }
 
@@ -1016,7 +1063,7 @@ export class SearchAiService {
 
   async askGrounded(
     auth: AuthenticatedRequestContext,
-    input: { query: string; projectId?: string }
+    input: { query: string; projectId?: string; requestId?: string }
   ) {
     if (auth.activeMembership?.orgLifecycle === 'restricted') {
       throw new DomainError(
@@ -1048,10 +1095,11 @@ export class SearchAiService {
       supportedContentFormat: nasConsentMode === 'cloud_content_authorised'
     });
 
-    const synthesis = await this.aiAdapter.synthesiseGroundedAnswer({
+    const { usage, ...synthesis } = await this.aiAdapter.synthesiseGroundedAnswer({
       question: input.query,
       evidence
     });
+    if (usage) await this.usage.record(actor, 'ask', input.requestId, [input.query, input.projectId ?? null], usage);
 
     return {
       ...synthesis,
@@ -1077,7 +1125,7 @@ export class SearchAiController {
   @Post('ask')
   ask(
     @CurrentAuth() auth: AuthenticatedRequestContext,
-    @Body(new ZodValidationPipe(SearchQuerySchema)) body: { query: string; projectId?: string }
+    @Body(new ZodValidationPipe(AskQuerySchema)) body: { query: string; projectId?: string; requestId?: string }
   ) {
     return this.searchAiService.askGrounded(auth, body);
   }
@@ -1092,7 +1140,7 @@ export class SearchAiController {
   @UseInterceptors(FilesInterceptor('files', 10, { limits: { fileSize: AI_HARD_FILE_BYTES, files: 10, fields: 4 } }))
   askFiles(
     @CurrentAuth() auth: AuthenticatedRequestContext,
-    @Body(new ZodValidationPipe(AskFilesSchema)) body: { query: string; projectId?: string; sources?: string },
+    @Body(new ZodValidationPipe(AskFilesSchema)) body: { query: string; projectId?: string; requestId?: string; sources?: string },
     @UploadedFiles() files?: Array<{ originalname: string; buffer: Buffer }>
   ) {
     return this.searchAiService.askWithFiles(auth, body, files ?? []);
@@ -1111,7 +1159,7 @@ export class SearchAiController {
 @Module({
   imports: [PolicyModule, TaskCoreModule],
   controllers: [SearchAiController],
-  providers: [SearchAiService, OpenAiAdapterBoundary, AuthRateLimitService],
-  exports: [SearchAiService, OpenAiAdapterBoundary]
+  providers: [SearchAiService, OpenAiAdapterBoundary, AiUsageService, AuthRateLimitService],
+  exports: [SearchAiService, OpenAiAdapterBoundary, AiUsageService]
 })
 export class SearchAiModule {}

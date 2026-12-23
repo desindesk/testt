@@ -2,6 +2,7 @@ import { Body, Controller, Get, Injectable, Module, Patch, Post, UseGuards } fro
 import {
   DeletePersonalAccountRequest,
   DeletePersonalAccountSchema,
+  OnboardingStateDto,
   UpdateAccountPreferencesRequest,
   UpdateAccountPreferencesSchema
 } from '@cwos/api-contracts';
@@ -29,6 +30,8 @@ const DEFAULT_EMAIL = {
   schedule: true,
   reminders: true
 };
+
+const DEFAULT_ONBOARDING: OnboardingStateDto = { enabled: true, guide: 'new', step: 0, tipsSeen: [] };
 
 @Injectable()
 export class AccountSettingsService {
@@ -63,8 +66,9 @@ export class AccountSettingsService {
       appearance_mode: 'light' | 'dark' | 'system';
       notification_in_app: Record<string, boolean>;
       notification_email: Record<string, boolean>;
+      onboarding: Partial<OnboardingStateDto>;
     }>(
-      `SELECT appearance_mode, notification_in_app, notification_email
+      `SELECT appearance_mode, notification_in_app, notification_email, onboarding
          FROM account_preferences WHERE account_id = $1`,
       [auth.accountId]
     );
@@ -73,6 +77,7 @@ export class AccountSettingsService {
       appearanceMode: row?.appearance_mode ?? 'system',
       notificationInApp: { ...DEFAULT_IN_APP, ...(row?.notification_in_app ?? {}) },
       notificationEmail: { ...DEFAULT_EMAIL, ...(row?.notification_email ?? {}) },
+      onboarding: { ...DEFAULT_ONBOARDING, ...(row?.onboarding ?? {}) },
       // Mandatory security, ownership, and billing notices cannot be disabled
       mandatoryNoticesLocked: true as const
     };
@@ -88,17 +93,19 @@ export class AccountSettingsService {
     const nextEmail = { ...cur.notificationEmail, ...(input.notificationEmail ?? {}) };
 
     await this.db.query(
-      `INSERT INTO account_preferences (account_id, appearance_mode, notification_in_app, notification_email, updated_at)
-       VALUES ($1, $2, $3::jsonb, $4::jsonb, now())
+      `INSERT INTO account_preferences (account_id, appearance_mode, notification_in_app, notification_email, onboarding, updated_at)
+       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, now())
        ON CONFLICT (account_id)
-       DO UPDATE SET appearance_mode = $2, notification_in_app = $3::jsonb, notification_email = $4::jsonb, updated_at = now()`,
-      [auth.accountId, nextAppearance, JSON.stringify(nextInApp), JSON.stringify(nextEmail)]
+       DO UPDATE SET appearance_mode = $2, notification_in_app = $3::jsonb, notification_email = $4::jsonb,
+                     onboarding = account_preferences.onboarding || $5::jsonb, updated_at = now()`,
+      [auth.accountId, nextAppearance, JSON.stringify(nextInApp), JSON.stringify(nextEmail), JSON.stringify(input.onboarding ?? {})]
     );
 
     return {
       appearanceMode: nextAppearance,
       notificationInApp: nextInApp,
       notificationEmail: nextEmail,
+      onboarding: { ...cur.onboarding, ...(input.onboarding ?? {}) },
       mandatoryNoticesLocked: true as const
     };
   }

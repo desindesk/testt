@@ -65,9 +65,22 @@ export interface StatusTagProps extends Omit<TagProps, 'color'> {
   'data-testid'?: string;
 }
 
+/** The text shade of each tone. The lighter accent shade does not reach WCAG AA contrast on its own tint. */
+const TAG_TEXT: Partial<Record<SemanticTone, string>> = {
+  success: 'var(--cw-success-text)',
+  advisory: 'var(--cw-warning-text)',
+  warning: 'var(--cw-warning-text)',
+  error: 'var(--cw-danger-text)'
+};
+
 /** An Ant Design Tag in the official status colour for the tone. */
-export const StatusTag: React.FC<StatusTagProps> = ({ tone = 'neutral', children, ...rest }) => (
-  <Tag {...rest} color={TAG_COLOR[tone]} data-tone={tone}>
+export const StatusTag: React.FC<StatusTagProps> = ({ tone = 'neutral', children, style, ...rest }) => (
+  <Tag
+    {...rest}
+    color={TAG_COLOR[tone]}
+    data-tone={tone}
+    style={{ color: TAG_TEXT[tone] ?? (TAG_COLOR[tone] === 'processing' ? 'var(--cw-selection-text)' : undefined), ...style }}
+  >
     {children}
   </Tag>
 );

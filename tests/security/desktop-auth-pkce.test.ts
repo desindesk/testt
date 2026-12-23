@@ -131,7 +131,7 @@ describe('Electron Main-Process PKCE Auth, Callback Security & Sign-Out Lock (§
     expect(completed.authenticated).toBe(true);
     expect(completed.canonicalEmail).toBe('asha@studio.test');
     expect(JSON.stringify(completed)).not.toContain('cwos_sess_secret');
-    // Sign-in callbacks carry no consent flags; sign-up callbacks must (see below).
+    // No provider callback may claim the terms were accepted: the person is asked in the app afterwards (UX-031).
     expect(callbackInputs[0]).not.toHaveProperty('termsAccepted');
 
     // 4. Reject duplicate callback replay
@@ -177,7 +177,7 @@ describe('Electron Main-Process PKCE Auth, Callback Security & Sign-Out Lock (§
       )
     ).rejects.toThrow(/expired/);
 
-    // 6b. Desktop sign-up sends the consent the API requires for new accounts (parity with web PKCE)
+    // 6b. Desktop sign-up does not claim acceptance either
     const signupAuth = new DesktopAuthService({
       storageDirectory: tmpDir,
       safeStorage,
@@ -192,7 +192,8 @@ describe('Electron Main-Process PKCE Auth, Callback Security & Sign-Out Lock (§
     await signupAuth.startAuth({ provider: 'email', mode: 'signup' });
     const signupState = new URL(openedUrls[openedUrls.length - 1]!).searchParams.get('state')!;
     await signupAuth.handleCallbackUrl(`creativeworkos://auth/callback?code=signup-ok&state=${signupState}`);
-    expect(callbackInputs[callbackInputs.length - 1]).toMatchObject({ mode: 'signup', termsAccepted: true, privacyAcknowledged: true });
+    expect(callbackInputs[callbackInputs.length - 1]).toMatchObject({ mode: 'signup' });
+    expect(callbackInputs[callbackInputs.length - 1]).not.toHaveProperty('termsAccepted');
 
     // 6c. Loopback callback (no protocol handler) answers the browser instead of deadlocking on server close
     const loopbackAuth = new DesktopAuthService({

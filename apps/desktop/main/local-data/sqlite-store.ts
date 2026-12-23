@@ -312,6 +312,16 @@ export class LocalSqliteStore {
         updated_at TEXT NOT NULL,
         PRIMARY KEY (account_id, org_id, connection_id)
       );
+
+      CREATE TABLE IF NOT EXISTS local_storage_records (
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        record_kind TEXT NOT NULL CHECK (record_kind IN ('source', 'location')),
+        record_id TEXT NOT NULL,
+        encrypted_payload TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (account_id, org_id, record_kind, record_id)
+      );
     `);
 
     this.db
@@ -337,6 +347,11 @@ export class LocalSqliteStore {
     this.db
       .prepare(
         `INSERT OR IGNORE INTO local_schema_migrations (version, applied_at) VALUES ('0005_cloud_provider_oauth_vault', ?)`
+      )
+      .run(new Date().toISOString());
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO local_schema_migrations (version, applied_at) VALUES ('0006_storage_records', ?)`
       )
       .run(new Date().toISOString());
   }
@@ -1727,6 +1742,18 @@ export class LocalSqliteStore {
           .run(nextAuth, nextLoc, session.accountId, c.org_id, c.conflict_id);
       }
 
+      const storage = this.db
+        .prepare(`SELECT org_id, record_kind, record_id, encrypted_payload FROM local_storage_records WHERE account_id = ?`)
+        .all(session.accountId) as Array<{ org_id: string; record_kind: string; record_id: string; encrypted_payload: string }>;
+      for (const s of storage) {
+        const nextCt = reEncrypt(`storage:${session.accountId}:${s.record_kind}:${s.record_id}`, s.encrypted_payload);
+        this.db
+          .prepare(
+            `UPDATE local_storage_records SET encrypted_payload = ? WHERE account_id = ? AND org_id = ? AND record_kind = ? AND record_id = ?`
+          )
+          .run(nextCt, session.accountId, s.org_id, s.record_kind, s.record_id);
+      }
+
       this.db.exec('COMMIT;');
       this.keyProvider.commitRotatedAccountDataKey(session.accountId, nextKey);
       return { rotatedRecords: rotated };
@@ -3055,6 +3082,45 @@ export class LocalSqliteStore {
         `DELETE FROM local_source_metadata WHERE account_id = ? AND org_id = ? AND inclusion_id = ?`
       )
       .run(session.accountId, session.orgId, inclusionId);
+  }
+
+  /** Registered folders ('source') and folders a person authorised ('location'). They never leave this device. */
+  saveStorageRecord(kind: 'source' | 'location', recordId: string, payload: object): void {
+    const { session, key } = this.getSessionKey();
+    const encrypted = encryptPayloadAesGcm(key, `storage:${session.accountId}:${kind}:${recordId}`, JSON.stringify(payload));
+    this.db
+      .prepare(
+        `INSERT INTO local_storage_records (account_id, org_id, record_kind, record_id, encrypted_payload, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(account_id, org_id, record_kind, record_id) DO UPDATE SET
+           encrypted_payload = excluded.encrypted_payload,
+           updated_at = excluded.updated_at`
+      )
+      .run(session.accountId, session.orgId, kind, recordId, encrypted, new Date().toISOString());
+  }
+
+  deleteStorageRecord(kind: 'source' | 'location', recordId: string): void {
+    const { session } = this.getSessionKey();
+    this.db
+      .prepare(`DELETE FROM local_storage_records WHERE account_id = ? AND org_id = ? AND record_kind = ? AND record_id = ?`)
+      .run(session.accountId, session.orgId, kind, recordId);
+  }
+
+  listStorageRecords<T>(kind: 'source' | 'location'): T[] {
+    const { session, key } = this.getSessionKey();
+    const rows = this.db
+      .prepare(
+        `SELECT record_id, encrypted_payload FROM local_storage_records WHERE account_id = ? AND org_id = ? AND record_kind = ?`
+      )
+      .all(session.accountId, session.orgId, kind) as Array<{ record_id: string; encrypted_payload: string }>;
+    return rows.flatMap((row) => {
+      try {
+        return [JSON.parse(decryptPayloadAesGcm(key, `storage:${session.accountId}:${kind}:${row.record_id}`, row.encrypted_payload)) as T];
+      } catch {
+        // One damaged row must not hide the other folders.
+        return [];
+      }
+    });
   }
 
   saveCloudProviderToken(entry: {

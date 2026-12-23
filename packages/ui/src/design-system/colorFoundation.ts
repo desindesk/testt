@@ -175,5 +175,11 @@ export const LIGHT_ANTD_BUTTON_TOKENS = {
   primaryColor: '#FFFFFF',
   primaryShadow: 'none',
   colorBgContainerDisabled: '#F0F1F4',
-  colorTextDisabled: '#A2A9B8'
+  colorTextDisabled: '#A2A9B8',
+  // White text needs the functional Red behind it (WCAG AA); lines and icons elsewhere keep the spectrum Red.
+  colorError: COLOR_FOUNDATION.red.functional,
+  colorErrorHover: COLOR_FOUNDATION.red.deep,
+  colorErrorActive: COLOR_FOUNDATION.red.deep
 } as const;
+
+export const LIGHT_ANTD_BADGE_TOKENS = { colorError: COLOR_FOUNDATION.red.functional } as const;

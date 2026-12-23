@@ -3,7 +3,7 @@ import enGB from 'antd/locale/en_GB';
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSystemAppearance, type AppearanceMode } from './appearance.js';
 import { buildAntdCssVariables } from './antdTokenBridge.js';
-import { LIGHT_ANTD_BUTTON_TOKENS, LIGHT_ANTD_COLOR_TOKENS } from './colorFoundation.js';
+import { LIGHT_ANTD_BADGE_TOKENS, LIGHT_ANTD_BUTTON_TOKENS, LIGHT_ANTD_COLOR_TOKENS } from './colorFoundation.js';
 
 /**
  * The application's one permanent design foundation: official Ant Design 6.7.4.
@@ -30,6 +30,7 @@ export function buildThemeConfig(options: { isDark: boolean; reducedMotion: bool
   const components: ThemeConfig['components'] = {};
   if (!options.isDark) {
     components.Button = LIGHT_ANTD_BUTTON_TOKENS;
+    components.Badge = LIGHT_ANTD_BADGE_TOKENS;
   }
   if (options.coarsePointer) {
     components.Menu = { itemHeight: 44 };

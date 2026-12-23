@@ -63,6 +63,7 @@ export type SessionInfoResponse = z.infer<typeof SessionInfoResponseSchema>;
 
 export const PreHomeRouteDestinationSchema = z.enum([
   'entry',
+  'terms_required',
   'verification_required',
   'no_active_org',
   'workspace_home',
@@ -73,6 +74,16 @@ export const PreHomeRouteDestinationSchema = z.enum([
   'deep_link_unavailable'
 ]);
 export type PreHomeRouteDestinationDto = z.infer<typeof PreHomeRouteDestinationSchema>;
+
+export const TermsDocumentSchema = z.object({
+  version: z.string(),
+  termsUrl: z.string().nullable(),
+  privacyUrl: z.string().nullable()
+});
+export type TermsDocument = z.infer<typeof TermsDocumentSchema>;
+
+export const AcceptTermsRequestSchema = z.object({ termsVersion: z.string().trim().min(1).max(64) });
+export type AcceptTermsRequest = z.infer<typeof AcceptTermsRequestSchema>;
 
 export const PostAuthBootstrapResponseSchema = z.object({
   account: z.object({
@@ -87,6 +98,8 @@ export const PostAuthBootstrapResponseSchema = z.object({
   activeMembership: SessionInfoResponseSchema.shape.activeMembership,
   pendingInvitations: z.array(PendingInvitationSummarySchema),
   nextDestination: PreHomeRouteDestinationSchema,
+  /** Present only when the person must still accept these terms. */
+  terms: TermsDocumentSchema.nullable().optional(),
   sanitizedDeepLink: z.string().nullable(),
   deepLinkUnavailableReason: z.string().nullable().optional(),
   trialInfo: z
@@ -123,8 +136,6 @@ export const PkceCallbackRequestSchema = z.object({
   mode: z.enum(['signin', 'signup']).default('signin'),
   deviceId: z.string().uuid().optional(),
   deepLinkPath: z.string().max(500).optional(),
-  termsAccepted: z.boolean().optional(),
-  privacyAcknowledged: z.boolean().optional(),
   marketingOptIn: z.boolean().optional()
 });
 export type PkceCallbackRequest = z.infer<typeof PkceCallbackRequestSchema>;
@@ -135,8 +146,6 @@ export const EstablishSessionRequestSchema = z.object({
   providerKind: AuthProviderKindSchema.optional(),
   deviceId: z.string().uuid().optional(),
   deepLinkPath: z.string().max(500).optional(),
-  termsAccepted: z.boolean().optional(),
-  privacyAcknowledged: z.boolean().optional(),
   marketingOptIn: z.boolean().optional()
 });
 export type EstablishSessionRequest = z.infer<typeof EstablishSessionRequestSchema>;
@@ -144,11 +153,12 @@ export type EstablishSessionRequest = z.infer<typeof EstablishSessionRequestSche
 export const EmailSignupRequestSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
   password: z.string().min(8, 'Password must satisfy identity provider security requirements').max(256),
+  displayName: z.string().trim().max(120).optional(),
   termsAccepted: z.literal(true, {
-    errorMap: () => ({ message: 'Accept the Terms of Service and acknowledge the Privacy Policy to continue' })
+    errorMap: () => ({ message: 'Accept the Terms and Conditions and acknowledge the Privacy Policy to continue' })
   }),
   privacyAcknowledged: z.literal(true, {
-    errorMap: () => ({ message: 'Accept the Terms of Service and acknowledge the Privacy Policy to continue' })
+    errorMap: () => ({ message: 'Accept the Terms and Conditions and acknowledge the Privacy Policy to continue' })
   }),
   marketingOptIn: z.boolean().default(false),
   deviceId: z.string().uuid().optional(),
@@ -518,7 +528,13 @@ export const BillingStatusResponseSchema = z.object({
   pendingInvitationsCount: z.number().int().nonnegative(),
   band: z.enum(['band_1', 'band_5', 'band_10', 'band_20', 'band_21_50', 'contact_us_51_plus']),
   requiresContactUs: z.boolean(),
-  entitlementVerifiedThrough: z.string().datetime().nullable()
+  entitlementVerifiedThrough: z.string().datetime().nullable(),
+  aiUse: z.object({
+    questionsThisMonth: z.number().int().nonnegative(),
+    /** First day of the counted month, in UTC. */
+    monthStart: z.string(),
+    renewsAt: z.string().nullable()
+  })
 });
 export type BillingStatusResponse = z.infer<typeof BillingStatusResponseSchema>;
 
@@ -1518,7 +1534,16 @@ export type DeleteOrganisationRequest = z.infer<typeof DeleteOrganisationRequest
 // Phase 19 — Profile & Account Settings
 // ============================================================================
 
+export const OnboardingStateSchema = z.object({
+  enabled: z.boolean(),
+  guide: z.enum(['new', 'active', 'skipped', 'done']),
+  step: z.number().int().min(0).max(20),
+  tipsSeen: z.array(z.string().max(40)).max(40)
+});
+export type OnboardingStateDto = z.infer<typeof OnboardingStateSchema>;
+
 export const UpdateAccountPreferencesSchema = z.object({
+  onboarding: OnboardingStateSchema.partial().optional(),
   appearanceMode: z.enum(['light', 'dark', 'system']).optional(),
   notificationInApp: z
     .object({
@@ -1611,7 +1636,8 @@ export type ChatOrgSettingsRequest = z.infer<typeof ChatOrgSettingsRequestSchema
 
 export const ChatSummariseRequestSchema = z.object({
   messageIds: z.array(ChatIdSchema).min(1).max(100),
-  mode: z.enum(['summary', 'tasks'])
+  mode: z.enum(['summary', 'tasks']),
+  requestId: ChatIdSchema.optional()
 });
 export type ChatSummariseRequest = z.infer<typeof ChatSummariseRequestSchema>;
 

@@ -98,20 +98,35 @@ export function buildPopulatedAccounts(): PopulatedAccountDef[] {
 }
 
 /**
- * Deterministically populates the embedded PGlite database & local demo users.json
+ * Deterministically populates the embedded PGlite database & local demo local-users.json
  * for the `creative os populate` edition when the database is empty.
  */
+/** The seed writes Projects directly, so it adds the change feed entries the API would have written; devices learn Projects from that feed. */
+async function addMissingProjectFeedEntries(db: DatabaseService): Promise<void> {
+  await db.query(
+    `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+     SELECT p.org_id, 'org_shared', 'project', p.id, p.row_revision, 'upsert',
+            jsonb_build_object('id', p.id, 'name', p.name, 'sectionId', p.section_id, 'subsectionId', p.subsection_id,
+              'aboutContent', p.about_content, 'aboutRevision', p.about_revision, 'hierarchyRevision', p.hierarchy_revision,
+              'lifecycle', p.lifecycle)
+       FROM projects p
+      WHERE p.lifecycle <> 'trashed'
+        AND NOT EXISTS (SELECT 1 FROM sync_change_log l WHERE l.org_id = p.org_id AND l.record_kind = 'project' AND l.record_id = p.id)`
+  );
+}
+
 export async function seedStudioPopulateDatabase(
   db: DatabaseService,
   dataDir: string
 ): Promise<{ seeded: boolean; counts?: Record<string, number> }> {
   const existing = await db.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM accounts');
   if (Number(existing.rows[0]?.count ?? '0') > 0) {
+    await addMissingProjectFeedEntries(db);
     return { seeded: false };
   }
 
   const accounts = buildPopulatedAccounts();
-  const usersFile = path.join(dataDir, 'users.json');
+  const usersFile = path.join(dataDir, 'local-users.json');
   const usersMap: Record<string, { userId: string; salt: string; hash: string }> = fs.existsSync(usersFile)
     ? (JSON.parse(fs.readFileSync(usersFile, 'utf8')) as Record<string, { userId: string; salt: string; hash: string }>)
     : {};
@@ -262,6 +277,8 @@ export async function seedStudioPopulateDatabase(
       [uuid('a9000001', pin), org.id, uuid('b0000001', acc.index), projId, STUDIO_PROJECT_NAMES[pIdx]!, pin]
     );
   }
+
+  await addMissingProjectFeedEntries(db);
 
   return {
     seeded: true,

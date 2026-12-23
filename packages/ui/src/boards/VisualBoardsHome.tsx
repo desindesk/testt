@@ -400,7 +400,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                   gap: '6px'
                 }}
               >
-                <div style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--cw-selection)', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--cw-selection-text)', textTransform: 'uppercase' }}>
                   {tpl.isCustom ? 'Custom · ' : ''}{tpl.category}
                 </div>
                 <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{tpl.name}</div>

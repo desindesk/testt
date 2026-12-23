@@ -13,6 +13,8 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import {
+  AcceptTermsRequest,
+  AcceptTermsRequestSchema,
   ConfirmEmailChangeRequest,
   ConfirmEmailChangeSchema,
   EmailLoginRequest,
@@ -198,6 +200,16 @@ export class IdentityController {
     @Query('deepLink') deepLink?: string
   ) {
     return this.identityService.getBootstrapState(auth, deepLink);
+  }
+
+  @Post('accept-terms')
+  @UseGuards(AuthContextGuard)
+  @HttpCode(HttpStatus.OK)
+  acceptTerms(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Body(new ZodValidationPipe(AcceptTermsRequestSchema)) body: AcceptTermsRequest
+  ) {
+    return this.identityService.acceptTerms(auth, body);
   }
 
   @Post('link-method')

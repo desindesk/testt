@@ -8,6 +8,7 @@ import {
   DashboardUpNextItem
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { formatDate, formatDateTime } from '../components/dateTime';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { AskSearchComposer } from '../shell/AskSearchComposer';
 import { Button as AntButton } from 'antd';
@@ -51,6 +52,15 @@ const CHART_COLOURS = [
   'var(--cw-chart-unset)'
 ];
 
+/** Progress keeps the colours of its Work Space pills; "Not set" is never a data colour. */
+const BUCKET_COLOURS: Record<string, string> = {
+  'Not set': 'var(--cw-chart-unset)',
+  'Not Started': 'var(--cw-text-disabled)',
+  'In Progress': 'var(--cw-chart-1)',
+  'Nearly Complete': 'var(--cw-chart-5)',
+  Complete: 'var(--cw-chart-2)'
+};
+
 /** Work Space drill-down filters use '__UNSET__' for the Not set bucket (domain file-engine contract). */
 const toFilterValue = (label: string): string => (label === 'Not set' ? '__UNSET__' : label);
 
@@ -68,7 +78,7 @@ const DistributionChart: React.FC<{
   onSelect: (label: string) => void;
 }> = ({ title, ariaPrefix = '', buckets, chartType, collapsed, onToggle, onSelect }) => {
   const total = buckets.reduce((sum, b) => sum + b.count, 0);
-  const colour = (i: number) => CHART_COLOURS[i % CHART_COLOURS.length]!;
+  const colour = (i: number) => BUCKET_COLOURS[buckets[i]!.label] ?? CHART_COLOURS[i % CHART_COLOURS.length]!;
   let acc = 0;
   const pieStops = buckets
     .map((b, i) => {
@@ -190,7 +200,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         <SemanticBanner
           tone="warning"
           announce
-          title={`Offline — showing cached Dashboard snapshot from ${data.computedAt.slice(0, 16).replace('T', ' ')}.`}
+          title={`Offline — showing cached Dashboard snapshot from ${formatDateTime(data.computedAt)}.`}
         />
       ) : null}
 
@@ -239,7 +249,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
                   {item.itemKind === 'meeting' ? <StatusTag tone="information">Meeting</StatusTag> : null}
                 </div>
                 <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center', color: 'var(--cw-text-secondary)' }}>
-                  <span>{item.isAllDay ? item.startsAt.slice(0, 10) : item.startsAt.slice(0, 16).replace('T', ' ')}</span>
+                  <span>{item.isAllDay ? formatDate(item.startsAt.slice(0, 10)) : formatDateTime(item.startsAt)}</span>
                   {item.itemKind === 'meeting' && onOpenMeeting ? (
                     <Button variant="secondary" size="sm" onClick={() => onOpenMeeting(item.id)}>
                       Open

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CLEAR, DARK_TEXT, PRIMARY, SELECTED_BG, TEXT, LONG_NAME, LONG_STAGE, insideViewport, look, openModule, openProject, openSidebar, persona, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { CLEAR, DARK_TEXT, PRIMARY, PRIMARY_TEXT, SELECTED_BG, TEXT, LONG_NAME, LONG_STAGE, insideViewport, look, openModule, openProject, openSidebar, persona, post, seedProject, shot, startOwner, acceptTerms } from './adaptive-ui-helpers';
 
 test.use({ video: process.env.CWOS_E2E_VIDEO === '1' ? 'on' : 'off', viewport: { width: 1280, height: 800 } });
 
@@ -117,7 +117,7 @@ test('Stages: inline add, validate, rename, reorder, deactivate, sync and permis
   await expect(pill(0)).toHaveText('Concept Design');
   await pill(0).click();
   await expect(page.getByRole('option', { name: 'Concept Design' })).toHaveCSS('background-color', SELECTED_BG);
-  await expect(page.getByRole('option', { name: 'Concept Design' })).toHaveCSS('color', PRIMARY);
+  await expect(page.getByRole('option', { name: 'Concept Design' })).toHaveCSS('color', PRIMARY_TEXT);
   await shot(page, info, 'stage-1-picker');
 
   // Empty, duplicate, outside click with a draft, Escape, then one request for a double submit.
@@ -204,6 +204,7 @@ test('Stages: inline add, validate, rename, reorder, deactivate, sync and permis
   await member.goto(`/?invite=${encodeURIComponent(invitationToken)}`);
   await member.getByTestId('invite-signin-btn').click();
   await member.getByTestId('auth-provider-google').click();
+  await acceptTerms(member);
   await member.getByTestId('accept-invitation-btn').click();
   await expect(member.getByTestId('global-org-name')).toBeVisible();
   const { members } = (await (await page.request.get('/v1/people/manage/members')).json()) as {

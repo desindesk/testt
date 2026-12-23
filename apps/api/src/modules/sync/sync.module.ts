@@ -2255,6 +2255,7 @@ export class SyncService {
         });
         continue;
       }
+      let payload = row.delta_payload;
       if (row.change_kind !== 'redaction_directive') {
         const targetProjectId =
           row.record_kind === 'project' || row.record_kind === 'project_about'
@@ -2283,6 +2284,10 @@ export class SyncService {
             });
             continue;
           }
+          // Access differs per reader, so it is added here and never stored in the shared log entry.
+          if (row.record_kind === 'project' && row.change_kind === 'upsert' && (payload?.lifecycle ?? 'active') === 'active') {
+            payload = { ...payload, effectiveAccess: effective.level, provenance: effective.provenance };
+          }
         }
       }
 
@@ -2293,7 +2298,7 @@ export class SyncService {
         recordId: row.record_id,
         rowRevision: Number(row.row_revision),
         changeKind: row.change_kind,
-        payload: row.delta_payload,
+        payload,
         ...(row.redaction_reason ? { redactionReason: row.redaction_reason } : {}),
         occurredAt: toIsoStringSafe(row.created_at, Date.now())
       });

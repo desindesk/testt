@@ -1,5 +1,7 @@
 import { useFileDrop } from '../components/useFileDrop';
-import { anchorPanelEnd, anchorPanelStart } from '../components/anchorPanel';
+import { anchorPanelEnd } from '../components/anchorPanel';
+import { useMenuDismissal } from '../components/useTemporaryOverlay';
+import { ChevronIcon, FileIcon, FolderIcon, PictureIcon } from '../components/Icons';
 import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -121,13 +123,13 @@ function formatDate(iso: string | null): string {
   });
 }
 
-function thumbnailBadge(displayName: string, isDirectory: boolean): string {
-  if (isDirectory) return '📁';
+function thumbnailBadge(displayName: string, isDirectory: boolean): React.ReactNode {
+  if (isDirectory) return <FolderIcon />;
   const lower = displayName.toLowerCase();
-  if (/\.(png|jpe?g|webp|gif|svg|tif|tiff)$/.test(lower)) return '🖼️';
+  if (/\.(png|jpe?g|webp|gif|svg|tif|tiff)$/.test(lower)) return <PictureIcon />;
   if (/\.pdf$/.test(lower)) return 'PDF';
   if (/\.(dwg|dxf|rvt|skp|3dm)$/.test(lower)) return 'CAD';
-  return '📄';
+  return <FileIcon />;
 }
 
 /**
@@ -194,8 +196,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [needsAttentionActive, setNeedsAttentionActive] = useState(false);
   const [includeHidden, setIncludeHidden] = useState(false);
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  const viewMenuRef = useMenuDismissal(viewMenuOpen, () => setViewMenuOpen(false));
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(
     () => new Set(preferences.expandedFolderKeys)
   );
@@ -616,9 +618,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       e.stopPropagation();
                       toggleFolder(node.key);
                     }}>
-                    {isExpanded ? '▾' : '▸'}
+                    <ChevronIcon expanded={isExpanded} size={12} />
                   </AntButton>
-                  <span aria-hidden="true">📁</span>
+                  <FolderIcon size={16} />
                   <strong style={{ fontSize: '14px' }}>{node.entry.displayName}</strong>
                   {node.entry.availability !== 'available' ? (
                     <StatusPill tone="warning">Last-known contents</StatusPill>
@@ -944,63 +946,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {canManageSection ? (
             <>
-              <div style={{ position: 'relative' }}>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={isOffline}
-                  data-testid="library-add-btn"
-                  onClick={() => {
-                    setAddMenuOpen((o) => !o);
-                    setViewMenuOpen(false);
-                  }}
-                >
-                  + Add ▾
-                </Button>
-                {addMenuOpen ? (
-                  <div
-                    ref={anchorPanelStart}
-                    role="menu"
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      top: '100%',
-                      marginTop: '4px',
-                      zIndex: 25,
-                      minWidth: '160px',
-                      background: 'var(--cw-bg-surface)',
-                      border: '1px solid var(--cw-border-strong)',
-                      borderRadius: 'var(--cw-radius-md)',
-                      boxShadow: 'var(--cw-shadow-md)',
-                      padding: '4px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '2px'
-                    }}
-                  >
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setAddMenuOpen(false);
-                        void onAddFiles();
-                      }}
-                    >
-                      Add Files
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setAddMenuOpen(false);
-                        void onAddFolder();
-                      }}
-                    >
-                      Add Folder
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
+              <PopoverMenu
+                triggerLabel="+ Add ▾"
+                triggerVariant="primary"
+                triggerTestId="library-add-btn"
+                align="start"
+                disabled={isOffline}
+                ariaLabel="Add files or a folder"
+                items={[
+                  { id: 'add-files', label: 'Add Files', onSelect: () => void onAddFiles() },
+                  { id: 'add-folder', label: 'Add Folder', onSelect: () => void onAddFolder() }
+                ]}
+              />
 
               <Button
                 size="sm"
@@ -1023,14 +980,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{ position: 'relative' }}>
+          <div ref={viewMenuRef} style={{ position: 'relative' }}>
             <Button
               size="sm"
               variant="secondary"
+              aria-haspopup="menu"
+              aria-expanded={viewMenuOpen}
               data-testid="library-view-btn"
               onClick={() => {
                 setViewMenuOpen((o) => !o);
-                setAddMenuOpen(false);
               }}
             >
               View ▾

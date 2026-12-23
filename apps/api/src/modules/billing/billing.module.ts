@@ -161,6 +161,18 @@ export class BillingService {
       [actor.orgId]
     );
 
+    const aiRes = await this.db.query<{ questions: string; month_start: string; renews_at: string | null }>(
+      `SELECT COUNT(u.request_key)::text AS questions,
+              to_char(m.start, 'YYYY-MM-DD') AS month_start,
+              (SELECT to_char(current_period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM org_billing_subscriptions
+                WHERE org_id = $1 AND subscription_status = 'active' AND NOT cancel_at_period_end) AS renews_at
+         FROM (SELECT date_trunc('month', now() AT TIME ZONE 'UTC') AS start) m
+         LEFT JOIN ai_usage_events u ON u.org_id = $1 AND u.created_at >= m.start AT TIME ZONE 'UTC'
+        GROUP BY m.start`,
+      [actor.orgId]
+    );
+    const ai = aiRes.rows[0]!;
+
     const activeCount = Number(activeRes.rows[0]?.cnt ?? 0);
     const pendingCount = Number(pendingRes.rows[0]?.cnt ?? 0);
     const evalBand = evaluateBillingBand(activeCount);
@@ -172,7 +184,8 @@ export class BillingService {
       pendingInvitationsCount: pendingCount,
       band: evalBand.band,
       requiresContactUs: evalBand.requiresContactUs,
-      entitlementVerifiedThrough: auth.activeMembership!.entitlementVerifiedThrough
+      entitlementVerifiedThrough: auth.activeMembership!.entitlementVerifiedThrough,
+      aiUse: { questionsThisMonth: Number(ai.questions), monthStart: ai.month_start, renewsAt: ai.renews_at }
     };
   }
 

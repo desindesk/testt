@@ -1,5 +1,5 @@
 export interface PreflightIssue {
-  gate: 'AUTH-01' | 'EMAIL-VENDOR-01' | 'OPS-01' | 'BILL-01' | 'SQLITE-BINDING';
+  gate: 'AUTH-01' | 'LEGAL-01' | 'EMAIL-VENDOR-01' | 'OPS-01' | 'BILL-01' | 'SQLITE-BINDING';
   severity: 'error' | 'warning';
   code: string;
   message: string;
@@ -67,6 +67,16 @@ export function validateRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Pre
       code: 'AUTH0_CONFIG_MISSING',
       message: 'Production AUTH-01 configuration requires AUTH0_DOMAIN and AUTH0_AUDIENCE.',
       remediation: 'Configure AUTH0_DOMAIN, AUTH0_AUDIENCE, and AUTH0_CLIENT_ID from your Auth0 tenant.'
+    });
+  }
+
+  if (mode === 'production' && !(env.CWOS_TERMS_VERSION?.trim() && env.CWOS_TERMS_URL?.trim() && env.CWOS_PRIVACY_URL?.trim())) {
+    issues.push({
+      gate: 'LEGAL-01',
+      severity: 'error',
+      code: 'TERMS_DOCUMENT_MISSING',
+      message: 'Production needs published Terms and a Privacy Policy, because everyone must accept them before a workspace opens.',
+      remediation: 'Set CWOS_TERMS_VERSION, CWOS_TERMS_URL and CWOS_PRIVACY_URL.'
     });
   }
 

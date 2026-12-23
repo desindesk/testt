@@ -11,10 +11,14 @@ import {
   resolveDefaultMeetingTab
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { formatDateTime, formatTime, localDateTime } from '../components/dateTime';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { Input, Select, Checkbox, Button as AntButton } from 'antd';
+import dayjs from 'dayjs';
+import { OverflowMenu } from '../components/OverflowMenu';
+import { Field } from '../tasks/TaskParts';
+import { DatePicker, Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 export interface MeetingWorkspaceData {
   meeting: ScheduleItemSummary;
@@ -172,9 +176,9 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
 
   // Create form state (Title + When required; no separate Description field)
   const [newTitle, setNewTitle] = useState('');
-  const [newStartsAt, setNewStartsAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [newStartsAt, setNewStartsAt] = useState(() => localDateTime(Date.now()));
   const [newEndsAt, setNewEndsAt] = useState(() =>
-    new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)
+    localDateTime(Date.now() + 60 * 60 * 1000)
   );
   const [newLocation, setNewLocation] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
@@ -245,11 +249,25 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}
         >
-          <Input required placeholder="Meeting title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+          <Field label="Title *">
+            <Input required autoFocus placeholder="Meeting title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+          </Field>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--cw-space-2)' }}>
-            <Input type="datetime-local" value={newStartsAt} onChange={(e) => setNewStartsAt(e.target.value)} />
-            <Input type="datetime-local" value={newEndsAt} onChange={(e) => setNewEndsAt(e.target.value)} />
+            <Field label="Starts">
+              <DatePicker showTime={{ format: 'HH:mm' }} format="D MMM YYYY, HH:mm" allowClear={false} style={{ width: '100%' }} value={dayjs(newStartsAt)}
+                onChange={(next) => {
+                  if (!next) return;
+                  // Moving the start keeps the length of the Meeting, as in Schedule.
+                  setNewEndsAt(next.add(dayjs(newEndsAt).diff(dayjs(newStartsAt)), 'ms').format('YYYY-MM-DDTHH:mm'));
+                  setNewStartsAt(next.format('YYYY-MM-DDTHH:mm'));
+                }} />
+            </Field>
+            <Field label="Ends">
+              <DatePicker showTime={{ format: 'HH:mm' }} format="D MMM YYYY, HH:mm" allowClear={false} style={{ width: '100%' }} value={dayjs(newEndsAt)}
+                onChange={(next) => next && setNewEndsAt(next.format('YYYY-MM-DDTHH:mm'))} />
+            </Field>
           </div>
+          <Field label="Project">
           {scope === 'project' ? (
             <Input readOnly value={currentProjectName ?? 'Current Project'} />
           ) : (
@@ -264,8 +282,13 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                 ))}
             </Select>
           )}
-          <Input placeholder="Location (optional)" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
-          <Input placeholder="Link (optional)" value={newLinkUrl} onChange={(e) => setNewLinkUrl(e.target.value)} />
+          </Field>
+          <Field label="Location">
+            <Input placeholder="Location (optional)" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
+          </Field>
+          <Field label="Link">
+            <Input placeholder="Link (optional)" value={newLinkUrl} onChange={(e) => setNewLinkUrl(e.target.value)} />
+          </Field>
           <div style={{ display: 'flex', gap: 'var(--cw-space-2)', justifyContent: 'flex-end' }}>
             <Button variant="secondary" size="sm" onClick={() => setCreating(false)}>
               Cancel
@@ -282,6 +305,14 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   // Full Main-Area Meeting Workspace
   if (activeMeeting) {
     const { meeting } = activeMeeting;
+    const meetingActions = [
+      ...(meeting.permissions.canCancel && meeting.status !== 'cancelled'
+        ? [{ id: 'cancel', label: 'Cancel Meeting', onSelect: () => void onCancelMeeting(meeting.id) }]
+        : []),
+      ...(meeting.permissions.canDelete
+        ? [{ id: 'delete', label: 'Delete', destructive: true, onSelect: () => void onDeleteMeeting(meeting.id) }]
+        : [])
+    ];
     const activeTab: MeetingContentTab =
       tabByMeeting[meeting.id] ??
       resolveDefaultMeetingTab(meeting.startsAt, new Date().toISOString());
@@ -310,16 +341,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                 Open in Schedule
               </Button>
             ) : null}
-            {meeting.permissions.canCancel && meeting.status !== 'cancelled' ? (
-              <Button variant="secondary" size="sm" onClick={() => void onCancelMeeting(meeting.id)}>
-                Cancel Meeting
-              </Button>
-            ) : null}
-            {meeting.permissions.canDelete ? (
-              <Button variant="danger" size="sm" onClick={() => void onDeleteMeeting(meeting.id)}>
-                Delete
-              </Button>
-            ) : null}
+            {meetingActions.length > 0 ? <OverflowMenu label="Meeting actions" actions={meetingActions} /> : null}
           </div>
         </div>
 
@@ -328,7 +350,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           <h1 style={{ margin: '0 0 4px', fontSize: '20px' }}>{meeting.title}</h1>
           <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)', display: 'flex', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
             <span>
-              {meeting.startsAt.slice(0, 16).replace('T', ' ')} – {meeting.endsAt.slice(11, 16)}
+              {formatDateTime(meeting.startsAt)} – {formatTime(meeting.endsAt)}
             </span>
             {meeting.permissions.canSeeProjectRelationship && meeting.projectName ? (
               <span>Project: {meeting.projectName}</span>
@@ -874,7 +896,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             </span>
           ) : null}
           <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            {m.startsAt.slice(0, 16).replace('T', ' ')}
+            {formatDateTime(m.startsAt)}
             {scope === 'my_work' && m.permissions.canSeeProjectRelationship && m.projectName
               ? ` · ${m.projectName}`
               : ''}

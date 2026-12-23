@@ -11,7 +11,6 @@ export type HomeDestination =
   | 'projects'
   | 'library'
   | 'chat'
-  | 'storage'
   | 'people'
   | 'contacts'
   | 'settings'
@@ -35,6 +34,8 @@ export interface HomeHubProps {
   onSubmitAskSearch: (query: string) => void | Promise<void>;
   recentThreadTitle?: string | null;
   onResumeRecent?: () => void;
+  /** One quiet line or offer under the search field. */
+  belowSearch?: React.ReactNode;
 }
 
 function isEmailLikeOrInvalidGreetingName(candidate: string, userEmail?: string | null): boolean {
@@ -153,7 +154,8 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   onReviewSubscription,
   onSubmitAskSearch,
   recentThreadTitle,
-  onResumeRecent
+  onResumeRecent,
+  belowSearch
 }) => {
   useShortcutHints();
   const [clockTick, setClockTick] = useState<Date>(() => now ?? new Date());
@@ -203,6 +205,8 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           onResumeRecent={onResumeRecent}
           onSubmitQuery={onSubmitAskSearch}
         />
+
+        {belowSearch}
 
         <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={destinations.length}>
           {destinations.map((dest) => (

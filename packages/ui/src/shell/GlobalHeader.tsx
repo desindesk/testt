@@ -164,7 +164,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           </div>
         ) : null}
 
-        <Tooltip title={withShortcutHint('Notifications', 'openNotifications')}>
+        <Tooltip title={notificationsOpen ? null : withShortcutHint('Notifications', 'openNotifications')}>
           <Button type="text" data-testid="global-notifications-button" aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-label={
               unreadNotificationsCount > 0
                 ? `Notifications (${badgeText} unread)`

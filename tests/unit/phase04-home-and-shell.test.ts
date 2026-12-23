@@ -252,7 +252,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect([...standaloneHome.matchAll(/data-testid="home-dest-([a-z_]+)"/g)].map((m) => m[1]))
       .toEqual(['my_work', 'projects', 'library', 'people', 'contacts', 'settings']);
 
-    // With >= 1 pin, exact "Pinned" heading appears immediately below Meetings with filled unpin control
+    // With >= 1 pin, exact "Pin" heading appears immediately below Meetings with filled unpin control
     const nonHomeWithPin = renderToStaticMarkup(
       React.createElement(
         NonHomeShell,
@@ -277,7 +277,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(nonHomeWithPin).toContain('data-testid="sidebar-pin-section"');
     expect(nonHomeWithPin.indexOf('data-testid="sidebar-meetings"')).toBeLessThan(nonHomeWithPin.indexOf('data-testid="sidebar-chat"'));
     expect(nonHomeWithPin.indexOf('data-testid="sidebar-chat"')).toBeLessThan(nonHomeWithPin.indexOf('data-testid="sidebar-pin-section"'));
-    expect(nonHomeWithPin).toContain('<span>Pinned</span>');
+    expect(nonHomeWithPin).toContain('<span>Pin</span>');
     expect(nonHomeWithPin).toContain('quick-access-unpin-btn-proj-1');
     expect(nonHomeWithPin).toContain('anticon-pushpin');
     expect(nonHomeWithPin).toContain('Harbor Pavilion');

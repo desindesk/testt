@@ -1,5 +1,5 @@
 import { APIRequestContext, Browser, Page, expect, test } from '@playwright/test';
-import { openModule, chooseOption } from './adaptive-ui-helpers';
+import { openModule, chooseOption, acceptTerms } from './adaptive-ui-helpers';
 
 async function signUpOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/');
@@ -44,6 +44,7 @@ async function joinMember(
   await page.goto(`/?invite=${encodeURIComponent(invitationToken)}`);
   await page.getByTestId('invite-signin-btn').click();
   await page.getByTestId('auth-provider-google').click();
+  await acceptTerms(page);
   await page.getByTestId('accept-invitation-btn').click();
   await expect(page.getByTestId('global-org-name')).toBeVisible();
   const { members } = (await (await owner.request.get('/v1/people/members')).json()) as {

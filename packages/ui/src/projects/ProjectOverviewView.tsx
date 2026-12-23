@@ -16,6 +16,8 @@ import {
   sortProjectNotes,
   stripRichTextToPlainText
 } from '@cwos/domain';
+import { useMenuDismissal } from '../components/useTemporaryOverlay';
+import { FileIcon, FolderIcon } from '../components/Icons';
 import { Button } from '../components/Button';
 import { ListStatus } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
@@ -183,7 +185,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   const [untitledLeavePromptOpen, setUntitledLeavePromptOpen] = useState(false);
   const [deleteNoteConfirmOpen, setDeleteNoteConfirmOpen] = useState(false);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const categoryMenuRef = useMenuDismissal(categoryMenuOpen, () => setCategoryMenuOpen(false));
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  const viewMenuRef = useMenuDismissal(viewMenuOpen, () => setViewMenuOpen(false));
   const [newCategoryName, setNewCategoryName] = useState('');
   const [addingCategoryInList, setAddingCategoryInList] = useState(false);
   const [addingCategoryInEditor, setAddingCategoryInEditor] = useState(false);
@@ -192,6 +196,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
   // Attachment UI state
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
+  const attachmentMenuRef = useMenuDismissal(attachmentMenuOpen, () => setAttachmentMenuOpen(false));
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [uploadFileNames, setUploadFileNames] = useState<string[]>([]);
@@ -937,7 +942,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
               <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Attachments</h3>
               {canEdit ? (
-                <div style={{ position: 'relative' }}>
+                <div ref={attachmentMenuRef} style={{ position: 'relative' }}>
                   <Button
                     size="sm"
                     variant="secondary"
@@ -1325,7 +1330,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             }}
           >
             {/* Categories menu */}
-            <div style={{ position: 'relative' }}>
+            <div ref={categoryMenuRef} style={{ position: 'relative' }}>
               <Button
                 size="sm"
                 variant="secondary"
@@ -1496,7 +1501,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
             {/* View ▾ and ⋯ overflow */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-              <div style={{ position: 'relative' }}>
+              <div ref={viewMenuRef} style={{ position: 'relative' }}>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -1679,7 +1684,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     <tr
                       key={note.id}
                       data-testid={`notes-list-row-${note.id}`}
-                      style={{ borderBottom: '1px solid var(--cw-border-subtle)' }}
+                      style={{ borderBottom: '1px solid var(--cw-border-subtle)', cursor: 'pointer' }}
+                      onClick={(e) => {
+                        if (!(e.target as HTMLElement).closest('button')) openExistingNote(note, 'notes_list');
+                      }}
                       {...(canReorderNotes ? noteDrag.target(note.id, (dragged) => (dragged[0] !== note.id ? 'move' : null), (dragged) => moveNote(dragged[0]!, note.id)) : {})}
                     >
                       <td style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1792,7 +1800,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         >
           {visibleDocs.length === 0 ? (
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No Project Documents sources connected yet. Full Project Documents source management and browser controls are delivered in Phase 09.
+              No Project Documents yet. Add files or a folder from Documents.
             </p>
           ) : (
             visibleDocs.map((entry) => (
@@ -1808,7 +1816,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-                  <span aria-hidden="true">{entry.isDirectory ? '📁' : '📄'}</span>
+                  {entry.isDirectory ? <FolderIcon size={16} /> : <FileIcon size={16} />}
                   <span>{entry.displayName}</span>
                   {entry.storageLocationLabel ? (
                     <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>

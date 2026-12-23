@@ -14,6 +14,11 @@ import {
   sortBoards
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { formatDate } from '../components/dateTime';
+import {
+  ContactsOutlinedIcon, EditIcon, ExternalSquare, FileIcon, FileTextOutlinedIcon, FolderIcon, HelpIcon, MeetingsIcon,
+  PictureIcon, ProfileIcon, ScheduleIcon, TasksIcon
+} from '../components/Icons';
 import { Dialog } from '../components/Overlays';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -105,21 +110,21 @@ export interface BoardsWorkspaceProps {
   onOpenSourceItem?: (placement: BoardPlacementItem) => void;
 }
 
-const TARGET_ICONS: Record<string, string> = {
-  project: '📁',
-  work_space_file: '📄',
-  work_space_folder: '📂',
-  project_document: '📑',
-  project_note: '📝',
-  task: '☑',
-  schedule_event: '📅',
-  meeting: '🤝',
-  project_library_item: '🖼',
-  organisation_library_item: '🏛',
-  member: '👤',
-  team: '👥',
-  contact_person: '📇',
-  contact_company: '🏢'
+const TARGET_ICONS: Record<string, React.FC<{ size?: number }>> = {
+  project: FolderIcon,
+  work_space_file: FileIcon,
+  work_space_folder: FolderIcon,
+  project_document: FileTextOutlinedIcon,
+  project_note: EditIcon,
+  task: TasksIcon,
+  schedule_event: ScheduleIcon,
+  meeting: MeetingsIcon,
+  project_library_item: PictureIcon,
+  organisation_library_item: PictureIcon,
+  member: ProfileIcon,
+  team: MeetingsIcon,
+  contact_person: ContactsOutlinedIcon,
+  contact_company: ContactsOutlinedIcon
 };
 
 interface UndoBannerState {
@@ -550,7 +555,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
 
     const renderCard = (p: BoardPlacementItem) => {
       const isUnavailable = p.status === 'unavailable';
-      const icon = isUnavailable ? '⚠' : (TARGET_ICONS[p.targetKind] ?? '🔗');
+      const TargetIcon = isUnavailable ? HelpIcon : (TARGET_ICONS[p.targetKind] ?? ExternalSquare);
       return (
         <div
           key={p.id}
@@ -602,7 +607,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
             style={{ cursor: !isUnavailable ? 'pointer' : 'default', flex: 1, minWidth: 0 }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 500, color: isUnavailable ? 'var(--cw-text-secondary)' : 'var(--cw-text-primary)' }}>
-              <span aria-hidden="true">{icon}</span>
+              <TargetIcon size={15} />
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {isUnavailable ? 'Unavailable item' : p.label}
               </span>
@@ -1441,7 +1446,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 <div>
                   <strong>{b.name}</strong>
                   <div style={{ fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
-                    Deleted · {b.updatedAt.slice(0, 10)}
+                    Deleted · {formatDate(b.updatedAt)}
                   </div>
                 </div>
                 {onRestoreBoard ? (
@@ -1550,7 +1555,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               )}
 
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center', fontSize: '12px', color: 'var(--cw-text-secondary)', position: 'relative' }}>
-                {showLastEdited ? <span>{b.updatedAt.slice(0, 10)}</span> : null}
+                {showLastEdited ? <span>{formatDate(b.updatedAt)}</span> : null}
                 {!isRestricted ? (
                   <>
                     <Button

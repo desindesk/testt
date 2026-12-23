@@ -130,7 +130,7 @@ body,
 
 .cw-header-nav-btn[aria-current='page'] {
   background: var(--cw-selection-bg);
-  color: var(--cw-selection);
+  color: var(--cw-selection-text);
   font-weight: 600;
 }
 
@@ -289,6 +289,9 @@ body,
   resize: none;
   overflow-y: auto;
 }
+
+/* Outranks antd's own textarea rule; the box already grows with its text. */
+.cw-composer textarea.cw-composer-input { resize: none; }
 
 .cw-composer--compact .cw-composer-input {
   resize: none;
@@ -1071,7 +1074,7 @@ body,
 }
 .cw-stage-option[aria-selected="true"]:not(.cw-stage-option--muted) {
   background: var(--cw-sidebar-item-selected-bg);
-  color: var(--cw-selection);
+  color: var(--cw-selection-text);
   font-weight: 500;
 }
 .cw-stage-picker-config {
@@ -1231,6 +1234,20 @@ body,
   border-bottom: 1px solid var(--cw-border-subtle);
   margin-bottom: var(--cw-space-1);
 }
+/* Hand-built menu panels list their actions from the start edge, like the shared Menu. */
+[role='menu'] > .ant-btn { justify-content: flex-start; }
+/* A view switch beside a page title shares its line. */
+h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
+/* Coloured words take the text shade of their colour (WCAG AA); lines and fills keep the accent. */
+.cw-nav-tabs > .ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--cw-selection-text); }
+.cw-shared-menu .ant-menu-item.ant-menu-item-danger:not(.ant-menu-item-disabled) { color: var(--cw-danger-text); }
+.ant-btn.ant-btn-dangerous.ant-btn-variant-outlined:not(:disabled) { color: var(--cw-danger-text); }
+/* Move and widen controls appear over the column label only while the header is pointed at or focused. */
+.cw-column-tools { position: absolute; inset-block: 0; inset-inline-end: 0; display: inline-flex; align-items: center; background: var(--cw-bg-subtle); opacity: 0; pointer-events: none; }
+[role='columnheader']:hover > .cw-column-tools, .cw-column-tools:focus-within { opacity: 1; pointer-events: auto; }
+/* antd gives a label with a shortcut the full row width, which pushes it past an icon and shows only an ellipsis. */
+.cw-shared-menu .ant-menu-item { display: flex; align-items: center; }
+.cw-shared-menu .ant-menu-title-content { flex: 1 1 auto; width: auto; min-width: 0; }
 .cw-menu-kbd { font: inherit; color: var(--cw-text-secondary); }
 /* A modeless dialog leaves the page usable around it. */
 .cw-modeless-dialog { pointer-events: none; }
@@ -1250,7 +1267,7 @@ body,
 /* ─── Chat ─── */
 .cw-main-workspace--fill { padding: 0 !important; height: calc(100dvh - var(--cw-header-height)); overflow: hidden; }
 .cw-main-workspace--fill > * { flex: 1; min-height: 0; padding: 0 !important; }
-.cw-chat { display: flex; height: 100%; min-width: 0; background: var(--cw-bg-surface); font-size: 13px; color: var(--cw-text-primary); }
+.cw-chat { display: flex; flex: 1 1 0; height: 100%; min-width: 0; min-height: 0; background: var(--cw-bg-surface); font-size: 13px; color: var(--cw-text-primary); }
 .cw-chat-list { display: flex; flex-direction: column; gap: var(--cw-space-2); width: clamp(260px, 28%, 340px); flex-shrink: 0; min-height: 0; padding: var(--cw-space-3); border-inline-end: 1px solid var(--cw-border-subtle); }
 .cw-chat[data-view="list"] .cw-chat-list { width: 100%; border: 0; }
 .cw-chat[data-view="conversation"] .cw-chat-list { display: none; }
@@ -1286,7 +1303,7 @@ body,
 }
 .cw-chat-badge[data-muted="true"] { background: var(--cw-border-control); }
 .cw-header-nav-btn .cw-chat-badge { margin-inline-start: 6px; }
-.cw-chat-avatar { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%; background: var(--cw-user-bubble, var(--cw-bg-subtle)); color: var(--cw-text-strong); font-weight: 600; }
+.cw-chat-avatar { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%; font-weight: 600; }
 .cw-chat-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: var(--cw-space-2); padding: var(--cw-space-4); color: var(--cw-text-secondary); text-align: center; }
 .cw-chat-pane { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .cw-chat-header { display: flex; align-items: center; gap: 10px; padding: 10px var(--cw-space-4); border-bottom: 1px solid var(--cw-border-subtle); }
@@ -1519,6 +1536,8 @@ body,
 .cw-org-identity--link { padding: 2px 6px; margin-inline: -6px; border: 1px solid transparent; border-radius: var(--cw-radius-sm); background: transparent; color: inherit; font-family: inherit; cursor: pointer; }
 .cw-org-identity--link:hover { background: var(--cw-bg-hover); }
 .cw-org-identity--link:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 2px; }
+/* Ant Design wraps button content once more; that wrapper has to shrink too or the name runs under the navigation. */
+.cw-org-identity--link > span { display: flex; align-items: center; gap: inherit; min-width: 0; max-width: 100%; }
 .cw-org-logo { display: block; max-height: 38px; max-width: 44px; width: auto; height: auto; object-fit: contain; border-radius: 6px; flex-shrink: 0; }
 .cw-org-name { font-weight: 700; font-size: clamp(16px, 1.45vw, 22px); letter-spacing: -0.02em; line-height: 1.2; color: var(--cw-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A long Organisation name shortens with an ellipsis (full name in its tooltip) so it never pushes the navigation under the header controls. */
@@ -1956,6 +1975,17 @@ body,
   outline-offset: 2px;
 }
 
+/* The launcher floats over the page, so scrolled-to-the-end content and the chat Send button keep clear of it. */
+body:has(.ant-float-btn) .cw-main-workspace:not(.cw-main-workspace--home, .cw-main-workspace--fill) > :last-child {
+  padding-bottom: 76px;
+}
+body:has(.ant-float-btn) .cw-panel-actions {
+  padding-inline-end: 52px;
+}
+body:has(.ant-float-btn) .cw-chat-composer {
+  padding-inline-end: 84px;
+}
+
 /* Tablet & Mobile Slide-in Panel */
 @media (max-width: 900px) {
   .cw-ai-companion {
@@ -2019,6 +2049,11 @@ body,
     border-right: 1px solid var(--cw-border-subtle);
     height: 100%;
     border-radius: 0;
+    box-sizing: border-box;
+  }
+  .cw-shell-header[data-sidebar-open='true']:has(.cw-header-nav) .cw-org-name {
+    min-width: 0;
+    max-width: 100%;
   }
 }
 
@@ -2071,7 +2106,7 @@ body,
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(0, 0, 0, 0.1);
+  background: color-mix(in srgb, var(--cw-bg-mask) 25%, transparent);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
   display: flex;
@@ -2112,3 +2147,16 @@ body,
     animation: none;
   }
 }
+
+/* ─── First sign-in guide and page tips ─── */
+.cw-home-guide { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--cw-space-2) var(--cw-space-3); font-size: 13px; color: var(--cw-text-secondary); text-align: center; }
+.cw-home-guide-actions { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: var(--cw-space-2); }
+.cw-guide-card { position: fixed; inset: auto 24px 88px auto; z-index: 60; width: min(340px, calc(100vw - 32px)); border: 1px solid var(--cw-border-strong); box-shadow: var(--cw-shadow-md); }
+.cw-guide-head, .cw-guide-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--cw-space-2); }
+.cw-guide-count { font-size: 12px; color: var(--cw-text-secondary); }
+.cw-guide-title { margin: 4px 0; font-size: 15px; font-weight: 600; }
+.cw-guide-title:focus { outline: none; }
+.cw-guide-text { margin: 0 0 var(--cw-space-3); font-size: 13px; line-height: 1.5; }
+.cw-page-tip { flex: none; }
+.cw-guide-preferences { display: flex; flex-direction: column; gap: 10px; padding: var(--cw-space-5); border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); font-size: 13px; }
+@media (max-width: 768px) { .cw-guide-card { inset-inline-end: 16px; } }

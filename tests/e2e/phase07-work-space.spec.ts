@@ -244,7 +244,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await expect(wsPinBtn).toHaveAttribute('data-pinned', 'true');
     await expect(page.getByTestId('ws-details-popover')).toHaveCount(0);
     await expect(page.getByTestId('sidebar-pin-section')).toBeVisible();
-    await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pinned');
+    await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pin');
     await expect(page.getByTestId('pin-section-list')).toContainText('Plan-A01.dwg');
     await expect(page.getByTestId(`quick-access-unpin-btn-${incCadId}`)).toBeVisible();
 

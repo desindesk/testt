@@ -48,7 +48,13 @@ export const DESKTOP_IPC_CHANNELS = {
   LIST_LOCAL_CONFLICTS: 'cwos:local:list-conflicts',
   LIST_LOCAL_HIERARCHY: 'cwos:local:list-hierarchy',
   LIST_LOCAL_BOARDS_AND_PINS: 'cwos:local:list-boards-and-pins',
-  RUN_SYNC_NOW: 'cwos:sync:run-now'
+  RUN_SYNC_NOW: 'cwos:sync:run-now',
+  GET_STORAGE_OVERVIEW: 'cwos:storage:overview',
+  CHOOSE_PROJECT_FOLDER: 'cwos:storage:choose-folder',
+  CONNECT_STORAGE: 'cwos:storage:connect',
+  RECHECK_STORAGE: 'cwos:storage:recheck',
+  DISCONNECT_STORAGE: 'cwos:storage:disconnect',
+  CREATE_PROJECT_IN_FOLDER: 'cwos:storage:create-project'
 } as const;
 
 export type DesktopIpcChannel = (typeof DESKTOP_IPC_CHANNELS)[keyof typeof DESKTOP_IPC_CHANNELS];
@@ -64,6 +70,51 @@ const SafeLabelSchema = z
   .min(1)
   .max(200)
   .refine((val) => !val.includes('\0') && !val.includes('..'), 'Unsafe characters rejected');
+
+/** Local Disk is built into the desktop app. The others are optional connections. */
+export type StorageProvider = 'local_disk' | ExternalStorageProvider;
+export const ExternalStorageProviderSchema = z.enum(['nas', 'google_drive', 'onedrive', 'dropbox']);
+export type ExternalStorageProvider = z.infer<typeof ExternalStorageProviderSchema>;
+export type StorageLocationState = 'connected' | 'read_only' | 'unavailable';
+
+/** A folder a person authorised on this device. `path` is for display on this device and is never sent to the server. */
+export interface StorageLocationSummary {
+  locationId: string;
+  provider: StorageProvider;
+  name: string;
+  path: string;
+  state: StorageLocationState;
+}
+
+export interface StorageOverview {
+  localDisk: { state: 'connected' };
+  /** Folders used for earlier Projects. Choices, not connections. */
+  recentFolders: StorageLocationSummary[];
+  connections: StorageLocationSummary[];
+}
+
+export type StorageFolderChoice = { cancelled: true } | { cancelled: false; folder: StorageLocationSummary };
+
+export const ConnectStorageInputSchema = z.object({ provider: ExternalStorageProviderSchema });
+export const StorageLocationInputSchema = z.object({ locationId: SafeNonEmptyIdSchema });
+
+const ProjectFolderModeSchema = z.enum(['create_new', 'use_existing']);
+export const ChooseProjectFolderInputSchema = z.object({
+  mode: ProjectFolderModeSchema,
+  /** Limits the choice to one connected network or cloud location. */
+  connectionId: SafeNonEmptyIdSchema.optional()
+});
+export type ChooseProjectFolderInput = z.infer<typeof ChooseProjectFolderInputSchema>;
+
+export const CreateProjectInFolderInputSchema = z.object({
+  projectId: SafeNonEmptyIdSchema,
+  name: z.string().trim().min(1).max(200),
+  mode: ProjectFolderModeSchema,
+  locationId: SafeNonEmptyIdSchema,
+  sectionId: SafeNonEmptyIdSchema.nullish(),
+  subsectionId: SafeNonEmptyIdSchema.nullish()
+});
+export type CreateProjectInFolderInput = z.infer<typeof CreateProjectInFolderInputSchema>;
 
 export const SelectSourceFilesInputSchema = z.object({
   contextId: SafeNonEmptyIdSchema
@@ -627,4 +678,11 @@ export interface CreativeWorkDesktopApi {
   getQuarantinedWorkSummary(): Promise<QuarantinedWorkSummary>;
   retryQuarantinedOp(opId: string): Promise<{ requeued: boolean; opId: string }>;
   discardQuarantinedOp(opId: string): Promise<{ discarded: boolean; opId: string }>;
+  getStorageOverview(): Promise<StorageOverview>;
+  chooseProjectFolder(input: ChooseProjectFolderInput): Promise<StorageFolderChoice>;
+  connectStorage(input: { provider: ExternalStorageProvider }): Promise<StorageFolderChoice>;
+  recheckStorage(input: { locationId: string }): Promise<StorageLocationSummary>;
+  disconnectStorage(input: { locationId: string }): Promise<{ disconnected: boolean }>;
+  /** Makes or links the real folder, registers it and saves the Project. A failure leaves none of them behind. */
+  createProjectInFolder(input: CreateProjectInFolderInput): Promise<{ projectId: string; connectionId: string; folderPath: string }>;
 }

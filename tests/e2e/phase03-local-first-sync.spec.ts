@@ -37,7 +37,9 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
 
     // 2. Navigate to Projects & create a Shared Project Hierarchy Section
     await openModule(page, 'projects');
-    await page.getByPlaceholder('New section...').fill('Civic Work');
+    await page.getByRole('button', { name: 'Projects page actions' }).click();
+    await page.getByRole('menuitem', { name: 'Add Section' }).click();
+    await page.getByLabel(/^Section name/).fill('Civic Work');
     await page.getByTestId('add-section-btn').click();
     await expect(page.getByTestId('shared-hierarchy-sections')).toContainText('Civic Work');
 
@@ -309,7 +311,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.getByRole('banner').getByRole('button', { name: 'Projects', exact: true }).click();
     await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).click();
     await mPage.getByRole('button', { name: 'Overview' }).click();
-    await expect(mPage.getByText(/Browser IndexedDB is subject to browser quota eviction/i)).toBeVisible();
+    await expect(mPage.getByText(/Offline work is kept in this browser/i)).toBeVisible();
 
     await mobileCtx.setOffline(true);
     await mPage.evaluate(() => window.dispatchEvent(new Event('offline')));
@@ -331,7 +333,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).click();
     await mPage.getByRole('button', { name: 'Overview' }).click();
     await expect(mPage.getByText('Pre-Eviction Local Note')).toHaveCount(0);
-    await expect(mPage.getByText(/Browser IndexedDB is subject to browser quota eviction/i)).toBeVisible();
+    await expect(mPage.getByText(/Offline work is kept in this browser/i)).toBeVisible();
 
     await mobileCtx.close();
   });

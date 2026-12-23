@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeNote } from './project-notes';
-import { SELECTED_BG, TEXT, goHome, openModule } from './adaptive-ui-helpers';
+import { SELECTED_BG, TEXT, goHome, openModule, acceptTerms } from './adaptive-ui-helpers';
 
 const VALID_1X1_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -301,6 +301,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await memberPage.goto(`/?invite=${encodeURIComponent(invToken)}`);
     await memberPage.getByTestId('invite-signin-btn').click();
     await memberPage.getByTestId('auth-provider-google').click();
+    await acceptTerms(memberPage);
     await memberPage.getByTestId('accept-invitation-btn').click();
     // Blank provider displayName falls back cleanly to provider identity in header menu!
     await expect(memberPage.getByTestId('global-org-name')).toBeVisible();

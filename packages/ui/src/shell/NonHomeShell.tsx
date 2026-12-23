@@ -55,7 +55,7 @@ export interface MyWorkSidebarProps {
   onToggleCollapse?: () => void;
   onClose?: () => void;
   mobile?: boolean;
-  /** Chat sits below Meetings and above Pinned. Omit to hide it. */
+  /** Chat sits below Meetings and above Pin. Omit to hide it. */
   onOpenChat?: () => void;
   chatActive?: boolean;
   chatUnread?: number;
@@ -315,7 +315,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
     {/* Conditional Sidebar Pin section (Product §5.1, UX §27): rendered ONLY when >= 1 pin exists */}
     {quickAccessPins.length > 0 ? (
     <section
-      aria-label="Pinned"
+      aria-label="Pin"
       data-testid="sidebar-pin-section"
       ref={menuContainerRef}
       style={{
@@ -325,7 +325,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
       }}
     >
       <Button type="text" data-testid="pin-section-toggle" aria-expanded={quickAccessOpen} onClick={toggleQuickAccess} style={{ textAlign: 'start', display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', letterSpacing: '0.02em' }}>
-        <span>Pinned</span>
+        <span>Pin</span>
         <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center' }}>
           {quickAccessOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </span>

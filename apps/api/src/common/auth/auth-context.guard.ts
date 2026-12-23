@@ -18,6 +18,7 @@ import {
   MembershipState,
   asBrand
 } from '@cwos/domain';
+import { currentTerms } from '../config/terms';
 import { DatabaseService } from '../database/database.service';
 
 export interface AuthenticatedRequestContext {
@@ -792,7 +793,18 @@ export class AuthContextGuard implements CanActivate {
     if (!token) {
       throw new DomainError('UNAUTHENTICATED', 'Missing authentication credential');
     }
-    return resolveAuthenticatedContext(this.db, this.adapter, token);
+    const auth = await resolveAuthenticatedContext(this.db, this.adapter, token);
+    // Sign-in routes stay open so a person can read and accept the terms, or sign out. Everything else waits.
+    if (!req.path.startsWith('/v1/auth/')) {
+      const accepted = await this.db.query(
+        'SELECT 1 FROM terms_acceptances WHERE account_id = $1 AND terms_version = $2',
+        [auth.accountId, currentTerms().version]
+      );
+      if (accepted.rows.length === 0) {
+        throw new DomainError('TERMS_REQUIRED', 'Accept the Terms and Conditions to continue.');
+      }
+    }
+    return auth;
   }
 }
 

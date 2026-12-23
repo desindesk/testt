@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, SegmentedControl, SemanticBanner } from '@cwos/ui';
+import { Button, SegmentedControl, SemanticBanner, formatDate, formatDateTime } from '@cwos/ui';
 import { webApiClient } from './api/client';
 import { Button as AntButton } from 'antd';
 
@@ -18,7 +18,7 @@ function formatRelativeTime(isoDate: string): string {
   if (diffHr < 24) return `${diffHr} ${diffHr === 1 ? 'hr' : 'hrs'} ago`;
   const diffDays = Math.floor(diffHr / 24);
   if (diffDays < 7) return `${diffDays} ${diffDays === 1 ? 'day' : 'days'} ago`;
-  return new Date(timestamp).toLocaleDateString();
+  return formatDate(timestamp);
 }
 
 export function Notifications({
@@ -54,8 +54,8 @@ export function Notifications({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-          <h2 style={{ margin: 0, fontSize: onViewAll ? '14px' : '20px', letterSpacing: onViewAll ? '0.03em' : undefined }}>
-            {onViewAll ? 'NOTIFICATIONS' : 'Notifications'}
+          <h2 style={{ margin: 0, fontSize: onViewAll ? '14px' : '20px', fontWeight: 600 }}>
+            Notifications
           </h2>
           {unreadCount > 0 ? (
             <span
@@ -138,7 +138,6 @@ export function Notifications({
                   padding: '10px 12px',
                   borderRadius: 'var(--cw-radius-md)',
                   border: `1px solid ${isUnread ? 'var(--cw-link-border)' : 'var(--cw-border-subtle)'}`,
-                  boxShadow: isUnread ? 'inset 3px 0 0 var(--cw-link-accent)' : undefined,
                   background: isUnread ? 'var(--cw-link-bg)' : 'var(--cw-bg-surface)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -152,7 +151,7 @@ export function Notifications({
                         void onRead(n.id).catch(() => undefined);
                       }
                       onOpenTarget?.(n);
-                    }} style={{ justifyContent: 'flex-start', textAlign: 'start', margin: 0 }}>
+                    }} style={{ justifyContent: 'flex-start', textAlign: 'start', margin: 0, padding: 0, height: 'auto', minWidth: 0, whiteSpace: 'normal', fontWeight: isUnread ? 600 : 400 }}>
                     {n.title}
                   </AntButton>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
@@ -165,7 +164,7 @@ export function Notifications({
                     )}
                     <time
                       dateTime={n.createdAt}
-                      title={new Date(n.createdAt).toLocaleString()}
+                      title={formatDateTime(n.createdAt)}
                       style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}
                     >
                       {formatRelativeTime(n.createdAt)}

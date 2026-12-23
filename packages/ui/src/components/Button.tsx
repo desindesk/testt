@@ -17,7 +17,8 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const antType =
-    variant === 'primary' || variant === 'danger'
+    // Small destructive buttons repeat inside rows, so they are outlined; the confirming button stays solid.
+    variant === 'primary' || (variant === 'danger' && size !== 'sm')
       ? 'primary'
       : variant === 'ghost'
         ? 'text'

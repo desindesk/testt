@@ -37,6 +37,8 @@ export interface AdaptiveHomeProps {
   aiAvailable?: boolean;
   isSubmittingQuery?: boolean;
   conversationActive: boolean;
+  /** One quiet line or offer under the search field, shown only at rest. */
+  belowSearch?: React.ReactNode;
   onActivateConversation: () => void;
   onCloseConversation: () => void;
   onNavigate: (destination: HomeDestination) => void;
@@ -81,7 +83,8 @@ export const AdaptiveHome: React.FC<AdaptiveHomeProps> = ({
   recentThreadTitle,
   onResumeRecent,
   conversationContent,
-  conversationScrollKey
+  conversationScrollKey,
+  belowSearch
 }) => {
   useShortcutHints();
   const rootRef = useRef<HTMLElement | null>(null);
@@ -351,6 +354,7 @@ export const AdaptiveHome: React.FC<AdaptiveHomeProps> = ({
           </div>
 
           <div className="cw-layout08-composer-wrap">{composerElement}</div>
+          {belowSearch}
           <div className="cw-layout08-nav-grid">{navElements}</div>
         </div>
       </div>

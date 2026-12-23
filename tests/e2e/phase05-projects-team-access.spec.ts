@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openModule, chooseOption } from './adaptive-ui-helpers';
+import { openModule, chooseOption, acceptTerms } from './adaptive-ui-helpers';
 
 test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Groups, Access & Lifecycle', () => {
   test('verifies full-stack Global Projects, compact rows, Section/Subsection hierarchy, My Projects filtering, Project Team/Groups/Access separation, Archive/Trash/Restore, live revocation & Mobile layout', async ({
@@ -40,15 +40,19 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Active', exact: true })).toHaveAttribute('aria-selected', 'true');
 
-    await page.getByLabel('New section name').focus();
+    await page.getByRole('button', { name: 'Projects page actions' }).click();
+    await page.getByRole('menuitem', { name: 'Add Section' }).click();
+    await page.getByLabel(/^Section name/).focus();
     await page.keyboard.press('Alt+Shift+p');
     await expect(page.getByTestId('confirm-new-project')).toHaveCount(0);
 
 
-    await page.getByLabel('New section name').fill('Architecture');
+    await page.getByLabel(/^Section name/).fill('Architecture');
     await page.getByTestId('add-section-btn').click();
     await expect(page.getByRole('button', { name: 'Architecture', exact: true })).toBeVisible();
-    await page.getByLabel('New section name').fill('Interiors');
+    await page.getByRole('button', { name: 'Projects page actions' }).click();
+    await page.getByRole('menuitem', { name: 'Add Section' }).click();
+    await page.getByLabel(/^Section name/).fill('Interiors');
     await page.getByTestId('add-section-btn').click();
     await expect(page.getByRole('button', { name: 'Interiors', exact: true })).toBeVisible();
 
@@ -143,6 +147,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
       await mPage.goto(`/?invite=${encodeURIComponent(invitationToken)}`);
       await mPage.getByTestId('invite-signin-btn').click();
       await mPage.getByTestId('auth-provider-google').click();
+      await acceptTerms(mPage);
       await expect(mPage.getByTestId('accept-invitation-btn')).toBeVisible();
       await mPage.getByTestId('accept-invitation-btn').click();
       await expect(mPage.getByTestId('global-org-name')).toBeVisible();
@@ -242,6 +247,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
     await page.getByRole('menuitem', { name: 'Archive' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Archive Project' }).click();
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toHaveCount(0);
 
     await page.getByTestId('projects-filter-archived').click();

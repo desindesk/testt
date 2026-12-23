@@ -1,4 +1,5 @@
 import { useItemDrag } from '../components/useItemDrag';
+import { formatDate, formatDateTime, formatTime, localDateTime } from '../components/dateTime';
 import { ToastUndoBanner } from '../components/StructureAndForms';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useMemo, useState } from 'react';
@@ -112,6 +113,10 @@ export interface ScheduleWorkspaceProps {
   onDeleteReminder?: (reminderId: string) => Promise<void>;
 }
 
+/** Calendar cells are keyed by date only, so the cursor is the viewer's local date held at UTC midnight. */
+const todayCursor = () => new Date(`${localDateTime(Date.now()).slice(0, 10)}T00:00:00Z`);
+const ZONE_LABEL = new Intl.DateTimeFormat('en-GB', { timeZoneName: 'short' }).formatToParts(new Date()).find((part) => part.type === 'timeZoneName')?.value ?? '';
+
 function startOfWeekUtc(date: Date): Date {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   const day = d.getUTCDay();
@@ -130,7 +135,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   canCreate,
   isRestricted,
   orientationSummary,
-  items,
+  items: storedItems,
   preferences,
   members,
   teams,
@@ -149,9 +154,14 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   onDismissReminder,
   onDeleteReminder
 }) => {
+  // Stored instants are UTC. Everything below reads the viewer's wall-clock time from these strings.
+  const items = useMemo(
+    () => storedItems.map((item) => ({ ...item, startsAt: localDateTime(item.startsAt), endsAt: localDateTime(item.endsAt) })),
+    [storedItems]
+  );
   const prefs = preferences ?? DEFAULT_SCHEDULE_VIEW_PREFERENCES;
   const [activeTab, setActiveTab] = useState<ScheduleTabMode>('calendar');
-  const [cursorDate, setCursorDate] = useState<Date>(() => new Date());
+  const [cursorDate, setCursorDate] = useState<Date>(todayCursor);
   const [typeFilter, setTypeFilter] = useState<'all' | ScheduleItemKind>('all');
   const [projectFilter, setProjectFilter] = useState<string>('');
   const [participantFilter, setParticipantFilter] = useState<string>('');
@@ -164,9 +174,9 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   const [newKind, setNewKind] = useState<ScheduleItemKind>('event');
   const [newTitle, setNewTitle] = useState('');
   const [newIsAllDay, setNewIsAllDay] = useState(false);
-  const [newStartsAt, setNewStartsAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [newStartsAt, setNewStartsAt] = useState(() => localDateTime(Date.now()));
   const [newEndsAt, setNewEndsAt] = useState(() =>
-    new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)
+    localDateTime(Date.now() + 60 * 60 * 1000)
   );
   const [newLocation, setNewLocation] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
@@ -187,7 +197,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   // Phase 15 New Reminder state
   const [newRemOpen, setNewRemOpen] = useState(false);
   const [newRemDesc, setNewRemDesc] = useState('');
-  const [newRemDate, setNewRemDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newRemDate, setNewRemDate] = useState(() => localDateTime(Date.now()).slice(0, 10));
   const [newRemTime, setNewRemTime] = useState('');
   const [newRemTz, setNewRemTz] = useState(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -251,7 +261,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   useWorkspaceShortcut('createEvent', canQuickCreate, () => openNewPopover('event'));
   useWorkspaceShortcut('createReminder', canQuickCreate && Boolean(onCreateReminder), openNewReminder);
 
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayIso = useMemo(() => localDateTime(Date.now()).slice(0, 10), []);
 
   const weekDays = useMemo(() => {
     const start = startOfWeekUtc(cursorDate);
@@ -261,6 +271,14 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
       return d.toISOString().slice(0, 10);
     });
   }, [cursorDate]);
+
+  const weekHours = useMemo(() => {
+    const starts = visibleItems
+      .filter((item) => !item.isAllDay && weekDays.some((day) => scheduleItemSpansDate(item, day)))
+      .map((item) => Number(item.startsAt.slice(11, 13)));
+    const first = Math.min(8, ...starts);
+    return Array.from({ length: Math.max(18, ...starts) - first + 1 }, (_, idx) => first + idx);
+  }, [visibleItems, weekDays]);
 
   const monthGrid = useMemo(
     () => buildCalendarMonthGrid(cursorDate.getUTCFullYear(), cursorDate.getUTCMonth(), todayIso, 1),
@@ -532,9 +550,11 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                         ) : null}
                       </div>
                       <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                        Scheduled for {r.scheduledAt.slice(0, 16).replace('T', ' ')} ({r.timezone}) · {r.sourceKind}
+                        {formatDateTime(r.scheduledAt)}
+                        {formatTime(r.scheduledAt) !== formatTime(r.scheduledAt, r.timezone) ? ` (${formatTime(r.scheduledAt, r.timezone)} ${r.timezone})` : ''}
+                        {r.sourceKind === 'standalone' ? '' : ` · ${r.sourceKind.charAt(0).toUpperCase()}${r.sourceKind.slice(1).replaceAll('_', ' ')}`}
                         {r.deliveryStatus === 'delivered_late' && r.deliveredAt
-                          ? ` · Delivered late ${r.deliveredAt.slice(0, 16).replace('T', ' ')}`
+                          ? ` · Delivered late ${formatDateTime(r.deliveredAt)}`
                           : ''}
                       </div>
                     </div>
@@ -568,7 +588,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'today'))}
+                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'today', todayCursor()))}
               >
                 Today
               </Button>
@@ -680,11 +700,11 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
 
           <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              {prefs.calendarView === 'agenda' ? (
+              {loadState !== 'ready' ? (
+                <ListStatus state={loadState} label="Schedule" rowHeight={52} onRetry={onReload} />
+              ) : prefs.calendarView === 'agenda' ? (
                 <div data-testid="calendar-agenda-view" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {loadState !== 'ready' ? (
-                    <ListStatus state={loadState} label="Schedule" rowHeight={52} onRetry={onReload} />
-                  ) : agendaGroups.length === 0 ? (
+                  {agendaGroups.length === 0 ? (
                     <div className="cw-empty-state" style={{ textAlign: 'center', color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
                       No scheduled Events or Meetings in this view.
                     </div>
@@ -692,7 +712,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                     agendaGroups.map((grp) => (
                       <div key={grp.date} style={{ border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-md)', padding: '10px 12px', background: 'var(--cw-bg-surface)' }}>
                         <h2 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-strong)' }}>
-                          {grp.date}
+                          {formatDate(grp.date)}
                         </h2>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                           {grp.items.map((item) => (
@@ -738,10 +758,10 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                 ) : null}
                               </div>
                               <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                                {scope === 'my_work' && item.permissions.canSeeProjectRelationship && item.projectName
-                                  ? `${item.projectName} · `
-                                  : ''}
-                                {item.location}
+                                {[
+                                  scope === 'my_work' && item.permissions.canSeeProjectRelationship ? item.projectName : null,
+                                  item.location
+                                ].filter(Boolean).join(' · ')}
                               </div>
                             </div>
                           ))}
@@ -846,7 +866,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                     fontWeight: cell.isToday ? 700 : 500,
                                     background: cell.isToday ? 'var(--cw-selection)' : 'transparent',
                                     color: cell.isToday
-                                      ? 'var(--cw-selection-fg)'
+                                      ? 'var(--cw-text-on-solid)'
                                       : cell.isCurrentMonth
                                         ? 'var(--cw-text-primary)'
                                         : 'var(--cw-text-disabled)'
@@ -924,7 +944,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                       background: 'var(--cw-bg-daylight)'
                     }}
                   >
-                    <div style={{ padding: '8px 6px', fontSize: '11px', color: 'var(--cw-text-secondary)' }}>UTC</div>
+                    <div style={{ padding: '8px 6px', fontSize: '11px', color: 'var(--cw-text-secondary)' }}>{ZONE_LABEL}</div>
                     {weekDays.map((dayIso, idx) => {
                       const isToday = dayIso === todayIso;
                       const dayLabel = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][idx] ?? '';
@@ -940,7 +960,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                             alignItems: 'center',
                             fontSize: '12px',
                             fontWeight: 600,
-                            color: isToday ? 'var(--cw-selection)' : 'var(--cw-text-strong)',
+                            color: isToday ? 'var(--cw-selection-text)' : 'var(--cw-text-strong)',
                             background: isToday ? 'var(--cw-selection-bg)' : 'transparent',
                             boxShadow: isToday ? 'inset 0 -2px 0 var(--cw-selection)' : undefined
                           }}
@@ -1019,9 +1039,9 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                     })}
                   </div>
 
-                  {/* Timed hourly grid (08:00 - 18:00) */}
+                  {/* Timed hourly grid: 08:00 to 18:00, extended to reach earlier or later items this week */}
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    {[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((hour) => {
+                    {weekHours.map((hour) => {
                       const hourLabel = `${String(hour).padStart(2, '0')}:00`;
                       return (
                         <div
@@ -1029,7 +1049,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                           style={{
                             display: 'grid',
                             gridTemplateColumns: '56px repeat(7, minmax(0, 1fr))',
-                            borderBottom: hour < 18 ? '1px solid var(--cw-border-subtle)' : 'none',
+                            borderBottom: hour < weekHours.at(-1)! ? '1px solid var(--cw-border-subtle)' : 'none',
                             minHeight: '42px'
                           }}
                         >
@@ -1040,10 +1060,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                             const slotItems = visibleItems.filter((item) => {
                               if (item.isAllDay) return false;
                               if (!scheduleItemSpansDate(item, dayIso)) return false;
-                              const itemHour = Number(item.startsAt.slice(11, 13));
-                              if (hour === 8 && itemHour < 8) return true;
-                              if (hour === 18 && itemHour > 18) return true;
-                              return itemHour === hour;
+                              return Number(item.startsAt.slice(11, 13)) === hour;
                             });
                             return (
                               <div
@@ -1157,7 +1174,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                             new Date(val).toISOString()
                           );
                           setNewStartsAt(val);
-                          setNewEndsAt(nextEnd.slice(0, 16));
+                          setNewEndsAt(localDateTime(nextEnd));
                         } else {
                           setNewStartsAt(`${val}T09:00`);
                         }
@@ -1312,8 +1329,8 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
 
                 <div style={{ color: 'var(--cw-text-secondary)' }}>
                   {selectedItem.isAllDay
-                    ? `All day · ${selectedItem.allDayStartDate ?? selectedItem.startsAt.slice(0, 10)}`
-                    : `${selectedItem.startsAt.slice(0, 16).replace('T', ' ')} – ${selectedItem.endsAt.slice(11, 16)}`}
+                    ? `All day · ${formatDate(selectedItem.allDayStartDate ?? selectedItem.startsAt)}`
+                    : `${formatDateTime(selectedItem.startsAt)} – ${selectedItem.startsAt.slice(0, 10) === selectedItem.endsAt.slice(0, 10) ? formatTime(selectedItem.endsAt) : formatDateTime(selectedItem.endsAt)}`}
                 </div>
 
                 {selectedItem.location ? <div>Location: {selectedItem.location}</div> : null}

@@ -237,7 +237,7 @@ export function createChatClient(accountId: string, orgId: string) {
     }),
     discardUpload: async (id) => { await apiFetch(`${ROOT}/attachments/${id}`, { method: 'DELETE' }); },
     attachmentUrl: (id) => `${ROOT}/attachments/${id}`,
-    summarise: async (id, messageIds, mode) => (await apiFetch<{ answer: string }>(`${conversation(id)}/summarise`, json('POST', { messageIds, mode }))).answer,
+    summarise: async (id, messageIds, mode, requestId) => (await apiFetch<{ answer: string }>(`${conversation(id)}/summarise`, json('POST', { messageIds, mode, requestId }))).answer,
     link: (id, messageId) => `${window.location.origin}/chat/${id}/${messageId}`
   };
 

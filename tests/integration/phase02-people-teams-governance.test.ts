@@ -114,6 +114,7 @@ describe('Phase 02 Integration & Concurrency — People, Teams, Offboarding Cont
        VALUES ($1, $2, now(), $3, 'google')`,
       [accountId, email.toLowerCase(), displayName]
     );
+    await db.query(`INSERT INTO terms_acceptances (account_id, terms_version) VALUES ($1, 'draft')`, [accountId]);
     await db.query(
       `INSERT INTO auth_identities (account_id, issuer, provider_subject, provider_kind, verified_provider_email, is_primary)
        VALUES ($1, 'https://test.auth0.cwos.local/', $2, 'google', $3, true)`,
