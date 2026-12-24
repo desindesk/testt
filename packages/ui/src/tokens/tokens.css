@@ -1918,6 +1918,10 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 .cw-projects-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cw-space-2) var(--cw-space-3); }
 .cw-projects-head .ant-tabs-nav { margin: 0; }
 .cw-projects-head h1 { overflow-wrap: anywhere; }
+.cw-recent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cw-space-2); }
+.cw-recent .ant-btn { max-width: 220px; justify-content: flex-start; }
+.cw-recent .cw-project-mark { width: 26px; height: 26px; border: 0; background: none; }
+.cw-recent .ant-btn > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .cw-projects-new { display: flex; align-items: center; gap: var(--cw-space-2); margin-inline-start: auto; }
 .cw-quiet { color: var(--cw-text-secondary); font-size: 12px; }
 .cw-find.ant-input-affix-wrapper { flex: 0 1 220px; min-width: 150px; }
@@ -1980,7 +1984,8 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 .cw-tile:is(:hover, :focus-within, [aria-selected='true']) .cw-ws-tools .ant-btn, .cw-tile .cw-ws-tools :is([aria-expanded='true'], [data-pinned='true']) { opacity: 1; }
 /* The name needs the space. Pin is in the menu, and the button shows once the item is pinned. */
 .cw-tile .cw-pin-btn[data-pinned='false'] { display: none; }
-.cw-tile:has([aria-expanded='true']) { z-index: 6; }
+/* An open menu is part of its row, so the row has to stand above everything that floats, the AI button included. */
+.cw-tile:has([aria-expanded='true']) { z-index: var(--cw-z-popover); }
 @media (hover: none), (pointer: coarse) { .cw-tile .cw-ws-tools .ant-btn { opacity: 1; } }
 
 /* Lines that lead the eye from a folder to what is in it. One for each step in. */
@@ -2004,7 +2009,7 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 .cw-group-row[data-depth='0']:hover { background: color-mix(in srgb, var(--cw-text-secondary) 14%, transparent); }
 .cw-group-row[data-depth][aria-selected='true'], .cw-project-row[aria-selected='true'] { background: var(--cw-selection-bg); }
 :is(.cw-group-row, .cw-project-row):focus-visible { outline: 2px solid var(--cw-selection); outline-offset: -2px; }
-:is(.cw-group-row, .cw-project-row):has([aria-expanded='true'].ant-btn:not(.cw-fold)) { z-index: 6; }
+:is(.cw-group-row, .cw-project-row):has([aria-expanded='true'].ant-btn:not(.cw-fold)) { z-index: var(--cw-z-popover); }
 .cw-project-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .cw-project-row .cw-project-main { gap: 12px; }
 .cw-project-names { min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }

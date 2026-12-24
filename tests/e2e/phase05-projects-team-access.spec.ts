@@ -71,11 +71,9 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // + New Project with minimal Name + optional Section/Subsection -> routes to Work Space
     await page.getByTestId('new-project-button').focus();
     await page.keyboard.press('Alt+Shift+p');
-    await page.getByLabel(/Project name/i).fill('Museum North');
-    await chooseOption(page, page.getByLabel('Section (optional)'), 'Architecture');
-    await chooseOption(page, page.getByLabel('Subsection (optional)'), 'Civic');
-    // A browser cannot make the Project folder, so the form explains it and creates nothing.
-    await expect(page.getByTestId('confirm-new-project')).toBeDisabled();
+    // A browser cannot make the Project folder, so it says so and creates nothing.
+    await expect(page.getByRole('dialog', { name: 'New Project' })).toContainText('a browser cannot make folders');
+    await expect(page.getByTestId('confirm-new-project')).toHaveCount(0);
     await page.keyboard.press('Escape');
     const { sections, subsections } = (await (await page.request.get('/v1/projects/hierarchy')).json()) as { sections: Array<{ id: string; name: string }>; subsections: Array<{ id: string; sectionId: string }> };
     const architecture = sections.find((s) => s.name === 'Architecture')!;
@@ -254,6 +252,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
 
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
+    await page.getByRole('menuitem', { name: 'More…' }).click();
     await page.getByRole('menuitem', { name: 'Archive' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Archive Project' }).click();
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toHaveCount(0);

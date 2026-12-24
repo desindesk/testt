@@ -386,6 +386,21 @@ export function fileSizeText(bytes: number | null | undefined): string {
   return `${(bytes / 1024 ** step).toFixed(step ? 1 : 0)} ${units[step]}`;
 }
 
+/** This page in the desktop app, and where to get the app. A browser has it instead of the app itself. */
+export interface DesktopApp { link: string; download: string | null }
+
+/** For what only the desktop app can do. It opens the same page there, and says what to do when nothing opens. */
+export const DesktopOnlyDialog: React.FC<{ title: string; text: string; app: DesktopApp; onClose: () => void }> = ({ title, text, app, onClose }) => (
+  <Dialog open title={title} onClose={onClose}>
+    <p style={{ margin: 0 }}>{text}</p>
+    <p className="cw-note">Nothing opens? Then the desktop app is not on this computer yet.{app.download ? '' : ' Ask the person who set up Creative Work OS for it.'}</p>
+    <div className="cw-dialog-actions">
+      {app.download ? <Button onClick={() => window.open(app.download!, '_blank', 'noopener')}>Get the desktop app</Button> : null}
+      <Button variant="primary" onClick={() => { window.location.assign(app.link); }}>Open the desktop app</Button>
+    </div>
+  </Dialog>
+);
+
 /** In a browser a file cannot open. This says where it is and gives two ways on (UX-111). */
 export const OpenElsewhereDialog: React.FC<{ file: { displayName: string; storageLocationLabel: string | null; connectionDisplayName: string }; appLink: string; onClose: () => void }> = ({ file, appLink, onClose }) => {
   const place = file.storageLocationLabel ?? file.connectionDisplayName;

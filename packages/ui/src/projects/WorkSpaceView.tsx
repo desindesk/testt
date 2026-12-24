@@ -10,7 +10,7 @@ import {
 } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { LoadingRows } from '../components/Loading';
-import { ConfirmDialog, ContextMenu, Dialog, contextMenuKeyboardAnchor, PopoverMenu, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, PopoverMenu, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import { PinToggle } from '../components/PinToggle';
 import { SelectionBar } from '../components/SelectionBar';
 import { ContextualState } from '../components/StructureAndForms';
@@ -26,7 +26,7 @@ import {
 } from '../explorer/Explorer';
 import { DRAW_ALL, useRowHeight, useWindowRows } from '../explorer/useWindowRows';
 import {
-  canPreview, cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, folderPlaces, FilePreview, fileSizeText, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, STORAGE_NAMES, TransferDialog,
+  canPreview, cleanPath, DeleteFileDialog, DesktopOnlyDialog, type DesktopApp, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, folderPlaces, FilePreview, fileSizeText, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, STORAGE_NAMES, TransferDialog,
   type FileFailure, type FilePlace, type TransferOptions
 } from './FileParts';
 import { InlineStageEditor, type InlineStageConfiguration } from './InlineStageEditor';
@@ -129,7 +129,7 @@ export interface WorkSpaceViewProps {
   /** A link that opens this file in the desktop app. Given only in a browser. */
   appLink?: (entry: WorkSpaceEntryItem) => string;
   /** This page in the desktop app, and where to get the app. Given only in a browser. */
-  desktopApp?: { link: string; download: string | null };
+  desktopApp?: DesktopApp;
 }
 
 /** What people do with a file of their own nearly every time. The rest is behind More…. */
@@ -1141,16 +1141,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           } />
       ) : null}
 
-      {addingOnDesktop && desktopApp ? (
-        <Dialog open title="Add files in the desktop app" onClose={() => setAddingOnDesktop(false)}>
-          <p style={{ margin: 0 }}>A browser cannot reach the folders on your computer. Add them in the desktop app, and they show here too. Your files stay where they are.</p>
-          <p className="cw-note">Nothing opens? Then the desktop app is not on this computer yet.{desktopApp.download ? '' : ' Ask the person who set up Creative Work OS for it.'}</p>
-          <div className="cw-dialog-actions">
-            {desktopApp.download ? <Button onClick={() => window.open(desktopApp.download!, '_blank', 'noopener')}>Get the desktop app</Button> : null}
-            <Button variant="primary" onClick={() => { window.location.assign(desktopApp.link); }}>Open the desktop app</Button>
-          </div>
-        </Dialog>
-      ) : null}
+      {addingOnDesktop && desktopApp ? <DesktopOnlyDialog title="Add files in the desktop app" app={desktopApp} onClose={() => setAddingOnDesktop(false)}
+        text="A browser cannot reach the folders on your computer. Add them in the desktop app, and they show here too. Your files stay where they are." /> : null}
       {manageSourcesOpen ? (
         <SourcesDialog section={areaName} personal={area === 'workspace'} sources={connections} canEdit={canEditWorkSpace && !isOffline} canForget={() => canDeleteStorage} onClose={() => setManageSourcesOpen(false)}
           onDisconnect={(source) => onDisconnectConnection(source as WorkSpaceConnectionSummary)} onReconnect={(source) => onReconnectConnection(source as WorkSpaceConnectionSummary)}

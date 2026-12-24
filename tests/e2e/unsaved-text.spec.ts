@@ -26,8 +26,9 @@ test('Leaving a page never loses typed text without a question (UX §14.1)', asy
   await expect(page).toHaveURL(/\/projects$/);
 
   // A dialog in the middle of the page: Back asks and stays, and Discard goes back.
-  await page.getByTestId('new-project-button').click();
-  await page.getByRole('dialog').getByLabel(/Project name/).fill('Quay');
+  await page.getByRole('button', { name: 'Projects page actions' }).click();
+  await page.getByRole('menuitem', { name: 'Add Section' }).click();
+  await page.getByRole('dialog').getByLabel(/^Section name/).fill('Quay');
   await page.goBack();
   await expect(page.getByRole('dialog').getByText(question)).toBeVisible();
   await expect(page).toHaveURL(/\/projects$/);

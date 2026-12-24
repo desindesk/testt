@@ -53,8 +53,8 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
 
     // A browser cannot make the Project folder, so New Project explains it instead of saving something incomplete.
     await page.getByTestId('new-project-button').click();
-    await page.getByLabel(/Project name/i).fill('Offline Civic Library');
-    await expect(page.getByTestId('confirm-new-project')).toBeDisabled();
+    await expect(page.getByRole('dialog', { name: 'New Project' })).toContainText('a browser cannot make folders');
+    await expect(page.getByTestId('confirm-new-project')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' }).dblclick();
     await expect(page.getByRole('heading', { name: 'Offline Civic Library' })).toBeVisible();

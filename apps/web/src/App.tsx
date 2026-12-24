@@ -82,6 +82,7 @@ import {
   HomeHub,
   HomeDayLine,
   type HomeDay,
+  DesktopOnlyDialog,
   ImageAssetPicker,
   InvitationAcceptanceView,
   LibraryView,
@@ -5498,6 +5499,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               readOnlyOrg={orgLifecycle === 'restricted' || isOffline}
               isOffline={isOffline}
               onOpenNewProject={openNewProjectDialog}
+              recentProjectIds={recentProjectIds}
               pinnedProjectIds={pinnedProjectIds}
               onTogglePinProject={(projectId, projectName, currentlyPinned) =>
                 handleToggleQuickAccessPin({
@@ -7093,8 +7095,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }}
       />
 
+      {newProjectOpen && !desktopBridge ? <DesktopOnlyDialog title="New Project" app={{ link: `creativeworkos://open${pathOfRoute({ view: 'projects_browser' })}`, download: appDownload }} onClose={() => setNewProjectOpen(false)}
+        text="A Project is a real folder, and a browser cannot make folders on your computer. Make it in the desktop app, and it shows here too." /> : null}
       <Dialog
-        open={newProjectOpen}
+        open={newProjectOpen && Boolean(desktopBridge)}
         title="New Project"
         description="A Project is a real folder. Your files stay in it."
         onClose={() => setNewProjectOpen(false)}
@@ -7175,15 +7179,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   .finally(() => setChoosingFolder(false));
               }}
             />
-          ) : (
-            <Alert
-              type="info"
-              showIcon
-              data-testid="new-project-desktop-only"
-              title="Create Projects in the desktop app"
-              description="A browser cannot make folders on your computer. Open Creative Work OS on your computer and choose New Project there. The Project then appears here too."
-            />
-          )}
+          ) : null}
           {sections.length > 0 ? (
             <>
               <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 500 }}>

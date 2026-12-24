@@ -33,9 +33,10 @@ test('a browser never claims to reach this computer and explains where Projects 
   await page.getByTestId('global-nav-projects').click();
   await page.getByTestId('new-project-button').click();
   const dialog = page.getByRole('dialog', { name: 'New Project' });
-  await dialog.getByLabel(/Project name/).fill('Harbour House');
-  await expect(dialog.getByTestId('new-project-desktop-only')).toContainText('Create Projects in the desktop app');
-  await expect(page.getByTestId('confirm-new-project')).toBeDisabled();
+  // No form that could not be sent: the browser says why and leads to the desktop app.
+  await expect(dialog).toContainText('a browser cannot make folders on your computer');
+  await expect(dialog.getByRole('button', { name: 'Open the desktop app' })).toBeVisible();
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
   await expect(dialog).not.toContainText(/no storage/i);
   await shot(page, info, 'ux101-web-new-project');
 
