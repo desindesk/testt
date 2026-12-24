@@ -14,7 +14,6 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     await page.getByTestId('entry-tab-signup').click();
     await page.getByLabel(/^Email/i).fill('founder.p2@atlas.test');
     await page.locator('#cw-auth-password').fill('AtlasStudio#2026');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
 
@@ -25,7 +24,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     await page.goto(`/?verify=${encodeURIComponent(verFounder.verificationToken)}`);
 
     await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
-    await page.getByLabel(/Organisation name/i).fill('Atlas Architects');
+    await page.getByLabel('What is your studio called?').fill('Atlas Architects');
     await page.getByTestId('create-org-submit').click();
     await expect(page.getByTestId('global-org-name')).toBeVisible();
 
@@ -70,7 +69,6 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       await memberPage.getByTestId('invite-signup-btn').click();
       await memberPage.getByLabel(/^Email/i).fill('kiran.p2@atlas.test');
       await memberPage.locator('#cw-auth-password').fill('KiranAtlas#2026');
-      await memberPage.getByTestId('signup-terms-checkbox').check();
       await memberPage.getByTestId('auth-email-submit').click();
       await expect(memberPage.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
 

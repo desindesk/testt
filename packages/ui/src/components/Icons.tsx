@@ -74,7 +74,8 @@ import {
   TeamOutlined,
   UpOutlined,
   UserOutlined,
-  DisconnectOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, LinkOutlined, ScissorOutlined, ReloadOutlined, TagOutlined
+  DisconnectOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, LinkOutlined, ScissorOutlined, ReloadOutlined, TagOutlined,
+  WindowsOutlined
 } from '@ant-design/icons';
 import type { CSSProperties, ComponentType, FC, SVGProps } from 'react';
 
@@ -168,6 +169,7 @@ export const StorageIcon = wrap(HddOutlined, 18);
 export const ComputerIcon = wrap(DesktopOutlined, 20);
 export const NetworkIcon = wrap(ClusterOutlined, 20);
 export const GoogleIcon = wrap(GoogleOutlined, 20);
+export const MicrosoftIcon = wrap(WindowsOutlined, 20);
 /** Ant Design has no OneDrive mark, so its plain cloud stands beside the name. */
 export const OneDriveIcon = wrap(CloudOutlined, 20);
 export const DropboxIcon = wrap(DropboxOutlined, 20);

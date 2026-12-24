@@ -28,7 +28,6 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.getByTestId('entry-tab-signup').click();
     await page.getByLabel(/^Email/i).fill('final.home@studio.test');
     await page.locator('#cw-auth-password').fill('FinalHome#2026!');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
 
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
@@ -37,7 +36,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     );
     const { verificationToken } = (await verRes.json()) as { verificationToken: string };
     await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
-    await page.getByLabel(/Organisation name/i).fill('Testing');
+    await page.getByLabel('What is your studio called?').fill('Testing');
     await page.getByTestId('create-org-submit').click();
 
     // Verify text-only Creative Work OS branding before and after Profile update
@@ -469,7 +468,6 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.getByTestId('entry-tab-signup').click();
     await page.getByLabel(/^Email/i).fill(ownerEmail);
     await page.locator('#cw-auth-password').fill('PinTask#2026!');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
     const verRes = await request.get(
@@ -477,7 +475,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     );
     const { verificationToken } = (await verRes.json()) as { verificationToken: string };
     await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
-    await page.getByLabel(/Organisation name/i).fill('Atelier North');
+    await page.getByLabel('What is your studio called?').fill('Atelier North');
     await page.getByTestId('create-org-submit').click();
     await expect(page.getByTestId('global-org-name')).toBeVisible();
 

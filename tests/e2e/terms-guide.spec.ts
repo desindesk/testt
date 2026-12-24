@@ -13,8 +13,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await expect(page.getByTestId('terms-acceptance-view')).toBeVisible();
   expect((await page.request.get('/v1/projects')).status()).toBe(403);
   await shot(page, info, '01-terms-light');
-  await page.getByTestId('terms-accept-btn').click();
-  await expect(page.getByRole('alert')).toContainText('Tick the box to accept');
+  await expect(page.getByTestId('terms-acceptance-view')).toContainText('By continuing, you accept the Terms and Conditions');
   await page.getByTestId('terms-decline-btn').click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   expect((await page.request.get('/v1/auth/bootstrap')).status()).toBe(401);
@@ -24,7 +23,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await expect(page.getByTestId('terms-acceptance-view')).toBeVisible();
   await page.reload();
   await acceptTerms(page);
-  await page.getByLabel(/Organisation name/i).fill('Guide Studio');
+  await page.getByLabel('What is your studio called?').fill('Guide Studio');
   await page.getByTestId('create-org-submit').click();
 
   // Home offers the guide. The first Project line waits its turn.

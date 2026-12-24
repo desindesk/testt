@@ -17,7 +17,6 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.getByTestId('entry-tab-signup').click();
     await page.getByLabel(/^Email/i).fill('phase04.owner@atelier.test');
     await page.locator('#cw-auth-password').fill('AtelierPhase04#2026');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
 
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
@@ -27,7 +26,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     const verPayload = (await verRes.json()) as { verificationToken: string };
     await page.goto(`/?verify=${encodeURIComponent(verPayload.verificationToken)}`);
 
-    await page.getByLabel(/Organisation name/i).fill('Atelier North');
+    await page.getByLabel('What is your studio called?').fill('Atelier North');
     await page.getByTestId('create-org-submit').click();
     await expect(page.getByTestId('global-org-name')).toBeVisible();
 

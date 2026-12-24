@@ -54,7 +54,6 @@ async function signUpStudioOwner(page: Page, request: APIRequestContext, email: 
   await page.getByTestId('entry-tab-signup').click();
   await page.getByLabel(/^Email/i).fill(email);
   await page.locator('#cw-auth-password').fill('Equilibrium#2026!');
-  await page.getByTestId('signup-terms-checkbox').check();
   await capture(page, '01-prehome-signup-light.png', {
     screenId: 'PREHOME-SIGNUP',
     module: 'Pre-Home & Authentication',
@@ -78,7 +77,7 @@ async function signUpStudioOwner(page: Page, request: APIRequestContext, email: 
   const res = await request.get(`/__test/outbox-latest?topic=send_email_verification&recipient=${email}`);
   const { verificationToken } = (await res.json()) as { verificationToken: string };
   await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
-  await page.getByLabel(/Organisation name/i).fill(orgName);
+  await page.getByLabel('What is your studio called?').fill(orgName);
   await capture(page, '03-prehome-create-org-light.png', {
     screenId: 'PREHOME-CREATE-ORG',
     module: 'Pre-Home & Authentication',

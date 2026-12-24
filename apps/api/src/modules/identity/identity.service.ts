@@ -283,6 +283,7 @@ export class IdentityService {
       providerKind,
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath,
+      acceptedTermsInForm: input.mode === 'signup',
       marketingOptIn: input.marketingOptIn
     });
   }
@@ -484,7 +485,7 @@ export class IdentityService {
     providerKind: AuthProviderKind;
     deviceId?: string;
     deepLinkPath?: string;
-    /** Only the email sign-up form shows the terms. Everyone else is asked after signing in. */
+    /** The sign-up page says that continuing accepts the terms, for email, Google and Microsoft. Everyone else is asked after signing in. */
     acceptedTermsInForm?: boolean;
     marketingOptIn?: boolean;
   }): Promise<AuthSessionEstablishmentResult> {

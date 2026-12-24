@@ -16,7 +16,6 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByTestId('entry-tab-signup').click();
     await page.getByLabel(/^Email/i).fill('founder.e2e@studio-north.test');
     await page.locator('#cw-auth-password').fill('StudioNorth#2026');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
 
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
@@ -35,8 +34,8 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
 
     // 3. Verified no-active-Org sees Name-only Create Organisation form + 30-day trial notice
     await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
-    await expect(page.getByText(/30-day full trial\. No payment card required\./i)).toBeVisible();
-    await page.getByLabel(/Organisation name/i).fill('Studio North');
+    await expect(page.getByText(/Free for 30 days, no payment card needed\./)).toBeVisible();
+    await page.getByLabel('What is your studio called?').fill('Studio North');
     await page.getByTestId('create-org-submit').click();
 
     // 4. Enters the standalone Home: header, greeting, composer and module row; no sidebar or workspace tabs

@@ -9,7 +9,7 @@ test('a browser never claims to reach this computer and explains where Projects 
   await page.goto('/');
   await page.getByTestId('auth-provider-google').click();
   await acceptTerms(page);
-  await page.getByLabel(/Organisation name/i).fill('Storage Studio');
+  await page.getByLabel('What is your studio called?').fill('Storage Studio');
   await page.getByTestId('create-org-submit').click();
 
   await page.getByTestId('home-dest-org_settings').click();

@@ -59,8 +59,6 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await page.getByTestId('entry-tab-signup').click();
       await page.getByLabel(/email/i).first().fill('asha@studio.test');
       await page.locator('input[type="password"]').first().fill('Courtyard-House-42');
-      const terms = page.getByRole('checkbox').first();
-      if (await terms.isVisible()) await terms.check();
       await page.getByRole('button', { name: /^(Sign up|Create account|Continue)/i }).last().click();
       await page.getByRole('button', { name: /Verify now/ }).click();
       const org = page.getByLabel(/Organisation|Studio/i).first();

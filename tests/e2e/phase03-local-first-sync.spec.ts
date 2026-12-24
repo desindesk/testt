@@ -16,7 +16,6 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await page.getByTestId('entry-tab-signup').click();
     await page.getByLabel(/^Email/i).fill('founder.p3@timber.test');
     await page.locator('#cw-auth-password').fill('TimberStudio#2026');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
 
@@ -27,7 +26,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await page.goto(`/?verify=${encodeURIComponent(verPayload.verificationToken)}`);
 
     await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
-    await page.getByLabel(/Organisation name/i).fill('Timber Studio');
+    await page.getByLabel('What is your studio called?').fill('Timber Studio');
     await page.getByTestId('create-org-submit').click();
     await expect(page.getByTestId('global-org-name')).toBeVisible();
 
@@ -228,7 +227,6 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await page.getByTestId('entry-tab-signup').click();
     await page.getByLabel(/^Email/i).fill('other.p3@timber.test');
     await page.locator('#cw-auth-password').fill('OtherStudio#2026');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
     await expect(page.getByText('Offline Civic Library')).toHaveCount(0);
@@ -250,7 +248,6 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.getByTestId('entry-tab-signup').click();
     await mPage.getByLabel(/^Email/i).fill('mobile.p3@timber.test');
     await mPage.locator('#cw-auth-password').fill('MobileStudio#2026');
-    await mPage.getByTestId('signup-terms-checkbox').check();
     await mPage.getByTestId('auth-email-submit').click();
     await expect(mPage.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
 
@@ -261,7 +258,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.goto(`/?verify=${encodeURIComponent(verPayload.verificationToken)}`);
 
     await expect(mPage.getByRole('heading', { name: 'Get started' })).toBeVisible();
-    await mPage.getByLabel(/Organisation name/i).fill('Mobile Field Studio');
+    await mPage.getByLabel('What is your studio called?').fill('Mobile Field Studio');
     await mPage.getByTestId('create-org-submit').click();
     await expect(mPage.getByTestId('global-org-name')).toBeVisible();
 

@@ -37,9 +37,8 @@ export async function persona(request: APIRequestContext, email: string, name: s
   });
 }
 
-/** Google and Microsoft accounts accept the terms after their first sign in. */
+/** Someone new who used Sign in instead of Sign up is told about the terms after it. */
 export async function acceptTerms(page: Page) {
-  await page.getByTestId('terms-acceptance-checkbox').check();
   await page.getByTestId('terms-accept-btn').click();
 }
 
@@ -48,8 +47,7 @@ export async function startOwner(page: Page, request: APIRequestContext, email: 
   await page.goto('/');
   await page.getByTestId('entry-tab-signup').click();
   await page.getByTestId('auth-provider-google').click();
-  await acceptTerms(page);
-  await page.getByLabel(/Organisation name/i).fill(org);
+  await page.getByLabel('What is your studio called?').fill(org);
   await page.getByTestId('create-org-submit').click();
   await expect(page.getByTestId('home-workspace')).toBeVisible();
 }

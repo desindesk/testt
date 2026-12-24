@@ -15,7 +15,6 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByTestId('entry-tab-signup').click();
     await page.getByLabel(/^Email/i).fill('phase07.owner@studio.test');
     await page.locator('#cw-auth-password').fill('StudioPhase07#2026');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
 
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
@@ -25,7 +24,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     const { verificationToken } = (await verRes.json()) as { verificationToken: string };
     await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
 
-    await page.getByLabel(/Organisation name/i).fill('Phase 07 Studio');
+    await page.getByLabel('What is your studio called?').fill('Phase 07 Studio');
     await page.getByTestId('create-org-submit').click();
     await expect(page.getByTestId('global-org-name')).toBeVisible();
 

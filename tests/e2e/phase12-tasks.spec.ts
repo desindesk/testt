@@ -6,13 +6,12 @@ async function signUpOwner(page: Page, request: APIRequestContext, email: string
   await page.getByTestId('entry-tab-signup').click();
   await page.getByLabel(/^Email/i).fill(email);
   await page.locator('#cw-auth-password').fill('TasksPhase12#2026');
-  await page.getByTestId('signup-terms-checkbox').check();
   await page.getByTestId('auth-email-submit').click();
   await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
   const res = await request.get(`/__test/outbox-latest?topic=send_email_verification&recipient=${email}`);
   const { verificationToken } = (await res.json()) as { verificationToken: string };
   await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
-  await page.getByLabel(/Organisation name/i).fill(orgName);
+  await page.getByLabel('What is your studio called?').fill(orgName);
   await page.getByTestId('create-org-submit').click();
   await expect(page.getByTestId('global-org-name')).toBeVisible();
   const org = (await (await page.request.get('/v1/orgs/current')).json()) as {
