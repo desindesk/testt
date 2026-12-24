@@ -115,3 +115,13 @@ Native Project file pins are device-local and are shown only when the source can
 - **The owner's approved changes UX-009, UX-011 and parts of UX-033 are still not built,** because the locked specifications were not amended.
 - **Native tests on Linux:** two fail here, as before this work: the Electron start and Trash preference. They pass on Windows in CI. The container runs as root without a desktop. macOS has no result yet.
 - **Linux reuses file numbers.** If a file is deleted and another is created at once, Linux can give it the same inode, and the app then takes it for the old file after an edit. Windows and macOS, the supported desktop systems, are not known to do this.
+
+## UX upgrade · 2026-12-24
+
+Full list: [20-REMAINING-ISSUES.md](docs/ux-upgrade/2026-12-24-0441/20-REMAINING-ISSUES.md).
+
+- **Specification text is behind the app.** Project tabs, About, Notes and Documents, More in the top bar, and deleting a Task without a question follow the approved review and need dated amendments by the owner.
+- **Links from a browser into the desktop app were not tried on Windows.** The Local Demo does not register them.
+- **Two native tests cannot pass in a Linux container as administrator**: the system keyring and the read-only folder. They are unchanged.
+- **The floating AI button can cover a row until the page is scrolled** (UX-137, option A, chosen by the owner).
+- **Moving a real file has no Undo.**

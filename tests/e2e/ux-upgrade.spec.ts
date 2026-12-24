@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { openTab, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { acceptTerms, openTab, persona, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const toast = (page: Page) => page.getByTestId('toast');
@@ -40,6 +40,10 @@ test('every page and open record has an address that survives a reload and Back 
   await expect(page).toHaveURL(/\/profile\/shortcuts$/);
   await page.getByTestId('settings-back').click();
   await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/notes$`));
+  await page.keyboard.press('Control+Backslash');
+  await expect(page.getByLabel('My Work sidebar')).toBeHidden();
+  await page.keyboard.press('Control+Backslash');
+  await expect(page.getByLabel('My Work sidebar')).toBeVisible();
 
   // An address that names nothing gives no private detail away.
   await page.goto(`/my-work/tasks/${crypto.randomUUID()}`);
@@ -303,4 +307,43 @@ test('Remind me later makes a normal Reminder, and Billing asks for nothing it c
   await expect(billing.getByRole('textbox')).toHaveCount(0);
   await expect(billing).not.toContainText(/Tax ID|PROD-BILL|MVP/);
   expect(iso(new Date())).toMatch(/^\d{4}/);
+});
+
+test('a long list comes back to the same place, and someone who cannot edit a Task can ask to reassign it (UX-117, 123)', async ({ browser, page, request }, info) => {
+  await startOwner(page, request, 'scroll@ux.test', 'Asha Rao', 'Scroll Studio');
+  const { activeMembership } = (await (await page.request.get('/v1/auth/bootstrap')).json()) as { activeMembership: { orgId: string; membershipId: string } };
+  const mine = { assigneeMembershipIds: [activeMembership.membershipId] };
+  for (let n = 1; n <= 45; n += 1) await post(page, '/v1/tasks', { title: `Row ${n}`, ...mine });
+  await page.goto('/my-work/tasks');
+  await page.getByText('Row 40', { exact: true }).scrollIntoViewIfNeeded();
+  const top = await page.evaluate(() => window.scrollY || document.querySelector('main')!.scrollTop);
+  expect(top).toBeGreaterThan(200);
+  // By keyboard, because a click on the sidebar first scrolls the page up to it.
+  await page.keyboard.press('Alt+Shift+4');
+  await expect(page.getByTestId('visual-boards-home')).toBeVisible();
+  await page.goBack();
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY || document.querySelector('main')!.scrollTop)) - top)).toBeLessThan(60);
+
+  // A second person, who is given a Task in a Project they cannot open.
+  await post(page, `/v1/orgs/${activeMembership.orgId}/invite`, { email: 'maya@ux.test' });
+  const { invitationToken } = (await (await request.get('/__test/outbox-latest?topic=send_org_invitation&recipient=maya%40ux.test')).json()) as { invitationToken: string };
+  await persona(request, 'maya@ux.test', 'Maya Iyer');
+  const context = await browser.newContext({ baseURL: info.project.use.baseURL });
+  const maya = await context.newPage();
+  await maya.goto(`/?invite=${encodeURIComponent(invitationToken)}`);
+  await maya.getByTestId('invite-signin-btn').click();
+  await maya.getByTestId('auth-provider-google').click();
+  await acceptTerms(maya);
+  await maya.getByTestId('accept-invitation-btn').click();
+  await expect(maya.getByTestId('home-workspace')).toBeVisible();
+  const { members } = (await (await page.request.get('/v1/people/members')).json()) as { members: Array<{ membershipId: string; displayName: string }> };
+  const { projectId } = await seedProject(page, 'Harbour', ['Plan.pdf']);
+  await post(page, '/v1/tasks', { title: 'Survey quay', projectId, assigneeMembershipIds: [members.find((m) => m.displayName === 'Maya Iyer')!.membershipId] });
+  await maya.goto('/my-work/tasks');
+  await maya.getByText('Survey quay').click();
+  await maya.getByRole('button', { name: /Ask to reassign/ }).click();
+  await shot(maya, info, '01-ask');
+  await maya.getByTestId('task-detail').getByRole('button', { name: /^(Send|Ask|Send request)$/ }).click();
+  await expect(maya.getByTestId('task-detail')).toContainText('Reassignment requested');
+  await context.close();
 });

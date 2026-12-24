@@ -253,3 +253,14 @@ Product and UX Revision 5 were compared with the code that actually runs. The pa
 - **Browser suite:** of 36 tests, 34 pass, one benchmark is skipped and one fails. `storage-first-verification` fails only here, because the container has no ffmpeg for its video.
 - **Not verified:** real Auth0, Stripe, email and OpenAI, the Windows and macOS apps, and a manual review by the owner.
 - **One Home:** the owner chose the fixed Home of the specification on 2026-12-24. The Split Launcher and Adaptive Home layouts, their choice in Preferences and the docked AI panel that belonged to them are removed. The AI & Search button and Ctrl or Cmd+K now open the same panel.
+
+## UX upgrade, UX-101 to UX-152 · 2026-12-24
+
+Branch `suggestions`, local commits on top of `fac2d0d`. Not pushed. Reports, pictures and the review page are in [docs/ux-upgrade/2026-12-24-0441](docs/ux-upgrade/2026-12-24-0441/00-EXECUTIVE-SUMMARY.md).
+
+- **Built:** all 52 recommendations. 48 are checked and pass. UX-111, 147, 148 and 149 are partly checked and need Windows, a screen reader or a real phone.
+- **New for developers:** addresses in `apps/web/src/routes.ts`; shared `SidePanel`, `Toast`, `ViewPanel`, `SelectionBar`, `useRowKeys`, `FileParts`; Help in `apps/web/src/help`; migration `0026_project_kept_items.sql`; `POST /v1/tasks/bulk`; links `creativeworkos://open/…` into the desktop app.
+- **Checked:** build, lint, 255 unit, 121 integration, 17 security and 43 browser tests; ten desktop steps with real folders in Electron on Linux; 26 pages for names, contrast and finger size.
+- **Not checked:** Windows, macOS, network and cloud storage, real phones, real screen readers, PostgreSQL 17 for the new code.
+- **Installers:** the standard app and the Local Demo for Windows were built from this code. Neither was started on Windows.
+- **Next:** the owner checklist, then the owner's decision about pushing and about the specification amendments.
