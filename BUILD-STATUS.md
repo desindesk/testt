@@ -274,3 +274,11 @@ Branch `suggestions`. Reports, checklist and pictures: `audit-output/CWOS-EXPLOR
 - **Fixed on the way:** the desktop app listed only 200 files of a Project, and compared every file with every other one when it read a folder.
 - **Checked:** build, lint, 268 unit, 121 integration, 17 security and 49 browser tests, and 14 desktop steps with real folders in Electron on Linux, also with 9,000 files.
 - **Not checked:** Windows, macOS, network and cloud storage, real phones, screen readers, and the look against `CWOS-Explorer.html`, which was not attached.
+
+## Workspace, Projects and Project Work Space · 2026-12-24
+
+- **Made:** new names, the Projects page without Stage, Progress and Owner, fixed Project tabs, Overview with Notes and Documents, one Explorer for Workspace and Project Work Space, List and Gallery, personal files (`personal_workspace`, migration 0027), Add to Projects and Add from Workspace, rename and cover of a Project, Pin for more records.
+- **Checked:** 283 unit, 126 integration, 17 security, 51 browser tests, 25 of 25 desktop steps in Electron on Linux. Native: 43 pass, 2 fail because of this computer.
+- **Built:** both Windows installers, not signed and never started on Windows.
+- **Evidence:** `audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/`, start with `01-IMPLEMENTATION-SUMMARY.md`.
+- **Next:** the owner sends the two pictures and `CWOS-Explorer.html`, and tries the Local Demo on Windows.

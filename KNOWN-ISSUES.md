@@ -134,3 +134,13 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **The desktop app reads at most 10,000 items from a local folder and 2,000 from a cloud folder,** and the page does not say when it stops there.
 - **A file has no owner and a Project has no lead in the data,** so no such value is shown.
 - **The browser button does not ask before it leaves a dialog** in the middle of the page. Side panels ask.
+
+## Workspace, Projects and Project Work Space · 2026-12-24
+
+- **Three references are missing.** The Projects picture, the Project picture and `CWOS-Explorer.html` did not arrive, so nothing was compared with them.
+- **The size of Windows tiles was not measured.** No Windows computer was available.
+- **Specifications are behind.** They still name My Work, Work Space and the older tabs. `AGENTS.md` holds the owner's newer rules.
+- **A folder cannot be copied** with Add to Projects, only shown. Files can be copied in the desktop app.
+- **Remove from Project has no Undo**, and dialogs in the middle of the page do not ask on the browser's Back button.
+- **Add Files inside a Project** on the desktop lists files on that computer only.
+- **No preview** for PDF, DWG and Office files.

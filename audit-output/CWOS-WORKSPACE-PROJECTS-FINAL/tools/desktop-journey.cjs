@@ -345,7 +345,7 @@ const step = async (name, run) => { try { await run(); steps.push(`PASS  ${name}
       await shot('34-connected-storage');
       await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click();
     });
-    await step('Projects page on the desktop, both layouts', async () => {
+    await step('Projects page on the desktop', async () => {
       await page.getByTestId('global-nav-projects').click();
       await page.locator('[data-testid^="project-row-"]').first().waitFor();
       await shot('35-projects');

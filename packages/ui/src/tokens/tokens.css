@@ -1664,6 +1664,8 @@ body:has(.ant-float-btn) .cw-chat-composer {
 
 /* ─── Short feedback with Undo ─── */
 .cw-toast-region { position: fixed; inset: auto 0 24px; z-index: 1100; display: flex; justify-content: center; pointer-events: none; }
+/* Above a dialog, so the message never lies on its buttons. */
+body:has(.ant-modal-wrap:not([style*='display: none'])) .cw-toast-region { inset: 16px 0 auto; }
 .cw-toast {
   pointer-events: auto; display: flex; align-items: center; gap: var(--cw-space-2); max-width: min(560px, calc(100vw - 32px)); padding: 6px 8px 6px 16px;
   border-radius: var(--cw-radius-md); background: var(--cw-toast-bg); color: var(--cw-toast-text); box-shadow: var(--cw-shadow-lg); font-size: 13px;

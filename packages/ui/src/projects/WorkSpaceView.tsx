@@ -137,10 +137,10 @@ const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
 const COLUMNS: Array<ExplorerColumn<WorkSpaceMetadataColumn>> = [
   { id: 'description', label: 'Description', width: 170 },
   { id: 'stage', label: 'Stage', width: 150, sort: 'stage' },
-  { id: 'progress', label: 'Progress', width: 140, sort: 'progress' },
+  { id: 'progress', label: 'Progress', width: 148, sort: 'progress' },
   { id: 'storage', label: 'Storage', width: 110 }
 ];
-const NAME_WIDTH = 220;
+const NAME_WIDTH = 212;
 const PLATFORM = typeof navigator === 'undefined' ? '' : navigator.platform;
 const FILE_MANAGER = /Mac/.test(PLATFORM) ? 'Finder' : /Win/.test(PLATFORM) ? 'Explorer' : 'the file manager';
 const NEW_FOLDER_KEY = /Mac/.test(PLATFORM) ? 'Cmd+Shift+N' : 'Ctrl+Shift+N';

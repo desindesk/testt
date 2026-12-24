@@ -1,0 +1,5 @@
+Files | Shown after | Gallery | Search | Choose one | Choose all | Rows drawn | Memory
+---|---|---|---|---|---|---|---
+100 | 1604 ms | 535 ms | 840 ms | 75 ms | 918 ms | 113 | 139 MB
+1,000 | 1106 ms | 280 ms | 479 ms | 152 ms | 171 ms | 36 | 139 MB
+10,000 | 1737 ms | 547 ms | 957 ms | 1039 ms | 437 ms | 36 | 139 MB

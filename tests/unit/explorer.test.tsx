@@ -105,7 +105,7 @@ describe('Folders of a Project', () => {
     const path = Array.from({ length: 12 }, (_, i) => `L${i}`);
     show({ entries: [entry(''), ...path.map((_, i) => entry(path.slice(0, i + 1).join('/'))), entry(`${path.join('/')}/Deep.dwg`)] });
     const pad = parseFloat(document.querySelector<HTMLElement>('[data-row$="Deep.dwg"] .cw-ws-name')!.style.paddingInlineStart);
-    expect(pad).toBeLessThan(220 * 0.65);
+    expect(pad).toBeLessThan(212 * 0.65);
   });
 
   it('draws a small part of ten thousand files and says how many there are', () => {

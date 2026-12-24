@@ -7,8 +7,8 @@ PASS  Hide leaves the real file, and Undo shows it again (UX-109)
 PASS  Delete from Storage asks first, and Cancel changes nothing (UX-152)
 PASS  Gallery shows one real folder at a time, and Back returns to the same place
 PASS  Cut in one folder and paste in another moves the real file
-      read from the disk and shown after 1931 ms
-      folder opened after 170 ms, 36 rows drawn
+      read from the disk and shown after 1773 ms
+      folder opened after 180 ms, 36 rows drawn
 PASS  A folder with 700 files shows all of them
 PASS  Storage that goes away is named, and the list stays
 PASS  A link from a browser moves the open app to that page (UX-111)
@@ -23,5 +23,5 @@ PASS  Undo takes the entry away and leaves the original file
 PASS  A real copy is a separate choice and goes to a real Project folder
 PASS  Pin a real file, find it after a restart of the page, and open its place
 PASS  Connected Storage is offered, and nothing pretends to be connected
-PASS  Projects page on the desktop, both layouts
+PASS  Projects page on the desktop
 PASS  No page errors

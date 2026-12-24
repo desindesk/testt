@@ -66,6 +66,19 @@ describe('Files outside Projects', () => {
     for (const text of ['REF-7', '4.8 MB', '2026', 'C:\\Studio\\Brief.txt', 'Local Disk', 'Available']) expect(details).toContain(text);
   });
 
+  it('names the hidden items before it shows them again', async () => {
+    const onSetVisibility = vi.fn(nothing);
+    const { all } = files({ includeHidden: true, onSetVisibility, entries: ['', 'Stone', 'Stone/Granite.pdf', 'Brief.txt'].map((path) => file(path, { hiddenFromSection: path === 'Brief.txt' })) });
+    fireEvent.click(screen.getByTestId('ws-more'));
+    fireEvent.click(screen.getByText('Restore Hidden Items…'));
+    const dialog = await screen.findByRole('dialog', { name: 'Show 1 hidden item again?' });
+    expect(dialog.textContent).toContain('Brief.txt');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show again' }));
+    await waitFor(() => expect(onSetVisibility).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Brief.txt' }), false));
+    expect(onSetVisibility).toHaveBeenCalledTimes(1);
+    expect(all.onToggleIncludeHidden).not.toHaveBeenCalledWith(true);
+  });
+
   it('refuses a folder name that is taken, and makes the folder once', async () => {
     const { all } = files();
     fireEvent.keyDown(window, { key: 'N', ctrlKey: true, shiftKey: true });
