@@ -14,7 +14,7 @@ test('Dashboard numbers open exactly those Tasks, a deleted Task comes back, and
   const { projectId } = await seedProject(page, 'Tower', ['Plan.pdf']);
   await post(page, '/v1/tasks', { title: 'Late drawings', projectId, dueDate: localDay(-3) });
   await post(page, '/v1/tasks', { title: 'Later work', projectId, dueDate: localDay(60) });
-  const { board } = await post<{ board: { id: string } }>(page, '/v1/visual-boards', { name: 'Site wall' }).catch(async () => ({ board: { id: '' } }));
+  await post(page, '/v1/boards', { name: 'Site wall' });
   await page.reload();
   await openProject(page, projectId);
   await page.getByTestId('project-dashboard-button').click();
@@ -38,7 +38,6 @@ test('Dashboard numbers open exactly those Tasks, a deleted Task comes back, and
   await expect(dialog).toContainText('Added to Site wall.');
   await shot(page, info, '01-added-to-board');
   await dialog.getByRole('button', { name: 'Done' }).click();
-  void board;
 
   await page.getByRole('button', { name: 'Task actions' }).click();
   await page.getByRole('menuitem', { name: 'Delete Task' }).click();

@@ -128,12 +128,12 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
       };
     });
 
-    expect(rootLock.theme).toBe('equilibrium-enhanced');
-    expect(rootLock.hasEnhancedClass).toBe(true);
-    expect(rootLock.hasLightClass).toBe(true);
+    // The official Ant Design foundation is the only design. The retired theme never comes back.
+    expect(rootLock.theme).toBeUndefined();
+    expect(rootLock.hasEnhancedClass).toBe(false);
     expect(rootLock.primaryAction.toUpperCase()).toBe('#182137');
-    expect(rootLock.selection.toUpperCase()).toBe('#5046C8');
-    expect(rootLock.ai.toUpperCase()).toBe('#7650A8');
+    expect(rootLock.selection.toUpperCase()).toBe('#4385DE');
+    expect(rootLock.ai.toUpperCase()).toBe('#7971E4');
     await expect(page.getByRole('combobox', { name: /Dev theme switcher/i })).toHaveCount(0);
 
     // Seed representative architectural studio data via authenticated session APIs

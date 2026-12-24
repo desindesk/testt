@@ -13,7 +13,7 @@ test.use({
 test('captures live screenshots, video recording, and verifies real local disk storage', async ({ page }, testInfo) => {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
 
-  await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
   await page.screenshot({ path: path.join(EVIDENCE_DIR, '01-home-or-signin.png'), fullPage: true });
 

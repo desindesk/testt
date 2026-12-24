@@ -332,12 +332,13 @@ body,
   border-radius: 11px;
 }
 
-.cw-composer-send:hover:not(:disabled) {
+/* Ant Design's own hover style for text buttons would hide the white icon, so these selectors are stronger. */
+.cw-composer-send.cw-composer-send.cw-composer-send.cw-composer-send:hover:not(:disabled) {
   background: var(--cw-ai-send-hover-bg);
   color: var(--cw-ai-send-hover-icon);
 }
 
-.cw-composer-send:active:not(:disabled) {
+.cw-composer-send.cw-composer-send.cw-composer-send.cw-composer-send:active:not(:disabled) {
   background: var(--cw-ai-send-pressed-bg);
   color: var(--cw-ai-send-pressed-icon);
   transform: scale(0.96);
@@ -511,8 +512,8 @@ body,
   transition: color 140ms ease;
 }
 
-.cw-sidebar-nav-btn:hover:not([aria-current='page']),
-.cw-sidebar-tree-btn:hover:not([aria-current='page']) {
+.cw-sidebar-nav-btn.cw-sidebar-nav-btn.cw-sidebar-nav-btn.cw-sidebar-nav-btn:hover:not([aria-current='page']),
+.cw-sidebar-tree-btn.cw-sidebar-tree-btn.cw-sidebar-tree-btn.cw-sidebar-tree-btn:hover:not([aria-current='page']) {
   background: var(--cw-sidebar-item-hover-bg);
   color: var(--cw-sidebar-item-text);
 }
@@ -525,8 +526,9 @@ body,
   box-shadow: none;
 }
 
-.cw-sidebar-nav-btn[aria-current='page']:hover,
-.cw-sidebar-tree-btn[aria-current='page']:hover {
+/* Stronger than Ant Design's own hover, which would remove the selected colour. */
+.cw-sidebar-nav-btn.cw-sidebar-nav-btn.cw-sidebar-nav-btn.cw-sidebar-nav-btn[aria-current='page']:hover,
+.cw-sidebar-tree-btn.cw-sidebar-tree-btn.cw-sidebar-tree-btn.cw-sidebar-tree-btn[aria-current='page']:hover {
   background: var(--cw-sidebar-item-selected-bg);
   color: var(--cw-sidebar-item-selected-text);
 }

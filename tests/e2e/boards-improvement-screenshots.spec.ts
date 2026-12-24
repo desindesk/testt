@@ -11,7 +11,7 @@ test.use({
 test('captures Boards improvement screenshots across desktop, dark theme, and mobile', async ({ page }) => {
   fs.mkdirSync(SHOTS_DIR, { recursive: true });
 
-  await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
   await page.screenshot({ path: path.join(SHOTS_DIR, '01-desktop-light.png'), fullPage: true });
 

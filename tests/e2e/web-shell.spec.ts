@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { acceptTerms } from './adaptive-ui-helpers';
+import { acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 import { writeNote } from './project-notes';
 
 test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitations & Final Home Shell E2E', () => {
@@ -87,7 +87,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await composer.press('Enter');
     await expect(page.getByTestId('home-greeting')).toHaveCount(0);
     await expect(composer).toHaveCount(1);
-    await expect(page.getByText('No matching project notes.')).toBeVisible();
+    await expect(page.getByText(/^Nothing matched these words/)).toBeVisible();
     await page.getByRole('button', { name: 'New conversation' }).click();
     await page.getByRole('button', { name: 'Back to Home' }).click();
     await page.getByTestId('global-notifications-button').click();
@@ -105,9 +105,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByRole('button', { name: 'Hide My Work sidebar' }).click();
     await expect(page.getByLabel('My Work sidebar')).toBeHidden();
     await page.getByRole('button', { name: 'Show My Work sidebar' }).click();
-    await page.getByTestId('new-project-button').click();
-    await page.getByLabel(/Project name/i).fill('Harbour Gallery');
-    await page.getByTestId('confirm-new-project').click();
+    await createAndOpenProject(page, 'Harbour Gallery');
 
     await expect(page.getByRole('heading', { name: 'Harbour Gallery' })).toBeVisible();
 
@@ -119,7 +117,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await dashSearch.fill('materials');
     await dashSearch.press('Enter');
     await expect(page.getByTestId('project-dashboard-close')).toBeVisible();
-    await expect(page.getByText('No matching project notes.')).toBeVisible();
+    await expect(page.getByText(/^Nothing matched these words/)).toBeVisible();
     await page.getByTestId('project-dashboard-close').click();
 
     await page.getByRole('button', { name: 'Overview' }).click();

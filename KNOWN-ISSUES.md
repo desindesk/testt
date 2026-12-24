@@ -24,8 +24,8 @@
 
 Full register: [docs/audit/01-FINDINGS-AND-FIXES.md](docs/audit/01-FINDINGS-AND-FIXES.md).
 
-- **Search misses Project names, Meetings, Members and Task Comments** (AUD-20, Product §21.1).
-- **Dashboard Task drill-downs ignore their filter; chart collapse not persisted** (AUD-21/22).
+- ~~**Search misses Project names, Meetings, Members and Task Comments** (AUD-20).~~ Fixed.
+- ~~**Dashboard Task drill-downs ignore their filter; chart collapse not persisted** (AUD-21/22).~~ Fixed 2026-12-24.
 - **Provider sign-up consent is implied, and desktop email sign-in runs in the renderer form**: product decisions (AUD-23/24).
 - **Release config missing:** packaged API endpoint defaults to `127.0.0.1:3001`, placeholder update feed, no icon, unsigned (AUD-25).
 - **`web-shell` E2E is timing-sensitive** after Sign out (navigates before sign-out settles); it failed once in a full run and passes in isolation.
@@ -84,10 +84,10 @@ Native Project file pins are device-local and are shown only when the source can
 
 ## Product experience review · 2026-12-22
 
-- **Browser tests lag behind approved designs.** `phase03`, `phase04`, `phase05` and `phase07` create a Project without storage, which New Project no longer allows (UX-002). `final-home`, `equilibrium-enhanced`, `web-shell`, `universal-shortcuts`, `phase12-tasks`, `chat`, two `adaptive-ui-verification` tests and most of `adaptive-ui-responsive` expect earlier navigation, texts or themes.
-- **Schedule on phones:** the Add button of the last day in the week view cannot be reached (UX-022).
-- **Events cannot be edited after creation** (UX-003), and a file found by search opens the Project instead of showing the file (UX-004).
-- **Five finished parts are used by no page:** Task reassignment, the Task to Board panel, `AiSearchWindow`, `FlexibleWorkspaceTable` and the Control Center (UX-033). Control Center access waits for the owner's founder choice.
+- ~~**Browser tests lag behind approved designs.**~~ Updated 2026-12-24.
+- ~~**Schedule on phones:** the Add button of the last day in the week view cannot be reached (UX-022).~~ Fixed 2026-12-24.
+- ~~**Events cannot be edited after creation** (UX-003), and a file found by search opens the Project (UX-004).~~ Fixed 2026-12-24.
+- **Three finished parts are used by no page:** `AiSearchWindow`, `FlexibleWorkspaceTable` and the Control Center (UX-033). Control Center access waits for the owner's founder choice.
 - **No published Terms or Privacy Policy exist.** Until the three `CWOS_TERMS_*` and `CWOS_PRIVACY_URL` settings are filled, people accept version `draft` and the screen says the text is not published. `npm run doctor` reports this as an error for production. Setting a real version asks everyone once more.
 - **The phone app has no terms screen.** The server refuses its workspace requests until the person accepts in the web or desktop app.
 - **AI use:** a request that times out is not counted, although the provider may still charge for it. Use before migration 0024 was never recorded.
@@ -104,3 +104,15 @@ Native Project file pins are device-local and are shown only when the source can
 - **`flexible-workspace.spec.ts` can fail on a busy computer.** It measures the page straight after resizing it.
 - **`storage-first-verification.spec.ts` proves nothing.** It creates its own folder and never uses the product. `storage-connections.spec.ts` and `project-storage.test.ts` test the real behaviour.
 - **Changing the local encryption key** does not re-encrypt stored cloud tokens or `local_source_metadata`. Older gap. The new storage records are covered.
+
+## Specification audit · 2026-12-24
+
+- **Not tested with real services:** Auth0, Stripe and email delivery ran against local stand-ins. The OpenAI credential of this environment is invalid, so no AI answer was tested.
+- **Changing a password or email needs Auth0 management credentials** (`AUTH0_MGMT_CLIENT_ID`, `AUTH0_MGMT_CLIENT_SECRET`). Without them the provider sends a reset link, and after an email change that link goes to the old address.
+- **The payment page needs Stripe's customer portal** to be switched on in the Stripe account.
+- **Reminders on an Event, Meeting or Task are for yourself only.** Setting one for other people works for standalone reminders (UX §25.8 allows both).
+- **A repeating series is created 400 days ahead** and extended by the scheduler. A series can hold 500 dates.
+- **Export files are kept in the database request, not in a file store.** A very large Organisation may need a background job.
+- **The owner's approved changes UX-009, UX-011 and parts of UX-033 are still not built,** because the locked specifications were not amended.
+- **Home layouts:** Preferences offers three Home layouts. The specification describes one fixed Home. This was left for the owner to decide.
+- **Native tests on Linux:** four fail here, the same four as before this work: the Electron start, file rename identity, Trash preference and a read-only folder. The container runs as root without a desktop. Windows and macOS were not run.

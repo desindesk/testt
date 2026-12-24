@@ -250,7 +250,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(standaloneHome).not.toContain('cw-bottom-composer-bar');
     expect(standaloneHome).not.toContain('home-dest-org_settings');
     expect([...standaloneHome.matchAll(/data-testid="home-dest-([a-z_]+)"/g)].map((m) => m[1]))
-      .toEqual(['my_work', 'projects', 'library', 'people', 'contacts', 'settings']);
+      .toEqual(['my_work', 'projects', 'library', 'people', 'contacts']);
 
     // With >= 1 pin, exact "Pin" heading appears immediately below Meetings with filled unpin control
     const nonHomeWithPin = renderToStaticMarkup(

@@ -1,5 +1,5 @@
 import { APIRequestContext, Browser, Page, expect, test } from '@playwright/test';
-import { openModule, chooseOption, acceptTerms } from './adaptive-ui-helpers';
+import { openModule, chooseOption, chosenIn, acceptTerms, openSelectOptions } from './adaptive-ui-helpers';
 
 async function signUpOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/');
@@ -92,8 +92,8 @@ test.describe('Phase 12 — Tasks', () => {
     await page.keyboard.press('Alt+Shift+t');
     await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
     const create = page.getByRole('complementary', { name: 'New Task' });
-    await expect(create.getByLabel('Status')).toHaveValue('open');
-    await expect(create.getByLabel('Priority')).toHaveValue('none');
+    await expect(chosenIn(create, 'Status')).toContainText('Not Started');
+    await expect(chosenIn(create, 'Priority')).toContainText('No Priority');
     await expect(create.getByText('Comments')).toHaveCount(0);
     await create.getByRole('button', { name: 'Create Task' }).click();
     await expect(create.getByRole('alert')).toContainText('Title is required');
@@ -134,8 +134,10 @@ test.describe('Phase 12 — Tasks', () => {
     await title.press('Enter');
     await expect(row(page, 'Order stone samples')).toBeVisible();
     await detail(page).getByLabel('Due', { exact: true }).fill('2020-01-10');
+    await page.keyboard.press('Enter');
     await expect(row(page, 'Order stone samples')).toContainText('Overdue · 10 Jan 2020');
     await detail(page).getByLabel('Start', { exact: true }).fill('2020-02-01');
+    await page.keyboard.press('Enter');
     await expect(detail(page).getByRole('alert')).toContainText('Start date must be on or before Due date');
 
     // --- Reminder needs a chosen time
@@ -160,7 +162,7 @@ test.describe('Phase 12 — Tasks', () => {
     // One action, named Delete Task, with its Delete key hint.
     await expect(ctxMenu.getByRole('menuitem')).toHaveCount(1);
     await expect(ctxMenu.getByRole('menuitem')).toHaveAccessibleName('Delete Task');
-    await expect(ctxMenu.getByRole('menuitem').locator('kbd')).toHaveText('Delete');
+    await expect(ctxMenu.getByRole('menuitem').locator('kbd')).toHaveText('Del');
     await page.getByRole('columnheader').first().click();
     await expect(ctxMenu).toBeHidden();
     const taskRow = row(page, 'Order stone samples');
@@ -213,11 +215,9 @@ test.describe('Phase 12 — Tasks', () => {
     await expect(detail(m).getByLabel('Task title')).toBeDisabled();
     await expect(detail(m).getByLabel('Project')).toHaveCount(0);
     await expect(m.getByText('Harbour Museum')).toHaveCount(0);
-    await expect(detail(m).getByLabel('Task status').locator('option')).toHaveText([
-      'Not Started',
-      'In Progress',
-      'Done'
-    ]);
+    await detail(m).getByLabel('Task status').click();
+    await expect(openSelectOptions(m)).toHaveText(['Not Started', 'In Progress', 'Done']);
+    await m.keyboard.press('Escape');
     await detail(m).getByRole('button', { name: 'Task actions' }).click();
     await expect(m.getByRole('menuitem', { name: 'Delete Task' })).toHaveCount(0);
     await m.keyboard.press('Escape');

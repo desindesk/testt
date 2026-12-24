@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeNote } from './project-notes';
-import { SELECTED_BG, TEXT, goHome, openModule, acceptTerms } from './adaptive-ui-helpers';
+import { SELECTED_BG, TEXT, goHome, openModule, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 
 const VALID_1X1_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -10,6 +10,8 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     page,
     request
   }) => {
+    test.setTimeout(240_000);
+    page.setDefaultTimeout(15_000);
     // 1. Register Founder (Owner) -> Verify Email -> Name-only Create Organisation ("Atelier North")
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
@@ -112,9 +114,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     // 4. Create Project + Note -> Verify Ask / Search with Openable Project Citation & Thread Rename/Resume/Delete
     await openModule(page, 'projects');
     await expect(page.getByTestId('home-greeting')).toHaveCount(0);
-    await page.getByTestId('new-project-button').click();
-    await page.getByLabel(/Project name/i).fill('Civic Pavilion');
-    await page.getByTestId('confirm-new-project').click();
+    await createAndOpenProject(page, 'Civic Pavilion');
     await expect(page.getByRole('heading', { name: 'Civic Pavilion' })).toBeVisible();
 
     const projRes = await page.request.get('/v1/projects');
@@ -220,7 +220,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await homeSearch.fill('external email approval');
     await homeSearch.press('Enter');
     await expect(page.getByTestId('ask-search-conversation')).toBeVisible();
-    await expect(page.getByText(/external Gmail or Outlook mailboxes/i)).toBeVisible();
+    await expect(page.getByText(/does not read Gmail or Outlook/i)).toBeVisible();
 
     await page.getByTestId('previous-conversations-panel').locator('summary').click();
     await page.getByRole('button', { name: 'Rename' }).first().click();
@@ -257,7 +257,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.getByRole('menuitem', { name: 'Help & Guide' }).click();
     await expect(page.getByRole('heading', { name: 'Help & Guides' })).toBeVisible();
     await page.getByLabel('Search Help & Guides').fill('storage');
-    await expect(page.getByText('Customer-Controlled Storage & Physical Rights')).toBeVisible();
+    await expect(page.getByText('Where your Project files are kept')).toBeVisible();
     await page.getByLabel('Search Help & Guides').fill('Ctrl+Z');
     await expect(page.getByText('Undo or redo', { exact: true })).toBeVisible();
     await page.getByLabel('Search Help & Guides').fill('drop files');

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
-import { openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
+import { COLOR_FOUNDATION, SEMANTIC_COLOR_TOKENS } from '../../packages/ui/src/design-system/colorFoundation';
+import { CLEAR, cssColour, DARK_PRIMARY_BG, DARK_TEXT, TEXT_SECONDARY, PRIMARY_TEXT, SELECTED_BG, openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -83,7 +84,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Inside the workspace: header navigation order & active Indigo treatment, sidebar order with Chat, Pin absent initially
     await page.getByTestId('home-dest-my_work').click();
-    await expect(navButtons).toHaveText(['Home', 'My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings']);
+    await expect(navButtons).toHaveText(['Home', 'My Work', 'Projects', 'Library']);
     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText([
       'My Projects',
@@ -104,10 +105,10 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
         activeNavColor: activeNav.color
       };
     });
-    expect(workspaceChrome.sidebarWidth).toBe(220);
-    expect(workspaceChrome.sidebarBg).toBe('rgb(250, 250, 252)');
-    expect(workspaceChrome.activeNavBg).toBe('rgb(243, 242, 252)');
-    expect(workspaceChrome.activeNavColor).toBe('rgb(80, 70, 200)');
+    expect.soft(workspaceChrome.sidebarWidth).toBe(220);
+    expect.soft(workspaceChrome.sidebarBg).toBe('rgb(250, 250, 252)');
+    expect.soft(workspaceChrome.activeNavBg).toBe(SELECTED_BG);
+    expect.soft(workspaceChrome.activeNavColor).toBe(PRIMARY_TEXT);
     await goHome(page);
     await expect(page.getByTestId('home-workspace')).toBeVisible();
 
@@ -154,24 +155,24 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
       };
     });
 
-    expect(metricsExpanded.headerHeight).toBe(58);
+    expect.soft(metricsExpanded.headerHeight).toBe(64);
     // Home uses the full window width: no sidebar takes space from it.
-    expect(metricsExpanded.mainWidth).toBe(1200);
-    expect(metricsExpanded.orderOk).toBe(true);
-    expect(metricsExpanded.dockCenterDeltaPx).toBeLessThanOrEqual(2);
-    expect(metricsExpanded.mainBg).toBe('rgb(255, 255, 255)');
-    expect(metricsExpanded.composerWidth).toBe(730);
-    expect(metricsExpanded.composerHeight).toBe(64);
-    expect(metricsExpanded.composerBorderRadius).toBe('11px');
-    expect(metricsExpanded.centerDeltaPx).toBeLessThanOrEqual(2);
-    expect(metricsExpanded.sendWidth).toBe(36);
-    expect(metricsExpanded.sendHeight).toBe(36);
-    expect(metricsExpanded.sendDisabledBg).toBe('rgb(240, 241, 244)');
-    expect(metricsExpanded.sendDisabledColor).toBe('rgb(162, 169, 184)');
-    expect(metricsExpanded.hasSendOutlined).toBe(true);
-    expect(metricsExpanded.sendIconFontSize).toBe('18px');
-    expect(metricsExpanded.arrowRightCount).toBe(0);
-    expect(metricsExpanded.overflowX).toBe(false);
+    expect.soft(metricsExpanded.mainWidth).toBe(1200);
+    expect.soft(metricsExpanded.orderOk).toBe(true);
+    expect.soft(metricsExpanded.dockCenterDeltaPx).toBeLessThanOrEqual(2);
+    expect.soft(metricsExpanded.mainBg).toBe('rgb(250, 250, 252)');
+    expect.soft(metricsExpanded.composerWidth).toBe(730);
+    expect.soft(metricsExpanded.composerHeight).toBe(64);
+    expect.soft(metricsExpanded.composerBorderRadius).toBe('11px');
+    expect.soft(metricsExpanded.centerDeltaPx).toBeLessThanOrEqual(2);
+    expect.soft(metricsExpanded.sendWidth).toBe(36);
+    expect.soft(metricsExpanded.sendHeight).toBe(36);
+    expect.soft(metricsExpanded.sendDisabledBg).toBe(CLEAR);
+    expect.soft(metricsExpanded.sendDisabledColor).toBe('rgb(162, 169, 184)');
+    expect.soft(metricsExpanded.hasSendOutlined).toBe(true);
+    expect.soft(metricsExpanded.sendIconFontSize).toBe('18px');
+    expect.soft(metricsExpanded.arrowRightCount).toBe(0);
+    expect.soft(metricsExpanded.overflowX).toBe(false);
 
     // Empty AI input & Pin absent screenshots (also light appearance baseline)
     await page.waitForTimeout(300);
@@ -257,24 +258,24 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await input.fill('   ');
     await expect(page.getByTestId('ask-search-send-btn')).toBeDisabled();
 
-    // Active AI input -> Ready state (#F0EAF8 / #7650A8), Hover (#E5D9F4), Pressed (#7650A8 / #FFFFFF)
+    // Ready, hover and pressed use the Color Foundation's Indigo for AI with a white icon.
     await input.fill('Find Residential Villa drawings');
     const sendBtn = page.getByTestId('ask-search-send-btn');
     await expect(sendBtn).toBeEnabled();
-    await expect(sendBtn).toHaveCSS('background-color', 'rgb(240, 234, 248)');
-    await expect(sendBtn).toHaveCSS('color', 'rgb(118, 80, 168)');
+    await expect(sendBtn).toHaveCSS('background-color', cssColour(SEMANTIC_COLOR_TOKENS.innovation.fg));
+    await expect(sendBtn).toHaveCSS('color', 'rgb(255, 255, 255)');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '07-active-ai-input.png') });
 
     await sendBtn.hover();
-    await expect(sendBtn).toHaveCSS('background-color', 'rgb(229, 217, 244)');
-    await expect(sendBtn).toHaveCSS('color', 'rgb(118, 80, 168)');
+    await expect(sendBtn).toHaveCSS('background-color', cssColour(SEMANTIC_COLOR_TOKENS.innovation.deep));
+    await expect(sendBtn).toHaveCSS('color', 'rgb(255, 255, 255)');
 
     // Verify pressed state (#7650A8 bg, #FFFFFF icon) while holding pointer down on send button
     const sendBox = await sendBtn.boundingBox();
     expect(sendBox).toBeTruthy();
     await page.mouse.move(sendBox!.x + sendBox!.width / 2, sendBox!.y + sendBox!.height / 2);
     await page.mouse.down();
-    await expect(sendBtn).toHaveCSS('background-color', 'rgb(118, 80, 168)');
+    await expect(sendBtn).toHaveCSS('background-color', cssColour(SEMANTIC_COLOR_TOKENS.innovation.deep));
     await expect(sendBtn).toHaveCSS('color', 'rgb(255, 255, 255)');
     await page.mouse.up();
 
@@ -297,44 +298,44 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
           color: cs.color,
           iconColor: iconEl ? getComputedStyle(iconEl).color : null,
           fontWeight: cs.fontWeight,
-          borderTopWidth: cs.borderTopWidth,
+          borderTopColor: cs.borderTopColor,
           boxShadow: cs.boxShadow,
           beforeContent: beforeCs.content
         };
       });
 
-    // 1. Select My Projects directly -> #F2F0F9 bg, #5046C8 text & icon, regular weight 400, no line/border/shadow
+    // 1. Select My Projects directly -> the foundation's selected background, text & icon, regular weight 400, no line/border/shadow
     await page.getByTestId('home-dest-my_work').click();
     const sidebarMyProjectsBtn = page.getByTestId('sidebar-my_projects');
     const sidebarBoardsBtn = page.getByTestId('sidebar-boards');
     await sidebarMyProjectsBtn.click();
     await expect(sidebarMyProjectsBtn).toHaveAttribute('aria-current', 'page');
-    await expect(sidebarMyProjectsBtn).toHaveCSS('background-color', 'rgb(242, 240, 249)');
+    await expect.soft(sidebarMyProjectsBtn).toHaveCSS('background-color', SELECTED_BG);
     const myProjectsActive = await readSidebarItemStyles(sidebarMyProjectsBtn);
-    expect(myProjectsActive.bg).toBe('rgb(242, 240, 249)');
-    expect(myProjectsActive.color).toBe('rgb(80, 70, 200)');
-    expect(myProjectsActive.iconColor).toBe('rgb(80, 70, 200)');
-    expect(myProjectsActive.fontWeight).toBe('400');
-    expect(myProjectsActive.borderTopWidth).toBe('0px');
-    expect(myProjectsActive.boxShadow).toBe('none');
-    expect(myProjectsActive.beforeContent).toBe('none');
+    expect.soft(myProjectsActive.bg).toBe(SELECTED_BG);
+    expect.soft(myProjectsActive.color).toBe(PRIMARY_TEXT);
+    expect.soft(myProjectsActive.iconColor).toBe(PRIMARY_TEXT);
+    expect.soft(myProjectsActive.fontWeight).toBe('400');
+    expect.soft(myProjectsActive.borderTopColor).toBe(CLEAR);
+    expect.soft(myProjectsActive.boxShadow).toBe('none');
+    expect.soft(myProjectsActive.beforeContent).toBe('none');
 
-    // Maintain selected #F2F0F9 appearance on hover; unselected item has #F0F1F4 hover & #182137/#646B78 text/icon
+    // Maintain selected selected appearance on hover; unselected item has #F0F1F4 hover & #182137/#646B78 text/icon
     await sidebarMyProjectsBtn.hover();
     await page.waitForTimeout(160);
-    await expect(sidebarMyProjectsBtn).toHaveCSS('background-color', 'rgb(242, 240, 249)');
+    await expect.soft(sidebarMyProjectsBtn).toHaveCSS('background-color', SELECTED_BG);
 
     const boardsNormal = await readSidebarItemStyles(sidebarBoardsBtn);
-    expect(boardsNormal.bg).toBe('rgba(0, 0, 0, 0)');
-    expect(boardsNormal.color).toBe('rgb(24, 33, 55)');
-    expect(boardsNormal.iconColor).toBe('rgb(100, 107, 120)');
-    expect(boardsNormal.fontWeight).toBe('400');
+    expect.soft(boardsNormal.bg).toBe('rgba(0, 0, 0, 0)');
+    expect.soft(boardsNormal.color).toBe('rgb(24, 33, 55)');
+    expect.soft(boardsNormal.iconColor).toBe(TEXT_SECONDARY);
+    expect.soft(boardsNormal.fontWeight).toBe('400');
     await sidebarBoardsBtn.hover();
-    await expect(sidebarBoardsBtn).toHaveCSS('background-color', 'rgb(240, 241, 244)');
+    await expect.soft(sidebarBoardsBtn).toHaveCSS('background-color', cssColour(COLOR_FOUNDATION.neutral.sectionHover));
     await page.mouse.move(0, 0);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11a-sidebar-my-projects-selection.png') });
 
-    // 2. Select nested Project item -> ONLY child is #F2F0F9 / #5046C8 / 400; parent My Projects stays neutral
+    // 2. Select nested Project item -> ONLY child is selected background / text / 400; parent My Projects stays neutral
     const sidebarVillaBtn = page
       .getByRole('navigation', { name: 'My Work sections' })
       .getByRole('button', { name: 'Residential Villa', exact: true });
@@ -342,52 +343,55 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
     await expect(sidebarVillaBtn).toHaveAttribute('aria-current', 'page');
     await expect(sidebarMyProjectsBtn).not.toHaveAttribute('aria-current', 'page');
-    await expect(sidebarVillaBtn).toHaveCSS('background-color', 'rgb(242, 240, 249)');
+    await expect.soft(sidebarVillaBtn).toHaveCSS('background-color', SELECTED_BG);
     const villaStyles = await readSidebarItemStyles(sidebarVillaBtn);
-    expect(villaStyles.bg).toBe('rgb(242, 240, 249)');
-    expect(villaStyles.color).toBe('rgb(80, 70, 200)');
-    expect(villaStyles.fontWeight).toBe('400');
-    expect(villaStyles.beforeContent).toBe('none');
+    expect.soft(villaStyles.bg).toBe(SELECTED_BG);
+    expect.soft(villaStyles.color).toBe(PRIMARY_TEXT);
+    expect.soft(villaStyles.fontWeight).toBe('400');
+    expect.soft(villaStyles.beforeContent).toBe('none');
     const parentWhenChildActive = await readSidebarItemStyles(sidebarMyProjectsBtn);
-    expect(parentWhenChildActive.bg).toBe('rgba(0, 0, 0, 0)');
-    expect(parentWhenChildActive.color).toBe('rgb(24, 33, 55)');
-    expect(parentWhenChildActive.iconColor).toBe('rgb(100, 107, 120)');
-    await expect(page.locator('[data-testid="ask-search-send-btn"] .anticon-send')).toBeVisible();
+    expect.soft(parentWhenChildActive.bg).toBe('rgba(0, 0, 0, 0)');
+    expect.soft(parentWhenChildActive.color).toBe('rgb(24, 33, 55)');
+    expect.soft(parentWhenChildActive.iconColor).toBe(TEXT_SECONDARY);
+    // Inside a Project, AI & Search waits behind its own button.
+    await expect(page.getByRole('button', { name: 'Open AI and Search' })).toBeVisible();
     await page.mouse.move(0, 0);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11-sidebar-project-selection.png') });
 
-    // 3. Verify Boards, Tasks, Schedule, Meetings each receive exact #F2F0F9 / #5046C8 / 400 selection
+    // 3. Verify Boards, Tasks, Schedule, Meetings each receive exact selected background / text / 400 selection
     for (const secId of ['boards', 'tasks', 'schedule', 'meetings'] as const) {
       const btn = page.getByTestId(`sidebar-${secId}`);
       await btn.click();
       await page.mouse.move(0, 0);
       await expect(btn).toHaveAttribute('aria-current', 'page');
-      await expect(btn).toHaveCSS('background-color', 'rgb(242, 240, 249)');
+      await expect.soft(btn).toHaveCSS('background-color', SELECTED_BG);
       const s = await readSidebarItemStyles(btn);
-      expect(s.bg).toBe('rgb(242, 240, 249)');
-      expect(s.color).toBe('rgb(80, 70, 200)');
-      expect(s.iconColor).toBe('rgb(80, 70, 200)');
-      expect(s.fontWeight).toBe('400');
-      expect(s.beforeContent).toBe('none');
+      expect.soft(s.bg).toBe(SELECTED_BG);
+      expect.soft(s.color).toBe(PRIMARY_TEXT);
+      expect.soft(s.iconColor).toBe(PRIMARY_TEXT);
+      expect.soft(s.fontWeight).toBe('400');
+      expect.soft(s.beforeContent).toBe('none');
       if (secId === 'boards') {
         await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11b-sidebar-boards-selection.png') });
       }
     }
 
-    // 4. Verify Pin item selection uses identical #F2F0F9 / #5046C8 / 400 styling without parent/child double highlight
+    // 4. Verify Pin item selection uses identical selected background / text / 400 styling without parent/child double highlight
     const pinVillaRow = page.getByTestId(`quick-access-item-${proj1Id}`);
     const pinVillaBtn = pinVillaRow.locator('.cw-sidebar-pin-btn');
     await pinVillaBtn.click();
     await page.mouse.move(0, 0);
     await expect(pinVillaBtn).toHaveAttribute('aria-current', 'page');
     await expect(pinVillaRow).toHaveAttribute('data-active', 'true');
-    await expect(pinVillaRow).toHaveCSS('background-color', 'rgb(242, 240, 249)');
+    await expect.soft(pinVillaRow).toHaveCSS('background-color', SELECTED_BG);
     await expect(sidebarVillaBtn).not.toHaveAttribute('aria-current', 'page');
     await expect(sidebarMyProjectsBtn).not.toHaveAttribute('aria-current', 'page');
+    // Waits for the short colour change to finish.
+    await expect(pinVillaBtn).toHaveCSS('color', PRIMARY_TEXT);
     const pinStyles = await readSidebarItemStyles(pinVillaBtn);
-    expect(pinStyles.color).toBe('rgb(80, 70, 200)');
-    expect(pinStyles.iconColor).toBe('rgb(80, 70, 200)');
-    expect(pinStyles.fontWeight).toBe('400');
+    expect.soft(pinStyles.color).toBe(PRIMARY_TEXT);
+    expect.soft(pinStyles.iconColor).toBe(PRIMARY_TEXT);
+    expect.soft(pinStyles.fontWeight).toBe('400');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11c-sidebar-pin-selection.png') });
 
     await sidebarVillaBtn.click();
@@ -419,19 +423,15 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.mouse.move(0, 0);
     await expect(page.getByTestId('global-nav-projects')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('global-nav-my_work')).not.toHaveAttribute('aria-current', 'page');
-    await expect(page.getByTestId('global-nav-projects')).toHaveCSS('background-color', 'rgb(243, 242, 252)');
+    await expect(page.getByTestId('global-nav-projects')).toHaveCSS('background-color', SELECTED_BG);
     await expect(page.getByTestId('global-nav-my_work')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(sidebarVillaBtn).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    const activeTab = page.getByTestId('projects-filter-active');
-    const archivedTab = page.getByTestId('projects-filter-archived');
+    await expect.soft(sidebarVillaBtn).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const activeTab = page.getByRole('tab', { name: 'Active', exact: true });
+    const archivedTab = page.getByRole('tab', { name: 'Archived', exact: true });
     await expect(activeTab).toHaveAttribute('aria-selected', 'true');
-    const activeTabStyle = await activeTab.evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return { bg: cs.backgroundColor, color: cs.color, border: cs.borderTopColor };
-    });
-    expect(activeTabStyle.bg).toBe('rgb(243, 242, 252)');
-    expect(activeTabStyle.color).toBe('rgb(80, 70, 200)');
-    expect(activeTabStyle.border).toBe('rgb(220, 216, 255)');
+    // Official Ant Design tabs: the active one has the brand colour and no box.
+    await expect(activeTab).toHaveCSS('color', PRIMARY_TEXT);
+    await expect(activeTab).toHaveCSS('background-color', CLEAR);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '13-projects-segmented-control.png') });
     await archivedTab.click();
     await expect(archivedTab).toHaveAttribute('aria-selected', 'true');
@@ -448,11 +448,11 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.waitForTimeout(300);
     const darkHome = await page.evaluate(() => ({
       bg: getComputedStyle(document.querySelector('.cw-home-stage')!).backgroundColor,
-      // Module icons keep their semantic colour in Dark through the shared tile tokens.
+      // Module icons use the official dark text colour.
       myWorkIcon: getComputedStyle(document.querySelector('[data-testid="home-dest-my_work"] .cw-home-tile-icon')!).color
     }));
-    expect(darkHome.bg).toBe('rgb(17, 21, 33)');
-    expect(darkHome.myWorkIcon).toBe('rgb(197, 192, 250)');
+    expect.soft(darkHome.bg).toBe('rgb(0, 0, 0)');
+    expect.soft(darkHome.myWorkIcon).toBe(DARK_TEXT);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '10-dark-appearance.png') });
 
     // Dark mode sidebar selection uses mode-specific dark equivalent tokens (not Light #F2F0F9)
@@ -460,9 +460,9 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await sidebarBoardsBtn.click();
     await page.mouse.move(0, 0);
     await expect(sidebarBoardsBtn).toHaveAttribute('aria-current', 'page');
-    await expect(sidebarBoardsBtn).toHaveCSS('background-color', 'rgba(121, 113, 228, 0.16)');
-    await expect(sidebarBoardsBtn).toHaveCSS('color', 'rgb(181, 176, 247)');
-    await expect(sidebarBoardsBtn).toHaveCSS('font-weight', '400');
+    await expect.soft(sidebarBoardsBtn).toHaveCSS('background-color', DARK_PRIMARY_BG);
+    await expect.soft(sidebarBoardsBtn).toHaveCSS('color', 'rgb(101, 169, 243)');
+    await expect.soft(sidebarBoardsBtn).toHaveCSS('font-weight', '400');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '10b-dark-sidebar-selection.png') });
 
     expect(pageErrors).toEqual([]);
@@ -594,7 +594,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.goto(`/projects/${projectId}/tasks`);
     const stoneRow = page.getByTestId('task-row').filter({ hasText: 'Approve facade stone sample' });
     await expect(stoneRow).toBeVisible();
-    await expect(page.getByRole('button', { name: /Actions for / })).toHaveCount(0);
+    await expect(stoneRow.getByRole('button', { name: /Actions for / })).toHaveCount(0);
     await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '17-tasks-no-three-dots.png') });
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openModule, chooseOption } from './adaptive-ui-helpers';
+import { openModule, createAndOpenProject } from './adaptive-ui-helpers';
 import { computePayloadDigest } from '@cwos/sync-contracts';
 import { expectStoredNote, noteRow, writeNote } from './project-notes';
 
@@ -43,17 +43,21 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await page.getByTestId('add-section-btn').click();
     await expect(page.getByTestId('shared-hierarchy-sections')).toContainText('Civic Work');
 
+    const { sections } = (await (await page.request.get('/v1/projects/hierarchy')).json()) as { sections: Array<{ id: string; name: string }> };
+    await createAndOpenProject(page, 'Offline Civic Library', { sectionId: sections.find((x) => x.name === 'Civic Work')!.id });
+    await openModule(page, 'projects');
+
     // 3. Drop offline via Chromium network control -> Offline indicator appears cleanly
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
     await expect(page.getByTestId('global-offline-indicator')).toHaveText('Offline');
 
-    // Create a Project offline inside the Section -> lands in Work Space & saves atomically to IndexedDB
+    // A browser cannot make the Project folder, so New Project explains it instead of saving something incomplete.
     await page.getByTestId('new-project-button').click();
     await page.getByLabel(/Project name/i).fill('Offline Civic Library');
-    await chooseOption(page, page.getByLabel(/Section \(optional\)/i), 'Civic Work');
-    await page.getByTestId('confirm-new-project').click();
-
+    await expect(page.getByTestId('confirm-new-project')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' }).click();
     await expect(page.getByRole('heading', { name: 'Offline Civic Library' })).toBeVisible();
 
     // Save an offline Project Note in Overview -> persists inside IndexedDB

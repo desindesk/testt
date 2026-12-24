@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { openModule, chooseOption, acceptTerms } from './adaptive-ui-helpers';
+import { openModule, chooseOption, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 
 test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Groups, Access & Lifecycle', () => {
   test('verifies full-stack Global Projects, compact rows, Section/Subsection hierarchy, My Projects filtering, Project Team/Groups/Access separation, Archive/Trash/Restore, live revocation & Mobile layout', async ({
     page,
     request
   }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(240_000);
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // 1. Sign up & create Organisation as Owner ("Atelier Five")
@@ -72,7 +72,12 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByLabel(/Project name/i).fill('Museum North');
     await chooseOption(page, page.getByLabel('Section (optional)'), 'Architecture');
     await chooseOption(page, page.getByLabel('Subsection (optional)'), 'Civic');
-    await page.getByTestId('confirm-new-project').click();
+    // A browser cannot make the Project folder, so the form explains it and creates nothing.
+    await expect(page.getByTestId('confirm-new-project')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    const { sections, subsections } = (await (await page.request.get('/v1/projects/hierarchy')).json()) as { sections: Array<{ id: string; name: string }>; subsections: Array<{ id: string; sectionId: string }> };
+    const architecture = sections.find((s) => s.name === 'Architecture')!;
+    await createAndOpenProject(page, 'Museum North', { sectionId: architecture.id, subsectionId: subsections.find((s) => s.sectionId === architecture.id)!.id });
 
     await expect(page.getByRole('heading', { name: 'Museum North' })).toBeVisible();
     const listRes = await page.request.get('/v1/projects');
@@ -158,9 +163,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
 
     // Member A creates "Solo Brief" (Member A only; no Admin involvement!)
     await openModule(memberAPage, 'projects');
-    await memberAPage.getByTestId('new-project-button').click();
-    await memberAPage.getByLabel(/Project name/i).fill('Solo Brief');
-    await memberAPage.getByTestId('confirm-new-project').click();
+    await createAndOpenProject(memberAPage, 'Solo Brief');
     await expect(memberAPage.getByRole('heading', { name: 'Solo Brief' })).toBeVisible();
 
     // Owner checks Global Projects -> sees BOTH Museum North & Solo Brief; checks My Work -> My Projects -> sees ONLY Museum North (NO Solo Brief!), NO + New Project!
@@ -213,7 +216,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // Manage Project Access -> give Member B direct Edit WITHOUT adding Member B to Project Team; verify Owner cannot be lowered!
     await page.getByTestId('manage-project-access-btn').click();
     const memBRow = page.getByTestId(`project-access-row-${memB.membershipId}`);
-    await chooseOption(page, memBRow.getByRole('combobox'), 'Edit');
+    await chooseOption(page, memBRow.getByRole('combobox'), 'Direct: Edit');
     await expect(page.getByTestId('manage-project-access-btn')).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
     await expect(page.getByTestId('project-team-members-section')).not.toContainText('member.b@atelier.test');

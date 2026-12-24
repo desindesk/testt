@@ -654,6 +654,47 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
       'In Meetings, choose New Meeting. In Schedule, use New Event under Calendar or New Reminder under Reminders. Confirm the Project shown in the form before saving a Project item.'
   },
   {
+    id: 'send_invitations',
+    category: 'Tasks, Schedule & Reminders',
+    title: 'Save, then Send invitations',
+    summary:
+      'Saving an Event or Meeting tells nobody. Choose Send to review who gets a new invitation, an update or a cancellation, and then confirm. People outside your Organisation get an email with a calendar file and a page where they can answer without an account.'
+  },
+  {
+    id: 'repeating_items',
+    category: 'Tasks, Schedule & Reminders',
+    title: 'Change a repeating Event or Meeting',
+    summary:
+      'When you change, move, cancel or delete one, choose this one, this and future ones, or the entire series. In Week, drag an item to another day or hour, or drag its lower edge to change the end. With the keyboard, focus the item and press Alt with an arrow key.'
+  },
+  {
+    id: 'recently_deleted_schedule',
+    category: 'Tasks, Schedule & Reminders',
+    title: 'Bring back a deleted Event or Meeting',
+    summary: 'Open Recently deleted in Schedule or Meetings and choose Restore. Items stay there for 30 days. Restoring sends nothing.'
+  },
+  {
+    id: 'item_attachments',
+    category: 'Files, Libraries & Storage',
+    title: 'Link a file to an Event or Meeting',
+    summary:
+      'Add attachment links a file that is already in a Project or the Library. It is not copied or uploaded, and the link gives nobody access to the file. People who cannot open the file see that there is one, but not its name.'
+  },
+  {
+    id: 'brief_me',
+    category: 'Search & AI',
+    title: 'Brief Me and What Needs Attention?',
+    summary:
+      'Type either one in AI & Search. Brief Me lists what is due and planned today and in the next 7 days. What Needs Attention? lists overdue and upcoming Tasks, unassigned Tasks in a Project, and changes you have not sent. Both list current records by fixed rules. You can also type a reminder, for example "Remind me to call the client tomorrow at 5pm". Nothing is created until you save the form.'
+  },
+  {
+    id: 'export_data',
+    category: 'Files, Libraries & Storage',
+    title: 'Export your data',
+    summary:
+      'Export Project Data is in the Project menu for people with Full Access. Owners and Admins export the Organisation from Organisation Settings. Everyone can export their own data from My Profile, Account & Security. The ZIP contains Creative Work OS records and a list of your files. The files stay in your own storage.'
+  },
+  {
     id: 'storage_libraries',
     category: 'Files, Libraries & Storage',
     title: 'Where your Project files are kept',

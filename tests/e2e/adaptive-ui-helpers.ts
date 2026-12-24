@@ -19,6 +19,8 @@ export function cssColour(colour: string): string {
 const LIGHT = theme.getDesignToken({ algorithm: theme.defaultAlgorithm, token: LIGHT_ANTD_COLOR_TOKENS });
 const DARK = theme.getDesignToken({ algorithm: theme.darkAlgorithm });
 export const TEXT = cssColour(LIGHT.colorText);
+export const TEXT_SECONDARY = cssColour(LIGHT.colorTextSecondary);
+export const DARK_PRIMARY_BG = cssColour(DARK.colorPrimaryBg);
 export const DARK_TEXT = cssColour(DARK.colorText);
 export const SELECTED_BG = cssColour(LIGHT.colorPrimaryBg);
 export const PRIMARY = cssColour(LIGHT.colorPrimary);
@@ -57,6 +59,19 @@ export async function post<T>(page: Page, url: string, data: unknown): Promise<T
   expect(res.ok(), `${url}: ${res.status()}`).toBe(true);
   return (await res.json()) as T;
 }
+
+/** Projects start with a real folder, which only the desktop app can make, so browser tests create them through the API and open them. */
+export async function createAndOpenProject(page: Page, name: string, place: { sectionId?: string; subsectionId?: string } = {}) {
+  const { projectId } = await post<{ projectId: string }>(page, '/v1/projects', { name, idempotencyKey: crypto.randomUUID(), ...place });
+  await page.reload();
+  await openProject(page, projectId);
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+  return projectId;
+}
+
+/** The value an Ant Design Select shows for a labelled field. */
+export const chosenIn = (scope: Page | Locator, label: string | RegExp) =>
+  scope.locator('.ant-select').filter({ has: ('page' in scope ? scope.page() : scope).getByLabel(label) });
 
 export async function seedProject(page: Page, name: string, files: string[]) {
   const { projectId } = await post<{ projectId: string }>(page, '/v1/projects', { name, idempotencyKey: crypto.randomUUID() });
@@ -181,6 +196,14 @@ export async function chooseOption(page: Page, select: Locator, label: string | 
   const combobox = (await select.getAttribute('role')) === 'combobox' ? select : select.getByRole('combobox').first();
   await combobox.click();
   const exact = typeof label === 'string' ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : label;
-  await openSelectOptions(page).filter({ hasText: exact }).first().click();
+  const option = openSelectOptions(page).filter({ hasText: exact }).first();
+  await openSelectOptions(page).first().waitFor();
+  // A long list draws only what is in view, so scroll until the option exists.
+  for (let step = 0; step < 60 && !(await option.count()); step += 1) {
+    await openSelectOptions(page).last().hover();
+    await page.mouse.wheel(0, step === 0 ? -20_000 : 200);
+    await page.waitForTimeout(50);
+  }
+  await option.click();
   await expect(openSelectOptions(page)).toHaveCount(0);
 }

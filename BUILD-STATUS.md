@@ -233,3 +233,19 @@ Evidence: [CWOS-UX-101-LOCAL-DISK-EVIDENCE-2026-12-23](CWOS-UX-101-LOCAL-DISK-EV
 - **Local development:** `dev:api` in `.claude/launch.json` runs `scripts/dev-api.ts`, an API with built-in sign-in for `dev:web`.
 - **Verified:** typecheck, lint and build exit 0. Unit and security 243 of 243, native 40 of 40, integration 103 of 103. The packaged Windows apps pass every check in `desktop-results.csv`. Browser suite: 11 pass, 14 fail, 1 skipped. 13 of the failures are the known ones. `flexible-workspace` failed once and passed three of three alone.
 - **2026-12-23 Windows exe refresh (UX-101 included):** `npm run build` and all three `package:desktop` editions exit 0, unsigned. Installers: `release/Creative Work OS Setup 0.1.0.exe` (SHA-256 `27dc09cc…011a31a`), `release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe` (`dcba4f8f…b70acb4`), `release-populate/creative os populate Setup 0.1.0.exe` (`b70a0bab…8ca8286`). Each unpacked exe started on a clean profile without page errors; populate also started on a copy of existing data with the same Project counts. The installers were not run. `release-populate/win-unpacked` was replaced after the owner closed the app, and starts.
+
+## Specification audit and missing features · 2026-12-24
+
+Product and UX Revision 5 were compared with the code that actually runs. The pasted specifications were identical to the files in `doc/`. Migration `0025` is new.
+
+- **Account and Organisation (Product §3A, UX §§10, 39, 41):** confirming identity with a password or a fresh Google or Microsoft sign in, changing the password and email, adding a sign-in method, listing and ending sessions, deleting an account, Owner changes, Primary Owner transfer, deleting and recovering an Organisation, billing details, cancelling, and the payment page. Before, these controls did nothing or were missing.
+- **Security fixes:** adding a sign-in method accepted an unproven identity. A password reset link said the password had changed when it had not. Names of files linked to a Meeting were shown to people without access to the file.
+- **Export (UX §45):** a real ZIP for a Project, the Organisation or one person. It says what is missing.
+- **Schedule and Meetings (UX §§25, 26):** one form for new and existing items, repeats with scope, time zones, conflicts, a review before Send, invitation emails with a calendar file, an answer page without an account, reminders, real file links, Recently deleted, Undo for conversion, drag and keyboard moves, real length in Week. Agenda and Minutes use the rich-text editor and save on their own.
+- **Scheduler (`maintenance.module.ts`):** reminders are now delivered. Trial notices, read-only at expiry, Organisation deletion after 30 days, longer series, and emptying Trash after 30 days also run. `CWOS_MAINTENANCE=off` stops it.
+- **Notifications:** personal choices are applied to every notice, and emails are queued. A click opens the item.
+- **Search and AI (UX §42):** results open the exact record, invited people find their items, times are local, conversations are kept with the account, Brief Me and What Needs Attention? work, and a written reminder opens a form.
+- **Other:** Contact duplicates and merge, Add to Board, Dashboard numbers open those Tasks, hidden charts are remembered, Undo after deleting a Task, Ctrl or Cmd+K inside a Project, Copy link for Projects and Meetings, and selected items keep their colour on hover. The Home row of a Member shows the five destinations of the specification. It also showed Settings.
+- **Browser tests:** the outdated tests now describe the approved design and pass. New ones: `schedule-and-account`, `search-and-notifications`, `records-and-contacts`.
+
+VERIFICATION_PLACEHOLDER

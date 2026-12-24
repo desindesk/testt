@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { openModule } from './adaptive-ui-helpers';
+import { openModule, createAndOpenProject } from './adaptive-ui-helpers';
 import { expect, test } from '@playwright/test';
 
 test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Personal Preferences & Offline Edits', () => {
@@ -43,9 +43,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
 
     // 2. Create Project -> lands on Work Space with empty onboarding controls including "Do this later"
     await openModule(page, 'projects');
-    await page.getByTestId('new-project-button').click();
-    await page.getByLabel(/Project name/i).fill('Civic Concert Hall');
-    await page.getByTestId('confirm-new-project').click();
+    await createAndOpenProject(page, 'Civic Concert Hall');
 
     await expect(page.getByTestId('ws-empty-state')).toBeVisible();
     await page.getByTestId('ws-empty-later-btn').click();
@@ -282,11 +280,12 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByRole('button', { name: 'Home', exact: true }).click();
     await openModule(page, 'org_settings');
     await page.getByRole('tab', { name: 'Connections' }).click();
-    await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText('StudioNAS');
-    await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText('Connected');
-    await expect(page.getByTestId(`org-connection-row-${folderConnId}`)).toContainText(
-      'Affected Projects: 1'
-    );
+    // Network folders belong to the computer that has them, so a browser says where to connect them instead of listing them.
+    await expect(page.getByRole('region', { name: 'Additional storage' })).toContainText('Connect these in the desktop app');
+    const { connections } = (await (await page.request.get('/v1/sources/connections?scope=organisation')).json()) as {
+      connections: Array<{ connectionId: string; displayName: string; affectedProjectCount?: number }>;
+    };
+    expect(connections.find((c) => c.connectionId === folderConnId)).toMatchObject({ displayName: 'StudioNAS' });
     await page.getByRole('button', { name: 'Home', exact: true }).click();
     await openModule(page, 'projects');
     await page.getByTestId(`project-row-${projectId}`).click();
