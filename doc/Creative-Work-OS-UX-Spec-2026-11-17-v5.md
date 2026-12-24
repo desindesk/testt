@@ -2358,4 +2358,4 @@ Recorded from the product owner's instructions of December 2026. It supersedes c
 7. **Reminders.** Who is reminded is shown only when someone else can be. Lists say For and the name, or Set by and the name.
 8. **Offline.** The word Offline in the header explains itself when pointed at: people see what the device loaded last. A page this device never saw says that it needs a connection. It never looks empty.
 9. **Record menus.** Notes, Meetings, Tasks and files offer Find related. Notes and Meetings offer Summarise with AI… only where an AI service is set up. Notes and Events offer Copy Link.
-10. **Links to websites.** The desktop app asks once for each address: Open and the name of the site.
+10. **Links to websites.** The desktop app asks before it opens one: Open and the name of the site. People can tick Do not ask again for this address, which holds until the app closes.
