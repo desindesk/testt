@@ -444,6 +444,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const menuItems = menuProject ? projectMenu(menuProject) : menuRow && 'folder' in menuRow ? folderMenu(menuRow.folder) : [];
   const missing = Boolean(folderId && !openSection && !openSubsection && loadState === 'ready' && sections.length > 0);
   const empty = inLifecycle.length === 0 && (lifecycleFilter !== 'active' || sections.length === 0 || !canManageHierarchy);
+  /** In a Section, its own Projects. */
+  const here = !folderId || missing ? inLifecycle.length : inLifecycle.filter((p) => p.sectionId === folderId || p.subsectionId === folderId).length;
   const rowHeight = useRowHeight();
   const modalSubsections = moveSectionId ? sortedSubsections.filter((s) => s.sectionId === moveSectionId) : [];
 
@@ -451,7 +453,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <div className="cw-projects-head">
         <h1>{openSubsection?.name ?? openSection?.name ?? 'Projects'}</h1>
-        <span className="cw-quiet" data-testid="projects-count">{inLifecycle.length} {{ active: 'active', archived: 'archived', trashed: 'in Trash' }[lifecycleFilter]}</span>
+        <span className="cw-quiet" data-testid="projects-count">{here} {{ active: 'active', archived: 'archived', trashed: 'in Trash' }[lifecycleFilter]}</span>
         {onChangeLifecycleFilter ? (
           <SegmentedControl ariaLabel="Project lifecycle filter" value={lifecycleFilter} onChange={onChangeLifecycleFilter} options={[
             { id: 'active', label: 'Active', testId: 'projects-filter-active' }, { id: 'archived', label: 'Archived', testId: 'projects-filter-archived' }, { id: 'trashed', label: 'Trash', testId: 'projects-filter-trashed' }]} />

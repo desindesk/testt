@@ -190,7 +190,7 @@ export const ExplorerTile: React.FC<ExplorerTileProps> = ({ id, kind, name, icon
         {marks}
         {tools}
       </div>
-      {kind === 'folder' ? null : <><div className="cw-tile-text">{description}</div><div className="cw-tile-foot">{stage}{progress}</div></>}
+      {kind === 'folder' ? null : <><div className="cw-tile-text">{typeof description === 'string' ? <span>{description}</span> : description}</div><div className="cw-tile-foot">{stage}{progress}</div></>}
     </div>
   </div>
 );

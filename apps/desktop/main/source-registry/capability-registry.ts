@@ -25,6 +25,8 @@ import {
 import {
   ObservedFileEntry,
   extractFileIdentityEvidence,
+  identityKeys,
+  indexObserved,
   matchObservedIdentity
 } from '../../utility/file-identity/file-identity';
 import { LocalFileMetadataSummary, inspectMetadataOnly } from '../../utility/indexing/metadata-indexer';
@@ -465,9 +467,34 @@ export class SourceCapabilityRegistry {
     fullPath: string;
     providerKind: StorageProviderKind;
     priorEntriesInConnection: Map<string, BoundConnectionEntry>;
+    known: Map<string, Set<string>>;
   }): string {
+    const keys = identityKeys(params.observed.evidence);
+    const remember = (id: string) => {
+      for (const key of keys) {
+        const ids = params.known.get(key);
+        if (ids) ids.add(id); else params.known.set(key, new Set([id]));
+      }
+    };
+    const candidates = new Set(keys.flatMap((key) => [...(params.known.get(key) ?? [])]));
     // 1. Check same connection's prior entries first (verified rename/move within root)
-    for (const [existingId] of params.priorEntriesInConnection) {
+    for (const existingId of candidates) {
+      const existingPhys = this.physicalIdentities.get(existingId);
+      if (
+        existingPhys &&
+        params.priorEntriesInConnection.has(existingId) &&
+        evaluatePhysicalIdentityConfidence(existingPhys.evidence, params.observed.evidence) === 'certain'
+      ) {
+        existingPhys.evidence = params.observed.evidence;
+        existingPhys.lastKnownFullPath = params.fullPath;
+        existingPhys.sourceRevision += 1;
+        remember(existingId);
+        return existingId;
+      }
+    }
+
+    // 2. Check all tracked physical identities for verified overlap (e.g. parent folder + individual file)
+    for (const existingId of candidates) {
       const existingPhys = this.physicalIdentities.get(existingId);
       if (
         existingPhys &&
@@ -475,18 +502,7 @@ export class SourceCapabilityRegistry {
       ) {
         existingPhys.evidence = params.observed.evidence;
         existingPhys.lastKnownFullPath = params.fullPath;
-        existingPhys.sourceRevision += 1;
-        return existingId;
-      }
-    }
-
-    // 2. Check all tracked physical identities for verified overlap (e.g. parent folder + individual file)
-    for (const [existingId, existingPhys] of this.physicalIdentities) {
-      if (
-        evaluatePhysicalIdentityConfidence(existingPhys.evidence, params.observed.evidence) === 'certain'
-      ) {
-        existingPhys.evidence = params.observed.evidence;
-        existingPhys.lastKnownFullPath = params.fullPath;
+        remember(existingId);
         return existingId;
       }
     }
@@ -501,6 +517,7 @@ export class SourceCapabilityRegistry {
       isDirectory: params.observed.isDirectory,
       lastKnownFullPath: params.fullPath
     });
+    remember(newId);
     return newId;
   }
 
@@ -675,12 +692,13 @@ export class SourceCapabilityRegistry {
     const priorEntries = new Map(conn.entriesByIdentityId);
     const nextEntries = new Map<string, BoundConnectionEntry>();
     let ambiguousCount = 0;
+    const seen = indexObserved(scanEntries);
 
     // Step A: Reconcile prior entries for rename, ambiguous swap, or deletion
     for (const [identityId, priorItem] of priorEntries) {
       const phys = this.physicalIdentities.get(identityId);
       if (!phys) continue;
-      const matchRes = matchObservedIdentity(phys.evidence, scanEntries);
+      const matchRes = matchObservedIdentity(phys.evidence, seen);
       if (matchRes.status === 'ambiguous') {
         ambiguousCount += 1;
         // Preserve prior identity & metadata, mark identity_ambiguous — NEVER auto-retarget to same filename!
@@ -704,6 +722,15 @@ export class SourceCapabilityRegistry {
       }
     }
 
+    /** Which tracked identities can match, by what a certain match must share. */
+    const known = new Map<string, Set<string>>();
+    for (const [id, phys] of this.physicalIdentities) {
+      for (const key of identityKeys(phys.evidence)) {
+        const ids = known.get(key);
+        if (ids) ids.add(id); else known.set(key, new Set([id]));
+      }
+    }
+
     // Step B: Populate all currently scanned entries using verified physical identity matching
     for (const entry of scanEntries) {
       const fullPath =
@@ -713,7 +740,8 @@ export class SourceCapabilityRegistry {
         observed: entry,
         fullPath,
         providerKind: conn.providerKind,
-        priorEntriesInConnection: priorEntries
+        priorEntriesInConnection: priorEntries,
+        known
       });
 
       const priorMatch = priorEntries.get(identityId);

@@ -264,3 +264,13 @@ Branch `suggestions`, local commits on top of `fac2d0d`. Not pushed. Reports, pi
 - **Not checked:** Windows, macOS, network and cloud storage, real phones, real screen readers, PostgreSQL 17 for the new code.
 - **Installers:** the standard app and the Local Demo for Windows were built from this code. Neither was started on Windows.
 - **Next:** the owner checklist, then the owner's decision about pushing and about the specification amendments.
+
+## Projects and Work Space like a file manager · 2026-12-24
+
+Branch `suggestions`. Reports, checklist and pictures: `audit-output/CWOS-EXPLORER-REDESIGN/` ([summary](audit-output/CWOS-EXPLORER-REDESIGN/IMPLEMENTATION-SUMMARY.md)).
+
+- **Built (owner request of 24 December):** the sidebar has no list of Projects. Projects and Work Space share a list with folders (Details) and tiles of one open folder (Tiles, without a tree, as the owner asked). Every page starts with Back and the path, and folders have Up. The open folder is part of the address.
+- **For developers:** `packages/ui/src/explorer/`, `packages/ui/src/shell/PageNav.tsx`, `GET /v1/projects/facts`, `apps/web/src/api/sourceEntries.ts`. Saved views have `viewMode`, `sortDirection`, `hiddenColumns` and `projectsView`. No database change.
+- **Fixed on the way:** the desktop app listed only 200 files of a Project, and compared every file with every other one when it read a folder.
+- **Checked:** build, lint, 268 unit, 121 integration, 17 security and 49 browser tests, and 14 desktop steps with real folders in Electron on Linux, also with 9,000 files.
+- **Not checked:** Windows, macOS, network and cloud storage, real phones, screen readers, and the look against `CWOS-Explorer.html`, which was not attached.

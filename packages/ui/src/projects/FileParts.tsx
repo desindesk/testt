@@ -299,10 +299,11 @@ export const FileDetails: React.FC<{ rowId: string; name: string; rows: Array<re
     const at = row?.getBoundingClientRect();
     const height = box.offsetHeight;
     const width = box.offsetWidth;
-    // Below the row when there is room, otherwise above it, and always inside the window.
+    // Below the row when there is room. Otherwise at its far end, so the name in the row and the head of the page stay in view.
     const below = (at?.bottom ?? 80) + 4;
-    const top = below + height <= window.innerHeight - 8 ? below : Math.max(8, (at?.top ?? 80) - height - 4);
-    setPlace({ top, left: Math.max(8, Math.min((at?.left ?? 0) + 40, window.innerWidth - width - 8)) });
+    const fits = below + height <= window.innerHeight - 8;
+    const left = fits ? (at?.left ?? 0) + 40 : (at?.right ?? window.innerWidth) - width - 84;
+    setPlace({ top: fits ? below : Math.max(8, window.innerHeight - height - 8), left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) });
     box.focus({ preventScroll: true });
   }, [rowId]);
   return createPortal(

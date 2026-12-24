@@ -125,3 +125,12 @@ Full list: [20-REMAINING-ISSUES.md](docs/ux-upgrade/2026-12-24-0441/20-REMAINING
 - **Two native tests cannot pass in a Linux container as administrator**: the system keyring and the read-only folder. They are unchanged.
 - **The floating AI button can cover a row until the page is scrolled** (UX-137, option A, chosen by the owner).
 - **Moving a real file has no Undo.**
+
+## Projects and Work Space · 2026-12-24
+
+Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-ISSUES.md).
+
+- **The specification text still describes My Projects in the sidebar.** It needs a dated amendment by the owner.
+- **The desktop app reads at most 10,000 items from a local folder and 2,000 from a cloud folder,** and the page does not say when it stops there.
+- **A file has no owner and a Project has no lead in the data,** so no such value is shown.
+- **The browser button does not ask before it leaves a dialog** in the middle of the page. Side panels ask.

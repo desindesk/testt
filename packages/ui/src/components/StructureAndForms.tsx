@@ -1,8 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Tabs as AntTabs, Button as AntButton } from 'antd';
+import { Tabs as AntTabs } from 'antd';
 import { EmptyState, LoadingState, SemanticBanner } from './DesignSystemPrimitives';
 import { Button } from './Button';
-import { ChevronIcon } from './Icons';
 
 export interface TabItem {
   id: string;

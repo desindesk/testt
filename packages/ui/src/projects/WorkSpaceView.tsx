@@ -379,6 +379,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const [dragWidth, setDragWidth] = useState<{ id: string; width: number } | null>(null);
   const widthOf = (id: string, first: number) => (dragWidth?.id === id ? dragWidth.width : preferences.columnWidths[id] ?? first);
   const shownColumns = columns.filter((col) => !(preferences.hiddenColumns ?? []).includes(col.id));
+  /** Deep folders stop moving to the right at half of the column, so every name stays readable. */
+  const indent = (depth: number) => Math.min(depth * 22, Math.round(widthOf('name', NAME_WIDTH) * 0.45));
   const gridTemplateColumns = `minmax(${widthOf('name', NAME_WIDTH)}px, 1fr) ${shownColumns.map((col) => `${widthOf(col.id, col.width)}px`).join(' ')} 72px`;
 
   const distinctApplications = useMemo(() => {
@@ -730,7 +732,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const renderFileRow = (entry: WorkSpaceEntryItem, depth: number) => (
     <div key={entry.inclusionId} className="cw-pinnable-row cw-ws-row" role="row" aria-level={depth + 1} aria-selected={selected.includes(entry.inclusionId)} data-row={entry.inclusionId} data-hidden-item={entry.hiddenFromSection || undefined}
       data-testid={`ws-file-row-${entry.inclusionId}`} style={{ gridTemplateColumns }} {...fileEvents(entry)}>
-      <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: depth * 22 + 28 }}>
+      <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: indent(depth) + 28 }}>
         <FileTypeIcon name={entry.displayName} />
         <span title={entry.displayName}>{entry.displayName}</span>
         {marks(entry)}
@@ -789,7 +791,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     return (
       <div key={node.key} role="row" aria-level={depth + 1} aria-expanded={expanded} aria-selected={selected.includes(node.id)} className="cw-pinnable-row cw-ws-folder" data-depth={Math.min(depth, 2)} data-row={node.id} data-hidden-item={node.hiddenFromSection || undefined}
         data-testid={`ws-folder-heading-${node.key}`} {...folderEvents(node)}>
-        <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: depth * 22 }}>
+        <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: indent(depth) }}>
           <AntButton type="text" size="small" className="cw-fold" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${node.displayName}`} disabled={narrowed} onClick={(e) => { e.stopPropagation(); toggleFolder(node.key); }} onDoubleClick={(e) => e.stopPropagation()}><ChevronIcon expanded={expanded} size={12} /></AntButton>
           <FolderMark />
           <span title={node.displayName}>{node.displayName}</span>

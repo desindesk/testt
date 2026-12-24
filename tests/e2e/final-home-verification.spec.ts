@@ -407,7 +407,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.getByTestId('global-nav-my_work')).not.toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('global-nav-projects')).toHaveCSS('background-color', SELECTED_BG);
     await expect(page.getByTestId('global-nav-my_work')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect.soft(sidebarVillaBtn).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect.soft(page.getByTestId('sidebar-tasks')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     const activeTab = page.getByRole('tab', { name: 'Active', exact: true });
     const archivedTab = page.getByRole('tab', { name: 'Archived', exact: true });
     await expect(activeTab).toHaveAttribute('aria-selected', 'true');
