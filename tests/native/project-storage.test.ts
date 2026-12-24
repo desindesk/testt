@@ -4,7 +4,7 @@ import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asBrand, computeOfflineLeaseExpiryIso } from '@cwos/domain';
 import { signOfflineLeaseBody } from '../../apps/api/src/modules/sync/sync.module';
 import {
@@ -91,12 +91,24 @@ describe('Project storage on this computer (UX-101)', () => {
     registry.listSectionEntries({ contextId: projectId, sectionScope: 'work_space' }).entries;
   const listing = () => fsSync.readdirSync(studio).sort();
 
+  let refusal: { mockRestore: () => void } | null = null;
   function denyWriting(folder: string) {
     if (process.platform === 'win32') execFileSync('icacls', [folder, '/deny', `${os.userInfo().username}:(WD,AD)`], { stdio: 'ignore' });
     else fsSync.chmodSync(folder, 0o555);
     locked.push(folder);
+    // Administrator accounts, as on build servers, can write anyway. The refusal then comes from here, with the system's own error.
+    const probe = path.join(folder, 'probe');
+    try { fsSync.mkdirSync(probe); } catch { return; }
+    fsSync.rmdirSync(probe);
+    const mkdir = fs.mkdir;
+    refusal = vi.spyOn(fs, 'mkdir').mockImplementation(async (target, options) => {
+      if (path.dirname(String(target)) === folder) throw Object.assign(new Error(`EPERM: operation not permitted, mkdir '${String(target)}'`), { code: 'EPERM' });
+      return mkdir(target, options);
+    });
   }
   function allowWriting(folder: string) {
+    refusal?.mockRestore();
+    refusal = null;
     if (process.platform === 'win32') execFileSync('icacls', [folder, '/remove:d', os.userInfo().username], { stdio: 'ignore' });
     else fsSync.chmodSync(folder, 0o755);
   }

@@ -115,4 +115,4 @@ Native Project file pins are device-local and are shown only when the source can
 - **Export files are kept in the database request, not in a file store.** A very large Organisation may need a background job.
 - **The owner's approved changes UX-009, UX-011 and parts of UX-033 are still not built,** because the locked specifications were not amended.
 - **Home layouts:** Preferences offers three Home layouts. The specification describes one fixed Home. This was left for the owner to decide.
-- **Native tests on Linux:** four fail here, the same four as before this work: the Electron start, file rename identity, Trash preference and a read-only folder. The container runs as root without a desktop. Windows and macOS were not run.
+- **Native tests on Linux:** three fail here, as before this work: the Electron start, file rename identity and Trash preference. They pass on Windows in CI. The container runs as root without a desktop. macOS has no result yet.
