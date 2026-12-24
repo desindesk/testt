@@ -115,4 +115,5 @@ Native Project file pins are device-local and are shown only when the source can
 - **Export files are kept in the database request, not in a file store.** A very large Organisation may need a background job.
 - **The owner's approved changes UX-009, UX-011 and parts of UX-033 are still not built,** because the locked specifications were not amended.
 - **Home layouts:** Preferences offers three Home layouts. The specification describes one fixed Home. This was left for the owner to decide.
-- **Native tests on Linux:** three fail here, as before this work: the Electron start, file rename identity and Trash preference. They pass on Windows in CI. The container runs as root without a desktop. macOS has no result yet.
+- **Native tests on Linux:** two fail here, as before this work: the Electron start and Trash preference. They pass on Windows in CI. The container runs as root without a desktop. macOS has no result yet.
+- **Linux reuses file numbers.** If a file is deleted and another is created at once, Linux can give it the same inode, and the app then takes it for the old file after an edit. Windows and macOS, the supported desktop systems, are not known to do this.
