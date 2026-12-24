@@ -53,6 +53,7 @@ import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { MeetingsModule, MeetingsService } from '../meetings/meetings.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
 import { SourcesModule, SourcesService } from '../sources/sources.module';
+import { TaskCoreModule } from '../tasks/task-core.service';
 import { TasksModule, TasksService } from '../tasks/tasks.module';
 import { VisualBoardsController, VisualBoardsService } from './visual-boards.service';
 
@@ -1535,7 +1536,7 @@ export class PinsController {
 }
 
 @Module({
-  imports: [PolicyModule, TasksModule, MeetingsModule, SourcesModule],
+  imports: [PolicyModule, TasksModule, MeetingsModule, SourcesModule, TaskCoreModule],
   controllers: [BoardsController, PinsController, VisualBoardsController],
   providers: [BoardsPinsService, VisualBoardsService],
   exports: [BoardsPinsService, VisualBoardsService]

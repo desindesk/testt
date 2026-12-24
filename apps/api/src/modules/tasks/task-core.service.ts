@@ -311,6 +311,14 @@ export class TaskCoreService {
     return row ? ((await this.hydrate(executor, auth, [row]))[0] ?? null) : null;
   }
 
+  /** The active Tasks among these that the caller may see. */
+  async listVisibleByIds(auth: AuthenticatedRequestContext, taskIds: readonly string[]): Promise<TaskSummaryRecord[]> {
+    if (!taskIds.length) return [];
+    const actor = this.requireMember(auth);
+    const res = await this.db.query<TaskRow>(`${TASK_SELECT} WHERE t.org_id = $1 AND t.id = ANY($2::uuid[]) AND t.lifecycle = 'active'`, [actor.orgId, taskIds]);
+    return this.hydrate(null, auth, res.rows);
+  }
+
   async listMyWork(auth: AuthenticatedRequestContext, lifecycle: 'active' | 'trashed') {
     const actor = this.requireMember(auth);
     const rows = await this.db.query<TaskRow>(

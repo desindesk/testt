@@ -4,6 +4,7 @@ import {
   BoardCanvasItem,
   BoardCanvasItemKind,
   BoardConnectorItem,
+  BoardRecordProgress,
   BoardShareAccessLevel,
   VisualBoardMeta,
   VisualBoardWorkspacePayload,
@@ -18,6 +19,7 @@ import { ArrowLeft, CloseIcon } from '../components/Icons';
 import { Dialog, PopoverMenu } from '../components/Overlays';
 import type { BoardPickerItem } from './BoardsWorkspace';
 import { RecordPicker } from './RecordPicker';
+import { showToast as showMessage } from '../components/Toast';
 import { STICKY_COLORS, VisualBoardCardRenderer } from './VisualBoardCardRenderer';
 import { Input, Select, Button as AntButton } from 'antd';
 import {
@@ -83,6 +85,8 @@ export interface VisualBoardStudioProps {
   onBrowseCwosRecords?: (params: { category?: string; q?: string }) => Promise<BoardPickerItem[]>;
   onPickNativeFile?: () => Promise<{ fileName: string; sourcePath: string; sourceIdentityId?: string } | null>;
   onPickNativeFolder?: () => Promise<{ folderName: string; sourcePath: string; sourceIdentityId?: string } | null>;
+  /** Saves the Progress of the file or the status of the Task itself, and answers with what the record holds then. */
+  onSetRecordProgress?: (item: BoardCanvasItem, value: string | null) => Promise<{ progress?: BoardRecordProgress; changedElsewhere?: boolean }>;
   onOpenCwosRecord?: (item: BoardCanvasItem) => void;
   onOpenFileRef?: (item: BoardCanvasItem) => void;
   onRevealFileRef?: (item: BoardCanvasItem) => void;
@@ -176,6 +180,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
   onBrowseCwosRecords,
   onPickNativeFile,
   onPickNativeFolder,
+  onSetRecordProgress,
   onOpenCwosRecord,
   onOpenFileRef,
   onRevealFileRef,
@@ -267,6 +272,21 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     setToast(msg);
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2600);
   }, []);
+
+  /** The record may be on this Board more than once, so every card of it follows. It is no part of the undo steps of the canvas. */
+  const setRecordProgress = async (item: BoardCanvasItem, value: string | null, undo = false): Promise<void> => {
+    const before = item.recordProgress!.value;
+    const label = String(item.payload.label ?? 'This item');
+    try {
+      const { progress, changedElsewhere } = await onSetRecordProgress!(item, value);
+      setItems((prev) => prev.map((one) => (one.sourceTargetId === item.sourceTargetId ? { ...one, recordProgress: progress } : one)));
+      if (changedElsewhere) showMessage(`Someone else changed ${label}. The card shows it as it is now.`);
+      else if (undo) showMessage(`${label} is as before`);
+      else showMessage(`${label} is updated`, () => (progress ? setRecordProgress({ ...item, recordProgress: progress }, before, true) : undefined));
+    } catch (cause) {
+      showMessage(cause instanceof Error ? cause.message : 'The change could not be saved. Try again.');
+    }
+  };
 
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const payloadTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -1022,6 +1042,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           isSelected={isSel}
           onUpdatePayload={handleUpdatePayload}
           onOpenNestedBoard={onOpenBoard}
+          onSetRecordProgress={onSetRecordProgress && !isRestricted && !presentationMode ? setRecordProgress : undefined}
           onOpenCwosRecord={onOpenCwosRecord}
           onOpenFileRef={onOpenFileRef}
           onRevealFileRef={onRevealFileRef}

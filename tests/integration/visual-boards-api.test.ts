@@ -262,4 +262,56 @@ describe('Visual Boards (Milanote-style Infinite Canvas) API Integration', () =>
     ]);
     expect(text).not.toMatch(/secret fee|Confidential|evil/);
   });
+
+  it('shows the Progress of files and the status of Tasks on a shared Board to each reader by their own access', async () => {
+    const owner = await seedActor({ email: 'owner@prog.test', sub: 'auth0|vp-owner' });
+    const viewer = await seedActor({ email: 'viewer@prog.test', sub: 'auth0|vp-viewer', orgId: owner.orgId });
+    const outsider = await seedActor({ email: 'outsider@prog.test', sub: 'auth0|vp-outsider', orgId: owner.orgId });
+    const send = async <T = Record<string, never>>(who: typeof owner, method: string, route: string, body?: unknown, status = method === 'POST' ? 201 : 200) => {
+      const res = await req(route, { method, headers: who.headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+      expect(res.status, `${method} ${route}`).toBe(status);
+      return res.json<T>();
+    };
+    const { projectId } = await send<{ projectId: string }>(owner, 'POST', '/v1/projects', { name: 'Harbour House', idempotencyKey: crypto.randomUUID() });
+    await send(owner, 'PUT', `/v1/projects/${projectId}/direct-grants/${viewer.membershipId}`, { level: 'view' });
+    const file = async (scope: 'work_space' | 'personal_workspace', name: string) => {
+      const { connectionId } = await send<{ connectionId: string }>(owner, 'POST', '/v1/sources', { providerKind: 'local_fs', displayName: name, providerAccountRef: 'project-folder', deviceId: crypto.randomUUID(), scopeOwnership: scope === 'work_space' ? 'organisation' : 'personal' });
+      const { physicalIdentityId } = await send<{ physicalIdentityId: string }>(owner, 'POST', '/v1/sources/identities', { providerKind: 'local_fs', lastVerifiedName: name });
+      const { inclusionId } = await send<{ inclusionId: string }>(owner, 'POST', '/v1/sources/inclusions', { connectionId, ...(scope === 'work_space' ? { projectId } : {}), sectionScope: scope, physicalIdentityId, isFolderRoot: false, relativePath: name });
+      await send(owner, 'PATCH', `/v1/sources/inclusions/${inclusionId}/metadata`, { progress: 'In Progress' });
+      return inclusionId;
+    };
+    const plan = await file('work_space', 'Plan.dwg'), mine = await file('personal_workspace', 'My notes.txt');
+    const { task } = await send<{ task: { id: string } }>(owner, 'POST', '/v1/tasks', { title: 'Send plan', projectId, idempotencyKey: crypto.randomUUID() });
+    const { task: own } = await send<{ task: { id: string } }>(owner, 'POST', '/v1/tasks', { title: 'Call home', idempotencyKey: crypto.randomUUID() });
+    const { board } = await send<{ board: { id: string } }>(owner, 'POST', '/v1/boards', { name: 'Review', layout: 'stacked' });
+    type Card = { sourceTargetId: string; sourceStatus: string; recordProgress?: { value: string | null; options: string[]; fieldRevisions: Record<string, number> } };
+    for (const [sourceTargetKind, sourceTargetId, sourceProjectId] of [['work_space_file', plan, projectId], ['work_space_file', mine, null], ['task', task.id, projectId], ['task', own.id, null], ['project', projectId, projectId]] as const) {
+      const made = await send<Card>(owner, 'POST', `/v1/visual-boards/${board.id}/items`, { kind: 'cwos_record', x: 0, y: 0, width: 260, sourceTargetKind, sourceTargetId, sourceProjectId, payload: { label: 'Card' } });
+      expect(Boolean(made.recordProgress)).toBe(sourceTargetKind !== 'project');
+    }
+    for (const who of [viewer, outsider]) await send(owner, 'POST', `/v1/visual-boards/${board.id}/shares`, { accountId: who.accountId, accessLevel: 'edit' });
+    const cards = async (who: typeof owner) => new Map((await send<{ items: Card[] }>(who, 'GET', `/v1/visual-boards/${board.id}/workspace`)).items.map((one) => [one.sourceTargetId, one]));
+
+    const all = await cards(owner);
+    expect(all.get(plan)!.recordProgress).toMatchObject({ value: 'In Progress', options: ['Not Started', 'In Progress', 'Nearly Complete', 'Complete'] });
+    expect(all.get(mine)!.recordProgress).toMatchObject({ value: 'In Progress' });
+    expect(all.get(task.id)!.recordProgress).toMatchObject({ value: 'open', options: ['open', 'in_progress', 'completed', 'cancelled'] });
+    expect(all.get(projectId)!.recordProgress).toBeUndefined();
+
+    // Edit access to the Board gives no right to change a record, and nothing personal shows.
+    const seen = await cards(viewer);
+    expect(seen.get(plan)!.recordProgress).toMatchObject({ value: 'In Progress', options: [] });
+    expect(seen.get(task.id)!.recordProgress).toMatchObject({ value: 'open', options: [] });
+    expect(seen.get(mine)!.recordProgress).toBeUndefined();
+    expect(seen.get(own.id)!.recordProgress).toBeUndefined();
+    const hidden = await cards(outsider);
+    for (const id of [plan, mine, task.id, own.id]) expect(hidden.get(id)!.recordProgress).toBeUndefined();
+
+    // The card reads the record, so a change made anywhere shows here, and a removed file shows none.
+    await send(owner, 'PATCH', `/v1/sources/inclusions/${plan}/metadata`, { progress: 'Complete' });
+    expect((await cards(viewer)).get(plan)!.recordProgress!.value).toBe('Complete');
+    await send(owner, 'DELETE', `/v1/sources/inclusions/${plan}`);
+    expect((await cards(owner)).get(plan)!.recordProgress).toBeUndefined();
+  });
 });

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UserWorkSpacePreferencesSchema } from '@cwos/api-contracts';
@@ -64,6 +64,19 @@ describe('Files outside Projects', () => {
     fireEvent.keyDown(document.querySelector('[data-row="id:Brief.txt"]')!, { key: ' ' });
     const details = screen.getByTestId('ws-details-popover').textContent;
     for (const text of ['REF-7', '4.8 MB', '2026', 'C:\\Studio\\Brief.txt', 'Local Disk', 'Available']) expect(details).toContain(text);
+  });
+
+  it('marks the file of the address without closing a menu or taking the search field that is already in use', async () => {
+    const waitPastTheMark = () => act(() => new Promise<void>((done) => { setTimeout(done, 120); }));
+    files({ focusId: 'Brief.txt', entries: ['', 'Brief.txt'].map((path) => file(path, path ? { inclusionId: path } : {})) });
+    fireEvent.click(screen.getByTestId('ws-more'));
+    expect(screen.getByRole('menu')).toBeTruthy();
+    await waitPastTheMark();
+    expect(screen.getByRole('menu')).toBeTruthy();
+    cleanup();
+    files({ focusId: 'Brief.txt', entries: ['', 'Brief.txt'].map((path) => file(path, path ? { inclusionId: path } : {})) });
+    await waitPastTheMark();
+    expect((document.activeElement as HTMLElement).dataset.row).toBe('Brief.txt');
   });
 
   it('offers Undo after taking a file out, and says so when that is refused', async () => {

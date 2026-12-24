@@ -1664,6 +1664,10 @@ body:has(.ant-float-btn) .cw-chat-composer {
 
 /* ─── Short feedback with Undo ─── */
 .cw-toast-region { position: fixed; inset: auto 0 24px; z-index: 1100; display: flex; justify-content: center; pointer-events: none; }
+/* Progress of the record a Board card stands for. */
+.cw-board-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 24px; font-size: 12px; color: var(--cw-text-secondary); }
+.cw-board-progress .ant-select { min-width: 132px; font-size: 12px; }
+
 /* Above a dialog, so the message never lies on its buttons. */
 body:has(.ant-modal-wrap:not([style*='display: none'])) .cw-toast-region { inset: 16px 0 auto; }
 .cw-toast {

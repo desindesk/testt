@@ -419,7 +419,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     setSelected([focusId]);
     setLastClickedId(focusId);
     window.setTimeout(() => {
-      showRow.current(focusId);
+      // The files can arrive after the person already opened a menu or started to type. The mark is enough then.
+      if (!document.activeElement?.closest('[role="menu"], [role="dialog"], input, textarea')) showRow.current(focusId);
     }, 60);
   }, [focusId, entries]);
 

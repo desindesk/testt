@@ -40,7 +40,9 @@ import {
   BoardBreadcrumbItem,
   BoardCanvasItem,
   BoardCanvasItemKind,
+  BOARD_WORK_SPACE_PROGRESS_VALUES,
   BoardConnectorItem,
+  BoardRecordProgress,
   BoardShareAccessLevel,
   BoardTemplateDefinition,
   ConnectorCurveType,
@@ -59,12 +61,14 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { PolicyService } from '../policy/policy.module';
+import { TaskCoreService } from '../tasks/task-core.service';
 
 @Injectable()
 export class VisualBoardsService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly policy: PolicyService
+    private readonly policy: PolicyService,
+    private readonly tasks: TaskCoreService
   ) {}
 
   private assertActiveMember(auth: AuthenticatedRequestContext) {
@@ -204,6 +208,38 @@ export class VisualBoardsService {
       if (file?.section_scope === 'personal_workspace' && file.owner_account_id !== auth.accountId) return { accessible: false };
     }
     return { accessible: true };
+  }
+
+  /** Progress of the files and status of the Tasks on a Board, as this reader may see them. A record they cannot open is left out. */
+  private async progressOfRecords(auth: AuthenticatedRequestContext, orgId: string, records: ReadonlyArray<{ kind: string | null | undefined; id: string | null | undefined }>): Promise<Map<string, BoardRecordProgress>> {
+    const idsOf = (kind: string) => [...new Set(records.flatMap((one) => (one.kind === kind && one.id ? [one.id] : [])))];
+    const found = new Map<string, BoardRecordProgress>();
+    for (const task of await this.tasks.listVisibleByIds(auth, idsOf('task'))) {
+      found.set(task.id, { value: task.status, options: task.permissions.canProgressStatus ? [...new Set([task.status, ...task.permissions.allowedStatuses])] : [], rowRevision: task.rowRevision, fieldRevisions: task.fieldRevisions });
+    }
+    const fileIds = idsOf('work_space_file');
+    if (!fileIds.length) return found;
+    const files = await this.db.query<{ id: string; project_id: string | null; section_scope: string; owner_account_id: string; progress: string | null; row_revision: string | null; field_revisions: Record<string, number> | null }>(
+      `SELECT si.id, si.project_id, si.section_scope, sc.owner_account_id, sfc.progress, sfc.row_revision::text, sfc.field_revisions
+         FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id
+        WHERE si.org_id = $1 AND si.id = ANY($2::uuid[]) AND si.section_scope IN ('work_space', 'personal_workspace') AND NOT si.is_directory AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL`,
+      [orgId, fileIds]
+    );
+    const active = auth.activeMembership!.orgLifecycle === 'active';
+    const access = new Map<string, 'none' | 'view' | 'edit'>();
+    for (const projectId of new Set(files.rows.flatMap((file) => (file.project_id ? [file.project_id] : [])))) {
+      const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(null, auth, projectId);
+      access.set(projectId, effective.level === 'none' || projectLifecycle === 'trashed' ? 'none' : active && projectLifecycle === 'active' && effective.level !== 'view' ? 'edit' : 'view');
+    }
+    for (const file of files.rows) {
+      const level = file.project_id ? access.get(file.project_id)! : file.section_scope === 'personal_workspace' && file.owner_account_id === auth.accountId ? (active ? 'edit' : 'view') : 'none';
+      if (level === 'none') continue;
+      found.set(file.id, {
+        value: file.progress, options: level === 'edit' ? [...BOARD_WORK_SPACE_PROGRESS_VALUES] : [], rowRevision: Number(file.row_revision ?? '1'),
+        fieldRevisions: file.field_revisions ?? { description: 1, stage: 1, progress: 1, referenceNumber: 1 }
+      });
+    }
+    return found;
   }
 
   /**
@@ -501,6 +537,7 @@ export class VisualBoardsService {
     ]);
 
     // Revalidate source access for CWOS record / file / folder cards independently of Board access!
+    const progress = await this.progressOfRecords(auth, actor.orgId, itemsRes.rows.map((row) => ({ kind: row.source_target_kind, id: row.source_target_id })));
     const items: BoardCanvasItem[] = [];
     for (const row of itemsRes.rows) {
       let sourceStatus: 'active' | 'unavailable' = 'active';
@@ -557,6 +594,7 @@ export class VisualBoardsService {
         sourceTargetId: row.source_target_id,
         sourceProjectId: row.source_project_id,
         sourceStatus,
+        ...(sourceStatus === 'active' && row.source_target_id && progress.has(row.source_target_id) ? { recordProgress: progress.get(row.source_target_id) } : {}),
         payload,
         rowRevision: Number(row.row_revision),
         updatedAt: row.updated_at
@@ -764,8 +802,10 @@ export class VisualBoardsService {
       ]
     );
     await this.db.query(`UPDATE private_boards SET updated_at = now() WHERE id = $1`, [boardId]);
+    const progress = input.sourceTargetId ? (await this.progressOfRecords(auth, actor.orgId, [{ kind: input.sourceTargetKind, id: input.sourceTargetId }])).get(input.sourceTargetId) : undefined;
 
     return {
+      ...(progress ? { recordProgress: progress } : {}),
       id,
       boardId,
       kind: input.kind,

@@ -5374,10 +5374,27 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             onConvertTodoToTask={async (title) => {
               const res = await webApiClient.createTask({
                 title,
-                status: 'not_started',
+                status: 'open',
                 priority: 'medium'
               });
               return { taskId: res.task.id };
+            }}
+            onSetRecordProgress={async (item, value) => {
+              const id = item.sourceTargetId!, { rowRevision, fieldRevisions, options } = item.recordProgress!;
+              const base = { expectedRevision: rowRevision, baseFieldRevisions: fieldRevisions };
+              const now = async () => (await webApiClient.getVisualBoardWorkspace(item.boardId)).items.find((one) => one.id === item.id)?.recordProgress;
+              try {
+                if (item.sourceTargetKind !== 'task') {
+                  const saved = await webApiClient.updateInclusionMetadata(id, { ...base, progress: value as WorkSpaceEntryItem['progress'] });
+                  return { progress: { value, options, rowRevision: saved.rowRevision, fieldRevisions: saved.fieldRevisions } };
+                }
+                await webApiClient.updateTask(id, { ...base, status: value });
+                // What may be chosen next depends on the new status.
+                return { progress: await now() };
+              } catch (err) {
+                if (err instanceof ApiClientError && err.statusCode === 409) return { progress: await now(), changedElsewhere: true };
+                throw err;
+              }
             }}
             onOpenCwosRecord={(item) => {
               const kind = item.sourceTargetKind;

@@ -218,7 +218,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'boards_tools',
     category: 'Tasks, Schedule and Meetings',
     title: 'Work on a Board',
-    summary: 'Select, Add record, Image, Note, Section and Text are always visible, and More tools has the others. You can drop images and files on the Board. Add record lets you tick several records and add them together. A record never gives anyone access to it.',
+    summary: 'Select, Add record, Image, Note, Section and Text are always visible, and More tools has the others. You can drop images and files on the Board. Add record lets you tick several records and add them together. A card of a Project file shows its Progress, and a card of a Task its Status. Choose another value on the card to change the file or Task itself, if you may edit it there. A record never gives anyone access to it.',
     pages: ['boards']
   },
   {

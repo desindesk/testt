@@ -248,7 +248,8 @@ describe('Phase 16 Integration — Personal Boards & Pinned API', () => {
     const { connectionId } = await (await send(owner, 'POST', '/v1/sources', { providerKind: 'local_fs', displayName: 'Drawings', providerAccountRef: 'project-folder', deviceId: crypto.randomUUID(), scopeOwnership: 'organisation' })).json<{ connectionId: string }>();
     const { physicalIdentityId } = await (await send(owner, 'POST', '/v1/sources/identities', { providerKind: 'local_fs', lastVerifiedName: 'Plan.dwg' })).json<{ physicalIdentityId: string }>();
     const { inclusionId } = await (await send(owner, 'POST', '/v1/sources/inclusions', { connectionId, projectId, sectionScope: 'work_space', physicalIdentityId, isFolderRoot: false, relativePath: 'Plan.dwg' })).json<{ inclusionId: string }>();
-    expect((await send(owner, 'PATCH', `/v1/sources/inclusions/${inclusionId}/metadata`, { description: 'Ground floor' })).status).toBe(200);
+    // Several earlier edits, so the revision of the row and those of its fields differ.
+    for (const description of ['Ground', 'Floor', 'Ground floor']) expect((await send(owner, 'PATCH', `/v1/sources/inclusions/${inclusionId}/metadata`, { description })).status).toBe(200);
     const made = await send(owner, 'POST', '/v1/tasks', { title: 'Send plan', projectId, idempotencyKey: crypto.randomUUID() });
     expect(made.status).toBe(201);
     const taskId = (await made.json<{ task: { id: string } }>()).task.id;

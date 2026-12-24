@@ -1644,7 +1644,8 @@ export class SourcesService {
           progress: input.progress,
           referenceNumber: input.referenceNumber
         },
-        baseFieldRevisions: (input.baseFieldRevisions ?? {}) as Partial<Record<SafeWorkSpaceMetaField, number>>,
+        // A change that names no revision is meant for the record as it is now.
+        baseFieldRevisions: (input.baseFieldRevisions ?? (input.expectedRevision === undefined ? curFieldRevs : {})) as Partial<Record<SafeWorkSpaceMetaField, number>>,
         fallbackBaseRevision: input.expectedRevision ?? curRev
       });
 

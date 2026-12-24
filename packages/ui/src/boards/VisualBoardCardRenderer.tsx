@@ -6,9 +6,12 @@ import {
   DrawingStroke,
   evaluateBoardTableFormula,
   hexToRgbString,
-  normalizeHexColor
+  normalizeHexColor,
+  TASK_STATUS_LABELS,
+  type TaskStatus
 } from '@cwos/domain';
-import { Input, Checkbox, Slider, ColorPicker, Button } from 'antd';
+import { Input, Checkbox, Select, Slider, ColorPicker, Button } from 'antd';
+import { ProgressMark } from '../explorer/Explorer';
 
 export const STICKY_COLORS = [
   { label: 'Butter', value: '#FFF4C4' },
@@ -30,11 +33,36 @@ export interface CardRendererProps {
   onRevealFileRef?: (item: BoardCanvasItem) => void;
   onConvertTodoToTask?: (text: string, itemId: string, todoId: string) => void;
   onExpandDocument?: (item: BoardCanvasItem) => void;
+  /** Changes the file or Task itself. Missing while nothing can be changed. */
+  onSetRecordProgress?: (item: BoardCanvasItem, value: string | null) => Promise<void>;
   childItems?: BoardCanvasItem[];
   renderChildCard?: (child: BoardCanvasItem) => React.ReactNode;
   onDropCardIntoColumn?: (columnId: string, cardId: string) => void;
   onAddCardInColumn?: (columnId: string, kind: 'note' | 'sticky_note' | 'todo_list') => void;
 }
+
+/** Progress of a file or status of a Task. The right to change it comes from the record, never from the Board. */
+const RecordProgress: React.FC<{ item: BoardCanvasItem; label: string; onChange?: CardRendererProps['onSetRecordProgress'] }> = ({ item, label, onChange }) => {
+  const [saving, setSaving] = useState(false);
+  const { value, options } = item.recordProgress!;
+  const task = item.sourceTargetKind === 'task';
+  const show = (one: string) => (task ? TASK_STATUS_LABELS[one as TaskStatus] ?? one : <ProgressMark value={one} />);
+  const name = task ? 'Status' : 'Progress';
+  return (
+    <div className="cw-board-progress" data-testid={`board-progress-${item.id}`}>
+      <span>{name}</span>
+      {onChange && options.length ? (
+        <span onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+          <Select
+            size="small" aria-label={`${name} of ${label}`} loading={saving} disabled={saving} popupMatchSelectWidth={false}
+            value={value ?? ''} options={[...(task ? [] : [{ value: '', label: 'Not set' }]), ...options.map((one) => ({ value: one, label: show(one) }))]}
+            onChange={(next) => { setSaving(true); void onChange(item, next || null).finally(() => setSaving(false)); }}
+          />
+        </span>
+      ) : <span>{value ? show(value) : 'Not set'}</span>}
+    </div>
+  );
+};
 
 function fileExtensionBadge(name: string): string {
   const m = /\.([a-z0-9]+)$/i.exec(name);
@@ -186,6 +214,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
   canEdit,
   onUpdatePayload,
   onOpenNestedBoard,
+  onSetRecordProgress,
   onOpenCwosRecord,
   onOpenFileRef,
   onRevealFileRef,
@@ -953,13 +982,14 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
 
     case 'cwos_record': {
       const label = String(p.label ?? 'Creative Work OS Record');
-      const targetKind = String(item.sourceTargetKind ?? p.targetKind ?? 'record').replace(/_/g, ' ');
+      const targetKind = String(item.sourceTargetKind ?? p.targetKind ?? 'record').replace(/^work_space_/, '').replace(/_/g, ' ');
       return (
         <div style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ fontSize: '10.5px', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--cw-selection-text)', fontWeight: 600 }}>
             {targetKind}
           </div>
           <div style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--cw-text-primary)' }}>{label}</div>
+          {item.recordProgress ? <RecordProgress item={item} label={label} onChange={onSetRecordProgress} /> : null}
           {onOpenCwosRecord ? (
             <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpenCwosRecord(item)} style={{ alignSelf: 'flex-start' }}>
               Open
