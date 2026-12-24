@@ -1,7 +1,7 @@
 // Runs the packaged Local Demo files in the real Electron runtime, against real folders on disk.
 //   node scripts: `npm run build && npm run package:desktop -- --edition=local-demo`, then
 //   xvfb-run -a node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/desktop-journey.cjs
-const { _electron } = require('playwright');
+const { _electron, chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -26,7 +26,7 @@ const step = async (name, run) => { try { await run(); steps.push(`PASS  ${name}
 
 (async () => {
   const electron = await _electron.launch({ args, env, executablePath: path.join(root, 'node_modules/electron/dist/electron') });
-  let page;
+  let page, browser;
   try {
     // Playwright loads the app through its own loader, so the app does not see itself as the main module and waits. Start it as Electron does.
     // This Linux container has no system keyring, so only the keyring is replaced. Its real use is checked on Windows and macOS.
@@ -338,6 +338,67 @@ const step = async (name, run) => { try { await run(); steps.push(`PASS  ${name}
       await row('Granite.txt').waitFor();
       await shot('33-pin-opens-folder');
     });
+    // The Local Demo serves the same pages to a browser. It has no desktop app beside it, so it shows only what the server knows.
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
+    const web2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    web2.setDefaultTimeout(15_000);
+    const title = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getTitle()).join(' '));
+    const site = /(https?:\/\/[^\s)]+|localhost:\d+|127\.0\.0\.1:\d+)/.exec(title)?.[0].replace(/^(?!http)/, 'http://');
+    assert.ok(site, `No address for a browser in "${title}"`);
+    const inBrowser = (name) => web2.locator('[data-testid^="ws-file-row-"], [data-testid^="ws-folder-row-"]').filter({ hasText: name }).first();
+    const openWorkspace = async () => { await web2.goto(new URL('/workspace', site).href); await web2.getByRole('heading', { level: 1, name: 'Workspace' }).waitFor(); };
+    /** The app sends a change after a moment, so the browser page is opened again until it is there. */
+    const until = async (check) => { for (let i = 0; ; i++) { await openWorkspace(); await web2.waitForTimeout(700); if (await check()) return; assert.ok(i < 10, 'The browser never showed it'); } };
+    await step('A browser shows the files inside the added folder, by name', async () => {
+      await web2.goto(new URL('/', site).href);
+      await web2.getByLabel(/email/i).first().fill('asha@studio.test');
+      await web2.locator('input[type="password"]').first().fill('Courtyard-House-42');
+      await web2.getByRole('button', { name: /^(Sign in|Log in|Continue)$/i }).last().click();
+      await web2.getByTestId('home-workspace').waitFor().catch(async (e) => { await web2.screenshot({ path: path.join(work, 'browser.png') }); console.log('Picture:', path.join(work, 'browser.png')); throw e; });
+      await until(() => inBrowser('Granite.txt').isVisible());
+      await inBrowser('Sill.dwg').waitFor();
+      await inBrowser('Loose notes.txt').waitFor();
+      await web2.screenshot({ path: path.join(out, '36-browser-shows-folder.png') });
+      await web2.goto(new URL('/projects', site).href);
+      await web2.locator('[data-testid^="project-name-"]').filter({ hasText: 'Courtyard House' }).click();
+      // Only the rows on screen are in the page, and this Project has hundreds.
+      await web2.getByTestId('ws-more').click();
+      await web2.getByRole('menuitem', { name: 'Search files and folders' }).click();
+      await web2.getByTestId('ws-search').fill('granite');
+      await inBrowser('Granite.txt').waitFor();
+      await web2.screenshot({ path: path.join(out, '37-browser-shows-project.png') });
+    });
+    await step('Remove from Workspace leaves the real file, Undo brings the entry back, and the browser follows', async () => {
+      await page.getByTestId('global-nav-my_work').click();
+      await row('Sill.dwg').click({ ...spot, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Remove from Workspace' }).click();
+      await page.getByTestId('toast').getByText('The file stays in your storage.').waitFor();
+      await row('Sill.dwg').waitFor({ state: 'detached' });
+      await shot('38-removed-with-undo');
+      await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
+      await page.getByTestId('toast').getByText('Sill.dwg is back').waitFor();
+      await row('Sill.dwg').waitFor();
+      // Without Undo it stays out, also when the folder is read again.
+      await row('Sill.dwg').click({ ...spot, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Remove from Workspace' }).click();
+      await until(async () => !(await inBrowser('Sill.dwg').isVisible()) && inBrowser('Granite.txt').isVisible());
+      await page.reload();
+      await row('Granite.txt').waitFor();
+      assert.equal(await row('Sill.dwg').count(), 0);
+      assert.equal(fs.readFileSync(path.join(mine, 'Details/Sill.dwg'), 'utf8'), 'sill');
+    });
+    await step('A Stage or description written in the browser shows on the desktop, and a new file on disk shows in the browser', async () => {
+      await inBrowser('Granite.txt').getByText('Add description').click();
+      await web2.keyboard.type('From the browser');
+      await web2.keyboard.press('Enter');
+      await inBrowser('From the browser').waitFor();
+      fs.writeFileSync(path.join(mine, 'Stone/Slate.txt'), 'slate');
+      await page.reload();
+      await row('Slate.txt').waitFor();
+      await row('From the browser').waitFor();
+      await until(() => inBrowser('Slate.txt').isVisible());
+    });
+    await browser.close();
     await step('Connected Storage is offered, and nothing pretends to be connected', async () => {
       await page.getByTestId('ws-add').click();
       await page.getByRole('menuitem', { name: 'Add from Connected Storage…' }).click();
@@ -352,6 +413,7 @@ const step = async (name, run) => { try { await run(); steps.push(`PASS  ${name}
     });
     await step('No page errors', async () => assert.deepEqual(errors, []));
   } catch (e) {
+    await browser?.contexts()[0]?.pages()[0]?.screenshot({ path: path.join(work, 'browser.png') }).catch(() => undefined);
     await page?.screenshot({ path: path.join(work, 'failed.png') }).catch(() => undefined);
     steps.push(`Stopped: ${String(e.message).slice(0, 700)}`, `Picture: ${path.join(work, 'failed.png')}`);
     process.exitCode = 1;

@@ -65,14 +65,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'workspace_files',
     category: 'Projects and files',
     title: 'Your own files in Workspace',
-    summary: 'Workspace is for files and folders you use outside a Project. In the desktop app choose Add, then Add Files or Add Folder. Your files stay where they are, nothing is copied, and only the folders you choose are read. Nobody else in your Organisation sees your Workspace, not even an Owner. In a browser you see the names of what you added, and files open in the desktop app.',
+    summary: 'Workspace is for files and folders you use outside a Project. In the desktop app choose Add, then Add Files or Add Folder. Your files stay where they are, nothing is copied, and only the folders you choose are read. Nobody else in your Organisation sees your Workspace, not even an Owner. In a browser you see the same folders and files by name, and files open in the desktop app. Remove from Workspace takes a file out of the list, and Undo brings it back.',
     pages: ['workspace']
   },
   {
     id: 'add_to_projects',
     category: 'Projects and files',
     title: 'Add a file from Workspace to a Project',
-    summary: 'Right-click a file or folder in Workspace and choose Add to Projects, or choose several first. The Project then shows the same file, and the original stays where it is. People in the Project see its name and open it with their own access to that storage. Your description, Stage and Progress stay private. In the desktop app you can make a real copy in a Project folder instead. Undo takes the entry away and never deletes the file. In a Project, Add from Workspace does the same from the other side.',
+    summary: 'Right-click a file or folder in Workspace and choose Add to Projects, or choose several first. The Project then shows the same file, and the original stays where it is. People in the Project see its name, and for a folder the names of everything inside it. They open files with their own access to that storage. Your description, Stage and Progress stay private. In the desktop app you can make a real copy in a Project folder instead. Undo takes the entry away and never deletes the file. In a Project, Add from Workspace does the same from the other side.',
     pages: ['workspace', 'work_space']
   },
   {

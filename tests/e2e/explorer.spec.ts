@@ -282,6 +282,16 @@ test('Project Work Space: choosing several, menus, hiding with Undo, and folded 
   await page.keyboard.press('ControlOrMeta+z');
   await expect(ground!).toBeVisible();
 
+  // Taken out of the Project and brought back with everything written about it, also after a reload.
+  await nameOf(ground!).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Remove from Project' }).click();
+  await expect(ground!).toHaveCount(0);
+  await expect(page.getByTestId('toast')).toContainText('The file stays in your storage.');
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('toast')).toContainText('Ground floor.dwg is back');
+  await page.reload();
+  await expect(ground!).toContainText('Concept');
+
   // Folding everything here leaves the other Project as it was.
   await page.getByTestId('ws-view').click();
   await page.getByTestId('collapse-all').click();

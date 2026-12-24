@@ -36,7 +36,7 @@
 | WSP-04 | UX-101 | Workspace | Connected storage: Choose a folder on network or cloud storage | packages/ui/src/projects/AddToProjects.tsx, apps/desktop/main/storage/project-storage.ts | desktop journey | PARTIAL |
 | WSP-05 |  | Workspace | Limits: Choose a whole drive or the home folder | apps/desktop/main/source-registry/capability-registry.ts | desktop journey, workspace-files-fs.test.ts | PASS |
 | WSP-06 |  | Workspace | Privacy: Another Member, Admin or Owner | apps/api/src/modules/sources/sources.module.ts | workspace-files-api.test.ts, explorer.spec.ts | PASS |
-| WSP-07 |  | Workspace | What is stored: After adding on the desktop | apps/desktop/main/storage/project-storage.ts | project-folder-publication.test.ts, code | PASS |
+| WSP-07 |  | Workspace | What is stored: After adding on the desktop | apps/desktop/main/storage/project-storage.ts, apps/api/src/modules/sources/sources.module.ts, database/migrations/0028_folder_contents.sql | project-folder-publication.test.ts, desktop journey | PASS |
 | ADD-01 |  | Workspace | Entry points: Right-click, ⋯, several, File Details | packages/ui/src/projects/WorkSpaceView.tsx, packages/ui/src/projects/AddToProjects.tsx | workspace-and-projects.test.tsx, explorer.spec.ts | PASS |
 | ADD-02 |  | Workspace | Projects: Search, Pin, recent, cover, place, reasons | packages/ui/src/projects/AddToProjects.tsx | workspace-and-projects.test.tsx, explorer.spec.ts | PASS |
 | ADD-03 |  | Workspace | Review: Says what will happen | packages/ui/src/projects/AddToProjects.tsx | workspace-and-projects.test.tsx | PASS |
@@ -73,7 +73,7 @@
 | INT-07 | UX-110 | Workspace, Project Work Space | Description: Write in place | packages/ui/src/projects/WorkSpaceView.tsx | phase07-work-space | PASS |
 | INT-08 | UX-110 | Workspace, Project Work Space | Hide: Hide and Undo | packages/ui/src/projects/WorkSpaceView.tsx | explorer.spec.ts, desktop journey | PASS |
 | INT-09 | UX-109 | Workspace, Project Work Space | Hidden items: Show and restore hidden items | packages/ui/src/projects/WorkSpaceView.tsx | workspace-and-projects.test.tsx | PASS |
-| INT-10 | UX-109 | Project Work Space | Remove from Project: Remove a reference | packages/ui/src/projects/WorkSpaceView.tsx | phase07-workspace-api-sync | PARTIAL |
+| INT-10 | UX-109 | Workspace, Project Work Space | Remove: Remove a file and choose Undo | packages/ui/src/projects/WorkSpaceView.tsx, apps/desktop/main/source-registry/capability-registry.ts, apps/api/src/modules/sources/sources.module.ts | workspace-and-projects.test.tsx, explorer.spec.ts, workspace-files-fs.test.ts, project-folder-publication.test.ts, desktop journey | PASS |
 | INT-11 | UX-103 | Project Work Space | Move and Copy: Folder tree, path, search, New Folder, name used | packages/ui/src/projects/FileParts.tsx, apps/desktop/main/operations/file-operations-broker.ts | desktop journey, phase06-file-connection-engine | PASS |
 | INT-12 | UX-107 | Workspace, Project Work Space | Details: Everything that is known, with the date | packages/ui/src/projects/WorkSpaceView.tsx, packages/ui/src/projects/FileParts.tsx | workspace-and-projects.test.tsx, phase07-work-space | PASS |
 | INT-13 | UX-111 | Workspace, Project Work Space | Preview: Look at a file | packages/ui/src/projects/FileParts.tsx | desktop journey | PARTIAL |

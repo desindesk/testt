@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UserWorkSpacePreferencesSchema } from '@cwos/api-contracts';
-import { AddFromWorkspaceDialog, forgetPlaces, AddToProjectsDialog, DEFAULT_FILE_VIEW, ProjectMark, ProjectShell, ProjectsBrowserView, WorkSpaceView, type ProjectChoice, type WorkSpaceEntryItem, type WorkSpaceViewProps } from '@cwos/ui';
+import { AddFromWorkspaceDialog, forgetPlaces, ToastHost, AddToProjectsDialog, DEFAULT_FILE_VIEW, ProjectMark, ProjectShell, ProjectsBrowserView, WorkSpaceView, type ProjectChoice, type WorkSpaceEntryItem, type WorkSpaceViewProps } from '@cwos/ui';
 
 afterEach(() => { cleanup(); forgetPlaces(); });
 
@@ -18,7 +18,7 @@ const files = (props: Partial<WorkSpaceViewProps> = {}) => {
     area: 'workspace', projectId: 'me', projectName: 'Workspace', effectiveAccess: 'full', orgLifecycle: 'active', projectLifecycle: 'active', isOffline: false, hasDesktopCompanion: true, approvedStages: [], preferences: DEFAULT_FILE_VIEW,
     connections: [{ connectionId: 'c1', providerKind: 'local_fs', displayName: 'References', state: 'connected', entryCount: 3, isFolderRoot: true, disconnectedAt: null }], entries: ['', 'Stone', 'Stone/Granite.pdf', 'Brief.txt'].map((path) => file(path)),
     temporaryDashboardFilter: null, includeHidden: false, clipboardItem: null, onUpdatePreferences: vi.fn(), onClearDashboardFilter: vi.fn(), onToggleIncludeHidden: vi.fn(), onAddFiles: vi.fn(), onAddFolder: vi.fn(), onCreateFolder: vi.fn(nothing), onOpenFile: vi.fn(nothing),
-    onShowInFolder: vi.fn(nothing), onRenameEntry: nothing, onDeleteFromStorage: nothing, onSetClipboard: vi.fn(), onPasteIntoFolder: nothing, onTransferFile: nothing, onFilesChanged: nothing, onSetVisibility: nothing, onRemoveInclusion: nothing, onTogglePin: vi.fn(nothing),
+    onShowInFolder: vi.fn(nothing), onRenameEntry: nothing, onDeleteFromStorage: nothing, onSetClipboard: vi.fn(), onPasteIntoFolder: nothing, onTransferFile: nothing, onFilesChanged: nothing, onSetVisibility: nothing, onRemoveInclusion: nothing, onRestoreInclusion: nothing, onTogglePin: vi.fn(nothing),
     onDisconnectConnection: nothing, onReconnectConnection: nothing, onLocateEntry: nothing, onUpdateMetadata: nothing, onUpdateMany: async () => [], onOpenFolder: vi.fn(), onAddToProjects: vi.fn(), onAddToBoard: vi.fn(), onCopyLink: vi.fn(), onReload: vi.fn(), ...props
   } as WorkSpaceViewProps;
   return { ...render(<WorkSpaceView {...all} />), all };
@@ -64,6 +64,24 @@ describe('Files outside Projects', () => {
     fireEvent.keyDown(document.querySelector('[data-row="id:Brief.txt"]')!, { key: ' ' });
     const details = screen.getByTestId('ws-details-popover').textContent;
     for (const text of ['REF-7', '4.8 MB', '2026', 'C:\\Studio\\Brief.txt', 'Local Disk', 'Available']) expect(details).toContain(text);
+  });
+
+  it('offers Undo after taking a file out, and says so when that is refused', async () => {
+    const onRemoveInclusion = vi.fn(nothing), onRestoreInclusion = vi.fn(nothing);
+    files({ onRemoveInclusion, onRestoreInclusion, entries: ['', 'Brief.txt'].map((path) => file(path)) });
+    render(<ToastHost />);
+    const remove = async () => {
+      fireEvent.contextMenu(screen.getByText('Brief.txt'));
+      fireEvent.click(await screen.findByText(/^Remove from (Project|Workspace)$/));
+      await screen.findByText(/The file stays in your storage\.$/);
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    };
+    await remove();
+    await waitFor(() => expect(screen.getByTestId('toast').textContent).toContain('Brief.txt is back'));
+    expect(onRestoreInclusion).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Brief.txt' }));
+    onRestoreInclusion.mockRejectedValueOnce(new Error('You can no longer change this Project.'));
+    await remove();
+    await waitFor(() => expect(screen.getByTestId('toast').textContent).toContain('You can no longer change this Project.'));
   });
 
   it('names the hidden items before it shows them again', async () => {

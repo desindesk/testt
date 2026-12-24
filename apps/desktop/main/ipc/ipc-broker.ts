@@ -153,7 +153,7 @@ export class DesktopIpcBroker {
       const input = ConnectSourceInputSchema.parse(raw);
       this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
       const conn = await this.sourceRegistry.connectFromSelectionToken(input);
-      if (input.sectionScope === 'personal_workspace') this.afterSync?.();
+      if (input.sectionScope === 'personal_workspace' || input.sectionScope === 'work_space') this.afterSync?.();
       return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId, already: conn.already };
     });
 
@@ -229,8 +229,8 @@ export class DesktopIpcBroker {
       return this.sourceRegistry.reconnectConnection(input.connectionId, input.selectionToken);
     });
 
-    this.handlers.set(DESKTOP_IPC_CHANNELS.REMOVE_INCLUSION, async (_caller, raw) => {
-      this.localStore.getActiveSession();
+    /** Taking an entry out and bringing it back need the same right. */
+    const changeable = (raw: unknown): [string, string] => {
       const input = RemoveInclusionInputSchema.parse(raw);
       const inc = this.sourceRegistry.getInclusion(input.inclusionId);
       if (inc.contextId !== input.contextId) {
@@ -240,7 +240,17 @@ export class DesktopIpcBroker {
       if (access !== 'edit' && access !== 'full') {
         throw new DomainError('FORBIDDEN', 'Removing source inclusion requires Edit or Full Access');
       }
-      return this.sourceRegistry.removeInclusion(input.inclusionId, input.contextId);
+      return [input.inclusionId, input.contextId];
+    };
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.REMOVE_INCLUSION, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      return this.sourceRegistry.removeInclusion(...changeable(raw));
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.RESTORE_INCLUSION, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      return this.sourceRegistry.restoreInclusion(...changeable(raw));
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.SET_SOURCE_VISIBILITY, async (_caller, raw) => {
@@ -338,7 +348,8 @@ export class DesktopIpcBroker {
         progress: input.progress,
         referenceNumber: input.referenceNumber,
         expectedRevision: input.expectedRevision,
-        baseFieldRevisions: input.baseFieldRevisions
+        baseFieldRevisions: input.baseFieldRevisions,
+        serverFieldRevisions: input.serverFieldRevisions
       });
       this.localStore.saveSectionSourceMetadata({
         inclusionId: input.inclusionId,

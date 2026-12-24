@@ -405,6 +405,27 @@ export const CreateSourceInclusionRequestSchema = z.object({
 });
 export type CreateSourceInclusionRequest = z.infer<typeof CreateSourceInclusionRequestSchema>;
 
+/** What is in a registered folder: names and places inside the folder, never where the folder is on the computer. */
+export const FolderContentsRequestSchema = z.object({
+  items: z.array(z.object({
+    id: z.string().uuid().toLowerCase(),
+    /** The same for one file in two registered folders of one person. */
+    identityId: z.string().uuid().toLowerCase(),
+    relativePath: z.string().min(1).max(1000).refine(
+      (value) => !/^[a-z]:[\\/]/i.test(value) && value.split('/').every((part) => part !== '' && part !== '.' && part !== '..'),
+      'Use a path inside the folder'
+    ),
+    isDirectory: z.boolean(),
+    sizeBytes: z.number().int().nonnegative().optional(),
+    modifiedAt: z.string().datetime().optional(),
+    hidden: z.boolean().default(false)
+  })).max(1000).refine((items) => new Set(items.map((item) => item.id)).size === items.length, 'An item is listed twice'),
+  /** The items are everything with an id after the first and up to the second. Null means from the start or to the end. */
+  after: z.string().uuid().toLowerCase().nullable(),
+  upTo: z.string().uuid().toLowerCase().nullable()
+});
+export type FolderContentsRequest = z.infer<typeof FolderContentsRequestSchema>;
+
 /** The name and cover of a Project. The real folder keeps its own name. */
 export const UpdateProjectDetailsRequestSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),

@@ -1,1 +1,1 @@
-95 of the 96 states in the request have a picture. Missing: 96. 181 pictures, 89 requirements: 77 PASS, 6 PARTIAL, 3 BLOCKED, 3 NOT VERIFIED.
+95 of the 96 states in the request have a picture. Missing: 96. 184 pictures, 89 requirements: 78 PASS, 5 PARTIAL, 3 BLOCKED, 3 NOT VERIFIED.

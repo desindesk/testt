@@ -178,7 +178,7 @@ export const AddFromWorkspaceDialog: React.FC<{
                 {nodes.length ? <Tree key={needle ? 'found' : 'all'} treeData={nodes} showIcon blockNode checkable checkStrictly selectable={false} height={260} defaultExpandedKeys={keys.length < 200 ? keys : []} aria-label="Workspace files and folders"
                   checkedKeys={{ checked: chosen, halfChecked: [] }} onCheck={(next) => { setProblems([]); setChosen((Array.isArray(next) ? next : next.checked).map(String)); }} /> : <p>No file or folder has this name.</p>}
               </div>}
-      <p className="cw-note">{chosen.length} selected. {picked.some((entry) => entry.isDirectory) ? 'A folder brings everything inside it. ' : ''}The originals stay where they are, and people in this Project see their names.</p>
+      <p className="cw-note">{chosen.length} selected. {picked.some((entry) => entry.isDirectory) ? 'A folder brings everything inside it. ' : ''}The originals stay where they are, and people in this Project see their names{picked.some((entry) => entry.isDirectory) ? ' and the names of everything inside' : ''}.</p>
       {problems.length ? <div role="alert" className="cw-file-problems"><div><strong>Some items could not be added.</strong><ul>{problems.map((p, i) => <li key={i}>{p.name}: {p.reason}</li>)}</ul></div></div> : null}
       <div className="cw-dialog-actions">
         <Button disabled={busy} onClick={onClose}>{problems.length ? 'Close' : 'Cancel'}</Button>

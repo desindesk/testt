@@ -141,6 +141,9 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **The size of Windows tiles was not measured.** No Windows computer was available.
 - **Specifications are behind.** They still name My Work, Work Space and the older tabs. `AGENTS.md` holds the owner's newer rules.
 - **A folder cannot be copied** with Add to Projects, only shown. Files can be copied in the desktop app.
-- **Remove from Project has no Undo**, and dialogs in the middle of the page do not ask on the browser's Back button.
-- **Add Files inside a Project** on the desktop lists files on that computer only.
+- **Dialogs in the middle of the page** do not ask on the browser's Back button.
+- **What a person removes or disconnects in a browser** stays listed in the desktop app that registered it. The other way round works.
+- **Two people who register the same shared folder** in one Project both send it, so a browser lists it twice.
+- **Folders added inside a Project before 24 December 2026** in the desktop app must be added once more to show in a browser.
+- **At most 10,000 files** of one folder are read and sent.
 - **No preview** for PDF, DWG and Office files.

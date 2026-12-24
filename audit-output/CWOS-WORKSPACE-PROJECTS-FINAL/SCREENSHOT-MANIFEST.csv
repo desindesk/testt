@@ -180,3 +180,6 @@ File,Page,View,Theme,Platform,Size,Version,Test status,Requirements,Remaining
 19-ELECTRON/33-pin-opens-folder.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,PIN-03,
 19-ELECTRON/34-connected-storage.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PARTIAL,WSP-04,No network or cloud storage here
 19-ELECTRON/35-projects.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/36-browser-shows-folder.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,WSP-07,
+19-ELECTRON/37-browser-shows-project.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/38-removed-with-undo.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,INT-10,

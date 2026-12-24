@@ -24,6 +24,8 @@ import {
   CreateSourceInclusionRequest,
   CreateSourceInclusionRequestSchema,
   DisconnectSourceBackendRequest,
+  FolderContentsRequest,
+  FolderContentsRequestSchema,
   DisconnectSourceBackendRequestSchema,
   LocateSourceInclusionRequest,
   LocateSourceInclusionRequestSchema,
@@ -1811,7 +1813,7 @@ export class SourcesService {
       await tx.query(
         `UPDATE source_inclusions
             SET disconnected_at = NULL
-          WHERE connection_id = $1 AND org_id = $2`,
+          WHERE connection_id = $1 AND org_id = $2 AND NOT gone_from_storage`,
         [connectionId, actor.orgId]
       );
     });
@@ -1870,29 +1872,147 @@ export class SourcesService {
     return { inclusionId, hiddenFromSection: input.hiddenFromSection };
   }
 
+  private async inclusionToManage(auth: AuthenticatedRequestContext, inclusionId: string) {
+    const actor = this.policy.toActorContext(auth);
+    const inc = (await this.db.query<{ project_id: string | null; section_scope: SectionScopeKind; owner_account_id: string; connection_id: string; relative_path: string; is_directory: boolean }>(
+      `SELECT si.project_id, si.section_scope, sc.owner_account_id, si.connection_id, si.relative_path, COALESCE(si.is_directory, false) AS is_directory
+         FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`,
+      [inclusionId, actor.orgId]
+    )).rows[0];
+    if (!inc) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    await this.assertCanManageInclusion(auth, inc);
+    return { ...inc, orgId: actor.orgId };
+  }
+
+  /** Takes the entry out of its section. What is inside a folder goes with it, under the same time, so Undo finds exactly those. */
   async removeInclusion(
     auth: AuthenticatedRequestContext,
     inclusionId: string
   ): Promise<{ removed: boolean; physicalFilesDeleted: false }> {
-    const actor = this.policy.toActorContext(auth);
-    const incRes = await this.db.query<{
-      project_id: string | null;
-      section_scope: SectionScopeKind;
-      owner_account_id: string;
-    }>(
-      `SELECT project_id, section_scope, (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = connection_id) AS owner_account_id FROM source_inclusions WHERE id = $1 AND org_id = $2`,
-      [inclusionId, actor.orgId]
-    );
-    const inc = incRes.rows[0];
-    if (!inc) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
-
-    await this.assertCanManageInclusion(auth, inc);
-
+    const inc = await this.inclusionToManage(auth, inclusionId);
+    const inside = inc.relative_path ? `${inc.relative_path}/` : '';
     await this.db.query(
-      `UPDATE source_inclusions SET disconnected_at = now() WHERE id = $1 AND org_id = $2`,
-      [inclusionId, actor.orgId]
+      `UPDATE source_inclusions SET disconnected_at = now()
+        WHERE org_id = $2 AND connection_id = $3 AND disconnected_at IS NULL
+          AND (id = $1 OR ($4 AND project_id IS NOT DISTINCT FROM $6 AND section_scope = $7 AND left(relative_path, length($5)) = $5))`,
+      [inclusionId, inc.orgId, inc.connection_id, inc.is_directory, inside, inc.project_id, inc.section_scope]
     );
     return { removed: true, physicalFilesDeleted: false };
+  }
+
+  /** Undo of a removal: brings back what went at that moment, with its details. */
+  async restoreInclusion(auth: AuthenticatedRequestContext, inclusionId: string): Promise<{ restored: boolean }> {
+    const inc = await this.inclusionToManage(auth, inclusionId);
+    const back = await this.db.query<{ id: string }>(
+      `UPDATE source_inclusions si SET disconnected_at = NULL
+         FROM source_inclusions removed, storage_connections sc
+        WHERE removed.id = $1 AND removed.org_id = $2 AND NOT removed.gone_from_storage AND sc.id = removed.connection_id AND sc.disconnected_at IS NULL
+          AND si.org_id = $2 AND si.connection_id = removed.connection_id AND si.disconnected_at = removed.disconnected_at AND NOT si.gone_from_storage
+        RETURNING si.id`,
+      [inclusionId, inc.orgId]
+    );
+    return { restored: back.rows.length > 0 };
+  }
+
+  /**
+   * The desktop app of the person who registered a folder tells what is in it, a range of ids at a time, so each request
+   * stands on its own and can be sent again. Only names and places inside the folder arrive here, never file contents.
+   */
+  async receiveFolderContents(auth: AuthenticatedRequestContext, connectionId: string, input: FolderContentsRequest): Promise<{ count: number }> {
+    const actor = this.policy.toActorContext(auth);
+    const connection = await this.findConnection(auth, connectionId);
+    if (connection.owner_account_id !== actor.accountId || !['local_fs', 'nas_smb'].includes(connection.provider_kind)) {
+      throw new DomainError('FORBIDDEN', 'Only the person who added this folder can update its contents');
+    }
+    const root = (await this.db.query<{ project_id: string | null; section_scope: SectionScopeKind; physical_identity_id: string }>(
+      `SELECT si.project_id, si.section_scope, si.physical_identity_id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id
+        WHERE si.connection_id = $1 AND si.org_id = $2 AND si.is_folder_root AND si.relative_path = '' AND si.section_scope IN ('work_space', 'personal_workspace')
+          AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL LIMIT 1`,
+      [connectionId, actor.orgId]
+    )).rows[0];
+    if (!root) throw new DomainError('PRECONDITION_FAILED', 'This folder is not connected');
+    await this.assertCanManageInclusion(auth, { ...root, owner_account_id: connection.owner_account_id });
+
+    const ids = input.items.map((item) => item.id);
+    const rows = JSON.stringify(input.items.map((item) => {
+      const cut = item.relativePath.lastIndexOf('/');
+      // The account is part of the key, so nobody can point at an identity of someone else.
+      const key = crypto.createHash('sha256').update(`${actor.orgId}:${actor.accountId}:${item.identityId}`).digest('hex');
+      return {
+        id: item.id, identity_id: `${key.slice(0, 8)}-${key.slice(8, 12)}-5${key.slice(13, 16)}-a${key.slice(17, 20)}-${key.slice(20, 32)}`,
+        path: item.relativePath, parent: cut < 0 ? '' : item.relativePath.slice(0, cut), name: item.relativePath.slice(cut + 1),
+        is_directory: item.isDirectory, size_bytes: item.sizeBytes ?? null, modified_at: item.modifiedAt ?? null, hidden: item.hidden
+      };
+    }));
+    const RECORDS = `jsonb_to_recordset($1::jsonb) AS r(id uuid, identity_id uuid, path text, parent text, name text, is_directory boolean, size_bytes bigint, modified_at timestamptz, hidden boolean)`;
+    await this.db.withTransaction(async (tx) => {
+      await tx.query('SELECT id FROM storage_connections WHERE id = $1 FOR UPDATE', [connectionId]);
+      const foreign = await tx.query(`SELECT 1 FROM source_inclusions WHERE id = ANY($1::uuid[]) AND connection_id <> $2 LIMIT 1`, [ids, connectionId]);
+      if (foreign.rows.length) throw new DomainError('CONFLICT', 'An item belongs to another folder');
+      await tx.query(
+        `INSERT INTO physical_source_identities (id, org_id, provider_kind, size_bytes, last_verified_name, is_directory)
+         SELECT DISTINCT ON (identity_id) identity_id, $2, $3, size_bytes, name, is_directory FROM ${RECORDS}
+         ON CONFLICT (id) DO UPDATE SET size_bytes = EXCLUDED.size_bytes, last_verified_name = EXCLUDED.last_verified_name, is_directory = EXCLUDED.is_directory, last_verified_at = now()`,
+        [rows, actor.orgId, connection.provider_kind]
+      );
+      await tx.query(
+        `INSERT INTO source_inclusions AS si (id, org_id, connection_id, project_id, section_scope, physical_identity_id, is_folder_root, relative_path, parent_relative_path, is_directory, display_name_snapshot, modified_at_source, hidden_from_section)
+         SELECT id, $2, $3, $4, $5, identity_id, false, path, parent, is_directory, name, modified_at, hidden FROM ${RECORDS}
+         ON CONFLICT (id) DO UPDATE SET physical_identity_id = EXCLUDED.physical_identity_id, relative_path = EXCLUDED.relative_path, parent_relative_path = EXCLUDED.parent_relative_path,
+           is_directory = EXCLUDED.is_directory, display_name_snapshot = EXCLUDED.display_name_snapshot, modified_at_source = EXCLUDED.modified_at_source,
+           disconnected_at = CASE WHEN si.gone_from_storage THEN NULL ELSE si.disconnected_at END, gone_from_storage = false
+         WHERE si.connection_id = $3`,
+        [rows, actor.orgId, connectionId, root.project_id, root.section_scope]
+      );
+      await tx.query(
+        `UPDATE source_inclusions SET disconnected_at = now(), gone_from_storage = true
+          WHERE connection_id = $1 AND org_id = $2 AND relative_path <> '' AND disconnected_at IS NULL
+            AND ($3::uuid IS NULL OR id > $3::uuid) AND ($4::uuid IS NULL OR id <= $4::uuid) AND NOT (id = ANY($5::uuid[]))`,
+        [connectionId, actor.orgId, input.after, input.upTo, ids]
+      );
+    });
+    if (input.upTo === null) await this.updateAddedCopies(auth, connectionId);
+    return { count: ids.length };
+  }
+
+  /** Folders this person passed on with Add to Projects follow the folder they came from. Hidden items still stay behind. */
+  private async updateAddedCopies(auth: AuthenticatedRequestContext, connectionId: string) {
+    const actor = this.policy.toActorContext(auth);
+    const copies = await this.db.query<{ connection_id: string; project_id: string; above: string }>(
+      `SELECT copy.connection_id, copy.project_id, CASE WHEN origin.relative_path = '' THEN '' ELSE origin.relative_path || '/' END AS above
+         FROM source_inclusions origin
+         JOIN source_inclusions copy ON copy.physical_identity_id = origin.physical_identity_id AND copy.org_id = origin.org_id AND copy.connection_id <> origin.connection_id
+          AND copy.is_folder_root AND copy.relative_path = '' AND copy.section_scope = 'work_space' AND copy.disconnected_at IS NULL
+         JOIN storage_connections sc ON sc.id = copy.connection_id AND sc.provider_account_ref = 'added-from-workspace' AND sc.owner_account_id = $3 AND sc.disconnected_at IS NULL
+        WHERE origin.connection_id = $1 AND origin.org_id = $2 AND origin.is_directory AND origin.disconnected_at IS NULL`,
+      [connectionId, actor.orgId, actor.accountId]
+    );
+    for (const copy of copies.rows) {
+      try {
+        await this.policy.assertProjectAction(null, auth, copy.project_id, 'manage_sources');
+      } catch {
+        continue; // Without the right to add files there, the Project keeps what it has.
+      }
+      const INSIDE = `SELECT physical_identity_id, substr(relative_path, length($3) + 1) AS path, CASE WHEN length(parent_relative_path) > length($3) THEN substr(parent_relative_path, length($3) + 1) ELSE '' END AS parent,
+                             is_directory, display_name_snapshot, modified_at_source
+                        FROM source_inclusions WHERE connection_id = $1 AND left(relative_path, length($3)) = $3 AND length(relative_path) > length($3) AND disconnected_at IS NULL AND NOT hidden_from_section`;
+      await this.db.withTransaction(async (tx) => {
+        await tx.query('SELECT id FROM storage_connections WHERE id = $1 FOR UPDATE', [copy.connection_id]);
+        const args = [connectionId, copy.connection_id, copy.above];
+        await tx.query(
+          `UPDATE source_inclusions si SET disconnected_at = now(), gone_from_storage = true
+            WHERE si.connection_id = $2 AND si.relative_path <> '' AND si.disconnected_at IS NULL AND si.physical_identity_id NOT IN (SELECT physical_identity_id FROM (${INSIDE}) f)`, args);
+        await tx.query(
+          `UPDATE source_inclusions si SET relative_path = f.path, parent_relative_path = f.parent, display_name_snapshot = f.display_name_snapshot, modified_at_source = f.modified_at_source,
+                  disconnected_at = CASE WHEN si.gone_from_storage THEN NULL ELSE si.disconnected_at END, gone_from_storage = false
+             FROM (${INSIDE}) f WHERE si.connection_id = $2 AND si.relative_path <> '' AND si.physical_identity_id = f.physical_identity_id`, args);
+        await tx.query(
+          `INSERT INTO source_inclusions (id, org_id, connection_id, project_id, section_scope, physical_identity_id, is_folder_root, relative_path, parent_relative_path, is_directory, display_name_snapshot, modified_at_source)
+           SELECT gen_random_uuid(), $4, $2, $5, 'work_space', f.physical_identity_id, false, f.path, f.parent, f.is_directory, f.display_name_snapshot, f.modified_at_source
+             FROM (${INSIDE}) f WHERE NOT EXISTS (SELECT 1 FROM source_inclusions si WHERE si.connection_id = $2 AND si.physical_identity_id = f.physical_identity_id)`,
+          [...args, actor.orgId, copy.project_id]);
+      });
+    }
   }
 
   async disconnectConnection(
@@ -2372,6 +2492,20 @@ export class SourcesController {
     @Param('inclusionId') inclusionId: string
   ) {
     return this.sourcesService.removeInclusion(auth, inclusionId);
+  }
+
+  @Post('inclusions/:inclusionId/restore')
+  restoreInclusion(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('inclusionId') inclusionId: string) {
+    return this.sourcesService.restoreInclusion(auth, inclusionId);
+  }
+
+  @Post('connections/:connectionId/contents')
+  receiveFolderContents(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('connectionId') connectionId: string,
+    @Body(new ZodValidationPipe(FolderContentsRequestSchema)) body: FolderContentsRequest
+  ) {
+    return this.sourcesService.receiveFolderContents(auth, connectionId, body);
   }
 
   @Post('inclusions/:inclusionId/add-to-project')

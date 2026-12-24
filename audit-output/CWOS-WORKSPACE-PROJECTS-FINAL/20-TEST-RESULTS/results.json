@@ -21,13 +21,13 @@
   "Unit",
   "npm run test:unit",
   0,
-  "283 pass"
+  "284 pass"
  ],
  [
   "Server and database",
   "npm run test:integration",
   0,
-  "126 pass (in-memory PostgreSQL)"
+  "128 pass (in-memory PostgreSQL)"
  ],
  [
   "Security",
@@ -39,7 +39,7 @@
   "Native",
   "npm run test:native",
   1,
-  "43 pass, 1 skipped, 2 fail. Both failed before this work: this computer has no system keyring, and the administrator account ignores read-only folders"
+  "45 pass, 1 skipped, 2 fail. Both failed before this work: this computer has no system keyring, and the administrator account ignores read-only folders"
  ],
  [
   "Browser",
@@ -57,7 +57,7 @@
   "Desktop app",
   "xvfb-run -a node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/desktop-journey.cjs",
   0,
-  "25 of 25 steps in Electron on Linux with real folders, with 700 and with 9,000 files"
+  "28 of 28 steps in Electron on Linux with real folders. Three of them use a separate browser on the same server"
  ],
  [
   "Pictures and sizes",

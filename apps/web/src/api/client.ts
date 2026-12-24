@@ -1046,6 +1046,10 @@ export const webApiClient = {
     );
   },
 
+  restoreSourceInclusion(inclusionId: string) {
+    return apiFetch<{ restored: boolean }>(`/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/restore`, { method: 'POST' });
+  },
+
   disconnectSourceConnection(connectionId: string) {
     return apiFetch<{ disconnected: boolean; physicalFilesDeleted: false }>(
       `/v1/sources/connections/${encodeURIComponent(connectionId)}/disconnect`,

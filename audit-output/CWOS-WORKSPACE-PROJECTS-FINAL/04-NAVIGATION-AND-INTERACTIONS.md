@@ -37,7 +37,7 @@ On the Projects page one click on the name or the picture opens a Project. The r
 | Name | What it does |
 |---|---|
 | Hide | Out of sight here. Undo, or Restore Hidden Items |
-| Remove from Workspace, Remove from Project | The entry goes, the file stays |
+| Remove from Workspace, Remove from Project | The entry goes, the file stays. Undo for ten seconds |
 | Disconnect folder | The whole folder is no longer listed, the files stay |
 | Undo after Add to Projects | Only the new entry goes |
 | Delete from Storage | The real file. Red, at the end, asks first, needs Full access |

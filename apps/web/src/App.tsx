@@ -1906,16 +1906,22 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const readFiles = useCallback(async (contextId: string, includeHidden: boolean) => {
     const personal = contextId === accountIdState;
     const sectionScope = personal ? 'personal_workspace' as const : 'work_space' as const;
-    const fromServer = () => (personal ? webApiClient.getWorkspaceFiles(includeHidden) : webApiClient.getProjectWorkSpace(contextId, includeHidden));
+    const fromServer = (hiddenToo = includeHidden) => (personal ? webApiClient.getWorkspaceFiles(hiddenToo) : webApiClient.getProjectWorkSpace(contextId, hiddenToo));
     if (desktopBridge) {
       const [entryRes, connRes, remoteRes] = await Promise.all([
         listAllSourceEntries(desktopBridge, { contextId, sectionScope, includeHidden }),
         desktopBridge.listSourceConnections({ contextId, sectionScope }),
-        !isOffline ? fromServer().catch(() => null) : Promise.resolve(null)
+        !isOffline ? fromServer(true).catch(() => null) : Promise.resolve(null)
       ]);
       const kindOf = new Map(connRes.connections.map((c) => [c.connectionId, c.providerKind]));
       const stageAliases = new Map(Object.entries(remoteRes?.stageAliases ?? {}));
+      // The server knows these files by the same ids. Its details count, except for what was changed here and is still to be sent.
+      const shared = new Map((remoteRes?.entries ?? []).map((e) => [e.primaryInclusionId, e]));
       const mappedEntries: WorkSpaceEntryItem[] = entryRes.entries.map((e) => {
+        const there = shared.get(e.primaryInclusionId);
+        const known = there?.contextMetadata;
+        const detail = <F extends 'description' | 'stage' | 'progress' | 'referenceNumber'>(field: F) => (known && !e.unsentDetails?.includes(field) ? known[field] : e[field] ?? null);
+        const stage = detail('stage');
         const rel = e.relativePath.replace(/\\/g, '/');
         const parentRel =
           e.parentRelativePath ?? (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
@@ -1932,14 +1938,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           isFolderRoot: e.isFolderRoot ?? false,
           displayName: e.displayName,
           availability: e.availability,
-          hiddenFromSection: e.hiddenFromSection,
+          hiddenFromSection: e.hiddenFromSection || Boolean(there?.hiddenFromSection),
           detectedApplication: e.detectedApplication ?? 'Other File',
-          description: e.description ?? null,
-          stage: e.stage ? stageAliases.get(e.stage) ?? e.stage : null,
-          progress: e.progress ?? null,
-          referenceNumber: e.referenceNumber ?? null,
-          rowRevision: e.rowRevision ?? 1,
-          fieldRevisions: e.fieldRevisions ?? {
+          description: detail('description'),
+          stage: stage ? stageAliases.get(stage) ?? stage : null,
+          progress: detail('progress') as WorkSpaceEntryItem['progress'],
+          referenceNumber: detail('referenceNumber'),
+          rowRevision: known?.rowRevision ?? e.rowRevision ?? 1,
+          fieldRevisions: known?.fieldRevisions ?? e.fieldRevisions ?? {
             description: 1,
             stage: 1,
             progress: 1,
@@ -1960,7 +1966,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         fileSizeBytes: null, lastModifiedAt: null, storageLocationLabel: c.storageLocationLabel ?? null, pinned: pinnedSourceEntryIds.has(c.connectionId)
       }));
       return {
-        entries: [...roots, ...mappedEntries],
+        entries: [...roots, ...mappedEntries.filter((e) => includeHidden || !e.hiddenFromSection)],
+        toSend: entryRes.entries.flatMap((e) => (shared.has(e.primaryInclusionId) && e.unsentDetails?.length ? [{
+          inclusionId: e.primaryInclusionId, displayName: e.displayName, baseFieldRevisions: e.serverFieldRevisions ?? { description: 1, stage: 1, progress: 1, referenceNumber: 1 },
+          patch: Object.fromEntries(e.unsentDetails.map((field) => [field, e[field] ?? null]))
+        }] : [])),
         connections: connRes.connections.map((c): WorkSpaceConnectionSummary => ({
           connectionId: c.connectionId, providerKind: c.providerKind, displayName: c.displayName, state: c.state, entryCount: c.entryCount, isFolderRoot: c.isFolderRoot,
           disconnectedAt: null, storageLocationLabel: c.storageLocationLabel ?? null, diagnosticMessage: c.diagnosticMessage
@@ -2017,8 +2027,38 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         syncState: pendingDraft?.syncState ?? 'server_accepted'
       };
     });
-    return { entries: mapped, connections: remote.connections as WorkSpaceConnectionSummary[], stages: remote.approvedStages, elsewhere: null };
+    return { entries: mapped, connections: remote.connections as WorkSpaceConnectionSummary[], stages: remote.approvedStages, elsewhere: null, toSend: [] };
   }, [accountIdState, desktopBridge, isOffline, savedDrafts, pinnedSourceEntryIds]);
+
+  /** Details written on this computer without a connection go to the server now. A change by someone else in between is shown, never overwritten. */
+  const sendingDetails = useRef(false);
+  const sendDetails = async (contextId: string, waiting: Awaited<ReturnType<typeof readFiles>>['toSend']) => {
+    if (!desktopBridge || sendingDetails.current) return 0;
+    sendingDetails.current = true;
+    let sent = 0;
+    try {
+      for (const { inclusionId, displayName, patch, baseFieldRevisions } of waiting) {
+        try {
+          const saved = await webApiClient.updateInclusionMetadata(inclusionId, { ...patch, baseFieldRevisions });
+          await desktopBridge.updateSourceMetadata({ inclusionId, contextId, ...patch, serverFieldRevisions: saved.fieldRevisions });
+          sent += 1;
+        } catch (err) {
+          if (!(err instanceof ApiClientError)) break;
+          if (err.statusCode !== 409 || !err.details) continue;
+          if (openFilesId.current === contextId) {
+            setWorkSpaceConflict({
+              inclusionId, fileName: displayName, conflictingFields: (err.details.conflictingFields as string[]) ?? ['metadata'], authoritativeRevision: Number(err.details.authoritativeRevision ?? 1),
+              authoritativeContent: err.details.authoritativeContent as WorkSpaceConflictPrompt['authoritativeContent'], localPatch: patch
+            });
+          }
+          break;
+        }
+      }
+    } finally {
+      sendingDetails.current = false;
+    }
+    return sent;
+  };
 
   /** The place whose files are on screen. An answer for another place comes too late and is dropped. */
   const openFilesId = useRef<string | null>(null);
@@ -2035,6 +2075,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           setWorkSpaceConnections(read.connections);
           if (read.stages) setWorkSpaceApprovedStages(read.stages);
           setFolderElsewhere(read.elsewhere);
+          if (read.toSend.length) void sendDetails(contextId, read.toSend).then((sent) => { if (sent && open()) void refreshWorkSpaceRef.current(contextId); });
           setNotLoadedOffline(false);
           if (!desktopBridge) seenFiles.current.set(contextId, { entries: read.entries, connections: read.connections, stages: read.stages ?? [] });
         } else {
@@ -4709,6 +4750,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     return failed.map((one) => ({ ...one, project }));
   };
 
+  /** The desktop app also lists files the server has not heard of yet. Everything else that fails is a real failure. */
+  const onServerToo = <T,>(request: Promise<T>): Promise<T | null> => request.catch((err: unknown) => {
+    if (desktopBridge && err instanceof ApiClientError && err.statusCode === 404) return null;
+    throw err;
+  });
+
   /** One Explorer for a Project's files and for the person's own files outside Projects. */
   const renderFiles = (files: FilesPlace) => (
               <WorkSpaceView
@@ -4922,10 +4969,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onUpdateMany={async (chosen, patch) => {
                   const failed = await eachFile(chosen, async (entry) => {
                     // The desktop app also keeps files the server does not know yet.
-                    await webApiClient.updateInclusionMetadata(entry.inclusionId, { ...patch, expectedRevision: entry.rowRevision, baseFieldRevisions: entry.fieldRevisions }).catch((err: unknown) => {
-                      if (!(err instanceof ApiClientError && err.statusCode === 404 && desktopBridge)) throw err;
-                    });
-                    if (desktopBridge) await desktopBridge.updateSourceMetadata({ inclusionId: entry.inclusionId, contextId: files.id, ...patch });
+                    const saved = await onServerToo(webApiClient.updateInclusionMetadata(entry.inclusionId, { ...patch, expectedRevision: entry.rowRevision, baseFieldRevisions: entry.fieldRevisions }));
+                    if (desktopBridge) await desktopBridge.updateSourceMetadata({ inclusionId: entry.inclusionId, contextId: files.id, ...patch, serverFieldRevisions: saved?.fieldRevisions });
                   });
                   await refreshProjectWorkSpace(files.id);
                   return failed;
@@ -4962,24 +5007,21 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   }
                 }}
                 onSetVisibility={async (entry, hidden) => {
+                  if (!desktopBridge || !isOffline) await onServerToo(webApiClient.setInclusionVisibility(entry.inclusionId, hidden));
                   if (desktopBridge) await desktopBridge.setSourceVisibility({ inclusionId: entry.inclusionId, contextId: files.id, hiddenFromSection: hidden });
-                  else await webApiClient.setInclusionVisibility(entry.inclusionId, hidden);
                   await refreshProjectWorkSpace(files.id);
                 }}
                 onRemoveInclusion={async (entry) => {
-                  try {
-                    if (desktopBridge) {
-                      await desktopBridge.removeInclusion({
-                        inclusionId: entry.inclusionId,
-                        contextId: files.id
-                      });
-                    } else {
-                      await webApiClient.removeSourceInclusion(entry.inclusionId);
-                    }
-                    await refreshProjectWorkSpace(files.id);
-                  } catch (err) {
-                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Remove failed');
-                  }
+                  // On the desktop the app itself tells the server, also when it was offline.
+                  if (desktopBridge) await desktopBridge.removeInclusion({ inclusionId: entry.inclusionId, contextId: files.id });
+                  else await webApiClient.removeSourceInclusion(entry.inclusionId);
+                  await refreshProjectWorkSpace(files.id);
+                }}
+                onRestoreInclusion={async (entry) => {
+                  const { restored } = desktopBridge ? await desktopBridge.restoreInclusion({ inclusionId: entry.inclusionId, contextId: files.id }) : await webApiClient.restoreSourceInclusion(entry.inclusionId);
+                  // The person may be on another page by now.
+                  if (openFilesId.current) await refreshProjectWorkSpace(openFilesId.current);
+                  if (!restored) throw new Error('This item cannot be brought back. Add it again.');
                 }}
                 onTogglePin={async (entry) => {
                   const personalTargetKind = entry.isDirectory ? 'work_space_folder' : 'work_space_file';
@@ -5105,26 +5147,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       );
                       return;
                     }
-                    if (!isOffline) {
-                      try {
-                        await webApiClient.updateInclusionMetadata(entry.inclusionId, {
-                          ...patch,
-                          expectedRevision: entry.rowRevision,
-                          baseFieldRevisions: entry.fieldRevisions
-                        });
-                      } catch (apiErr) {
-                        if (!(apiErr instanceof ApiClientError && apiErr.statusCode === 404 && desktopBridge)) {
-                          throw apiErr;
-                        }
-                      }
-                    }
-                    if (desktopBridge) {
-                      await desktopBridge.updateSourceMetadata({
-                        inclusionId: entry.inclusionId,
-                        contextId: files.id,
-                        ...patch
-                      });
-                    }
+                    const saved = isOffline ? null : await onServerToo(webApiClient.updateInclusionMetadata(entry.inclusionId, { ...patch, expectedRevision: entry.rowRevision, baseFieldRevisions: entry.fieldRevisions }));
+                    if (desktopBridge) await desktopBridge.updateSourceMetadata({ inclusionId: entry.inclusionId, contextId: files.id, ...patch, serverFieldRevisions: saved?.fieldRevisions });
                     await refreshProjectWorkSpace(files.id);
                   } catch (err) {
                     if (err instanceof ApiClientError && err.statusCode === 409 && err.details) {
@@ -5148,10 +5172,17 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   const conflict = workSpaceConflict;
                   setWorkSpaceConflict(null);
                   if (resolution === 'keep_authoritative') {
+                    const theirs = conflict.authoritativeContent;
+                    if (desktopBridge) {
+                      await desktopBridge.updateSourceMetadata({
+                        inclusionId: conflict.inclusionId, contextId: files.id, description: theirs.description, stage: theirs.stage, progress: theirs.progress as WorkSpaceEntryItem['progress'],
+                        referenceNumber: theirs.referenceNumber, serverFieldRevisions: theirs.fieldRevisions
+                      });
+                    }
                     await refreshProjectWorkSpace(files.id);
                     return;
                   }
-                  await webApiClient.updateInclusionMetadata(conflict.inclusionId, {
+                  const saved = await webApiClient.updateInclusionMetadata(conflict.inclusionId, {
                     ...conflict.localPatch,
                     expectedRevision: conflict.authoritativeRevision,
                     baseFieldRevisions: conflict.authoritativeContent.fieldRevisions
@@ -5160,7 +5191,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     await desktopBridge.updateSourceMetadata({
                       inclusionId: conflict.inclusionId,
                       contextId: files.id,
-                      ...conflict.localPatch
+                      ...conflict.localPatch,
+                      serverFieldRevisions: saved.fieldRevisions
                     });
                   }
                   await refreshProjectWorkSpace(files.id);
@@ -6104,6 +6136,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                         await webApiClient.removeSourceInclusion(inclusionId);
                         await refreshProjectOverview(proj.id);
                       }}
+                      onRestoreInclusion={async (entry) => {
+                        await webApiClient.restoreSourceInclusion(entry.inclusionId);
+                        await refreshProjectOverview(proj.id);
+                      }}
                       onSetVisibility={async (inclusionId, hiddenFromSection) => {
                         await webApiClient.setInclusionVisibility(inclusionId, hiddenFromSection);
                         await refreshProjectOverview(proj.id);
@@ -6350,6 +6386,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onRemoveInclusion={async (inclusionId) => {
                   await webApiClient.removeSourceInclusion(inclusionId);
+                  await refreshProjectLibrary(proj.id);
+                }}
+                onRestoreInclusion={async (inclusionId) => {
+                  await webApiClient.restoreSourceInclusion(inclusionId);
                   await refreshProjectLibrary(proj.id);
                 }}
                 onSetVisibility={async (inclusionId, hidden) => {
@@ -7161,6 +7201,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               await webApiClient.removeSourceInclusion(inclusionId);
               await refreshOrgLibrary();
             }}
+            onRestoreInclusion={async (inclusionId) => {
+              await webApiClient.restoreSourceInclusion(inclusionId);
+              await refreshOrgLibrary();
+            }}
             onSetVisibility={async (inclusionId, hidden) => {
               await webApiClient.setInclusionVisibility(inclusionId, hidden);
               await refreshOrgLibrary();
@@ -7572,7 +7616,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         onConfirm={() => {
           const target = folderToMap!;
           setFolderToMap(null);
-          void desktopBridge?.connectSource({ selectionToken: target.selectionToken, contextId: target.projectId, sectionScope: 'work_space', scopeOwnership: 'organisation' })
+          void desktopBridge?.connectSource({ selectionToken: target.selectionToken, contextId: target.projectId, sectionScope: 'work_space', scopeOwnership: 'organisation', mapsExisting: true })
             .then(() => refreshProjectWorkSpace(target.projectId))
             .catch((err) => setWorkSpaceActionError(err instanceof Error ? err.message : 'The folder could not be used. Try again.'));
         }}

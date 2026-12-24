@@ -284,6 +284,11 @@ async function bootstrapDesktopApp(): Promise<void> {
     const res = await dialog.showOpenDialog(mainWindow, { title, defaultPath, properties: ['openDirectory', 'createDirectory'] });
     return res.canceled ? null : (res.filePaths[0] ?? null);
   });
+  let publishSoon: NodeJS.Timeout | undefined;
+  projectStorage.onSourcesChanged = () => {
+    clearTimeout(publishSoon);
+    publishSoon = setTimeout(() => publishProjectFolders(), 1500);
+  };
   const publishProjectFolders = () => {
     const sessionToken = desktopAuth.getActiveSessionForMainProcess()?.sessionToken;
     if (!sessionToken) return;

@@ -79,6 +79,10 @@ export interface SourcePublication {
   done: boolean;
   serverConnectionId?: string;
   serverIdentityId?: string;
+  /** What the server last got of the contents of a folder, as a digest. */
+  contents?: string;
+  /** The server was told that this place no longer shows the folder or file. */
+  withdrawn?: boolean;
 }
 
 /** Everything needed to bring a connection back after a restart with the same identities and metadata. */
@@ -113,7 +117,22 @@ export interface BoundInclusionState {
   availability: SourceAvailabilityState;
   hiddenFromSection: boolean;
   isDisconnected: boolean;
+  /** A person took it out of its section. It stays out when the folder is read again. */
+  removed?: boolean;
 }
+
+/** One file or folder inside a registered folder, as the server may know it. */
+export interface FolderContentsItem {
+  id: string;
+  identityId: string;
+  relativePath: string;
+  isDirectory: boolean;
+  sizeBytes?: number;
+  modifiedAt?: string;
+  hidden: boolean;
+}
+
+type DetailField = 'description' | 'stage' | 'progress' | 'referenceNumber';
 
 export interface SectionMetadataEntry {
   inclusionId: string;
@@ -124,9 +143,16 @@ export interface SectionMetadataEntry {
   referenceNumber?: string;
   detectedApplication?: string;
   rowRevision: number;
-  fieldRevisions: Record<'description' | 'stage' | 'progress' | 'referenceNumber', number>;
+  fieldRevisions: Record<DetailField, number>;
   updatedAt: string;
+  /** The revisions the server gave out last. An edit made without a connection is based on them. */
+  serverFieldRevisions?: Record<string, number>;
+  /** Changed here and not yet accepted by the server. Missing on entries from before the server knew these files. */
+  unsent?: DetailField[];
 }
+
+const DETAIL_FIELDS: DetailField[] = ['description', 'stage', 'progress', 'referenceNumber'];
+const unsentDetails = (entry?: SectionMetadataEntry): DetailField[] => entry?.unsent ?? DETAIL_FIELDS.filter((field) => entry?.[field]);
 
 const plain = (target: string) => (process.platform === 'linux' ? path.resolve(target) : path.resolve(target).toLowerCase());
 const sameFile = (a: string, b: string) => plain(a) === plain(b);
@@ -286,6 +312,8 @@ export class SourceCapabilityRegistry {
     contextId: string;
     sectionScope: BoundConnectionRecord['sectionScope'];
     scopeOwnership?: 'personal' | 'organisation';
+    /** The same folder on another computer, which the server already knows. */
+    mapsExisting?: boolean;
   }): Promise<BoundConnectionRecord & { rootInclusionId: string; already: boolean }> {
     const ticket = this.consumeValidTicket(params.selectionToken, params.contextId);
     if (ticket.selectionKind === 'folder') await assertNotWholeDisk(ticket.resolvedPath);
@@ -297,7 +325,7 @@ export class SourceCapabilityRegistry {
       sectionScope: params.sectionScope,
       scopeOwnership: personal ? 'personal' : params.scopeOwnership ?? 'organisation',
       isFolderRoot: ticket.selectionKind === 'folder',
-      ...(personal ? { publication: { done: false } } : {})
+      ...((personal || params.sectionScope === 'work_space') && !params.mapsExisting ? { publication: { done: false } } : {})
     });
   }
 
@@ -363,7 +391,7 @@ export class SourceCapabilityRegistry {
 
   /** The Projects that also hold this file, through their own registration of it or of a folder above it. */
   projectsHolding(fullPath: string): Array<{ contextId: string; sectionScope: SectionScopeKind }> {
-    return [...this.connections.values()].filter((conn) => conn.state !== 'disconnected' && conn.sectionScope !== 'personal_workspace' && !this.isCloudKind(conn.providerKind)
+    return [...this.connections.values()].filter((conn) => this.isShown(conn) && conn.sectionScope !== 'personal_workspace' && !this.isCloudKind(conn.providerKind)
       && (sameFile(conn.rootPath, fullPath) || (conn.isFolderRoot && isInside(conn.rootPath, fullPath))));
   }
 
@@ -408,8 +436,8 @@ export class SourceCapabilityRegistry {
 
   snapshotConnection(connectionId: string): SourceConnectionSnapshot | null {
     const conn = this.connections.get(connectionId);
-    // A single file that was taken out of its section leaves nothing worth bringing back.
-    if (!conn || (!conn.isFolderRoot && conn.entriesByIdentityId.size === 0)) return null;
+    // A single file that was taken out of its section leaves nothing worth bringing back, once the server knows.
+    if (!conn || (!this.isShown(conn) && !conn.isFolderRoot && !(conn.publication?.serverConnectionId && !conn.publication.withdrawn))) return null;
     const { entriesByIdentityId, ...connection } = conn;
     return {
       connection,
@@ -460,11 +488,31 @@ export class SourceCapabilityRegistry {
       .map((conn) => conn.rootPath);
   }
 
-  listUnpublished(): Array<{ connectionId: string; contextId: string; sectionScope: SectionScopeKind; isFolderRoot: boolean; displayName: string; providerKind: StorageProviderKind; publication: SourcePublication }> {
-    return Array.from(this.connections.values()).flatMap((conn) =>
-      conn.publication && !conn.publication.done && conn.state !== 'disconnected'
-        ? [{ connectionId: conn.connectionId, contextId: conn.contextId, sectionScope: conn.sectionScope, isFolderRoot: conn.isFolderRoot, displayName: path.basename(conn.rootPath), providerKind: conn.providerKind, publication: conn.publication }]
-        : []);
+  /** False once a person disconnected the folder, or removed the one file this connection stands for. */
+  private isShown(conn: BoundConnectionRecord): boolean {
+    return conn.state !== 'disconnected' && (conn.isFolderRoot || [...conn.entriesByIdentityId.values()].some((item) => !this.inclusions.get(item.inclusionId)?.removed));
+  }
+
+  /** What the server should know about: folders and files of Projects and of the person's own Workspace. */
+  listPublications(): Array<{ connectionId: string; contextId: string; sectionScope: SectionScopeKind; isFolderRoot: boolean; displayName: string; providerKind: StorageProviderKind; publication: SourcePublication; shown: boolean; readable: boolean }> {
+    return Array.from(this.connections.values()).flatMap((conn) => conn.publication
+      ? [{ connectionId: conn.connectionId, contextId: conn.contextId, sectionScope: conn.sectionScope, isFolderRoot: conn.isFolderRoot, displayName: path.basename(conn.rootPath), providerKind: conn.providerKind, publication: conn.publication,
+          shown: this.isShown(conn), readable: conn.state === 'connected' || conn.state === 'identity_ambiguous' }]
+      : []);
+  }
+
+  /** What is inside a registered folder, in the order of the ids. Names and places inside the folder only. */
+  listFolderContents(connectionId: string): FolderContentsItem[] {
+    const conn = this.getConnection(connectionId);
+    return Array.from(conn.entriesByIdentityId).flatMap(([identityId, item]) => {
+      const inclusion = this.inclusions.get(item.inclusionId);
+      const relativePath = path.sep === '\\' ? item.entry.relativePath.replace(/\\/g, '/') : item.entry.relativePath;
+      // shortcut: a path of more than 1,000 characters stays on the computer, raise the limit of the server if someone needs it.
+      if (!inclusion || inclusion.removed || item.availability === 'physically_deleted' || !relativePath || relativePath.length > 1000) return [];
+      const { sizeBytes, lastModifiedAt } = item.entry.evidence;
+      return [{ id: item.inclusionId, identityId, relativePath, isDirectory: item.entry.isDirectory, hidden: inclusion.hiddenFromSection,
+        ...(item.entry.isDirectory || sizeBytes === undefined ? {} : { sizeBytes }), ...(lastModifiedAt ? { modifiedAt: new Date(lastModifiedAt).toISOString() } : {}) }];
+    }).sort((a, b) => (a.id < b.id ? -1 : 1));
   }
 
   setPublication(connectionId: string, publication: SourcePublication): void {
@@ -859,7 +907,7 @@ export class SourceCapabilityRegistry {
         relativePath: entry.relativePath || entry.name,
         availability: entryAvailability,
         hiddenFromSection: existingInc?.hiddenFromSection ?? false,
-        isDisconnected: false
+        ...(existingInc?.removed ? { removed: true, isDisconnected: true } : { isDisconnected: false })
       });
 
       if (!existingInc?.hiddenFromSection) {
@@ -945,7 +993,7 @@ export class SourceCapabilityRegistry {
     conn.state = 'connected';
     for (const entry of conn.entriesByIdentityId.values()) {
       const inc = this.inclusions.get(entry.inclusionId);
-      if (inc) inc.isDisconnected = false;
+      if (inc) inc.isDisconnected = Boolean(inc.removed);
     }
     const obs = await this.observeConnection(connectionId);
     return { reconnected: true, state: obs.state };
@@ -959,11 +1007,10 @@ export class SourceCapabilityRegistry {
     if (inc.contextId !== contextId) {
       throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
     }
-    inc.isDisconnected = true;
-    inc.availability = 'disconnected';
-    const conn = this.connections.get(inc.connectionId);
-    if (conn) {
-      conn.entriesByIdentityId.delete(inc.physicalIdentityId);
+    for (const one of this.withInside(inc)) {
+      if (one.removed) continue;
+      one.removed = true;
+      one.isDisconnected = true;
     }
 
     const surviving = Array.from(this.inclusions.values()).filter(
@@ -978,6 +1025,27 @@ export class SourceCapabilityRegistry {
     }
     this.onConnectionChanged?.(inc.connectionId);
     return { removed: true, survivingInclusionCount: surviving.length };
+  }
+
+  /** An entry, and for a folder also what is inside it. */
+  private withInside(inc: BoundInclusionState): BoundInclusionState[] {
+    if (!this.physicalIdentities.get(inc.physicalIdentityId)?.isDirectory) return [inc];
+    const above = inc.relativePath.replace(/[\\/]+$/, '') + path.sep;
+    return [inc, ...[...this.inclusions.values()].filter((one) => one.connectionId === inc.connectionId && one.relativePath.startsWith(above))];
+  }
+
+  /** Undo of a removal. The file was never touched, so its entry and details are as before. */
+  restoreInclusion(inclusionId: string, contextId: string): { restored: boolean } {
+    const inc = this.getInclusion(inclusionId);
+    if (inc.contextId !== contextId) throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+    const conn = this.getConnection(inc.connectionId);
+    if (!inc.removed || conn.state === 'disconnected') return { restored: false };
+    for (const one of this.withInside(inc)) {
+      delete one.removed;
+      one.isDisconnected = false;
+    }
+    this.onConnectionChanged?.(inc.connectionId);
+    return { restored: true };
   }
 
   setInclusionVisibility(
@@ -1062,6 +1130,8 @@ export class SourceCapabilityRegistry {
       detectedApplication?: string;
       expectedRevision?: number;
       baseFieldRevisions?: Record<string, number>;
+      /** Set when the server accepted these values, with the revisions it gave them. */
+      serverFieldRevisions?: Record<string, number>;
     }
   ): SectionMetadataEntry {
     const inc = this.getInclusion(inclusionId);
@@ -1076,6 +1146,11 @@ export class SourceCapabilityRegistry {
       referenceNumber: 1
     };
     const curRev = existing?.rowRevision ?? 1;
+    const changed = DETAIL_FIELDS.filter((field) => updates[field] !== undefined);
+    const waiting = unsentDetails(existing);
+    const sending: Pick<SectionMetadataEntry, 'unsent' | 'serverFieldRevisions'> = updates.serverFieldRevisions
+      ? { unsent: waiting.filter((field) => !changed.includes(field)), serverFieldRevisions: updates.serverFieldRevisions }
+      : { unsent: [...new Set([...waiting, ...changed])], serverFieldRevisions: existing?.serverFieldRevisions };
 
     if (updates.expectedRevision !== undefined || updates.baseFieldRevisions !== undefined) {
       const merge = evaluateWorkSpaceMetadataFieldMerge({
@@ -1111,7 +1186,8 @@ export class SourceCapabilityRegistry {
         detectedApplication: updates.detectedApplication ?? existing?.detectedApplication,
         rowRevision: curRev + 1,
         fieldRevisions: merge.mergedState.fieldRevisions,
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        ...sending
       };
       this.sectionMetadata.set(inclusionId, next);
       this.onConnectionChanged?.(inc.connectionId);
@@ -1138,7 +1214,8 @@ export class SourceCapabilityRegistry {
       detectedApplication: updates.detectedApplication ?? existing?.detectedApplication,
       rowRevision: existing ? curRev + 1 : 1,
       fieldRevisions: nextFieldRevisions,
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
+      ...sending
     };
     this.sectionMetadata.set(inclusionId, next);
     this.onConnectionChanged?.(inc.connectionId);
@@ -1274,7 +1351,9 @@ export class SourceCapabilityRegistry {
           stage: 1,
           progress: 1,
           referenceNumber: 1
-        }
+        },
+        unsentDetails: unsentDetails(meta),
+        serverFieldRevisions: meta?.serverFieldRevisions
       };
     });
 

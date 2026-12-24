@@ -9,7 +9,7 @@
 - **Names.** Workspace, Project Work Space, List, Gallery and Pin, in every text a person reads. Old addresses still work.
 - **Projects.** Grey groups with counts, lighter groups inside, and rows with a cover, the name and a menu. Stage, Progress and Owner are gone. Description and Storage are off until someone turns them on. One click on the name or the picture opens a Project.
 - **Rename and cover.** The product had no way to do either. Both are new, with Edit access.
-- **Workspace.** Files and folders outside a Project. In the desktop app a person adds them from Local Disk or connected storage. Nobody else sees them, not even an Owner.
+- **Workspace.** Files and folders outside a Project. In the desktop app a person adds them from Local Disk or connected storage. Nobody else sees them, not even an Owner. A browser lists the same files by name.
 - **Add to Projects.** From the menu, ⋯, several chosen items and File Details. The Project shows the same file. A real copy is a separate choice. Add from Workspace does the same from inside a Project.
 - **Project.** Fixed tabs in the order asked for. Overview holds the description, Notes, Documents and facts. The Dashboard keeps the tabs.
 - **Project Work Space.** Four tools: + Add, + New Folder, View and ⋯. Files show Name, Description, Stage and Progress. The rest is in File Details.
@@ -22,6 +22,7 @@
 | Personal files on the server, one rule for every change, Add to Projects | `apps/api/src/modules/sources/sources.module.ts`, `database/migrations/0027_personal_workspace_files.sql` |
 | The same on a computer, with real folders | `apps/desktop/main/source-registry/capability-registry.ts`, `operations/file-operations-broker.ts`, `ipc/ipc-broker.ts` |
 | One Explorer for both file pages | `packages/ui/src/projects/WorkSpaceView.tsx`, `packages/ui/src/explorer/Explorer.tsx` |
+| What is inside a registered folder, sent by the desktop app | `apps/desktop/main/storage/project-storage.ts`, `POST /v1/sources/connections/:id/contents`, `database/migrations/0028_folder_contents.sql` |
 | Pickers | `packages/ui/src/projects/AddToProjects.tsx` |
 | Projects page | `packages/ui/src/projects/ProjectsBrowserView.tsx` |
 | Tabs and Overview | `packages/ui/src/shell/ProjectShell.tsx`, `packages/ui/src/projects/ProjectOverviewView.tsx` |

@@ -57,6 +57,48 @@ describe('Workspace files and Add to Projects on real folders', () => {
   const add = (input: AddSourceToProjectInput) => send<{ status: string; connectionId: string; inclusionId: string }>(DESKTOP_IPC_CHANNELS.ADD_SOURCE_TO_PROJECT, input);
   const names = (rows: Array<{ displayName: string }>) => rows.map((row) => row.displayName).sort();
 
+  it('takes a file out, keeps it out when the folder is read again and after a restart, and brings it back with its details', async () => {
+    await register(folder, VILLA, 'work_space');
+    const single = path.join(root, 'Single.txt');
+    await fs.writeFile(single, 'one');
+    const alone = await register(single, VILLA, 'work_space');
+    const granite = (await list(VILLA, 'work_space')).find((row) => row.displayName === 'Granite.txt')!;
+    await send(DESKTOP_IPC_CHANNELS.UPDATE_SOURCE_METADATA, { inclusionId: granite.primaryInclusionId, contextId: VILLA, description: 'Dark' });
+    for (const inclusionId of [granite.primaryInclusionId, alone.inclusionId]) await send(DESKTOP_IPC_CHANNELS.REMOVE_INCLUSION, { inclusionId, contextId: VILLA });
+    await registry.observeConnection(granite.connectionId);
+    expect(names(await list(VILLA, 'work_space'))).toEqual(['Brief.txt', 'Stone']);
+    await expect(send(DESKTOP_IPC_CHANNELS.OPEN_VERIFIED_SOURCE, { sourceIdentityId: granite.sourceIdentityId, contextId: VILLA })).rejects.toThrow();
+
+    // Someone who may only view brings nothing back.
+    grant(VILLA, 'view');
+    await expect(send(DESKTOP_IPC_CHANNELS.RESTORE_INCLUSION, { inclusionId: granite.primaryInclusionId, contextId: VILLA })).rejects.toThrow('Edit');
+    grant(VILLA, 'edit');
+    expect(await send(DESKTOP_IPC_CHANNELS.RESTORE_INCLUSION, { inclusionId: alone.inclusionId, contextId: VILLA })).toEqual({ restored: true });
+
+    store.lockSession();
+    signIn(ME);
+    grant(VILLA, 'edit');
+    await expect.poll(async () => names(await list(VILLA, 'work_space'))).toEqual(['Brief.txt', 'Single.txt', 'Stone']);
+    await send(DESKTOP_IPC_CHANNELS.RESTORE_INCLUSION, { inclusionId: granite.primaryInclusionId, contextId: VILLA });
+    expect(await list(VILLA, 'work_space')).toContainEqual(expect.objectContaining({ primaryInclusionId: granite.primaryInclusionId, displayName: 'Granite.txt', description: 'Dark', unsentDetails: ['description'] }));
+    expect(await fs.readFile(path.join(folder, 'Stone', 'Granite.txt'), 'utf8')).toBe('granite');
+    expect(await fs.readFile(single, 'utf8')).toBe('one');
+  });
+
+  it('knows which details the server has accepted, and which were written without a connection', async () => {
+    await register(folder, ME, 'personal_workspace');
+    const { primaryInclusionId: inclusionId } = (await list(ME, 'personal_workspace')).find((row) => row.displayName === 'Brief.txt')!;
+    const now = async () => (await list(ME, 'personal_workspace')).find((row) => row.primaryInclusionId === inclusionId) as unknown as { unsentDetails: string[]; serverFieldRevisions?: Record<string, number> };
+    const write = (patch: object) => send(DESKTOP_IPC_CHANNELS.UPDATE_SOURCE_METADATA, { inclusionId, contextId: ME, ...patch });
+    const accepted = { description: 4, stage: 1, progress: 1, referenceNumber: 1 };
+    await write({ description: 'From the server', serverFieldRevisions: accepted });
+    expect(await now()).toMatchObject({ unsentDetails: [], serverFieldRevisions: accepted });
+    await write({ description: 'Offline', progress: 'Complete' });
+    expect(await now()).toMatchObject({ unsentDetails: ['description', 'progress'], serverFieldRevisions: accepted });
+    await write({ description: 'Offline', serverFieldRevisions: { ...accepted, description: 5 } });
+    expect((await now()).unsentDetails).toEqual(['progress']);
+  });
+
   it('registers only what the person picks, once, and gives it to no other account', async () => {
     const first = await register(folder, ME, 'personal_workspace');
     expect(first.already).toBe(false);

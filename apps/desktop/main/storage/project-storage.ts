@@ -36,6 +36,7 @@ export type PublishRequest = (path: string, body: Record<string, unknown>) => Pr
 export const PROJECT_FOLDER_ACCOUNT_REF = 'project-folder';
 
 const RECENT_LOCAL_FOLDERS = 5;
+const CONTENTS_AT_ONCE = 1000;
 const CHECK_TIMEOUT_MS = 5000;
 const PROVIDER_LABEL: Record<ExternalStorageProvider, string> = {
   nas: 'Network Storage',
@@ -106,13 +107,19 @@ export class ProjectStorage {
   private readonly pendingChecks = new Map<string, Promise<StorageLocationState>>();
   private restoredFor: string | null = null;
   private publishing = false;
+  private publishAgain = false;
+  /** Something registered here changed, so the server may have to hear about it. */
+  onSourcesChanged?: () => void;
 
   constructor(
     private readonly store: LocalSqliteStore,
     private readonly registry: SourceCapabilityRegistry,
     private readonly pickFolder: (options: { title: string; defaultPath?: string }) => Promise<string | null>
   ) {
-    registry.onConnectionChanged = (connectionId) => this.saveSource(connectionId);
+    registry.onConnectionChanged = (connectionId) => {
+      this.saveSource(connectionId);
+      this.onSourcesChanged?.();
+    };
     store.onSessionLocked(() => this.forgetSession());
   }
 
@@ -400,40 +407,79 @@ export class ProjectStorage {
    * Sends the folder name and never a path. Runs after a sync, and continues where it stopped.
    */
   async publish(request: PublishRequest): Promise<void> {
-    if (this.publishing || this.store.isLocked() || this.restoredFor !== this.sessionKey()) return;
-    const waiting = this.registry.listUnpublished();
-    if (!waiting.length) return;
+    if (this.publishing) {
+      this.publishAgain = true;
+      return;
+    }
+    if (this.store.isLocked() || this.restoredFor !== this.sessionKey()) return;
+    const sources = this.registry.listPublications();
+    if (!sources.length) return;
     this.publishing = true;
+    const session = this.sessionKey();
     try {
       const { deviceId } = this.store.getActiveSession();
       const accepted = new Set(
         this.store.listRecords().filter((r) => r.recordKind === 'project' && r.syncState === 'server_accepted').map((r) => r.recordId)
       );
-      for (const source of waiting.filter((item) => item.sectionScope === 'personal_workspace' || accepted.has(item.contextId))) {
-        const { connectionId, displayName, providerKind, contextId, isFolderRoot } = source;
-        // A Workspace registration belongs to this account alone, and the server shows it to nobody else.
-        const personal = source.sectionScope === 'personal_workspace';
-        const progress = { ...source.publication };
-        if (!progress.serverConnectionId) {
-          const made = await request('/v1/sources', { providerKind, displayName, providerAccountRef: PROJECT_FOLDER_ACCOUNT_REF, deviceId, scopeOwnership: personal ? 'personal' : 'organisation' });
-          progress.serverConnectionId = String(made.connectionId);
-          this.registry.setPublication(connectionId, progress);
-        }
-        if (!progress.serverIdentityId) {
-          const made = await request('/v1/sources/identities', { providerKind, lastVerifiedName: displayName, isDirectory: isFolderRoot });
-          progress.serverIdentityId = String(made.physicalIdentityId);
-          this.registry.setPublication(connectionId, progress);
-        }
-        await request('/v1/sources/inclusions', {
-          connectionId: progress.serverConnectionId, ...(personal ? {} : { projectId: contextId }), sectionScope: source.sectionScope,
-          physicalIdentityId: progress.serverIdentityId, isFolderRoot, isDirectory: isFolderRoot, displayNameSnapshot: displayName
-        });
-        this.registry.setPublication(connectionId, { ...progress, done: true });
+      for (const source of sources.filter((item) => item.sectionScope === 'personal_workspace' || accepted.has(item.contextId))) {
+        // The person signed out while an earlier folder was sent.
+        if (this.store.isLocked() || this.restoredFor !== session) return;
+        // Whatever fails is tried again after the next sync or change. The files already work on this device.
+        await this.publishSource(source, deviceId, request).catch(() => undefined);
       }
-    } catch {
-      // Tried again after the next sync. The Project and its folder already work on this device.
     } finally {
       this.publishing = false;
+      if (this.publishAgain) {
+        this.publishAgain = false;
+        void this.publish(request);
+      }
     }
+  }
+
+  private async publishSource(source: ReturnType<SourceCapabilityRegistry['listPublications']>[number], deviceId: string, request: PublishRequest): Promise<void> {
+    const { connectionId, displayName, providerKind, contextId, isFolderRoot } = source;
+    // A Workspace registration belongs to this account alone, and the server shows it to nobody else.
+    const personal = source.sectionScope === 'personal_workspace';
+    let progress = { ...source.publication };
+    const save = (next: Partial<typeof progress>) => {
+      progress = { ...progress, ...next };
+      this.registry.setPublication(connectionId, progress);
+    };
+    const onServer = () => `/v1/sources/connections/${progress.serverConnectionId}`;
+    if (!source.shown) {
+      if (!progress.serverConnectionId || progress.withdrawn) return;
+      await request(`${onServer()}/disconnect`, { confirmDisconnect: true });
+      return save({ withdrawn: true, contents: undefined });
+    }
+    if (!progress.done) {
+      if (!progress.serverConnectionId) {
+        const made = await request('/v1/sources', { providerKind, displayName, providerAccountRef: PROJECT_FOLDER_ACCOUNT_REF, deviceId, scopeOwnership: personal ? 'personal' : 'organisation' });
+        save({ serverConnectionId: String(made.connectionId) });
+      }
+      if (!progress.serverIdentityId) {
+        const made = await request('/v1/sources/identities', { providerKind, lastVerifiedName: displayName, isDirectory: isFolderRoot });
+        save({ serverIdentityId: String(made.physicalIdentityId) });
+      }
+      await request('/v1/sources/inclusions', {
+        connectionId: progress.serverConnectionId, ...(personal ? {} : { projectId: contextId }), sectionScope: source.sectionScope,
+        physicalIdentityId: progress.serverIdentityId, isFolderRoot, isDirectory: isFolderRoot, displayNameSnapshot: displayName
+      });
+      save({ done: true });
+    }
+    if (progress.withdrawn) {
+      await request(`${onServer()}/reconnect`, {});
+      save({ withdrawn: false });
+    }
+    // Storage that cannot be reached keeps its last known list.
+    if (!isFolderRoot || !source.readable) return;
+    const items = this.registry.listFolderContents(connectionId);
+    const digest = crypto.createHash('sha256').update(JSON.stringify(items)).digest('hex');
+    if (digest === progress.contents) return;
+    for (let start = 0; start === 0 || start < items.length; start += CONTENTS_AT_ONCE) {
+      const part = items.slice(start, start + CONTENTS_AT_ONCE);
+      const last = start + CONTENTS_AT_ONCE >= items.length;
+      await request(`${onServer()}/contents`, { items: part, after: start ? items[start - 1]!.id : null, upTo: last ? null : part.at(-1)!.id });
+    }
+    save({ contents: digest });
   }
 }

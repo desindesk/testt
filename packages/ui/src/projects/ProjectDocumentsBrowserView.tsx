@@ -94,7 +94,7 @@ export interface ProjectDocumentsBrowserProps {
     crossProviderApproved?: boolean;
   }) => Promise<void>;
   onRemoveInclusion: (inclusionId: string) => Promise<void>;
-  onRestoreInclusion?: (entry: ProjectDocumentEntry) => Promise<void>;
+  onRestoreInclusion: (entry: ProjectDocumentEntry) => Promise<void>;
   onSetVisibility: (inclusionId: string, hiddenFromSection: boolean) => Promise<void>;
   onDeleteFromStorage: (entry: ProjectDocumentEntry) => Promise<void>;
   onDisconnectSource: (connectionId: string) => Promise<void>;
@@ -342,7 +342,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
           break;
         case 'remove_from_documents':
           await onRemoveInclusion(entry.inclusionId);
-          showToast(`${entry.displayName} is removed from Documents. The file stays in your storage.`, onRestoreInclusion ? () => onRestoreInclusion(entry) : undefined);
+          showToast(`${entry.displayName} is removed from Documents. The file stays in your storage.`, () => onRestoreInclusion(entry).catch(() => showToast(`${entry.displayName} could not be brought back. Try again.`)));
           break;
         case 'hide_from_documents':
           await setHidden([entry], true);

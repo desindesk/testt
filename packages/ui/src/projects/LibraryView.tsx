@@ -102,6 +102,7 @@ export interface LibraryViewProps {
     crossProviderApproved?: boolean;
   }) => Promise<void>;
   onRemoveInclusion: (inclusionId: string) => Promise<void>;
+  onRestoreInclusion: (inclusionId: string) => Promise<void>;
   onSetVisibility: (inclusionId: string, hiddenFromSection: boolean) => Promise<void>;
   onDeleteFromStorage: (entry: LibraryEntry) => Promise<void>;
   onDisconnectSource: (connectionId: string) => Promise<void>;
@@ -151,6 +152,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onRenameEntry,
   onMoveOrCopyEntry,
   onRemoveInclusion,
+  onRestoreInclusion,
   onSetVisibility,
   onDeleteFromStorage,
   onDisconnectSource,
@@ -314,6 +316,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           break;
         case 'remove_from_library':
           await onRemoveInclusion(entry.inclusionId);
+          showToast(`${entry.displayName} is removed from the Library. The ${entry.isDirectory ? 'folder' : 'file'} stays in your storage.`,
+            () => onRestoreInclusion(entry.inclusionId).catch(() => showToast(`${entry.displayName} could not be brought back. Try again.`)));
           break;
         case 'hide_from_library':
           await setHidden([entry], true);

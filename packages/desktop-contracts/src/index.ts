@@ -16,6 +16,7 @@ export const DESKTOP_IPC_CHANNELS = {
   DISCONNECT_SOURCE: 'cwos:source:disconnect',
   RECONNECT_SOURCE: 'cwos:source:reconnect',
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
+  RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
   SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
   LOCATE_SOURCE: 'cwos:source:locate',
   LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
@@ -133,7 +134,9 @@ export const ConnectSourceInputSchema = z.object({
     'note_attachment',
     'personal_workspace'
   ]),
-  scopeOwnership: z.enum(['personal', 'organisation']).default('organisation')
+  scopeOwnership: z.enum(['personal', 'organisation']).default('organisation'),
+  /** The person says that this is the Project folder the server already knows from another computer. */
+  mapsExisting: z.boolean().optional()
 });
 export type ConnectSourceInput = z.infer<typeof ConnectSourceInputSchema>;
 
@@ -195,7 +198,9 @@ export const UpdateSourceMetadataInputSchema = z.object({
   progress: z.enum(['Not Started', 'In Progress', 'Nearly Complete', 'Complete']).nullable().optional(),
   referenceNumber: z.string().max(120).nullable().optional(),
   expectedRevision: z.number().int().nonnegative().optional(),
-  baseFieldRevisions: z.record(z.number().int().nonnegative()).optional()
+  baseFieldRevisions: z.record(z.number().int().nonnegative()).optional(),
+  /** Set when the server accepted these values, with the revisions it gave them. */
+  serverFieldRevisions: z.record(z.number().int().nonnegative()).optional()
 });
 export type UpdateSourceMetadataInput = z.infer<typeof UpdateSourceMetadataInputSchema>;
 
@@ -422,6 +427,9 @@ export interface DesktopSourceEntrySummary {
   storageLocationLabel?: string;
   rowRevision?: number;
   fieldRevisions?: Record<string, number>;
+  /** Details changed on this computer that the server has not accepted yet, and the revisions they are based on. */
+  unsentDetails?: Array<'description' | 'stage' | 'progress' | 'referenceNumber'>;
+  serverFieldRevisions?: Record<string, number>;
 }
 
 export interface DesktopSourceConnectionSummary {
@@ -670,6 +678,7 @@ export interface CreativeWorkDesktopApi {
   disconnectSource(input: { connectionId: string; confirmDisconnect: boolean }): Promise<{ disconnected: boolean }>;
   reconnectSource(input: { connectionId: string; selectionToken: string }): Promise<{ reconnected: boolean; state: DesktopSourceStatus['state'] }>;
   removeInclusion(input: { inclusionId: string; contextId: string }): Promise<{ removed: boolean; survivingInclusionCount: number }>;
+  restoreInclusion(input: { inclusionId: string; contextId: string }): Promise<{ restored: boolean }>;
   setSourceVisibility(input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }): Promise<{ updated: boolean; hiddenFromSection: boolean }>;
   locateSource(input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }): Promise<{ resolved: boolean; identityMatch: 'certain' | 'ambiguous'; availability: DesktopSourceEntrySummary['availability'] }>;
   listSourceEntries(input: { contextId: string; sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace'; includeHidden?: boolean; offset?: number; limit?: number }): Promise<ListSourceEntriesResult>;

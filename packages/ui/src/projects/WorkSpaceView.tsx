@@ -91,6 +91,8 @@ export interface WorkSpaceViewProps {
   /** Throws when it failed. */
   onSetVisibility: (entry: WorkSpaceEntryItem, hidden: boolean) => Promise<void>;
   onRemoveInclusion: (entry: WorkSpaceEntryItem) => Promise<void>;
+  /** Undo of a removal. */
+  onRestoreInclusion: (entry: WorkSpaceEntryItem) => Promise<void>;
   onTogglePin: (entry: WorkSpaceEntryItem) => Promise<void>;
   onDisconnectConnection: (conn: WorkSpaceConnectionSummary) => Promise<void>;
   onReconnectConnection: (conn: WorkSpaceConnectionSummary) => Promise<void>;
@@ -238,7 +240,7 @@ export function folderTrail(entries: WorkSpaceEntryItem[], connections: WorkSpac
 export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   area = 'project', projectId, projectName, effectiveAccess, orgLifecycle, projectLifecycle, isOffline, hasDesktopCompanion, entries, connections, approvedStages, preferences, temporaryDashboardFilter, includeHidden, clipboardItem,
   loading, actionError, pendingConflict, onDismissError, onUpdatePreferences, onClearDashboardFilter, onToggleIncludeHidden, onAddFiles, onAddFolder, onCreateFolder, onOpenFile, onShowInFolder, onRenameEntry,
-  onDeleteFromStorage, onSetClipboard, onPasteIntoFolder, onTransferFile, onFilesChanged, onSetVisibility, onRemoveInclusion, onTogglePin, onDisconnectConnection, onReconnectConnection, onDiscardConnectionMetadata,
+  onDeleteFromStorage, onSetClipboard, onPasteIntoFolder, onTransferFile, onFilesChanged, onSetVisibility, onRemoveInclusion, onRestoreInclusion, onTogglePin, onDisconnectConnection, onReconnectConnection, onDiscardConnectionMetadata,
   onLocateEntry, onUpdateMetadata, onUpdateMany, onResolveMetadataConflict, stageConfiguration, folderElsewhere, focusId, appLink, folderId = null, onOpenFolder, notLoadedOffline, onReload, onReadFile, onCopyLink, onAddToBoard, onAddFromStorage, onAddFromWorkspace, onAddToProjects
 }) => {
   const areaName = area === 'workspace' ? 'Workspace' : 'Project Work Space';
@@ -589,7 +591,6 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     if (canEditWorkSpace && !isOffline) {
       if (!registeredFolder || !hasDesktopCompanion) add('hide', 'toggle-hide', entry.hiddenFromSection ? 'Show again' : 'Hide', <HideIcon size={14} />, () => void setHidden([entry], !entry.hiddenFromSection));
       if (registeredFolder) add('hide', 'disconnect-folder', 'Disconnect folder…', <DisconnectIcon size={14} />, () => setManageSourcesOpen(true));
-      // Single files that were added on their own. A file inside a registered folder is hidden instead.
       else if (file) add('hide', 'remove-ref', area === 'workspace' ? 'Remove from Workspace' : 'Remove from Project', <DisconnectIcon size={14} />, () => void removeEntry(entry), { deleteShortcut: true });
     }
     if (canDeleteStorage && canChangeFiles && !registeredFolder) add('delete', 'delete-storage', 'Delete from Storage…', <DeleteIcon size={14} />, () => setDeleting(entry), { danger: true });
@@ -598,8 +599,16 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const copyPath = (path: string) => { navigator.clipboard.writeText(path).then(() => showToast('Path copied'), () => setProblem('The path could not be copied.')); };
   const removeEntry = async (entry: WorkSpaceEntryItem) => {
     setProblem(null);
-    await onRemoveInclusion(entry);
-    showToast(`${entry.displayName} is no longer in ${area === 'workspace' ? 'Workspace' : 'this Project'}. The file stays in your storage.`);
+    const failed = (cause: unknown) => (cause instanceof Error ? cause.message : 'The change could not be saved. Try again.');
+    try {
+      await onRemoveInclusion(entry);
+    } catch (cause) {
+      setProblem(failed(cause));
+      return;
+    }
+    // The person may have left this page before Undo, so a failure shows in the message itself.
+    showToast(`${entry.displayName} is no longer in ${area === 'workspace' ? 'Workspace' : 'this Project'}. The file stays in your storage.`,
+      () => onRestoreInclusion(entry).then(() => showToast(`${entry.displayName} is back`), (cause) => showToast(failed(cause))));
   };
 
   const textCell = (entry: WorkSpaceEntryItem, field: 'description' | 'referenceNumber', inDetails = false) => {

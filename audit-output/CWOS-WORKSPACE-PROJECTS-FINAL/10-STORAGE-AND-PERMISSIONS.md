@@ -6,11 +6,11 @@
 |---|---|---|
 | Path of a folder | Yes, encrypted, for one account | Never |
 | Name of an added folder or file | Yes | Yes, for its owner. For a Project, for its people |
-| Names of the files inside it | Yes | No |
+| Names, sizes and dates of the files inside it, and their place in the folder | Yes | Yes, for the same people |
 | Content | Stays in the file | Never |
-| Stage, Progress, Description of files listed by the desktop app | Yes | Only for entries the server knows |
+| Stage, Progress, Description | Yes | Yes. What is written without a connection is sent later, and a change by someone else is shown and not overwritten |
 
-So a browser shows that a folder was added, and not the files in it. This was so for Projects before.
+So a browser lists the same folders and files as the desktop app. The desktop app sends changes a moment after it reads the folder. Hidden files stay hidden, and removed files stay out.
 
 ## Who may do what
 
@@ -41,5 +41,5 @@ The desktop app and the server check each time, and again right before a real ch
 | Hide, Stage, Progress | Undo for ten seconds |
 | Add to Projects | Undo for ten seconds, only the new entry goes |
 | Disconnect folder | Reconnect, the details come back |
-| Remove from Workspace or Project | Add it again |
+| Remove from Workspace, a Project, Documents or a Library | Undo for ten seconds, with all details |
 | Delete from Storage | The Trash of that storage, where there is one |
