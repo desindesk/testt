@@ -301,6 +301,24 @@ export class PolicyService {
     return { ...effective, personallyInvolved };
   }
 
+  /** Current access of someone who is not making the request, for example the recipient of a reminder. */
+  async evaluateMembershipProjectAccess(executor: SqlExecutor, orgId: string, membershipId: string, projectId: string): Promise<ProjectAccessLevel | 'none'> {
+    const row = (await executor.query<{
+      account_id: string; role: OrganisationRole; activation_generation: string; is_primary: boolean; org_lifecycle: OrganisationLifecycle; project_lifecycle: ProjectLifecycle;
+    }>(
+      `SELECT m.account_id, m.role, m.activation_generation::text, o.primary_owner_membership_id = m.id AS is_primary, o.lifecycle AS org_lifecycle, p.lifecycle AS project_lifecycle
+         FROM memberships m JOIN organisations o ON o.id = m.org_id JOIN projects p ON p.org_id = m.org_id AND p.id = $3
+        WHERE m.id = $1 AND m.org_id = $2 AND m.state = 'active'`,
+      [membershipId, orgId, projectId]
+    )).rows[0];
+    if (!row || row.project_lifecycle === 'trashed') return 'none';
+    const actor: PolicyActorContext = {
+      accountId: asBrand<AccountId>(row.account_id), membershipId: asBrand<MembershipId>(membershipId), orgId: asBrand<OrganisationId>(orgId), role: row.role,
+      membershipState: 'active', activationGeneration: Number(row.activation_generation), isPrimaryOwner: row.is_primary, recentlyReauthenticated: false
+    };
+    return (await this.evaluateProjectAccessForActor(executor, actor, row.org_lifecycle, projectId, orgId, row.project_lifecycle)).level;
+  }
+
   /**
    * Re-evaluates effective Project access after grant/Team/membership changes (Tech Spec §35.3 & T-PERS-07):
    * - If access dropped to 'none': permanently deletes User Pins (never auto-recreated on re-grant),

@@ -139,6 +139,16 @@ describe('PostgreSQL Invariants, Governance, Cross-Org Isolation & Policy Preced
       emailVerified: true,
       reauthenticatedAt: new Date().toISOString()
     });
+    // A bare issuer and subject prove nothing, so they can never be linked.
+    const unproven = await request(`/v1/auth/link-method`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${freshAliceToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        issuer: 'auth0|google', providerSubject: 'someone-elses-google', reauthAssertion: 'reauth-ok', explicitUserConfirmation: true
+      })
+    });
+    expect(unproven.status).toBe(422);
+
     const linkOk = await request(`/v1/auth/link-method`, {
       method: 'POST',
       headers: {
@@ -146,8 +156,9 @@ describe('PostgreSQL Invariants, Governance, Cross-Org Isolation & Policy Preced
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        issuer: 'auth0|google',
-        providerSubject: 'alice-unlinked-google',
+        newProviderToken: authAdapter.signToken({
+          issuer: 'auth0|google', providerSubject: 'alice-unlinked-google', email: 'alice.g@studio.example', emailVerified: true
+        }),
         reauthAssertion: 'reauth-ok',
         explicitUserConfirmation: true
       })
@@ -163,8 +174,9 @@ describe('PostgreSQL Invariants, Governance, Cross-Org Isolation & Policy Preced
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        issuer: 'auth0|google',
-        providerSubject: 'bob-google-1',
+        newProviderToken: authAdapter.signToken({
+          issuer: 'auth0|google', providerSubject: 'bob-google-1', email: 'bob@studio.example', emailVerified: true
+        }),
         reauthAssertion: 'reauth-ok',
         explicitUserConfirmation: true
       })

@@ -60,6 +60,9 @@ describe('Electron Main-Process PKCE Auth, Callback Security & Sign-Out Lock (§
           nonce: 'nonce-1'
         };
       },
+      async proveIdentity() {
+        return { proven: false, message: 'not used here' };
+      },
       async completePkceCallback(input) {
         callbackInputs.push(input);
         return {

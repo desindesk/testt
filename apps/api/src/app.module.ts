@@ -23,8 +23,10 @@ import { LayoutsModule } from './modules/layouts/layouts.module';
 import { ContactsModule } from './modules/contacts/contacts.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { NotificationDeliveryModule } from './modules/notifications/notification-delivery.module';
+import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { MeetingsModule } from './modules/meetings/meetings.module';
 import { RemindersNotificationsModule } from './modules/reminders/reminders.module';
+import { RsvpPageModule } from './modules/schedule/rsvp-page.controller';
 import { ScheduleMeetingsModule } from './modules/schedule/schedule.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { IdentityModule } from './modules/identity/identity.module';
@@ -41,6 +43,7 @@ import {
   OpenAiAdapterOptions,
   SearchAiModule
 } from './modules/search-ai/search-ai.module';
+import { AskConversationsModule } from './modules/search-ai/ask-conversations.module';
 import { SourcesModule } from './modules/sources/sources.module';
 import { SyncModule } from './modules/sync/sync.module';
 
@@ -107,13 +110,16 @@ export class AppModule {
         BoardsPinsModule,
         TasksModule,
         ScheduleMeetingsModule,
+        RsvpPageModule,
         MeetingsModule,
         RemindersNotificationsModule,
         NotificationDeliveryModule,
+        MaintenanceModule,
         ContactsModule,
         DashboardModule,
         SourcesModule,
         SearchAiModule,
+        AskConversationsModule,
         ChatModule,
         LayoutsModule,
         BillingModule,

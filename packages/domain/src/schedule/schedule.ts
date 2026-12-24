@@ -37,6 +37,8 @@ export interface ScheduleParticipantView {
   invitationState: InvitationState;
   rsvpStatus: RsvpStatus;
   deliveryStatus?: 'pending' | 'queued' | 'sent' | 'failed';
+  /** Answered as a member of an invited Team, without an invitation of their own. */
+  viaTeam?: boolean;
 }
 
 export interface SchedulePermissionMatrix {
@@ -148,95 +150,6 @@ export function preserveDurationOnStartChange(
   const newStartMs = Date.parse(newStartIso);
   if (Number.isNaN(newStartMs)) return oldEndIso;
   return new Date(newStartMs + durationMs).toISOString();
-}
-
-export interface ExpandedOccurrence {
-  occurrenceKey: string;
-  itemId: string;
-  occurrenceDate: string; // YYYY-MM-DD
-  startsAt: string;
-  endsAt: string;
-  isRecurringInstance: boolean;
-}
-
-/**
- * Expands recurrence occurrences within [rangeStartIso, rangeEndIso].
- * - All-day dates advance purely by calendar date (never shifted by timezone).
- * - Timed items advance by calendar interval while preserving UTC duration.
- */
-export function expandRecurrenceOccurrences(
-  item: Pick<
-    ScheduleItemSummary,
-    'id' | 'startsAt' | 'endsAt' | 'isAllDay' | 'allDayStartDate' | 'allDayEndDate' | 'recurrenceRule'
-  >,
-  rangeStartIso: string,
-  rangeEndIso: string,
-  maxInstances = 120
-): ExpandedOccurrence[] {
-  const rule = item.recurrenceRule;
-  const startMs = Date.parse(item.startsAt);
-  const endMs = Date.parse(item.endsAt);
-  const durationMs = Math.max(0, endMs - startMs);
-  const rangeStartMs = Date.parse(rangeStartIso);
-  const rangeEndMs = Date.parse(rangeEndIso);
-
-  if (!rule || rule.frequency === 'never') {
-    if (endMs < rangeStartMs || startMs > rangeEndMs) return [];
-    return [
-      {
-        occurrenceKey: `${item.id}:${item.startsAt.slice(0, 10)}`,
-        itemId: item.id,
-        occurrenceDate: item.allDayStartDate ?? item.startsAt.slice(0, 10),
-        startsAt: item.startsAt,
-        endsAt: item.endsAt,
-        isRecurringInstance: false
-      }
-    ];
-  }
-
-  const interval = Math.max(1, rule.interval || 1);
-  const untilMs =
-    rule.endKind === 'until' && rule.untilDate
-      ? Date.parse(`${rule.untilDate}T23:59:59.999Z`)
-      : Number.POSITIVE_INFINITY;
-  const maxCount = rule.endKind === 'count' && rule.count ? rule.count : maxInstances;
-
-  const out: ExpandedOccurrence[] = [];
-  const cursor = new Date(startMs);
-  let generated = 0;
-
-  while (generated < maxCount && out.length < maxInstances) {
-    const curStartMs = cursor.getTime();
-    if (curStartMs > untilMs || curStartMs > rangeEndMs) break;
-    const curEndMs = curStartMs + durationMs;
-    const occDate = cursor.toISOString().slice(0, 10);
-
-    if (curEndMs >= rangeStartMs) {
-      out.push({
-        occurrenceKey: `${item.id}:${occDate}`,
-        itemId: item.id,
-        occurrenceDate: occDate,
-        startsAt: new Date(curStartMs).toISOString(),
-        endsAt: new Date(curEndMs).toISOString(),
-        isRecurringInstance: generated > 0
-      });
-    }
-
-    generated += 1;
-    if (rule.frequency === 'daily') {
-      cursor.setUTCDate(cursor.getUTCDate() + interval);
-    } else if (rule.frequency === 'weekly' || rule.frequency === 'custom') {
-      cursor.setUTCDate(cursor.getUTCDate() + 7 * interval);
-    } else if (rule.frequency === 'monthly') {
-      cursor.setUTCMonth(cursor.getUTCMonth() + interval);
-    } else if (rule.frequency === 'yearly') {
-      cursor.setUTCFullYear(cursor.getUTCFullYear() + interval);
-    } else {
-      break;
-    }
-  }
-
-  return out;
 }
 
 /**

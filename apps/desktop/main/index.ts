@@ -248,6 +248,18 @@ async function bootstrapDesktopApp(): Promise<void> {
       }
       return (await res.json()) as Awaited<ReturnType<DesktopAuthBackendClient['completePkceCallback']>>;
     },
+    async proveIdentity({ purpose, provider, sessionToken, ...proof }) {
+      const res = await fetch(`${apiBaseUrl}/v1/auth/${purpose === 'link' ? 'link-method' : 'reauthenticate'}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify(purpose === 'link'
+          ? { newProviderCode: proof, providerKind: provider, reauthAssertion: 'session', explicitUserConfirmation: true }
+          : proof)
+      });
+      if (res.ok) return { proven: true };
+      const body = (await res.json().catch(() => ({}))) as { message?: string };
+      return { proven: false, message: body.message ?? 'That could not be confirmed. Try again.' };
+    },
     async signOut(sessionToken) {
       await fetch(`${apiBaseUrl}/v1/auth/sign-out`, {
         method: 'POST',
@@ -435,9 +447,10 @@ async function bootstrapDesktopApp(): Promise<void> {
       const emailLogin = ['/v1/auth/login/email', '/v1/auth/signup/email'].includes(url.pathname);
       const allowedAuth = ['/v1/auth/bootstrap', '/v1/auth/sign-out', '/v1/auth/verify-email',
         '/v1/auth/resend-verification', '/v1/auth/reset-password', '/v1/auth/forgot-password',
-        '/v1/auth/accept-terms', '/v1/auth/entry-config'];
+        '/v1/auth/accept-terms', '/v1/auth/entry-config', '/v1/auth/reauthenticate', '/v1/auth/link-method',
+        '/v1/auth/change-password', '/v1/auth/change-email', '/v1/auth/change-email/confirm', '/v1/auth/revoke-session'];
       if (authRoute ? !emailLogin && !allowedAuth.includes(url.pathname) :
-          !/^\/v1\/(orgs|invitations|projects|navigation|profile|people|teams|notifications|sync|search|sources|preferences|contacts|tasks|schedule|meetings|reminders|boards|visual-boards|pins|my-work|billing|chat)(\/|$)/.test(url.pathname)) {
+          !/^\/v1\/(orgs|invitations|projects|navigation|profile|people|teams|notifications|sync|search|sources|preferences|contacts|tasks|schedule|meetings|reminders|boards|visual-boards|pins|my-work|billing|chat|exports)(\/|$)/.test(url.pathname)) {
         return new Response(null, { status: 404 });
       }
       const current = desktopAuth.getActiveSessionForMainProcess();
@@ -518,7 +531,7 @@ async function bootstrapDesktopApp(): Promise<void> {
           /^\/v1\/(chat\/conversations\/[0-9a-f-]{36}\/attachments|search\/ask-files)$/.test(url.pathname);
         if (isUpload) headers['Content-Type'] = contentType;
         // Chat's event stream and files are passed through as they are; the session stays in this process.
-        const passThrough = request.method === 'GET' && /^\/v1\/chat\/(events$|attachments\/)/.test(url.pathname);
+        const passThrough = request.method === 'GET' && /^\/v1\/(chat\/(events$|attachments\/)|exports\/[0-9a-f-]{36}\/download$)/.test(url.pathname);
         if (passThrough) headers.Accept = '*/*';
         const response = await fetch(apiBaseUrl + url.pathname + url.search, {
           method: request.method, headers, redirect: 'error', signal: passThrough ? request.signal : undefined,

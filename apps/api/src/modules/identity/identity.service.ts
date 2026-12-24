@@ -12,6 +12,8 @@ import {
   PendingInvitationSummary,
   PkceCallbackRequest,
   PkceStartRequest,
+  ChangePasswordRequest,
+  ReauthenticateRequest,
   PostAuthBootstrapResponse,
   RequestEmailChangeRequest,
   ResendVerificationRequest,
@@ -41,6 +43,7 @@ import {
   auth0DatabaseSignup,
   auth0PasswordLogin,
   auth0TriggerPasswordReset,
+  auth0UpdateUser,
   createPkceAuthorizationRequest,
   exchangeAuth0AuthorizationCode
 } from '../../common/auth/auth-context.guard';
@@ -110,6 +113,15 @@ function mapConnectionOrIssuerToKind(
   return 'email_password';
 }
 
+export function describeClient(userAgent: string | undefined): string {
+  const ua = userAgent ?? '';
+  const system = /Windows/.test(ua) ? 'Windows' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X|Macintosh/.test(ua) ? 'Mac'
+    : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : '';
+  const app = /CreativeWorkOS|Electron/.test(ua) ? 'Creative Work OS app' : /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  return app && system ? `${app} on ${system}` : app || system;
+}
+
 export interface AuthSessionEstablishmentResult {
   sessionToken: string;
   expiresAt: string;
@@ -153,8 +165,29 @@ export class IdentityService {
       signupEndpoint: this.auth0Options?.signupEndpoint ?? process.env.AUTH0_SIGNUP_ENDPOINT,
       changePasswordEndpoint:
         this.auth0Options?.changePasswordEndpoint ?? process.env.AUTH0_CHANGE_PASSWORD_ENDPOINT,
+      managementClientId: this.auth0Options?.managementClientId ?? process.env.AUTH0_MGMT_CLIENT_ID?.trim(),
+      managementClientSecret: this.auth0Options?.managementClientSecret ?? process.env.AUTH0_MGMT_CLIENT_SECRET?.trim(),
+      managementApiUrl: this.auth0Options?.managementApiUrl ?? process.env.AUTH0_MGMT_API_URL?.trim(),
       fetchImpl: this.auth0Options?.fetchImpl
     };
+  }
+
+  /** True when this server may change a password or email at the provider. Otherwise the provider's own email does it. */
+  private get canUpdateProviderUser(): boolean {
+    const cfg = this.resolveAuth0ClientConfig();
+    return Boolean(cfg.configured && cfg.managementClientId && cfg.managementClientSecret);
+  }
+
+  private async updateProviderUser(tx: SqlExecutor, accountId: string, changes: Parameters<typeof auth0UpdateUser>[0]['changes']): Promise<boolean> {
+    const identity = await tx.query<{ provider_subject: string }>(
+      `SELECT provider_subject FROM auth_identities WHERE account_id = $1 AND provider_kind = 'email_password' LIMIT 1`, [accountId]);
+    if (!identity.rows[0]) return false;
+    const cfg = this.resolveAuth0ClientConfig();
+    await auth0UpdateUser({
+      domain: cfg.domain, tokenEndpoint: cfg.tokenEndpoint, managementApiUrl: cfg.managementApiUrl, clientId: cfg.managementClientId!,
+      clientSecret: cfg.managementClientSecret!, userId: identity.rows[0].provider_subject, changes, connection: cfg.dbConnection, fetchImpl: cfg.fetchImpl
+    });
+    return true;
   }
 
   getEntryConfig() {
@@ -314,7 +347,7 @@ export class IdentityService {
       clientId: cfg.clientId,
       audience: cfg.audience,
       connection: cfg.dbConnection,
-      email: normalizedEmail,
+      email: await this.resolvePasswordCredentialEmail(normalizedEmail),
       password: input.password,
       clientSecret: cfg.clientSecret,
       tokenEndpoint: cfg.tokenEndpoint,
@@ -329,6 +362,95 @@ export class IdentityService {
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath
     });
+  }
+
+  /**
+   * After a verified Email change the account signs in with its new Email, while the password credential at the
+   * identity provider keeps the address it was created with. The old address stops working for sign-in.
+   */
+  private async resolvePasswordCredentialEmail(typedEmail: string): Promise<string> {
+    const res = await this.db.query<{ canonical_email: string; credential_email: string | null }>(
+      `SELECT a.canonical_email::text AS canonical_email, ai.verified_provider_email::text AS credential_email
+         FROM auth_identities ai JOIN accounts a ON a.id = ai.account_id
+        WHERE ai.provider_kind = 'email_password'
+          AND (a.canonical_email = $1 OR ai.verified_provider_email = $1)`,
+      [typedEmail]
+    );
+    const current = res.rows.find((row) => normalizeCanonicalEmail(row.canonical_email) === typedEmail);
+    if (current) return current.credential_email ?? typedEmail;
+    if (res.rows.length > 0) throw new DomainError('UNAUTHENTICATED', 'Invalid email or password.');
+    return typedEmail;
+  }
+
+  private async exchangeProviderProof(proof: { code: string; codeVerifier: string; redirectUri: string }): Promise<VerifiedTokenClaims> {
+    const cfg = this.resolveAuth0ClientConfig();
+    if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+    const exchanged = await exchangeAuth0AuthorizationCode({
+      domain: cfg.domain, clientId: cfg.clientId, redirectUri: proof.redirectUri, code: proof.code,
+      codeVerifier: proof.codeVerifier, tokenEndpoint: cfg.tokenEndpoint, fetchImpl: cfg.fetchImpl
+    });
+    return this.identityAdapter.verifyBearerToken(exchanged.idToken ?? exchanged.accessToken, { allowUnverifiedEmail: true });
+  }
+
+  /**
+   * Fresh reauthentication of the current session (Product §3A.6, §3A.7). The proof must belong to a sign-in
+   * method already linked to this account; matching by email alone is never enough.
+   */
+  async reauthenticate(auth: AuthenticatedRequestContext, input: ReauthenticateRequest): Promise<{ reauthenticated: true }> {
+    await this.rateLimiter.assertWithinLimit(`reauth:${auth.accountId}`, 10, 60);
+    let claims: VerifiedTokenClaims;
+    if ('password' in input) {
+      const identity = await this.db.query<{ credential_email: string | null }>(
+        `SELECT verified_provider_email::text AS credential_email FROM auth_identities
+          WHERE account_id = $1 AND provider_kind = 'email_password' LIMIT 1`,
+        [auth.accountId]
+      );
+      if (!identity.rows[0]) {
+        throw new DomainError('VALIDATION_ERROR', 'This account has no password. Confirm with your Google or Microsoft sign-in.');
+      }
+      const cfg = this.resolveAuth0ClientConfig();
+      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      try {
+        const login = await auth0PasswordLogin({
+          domain: cfg.domain, clientId: cfg.clientId, audience: cfg.audience, connection: cfg.dbConnection,
+          email: identity.rows[0].credential_email ?? normalizeCanonicalEmail(auth.canonicalEmail),
+          password: input.password, clientSecret: cfg.clientSecret, tokenEndpoint: cfg.tokenEndpoint, fetchImpl: cfg.fetchImpl
+        });
+        claims = await this.identityAdapter.verifyBearerToken(login.idToken ?? login.accessToken, { allowUnverifiedEmail: true });
+      } catch (error) {
+        // The session itself is still valid, so a wrong password must not look like a signed-out session.
+        if (error instanceof DomainError && error.code === 'UNAUTHENTICATED') {
+          throw new DomainError('FORBIDDEN', 'That password is not correct.');
+        }
+        throw error;
+      }
+    } else {
+      claims = await this.exchangeProviderProof(input);
+      const provenAt = claims.reauthenticatedAt ? Date.parse(claims.reauthenticatedAt) : Date.now();
+      if (Date.now() - provenAt > 15 * 60_000) {
+        throw new DomainError('REAUTH_REQUIRED', 'Your provider used an earlier sign-in. Sign in again to confirm it is you.');
+      }
+    }
+    const issuer = claims.issuer.replace(/\/+$/, '');
+    const updated = await this.db.query<{ id: string }>(
+      `UPDATE auth_sessions SET reauthenticated_at = now()
+        WHERE id::text = $1 AND account_id = $2 AND revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM auth_identities ai
+                       WHERE ai.account_id = $2 AND ai.provider_subject = $3 AND (ai.issuer = $4 OR ai.issuer = $5))
+        RETURNING id`,
+      [auth.sessionId, auth.accountId, claims.providerSubject, issuer, `${issuer}/`]
+    );
+    if (updated.rows.length === 0) {
+      throw new DomainError('FORBIDDEN', 'That sign-in does not belong to this account. Use a method you already sign in with.');
+    }
+    return { reauthenticated: true };
+  }
+
+  /** Remembers which app a session was opened from, so a person can recognise it in Active Sessions. */
+  async labelSession(sessionToken: string, userAgent: string | undefined): Promise<void> {
+    await this.db.query(`UPDATE auth_sessions SET client_label = $1 WHERE session_token_hash = $2`, [
+      describeClient(userAgent), sha256Hex(sessionToken)
+    ]);
   }
 
   private async createVerificationRecord(
@@ -673,15 +795,21 @@ export class IdentityService {
     await this.rateLimiter.assertWithinLimit(`forgot-pwd:${rateBucketSuffix}`, 5, 120);
 
     const cfg = this.resolveAuth0ClientConfig();
-    if (cfg.configured) {
-      await auth0TriggerPasswordReset({
+    const neutral = {
+      accepted: true as const,
+      message: 'If an account using email and password exists for that address, password recovery instructions have been sent.'
+    };
+    if (!this.canUpdateProviderUser) {
+      // Only the provider can change the password, so only the provider's own link is sent.
+      if (cfg.configured) await auth0TriggerPasswordReset({
         domain: cfg.domain,
         clientId: cfg.clientId,
         connection: cfg.dbConnection,
-        email: normalizedEmail,
+        email: await this.resolvePasswordCredentialEmail(normalizedEmail).catch(() => normalizedEmail),
         changePasswordEndpoint: cfg.changePasswordEndpoint,
         fetchImpl: cfg.fetchImpl
       });
+      return neutral;
     }
 
     await this.db.withTransaction(async (tx) => {
@@ -724,11 +852,29 @@ export class IdentityService {
       });
     });
 
-    return {
-      accepted: true,
-      message:
-        'If an account using email and password exists for that address, password recovery instructions have been sent.'
-    };
+    return neutral;
+  }
+
+  /** A signed-in change. Without provider credentials on this server, the provider emails a link instead. */
+  async changePassword(auth: AuthenticatedRequestContext, input: ChangePasswordRequest): Promise<{ changed: boolean; emailed: boolean }> {
+    if (!auth.recentlyReauthenticated) {
+      throw new DomainError('REAUTH_REQUIRED', 'Fresh reauthentication is required before changing your password');
+    }
+    if (!this.canUpdateProviderUser) {
+      await this.forgotPassword({ email: auth.canonicalEmail }, `account:${auth.accountId}`);
+      return { changed: false, emailed: true };
+    }
+    await this.db.withTransaction(async (tx) => {
+      if (!(await this.updateProviderUser(tx, auth.accountId, { password: input.newPassword }))) {
+        throw new DomainError('VALIDATION_ERROR', 'This account has no password to change.');
+      }
+      await tx.query(`UPDATE auth_sessions SET revoked_at = now() WHERE account_id = $1 AND id::text <> $2 AND revoked_at IS NULL`, [auth.accountId, auth.sessionId]);
+      await this.auditJobs.enqueueOutbox(tx, {
+        orgId: null, topic: 'send_security_notice', idempotencyKey: `pwd-changed:${auth.accountId}:${crypto.randomUUID()}`,
+        payload: { recipientEmail: auth.canonicalEmail, event: 'password_changed' }
+      });
+    });
+    return { changed: true, emailed: false };
   }
 
   async resetPassword(input: ResetPasswordRequest): Promise<{ reset: boolean; message: string }> {
@@ -763,6 +909,13 @@ export class IdentityService {
         );
       }
 
+      if (!this.canUpdateProviderUser) {
+        throw new DomainError('PRECONDITION_FAILED', 'This link cannot change your password. Use the link in the email from the sign-in service.');
+      }
+      // The provider changes first. If it refuses, nothing here is used up and the link still works.
+      if (!(await this.updateProviderUser(tx, row.account_id, { password: input.newPassword }))) {
+        throw new DomainError('PRECONDITION_FAILED', 'This account has no password to reset.');
+      }
       await tx.query(`UPDATE auth_password_resets SET consumed_at = now() WHERE id = $1`, [row.id]);
       // Invalidate prior sessions without touching stable account_id, memberships, or Project access
       await tx.query(
@@ -1187,16 +1340,37 @@ export class IdentityService {
       );
     }
 
-    let issuer = input.issuer;
-    let providerSubject = input.providerSubject;
+    let issuer: string | undefined;
+    let providerSubject: string | undefined;
     let verifiedEmail: string | null = null;
     let providerKind: AuthProviderKind = input.providerKind ?? 'email_password';
 
-    if (input.newProviderToken) {
-      const newClaims = await this.identityAdapter.verifyBearerToken(input.newProviderToken, {
-        allowUnverifiedEmail: false
+    if (input.newPassword) {
+      const existingPassword = await this.db.query<{ id: string }>(
+        `SELECT id FROM auth_identities WHERE account_id = $1 AND provider_kind = 'email_password'`,
+        [auth.accountId]
+      );
+      if (existingPassword.rows.length > 0) {
+        throw new DomainError('CONFLICT', 'This account already signs in with an email and password.');
+      }
+      const cfg = this.resolveAuth0ClientConfig();
+      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      verifiedEmail = normalizeCanonicalEmail(auth.canonicalEmail);
+      const created = await auth0DatabaseSignup({
+        domain: cfg.domain, clientId: cfg.clientId, connection: cfg.dbConnection, email: verifiedEmail,
+        password: input.newPassword, signupEndpoint: cfg.signupEndpoint, fetchImpl: cfg.fetchImpl
       });
-      issuer = newClaims.issuer;
+      issuer = cfg.issuer.replace(/\/+$/, '');
+      providerSubject = created.auth0UserId;
+      providerKind = 'email_password';
+    } else if (input.newProviderToken || input.newProviderCode) {
+      const newClaims = input.newProviderCode
+        ? await this.exchangeProviderProof(input.newProviderCode)
+        : await this.identityAdapter.verifyBearerToken(input.newProviderToken!, { allowUnverifiedEmail: false });
+      if (!newClaims.emailVerified) {
+        throw new DomainError('FORBIDDEN', 'Verify the email address with that provider before linking it.');
+      }
+      issuer = newClaims.issuer.replace(/\/+$/, '');
       providerSubject = newClaims.providerSubject;
       verifiedEmail = newClaims.email;
       providerKind = mapConnectionOrIssuerToKind(issuer, providerSubject, input.providerKind);
@@ -1205,14 +1379,14 @@ export class IdentityService {
     if (!issuer || !providerSubject) {
       throw new DomainError(
         'VALIDATION_ERROR',
-        'Provide either a verified provider credential token or explicit issuer and subject'
+        'Sign in with the method you want to add, so it can be verified'
       );
     }
 
     return this.db.withTransaction(async (tx) => {
       const existing = await tx.query<{ account_id: string }>(
-        'SELECT account_id FROM auth_identities WHERE issuer = $1 AND provider_subject = $2 FOR UPDATE',
-        [issuer, providerSubject]
+        'SELECT account_id FROM auth_identities WHERE (issuer = $1 OR issuer = $2) AND provider_subject = $3 FOR UPDATE',
+        [issuer, `${issuer}/`, providerSubject]
       );
       if (existing.rows.length > 0) {
         if (existing.rows[0]!.account_id === auth.accountId) {
@@ -1365,6 +1539,11 @@ export class IdentityService {
         throw new DomainError('CONFLICT', 'Requested email address is no longer available');
       }
 
+      // Password recovery is sent by the provider, so it must know the new address too when this server may tell it.
+      if (this.canUpdateProviderUser && (await this.updateProviderUser(tx, auth.accountId, { email: row.target_email.toLowerCase(), email_verified: true }))) {
+        await tx.query(`UPDATE auth_identities SET verified_provider_email = $1 WHERE account_id = $2 AND provider_kind = 'email_password'`,
+          [row.target_email, auth.accountId]);
+      }
       await tx.query(`UPDATE auth_email_verifications SET consumed_at = now() WHERE id = $1`, [
         row.id
       ]);

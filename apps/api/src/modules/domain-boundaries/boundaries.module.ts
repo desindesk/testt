@@ -7,7 +7,9 @@ import {
   UpsertBoardPlacementRequest,
   UpsertBoardPlacementRequestSchema
 } from '@cwos/api-contracts';
-import { DomainError, canPlaceOnBoardSection } from '@cwos/domain';
+import {
+  DomainError, RecurrenceRule, canPlaceOnBoardSection, isRepeating, localDateTimeInZone, resolveZonedLocalDateTimeToUtc, toRRule
+} from '@cwos/domain';
 import {
   AuthContextGuard,
   AuthenticatedRequestContext,
@@ -393,6 +395,14 @@ export interface CalendarInviteInput {
   summary: string;
   description?: string;
   location?: string;
+  url?: string;
+  /** The item's own time zone. A series needs it so its hour survives a clock change. */
+  timezone?: string;
+  /** First and last calendar date, both included. */
+  allDay?: { start: string; end: string };
+  recurrenceRule?: RecurrenceRule | null;
+  /** Set for one changed date of a series: its original calendar date. */
+  recurrenceDate?: string | null;
   startUtcIso: string;
   endUtcIso: string;
   organizerEmail: string;
@@ -442,6 +452,64 @@ function foldIcsLine(line: string): string {
   return chunks.join('\r\n');
 }
 
+const icsDate = (date: string) => date.replace(/-/g, '');
+const icsLocal = (iso: string, timezone: string) => {
+  const { date, time } = localDateTimeInZone(iso, timezone);
+  return `${icsDate(date)}T${time.replace(':', '')}00`;
+};
+
+function whenLines(input: CalendarInviteInput): string[] {
+  const series = input.recurrenceRule && isRepeating(input.recurrenceRule) ? input.recurrenceRule : null;
+  if (input.allDay) {
+    // DTEND is the first day after the event.
+    const after = new Date(Date.parse(input.allDay.end) + 86_400_000).toISOString().slice(0, 10);
+    return [
+      `DTSTART;VALUE=DATE:${icsDate(input.allDay.start)}`, `DTEND;VALUE=DATE:${icsDate(after)}`,
+      ...(series ? [`RRULE:${toRRule(series)}${series.endKind === 'until' && series.untilDate ? `;UNTIL=${icsDate(series.untilDate)}` : ''}`] : []),
+      ...(input.recurrenceDate ? [`RECURRENCE-ID;VALUE=DATE:${icsDate(input.recurrenceDate)}`] : [])
+    ];
+  }
+  const timezone = input.timezone;
+  const originalStart = input.recurrenceDate && timezone
+    ? resolveZonedLocalDateTimeToUtc(input.recurrenceDate, localDateTimeInZone(input.startUtcIso, timezone).time, timezone).utcIso : null;
+  if (series && timezone) {
+    const until = series.untilDate ? resolveZonedLocalDateTimeToUtc(series.untilDate, '23:59', timezone).utcIso : undefined;
+    return [`DTSTART;TZID=${timezone}:${icsLocal(input.startUtcIso, timezone)}`, `DTEND;TZID=${timezone}:${icsLocal(input.endUtcIso, timezone)}`, `RRULE:${toRRule(series, until)}`];
+  }
+  return [
+    `DTSTART:${formatIcsUtc(input.startUtcIso)}`, `DTEND:${formatIcsUtc(input.endUtcIso)}`,
+    ...(originalStart ? [`RECURRENCE-ID:${formatIcsUtc(originalStart)}`] : [])
+  ];
+}
+
+/** Clock changes for the zone over the next years. Calendars that do not know the zone name use these. */
+function timeZoneLines(timezone: string, fromIso: string): string[] {
+  const offsetAt = (ms: number) => {
+    const { date, time } = localDateTimeInZone(new Date(ms).toISOString(), timezone);
+    return Math.round((Date.parse(`${date}T${time}:00Z`) - Math.floor(ms / 60_000) * 60_000) / 60_000);
+  };
+  const format = (minutes: number) => `${minutes < 0 ? '-' : '+'}${String(Math.floor(Math.abs(minutes) / 60)).padStart(2, '0')}${String(Math.abs(minutes) % 60).padStart(2, '0')}`;
+  const HOUR = 3_600_000;
+  const start = Date.parse(fromIso) - 24 * HOUR;
+  const usual = Math.min(offsetAt(start), offsetAt(start + 182 * 24 * HOUR));
+  const block = (localStart: string, from: number, to: number) => {
+    const kind = to > usual ? 'DAYLIGHT' : 'STANDARD';
+    return [`BEGIN:${kind}`, `DTSTART:${localStart}`, `TZOFFSETFROM:${format(from)}`, `TZOFFSETTO:${format(to)}`, `END:${kind}`];
+  };
+  const lines = ['BEGIN:VTIMEZONE', `TZID:${timezone}`, ...block('19700101T000000', offsetAt(start), offsetAt(start))];
+  for (let day = start, offset = offsetAt(start); day < start + 5 * 366 * 24 * HOUR; day += 24 * HOUR) {
+    if (offsetAt(day + 24 * HOUR) === offset) continue;
+    let change = day;
+    while (offsetAt(change + HOUR) === offset) change += HOUR;
+    change = Math.floor((change + HOUR) / HOUR) * HOUR;
+    const next = offsetAt(change);
+    // The change is written in the wall-clock time that was valid just before it.
+    lines.push(...block(new Date(change + offset * 60_000).toISOString().replace(/[-:]|\.\d{3}Z/g, ''), offset, next));
+    offset = next;
+  }
+  return [...lines, 'END:VTIMEZONE'];
+}
+
 /**
  * Standards-based RFC 5545 / RFC 5546 iCalendar & iTIP generator (CAL-RSVP-01).
  * Invoked ONLY on explicit Save & Send / Update / Cancel action — saving an internal
@@ -454,11 +522,11 @@ export function buildIcalendarInvite(input: CalendarInviteInput): string {
     'PRODID:-//Creative Work OS//Phase 00//EN',
     'CALSCALE:GREGORIAN',
     `METHOD:${input.method}`,
+    ...(input.recurrenceRule && input.timezone && !input.allDay ? timeZoneLines(input.timezone, input.startUtcIso) : []),
     'BEGIN:VEVENT',
     `UID:${escapeIcsText(input.uid)}`,
     `DTSTAMP:${formatIcsUtc(new Date().toISOString())}`,
-    `DTSTART:${formatIcsUtc(input.startUtcIso)}`,
-    `DTEND:${formatIcsUtc(input.endUtcIso)}`,
+    ...whenLines(input),
     `SEQUENCE:${input.sequence}`,
     `STATUS:${input.method === 'CANCEL' ? 'CANCELLED' : 'CONFIRMED'}`,
     `SUMMARY:${escapeIcsText(input.summary)}`
@@ -469,6 +537,10 @@ export function buildIcalendarInvite(input: CalendarInviteInput): string {
   }
   if (input.location) {
     lines.push(`LOCATION:${escapeIcsText(input.location)}`);
+  }
+
+  if (input.url) {
+    lines.push(`URL:${input.url.replace(/[\r\n]/g, '')}`);
   }
 
   const orgCn = input.organizerName ? `;CN=${escapeIcsText(input.organizerName)}` : '';

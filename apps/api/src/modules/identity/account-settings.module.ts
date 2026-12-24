@@ -15,27 +15,15 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 
-const DEFAULT_IN_APP = {
-  tasks: true,
-  comments: true,
-  mentions: true,
-  schedule: true,
-  reminders: true
-};
-
-const DEFAULT_EMAIL = {
-  tasks: true,
-  comments: false,
-  mentions: true,
-  schedule: true,
-  reminders: true
-};
+import { DEFAULT_EMAIL_CHOICES, DEFAULT_IN_APP_CHOICES } from '../notifications/notify.module';
+import { ContinuityReconciliationService } from '../people-teams/continuity-reconciliation.service';
+import { PeopleGovernanceSharedModule } from '../people-teams/continuity-reconciliation.service';
 
 const DEFAULT_ONBOARDING: OnboardingStateDto = { enabled: true, guide: 'new', step: 0, tipsSeen: [] };
 
 @Injectable()
 export class AccountSettingsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService, private readonly continuity: ContinuityReconciliationService) {}
 
   async listActiveSessions(auth: AuthenticatedRequestContext) {
     const res = await this.db.query<{
@@ -43,10 +31,11 @@ export class AccountSettingsService {
       device_id: string;
       created_at: string;
       last_seen_at: string;
+      client_label: string;
     }>(
-      `SELECT id, device_id, created_at::text, created_at::text AS last_seen_at
+      `SELECT id, device_id, created_at::text, last_seen_at::text, client_label
          FROM auth_sessions
-        WHERE account_id = $1 AND revoked_at IS NULL
+        WHERE account_id = $1 AND revoked_at IS NULL AND expires_at > now()
         ORDER BY created_at DESC`,
       [auth.accountId]
     );
@@ -54,6 +43,7 @@ export class AccountSettingsService {
       sessions: res.rows.map((s) => ({
         sessionId: s.id,
         deviceId: s.device_id,
+        clientLabel: s.client_label,
         isCurrent: s.id === auth.sessionId,
         createdAt: s.created_at,
         lastSeenAt: s.last_seen_at
@@ -75,8 +65,8 @@ export class AccountSettingsService {
     const row = res.rows[0];
     return {
       appearanceMode: row?.appearance_mode ?? 'system',
-      notificationInApp: { ...DEFAULT_IN_APP, ...(row?.notification_in_app ?? {}) },
-      notificationEmail: { ...DEFAULT_EMAIL, ...(row?.notification_email ?? {}) },
+      notificationInApp: { ...DEFAULT_IN_APP_CHOICES, ...(row?.notification_in_app ?? {}) },
+      notificationEmail: { ...DEFAULT_EMAIL_CHOICES, ...(row?.notification_email ?? {}) },
       onboarding: { ...DEFAULT_ONBOARDING, ...(row?.onboarding ?? {}) },
       // Mandatory security, ownership, and billing notices cannot be disabled
       mandatoryNoticesLocked: true as const
@@ -137,6 +127,24 @@ export class AccountSettingsService {
         );
       }
 
+      // Ends the membership the same way Leave does: access, Teams and seats go, shared work and attribution stay.
+      const membership = auth.activeMembership;
+      if (membership) {
+        await this.continuity.executeMemberOffboardingInTx(tx, {
+          orgId: membership.orgId, actorAccountId: auth.accountId, targetMembershipId: membership.membershipId,
+          reason: 'self_left', actorIsPrimaryOwner: false
+        });
+      }
+      // Personal data goes. The name stays, because shared records still show who wrote them.
+      for (const table of ['user_pins', 'board_placements', 'private_boards'] as const) {
+        await tx.query(`DELETE FROM ${table} WHERE owner_account_id = $1`, [auth.accountId]);
+      }
+      for (const table of ['ask_conversations', 'account_preferences', 'user_workspace_preferences', 'user_layout_preferences'] as const) {
+        await tx.query(`DELETE FROM ${table} WHERE account_id = $1`, [auth.accountId]);
+      }
+      await tx.query(`UPDATE reminders SET lifecycle = 'deleted', updated_at = now() WHERE owner_account_id = $1`, [auth.accountId]);
+      await tx.query(`UPDATE accounts SET avatar_url = NULL, phone = NULL, designation = NULL, marketing_opt_in = false WHERE id = $1`, [auth.accountId]);
+
       // Mark personal account pending_deletion & revoke active sessions;
       // NEVER deletes Organisation-owned Projects, Notes, Tasks, Meetings, Contacts, or physical files!
       await tx.query(
@@ -192,6 +200,7 @@ export class AccountSettingsController {
 }
 
 @Module({
+  imports: [PeopleGovernanceSharedModule],
   controllers: [AccountSettingsController],
   providers: [AccountSettingsService],
   exports: [AccountSettingsService]

@@ -1,7 +1,6 @@
 import { Controller, Get, Injectable, Module, Param, Post, Query, UseGuards } from '@nestjs/common';
 import {
   DomainError,
-  evaluateNotificationDeliveryChannels,
   redactNotificationForRevokedSource
 } from '@cwos/domain';
 import {
@@ -9,16 +8,14 @@ import {
   AuthenticatedRequestContext,
   CurrentAuth
 } from '../../common/auth/auth-context.guard';
-import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
-import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
+import { DatabaseService } from '../../common/database/database.service';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
 
 @Injectable()
 export class NotificationDeliveryService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly policy: PolicyService,
-    private readonly auditJobs: AuditJobsService
+    private readonly policy: PolicyService
   ) {}
 
   async listPersonalNotifications(
@@ -99,79 +96,6 @@ export class NotificationDeliveryService {
     };
   }
 
-  /**
-   * Authoritative preference-aware & mandatory-enforced delivery helper.
-   * Idempotent via dedupeKey (ON CONFLICT DO NOTHING).
-   */
-  async dispatchNotificationWithPreferences(
-    tx: SqlExecutor,
-    params: {
-      orgId: string;
-      recipientMembershipId: string;
-      recipientAccountId: string;
-      category: string;
-      dedupeKey: string;
-      title: string;
-      body: string;
-      targetKind?: string | null;
-      targetId?: string | null;
-      projectId?: string | null;
-    }
-  ) {
-    const prefRes = await tx.query<{
-      notification_in_app: Record<string, boolean>;
-      notification_email: Record<string, boolean>;
-    }>(
-      `SELECT notification_in_app, notification_email FROM account_preferences WHERE account_id = $1`,
-      [params.recipientAccountId]
-    );
-    const decision = evaluateNotificationDeliveryChannels({
-      category: params.category,
-      inAppPrefs: prefRes.rows[0]?.notification_in_app ?? {},
-      emailPrefs: prefRes.rows[0]?.notification_email ?? {}
-    });
-
-    if (decision.sendInApp) {
-      await tx.query(
-        `INSERT INTO in_app_notifications (
-           org_id, recipient_membership_id, recipient_account_id, category, dedupe_key,
-           title, body, target_kind, target_id, project_id, metadata
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, '{}'::jsonb)
-         ON CONFLICT (org_id, recipient_membership_id, dedupe_key) DO NOTHING`,
-        [
-          params.orgId,
-          params.recipientMembershipId,
-          params.recipientAccountId,
-          params.category,
-          params.dedupeKey,
-          params.title,
-          params.body,
-          params.targetKind ?? null,
-          params.targetId ?? null,
-          params.projectId ?? null
-        ]
-      );
-    }
-
-    if (decision.sendEmail) {
-      await this.auditJobs.enqueueOutbox(tx, {
-        orgId: params.orgId,
-        topic: `email.notification.${params.category}`,
-        idempotencyKey: `${params.dedupeKey}:email`,
-        payload: {
-          recipientAccountId: params.recipientAccountId,
-          category: params.category,
-          title: params.title,
-          body: params.body,
-          deliveryState: 'queued',
-          isMandatory: decision.isMandatory
-        }
-      });
-    }
-
-    return decision;
-  }
-
   async markRead(auth: AuthenticatedRequestContext, notificationId: string) {
     const actor = this.policy.toActorContext(auth);
     const res = await this.db.query<{ id: string }>(
@@ -233,7 +157,7 @@ export class NotificationCenterController {
 }
 
 @Module({
-  imports: [PolicyModule, AuditJobsModule],
+  imports: [PolicyModule],
   controllers: [NotificationCenterController],
   providers: [NotificationDeliveryService],
   exports: [NotificationDeliveryService]

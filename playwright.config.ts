@@ -9,7 +9,9 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL: `http://127.0.0.1:${e2ePort}`,
-    headless: true
+    headless: true,
+    // Containers that ship their own Chromium point here instead of downloading the pinned build.
+    ...(process.env.CWOS_CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.CWOS_CHROMIUM_PATH } } : {})
   },
   webServer: {
     command: 'npx tsx tests/e2e/full-stack-server.ts',

@@ -38,6 +38,8 @@ export interface ReminderOccurrenceView {
   deliveryStatus: ReminderDeliveryStatus;
   deliveredAt: string | null;
   bucket: ReminderBucket;
+  /** Present only for the person's own standalone reminders. Reminders on a record are changed on that record. */
+  edit?: { localDate: string; localTime: string; revision: number; recipientMembershipIds: string[]; recipientTeamIds: string[] } | null;
 }
 
 function getZonedParts(utcMs: number, timeZone: string) {
@@ -61,6 +63,9 @@ function getZonedParts(utcMs: number, timeZone: string) {
     time: `${hour}:${map.minute}`
   };
 }
+
+/** The wall-clock date and time of an instant in a time zone. */
+export const localDateTimeInZone = (instant: string, timeZone: string) => getZonedParts(Date.parse(instant), timeZone);
 
 /**
  * Deterministically resolves a wall-clock local date + HH:MM in an explicit IANA timezone to a UTC ISO instant:

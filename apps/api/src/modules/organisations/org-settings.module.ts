@@ -26,6 +26,7 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
+import { BillingModule, StripeBillingAdapter } from '../billing/billing.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
 
 @Injectable()
@@ -33,7 +34,8 @@ export class OrgSettingsService {
   constructor(
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
-    private readonly auditJobs: AuditJobsService
+    private readonly auditJobs: AuditJobsService,
+    private readonly billing: StripeBillingAdapter
   ) {}
 
   private assertAdminOrOwner(auth: AuthenticatedRequestContext, orgId: string) {
@@ -254,7 +256,12 @@ export class OrgSettingsService {
     if (!actor.recentlyReauthenticated) {
       throw new DomainError('REAUTH_REQUIRED', 'Fresh security reauthentication is required to cancel subscription');
     }
+    const subscription = (await this.db.query<{ external_subscription_id: string | null }>(
+      `SELECT external_subscription_id FROM org_billing_subscriptions WHERE org_id = $1 AND subscription_status <> 'canceled'`, [orgId])).rows[0];
+    // The provider first: if it refuses, the customer must not be told that the renewal stopped.
+    if (subscription?.external_subscription_id) await this.billing.cancelAtPeriodEnd(subscription.external_subscription_id);
     await this.db.withTransaction(async (tx) => {
+      await tx.query(`UPDATE org_billing_subscriptions SET cancel_at_period_end = true, updated_at = now() WHERE org_id = $1`, [orgId]);
       await tx.query(
         `UPDATE organisations SET subscription_cancel_at_period_end = true, updated_at = now() WHERE id = $1`,
         [orgId]
@@ -427,7 +434,7 @@ export class OrgSettingsController {
 }
 
 @Module({
-  imports: [PolicyModule, AuditJobsModule],
+  imports: [PolicyModule, AuditJobsModule, BillingModule],
   controllers: [OrgSettingsController],
   providers: [OrgSettingsService],
   exports: [OrgSettingsService]

@@ -1,5 +1,8 @@
 import { DatabaseService } from '@cwos/api';
 
+// Tests run the scheduler themselves, with their own clock.
+process.env.CWOS_MAINTENANCE = 'off';
+
 /**
  * Test accounts inserted straight into the database stand for people who already accepted the current terms.
  * Accounts created through a real sign-up or sign-in always carry `primary_auth_method`, so they are not touched

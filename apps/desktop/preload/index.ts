@@ -9,6 +9,7 @@ import type {
   ExternalStorageProvider,
   PrepareFileActionInput,
   SaveLocalDraftAndEnqueueInput,
+  ProveDesktopIdentityInput,
   StartDesktopAuthInput,
   UpdateSourceMetadataInput
 } from '@cwos/desktop-contracts';
@@ -50,6 +51,7 @@ const CHANNELS = {
   GET_OFFLINE_LEASE_STATE: 'cwos:auth:get-offline-lease',
   START_DESKTOP_AUTH: 'cwos:auth:start',
   CANCEL_DESKTOP_AUTH: 'cwos:auth:cancel',
+  PROVE_DESKTOP_IDENTITY: 'cwos:auth:prove',
   GET_DESKTOP_AUTH_STATE: 'cwos:auth:get-state',
   SIGN_OUT_DESKTOP: 'cwos:auth:sign-out',
   SAVE_LOCAL_DRAFT_AND_ENQUEUE: 'cwos:local:save-draft-and-enqueue',
@@ -144,6 +146,7 @@ const desktopApi: CreativeWorkDesktopApi = {
   startDesktopAuth: (input: StartDesktopAuthInput) =>
     invoke(CHANNELS.START_DESKTOP_AUTH, input),
   cancelDesktopAuth: () => invoke(CHANNELS.CANCEL_DESKTOP_AUTH),
+  proveDesktopIdentity: (input: ProveDesktopIdentityInput) => invoke(CHANNELS.PROVE_DESKTOP_IDENTITY, input),
   getDesktopAuthState: () => invoke(CHANNELS.GET_DESKTOP_AUTH_STATE),
   signOutDesktop: () => invoke(CHANNELS.SIGN_OUT_DESKTOP),
   saveLocalDraftAndEnqueueOp: (input: SaveLocalDraftAndEnqueueInput) =>

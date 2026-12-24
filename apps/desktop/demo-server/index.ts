@@ -136,6 +136,9 @@ export async function startLocalDemoServer(
   };
   const codes = new Map<string, { codeChallenge: string; sub: string; email: string; name: string; expiresAt: number }>();
   let oidcBaseUrl = '';
+  // Only this process knows these. They let the API change a local user's password or email.
+  const managementSecret = crypto.randomBytes(24).toString('hex');
+  const managementToken = crypto.randomBytes(24).toString('hex');
 
   const issueToken = (sub: string, email: string, name?: string) => {
     const now = Math.floor(Date.now() / 1000);
@@ -231,7 +234,34 @@ export async function startLocalDemoServer(
           return;
         }
 
+        if (req.method === 'PATCH' && url.pathname.startsWith('/api/v2/users/')) {
+          const userId = decodeURIComponent(url.pathname.slice('/api/v2/users/'.length));
+          const email = Object.keys(users).find((key) => users[key]!.userId === userId);
+          const next = (body.email ?? email ?? '').trim().toLowerCase();
+          if (req.headers.authorization !== `Bearer ${managementToken}` || !email || (next !== email && users[next])) {
+            json(res, 403, { error: 'refused' });
+            return;
+          }
+          const user = users[email]!;
+          if (body.password) {
+            user.salt = crypto.randomBytes(16).toString('hex');
+            user.hash = hashPassword(body.password, user.salt);
+          }
+          if (next !== email) {
+            delete users[email];
+            users[next] = user;
+          }
+          saveUsers();
+          json(res, 200, { user_id: userId });
+          return;
+        }
+
         if (url.pathname === '/oauth/token') {
+          if (body.grant_type === 'client_credentials') {
+            if (body.client_secret === managementSecret) json(res, 200, { access_token: managementToken });
+            else json(res, 403, { error: 'access_denied' });
+            return;
+          }
           if (body.grant_type === 'authorization_code') {
             const stored = codes.get(body.code ?? '');
             codes.delete(body.code ?? '');
@@ -292,7 +322,10 @@ export async function startLocalDemoServer(
       authorizeEndpoint: `${oidcBaseUrl}/authorize`,
       tokenEndpoint: `${oidcBaseUrl}/oauth/token`,
       signupEndpoint: `${oidcBaseUrl}/dbconnections/signup`,
-      changePasswordEndpoint: `${oidcBaseUrl}/dbconnections/change_password`
+      changePasswordEndpoint: `${oidcBaseUrl}/dbconnections/change_password`,
+      managementClientId: 'local-api',
+      managementClientSecret: managementSecret,
+      managementApiUrl: `${oidcBaseUrl}/api/v2`
     }
   });
 

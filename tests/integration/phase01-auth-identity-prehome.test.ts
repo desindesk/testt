@@ -97,6 +97,8 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
         domain: auth0Domain,
         clientId: auth0ClientId,
         audience: auth0Audience,
+        managementClientId: 'm2m',
+        managementClientSecret: 'secret',
         jwksFetcher: async () => ({ keys: [jwk] }),
         fetchImpl: async (url, init) => {
           const urlStr = String(url);
@@ -117,6 +119,18 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
               JSON.stringify({ _id: userId, email, email_verified: false }),
               { status: 200 }
             );
+          }
+
+          if (urlStr.includes('/api/v2/users/')) {
+            const userId = decodeURIComponent(urlStr.split('/users/')[1]!);
+            const entry = [...mockAuth0Users].find(([, user]) => user.userId === userId)!;
+            mockAuth0Users.delete(entry[0]);
+            mockAuth0Users.set(body.email ?? entry[0], { ...entry[1], password: body.password ?? entry[1].password });
+            return new Response('{}', { status: 200 });
+          }
+
+          if (urlStr.endsWith('/oauth/token') && body.grant_type === 'client_credentials') {
+            return new Response(JSON.stringify({ access_token: 'management' }), { status: 200 });
           }
 
           if (urlStr.endsWith('/oauth/token')) {
@@ -589,6 +603,13 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
       headers: { Authorization: `Bearer ${sessionToken}` }
     });
     expect(revokedSessCheck.status).toBe(401);
+
+    // The new password works and the old one does not.
+    const signIn = (password: string) => request('/v1/auth/login/email', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'new.designer@studio.test', password })
+    });
+    expect((await signIn('UpdatedPassword#2026')).status).toBe(200);
+    expect((await signIn('SomethingElse#2026')).status).toBe(401);
   });
 
   it('enforces all Invitation edge cases, Restricted invitation acceptance, Former Member reactivation, Deep-Link gating, and Org lifecycle entry', async () => {

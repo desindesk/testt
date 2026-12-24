@@ -212,8 +212,23 @@ async function main() {
       return;
     }
 
+    if (req.method === 'PATCH' && reqUrl.pathname.startsWith('/api/v2/users/')) {
+      const userId = decodeURIComponent(reqUrl.pathname.slice('/api/v2/users/'.length));
+      const entry = [...usersByEmail].find(([, user]) => user.userId === userId);
+      if (entry) {
+        usersByEmail.delete(entry[0]);
+        usersByEmail.set(body.email ?? entry[0], { userId, password: body.password ?? entry[1].password });
+      }
+      res.writeHead(entry ? 200 : 404, { 'Content-Type': 'application/json' }).end('{}');
+      return;
+    }
+
     if (req.method === 'POST' && reqUrl.pathname === '/oauth/token') {
       const nowSec = Math.floor(Date.now() / 1000);
+      if (body.grant_type === 'client_credentials') {
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ access_token: 'e2e-management' }));
+        return;
+      }
       if (body.grant_type === 'authorization_code') {
         const stored = codesByCode.get(body.code ?? '');
         codesByCode.delete(body.code ?? '');
@@ -312,7 +327,10 @@ async function main() {
       authorizeEndpoint: `${oidcBaseUrl}/authorize`,
       tokenEndpoint: `${oidcBaseUrl}/oauth/token`,
       signupEndpoint: `${oidcBaseUrl}/dbconnections/signup`,
-      changePasswordEndpoint: `${oidcBaseUrl}/dbconnections/change_password`
+      changePasswordEndpoint: `${oidcBaseUrl}/dbconnections/change_password`,
+      managementClientId: 'e2e-api',
+      managementClientSecret: 'e2e-secret',
+      managementApiUrl: `${oidcBaseUrl}/api/v2`
     }
   });
   await nestApp.listen(0, '127.0.0.1');

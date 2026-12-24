@@ -37,6 +37,7 @@ export const DESKTOP_IPC_CHANNELS = {
   GET_OFFLINE_LEASE_STATE: 'cwos:auth:get-offline-lease',
   START_DESKTOP_AUTH: 'cwos:auth:start',
   CANCEL_DESKTOP_AUTH: 'cwos:auth:cancel',
+  PROVE_DESKTOP_IDENTITY: 'cwos:auth:prove',
   GET_DESKTOP_AUTH_STATE: 'cwos:auth:get-state',
   SIGN_OUT_DESKTOP: 'cwos:auth:sign-out',
   SAVE_LOCAL_DRAFT_AND_ENQUEUE: 'cwos:local:save-draft-and-enqueue',
@@ -601,6 +602,13 @@ export const StartDesktopAuthInputSchema = z.object({
   inviteToken: z.string().max(256).optional(),
   promptLogin: z.boolean().optional()
 });
+/** Confirms the signed-in person, or adds a sign-in method, through the system browser. The session never changes. */
+export const ProveDesktopIdentityInputSchema = z.object({
+  provider: z.enum(['google', 'microsoft']),
+  purpose: z.enum(['reauthenticate', 'link'])
+}).strict();
+export type ProveDesktopIdentityInput = z.infer<typeof ProveDesktopIdentityInputSchema>;
+export type ProveDesktopIdentityResult = { proven: true } | { proven: false; message: string };
 export type StartDesktopAuthInput = z.infer<typeof StartDesktopAuthInputSchema>;
 
 export interface DesktopAuthStateSummary {
@@ -666,6 +674,7 @@ export interface CreativeWorkDesktopApi {
   getOfflineLeaseState(): Promise<OfflineLeaseUiSummary>;
   startDesktopAuth(input: StartDesktopAuthInput): Promise<DesktopAuthStateSummary>;
   cancelDesktopAuth(): Promise<DesktopAuthStateSummary>;
+  proveDesktopIdentity(input: ProveDesktopIdentityInput): Promise<ProveDesktopIdentityResult>;
   getDesktopAuthState(): Promise<DesktopAuthStateSummary>;
   signOutDesktop(): Promise<{ signedOut: boolean; locked: boolean }>;
   saveLocalDraftAndEnqueueOp(input: SaveLocalDraftAndEnqueueInput): Promise<{ opId: string; savedLocallyAt: string }>;

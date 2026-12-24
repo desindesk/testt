@@ -72,6 +72,10 @@ export interface Auth0AdapterOptions {
   tokenEndpoint?: string;
   signupEndpoint?: string;
   changePasswordEndpoint?: string;
+  /** Machine credentials that may update a user's password and email at the provider. Both are optional. */
+  managementClientId?: string;
+  managementClientSecret?: string;
+  managementApiUrl?: string;
   clockSkewSeconds?: number;
   cacheTtlMs?: number;
   jwksFetcher?: (uri: string) => Promise<{ keys: JsonWebKeyWithKid[] }>;
@@ -270,6 +274,39 @@ export async function auth0TriggerPasswordReset(params: {
     }),
     signal: AbortSignal.timeout(8000)
   }).catch(() => undefined); // Always preserve account-enumeration neutrality
+}
+
+/**
+ * Changes the password or email of a database user through Auth0's Management API. Creative Work OS keeps no password,
+ * so this is the only way a change made here can take effect. Throws when the provider refuses it.
+ */
+export async function auth0UpdateUser(params: {
+  domain: string;
+  tokenEndpoint?: string;
+  managementApiUrl?: string;
+  clientId: string;
+  clientSecret: string;
+  userId: string;
+  changes: { password: string } | { email: string; email_verified: true };
+  connection: string;
+  fetchImpl?: typeof fetch;
+}): Promise<void> {
+  const cleanDomain = params.domain.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const api = (params.managementApiUrl ?? `https://${cleanDomain}/api/v2`).replace(/\/+$/, '');
+  const doFetch = params.fetchImpl ?? fetch;
+  const refused = () => new DomainError('PRECONDITION_FAILED', 'The sign-in service did not accept this change. Nothing was changed.');
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  const tokenRes = await doFetch(params.tokenEndpoint ?? `https://${cleanDomain}/oauth/token`, {
+    method: 'POST', headers, signal: AbortSignal.timeout(8000),
+    body: JSON.stringify({ grant_type: 'client_credentials', client_id: params.clientId, client_secret: params.clientSecret, audience: `${api}/` })
+  }).catch(() => { throw refused(); });
+  const { access_token: token } = (tokenRes.ok ? await tokenRes.json().catch(() => ({})) : {}) as { access_token?: string };
+  if (!token) throw refused();
+  const res = await doFetch(`${api}/users/${encodeURIComponent(params.userId)}`, {
+    method: 'PATCH', headers: { ...headers, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000),
+    body: JSON.stringify({ ...params.changes, connection: params.connection })
+  }).catch(() => { throw refused(); });
+  if (!res.ok) throw refused();
 }
 
 /**

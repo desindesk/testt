@@ -2,13 +2,13 @@ import { INestApplication } from '@nestjs/common';
 import crypto from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseService, TestHmacIdentityAdapter, createConfiguredNestApp } from '@cwos/api';
-import { NotificationDeliveryService } from '../../apps/api/src/modules/notifications/notification-delivery.module';
+import { NotifyService } from '../../apps/api/src/modules/notifications/notify.module';
 import { invokeNestHttp } from './http-harness';
 
 describe('Phase 20 Integration — Notification Centre, Unread/Read/Clear, Mandatory Override & Revocation Redaction', () => {
   let app: INestApplication;
   let db: DatabaseService;
-  let deliveryService: NotificationDeliveryService;
+  let notify: NotifyService;
   const authAdapter = new TestHmacIdentityAdapter('phase20-integration-secret-min-32c!!');
 
   const req = (
@@ -21,7 +21,7 @@ describe('Phase 20 Integration — Notification Centre, Unread/Read/Clear, Manda
     await db.init();
     app = await createConfiguredNestApp({ identityAdapter: authAdapter, databaseService: db });
     await app.init();
-    deliveryService = app.get(NotificationDeliveryService);
+    notify = app.get(NotifyService);
   });
 
   afterAll(async () => {
@@ -115,23 +115,22 @@ describe('Phase 20 Integration — Notification Centre, Unread/Read/Clear, Manda
 
     // Dispatch 1 optional task notice + 1 mandatory security notice (with retry deduplication)
     await db.withTransaction(async (tx) => {
-      const opt = await deliveryService.dispatchNotificationWithPreferences(tx, {
+      await notify.send(tx, {
         orgId: owner.orgId,
-        recipientMembershipId: member.membershipId,
-        recipientAccountId: member.accountId,
+        membershipId: member.membershipId,
+        accountId: member.accountId,
         category: 'task_assignment',
         dedupeKey: 'dedupe-task-1',
         title: 'Assigned on Classified Tower',
         body: 'Review tower drawings',
         projectId
       });
-      expect(opt).toEqual({ sendInApp: true, sendEmail: false, isMandatory: false });
 
       // Retry with same dedupeKey produces NO duplicate
-      await deliveryService.dispatchNotificationWithPreferences(tx, {
+      await notify.send(tx, {
         orgId: owner.orgId,
-        recipientMembershipId: member.membershipId,
-        recipientAccountId: member.accountId,
+        membershipId: member.membershipId,
+        accountId: member.accountId,
         category: 'task_assignment',
         dedupeKey: 'dedupe-task-1',
         title: 'Assigned on Classified Tower',
@@ -139,17 +138,20 @@ describe('Phase 20 Integration — Notification Centre, Unread/Read/Clear, Manda
         projectId
       });
 
-      const mand = await deliveryService.dispatchNotificationWithPreferences(tx, {
+      await notify.send(tx, {
         orgId: owner.orgId,
-        recipientMembershipId: member.membershipId,
-        recipientAccountId: member.accountId,
+        membershipId: member.membershipId,
+        accountId: member.accountId,
         category: 'mandatory_security',
         dedupeKey: 'dedupe-sec-1',
         title: 'Security alert',
         body: 'New sign-in detected'
       });
-      expect(mand).toEqual({ sendInApp: true, sendEmail: true, isMandatory: true });
     });
+    // Email was off for Tasks, and a security notice cannot be turned off.
+    const emails = await db.query<{ category: string }>(
+      `SELECT payload->>'category' AS category FROM transactional_outbox WHERE topic = 'send_notification_email' AND payload->>'accountId' = $1`, [member.accountId]);
+    expect(emails.rows.map((r) => r.category)).toEqual(['mandatory_security']);
 
     // List All -> 2 unread notifications
     const allRes = (await (await req('/v1/notifications/center', { headers: member.headers })).json()) as {

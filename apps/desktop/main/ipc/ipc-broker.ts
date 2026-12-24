@@ -31,6 +31,7 @@ import {
   SetSourceVisibilityInputSchema,
   ShowInFolderInputSchema,
   SourceSelectionTicket,
+  ProveDesktopIdentityInputSchema,
   StartDesktopAuthInputSchema,
   StorageLocationInputSchema,
   UpdateSourceMetadataInputSchema
@@ -545,6 +546,13 @@ export class DesktopIpcBroker {
         throw new DomainError('PRECONDITION_FAILED', 'Desktop authentication service not configured');
       }
       return this.authService.cancelAuth();
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.PROVE_DESKTOP_IDENTITY, async (_caller, raw) => {
+      if (!this.authService) {
+        throw new DomainError('PRECONDITION_FAILED', 'Desktop authentication service not configured');
+      }
+      return this.authService.proveIdentity(ProveDesktopIdentityInputSchema.parse(raw));
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.GET_DESKTOP_AUTH_STATE, async () => {

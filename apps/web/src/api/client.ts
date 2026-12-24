@@ -35,6 +35,7 @@ import {
   EmailLoginRequest,
   EmailSignupRequest,
   EvaluateDeepLinkResponse,
+  ExportManifest,
   ForgotPasswordRequest,
   InvitationLookupResponse,
   PkceCallbackRequest,
@@ -65,6 +66,27 @@ export class ApiClientError extends Error {
     this.name = 'ApiClientError';
   }
 }
+
+export interface ProviderProof { code: string; codeVerifier: string; redirectUri: string }
+
+export interface SavedConversation {
+  id: string;
+  scopeKey: string;
+  title: string;
+  updatedAt: string;
+  turns: Array<{
+    id: string; query: string; askedAt?: string; answer?: string; fileNames?: string[]; redacted?: boolean;
+    evidence: Array<{ sourceType?: string; sourceRecordId: string; projectId?: string; sourceTitle?: string; citableExcerptOrField?: string | null }>;
+  }>;
+}
+
+export interface GovernanceSummary {
+  owners: Array<{ membershipId: string; displayName: string; canonicalEmail: string; isPrimaryOwner: boolean }>;
+  pendingRequests: Array<{ id: string; requestKind: 'add_owner' | 'transfer_primary_ownership'; targetMembershipId: string; targetDisplayName: string; expiresAt: string }>;
+  recoveryRequests: Array<{ id: string; status: string; createdAt: string }>;
+}
+
+export interface MyOwnershipRequest { id: string; requestKind: 'add_owner' | 'transfer_primary_ownership'; initiatedByName: string; expiresAt: string }
 
 export interface EstablishSessionApiResponse {
   sessionToken: string;
@@ -2672,6 +2694,7 @@ export const webApiClient = {
       sessions: Array<{
         sessionId: string;
         deviceId: string;
+        clientLabel: string;
         isCurrent: boolean;
         createdAt: string;
         lastSeenAt: string;
@@ -2692,6 +2715,78 @@ export const webApiClient = {
     return apiFetch<Record<string, unknown>>('/v1/profile/preferences', {
       method: 'PATCH',
       body: JSON.stringify(body)
+    });
+  },
+
+  reauthenticate(proof: { password: string } | ProviderProof) {
+    return apiFetch<{ reauthenticated: true }>('/v1/auth/reauthenticate', { method: 'POST', body: JSON.stringify(proof) });
+  },
+
+  requireReauthentication() {
+    return apiFetch<{ reauthenticated: true }>('/v1/auth/reauthenticate');
+  },
+
+  /** The session itself carries the confirmation, so the assertion only marks a deliberate request. */
+  linkSignInMethod(method: { newProviderCode: ProviderProof; providerKind: 'google' | 'microsoft' } | { newPassword: string }) {
+    return apiFetch<{ linked: true }>('/v1/auth/link-method', {
+      method: 'POST', body: JSON.stringify({ ...method, reauthAssertion: 'session', explicitUserConfirmation: true })
+    });
+  },
+
+  changePassword(newPassword: string) {
+    return apiFetch<{ changed: boolean; emailed: boolean }>('/v1/auth/change-password', { method: 'POST', body: JSON.stringify({ newPassword }) });
+  },
+
+  requestEmailChange(newEmail: string) {
+    return apiFetch<{ pendingVerification: true; proposedEmail: string }>('/v1/auth/change-email', {
+      method: 'POST', body: JSON.stringify({ newEmail, reauthAssertion: 'session' })
+    });
+  },
+
+  confirmEmailChange(token: string) {
+    return apiFetch<{ changed: true; canonicalEmail: string }>('/v1/auth/change-email/confirm', { method: 'POST', body: JSON.stringify({ token }) });
+  },
+
+  revokeSession(target: { sessionId: string } | { revokeAllOtherSessions: true }) {
+    return apiFetch<{ revokedCount: number }>('/v1/auth/revoke-session', { method: 'POST', body: JSON.stringify(target) });
+  },
+
+  prepareExport(scope: ExportManifest['scope'], projectId?: string) {
+    return apiFetch<{ exportJobId: string; manifest: ExportManifest }>('/v1/exports', { method: 'POST', body: JSON.stringify({ scope, projectId }) });
+  },
+
+  async downloadExport(jobId: string): Promise<Blob> {
+    const response = await fetch(`/v1/exports/${encodeURIComponent(jobId)}/download`, { credentials: 'include' });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { code?: string; message?: string };
+      throw new ApiClientError(response.status, body.code ?? `HTTP_${response.status}`, body.message ?? 'The download failed. Try again.');
+    }
+    return response.blob();
+  },
+
+  listAskConversations() {
+    return apiFetch<{ conversations: SavedConversation[] }>('/v1/search/conversations');
+  },
+
+  saveAskConversation(id: string, conversation: Omit<SavedConversation, 'id' | 'updatedAt'>) {
+    return apiFetch<{ id: string }>(`/v1/search/conversations/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(conversation) });
+  },
+
+  deleteAskConversation(id: string) {
+    return apiFetch<{ id: string }>(`/v1/search/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  getGovernance(orgId: string) {
+    return apiFetch<GovernanceSummary>(`/v1/orgs/${encodeURIComponent(orgId)}/governance`);
+  },
+
+  listMyOwnershipRequests(orgId: string) {
+    return apiFetch<{ requests: MyOwnershipRequest[] }>(`/v1/orgs/${encodeURIComponent(orgId)}/governance/my-requests`);
+  },
+
+  governanceAction(orgId: string, path: string, body: Record<string, unknown>) {
+    return apiFetch<Record<string, unknown>>(`/v1/orgs/${encodeURIComponent(orgId)}/governance/${path}`, {
+      method: 'POST', body: JSON.stringify({ ...body, reauthAssertion: 'session' })
     });
   },
 

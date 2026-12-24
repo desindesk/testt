@@ -195,11 +195,29 @@ export const ResetPasswordRequestSchema = z.object({
 });
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
 
+export const ChangePasswordRequestSchema = ResetPasswordRequestSchema.pick({ newPassword: true });
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
+const PkceProofSchema = z.object({
+  code: z.string().min(1).max(2048),
+  codeVerifier: z.string().min(20).max(256),
+  redirectUri: z.string().url()
+});
+
+/** Proof that the signed-in person is present: their password, or a fresh provider sign-in. */
+export const ReauthenticateRequestSchema = z.union([
+  z.object({ password: z.string().min(1).max(256) }).strict(),
+  PkceProofSchema.strict()
+]);
+export type ReauthenticateRequest = z.infer<typeof ReauthenticateRequestSchema>;
+
+/** The new method is always proven to the server. A bare issuer or subject is never accepted. */
 export const LinkAuthMethodRequestSchema = z.object({
-  issuer: z.string().min(1).optional(),
-  providerSubject: z.string().min(1).optional(),
   providerKind: AuthProviderKindSchema.optional(),
   newProviderToken: z.string().min(10).optional(),
+  newProviderCode: PkceProofSchema.optional(),
+  /** Adds email and password sign-in for the account's own verified Email. */
+  newPassword: z.string().min(8, 'Use at least 8 characters').max(256).optional(),
   reauthAssertion: z.string().min(1),
   explicitUserConfirmation: z.literal(true)
 });
@@ -529,6 +547,10 @@ export const BillingStatusResponseSchema = z.object({
   band: z.enum(['band_1', 'band_5', 'band_10', 'band_20', 'band_21_50', 'contact_us_51_plus']),
   requiresContactUs: z.boolean(),
   entitlementVerifiedThrough: z.string().datetime().nullable(),
+  subscriptionStatus: z.string().nullable(),
+  cancelAtPeriodEnd: z.boolean(),
+  /** Plan, card and invoices open at the payment provider. False until this installation and this Organisation have one. */
+  onlinePaymentReady: z.boolean(),
   aiUse: z.object({
     questionsThisMonth: z.number().int().nonnegative(),
     /** First day of the counted month, in UTC. */
@@ -1156,19 +1178,35 @@ export const UpdateScheduleItemRequestSchema = z.object({
   projectId: z.string().uuid().nullable().optional(),
   recurrenceRule: RecurrenceRuleSchema.nullable().optional(),
   participants: z.array(ScheduleParticipantInputSchema).max(100).optional(),
-  recurrenceScope: z.enum(['this', 'this_and_future', 'entire_series']).default('entire_series'),
+  /** One occurrence unless the person chose more, so a missing choice can never change a whole series. */
+  recurrenceScope: z.enum(['this', 'this_and_future', 'entire_series']).default('this'),
   occurrenceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   expectedRevision: z.number().int().positive()
 });
 export type UpdateScheduleItemRequest = z.infer<typeof UpdateScheduleItemRequestSchema>;
 
+/** Which occurrences of a repeating item an action covers. Items that do not repeat ignore it. */
+const RecurrenceScopeSchema = z.enum(['this', 'this_and_future', 'entire_series']);
+export const ScheduleScopeRequestSchema = z.object({ recurrenceScope: RecurrenceScopeSchema.optional() });
+export type ScheduleScopeRequest = z.infer<typeof ScheduleScopeRequestSchema>;
+
+export const ScheduleConflictsRequestSchema = z.object({
+  membershipIds: z.array(z.string().uuid()).max(100),
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime(),
+  excludeItemId: z.string().uuid().optional()
+});
+export type ScheduleConflictsRequest = z.infer<typeof ScheduleConflictsRequestSchema>;
+
 export const SendScheduleInvitationsRequestSchema = z.object({
-  operationId: z.string().trim().min(1).max(120).optional()
+  operationId: z.string().trim().min(1).max(120).optional(),
+  recurrenceScope: RecurrenceScopeSchema.optional()
 });
 export type SendScheduleInvitationsRequest = z.infer<typeof SendScheduleInvitationsRequestSchema>;
 
 export const UpdateScheduleRsvpRequestSchema = z.object({
-  rsvpStatus: z.enum(['accepted', 'tentative', 'declined', 'no_response'])
+  rsvpStatus: z.enum(['accepted', 'tentative', 'declined', 'no_response']),
+  recurrenceScope: RecurrenceScopeSchema.optional()
 });
 export type UpdateScheduleRsvpRequest = z.infer<typeof UpdateScheduleRsvpRequestSchema>;
 

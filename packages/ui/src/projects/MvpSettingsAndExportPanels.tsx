@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Button } from '../components/Button';
-import { formatDate, formatDateTime } from '../components/dateTime';
+import { formatDate } from '../components/dateTime';
 import { StatusPill, TextField } from '../components/InputsAndPills';
-import { Dialog } from '../components/Overlays';
+import { SemanticBanner } from '../components/DesignSystemPrimitives';
+import { ConfirmDialog } from '../components/Overlays';
 import { ContextualState, StructuredFormWrapper } from '../components/StructureAndForms';
 import { Checkbox } from 'antd';
 
@@ -14,8 +15,17 @@ export interface BillingStatusViewModel {
   band: string;
   requiresContactUs: boolean;
   entitlementVerifiedThrough: string | null;
+  subscriptionStatus?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  onlinePaymentReady?: boolean;
   aiUse?: { questionsThisMonth: number; monthStart: string; renewsAt: string | null };
 }
+
+export interface BillingDetails { billingName: string; billingAddress: string; billingTaxId: string; billingInvoiceEmail: string }
+const EMPTY_BILLING_DETAILS: BillingDetails = { billingName: '', billingAddress: '', billingTaxId: '', billingInvoiceEmail: '' };
+const BILLING_FIELDS: Array<[keyof BillingDetails, string]> = [
+  ['billingName', 'Billing name'], ['billingAddress', 'Billing address'], ['billingTaxId', 'Tax ID'], ['billingInvoiceEmail', 'Invoice email']
+];
 
 const BAND_LABELS: Record<string, string> = {
   band_1: '1 Member',
@@ -46,12 +56,18 @@ export const OrgSubscriptionBillingPanel: React.FC<{
   loading?: boolean;
   role: 'owner' | 'admin' | 'member';
   isOffline?: boolean;
-}> = ({ billing, loading, role, isOffline }) => {
-  const [editingDetails, setEditingDetails] = useState(false);
-  const [billingContact, setBillingContact] = useState('');
-  const [billingAddress, setBillingAddress] = useState('');
-  const [savedBillingMsg, setSavedBillingMsg] = useState<string | null>(null);
-  const [stripeNotice, setStripeNotice] = useState<string | null>(null);
+  details?: BillingDetails;
+  onSaveDetails?: (details: BillingDetails) => Promise<void>;
+  /** Resolves to false when the person changed their mind. Offered to Owners only. */
+  onCancelSubscription?: () => Promise<boolean>;
+  onManageMembers?: () => void;
+}> = ({ billing, loading, role, isOffline, details = EMPTY_BILLING_DETAILS, onSaveDetails, onCancelSubscription, onManageMembers }) => {
+  const [draft, setDraft] = useState<BillingDetails | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const paid = billing?.subscriptionStatus === 'active' || billing?.subscriptionStatus === 'past_due';
+  const fail = (cause: unknown) => setMessage({ tone: 'error', text: cause instanceof Error ? cause.message : 'That did not work. Try again.' });
 
   if (loading && !billing) {
     return <ContextualState kind="loading" title="Loading subscription status…" message="Fetching authoritative Organisation seat and entitlement state." />;
@@ -63,7 +79,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
       ? 'Restricted (Read-only)'
       : billing?.lifecycle === 'pending_deletion'
         ? 'Pending Deletion'
-        : '30-Day Full Trial / Active';
+        : billing?.cancelAtPeriodEnd ? 'Cancelled, still active' : paid ? 'Active' : '30-day trial';
 
   return (
     <div data-testid="org-subscription-billing-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
@@ -71,7 +87,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
       <section style={cardStyle} aria-labelledby="billing-sec-subscription">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
           <div>
-            <h2 id="billing-sec-subscription" style={{ margin: 0, fontSize: '15px' }}>1. Subscription</h2>
+            <h2 id="billing-sec-subscription" style={{ margin: 0, fontSize: '15px' }}>Subscription</h2>
             <p style={{ margin: '4px 0 0', color: 'var(--cw-text-secondary)' }}>
               All core Creative Work OS features are included across every active-Member size band.
             </p>
@@ -81,52 +97,41 @@ export const OrgSubscriptionBillingPanel: React.FC<{
           </StatusPill>
         </div>
         <div>
-          <strong>Entitlement verified through:</strong>{' '}
-          {billing?.entitlementVerifiedThrough
-            ? formatDate(billing.entitlementVerifiedThrough)
-            : 'Unavailable'}
+          <strong>{paid ? 'Paid until:' : 'Trial ends:'}</strong>{' '}
+          {billing?.entitlementVerifiedThrough ? formatDate(billing.entitlementVerifiedThrough) : 'Not available'}
         </div>
-        <div>
-          <strong>Billing cadence:</strong> Monthly or annual
+        {billing?.cancelAtPeriodEnd ? (
+          <SemanticBanner tone="warning" title={`The subscription will not renew.${billing.entitlementVerifiedThrough ? ` Work stays open until ${formatDate(billing.entitlementVerifiedThrough)}, then the Organisation becomes read-only.` : ''}`} />
+        ) : null}
+        <div style={{ color: 'var(--cw-text-secondary)' }}>
+          {billing?.onlinePaymentReady
+            ? 'Plan and payment changes open with the payment provider.'
+            : 'Online payment is not set up for this installation, so a plan cannot be bought here yet. Nothing is charged.'}
         </div>
-        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap', marginTop: '4px' }}>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={isOffline}
-            onClick={() =>
-              setStripeNotice(
-                'Online payment is not set up for this installation yet. Nothing was charged.'
-              )
-            }
-          >
-            Manage Subscription
-          </Button>
-          {role === 'owner' ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={isOffline}
-              onClick={() =>
-                setStripeNotice(
-                  'There is no paid subscription to cancel. Nothing was changed.'
-                )
-              }
-            >
-              Cancel Subscription (Owner)
-            </Button>
-          ) : null}
-        </div>
-        {stripeNotice ? (
-          <div role="status" style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            {stripeNotice}
+        {role === 'owner' && paid && !billing?.cancelAtPeriodEnd && onCancelSubscription ? (
+          <div>
+            <Button variant="secondary" size="sm" disabled={isOffline} onClick={() => setCancelling(true)}>Cancel Subscription</Button>
           </div>
         ) : null}
+        {message ? <SemanticBanner tone={message.tone} announce title={message.text} /> : null}
+        <ConfirmDialog
+          open={cancelling}
+          title="Cancel the subscription?"
+          consequence={`Everyone keeps full use${billing?.entitlementVerifiedThrough ? ` until ${formatDate(billing.entitlementVerifiedThrough)}` : ' until the paid period ends'}. Then the Organisation becomes read-only. Nothing is deleted, and you can subscribe again.`}
+          confirmLabel="Cancel Subscription"
+          destructive
+          onCancel={() => setCancelling(false)}
+          onConfirm={() => {
+            setCancelling(false);
+            setMessage(null);
+            onCancelSubscription?.().then((done) => { if (done) setMessage({ tone: 'success', text: 'The subscription was cancelled.' }); }, fail);
+          }}
+        />
       </section>
 
       {/* 2. Members & Seats */}
       <section style={cardStyle} aria-labelledby="billing-sec-seats">
-        <h2 id="billing-sec-seats" style={{ margin: 0, fontSize: '15px' }}>2. Members &amp; Seats</h2>
+        <h2 id="billing-sec-seats" style={{ margin: 0, fontSize: '15px' }}>Members &amp; Seats</h2>
         <div>
           <strong>Active Organisation Members:</strong> {billing?.activeMemberCount ?? '—'}
         </div>
@@ -137,69 +142,49 @@ export const OrgSubscriptionBillingPanel: React.FC<{
         <div>
           <strong>Applicable Pricing Band:</strong> {bandLabel}
         </div>
+        {onManageMembers ? <div><Button size="sm" variant="secondary" onClick={onManageMembers}>Manage Members</Button></div> : null}
         <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
           Seats are Organisation-owned and immediately reusable when a Member departs. Downward billed-seat adjustments apply at the next billing cycle (monthly) or renewal (annual).
         </p>
       </section>
 
-      {/* 3. Billing Details */}
+      {/* Billing Details */}
       <section style={cardStyle} aria-labelledby="billing-sec-details">
         <StructuredFormWrapper
-          title="3. Billing Details"
-          editing={editingDetails}
-          dirty={editingDetails}
-          canEdit={!isOffline && billing?.lifecycle !== 'pending_deletion'}
-          onStartEdit={() => {
-            setSavedBillingMsg(null);
-            setEditingDetails(true);
-          }}
+          title="Billing Details"
+          editing={draft !== null}
+          saving={saving}
+          dirty={draft !== null && JSON.stringify(draft) !== JSON.stringify(details)}
+          canEdit={!isOffline && Boolean(onSaveDetails) && billing?.lifecycle !== 'pending_deletion'}
+          onStartEdit={() => { setMessage(null); setDraft(details); }}
           onSave={() => {
-            setEditingDetails(false);
-            setSavedBillingMsg(
-              'These details are not saved yet, because online payment is not set up for this installation.'
-            );
+            if (!draft || !onSaveDetails) return;
+            setSaving(true);
+            onSaveDetails(draft).then(() => { setDraft(null); setMessage({ tone: 'success', text: 'Billing details were saved.' }); }, fail).finally(() => setSaving(false));
           }}
-          onCancel={() => setEditingDetails(false)}
+          onCancel={() => setDraft(null)}
         >
-          {editingDetails ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <TextField
-                label="Billing Contact Email"
-                value={billingContact}
-                onChange={(e) => setBillingContact(e.target.value)}
-                placeholder="accounts@studio.example"
-              />
-              <TextField
-                label="Legal Billing Address"
-                value={billingAddress}
-                onChange={(e) => setBillingAddress(e.target.value)}
-                placeholder="Studio legal address"
-              />
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div><strong>Billing Contact:</strong> {billingContact || 'Not configured'}</div>
-              <div><strong>Legal Billing Address:</strong> {billingAddress || 'Not configured'}</div>
-              {savedBillingMsg ? (
-                <div role="status" style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', marginTop: '4px' }}>
-                  {savedBillingMsg}
-                </div>
-              ) : null}
-            </div>
-          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: draft ? '10px' : '4px' }}>
+            {BILLING_FIELDS.map(([key, label]) => draft ? (
+              <TextField key={key} label={label} type={key === 'billingInvoiceEmail' ? 'email' : 'text'} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
+            ) : (
+              <div key={key}><strong>{label}:</strong> {details[key] || 'Not set'}</div>
+            ))}
+            <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>Invoice email receives invoices only. It gives no access to Creative Work OS.</div>
+          </div>
         </StructuredFormWrapper>
       </section>
 
       {/* 4. Payment & Invoices */}
       <section style={cardStyle} aria-labelledby="billing-sec-invoices">
-        <h2 id="billing-sec-invoices" style={{ margin: 0, fontSize: '15px' }}>4. Payment &amp; Invoices</h2>
-        <div><strong>Payment Method:</strong> No payment card required during 30-day trial.</div>
+        <h2 id="billing-sec-invoices" style={{ margin: 0, fontSize: '15px' }}>Payment &amp; Invoices</h2>
+        <div><strong>Payment method:</strong> {paid ? 'Kept by the payment provider.' : 'No payment card is needed during the 30-day trial.'}</div>
         <div><strong>Invoices:</strong> No invoices yet.</div>
       </section>
 
       {/* 5. AI & Search */}
       <section style={cardStyle} aria-labelledby="billing-sec-ai">
-        <h2 id="billing-sec-ai" style={{ margin: 0, fontSize: '15px' }}>5. AI &amp; Search</h2>
+        <h2 id="billing-sec-ai" style={{ margin: 0, fontSize: '15px' }}>AI &amp; Search</h2>
         <div><strong>Search:</strong> Included for every Member.</div>
         <div data-testid="billing-ai-use">
           <strong>AI use this month:</strong>{' '}
@@ -214,328 +199,6 @@ export const OrgSubscriptionBillingPanel: React.FC<{
         <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
           Counts every question AI answered for anyone in your Organisation. A repeated try counts once. Search and failed requests are not counted.
         </p>
-      </section>
-    </div>
-  );
-};
-
-/**
- * DEF-002: Organisation Management (Owners only — Primary Owner transfer & Organisation deletion/recovery).
- */
-export const OrgManagementPanel: React.FC<{
-  orgName: string;
-  isPrimaryOwner: boolean;
-  orgLifecycle: 'active' | 'restricted' | 'pending_deletion' | 'deleted';
-  isOffline?: boolean;
-  onRequestDeleteOrg?: () => Promise<void>;
-}> = ({ orgName, isPrimaryOwner, orgLifecycle, isOffline, onRequestDeleteOrg }) => {
-  const [transferTarget, setTransferTarget] = useState('');
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  return (
-    <div data-testid="org-management-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      <section style={cardStyle}>
-        <h2 style={{ margin: 0, fontSize: '15px' }}>Primary Ownership Governance</h2>
-        <div>
-          <strong>Current Designation:</strong>{' '}
-          {isPrimaryOwner ? 'Primary Owner (designated)' : 'Co-Owner'}
-        </div>
-        <p style={{ margin: 0, color: 'var(--cw-text-secondary)' }}>
-          Exactly one active Primary Owner is required per Organisation. Transferring Primary Ownership requires fresh security reauthentication and explicit acceptance by the receiving Owner.
-        </p>
-        {isPrimaryOwner ? (
-          <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div style={{ minWidth: '240px' }}>
-              <TextField
-                label="Transfer Primary Ownership to Owner Email"
-                value={transferTarget}
-                onChange={(e) => setTransferTarget(e.target.value)}
-                placeholder="co-owner@studio.example"
-              />
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={isOffline || !transferTarget.trim()}
-              onClick={() =>
-                setStatusMsg(
-                  `Primary Ownership transfer request to "${transferTarget.trim()}" requires fresh reauthentication and recipient acceptance.`
-                )
-              }
-            >
-              Initiate Transfer
-            </Button>
-          </div>
-        ) : null}
-      </section>
-
-      <section style={{ ...cardStyle, borderColor: 'var(--cw-danger-border)' }}>
-        <h2 style={{ margin: 0, fontSize: '15px', color: 'var(--cw-danger-text)' }}>
-          Delete Organisation
-        </h2>
-        <p style={{ margin: 0, color: 'var(--cw-text-secondary)' }}>
-          Deleting <strong>{orgName}</strong> starts a protected 30-day pending-deletion recovery window restricted to the Primary Owner. Customer-controlled physical files on local disks, NAS, or cloud storage are never deleted.
-        </p>
-        {isPrimaryOwner && orgLifecycle !== 'pending_deletion' ? (
-          <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div style={{ minWidth: '240px' }}>
-              <TextField
-                label={`Type "${orgName}" to confirm`}
-                value={deleteConfirmText}
-                onChange={(e) => setDeleteConfirmText(e.target.value)}
-                placeholder={orgName}
-              />
-            </div>
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={isOffline || deleting || deleteConfirmText.trim() !== orgName.trim()}
-              onClick={() => {
-                if (!onRequestDeleteOrg) {
-                  setStatusMsg('Organisation deletion requires fresh reauthentication via the protected Primary Owner route.');
-                  return;
-                }
-                setDeleting(true);
-                void onRequestDeleteOrg()
-                  .then(() => setStatusMsg('Organisation moved to 30-day pending deletion recovery state.'))
-                  .catch((err) => setStatusMsg(err instanceof Error ? err.message : 'Unable to initiate deletion.'))
-                  .finally(() => setDeleting(false));
-              }}
-            >
-              Delete Organisation
-            </Button>
-          </div>
-        ) : (
-          <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            Only the designated Primary Owner may initiate Organisation deletion.
-          </div>
-        )}
-        {statusMsg ? (
-          <div role="status" style={{ fontSize: '12px', color: 'var(--cw-text-primary)' }}>
-            {statusMsg}
-          </div>
-        ) : null}
-      </section>
-    </div>
-  );
-};
-
-/**
- * DEF-006: Reusable Scope Review & Preparation Dialog for Project / Organisation / Personal Data Export.
- */
-export const DataExportDialog: React.FC<{
-  open: boolean;
-  scope: 'project' | 'organisation' | 'personal';
-  targetLabel: string;
-  onClose: () => void;
-}> = ({ open, scope, targetLabel, onClose }) => {
-  const [prepared, setPrepared] = useState(false);
-
-  const scopeTitle =
-    scope === 'project'
-      ? 'Export Project Data'
-      : scope === 'organisation'
-        ? 'Export Organisation Data'
-        : 'Export My Data';
-
-  const includedTypes =
-    scope === 'project'
-      ? 'Project identity, About, Notes & Categories, Tasks & Comments, Schedule Events, Meetings (Agenda & Minutes), Project Contacts, Project Team context, and reference-only Work Space / Documents / Library source manifests.'
-      : scope === 'organisation'
-        ? 'Organisation configuration, authorised Members & Teams, Contacts, Organisation Library manifests, and authorised Project-native records. Excludes other users’ private Boards, private standalone Tasks, and private AI conversations.'
-        : 'Personal Profile, Preferences, Pins, private Boards (names, descriptions, Sections, and reference-only placement manifests), and retained personal AI conversations (with revoked sources redacted).';
-
-  return (
-    <Dialog open={open} onClose={onClose} title={scopeTitle}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', fontSize: '13px' }}>
-        <div><strong>Scope:</strong> {targetLabel}</div>
-        <div><strong>Included Native Records:</strong> {includedTypes}</div>
-        <div><strong>Format:</strong> Openly readable ZIP archive (JSON, CSV, Markdown, and machine-readable Technical §27.2 manifest).</div>
-        <div style={{ padding: '8px 10px', borderRadius: '6px', background: 'var(--cw-bg-subtle)', color: 'var(--cw-text-secondary)' }}>
-          <strong>Physical-File &amp; Security Boundary:</strong> Original customer-controlled creative-file binaries, OAuth tokens, passwords, and billing secrets are never included. Source manifests never grant file access.
-        </div>
-        {prepared ? (
-          <div role="status" style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)' }}>
-            Export scope validated. Background ZIP packaging worker &amp; limited-lifetime signed download storage require production worker/object-storage configuration (EXP-01 gate).
-          </div>
-        ) : null}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)', marginTop: '4px' }}>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Close
-          </Button>
-          <Button variant="primary" size="sm" onClick={() => setPrepared(true)}>
-            Prepare Export
-          </Button>
-        </div>
-      </div>
-    </Dialog>
-  );
-};
-
-/**
- * DEF-003: Complete 6-section Profile -> Account & Security panel (UX §39.2).
- */
-export const ProfileAccountSecurityPanel: React.FC<{
-  userEmail: string;
-  roleLabel: string;
-  orgName: string | null;
-  sessions: Array<{ sessionId: string; deviceId: string; isCurrent: boolean; createdAt: string; lastSeenAt: string }>;
-  isPrimaryOwner: boolean;
-  isOffline?: boolean;
-  onLeaveOrg?: () => void;
-  onOpenPersonalExport: () => void;
-}> = ({
-  userEmail,
-  roleLabel,
-  orgName,
-  sessions,
-  isPrimaryOwner,
-  isOffline,
-  onLeaveOrg,
-  onOpenPersonalExport
-}) => {
-  const [newEmail, setNewEmail] = useState('');
-  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
-
-  return (
-    <div data-testid="profile-account-security-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      {/* 1. Email Address & Verification */}
-      <section style={cardStyle}>
-        <h2 style={{ margin: 0, fontSize: '15px' }}>1. Email Address &amp; Verification</h2>
-        <div>
-          <strong>Email:</strong> {userEmail} · <StatusPill tone="success">Verified</StatusPill>
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-          Other active Organisation Members can view this Email in authorised Member Details. Changing Email requires fresh reauthentication and verification of the new address before activation.
-        </div>
-        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <div style={{ minWidth: '240px' }}>
-            <TextField
-              label="Proposed New Email"
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
-              placeholder="new.address@studio.example"
-            />
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={isOffline || !newEmail.trim()}
-            onClick={() =>
-              setSecurityNotice(
-                `Changing your email to "${newEmail.trim()}" needs you to sign in again and verify the new address. That is not available in this installation yet, so nothing was changed.`
-              )
-            }
-          >
-            Request Email Change
-          </Button>
-        </div>
-      </section>
-
-      {/* 2. Password & Sign-in */}
-      <section style={cardStyle}>
-        <h2 style={{ margin: 0, fontSize: '15px' }}>2. Password &amp; Sign-in</h2>
-        <div style={{ color: 'var(--cw-text-secondary)' }}>
-          Supported methods: Email &amp; Password, Google, Microsoft. Same-email credentials are never automatically linked; adding a method requires deliberate reauthentication.
-        </div>
-        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={isOffline}
-            onClick={() => setSecurityNotice('Changing your password needs you to sign in again. That is not available in this installation yet, so nothing was changed.')}
-          >
-            Change Password
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={isOffline}
-            onClick={() => setSecurityNotice('Linking Google needs you to sign in again. That is not available in this installation yet, so nothing was changed.')}
-          >
-            Link Google Sign-in
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={isOffline}
-            onClick={() => setSecurityNotice('Linking Microsoft needs you to sign in again. That is not available in this installation yet, so nothing was changed.')}
-          >
-            Link Microsoft Sign-in
-          </Button>
-        </div>
-      </section>
-
-      {/* 3. Active Sessions */}
-      <section style={cardStyle}>
-        <h2 style={{ margin: 0, fontSize: '15px' }}>3. Active Sessions</h2>
-        {sessions.length === 0 ? (
-          <div style={{ color: 'var(--cw-text-secondary)' }}>Current authenticated browser session active.</div>
-        ) : (
-          <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {sessions.map((s) => (
-              <li key={s.sessionId}>
-                <strong>{s.isCurrent ? 'This device' : `Device ${s.deviceId.slice(0, 8)}`}</strong> · Last seen{' '}
-                {formatDateTime(s.lastSeenAt)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* 4. Connected Services */}
-      <section style={cardStyle}>
-        <h2 style={{ margin: 0, fontSize: '15px' }}>4. Connected Services (Personal)</h2>
-        <div style={{ color: 'var(--cw-text-secondary)' }}>
-          Personal storage-provider authorisations are separate from Organisation-managed connections and sign-in identity. No personal cloud storage accounts connected yet.
-        </div>
-      </section>
-
-      {/* 5. Export My Data */}
-      <section style={cardStyle}>
-        <h2 style={{ margin: 0, fontSize: '15px' }}>5. Export My Data</h2>
-        <div style={{ color: 'var(--cw-text-secondary)' }}>
-          Export your personal Profile, Preferences, Pins, private Boards (reference-only manifests), and retained personal AI conversations.
-        </div>
-        <div>
-          <Button variant="secondary" size="sm" disabled={isOffline} onClick={onOpenPersonalExport}>
-            Export My Data
-          </Button>
-        </div>
-      </section>
-
-      {/* 6. Account Management */}
-      <section style={{ ...cardStyle, borderColor: 'var(--cw-danger-border)' }}>
-        <h2 style={{ margin: 0, fontSize: '15px' }}>6. Account Management</h2>
-        <div><strong>Current Organisation Role:</strong> {roleLabel}</div>
-        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
-          {orgName && onLeaveOrg ? (
-            <Button variant="danger" size="sm" data-testid="leave-organisation-btn" disabled={isOffline} onClick={onLeaveOrg}>
-              Leave {orgName}
-            </Button>
-          ) : null}
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={isOffline}
-            onClick={() =>
-              setSecurityNotice(
-                isPrimaryOwner
-                  ? 'Primary Owners must transfer Primary Ownership or delete the Organisation before deleting their account.'
-                  : 'Account deletion requires fresh reauthentication and explicit confirmation.'
-              )
-            }
-          >
-            Delete Account
-          </Button>
-        </div>
-        {securityNotice ? (
-          <div role="status" style={{ fontSize: '12px', color: 'var(--cw-text-primary)', marginTop: '4px' }}>
-            {securityNotice}
-          </div>
-        ) : null}
       </section>
     </div>
   );

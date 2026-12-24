@@ -26,7 +26,10 @@ import {
   ReminderDeliveryStatus,
   ReminderOccurrenceView,
   ReminderSourceKind,
+  SERIES_HORIZON_DAYS,
   classifyReminderOccurrence,
+  isRepeating,
+  recurrenceDates,
   partitionRemindersChronologically,
   resolveZonedLocalDateTimeToUtc,
   validateAskReminderConfirmation
@@ -37,16 +40,24 @@ import {
   CurrentAuth
 } from '../../common/auth/auth-context.guard';
 import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
+import { groupBy } from '../../common/group-by';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
-import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
+import { NotifyModule, NotifyService } from '../notifications/notify.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { ScheduleMeetingsModule, ScheduleService } from '../schedule/schedule.module';
+import { TaskCoreModule, TaskCoreService } from '../tasks/task-core.service';
+
+const SOURCE_NAMES: Record<ReminderSourceKind, string> = { standalone: 'Reminder', task: 'Task', event: 'Event', meeting: 'Meeting', project: 'Project' };
+const toIso = (value: string) => new Date(value).toISOString();
 
 @Injectable()
 export class RemindersService {
   constructor(
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
-    private readonly auditJobs: AuditJobsService
+    private readonly notify: NotifyService,
+    private readonly schedule: ScheduleService,
+    private readonly tasks: TaskCoreService
   ) {}
 
   private assertActiveOrgMember(auth: AuthenticatedRequestContext) {
@@ -127,12 +138,18 @@ export class RemindersService {
       cancelled_at: string | null;
       delivery_status: ReminderDeliveryStatus;
       delivered_at: string | null;
+      local_date: string | null;
+      local_time: string | null;
+      row_revision: string;
+      recipient_membership_ids: string[];
+      recipient_team_ids: string[];
     }>(
       `SELECT ro.id AS occurrence_id, ro.reminder_id, ro.occurrence_key,
               r.description, r.source_kind, r.source_id, r.project_id,
               ro.scheduled_at::text, r.timezone, r.recurrence_rule,
               r.owner_account_id, ro.dismissed_at::text, ro.cancelled_at::text,
-              ro.delivery_status, ro.delivered_at::text
+              ro.delivery_status, ro.delivered_at::text, r.local_date::text, r.local_time, r.row_revision::text,
+              r.recipient_membership_ids, r.recipient_team_ids
          FROM reminder_occurrences ro
          JOIN reminders r ON r.id = ro.reminder_id AND r.org_id = ro.org_id
         WHERE ro.org_id = $1
@@ -216,11 +233,66 @@ export class RemindersService {
         cancelledAt: r.cancelled_at,
         deliveryStatus: r.delivery_status,
         deliveredAt: r.delivered_at,
-        bucket
+        bucket,
+        edit: r.owner_account_id === actor.accountId && r.local_date && r.local_time ? {
+          localDate: r.local_date, localTime: r.local_time, revision: Number(r.row_revision),
+          recipientMembershipIds: r.recipient_membership_ids, recipientTeamIds: r.recipient_team_ids
+        } : null
       });
     }
+    views.push(...(await this.attachedReminders(auth, opts?.projectId ?? null, nowIso)));
 
     return partitionRemindersChronologically(views, nowIso);
+  }
+
+  /** The person's own reminders on Tasks, Events and Meetings. The same records, shown here as well (UX §25.8). */
+  private async attachedReminders(auth: AuthenticatedRequestContext, projectId: string | null, nowIso: string): Promise<ReminderOccurrenceView[]> {
+    const actor = this.assertActiveOrgMember(auth);
+    const rows = await this.db.query<{
+      id: string; source_kind: 'task' | 'event' | 'meeting'; source_id: string; title: string; project_id: string | null; at: string; tz: string;
+      status: 'active' | 'dismissed' | 'stopped'; dismissed_at: string | null; delivered_at: string | null; late: boolean;
+    }>(
+      `SELECT r.id, s.item_kind AS source_kind, s.id AS source_id, s.title, s.project_id, r.remind_at::text AS at, s.timezone AS tz, r.status, r.dismissed_at::text, r.delivered_at::text,
+              r.delivered_at > r.remind_at + interval '5 minutes' AS late
+         FROM schedule_reminders r JOIN continuity_schedule_items s ON s.id = r.schedule_item_id
+        WHERE r.org_id = $1 AND r.owner_account_id = $2 AND r.remind_at IS NOT NULL AND s.lifecycle = 'active' AND ($3::uuid IS NULL OR s.project_id = $3)
+          AND (r.status <> 'stopped' OR r.delivered_at IS NOT NULL)
+       UNION ALL
+       SELECT r.id, 'task', t.id, t.title, t.project_id, r.remind_at::text, COALESCE(r.time_zone, 'UTC'), r.status, r.dismissed_at::text, r.delivered_at::text,
+              r.delivered_at > r.remind_at + interval '5 minutes'
+         FROM task_reminders r JOIN continuity_task_records t ON t.id = r.task_id
+        WHERE r.org_id = $1 AND r.owner_account_id = $2 AND r.remind_at IS NOT NULL AND t.lifecycle = 'active' AND ($3::uuid IS NULL OR t.project_id = $3)
+          AND (r.status <> 'stopped' OR r.delivered_at IS NOT NULL)`,
+      [actor.orgId, actor.accountId, projectId]
+    );
+    const open = new Map<string, boolean>();
+    for (const row of rows.rows) {
+      if (!open.has(row.source_id)) open.set(row.source_id, await this.mayOpen(auth, row.source_kind, row.source_id));
+    }
+    return rows.rows.map((row) => {
+      const sourceAccessible = open.get(row.source_id)!;
+      const scheduledAt = toIso(row.at);
+      const cancelledAt = row.status === 'stopped' ? row.delivered_at : null;
+      return {
+        occurrenceId: row.id, reminderId: row.id, occurrenceKey: row.id, sourceKind: row.source_kind,
+        description: sourceAccessible ? row.title : 'Reminder (source unavailable)',
+        sourceId: sourceAccessible ? row.source_id : null, sourceTitle: sourceAccessible ? row.title : null, sourceAccessible,
+        projectId: sourceAccessible ? row.project_id : null, scheduledAt, timezone: row.tz, isRecurring: false, recurrenceRule: null,
+        ownerAccountId: actor.accountId, isAddressedByOther: false, dismissedAt: row.dismissed_at, cancelledAt,
+        deliveryStatus: row.delivered_at ? (row.late ? 'delivered_late' : 'delivered') : 'pending', deliveredAt: row.delivered_at ? toIso(row.delivered_at) : null,
+        bucket: classifyReminderOccurrence({ scheduledAt, dismissedAt: row.dismissed_at, cancelledAt }, nowIso), edit: null
+      };
+    });
+  }
+
+  private async mayOpen(auth: AuthenticatedRequestContext, kind: 'task' | 'event' | 'meeting', id: string): Promise<boolean> {
+    try {
+      if (kind === 'task') return Boolean(await this.tasks.getVisible(this.db.db, auth, id));
+      else await this.schedule.getItem(auth, id);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async createReminder(auth: AuthenticatedRequestContext, input: CreateReminderRequest) {
@@ -291,37 +363,49 @@ export class RemindersService {
         ]
       );
 
-      const eligible = await this.resolveEligibleRecipients(
-        tx,
-        actor.orgId,
-        directRecipients,
-        teamRecipients
-      );
-      const occKey = `${reminderId}:${resolved.utcIso}`;
-
-      const occurrenceIds: string[] = [];
-      for (const rec of eligible) {
-        const occId = crypto.randomUUID();
-        const dedupeKey = `rem:${reminderId}:${occKey}:${rec.membershipId}:in_app`;
-        await tx.query(
-          `INSERT INTO reminder_occurrences (
-             id, org_id, reminder_id, occurrence_key, scheduled_at,
-             recipient_membership_id, recipient_account_id, delivery_status, dedupe_key
-           ) VALUES ($1, $2, $3, $4, $5::timestamptz, $6, $7, 'pending', $8)
-           ON CONFLICT (reminder_id, occurrence_key, recipient_membership_id) DO NOTHING`,
-          [occId, actor.orgId, reminderId, occKey, resolved.utcIso, rec.membershipId, rec.accountId, dedupeKey]
-        );
-        occurrenceIds.push(occId);
-      }
-
-      return {
-        reminderId,
-        scheduledAt: resolved.utcIso,
-        dstKind: resolved.dstKind,
-        recipientCount: eligible.length,
-        occurrenceIds
-      };
+      const { recipientCount, occurrenceIds, scheduledAt } = await this.addNextOccurrence(tx, reminderId, null);
+      return { reminderId, scheduledAt, dstKind: resolved.dstKind, recipientCount, occurrenceIds };
     });
+  }
+
+  /**
+   * Creates the reminder's next occurrence after `after`, or its first one. Only one is open at a time, so time that passed
+   * while a Project was archived or the service was down never turns into a pile of reminders.
+   */
+  private async addNextOccurrence(tx: SqlExecutor, reminderId: string, after: string | null) {
+    const r = (await tx.query<{
+      org_id: string; local_date: string; local_time: string; timezone: string; dst_resolution: 'shift_forward' | 'earlier' | 'later';
+      recurrence_rule: RecurrenceRule | null; recipient_membership_ids: string[]; recipient_team_ids: string[];
+    }>(
+      `SELECT org_id, local_date::text, local_time, timezone, dst_resolution, recurrence_rule, recipient_membership_ids, recipient_team_ids FROM reminders WHERE id = $1`,
+      [reminderId])).rows[0]!;
+    const instant = (date: string) => resolveZonedLocalDateTimeToUtc(date, r.local_time, r.timezone, r.dst_resolution).utcIso;
+    let scheduledAt: string | null = null;
+    if (isRepeating(r.recurrence_rule)) {
+      const horizon = new Date(Date.now() + (SERIES_HORIZON_DAYS + 5 * 366) * 86_400_000).toISOString().slice(0, 10);
+      for (const date of recurrenceDates(r.recurrence_rule, r.local_date, horizon)) {
+        const candidate = instant(date);
+        if (!after || candidate > after) { scheduledAt = candidate; break; }
+      }
+    } else if (!after) {
+      scheduledAt = instant(r.local_date);
+    }
+    const occurrenceIds: string[] = [];
+    if (!scheduledAt) return { scheduledAt, recipientCount: 0, occurrenceIds };
+    const eligible = await this.resolveEligibleRecipients(tx, r.org_id, r.recipient_membership_ids, r.recipient_team_ids);
+    for (const rec of eligible) occurrenceIds.push(...(await this.insertOccurrence(tx, r.org_id, reminderId, scheduledAt, rec)));
+    return { scheduledAt, recipientCount: eligible.length, occurrenceIds };
+  }
+
+  private async insertOccurrence(tx: SqlExecutor, orgId: string, reminderId: string, scheduledAt: string, rec: { membershipId: string; accountId: string }) {
+    const key = `${reminderId}:${scheduledAt}`;
+    const res = await tx.query<{ id: string }>(
+      `INSERT INTO reminder_occurrences (id, org_id, reminder_id, occurrence_key, scheduled_at, recipient_membership_id, recipient_account_id, delivery_status, dedupe_key)
+       VALUES ($1, $2, $3, $4, $5::timestamptz, $6, $7, 'pending', $8)
+       ON CONFLICT (reminder_id, occurrence_key, recipient_membership_id) DO NOTHING RETURNING id`,
+      [crypto.randomUUID(), orgId, reminderId, key, scheduledAt, rec.membershipId, rec.accountId, `rem:${reminderId}:${key}:${rec.membershipId}:in_app`]
+    );
+    return res.rows.map((row) => row.id);
   }
 
   async confirmAskReminder(auth: AuthenticatedRequestContext, input: ConfirmAskReminderRequest) {
@@ -356,8 +440,12 @@ export class RemindersService {
         timezone: string;
         dst_resolution: 'shift_forward' | 'earlier' | 'later';
         row_revision: string;
+        recurrence_rule: RecurrenceRule | null;
+        recipient_membership_ids: string[];
+        recipient_team_ids: string[];
       }>(
-        `SELECT owner_account_id, description, local_date::text, local_time, timezone, dst_resolution, row_revision::text
+        `SELECT owner_account_id, description, local_date::text, local_time, timezone, dst_resolution, row_revision::text,
+                recurrence_rule, recipient_membership_ids, recipient_team_ids
            FROM reminders WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [reminderId, actor.orgId]
       );
@@ -377,12 +465,18 @@ export class RemindersService {
       const nextDst = input.dstResolution ?? cur.dst_resolution;
       const resolved = resolveZonedLocalDateTimeToUtc(nextDate, nextTime, nextTz, nextDst);
 
+      const nextRule = input.recurrenceRule === undefined ? cur.recurrence_rule : input.recurrenceRule;
+      let members = input.recipientMembershipIds ?? cur.recipient_membership_ids;
+      const teams = input.recipientTeamIds ?? cur.recipient_team_ids;
+      if (members.length === 0 && teams.length === 0) members = [actor.membershipId];
+
       await tx.query(
         `UPDATE reminders
             SET description = $1, local_date = $2::date, local_time = $3, timezone = $4,
-                dst_resolution = $5, scheduled_at = $6::timestamptz,
+                dst_resolution = $5, scheduled_at = $6::timestamptz, recurrence_rule = $7::jsonb,
+                recipient_membership_ids = $8::jsonb, recipient_team_ids = $9::jsonb,
                 row_revision = row_revision + 1, updated_at = now()
-          WHERE id = $7 AND org_id = $8`,
+          WHERE id = $10 AND org_id = $11`,
         [
           input.description?.trim() ?? cur.description,
           nextDate,
@@ -390,10 +484,20 @@ export class RemindersService {
           nextTz,
           nextDst,
           resolved.utcIso,
+          isRepeating(nextRule) ? JSON.stringify(nextRule) : null,
+          JSON.stringify(members),
+          JSON.stringify(teams),
           reminderId,
           actor.orgId
         ]
       );
+      const rescheduled = nextDate !== cur.local_date || nextTime !== cur.local_time || nextTz !== cur.timezone || nextDst !== cur.dst_resolution ||
+        input.recurrenceRule !== undefined || input.recipientMembershipIds !== undefined || input.recipientTeamIds !== undefined;
+      if (rescheduled) {
+        // Open occurrences move with the reminder. Dismissed ones stay as history.
+        await tx.query(`DELETE FROM reminder_occurrences WHERE reminder_id = $1 AND org_id = $2 AND dismissed_at IS NULL AND cancelled_at IS NULL`, [reminderId, actor.orgId]);
+        await this.addNextOccurrence(tx, reminderId, null);
+      }
 
       return { reminderId, scheduledAt: resolved.utcIso, rowRevision: input.expectedRevision + 1 };
     });
@@ -408,7 +512,13 @@ export class RemindersService {
       `SELECT owner_account_id FROM reminders WHERE id = $1 AND org_id = $2`,
       [reminderId, actor.orgId]
     );
-    if (!res.rows[0]) throw new DomainError('NOT_FOUND', 'Reminder not found');
+    if (!res.rows[0]) {
+      for (const table of ['schedule_reminders', 'task_reminders'] as const) {
+        const gone = await this.db.query(`DELETE FROM ${table} WHERE id = $1 AND org_id = $2 AND owner_account_id = $3 RETURNING id`, [reminderId, actor.orgId, actor.accountId]);
+        if (gone.rows.length) return { reminderId, deleted: true, parentPreserved: true };
+      }
+      throw new DomainError('NOT_FOUND', 'Reminder not found');
+    }
     if (res.rows[0].owner_account_id !== actor.accountId) {
       throw new DomainError('FORBIDDEN', 'Only the Reminder owner may delete this Reminder');
     }
@@ -434,6 +544,12 @@ export class RemindersService {
       [occurrenceId, actor.orgId, actor.membershipId]
     );
     if (res.rows.length === 0) {
+      for (const table of ['schedule_reminders', 'task_reminders'] as const) {
+        const done = await this.db.query(
+          `UPDATE ${table} SET status = 'dismissed', dismissed_at = now(), updated_at = now() WHERE id = $1 AND org_id = $2 AND owner_account_id = $3 AND status <> 'dismissed' RETURNING id`,
+          [occurrenceId, actor.orgId, actor.accountId]);
+        if (done.rows.length) return { occurrenceId, dismissed: true };
+      }
       throw new DomainError('NOT_FOUND', 'Reminder occurrence not found for current user');
     }
     return { occurrenceId, dismissed: true };
@@ -471,17 +587,34 @@ export class RemindersService {
            FROM reminder_occurrences ro
            JOIN reminders r ON r.id = ro.reminder_id AND r.org_id = ro.org_id
            JOIN memberships m ON m.id = ro.recipient_membership_id AND m.org_id = ro.org_id AND m.state = 'active'
-          WHERE ro.delivery_status = 'pending'
+          WHERE ro.delivery_status = 'pending' AND EXISTS (SELECT 1 FROM organisations o WHERE o.id = ro.org_id AND o.lifecycle IN ('active', 'restricted'))
             AND ro.dismissed_at IS NULL
             AND ro.cancelled_at IS NULL
             AND r.lifecycle = 'active'
             AND ro.scheduled_at <= $1::timestamptz
-          FOR UPDATE OF ro`,
+          ORDER BY ro.scheduled_at LIMIT 500
+          FOR UPDATE OF ro SKIP LOCKED`,
         [nowIso]
       );
 
-      for (const occ of dueRes.rows) {
-        let shouldSuppress = false;
+      // Teams are read when the reminder is due: people who left get nothing, people who joined do.
+      const occurrences = groupBy(dueRes.rows, (row) => `${row.reminder_id}|${row.scheduled_at}`);
+      const eligibleFor = new Map<string, Set<string>>();
+      const joined: typeof dueRes.rows = [];
+      for (const [key, group] of occurrences) {
+        const first = group[0]!;
+        const target = (await tx.query<{ recipient_membership_ids: string[]; recipient_team_ids: string[] }>(
+          `SELECT recipient_membership_ids, recipient_team_ids FROM reminders WHERE id = $1`, [first.reminder_id])).rows[0]!;
+        const eligible = await this.resolveEligibleRecipients(tx, first.org_id, target.recipient_membership_ids, target.recipient_team_ids);
+        eligibleFor.set(key, new Set(eligible.map((e) => e.membershipId)));
+        for (const rec of eligible) {
+          const [id] = await this.insertOccurrence(tx, first.org_id, first.reminder_id, toIso(first.scheduled_at), rec);
+          if (id) joined.push({ ...first, id, recipient_membership_id: rec.membershipId, recipient_account_id: rec.accountId, dedupe_key: `rem:${first.reminder_id}:${toIso(first.scheduled_at)}:${rec.membershipId}:in_app` });
+        }
+      }
+
+      for (const occ of [...dueRes.rows, ...joined]) {
+        let shouldSuppress = !eligibleFor.get(`${occ.reminder_id}|${occ.scheduled_at}`)!.has(occ.recipient_membership_id);
 
         if (occ.project_id) {
           const pRes = await tx.query<{ lifecycle: string }>(
@@ -530,36 +663,15 @@ export class RemindersService {
         const delayMs = nowMs - Date.parse(occ.scheduled_at);
         const deliveryStatus = delayMs > 5 * 60_000 ? 'delivered_late' : 'delivered';
 
-        await tx.query(
-          `INSERT INTO in_app_notifications (
-             org_id, recipient_membership_id, recipient_account_id, category, dedupe_key,
-             title, body, target_kind, target_id, project_id, metadata
-           ) VALUES ($1, $2, $3, 'reminder_due', $4, $5, $6, 'reminder', $7, $8, $9::jsonb)
-           ON CONFLICT (org_id, recipient_membership_id, dedupe_key) DO NOTHING`,
-          [
-            occ.org_id,
-            occ.recipient_membership_id,
-            occ.recipient_account_id,
-            occ.dedupe_key,
-            `Reminder: ${occ.description}`,
-            `Scheduled for ${occ.scheduled_at}`,
-            occ.reminder_id,
-            occ.project_id,
-            JSON.stringify({ scheduledAt: occ.scheduled_at, deliveredAt: nowIso, deliveryStatus })
-          ]
-        );
-
-        await this.auditJobs.enqueueOutbox(tx, {
-          orgId: occ.org_id,
-          topic: 'reminder.due',
-          idempotencyKey: occ.dedupe_key,
-          payload: {
-            occurrenceId: occ.id,
-            reminderId: occ.reminder_id,
-            scheduledAt: occ.scheduled_at,
-            deliveredAt: nowIso,
-            deliveryStatus
-          }
+        // A Project's reminder may reach someone without that Project, so its text goes only to people who can open it.
+        const mayRead = !occ.project_id || (await this.policy.evaluateMembershipProjectAccess(tx, occ.org_id, occ.recipient_membership_id, occ.project_id)) !== 'none';
+        await this.notify.send(tx, {
+          orgId: occ.org_id, membershipId: occ.recipient_membership_id, accountId: occ.recipient_account_id,
+          category: 'reminder_due', dedupeKey: occ.dedupe_key,
+          title: mayRead ? `Reminder: ${occ.description}` : 'You have a reminder',
+          body: deliveryStatus === 'delivered_late' ? 'Delivered late' : '',
+          targetKind: 'reminder', targetId: occ.reminder_id, projectId: mayRead ? occ.project_id : null,
+          metadata: { scheduledAt: toIso(occ.scheduled_at), deliveredAt: nowIso, deliveryStatus }
         });
 
         await tx.query(
@@ -571,8 +683,63 @@ export class RemindersService {
         dispatched += 1;
       }
 
-      return { dispatched, suppressed };
+      for (const group of occurrences.values()) await this.addNextOccurrence(tx, group[0]!.reminder_id, nowIso);
+      const attached = await this.dispatchAttached(tx, nowIso);
+      return { dispatched: dispatched + attached, suppressed };
     });
+  }
+
+  /** Reminders people set on a Task, Event or Meeting. */
+  private async dispatchAttached(tx: SqlExecutor, nowIso: string): Promise<number> {
+    let sent = 0;
+    for (const source of [
+      {
+        table: 'schedule_reminders', kind: 'item_kind', target: 'schedule_item',
+        join: `JOIN continuity_schedule_items s ON s.id = r.schedule_item_id AND s.lifecycle = 'active' AND s.status = 'scheduled'`
+      },
+      {
+        table: 'task_reminders', kind: `'task'`, target: 'task',
+        join: `JOIN continuity_task_records s ON s.id = r.task_id AND s.lifecycle = 'active' AND s.status NOT IN ('completed', 'cancelled')`
+      }
+    ] as const) {
+      const due = await tx.query<{
+        id: string; org_id: string; source_id: string; title: string; kind: ReminderSourceKind; project_id: string | null; at: string; account_id: string; membership_id: string;
+      }>(
+        `SELECT r.id, r.org_id, s.id AS source_id, s.title, ${source.kind === 'item_kind' ? 's.item_kind' : source.kind} AS kind, s.project_id, r.remind_at::text AS at, r.owner_account_id AS account_id, m.id AS membership_id
+           FROM ${source.table} r ${source.join}
+           JOIN memberships m ON m.org_id = r.org_id AND m.account_id = r.owner_account_id AND m.state = 'active'
+           JOIN organisations o ON o.id = r.org_id AND o.lifecycle IN ('active', 'restricted')
+           LEFT JOIN projects p ON p.id = s.project_id
+          WHERE r.status = 'active' AND r.delivered_at IS NULL AND r.remind_at <= $1::timestamptz AND (p.id IS NULL OR p.lifecycle = 'active')
+          ORDER BY r.remind_at LIMIT 500 FOR UPDATE OF r SKIP LOCKED`,
+        [nowIso]
+      );
+      for (const row of due.rows) {
+        const late = Date.parse(nowIso) - Date.parse(row.at) > 5 * 60_000;
+        const mayRead = !row.project_id || (await this.policy.evaluateMembershipProjectAccess(tx, row.org_id, row.membership_id, row.project_id)) !== 'none' ||
+          (await this.participates(tx, source.target, row.source_id, row.membership_id));
+        await this.notify.send(tx, {
+          orgId: row.org_id, membershipId: row.membership_id, accountId: row.account_id, category: 'reminder_due', dedupeKey: `rem:${row.id}:${toIso(row.at)}`,
+          title: mayRead ? `Reminder: ${row.title}` : 'You have a reminder', body: late ? 'Delivered late' : SOURCE_NAMES[row.kind],
+          targetKind: mayRead ? source.target : null, targetId: mayRead ? row.source_id : null, projectId: null,
+          metadata: { scheduledAt: toIso(row.at), deliveredAt: nowIso, deliveryStatus: late ? 'delivered_late' : 'delivered' }
+        });
+        await tx.query(`UPDATE ${source.table} SET delivered_at = $1::timestamptz, updated_at = now() WHERE id = $2`, [nowIso, row.id]);
+        sent += 1;
+      }
+    }
+    return sent;
+  }
+
+  /** Assigned to the Task, or invited to the item, without general access to its Project. */
+  private async participates(tx: SqlExecutor, target: 'schedule_item' | 'task', id: string, membershipId: string): Promise<boolean> {
+    const [direct, viaTeam] = target === 'task'
+      ? [`continuity_task_assignees WHERE task_id = $1`, `continuity_task_team_assignees t JOIN team_memberships tm ON tm.team_id = t.team_id AND tm.is_active WHERE t.task_id = $1 AND t.is_active`]
+      : [`continuity_schedule_participants WHERE schedule_item_id = $1 AND invitation_state = 'sent'`,
+         `schedule_team_participants t JOIN team_memberships tm ON tm.team_id = t.team_id AND tm.is_active WHERE t.schedule_item_id = $1 AND t.is_active AND t.invitation_state = 'sent'`];
+    const res = await tx.query(
+      `SELECT 1 FROM ${direct} AND membership_id = $2 AND is_active UNION ALL SELECT 1 FROM ${viaTeam} AND tm.membership_id = $2 LIMIT 1`, [id, membershipId]);
+    return res.rows.length > 0;
   }
 }
 
@@ -630,7 +797,7 @@ export class RemindersController {
 }
 
 @Module({
-  imports: [PolicyModule, AuditJobsModule],
+  imports: [PolicyModule, NotifyModule, ScheduleMeetingsModule, TaskCoreModule],
   controllers: [RemindersController],
   providers: [RemindersService],
   exports: [RemindersService]

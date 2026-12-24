@@ -15,6 +15,7 @@ export * from './library/library';
 export * from './contacts/contacts';
 export * from './tasks/tasks';
 export * from './schedule/schedule';
+export * from './schedule/recurrence';
 export * from './meetings/meetings';
 export * from './reminders/reminders';
 export * from './boards-pins/boards-pins';

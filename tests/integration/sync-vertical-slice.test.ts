@@ -314,7 +314,8 @@ describe('Phase 00 Vertical Slice: SQLite -> Sync Push/Pull -> Conflict -> Outbo
       excluded_physical_binaries: boolean;
     };
     expect(manifestJson.excluded_physical_binaries).toBe(true);
-    expect(parsedZip.file('native-records.json')).toBeTruthy();
+    expect(parsedZip.file('project.json')).toBeTruthy();
+    expect(parsedZip.file('notes.json')).toBeTruthy();
 
     // 7. Delta pull works and rejects invalid/old epoch cursors
     const pullRes = await request(`/v1/sync/pull`, {

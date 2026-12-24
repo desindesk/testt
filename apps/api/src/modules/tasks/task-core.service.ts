@@ -28,6 +28,7 @@ import {
 import { AuthenticatedRequestContext } from '../../common/auth/auth-context.guard';
 import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
+import { NotifyModule, NotifyService } from '../notifications/notify.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
 
 export interface TaskRow {
@@ -107,7 +108,8 @@ export class TaskCoreService {
   constructor(
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
-    private readonly auditJobs: AuditJobsService
+    private readonly auditJobs: AuditJobsService,
+    private readonly personalNotify: NotifyService
   ) {}
 
   requireMember(auth: AuthenticatedRequestContext) {
@@ -1142,34 +1144,15 @@ export class TaskCoreService {
     }
   ) {
     // project_id stays null: Task alerts follow Task authority, which can exist without Project access.
-    const inserted = await tx.query<{ id: string }>(
-      `INSERT INTO in_app_notifications (
-         org_id, recipient_membership_id, recipient_account_id, category, dedupe_key,
-         title, body, target_kind, target_id, metadata
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
-       ON CONFLICT (org_id, recipient_membership_id, dedupe_key) DO NOTHING
-       RETURNING id`,
-      [
-        n.orgId,
-        n.membershipId,
-        n.accountId,
-        n.category,
-        n.dedupeKey,
-        n.title,
-        n.body,
-        n.targetKind,
-        n.targetId,
-        JSON.stringify(n.metadata)
-      ]
-    );
-    if (!inserted.rows[0]) return;
+    const { notificationId } = await this.personalNotify.send(tx, n);
+    if (!notificationId) return;
     // Identifiers only: delivery (Phase 20) must re-read and re-authorise before composing a message.
     await this.auditJobs.enqueueOutbox(tx, {
       orgId: n.orgId,
       topic: 'task_notification',
-      idempotencyKey: `task_notification:${inserted.rows[0].id}`,
+      idempotencyKey: `task_notification:${notificationId}`,
       payload: {
-        notificationId: inserted.rows[0].id,
+        notificationId,
         category: n.category,
         taskId: n.targetId,
         recipientMembershipId: n.membershipId
@@ -1428,7 +1411,7 @@ export class TaskCoreService {
 }
 
 @Module({
-  imports: [PolicyModule, AuditJobsModule],
+  imports: [PolicyModule, AuditJobsModule, NotifyModule],
   providers: [TaskCoreService],
   exports: [TaskCoreService]
 })

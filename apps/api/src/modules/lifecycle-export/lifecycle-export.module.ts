@@ -17,13 +17,16 @@ import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { AskConversationsModule, AskConversationsService } from '../search-ai/ask-conversations.module';
+import { ExportCollector } from './export-collector';
 
 @Injectable()
 export class LifecycleExportService {
   constructor(
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
-    private readonly auditJobs: AuditJobsService
+    private readonly auditJobs: AuditJobsService,
+    private readonly conversations: AskConversationsService
   ) {}
 
   async requestExport(auth: AuthenticatedRequestContext, input: RequestExportRequest) {
@@ -41,28 +44,7 @@ export class LifecycleExportService {
     this.policy.assertExportAccess(auth, input.scope, auth.accountId, projectAccess);
 
     const jobId = crypto.randomUUID();
-    const manifest: ExportManifest = {
-      export_version: '1.0.0',
-      scope: input.scope,
-      principal_account_id: actor.accountId,
-      created_at: new Date().toISOString(),
-      native_record_types:
-        input.scope === 'personal'
-          ? ['profile', 'private_boards']
-          : ['projects', 'project_notes', 'source_references'],
-      counts: {},
-      record_id_mapping: {},
-      source_reference_list: [],
-      permission_omissions:
-        input.scope === 'organisation'
-          ? ['other_users_private_boards', 'other_users_ai_conversations', 'private_standalone_tasks']
-          : [],
-      source_unavailable: [],
-      indexing_coverage: 'metadata_and_native_records',
-      excluded_physical_binaries: true,
-      redactions: ['oauth_credentials', 'payment_secrets', 'nas_credentials'],
-      partial_or_complete_status: 'complete'
-    };
+    const { manifest } = await this.collect(auth, input.scope, input.projectId ?? null);
 
     await this.db.withTransaction(async (tx) => {
       await tx.query(
@@ -90,6 +72,35 @@ export class LifecycleExportService {
     return { exportJobId: jobId, status: 'ready', manifest };
   }
 
+  private async collect(auth: AuthenticatedRequestContext, scope: ExportManifest['scope'], projectId: string | null) {
+    const actor = this.policy.toActorContext(auth);
+    const collector = new ExportCollector(this.db, this.policy, this.conversations, auth, actor.orgId);
+    if (scope === 'personal') await collector.personal();
+    else if (scope === 'organisation') await collector.organisation();
+    else await collector.project(projectId!);
+    const { files, counts, sources, unavailable, redactions } = collector.result();
+    const manifest: ExportManifest = {
+      export_version: '1.0.0',
+      scope,
+      principal_account_id: actor.accountId,
+      created_at: new Date().toISOString(),
+      native_record_types: Object.keys(counts).sort(),
+      counts,
+      // Records keep their Creative Work OS ids, so there is nothing to map.
+      record_id_mapping: {},
+      source_reference_list: sources,
+      permission_omissions: scope === 'organisation'
+        ? ['private_boards', 'ai_conversations', 'private_standalone_tasks', 'personal_reminders', 'direct_and_group_chat']
+        : scope === 'project' ? ['chat', 'personal_reminders'] : [],
+      source_unavailable: unavailable,
+      indexing_coverage: 'native_records_and_file_references',
+      excluded_physical_binaries: true,
+      redactions: ['sign_in_credentials', 'storage_credentials', 'payment_details', ...(redactions ? [`${redactions}_references_without_current_access`] : [])],
+      partial_or_complete_status: unavailable.length || redactions ? 'partial' : 'complete'
+    };
+    return { files, manifest };
+  }
+
   /**
    * Revalidates current access at DOWNLOAD time too (Tech Spec §27.2):
    * Losing Project Full Access or Org Admin/Owner between prepare and download blocks download!
@@ -114,6 +125,8 @@ export class LifecycleExportService {
       throw new DomainError('NOT_FOUND', 'Export job not found');
     }
     const job = jobRes.rows[0]!;
+    // A package belongs to the person who prepared it, whatever role someone else has.
+    if (job.requested_by_account_id !== actor.accountId) throw new DomainError('NOT_FOUND', 'Export job not found');
     if (Date.parse(job.expires_at) <= Date.now()) {
       throw new DomainError('PRECONDITION_FAILED', 'Export download window has expired');
     }
@@ -126,36 +139,20 @@ export class LifecycleExportService {
 
     this.policy.assertExportAccess(auth, job.scope, job.requested_by_account_id, projectAccess);
 
+    // Collected again now, so a right lost after Prepare Export is already gone from the download.
+    const { files, manifest } = await this.collect(auth, job.scope, job.project_id);
     const zip = new JSZip();
-    const nativePayload: Record<string, unknown> = { scope: job.scope, orgId: actor.orgId };
-
-    if (job.scope === 'personal') {
-      // Export ONLY the requesting account's private boards, never another member's!
-      const boards = await this.db.query(
-        'SELECT id, name, description, layout, row_revision FROM private_boards WHERE org_id = $1 AND owner_account_id = $2',
-        [actor.orgId, actor.accountId]
-      );
-      nativePayload.privateBoards = boards.rows;
-    } else if (job.scope === 'organisation') {
-      const projects = await this.db.query(
-        'SELECT id, name, lifecycle, row_revision FROM projects WHERE org_id = $1',
-        [actor.orgId]
-      );
-      nativePayload.projects = projects.rows;
-    } else if (job.scope === 'project' && job.project_id) {
-      const notes = await this.db.query(
-        'SELECT id, title, content, row_revision FROM project_notes WHERE org_id = $1 AND project_id = $2',
-        [actor.orgId, job.project_id]
-      );
-      nativePayload.notes = notes.rows;
-    }
-
-    zip.file('manifest.json', JSON.stringify(job.manifest, null, 2));
-    zip.file('native-records.json', JSON.stringify(nativePayload, null, 2));
-    zip.file('README.md', `# Creative Work OS Export\n\nScope: ${job.scope}\nPhysical binaries excluded: true\n`);
+    zip.file('manifest.json', JSON.stringify(manifest, null, 2));
+    for (const file of files) zip.file(file.path, file.text);
+    zip.file('README.md', [
+      '# Creative Work OS export', '', `Scope: ${job.scope}`, `Created: ${manifest.created_at}`, `Coverage: ${manifest.partial_or_complete_status}`, '',
+      'JSON files hold the full records. CSV and Markdown files repeat the readable parts.',
+      'Your own files are not included. files.json and files.csv list them by reference only, and give no access to them.',
+      ...(manifest.source_unavailable.length ? ['', `${manifest.source_unavailable.length} file references could not be verified, so their names are left out. manifest.json lists their ids.`] : [])
+    ].join('\n') + '\n');
 
     const buffer = await zip.generateAsync({ type: 'nodebuffer' });
-    return { buffer, manifest: job.manifest };
+    return { buffer, manifest };
   }
 }
 
@@ -180,13 +177,14 @@ export class LifecycleExportController {
   ) {
     const { buffer } = await this.exportService.buildVerifiedExportZip(auth, jobId);
     res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Disposition', `attachment; filename="cwos-export-${jobId}.zip"`);
     res.send(buffer);
   }
 }
 
 @Module({
-  imports: [PolicyModule, AuditJobsModule],
+  imports: [PolicyModule, AuditJobsModule, AskConversationsModule],
   controllers: [LifecycleExportController],
   providers: [LifecycleExportService],
   exports: [LifecycleExportService]

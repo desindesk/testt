@@ -4,7 +4,9 @@ import {
   computeProjectScheduleOrientation,
   detectPersonScheduleConflicts,
   evaluateScheduleItemPermissions,
-  expandRecurrenceOccurrences,
+  describeRecurrence,
+  recurrenceDates,
+  toRRule,
   formatCalendarRangeLabel,
   navigateCalendarCursor,
   preserveDurationOnStartChange,
@@ -59,22 +61,18 @@ describe('Phase 13 Domain — Schedule, Calendar, Recurrence & Permissions', () 
     ).toBe('2026-12-12T15:30:00.000Z');
   });
 
-  it('expands weekly recurrence occurrences respecting count and date boundaries', () => {
-    const occs = expandRecurrenceOccurrences(
-      {
-        id: 's1',
-        startsAt: '2026-12-01T09:00:00.000Z',
-        endsAt: '2026-12-01T10:00:00.000Z',
-        isAllDay: false,
-        allDayStartDate: null,
-        allDayEndDate: null,
-        recurrenceRule: { frequency: 'weekly', interval: 1, endKind: 'count', count: 3 }
-      },
-      '2026-12-01T00:00:00.000Z',
-      '2026-12-31T23:59:59.000Z'
-    );
-    expect(occs).toHaveLength(3);
-    expect(occs.map((o) => o.occurrenceDate)).toEqual(['2026-12-01', '2026-12-08', '2026-12-15']);
+  it('lists series dates: counts, weekdays, months without the date, leap days and end dates', () => {
+    const rule = (over: object) => ({ frequency: 'weekly' as const, interval: 1, endKind: 'never' as const, ...over });
+    expect(recurrenceDates(rule({ endKind: 'count', count: 3 }), '2026-12-01', '2027-12-31')).toEqual(['2026-12-01', '2026-12-08', '2026-12-15']);
+    // Every second week on Monday and Thursday, starting on a Thursday.
+    expect(recurrenceDates(rule({ interval: 2, byWeekday: [4, 1], endKind: 'count', count: 4 }), '2026-12-03', '2027-12-31'))
+      .toEqual(['2026-12-03', '2026-12-14', '2026-12-17', '2026-12-28']);
+    expect(recurrenceDates(rule({ frequency: 'monthly', endKind: 'count', count: 3 }), '2027-01-31', '2028-01-01')).toEqual(['2027-01-31', '2027-03-31', '2027-05-31']);
+    expect(recurrenceDates(rule({ frequency: 'yearly' }), '2028-02-29', '2036-12-31')).toEqual(['2028-02-29', '2032-02-29', '2036-02-29']);
+    expect(recurrenceDates(rule({ frequency: 'daily', interval: 3, endKind: 'until', untilDate: '2026-12-08' }), '2026-12-01', '2027-12-31')).toEqual(['2026-12-01', '2026-12-04', '2026-12-07']);
+    expect(recurrenceDates(rule({ endKind: 'until', untilDate: '2026-11-01' }), '2026-12-01', '2027-12-31')).toEqual([]);
+    expect(describeRecurrence(rule({ interval: 2, byWeekday: [4, 1], endKind: 'count', count: 4 }))).toBe('Every 2 weeks on Mon, Thu, 4 times');
+    expect(toRRule(rule({ interval: 2, byWeekday: [1, 4], endKind: 'count', count: 4 }))).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH;COUNT=4');
   });
 
   it('detects person-specific non-blocking conflicts while ignoring cancelled, declined, and all-day items', () => {
