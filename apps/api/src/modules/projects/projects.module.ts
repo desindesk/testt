@@ -14,6 +14,7 @@ import {
   UseGuards
 } from '@nestjs/common';
 import crypto from 'node:crypto';
+import { groupBy } from '../../common/group-by';
 import {
   AddProjectTeamMembersRequest,
   AddProjectTeamMembersRequestSchema,
@@ -328,6 +329,58 @@ export class ProjectsService {
       });
     }
     return { projects: accessible };
+  }
+
+  /**
+   * What the Projects page shows beside each name. A Project has no Stage or Progress of its own, so these are counts of
+   * its Work Space files. Hidden and disconnected files are left out, as on the Dashboard, and a file listed twice counts once.
+   */
+  async listProjectFacts(auth: AuthenticatedRequestContext) {
+    const actor = this.policy.toActorContext(auth);
+    const ids = (await this.listAccessibleProjects(auth)).projects.map((project) => project.id);
+    const [owners, files, storage] = await Promise.all([
+      this.db.query<{ id: string; name: string }>(
+        `SELECT p.id, a.display_name AS name FROM projects p
+           JOIN memberships m ON m.id = p.creator_membership_id AND m.org_id = p.org_id
+           JOIN accounts a ON a.id = m.account_id
+          WHERE p.org_id = $1 AND p.id = ANY($2::uuid[])`, [actor.orgId, ids]),
+      this.db.query<{ project_id: string; stage: string | null; complete: boolean; count: number }>(
+        `SELECT project_id, stage, complete, count(*)::int AS count FROM (
+           SELECT DISTINCT ON (si.project_id, si.physical_identity_id) si.project_id, NULLIF(btrim(c.stage), '') AS stage, COALESCE(c.progress = 'Complete', false) AS complete
+             FROM source_inclusions si
+             JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
+             JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id AND sc.disconnected_at IS NULL
+             LEFT JOIN section_file_contexts c ON c.inclusion_id = si.id AND c.org_id = si.org_id
+            WHERE si.org_id = $1 AND si.project_id = ANY($2::uuid[]) AND si.section_scope = 'work_space'
+              AND si.disconnected_at IS NULL AND NOT si.hidden_from_section AND NOT COALESCE(si.is_directory, psi.is_directory)
+            ORDER BY si.project_id, si.physical_identity_id, c.stage NULLS LAST) f
+          GROUP BY project_id, stage, complete`, [actor.orgId, ids]),
+      this.db.query<{ project_id: string; kind: string; state: string }>(
+        `SELECT DISTINCT si.project_id, sc.provider_kind AS kind, sc.connection_state AS state
+           FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
+          WHERE si.org_id = $1 AND si.project_id = ANY($2::uuid[]) AND si.section_scope = 'work_space'
+            AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL`, [actor.orgId, ids])
+    ]);
+    const ownerOf = new Map(owners.rows.map((row) => [row.id, row.name]));
+    const filesOf = groupBy(files.rows, (row) => row.project_id);
+    const storageOf = groupBy(storage.rows, (row) => row.project_id);
+    return {
+      facts: ids.map((projectId) => {
+        const rows = filesOf.get(projectId) ?? [];
+        const places = storageOf.get(projectId) ?? [];
+        const stages = new Map<string, number>();
+        for (const row of rows) if (row.stage) stages.set(row.stage, (stages.get(row.stage) ?? 0) + row.count);
+        return {
+          projectId,
+          createdBy: ownerOf.get(projectId) ?? null,
+          files: rows.reduce((sum, row) => sum + row.count, 0),
+          complete: rows.reduce((sum, row) => sum + (row.complete ? row.count : 0), 0),
+          stages: [...stages].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+          storage: [...new Set(places.map((row) => row.kind))].sort(),
+          storageReady: places.every((row) => row.state === 'connected')
+        };
+      })
+    };
   }
 
   async getSharedHierarchy(auth: AuthenticatedRequestContext) {
@@ -2115,6 +2168,11 @@ export class ProjectsController {
   @Get()
   list(@CurrentAuth() auth: AuthenticatedRequestContext) {
     return this.projectsService.listAccessibleProjects(auth);
+  }
+
+  @Get('facts')
+  facts(@CurrentAuth() auth: AuthenticatedRequestContext) {
+    return this.projectsService.listProjectFacts(auth);
   }
 
   @Get('hierarchy')

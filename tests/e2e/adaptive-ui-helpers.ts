@@ -128,7 +128,7 @@ async function clickSidebar(page: Page, testId: string) {
 }
 
 /** Opens a My Work sidebar section, going into the workspace first when on Home and opening the phone drawer when needed. */
-export async function openSidebar(page: Page, id: 'my_projects' | 'boards' | 'tasks' | 'schedule' | 'meetings') {
+export async function openSidebar(page: Page, id: 'boards' | 'tasks' | 'schedule' | 'meetings') {
   await page.getByTestId('home-workspace').or(page.getByTestId(`sidebar-${id}`)).or(page.getByTestId('settings-back')).first().waitFor({ state: 'attached' });
   if (await page.getByTestId('home-workspace').isVisible()) await page.getByTestId('home-dest-my_work').click();
   // Settings and Help show their own menu instead of the sidebar (UX-114).
@@ -159,7 +159,7 @@ export async function openChat(page: Page) {
 
 export async function openProject(page: Page, projectId: string) {
   await openModule(page, 'projects');
-  await page.getByTestId(`project-row-${projectId}`).click();
+  await page.getByTestId(`project-row-${projectId}`).dblclick();
 }
 
 export const look = (el: Locator) => el.evaluate((node) => {

@@ -100,11 +100,14 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await expect(primary).toBeVisible();
     await expect(page.getByLabel('My Work sidebar')).toBeVisible();
 
-    await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
+    await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText(['Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Hide My Work sidebar' }).click();
-    await expect(page.getByLabel('My Work sidebar')).toBeHidden();
-    await page.getByRole('button', { name: 'Show My Work sidebar' }).click();
+    await page.getByRole('button', { name: 'Collapse My Work sidebar' }).click();
+    // The sidebar stays as a narrow row of icons, each with its name for a screen reader.
+    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
+    await expect(page.getByRole('button', { name: 'Schedule', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Expand My Work sidebar' }).click();
+    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '220px');
     await createAndOpenProject(page, 'Harbour Gallery');
 
     await expect(page.getByRole('heading', { name: 'Harbour Gallery' })).toBeVisible();

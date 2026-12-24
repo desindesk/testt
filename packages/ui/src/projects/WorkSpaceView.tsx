@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button as AntButton, Checkbox, Input } from 'antd';
-import { DEFAULT_WORK_SPACE_COLUMN_ORDER, detectApplicationFromFileName, filterWorkSpaceFiles, sortWorkSpaceFiles } from '@cwos/domain';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Button as AntButton, Checkbox, Input } from 'antd';
+import { DEFAULT_WORK_SPACE_COLUMN_ORDER, detectApplicationFromFileName, fileTypeOf, filterWorkSpaceFiles, sortWorkSpaceFiles } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { anchorPanelStart } from '../components/anchorPanel';
 import { formatDateTime } from '../components/dateTime';
-import { ChevronIcon, ChevronLeft, ChevronRight, FileIcon, FolderIcon, PlusIcon } from '../components/Icons';
+import { ChevronIcon } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { LoadingRows } from '../components/Loading';
 import { ContextMenu, contextMenuKeyboardAnchor, PopoverMenu, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
@@ -14,12 +14,16 @@ import { ContextualState } from '../components/StructureAndForms';
 import { showToast } from '../components/Toast';
 import { useFileDrop } from '../components/useFileDrop';
 import { useNarrow } from '../components/useNarrow';
-import { useRemembered } from '../components/useRemembered';
+import { useRemembered, useRememberedScroll } from '../components/useRemembered';
 import { useRowKeys } from '../components/useRowKeys';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { FilterChips, ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import {
-  cleanPath, DeleteFileDialog, eachFile, FileDetails, isReachable, FileProblems, folderPlaces, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  ColumnChoices, ColumnHeads, ExplorerTile, FileTypeIcon, FindField, FolderMark, FoldButtons, OpenButton, ProgressMark, SortMenu, listWidth, useTileColumns, ViewSwitch, type ExplorerColumn
+} from '../explorer/Explorer';
+import { DRAW_ALL, useRowHeight, useWindowRows } from '../explorer/useWindowRows';
+import {
+  cleanPath, DeleteFileDialog, eachFile, FileDetails, isReachable, FileProblems, folderPlaces, fileSizeText, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, STORAGE_NAMES, TransferDialog,
   type FileFailure, type FilePlace, type TransferOptions
 } from './FileParts';
 import { InlineStageEditor, type InlineStageConfiguration } from './InlineStageEditor';
@@ -97,6 +101,14 @@ export interface WorkSpaceViewProps {
   folderElsewhere?: { name: string; onChoose: () => void } | null;
   /** The file the address names. Its folders open and its row is marked. */
   focusId?: string | null;
+  /** The open folder, or null for the top of the Project. */
+  folderId?: string | null;
+  onOpenFolder?: (id: string | null) => void;
+  /** No connection, and nothing about these files was loaded before. */
+  notLoadedOffline?: boolean;
+  onReload?: () => void;
+  onCopyLink?: (entry: WorkSpaceEntryItem) => void;
+  onAddToBoard?: (entry: WorkSpaceEntryItem) => void;
   /** A link that opens this file in the desktop app. Given only in a browser. */
   appLink?: (entry: WorkSpaceEntryItem) => string;
 }
@@ -108,29 +120,19 @@ const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
   'Complete'
 ];
 
-const COLUMN_LABELS: Record<WorkSpaceMetadataColumn, string> = {
-  description: 'Description',
-  stage: 'Stage',
-  progress: 'Progress',
-  referenceNumber: 'Reference No.',
-  application: 'Application'
+const COLUMNS: Record<WorkSpaceMetadataColumn, Omit<ExplorerColumn<WorkSpaceMetadataColumn>, 'id'>> = {
+  description: { label: 'Description', width: 150 },
+  stage: { label: 'Stage', width: 140, sort: 'stage' },
+  progress: { label: 'Progress', width: 154, sort: 'progress' },
+  type: { label: 'Type', width: 64, sort: 'type' },
+  size: { label: 'Size', width: 76, sort: 'size' },
+  availability: { label: 'Availability', width: 92 },
+  referenceNumber: { label: 'Reference No.', width: 102 },
+  application: { label: 'Application', width: 104, sort: 'application' }
 };
-
-const DEFAULT_WIDTHS: Record<string, number> = {
-  name: 220,
-  description: 210,
-  stage: 150,
-  progress: 140,
-  referenceNumber: 120,
-  application: 135
-};
-
-function progressTone(progress: WorkSpaceProgressValue | null): 'neutral' | 'accent' | 'warning' | 'success' {
-  if (!progress || progress === 'Not Started') return 'neutral';
-  if (progress === 'In Progress') return 'accent';
-  if (progress === 'Nearly Complete') return 'warning';
-  return 'success';
-}
+const NAME_WIDTH = 206;
+const SORT_FIELDS = [['name', 'Name'], ['stage', 'Stage'], ['progress', 'Progress'], ['type', 'Type'], ['size', 'Size'], ['application', 'Application']] as const;
+const TILE_HEIGHT = 156;
 
 function availabilityLabel(av: WorkSpaceEntryItem['availability']): string | null {
   switch (av) {
@@ -157,22 +159,75 @@ function availabilityLabel(av: WorkSpaceEntryItem['availability']): string | nul
 }
 
 interface FolderNode {
+  /** Stable name for the folded state. */
   key: string;
-  connectionId: string;
+  /** What the address and the selection use. */
+  id: string;
+  parent: FolderNode | null;
   folderEntry: WorkSpaceEntryItem | null;
   displayName: string;
-  depth: number;
   availability: WorkSpaceEntryItem['availability'];
   hiddenFromSection: boolean;
   directFiles: WorkSpaceEntryItem[];
   subfolders: FolderNode[];
+  /** Files and folders inside before any filter. */
+  counts: { files: number; folders: number };
+  match: boolean;
+}
+type Row = { folder: FolderNode; depth: number } | { file: WorkSpaceEntryItem; depth: number };
+const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+/** The real folders as registered, each file in its own folder, and files that were added on their own. */
+function readFolders(entries: WorkSpaceEntryItem[], connections: WorkSpaceConnectionSummary[], includeHidden: boolean) {
+  const byKey = new Map<string, FolderNode>();
+  const add = (key: string, id: string, entry: WorkSpaceEntryItem | null, name: string, availability: FolderNode['availability']) => byKey.set(key, {
+    key, id, parent: null, folderEntry: entry, displayName: name, availability, hiddenFromSection: entry?.hiddenFromSection ?? false, directFiles: [], subfolders: [], counts: { files: 0, folders: 0 }, match: false
+  });
+  const rootEntries = new Map(entries.filter((e) => e.isDirectory && cleanPath(e.relativePath) === '').map((e) => [e.connectionId, e]));
+  const folderRoots = new Set<string>();
+  for (const conn of connections) {
+    if (!conn.isFolderRoot) continue;
+    folderRoots.add(conn.connectionId);
+    if (conn.state === 'disconnected' && !includeHidden) continue;
+    const entry = rootEntries.get(conn.connectionId) ?? null;
+    add(`${conn.connectionId}::`, entry?.inclusionId ?? conn.connectionId, entry, entry?.displayName ?? conn.displayName, entry?.availability ?? (conn.state === 'connected' ? 'available' : 'temporarily_unavailable'));
+  }
+  for (const e of entries) {
+    const key = `${e.connectionId}::${cleanPath(e.relativePath)}`;
+    if (e.isDirectory && !byKey.has(key)) add(key, e.inclusionId, e, e.displayName, e.availability);
+  }
+  const roots: FolderNode[] = [];
+  for (const node of byKey.values()) {
+    const at = node.key.indexOf('::');
+    const path = node.key.slice(at + 2);
+    const parent = path ? byKey.get(`${node.key.slice(0, at)}::${path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''}`) : undefined;
+    if (parent) { node.parent = parent; parent.subfolders.push(node); } else roots.push(node);
+  }
+  const loose: WorkSpaceEntryItem[] = [];
+  for (const e of entries) {
+    if (e.isDirectory) continue;
+    const path = cleanPath(e.relativePath);
+    const parentPath = e.parentRelativePath ? cleanPath(e.parentRelativePath) : path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    const folder = folderRoots.has(e.connectionId) || parentPath ? byKey.get(`${e.connectionId}::${parentPath}`) : undefined;
+    if (folder) folder.directFiles.push(e); else loose.push(e);
+  }
+  const order = (nodes: FolderNode[]) => nodes.sort((a, b) => byName.compare(a.displayName, b.displayName));
+  for (const node of byKey.values()) { order(node.subfolders); node.counts = { files: node.directFiles.length, folders: node.subfolders.length }; }
+  return { roots: order(roots), loose, byId: new Map([...byKey.values()].map((node) => [node.id, node])), keys: [...byKey.keys()] };
+}
+
+/** The way from the top of the Project to a folder, for the breadcrumbs and Up. Empty when the folder is not known. */
+export function folderTrail(entries: WorkSpaceEntryItem[], connections: WorkSpaceConnectionSummary[], folderId: string | null | undefined): Array<{ id: string; name: string }> {
+  const trail: Array<{ id: string; name: string }> = [];
+  if (folderId) for (let node = readFolders(entries, connections, true).byId.get(folderId) ?? null; node; node = node.parent) trail.unshift({ id: node.id, name: node.displayName });
+  return trail;
 }
 
 export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   projectId, projectName, effectiveAccess, orgLifecycle, projectLifecycle, isOffline, hasDesktopCompanion, entries, connections, approvedStages, preferences, temporaryDashboardFilter, includeHidden, clipboardItem,
   loading, actionError, pendingConflict, onDismissError, onUpdatePreferences, onClearDashboardFilter, onToggleIncludeHidden, onAddFiles, onAddFolder, onCreateFolder, onOpenFile, onShowInFolder, onRenameEntry,
   onDeleteFromStorage, onSetClipboard, onPasteIntoFolder, onTransferFile, onFilesChanged, onSetVisibility, onRemoveInclusion, onTogglePin, onDisconnectConnection, onReconnectConnection, onDiscardConnectionMetadata,
-  onLocateEntry, onUpdateMetadata, onUpdateMany, onResolveMetadataConflict, stageConfiguration, folderElsewhere, focusId, appLink
+  onLocateEntry, onUpdateMetadata, onUpdateMany, onResolveMetadataConflict, stageConfiguration, folderElsewhere, focusId, appLink, folderId = null, onOpenFolder, notLoadedOffline, onReload, onCopyLink, onAddToBoard
 }) => {
   const canEditWorkSpace = (effectiveAccess === 'edit' || effectiveAccess === 'full') && orgLifecycle === 'active' && projectLifecycle === 'active';
   const canDeleteStorage = effectiveAccess === 'full' && orgLifecycle === 'active' && projectLifecycle === 'active';
@@ -181,7 +236,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const phone = useNarrow();
 
   const [dismissedEmptyPrompt, setDismissedEmptyPrompt] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const place = `${projectId}:${folderId ?? ''}`;
+  const [selected, setSelected] = useRemembered<string[]>(`ws-selected:${place}`, []);
   /** Started by a long press or Select, so a tap adds one more file. */
   const [selecting, setSelecting] = useState(false);
   const [lastClickedId, setLastClickedId] = useState<string | null>(null);
@@ -199,6 +255,10 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const [savedFilter, setSavedFilter] = useRemembered<WorkSpaceFilterState>(`ws-filter:${projectId}`, {});
   const activeFilter: WorkSpaceFilterState = temporaryDashboardFilter ?? savedFilter;
   const filtered = Boolean(activeFilter.stage || activeFilter.progress || activeFilter.application);
+  const [search, setSearch] = useRemembered(`ws-search:${projectId}`, '');
+  const needle = useDeferredValue(search.trim().toLowerCase());
+  const narrowed = filtered || Boolean(needle);
+  const tiles = preferences.viewMode === 'tiles';
   const setFilter = (patch: WorkSpaceFilterState) => { setSavedFilter({ ...activeFilter, ...patch }); if (temporaryDashboardFilter) onClearDashboardFilter(); };
 
   const [editingCell, setEditingCell] = useState<{ inclusionId: string; field: 'description' | 'referenceNumber'; value: string } | null>(null);
@@ -232,152 +292,94 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     }
   });
 
-  // Build hierarchical real folder structure + standalone top-level files
-  const { standaloneFiles, rootFolders, flatVisibleFileIds, allFolderKeys } = useMemo(() => {
-    const normalizeRel = cleanPath;
-    const sortedColumnsFilterFn = (items: WorkSpaceEntryItem[]) => {
-      const mapped = items.map((e) => ({
-        ...e,
-        name: e.displayName,
-        application: e.detectedApplication
-      }));
-      const filtered = filterWorkSpaceFiles(mapped, activeFilter);
-      return sortWorkSpaceFiles(filtered, preferences.sortBy);
+  const tree = useMemo(() => readFolders(entries, connections, includeHidden), [entries, connections, includeHidden]);
+  const entryById = useMemo(() => new Map(entries.map((entry) => [entry.inclusionId, entry])), [entries]);
+  /** Every folder with its files filtered and in order. The folders themselves stay from A to Z. */
+  const shownTree = useMemo(() => {
+    const pick = (files: WorkSpaceEntryItem[]) => {
+      const rows = files.filter((e) => !needle || [e.displayName, e.description, e.referenceNumber].some((text) => text?.toLowerCase().includes(needle)))
+        .map((entry) => ({ entry, name: entry.displayName, stage: entry.stage, progress: entry.progress, application: applicationOf(entry), sizeBytes: entry.fileSizeBytes }));
+      return sortWorkSpaceFiles(filterWorkSpaceFiles(rows, activeFilter), preferences.sortBy, preferences.sortDirection).map((row) => row.entry);
     };
-
-    const solo: WorkSpaceEntryItem[] = [];
-    const folderNodesByKey = new Map<string, FolderNode>();
-
-    // Index all connected folder roots first so even empty roots remain visible (§11)
-    for (const conn of connections) {
-      if (!conn.isFolderRoot) continue;
-      if (conn.state === 'disconnected' && !includeHidden) continue;
-      const rootEntry =
-        entries.find(
-          (e) =>
-            e.connectionId === conn.connectionId &&
-            e.isDirectory &&
-            normalizeRel(e.relativePath) === ''
-        ) ?? null;
-      const rootKey = `${conn.connectionId}::`;
-      folderNodesByKey.set(rootKey, {
-        key: rootKey,
-        connectionId: conn.connectionId,
-        folderEntry: rootEntry,
-        displayName: rootEntry?.displayName ?? conn.displayName,
-        depth: 0,
-        availability: rootEntry?.availability ?? (conn.state === 'connected' ? 'available' : 'temporarily_unavailable'),
-        hiddenFromSection: rootEntry?.hiddenFromSection ?? false,
-        directFiles: [],
-        subfolders: []
-      });
-    }
-
-    // Create subfolder nodes for all directory entries
-    for (const e of entries) {
-      if (!e.isDirectory) continue;
-      const rel = normalizeRel(e.relativePath);
-      const key = `${e.connectionId}::${rel}`;
-      if (!folderNodesByKey.has(key)) {
-        folderNodesByKey.set(key, {
-          key,
-          connectionId: e.connectionId,
-          folderEntry: e,
-          displayName: e.displayName,
-          depth: rel ? rel.split('/').length : 0,
-          availability: e.availability,
-          hiddenFromSection: e.hiddenFromSection,
-          directFiles: [],
-          subfolders: []
-        });
-      }
-    }
-
-    // Wire subfolders under parent folders
-    const topFolders: FolderNode[] = [];
-    for (const node of folderNodesByKey.values()) {
-      const rel = node.folderEntry ? normalizeRel(node.folderEntry.relativePath) : '';
-      if (rel === '') {
-        topFolders.push(node);
-      } else {
-        const lastSlash = rel.lastIndexOf('/');
-        const parentRel = lastSlash > 0 ? rel.slice(0, lastSlash) : '';
-        const parentNode = folderNodesByKey.get(`${node.connectionId}::${parentRel}`);
-        if (parentNode && parentNode !== node) {
-          node.depth = parentNode.depth + 1;
-          parentNode.subfolders.push(node);
-        } else {
-          node.depth = 0;
-          topFolders.push(node);
-        }
-      }
-    }
-
-    // Distribute non-directory files into their real parent folder or top-level standalone row
-    for (const e of entries) {
-      if (e.isDirectory) continue;
-      const rel = normalizeRel(e.relativePath);
-      const parentRel = e.parentRelativePath
-        ? normalizeRel(e.parentRelativePath)
-        : rel.includes('/')
-          ? rel.slice(0, rel.lastIndexOf('/'))
-          : '';
-      const targetFolderKey = `${e.connectionId}::${parentRel}`;
-      const conn = connections.find((c) => c.connectionId === e.connectionId);
-      const belongsToFolder = conn?.isFolderRoot || parentRel.length > 0;
-      const folderNode = belongsToFolder ? folderNodesByKey.get(targetFolderKey) : undefined;
-      if (folderNode) {
-        folderNode.directFiles.push(e);
-      } else {
-        solo.push(e);
-      }
-    }
-
-    // Apply file sorting/filtering inside every folder & sort real folders A-Z (§11, §19)
-    const finalizedIds: string[] = [];
-    const sortedSolo = sortedColumnsFilterFn(solo);
-    for (const f of sortedSolo) finalizedIds.push(f.inclusionId);
-
-    const finalizeNode = (node: FolderNode) => {
-      node.directFiles = sortedColumnsFilterFn(node.directFiles);
-      node.subfolders.sort((a, b) =>
-        a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' })
-      );
-      if (!filtered && preferences.expandedFolderKeys.length && !preferences.expandedFolderKeys.includes(node.key)) return;
-      for (const f of node.directFiles) finalizedIds.push(f.inclusionId);
-      for (const sub of node.subfolders) finalizeNode(sub);
+    const byId = new Map<string, FolderNode>();
+    const copy = (node: FolderNode, parent: FolderNode | null): FolderNode => {
+      const next: FolderNode = { ...node, parent, directFiles: pick(node.directFiles) };
+      next.subfolders = node.subfolders.map((sub) => copy(sub, next));
+      next.match = next.directFiles.length > 0 || next.subfolders.some((sub) => sub.match) || (!filtered && Boolean(needle) && node.displayName.toLowerCase().includes(needle));
+      byId.set(next.id, next);
+      return next;
     };
+    return { roots: tree.roots.map((root) => copy(root, null)), loose: pick(tree.loose), byId };
+  }, [tree, activeFilter, filtered, needle, preferences.sortBy, preferences.sortDirection]);
 
-    topFolders.sort((a, b) =>
-      a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' })
-    );
-    for (const root of topFolders) finalizeNode(root);
+  // Folded folders are kept for each Project, because one list of names holds them all.
+  const foldedMark = `__ALL_COLLAPSED__:${projectId}`;
+  const { openKeys, otherKeys } = useMemo(() => {
+    const mine = new Set([...tree.keys, foldedMark]);
+    return { openKeys: new Set(preferences.expandedFolderKeys.filter((key) => mine.has(key))), otherKeys: preferences.expandedFolderKeys.filter((key) => !mine.has(key)) };
+  }, [preferences.expandedFolderKeys, tree, foldedMark]);
+  const allOpen = openKeys.size === 0;
+  // A search or filter shows every folder that has a match, whatever is folded.
+  const isFolderExpanded = (key: string) => narrowed || allOpen || openKeys.has(key);
+  const saveOpen = (keys: Iterable<string>) => {
+    const next = [...new Set(keys)].filter((key) => key !== foldedMark);
+    const everything = next.length === tree.keys.length;
+    onUpdatePreferences({ ...preferences, expandedFolderKeys: [...otherKeys.slice(-2000), ...(everything ? [] : next.length ? next : [foldedMark])] });
+  };
+  const toggleFolder = (key: string) => {
+    const open = new Set(allOpen ? tree.keys : openKeys);
+    if (!open.delete(key)) open.add(key);
+    saveOpen(open);
+  };
 
-    return {
-      standaloneFiles: sortedSolo,
-      rootFolders: topFolders,
-      flatVisibleFileIds: finalizedIds,
-      allFolderKeys: [...folderNodesByKey.keys()]
-    };
-  }, [entries, connections, activeFilter, filtered, preferences.sortBy, preferences.expandedFolderKeys, includeHidden]);
+  // In Tiles a link to a file opens the folder that holds it.
+  const focused = focusId && !folderId && tiles ? entryById.get(focusId) : undefined;
+  const focusedIn = focused ? shownTree.byId.get(tree.byId.get(focused.isDirectory ? focused.inclusionId : '')?.parent?.id ?? '') ?? [...shownTree.byId.values()].find((node) => node.directFiles.some((file) => file.inclusionId === focused.inclusionId)) : undefined;
+  const here = folderId ? shownTree.byId.get(folderId) : focusedIn;
+  /** A Project with one folder opens in it. A tile for that folder alone would only be one more click. */
+  const only = tiles && !here && shownTree.roots.length === 1 && !tree.loose.length ? shownTree.roots[0] : undefined;
+  const inside = here ?? only;
+  const missing = Boolean(folderId && !here && entries.length > 0);
 
-  const orderedMetaCols = useMemo<WorkSpaceMetadataColumn[]>(() => {
-    const valid = preferences.columnOrder.filter((c): c is WorkSpaceMetadataColumn =>
-      (DEFAULT_WORK_SPACE_COLUMN_ORDER as readonly string[]).includes(c)
-    );
-    for (const col of DEFAULT_WORK_SPACE_COLUMN_ORDER) {
-      if (!valid.includes(col)) valid.push(col);
+  const rows = useMemo(() => {
+    const list: Row[] = [];
+    const folders = inside ? inside.subfolders : shownTree.roots;
+    const files = inside ? inside.directFiles : shownTree.loose;
+    if (tiles && narrowed) {
+      // Found items stand in one list, each with the place it is in, as in the file manager.
+      const found: Row[] = [];
+      const walk = (node: FolderNode) => {
+        if (!filtered && needle && node.displayName.toLowerCase().includes(needle)) list.push({ folder: node, depth: 0 });
+        for (const file of node.directFiles) found.push({ file, depth: 0 });
+        node.subfolders.forEach(walk);
+      };
+      folders.forEach(walk);
+      list.push(...files.map((file) => ({ file, depth: 0 })), ...found);
+      return list;
     }
-    return valid;
+    const walk = (node: FolderNode, depth: number) => {
+      if (narrowed && !node.match) return;
+      list.push({ folder: node, depth });
+      if (tiles || !isFolderExpanded(node.key)) return;
+      node.subfolders.forEach((sub) => walk(sub, depth + 1));
+      for (const file of node.directFiles) list.push({ file, depth: depth + 1 });
+    };
+    folders.forEach((node) => walk(node, 0));
+    for (const file of files) list.push({ file, depth: 0 });
+    return list;
+  }, [shownTree, inside, tiles, narrowed, filtered, needle, openKeys, allOpen]);
+  const rowIds = useMemo(() => rows.map((row) => ('file' in row ? row.file.inclusionId : row.folder.id)), [rows]);
+  const fileIds = useMemo(() => rows.flatMap((row) => ('file' in row ? [row.file.inclusionId] : [])), [rows]);
+  const isFile = (id: string) => entryById.get(id)?.isDirectory === false;
+
+  const columns = useMemo<Array<ExplorerColumn<WorkSpaceMetadataColumn>>>(() => {
+    const known = (DEFAULT_WORK_SPACE_COLUMN_ORDER as readonly WorkSpaceMetadataColumn[]);
+    return [...new Set([...preferences.columnOrder.filter((col) => known.includes(col)), ...known])].map((id) => ({ id, ...COLUMNS[id] }));
   }, [preferences.columnOrder]);
-
-  const gridTemplateColumns = useMemo(() => {
-    const nameW = preferences.columnWidths.name ?? DEFAULT_WIDTHS.name;
-    const cols = orderedMetaCols.map(
-      (col) => `minmax(96px, ${preferences.columnWidths[col] ?? DEFAULT_WIDTHS[col] ?? 140}px)`
-    );
-    return `minmax(${nameW}px, 1fr) ${cols.join(' ')} 72px`;
-  }, [orderedMetaCols, preferences.columnWidths]);
+  const [dragWidth, setDragWidth] = useState<{ id: string; width: number } | null>(null);
+  const widthOf = (id: string, first: number) => (dragWidth?.id === id ? dragWidth.width : preferences.columnWidths[id] ?? first);
+  const shownColumns = columns.filter((col) => !(preferences.hiddenColumns ?? []).includes(col.id));
+  const gridTemplateColumns = `minmax(${widthOf('name', NAME_WIDTH)}px, 1fr) ${shownColumns.map((col) => `${widthOf(col.id, col.width)}px`).join(' ')} 72px`;
 
   const distinctApplications = useMemo(() => {
     const set = new Set<string>();
@@ -389,17 +391,6 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     return Array.from(set).sort();
   }, [entries]);
 
-  // A filter shows every folder that has a match, whatever is folded.
-  const isFolderExpanded = (folderKey: string) =>
-    filtered || preferences.expandedFolderKeys.length === 0 || preferences.expandedFolderKeys.includes(folderKey);
-
-  const toggleFolder = (folderKey: string) => {
-    const open = new Set(preferences.expandedFolderKeys.length === 0 ? allFolderKeys : preferences.expandedFolderKeys);
-    if (!open.delete(folderKey)) open.add(folderKey);
-    // Not empty when everything is folded, because an empty list means the first visit, with all folders open.
-    onUpdatePreferences({ ...preferences, expandedFolderKeys: open.size > 0 ? [...open] : ['__ALL_COLLAPSED__'] });
-  };
-
   // The file from the address: open its folders, mark it and bring it into view, once.
   const shown = useRef<string | null>(null);
   useEffect(() => {
@@ -407,42 +398,23 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     const entry = entries.find((e) => e.inclusionId === focusId);
     if (!entry) return;
     shown.current = focusId;
-    if (preferences.expandedFolderKeys.length) {
-      const keys = [`${entry.connectionId}::`];
-      const parts = cleanPath(entry.relativePath).split('/').slice(0, entry.isDirectory ? undefined : -1);
-      parts.forEach((_, i) => keys.push(`${entry.connectionId}::${parts.slice(0, i + 1).join('/')}`));
-      onUpdatePreferences({ ...preferences, expandedFolderKeys: [...new Set([...preferences.expandedFolderKeys, ...keys])] });
+    if (!allOpen) {
+      const names = cleanPath(entry.relativePath).split('/').slice(0, -1);
+      saveOpen([...openKeys, `${entry.connectionId}::`, ...names.map((_, i) => `${entry.connectionId}::${names.slice(0, i + 1).join('/')}`)]);
     }
     setSelected([focusId]);
     setLastClickedId(focusId);
     window.setTimeout(() => {
-      const row = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(focusId)}"]`);
-      row?.scrollIntoView({ block: 'center' });
-      row?.focus({ preventScroll: true });
+      showRow.current(focusId);
     }, 60);
   }, [focusId, entries]);
 
-  const moveColumn = (col: WorkSpaceMetadataColumn, dir: -1 | 1) => {
-    const idx = orderedMetaCols.indexOf(col);
-    const nextIdx = idx + dir;
-    if (nextIdx < 0 || nextIdx >= orderedMetaCols.length) return;
-    const copy = [...orderedMetaCols];
-    [copy[idx], copy[nextIdx]] = [copy[nextIdx]!, copy[idx]!];
-    onUpdatePreferences({ ...preferences, columnOrder: copy });
-  };
-
-  const adjustColumnWidth = (col: string, delta: number) => {
-    const cur = preferences.columnWidths[col] ?? DEFAULT_WIDTHS[col] ?? 140;
-    const next = Math.max(96, Math.min(520, cur + delta));
-    onUpdatePreferences({
-      ...preferences,
-      columnWidths: { ...preferences.columnWidths, [col]: next }
-    });
-  };
-
   const rangeTo = (id: string) => {
-    const [a, b] = [flatVisibleFileIds.indexOf(lastClickedId ?? ''), flatVisibleFileIds.indexOf(id)];
-    return a < 0 || b < 0 ? [id] : flatVisibleFileIds.slice(Math.min(a, b), Math.max(a, b) + 1);
+    const [a, b] = [rowIds.indexOf(lastClickedId ?? ''), rowIds.indexOf(id)];
+    if (a < 0 || b < 0) return [id];
+    const range = rowIds.slice(Math.min(a, b), Math.max(a, b) + 1);
+    // From file to file, the folder lines in between are only headings.
+    return isFile(id) && isFile(lastClickedId!) ? range.filter(isFile) : range;
   };
   const chooseRow = (event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }, id: string) => {
     if (event.shiftKey && lastClickedId) { setSelected(rangeTo(id)); return; }
@@ -451,13 +423,50 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     setLastClickedId(id);
   };
   const clearSelection = () => { setSelected([]); setSelecting(false); };
+  const chooseAll = () => setSelected(fileIds.length ? fileIds : rowIds);
   const keys = useRowKeys((row, event) => {
     const id = row.dataset.row!;
-    if (!flatVisibleFileIds.includes(id)) { if (!event.shiftKey) setSelected([]); return; }
     if (event.shiftKey) setSelected(rangeTo(id));
     else { setSelected([id]); setLastClickedId(id); }
-  });
+  }, tiles);
 
+  const rowHeight = useRowHeight();
+  const grid = useTileColumns();
+  const folderTiles = tiles ? rows.filter((row) => 'folder' in row).length : 0;
+  const busyId = editingCell?.inclusionId ?? openDropdown?.inclusionId;
+  const busyAt = busyId ? rowIds.indexOf(busyId) : -1;
+  const list = useWindowRows(tiles ? 0 : rows.length, rowHeight, busyAt);
+  // Folder tiles are low and few, so only the file tiles are drawn as needed.
+  const tileRows = useWindowRows(tiles ? (rows.length - folderTiles <= DRAW_ALL ? 1 : Math.ceil((rows.length - folderTiles) / grid.columns)) : 0, TILE_HEIGHT + 12, tiles && busyAt >= folderTiles ? Math.floor((busyAt - folderTiles) / grid.columns) : -1);
+  const listScroll = useRememberedScroll(`ws:${place}:${preferences.viewMode}`);
+  const listBox = useRef<HTMLDivElement | null>(null);
+  const showRow = useRef<(id: string) => void>(() => undefined);
+  showRow.current = (id) => {
+    const at = rowIds.indexOf(id);
+    if (at < 0) return;
+    const go = () => {
+      const row = listBox.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: 'nearest' });
+      return Boolean(row);
+    };
+    if (go()) return;
+    if (tiles) tileRows.reach(Math.floor((at - folderTiles) / grid.columns), go); else list.reach(at, go);
+  };
+  // After a folder opens or closes, the keys go on from the row that was chosen there, or from the first one.
+  const shownPlace = useRef<string | null>(null);
+  useEffect(() => {
+    // The files may still be loading, so this waits for the first rows.
+    if (shownPlace.current === place || !rowIds.length) return;
+    const before = shownPlace.current;
+    shownPlace.current = place;
+    if (before !== null) setDetailsId(null);
+    const known = selected.find((id) => rowIds.includes(id));
+    if (known) setLastClickedId(known);
+    if (document.activeElement === document.body && (known || before !== null)) showRow.current(known ?? rowIds[0]!);
+  }, [place, rowIds]);
+
+  const openFolder = (node: FolderNode) => onOpenFolder?.(node.id);
   const openFile = (entry: WorkSpaceEntryItem) => {
     if (appLink) setElsewhere(entry);
     else void onOpenFile(entry);
@@ -502,12 +511,23 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     });
   };
 
+  /** Opens the same picker as in the row, with the first choice ready for the keyboard. */
+  const openPicker = (entry: WorkSpaceEntryItem, field: 'stage' | 'progress') => {
+    showRow.current(entry.inclusionId);
+    window.setTimeout(() => {
+      setStageEditMode(null);
+      setOpenDropdown({ inclusionId: entry.inclusionId, field });
+      window.setTimeout(() => document.querySelector<HTMLElement>('.cw-stage-picker [role="option"]')?.focus(), 40);
+    }, 80);
+  };
   const buildEntryMenuItems = (entry: WorkSpaceEntryItem): MenuItem[] => {
     const items: MenuItem[] = [];
+    if (entry.isDirectory) items.push({ id: 'open-folder', label: 'Open', onSelect: () => onOpenFolder?.(entry.inclusionId) });
     if (!entry.isDirectory) {
       items.push({ id: 'open-file', label: 'Open File', onSelect: () => openFile(entry) });
       items.push({ id: 'details', label: 'Details', onSelect: () => setDetailsId(entry.inclusionId) });
       if (canEditWorkSpace) items.push({ id: 'select', label: 'Select', onSelect: () => { setSelecting(true); setSelected((prev) => [...new Set([...prev, entry.inclusionId])]); setLastClickedId(entry.inclusionId); } });
+      if (canEditWorkSpace && !phone) items.push({ id: 'set-stage', label: 'Set Stage…', onSelect: () => openPicker(entry, 'stage') }, { id: 'set-progress', label: 'Set progress…', onSelect: () => openPicker(entry, 'progress') });
     } else if (canChangeFiles) {
       items.push({ id: 'new-subfolder', label: 'New Folder', onSelect: () => setNewFolder({ parent: entry }) });
     }
@@ -524,6 +544,9 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       }
     }
     if (canPinEntry(entry)) items.push({ id: 'pin-toggle', label: entry.pinned ? 'Unpin' : 'Pin', onSelect: () => void onTogglePin(entry) });
+    if (onAddToBoard && !entry.isDirectory && !isOffline && orgLifecycle === 'active' && (!entry.syncState || entry.syncState === 'server_accepted')) items.push({ id: 'add-to-board', label: 'Add to Board', onSelect: () => onAddToBoard(entry) });
+    if (onCopyLink) items.push({ id: 'copy-link', label: 'Copy link', onSelect: () => onCopyLink(entry) });
+    if (entry.storageLocationLabel) items.push({ id: 'copy-path', label: 'Copy path', onSelect: () => { navigator.clipboard.writeText(entry.storageLocationLabel!).then(() => showToast('Path copied'), () => setProblem('The path could not be copied.')); } });
     if (hasDesktopCompanion) items.push({ id: 'show-in-folder', label: 'Show in Folder', onSelect: () => void onShowInFolder(entry) });
     if (canEditWorkSpace && !isOffline) {
       items.push({ id: 'toggle-hide', label: entry.hiddenFromSection ? 'Show in Work Space' : 'Hide from Work Space', onSelect: () => void setHidden([entry], !entry.hiddenFromSection) });
@@ -532,23 +555,6 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     if (canDeleteStorage && canChangeFiles) items.push({ id: 'delete-storage', label: 'Delete from Storage…', danger: true, onSelect: () => setDeleting(entry) });
     return items;
   };
-
-  const headerRow = (
-    <div role="row" className="cw-ws-row cw-ws-head" data-testid="ws-column-header" style={{ gridTemplateColumns }}>
-      <div role="columnheader">Name</div>
-      {orderedMetaCols.map((col, idx) => (
-        <div key={col} role="columnheader" data-col={col} data-testid={`ws-colheader-${col}`}>
-          <span>{COLUMN_LABELS[col]}</span>
-          <span className="cw-column-tools">
-            {idx > 0 ? <AntButton type="text" size="small" title="Move left" aria-label={`Move ${COLUMN_LABELS[col]} column left`} onClick={() => moveColumn(col, -1)}><ChevronLeft size={12} /></AntButton> : null}
-            {idx < orderedMetaCols.length - 1 ? <AntButton type="text" size="small" title="Move right" aria-label={`Move ${COLUMN_LABELS[col]} column right`} onClick={() => moveColumn(col, 1)}><ChevronRight size={12} /></AntButton> : null}
-            <AntButton type="text" size="small" title="Wider" aria-label={`Widen ${COLUMN_LABELS[col]} column`} onClick={() => adjustColumnWidth(col, 24)}><PlusIcon size={12} /></AntButton>
-          </span>
-        </div>
-      ))}
-      <div role="columnheader"><span className="cw-sr-only">Actions</span></div>
-    </div>
-  );
 
   const textCell = (entry: WorkSpaceEntryItem, field: 'description' | 'referenceNumber') => {
     const [name, id, empty] = field === 'description' ? ['Description', 'description', 'Add description'] : ['Reference number', 'ref', 'Add number'];
@@ -579,8 +585,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   };
 
   const pill = (field: 'stage' | 'progress', value: string | null) => value
-    ? <StatusPill tone={field === 'stage' ? 'accent' : progressTone(value as WorkSpaceProgressValue)}>{value}</StatusPill>
-    : <span className="cw-ws-unset">{canEditWorkSpace ? 'Not set' : ''}</span>;
+    ? field === 'stage' ? <StatusPill tone="accent">{value}</StatusPill> : <ProgressMark value={value} />
+    : <span className="cw-ws-unset">{tiles ? (field === 'stage' ? 'No Stage' : 'No progress') : canEditWorkSpace ? 'Not set' : ''}</span>;
   const pickerCell = (entry: WorkSpaceEntryItem, field: 'stage' | 'progress') => {
     const value = entry[field];
     if (!canEditWorkSpace) return <span data-testid={`ws-${field}-pill-${entry.inclusionId}`}>{pill(field, value)}</span>;
@@ -655,132 +661,169 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     );
   };
 
+  const sayIn = (entry: WorkSpaceEntryItem) => availabilityLabel(entry.availability);
   const metaCell = (entry: WorkSpaceEntryItem, col: WorkSpaceMetadataColumn) => {
     if (col === 'stage' || col === 'progress') return pickerCell(entry, col);
     if (col === 'description' || col === 'referenceNumber') return textCell(entry, col);
+    if (col === 'type') return <span className="cw-ws-text">{fileTypeOf(entry.displayName) || '—'}</span>;
+    if (col === 'size') return <span className="cw-ws-text">{entry.fileSizeBytes === null ? '—' : fileSizeText(entry.fileSizeBytes)}</span>;
+    if (col === 'availability') return <span className="cw-ws-text" data-tone={sayIn(entry) ? 'warning' : undefined} title={sayIn(entry) ?? undefined}>{sayIn(entry) ?? 'Available'}</span>;
     return <span className="cw-ws-text" title="Taken from the file name">{applicationOf(entry)}</span>;
   };
+  const availabilityShown = !tiles && !phone && shownColumns.some((col) => col.id === 'availability');
+  const marks = (entry: { hiddenFromSection: boolean; availability: WorkSpaceEntryItem['availability']; syncState?: string }, folder = false) => (
+    <>
+      {entry.hiddenFromSection ? <StatusPill>Hidden</StatusPill> : null}
+      {availabilityLabel(entry.availability) && (folder || !availabilityShown) ? <StatusPill tone="warning">{availabilityLabel(entry.availability)}</StatusPill> : null}
+      {entry.syncState && entry.syncState !== 'server_accepted' ? <StatusPill tone="warning">Waiting to sync</StatusPill> : null}
+    </>
+  );
 
   const rowTools = (entry: WorkSpaceEntryItem, label: string) => (
-    <div role="gridcell" className="cw-ws-tools" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+    <div role={tiles ? undefined : 'gridcell'} className="cw-ws-tools" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       {canPinEntry(entry) ? <PinToggle pinned={Boolean(entry.pinned)} itemLabel={entry.displayName} visibility="reveal" testId={`ws-pin-btn-${entry.inclusionId}`} onToggle={() => onTogglePin(entry)} /> : null}
       <PopoverMenu triggerLabel="⋯" inRow ariaLabel={label} items={buildEntryMenuItems(entry)} />
     </div>
   );
 
-  const renderFileRow = (entry: WorkSpaceEntryItem, depth: number) => {
-    const isSelected = selected.includes(entry.inclusionId);
-    const state = availabilityLabel(entry.availability);
-    return (
-      <div key={entry.inclusionId} className="cw-pinnable-row cw-virtual-row cw-ws-row" role="row" aria-level={depth + 1} aria-selected={isSelected} data-row={entry.inclusionId} data-hidden-item={entry.hiddenFromSection || undefined}
-        data-testid={`ws-file-row-${entry.inclusionId}`} style={{ gridTemplateColumns }}
-        onClick={(e) => {
-          // On a phone there is no double click: a tap shows the details, with Open in them.
-          if (phone && !selecting) setDetailsId(entry.inclusionId); else chooseRow(e, entry.inclusionId);
-        }}
-        onDoubleClick={() => openFile(entry)}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (runSelectionShortcut(e, () => setSelected(flatVisibleFileIds), clearSelection)) return;
-          if (runContextActionShortcut(e, () => buildEntryMenuItems(entry), selected.length <= 1)) return;
-          const anchor = contextMenuKeyboardAnchor(e);
-          if (anchor) { setContextMenu({ ...anchor, id: entry.inclusionId }); return; }
-          if (e.key === 'Enter') { e.preventDefault(); openFile(entry); }
-          else if (e.key === ' ') {
-            e.preventDefault();
-            if (e.ctrlKey || e.metaKey) chooseRow(e, entry.inclusionId); else setDetailsId(entry.inclusionId);
-          }
-        }}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          if (!isSelected) setSelected([entry.inclusionId]);
-          setContextMenu({ id: entry.inclusionId, x: e.clientX, y: e.clientY });
-        }}
-        onTouchStart={(event) => {
-          cancelLongPress();
-          if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('button, input, select, textarea, a'))) return;
-          longPressTimerRef.current = window.setTimeout(() => {
-            longPressTimerRef.current = null;
-            setSelecting(true);
-            setSelected((prev) => [...new Set([...prev, entry.inclusionId])]);
-          }, 500);
-        }}
-        onTouchMove={cancelLongPress} onTouchEnd={cancelLongPress} onTouchCancel={cancelLongPress}
-        {...fileDrop.source(canChangeFiles && editingCell === null && isReachable(entry), () => dragSelection(entry))}>
-        <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: depth * 20 + 26 }}>
-          <FileIcon size={14} />
-          <span title={entry.displayName}>{entry.displayName}</span>
-          {entry.hiddenFromSection ? <StatusPill>Hidden</StatusPill> : null}
-          {state ? <StatusPill tone="warning">{state}</StatusPill> : null}
-          {entry.syncState && entry.syncState !== 'server_accepted' ? <StatusPill tone="warning">Waiting to sync</StatusPill> : null}
-        </div>
-        {orderedMetaCols.map((col) => <div key={col} role="gridcell" data-col={col}>{metaCell(entry, col)}</div>)}
-        {rowTools(entry, `Actions for ${entry.displayName}`)}
+  /** What a file answers to, the same as a row and as a tile. */
+  const fileEvents = (entry: WorkSpaceEntryItem): React.HTMLAttributes<HTMLDivElement> => ({
+    onClick: (e) => {
+      // On a phone there is no double click: a tap shows the details, with Open in them.
+      if (phone && !selecting) setDetailsId(entry.inclusionId); else chooseRow(e, entry.inclusionId);
+    },
+    onDoubleClick: () => openFile(entry),
+    onKeyDown: (e) => {
+      if (e.target !== e.currentTarget) return;
+      if (runSelectionShortcut(e, chooseAll, clearSelection)) return;
+      if (runContextActionShortcut(e, () => buildEntryMenuItems(entry), selected.length <= 1)) return;
+      const anchor = contextMenuKeyboardAnchor(e);
+      if (anchor) { setContextMenu({ ...anchor, id: entry.inclusionId }); return; }
+      if (e.key === 'Enter') { e.preventDefault(); openFile(entry); }
+      else if (e.key === ' ') {
+        e.preventDefault();
+        if (e.ctrlKey || e.metaKey) chooseRow(e, entry.inclusionId); else setDetailsId(entry.inclusionId);
+      } else if (e.key === 'ArrowLeft' && !tiles && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const at = rowIds.indexOf(entry.inclusionId);
+        const above = rows.slice(0, at).findLastIndex((row) => 'folder' in row && row.depth < rows[at]!.depth);
+        if (above >= 0) { e.preventDefault(); chooseRow({ shiftKey: false, ctrlKey: false, metaKey: false }, rowIds[above]!); showRow.current(rowIds[above]!); }
+      }
+    },
+    onContextMenu: (e) => {
+      e.preventDefault();
+      if (!selected.includes(entry.inclusionId)) setSelected([entry.inclusionId]);
+      setContextMenu({ id: entry.inclusionId, x: e.clientX, y: e.clientY });
+    },
+    onTouchStart: (event) => {
+      cancelLongPress();
+      if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('button, input, select, textarea, a'))) return;
+      longPressTimerRef.current = window.setTimeout(() => {
+        longPressTimerRef.current = null;
+        setSelecting(true);
+        setSelected((prev) => [...new Set([...prev, entry.inclusionId])]);
+      }, 500);
+    },
+    onTouchMove: cancelLongPress, onTouchEnd: cancelLongPress, onTouchCancel: cancelLongPress,
+    ...fileDrop.source(canChangeFiles && editingCell === null && isReachable(entry), () => dragSelection(entry))
+  });
+
+  const renderFileRow = (entry: WorkSpaceEntryItem, depth: number) => (
+    <div key={entry.inclusionId} className="cw-pinnable-row cw-ws-row" role="row" aria-level={depth + 1} aria-selected={selected.includes(entry.inclusionId)} data-row={entry.inclusionId} data-hidden-item={entry.hiddenFromSection || undefined}
+      data-testid={`ws-file-row-${entry.inclusionId}`} style={{ gridTemplateColumns }} {...fileEvents(entry)}>
+      <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: depth * 22 + 28 }}>
+        <FileTypeIcon name={entry.displayName} />
+        <span title={entry.displayName}>{entry.displayName}</span>
+        {marks(entry)}
       </div>
-    );
+      {shownColumns.map((col) => <div key={col.id} role="gridcell" data-col={col.id}>{metaCell(entry, col.id)}</div>)}
+      {rowTools(entry, `Actions for ${entry.displayName}`)}
+    </div>
+  );
+
+  const whereIs = (entry: WorkSpaceEntryItem) => {
+    const path = cleanPath(entry.relativePath);
+    return [entry.connectionDisplayName, ...(path.includes('/') ? path.split('/').slice(0, -1) : [])].filter((part) => part !== entry.displayName).join(' / ');
   };
+  const renderFileTile = (entry: WorkSpaceEntryItem) => (
+    <ExplorerTile key={entry.inclusionId} id={entry.inclusionId} kind="file" name={entry.displayName} testId={`ws-file-row-${entry.inclusionId}`} selected={selected.includes(entry.inclusionId)} faded={entry.hiddenFromSection}
+      icon={<FileTypeIcon name={entry.displayName} size={26} />} note={narrowed ? whereIs(entry) : undefined} marks={marks(entry)} tools={rowTools(entry, `Actions for ${entry.displayName}`)}
+      description={textCell(entry, 'description')} stage={pickerCell(entry, 'stage')} progress={pickerCell(entry, 'progress')} {...fileEvents(entry)} />
+  );
 
   const fileDrop = useFileDrop<WorkSpaceEntryItem>((operation, file, folder) => onTransferFile(operation, file, placeOf(folder), { collisionPolicy: 'keep_both' }), setProblem, onFilesChanged);
   /** Dragging a selected file takes the whole selection. */
   const dragSelection = (entry: WorkSpaceEntryItem) => (selected.includes(entry.inclusionId) ? entries.filter((item) => selected.includes(item.inclusionId) && isReachable(item)) : [entry]);
 
-  const hasMatch = (node: FolderNode): boolean => node.directFiles.length > 0 || node.subfolders.some(hasMatch);
-  const renderFolder = (node: FolderNode): React.ReactNode => {
-    if (filtered && !hasMatch(node)) return null;
-    const expanded = isFolderExpanded(node.key);
-    const state = availabilityLabel(node.availability);
+  const countText = ({ counts: { files, folders } }: FolderNode) => (files + folders ? [files ? `${files} ${files === 1 ? 'file' : 'files'}` : '', folders ? `${folders} ${folders === 1 ? 'folder' : 'folders'}` : ''].filter(Boolean).join(', ') : 'Empty folder');
+  const folderEvents = (node: FolderNode): React.HTMLAttributes<HTMLDivElement> => {
     const entry = node.folderEntry;
-    const [files, folders] = [node.directFiles.length, node.subfolders.length];
+    return {
+      ...(entry ? fileDrop.target(canChangeFiles && isReachable(node), entry) : {}),
+      ...(entry && !entry.isFolderRoot ? fileDrop.source(canChangeFiles && isReachable(node), () => [entry]) : {}),
+      onClick: (e) => {
+        if (phone) { if (tiles) openFolder(node); else toggleFolder(node.key); } else chooseRow(e, node.id);
+      },
+      onDoubleClick: () => { if (!phone) openFolder(node); },
+      onContextMenu: (e) => { if (!entry) return; e.preventDefault(); setSelected([node.id]); setContextMenu({ id: entry.inclusionId, x: e.clientX, y: e.clientY }); },
+      onKeyDown: (e) => {
+        if (e.target !== e.currentTarget) return;
+        if (runSelectionShortcut(e, chooseAll, clearSelection)) return;
+        if (entry && runContextActionShortcut(e, () => buildEntryMenuItems(entry), true)) return;
+        const anchor = entry ? contextMenuKeyboardAnchor(e) : null;
+        if (anchor) { setContextMenu({ ...anchor, id: entry!.inclusionId }); return; }
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const open = isFolderExpanded(node.key);
+        if (e.key === 'Enter') { e.preventDefault(); openFolder(node); }
+        else if (tiles) return;
+        else if (e.key === ' ' || (e.key === 'ArrowRight' && !open) || (e.key === 'ArrowLeft' && open && !narrowed)) { e.preventDefault(); toggleFolder(node.key); }
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const next = e.key === 'ArrowRight' ? rowIds[rowIds.indexOf(node.id) + 1] : node.parent && node.parent !== inside ? node.parent.id : undefined;
+          if (next) { chooseRow({ shiftKey: false, ctrlKey: false, metaKey: false }, next); showRow.current(next); }
+        }
+      }
+    };
+  };
+  const renderFolderRow = (node: FolderNode, depth: number) => {
+    const expanded = isFolderExpanded(node.key);
     return (
-      <React.Fragment key={node.key}>
-        <div role="row" aria-level={node.depth + 1} aria-expanded={expanded} className="cw-pinnable-row cw-ws-folder" data-row={node.key} data-hidden-item={node.hiddenFromSection || undefined} data-testid={`ws-folder-heading-${node.key}`}
-          {...(entry ? fileDrop.target(canChangeFiles && isReachable(node), entry) : {})}
-          {...(entry && !entry.isFolderRoot ? fileDrop.source(canChangeFiles && isReachable(node), () => [entry]) : {})}
-          onClick={() => toggleFolder(node.key)}
-          onContextMenu={(e) => { if (!entry) return; e.preventDefault(); setContextMenu({ id: entry.inclusionId, x: e.clientX, y: e.clientY }); }}
-          onKeyDown={(e) => {
-            if (e.target !== e.currentTarget) return;
-            if (entry && runContextActionShortcut(e, () => buildEntryMenuItems(entry), true)) return;
-            const anchor = entry ? contextMenuKeyboardAnchor(e) : null;
-            if (anchor) setContextMenu({ ...anchor, id: entry!.inclusionId });
-            else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleFolder(node.key); }
-          }}>
-          <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: node.depth * 20 + 6 }}>
-            <ChevronIcon expanded={expanded} size={12} />
-            <FolderIcon size={15} />
-            <span title={node.displayName}>{node.displayName}</span>
-            {node.hiddenFromSection ? <StatusPill>Hidden</StatusPill> : null}
-            {state ? <StatusPill tone="warning">{state}</StatusPill> : null}
-          </div>
-          <div role="gridcell" className="cw-ws-count" data-testid={`ws-folder-counts-${node.key}`}>
-            {preferences.showFolderCounts ? (files + folders ? [files ? `${files} ${files === 1 ? 'file' : 'files'}` : '', folders ? `${folders} ${folders === 1 ? 'folder' : 'folders'}` : ''].filter(Boolean).join(', ') : 'Empty folder') : null}
-          </div>
-          {entry ? rowTools(entry, `Folder actions for ${node.displayName}`) : null}
+      <div key={node.key} role="row" aria-level={depth + 1} aria-expanded={expanded} aria-selected={selected.includes(node.id)} className="cw-pinnable-row cw-ws-folder" data-depth={Math.min(depth, 2)} data-row={node.id} data-hidden-item={node.hiddenFromSection || undefined}
+        data-testid={`ws-folder-heading-${node.key}`} {...folderEvents(node)}>
+        <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: depth * 22 }}>
+          <AntButton type="text" size="small" className="cw-fold" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${node.displayName}`} disabled={narrowed} onClick={(e) => { e.stopPropagation(); toggleFolder(node.key); }} onDoubleClick={(e) => e.stopPropagation()}><ChevronIcon expanded={expanded} size={12} /></AntButton>
+          <FolderMark />
+          <span title={node.displayName}>{node.displayName}</span>
+          {marks(node, true)}
         </div>
-        {expanded ? (
-          <>
-            {node.subfolders.map(renderFolder)}
-            {node.directFiles.map((file) => renderFileRow(file, node.depth + 1))}
-          </>
-        ) : null}
-      </React.Fragment>
+        <div role="gridcell" className="cw-ws-count"><OpenButton name={node.displayName} onOpen={() => openFolder(node)} /><span data-testid={`ws-folder-counts-${node.key}`}>{preferences.showFolderCounts ? countText(node) : null}</span></div>
+        {node.folderEntry ? rowTools(node.folderEntry, `Folder actions for ${node.displayName}`) : <div role="gridcell" className="cw-ws-tools" />}
+      </div>
     );
   };
+  const renderFolderTile = (node: FolderNode) => (
+    <ExplorerTile key={node.key} id={node.id} kind="folder" name={node.displayName} testId={`ws-folder-tile-${node.id}`} selected={selected.includes(node.id)} faded={node.hiddenFromSection} icon={<FolderMark size={30} />}
+      note={preferences.showFolderCounts ? countText(node) : undefined} marks={marks(node, true)} tools={node.folderEntry ? rowTools(node.folderEntry, `Folder actions for ${node.displayName}`) : undefined} {...folderEvents(node)} />
+  );
 
-  const applicationOf = (entry: WorkSpaceEntryItem) => entry.detectedApplication || detectApplicationFromFileName(entry.displayName).detectedApplication;
   const places = useMemo(() => (transfer || newFolder ? folderPlaces(entries, connections, (entry) => entry.sourceIdentityId) : []), [transfer, newFolder, entries, connections]);
   const placeOf = (entry: WorkSpaceEntryItem): FilePlace => ({ connectionId: entry.connectionId, identityId: entry.sourceIdentityId, path: cleanPath(entry.relativePath), name: entry.displayName });
   const makeFolder = (parent: FilePlace, name: string) => onCreateFolder({ folderName: name, parentFolderIdentityId: parent.identityId, destinationConnectionId: parent.connectionId });
 
-  const byId = (id: string | null | undefined) => (id ? entries.find((entry) => entry.inclusionId === id) : undefined);
-  const chosen = selected.map(byId).filter((entry): entry is WorkSpaceEntryItem => Boolean(entry) && flatVisibleFileIds.includes(entry!.inclusionId));
+  const byId = (id: string | null | undefined) => (id ? entryById.get(id) : undefined);
+  const shownIds = useMemo(() => new Set(rowIds), [rowIds]);
+  const chosen = selected.filter((id) => shownIds.has(id)).map(byId).filter((entry): entry is WorkSpaceEntryItem => Boolean(entry));
+  const chosenFolders = chosen.some((entry) => entry.isDirectory);
+  const noun = chosenFolders ? 'item' : 'file';
   const menuEntry = byId(contextMenu?.id);
   const details = byId(detailsId);
   const hasAnySources = connections.length > 0 || entries.length > 0;
   const chosenReady = chosen.every((entry) => isReachable(entry));
   const chips = ([['stage', 'Stage'], ['progress', 'Progress'], ['application', 'Application']] as const).flatMap(([field, name]) =>
     (activeFilter[field] ? [{ id: field, label: `${name}: ${activeFilter[field] === '__UNSET__' ? 'Not set' : activeFilter[field]}`, onRemove: () => setFilter({ [field]: undefined }) }] : []));
-  const clearFilters = () => { setSavedFilter({}); onClearDashboardFilter(); };
+  const clearFilters = () => { setSavedFilter({}); setSearch(''); onClearDashboardFilter(); };
+  const unreachable = connections.filter((conn) => !conn.disconnectedAt && !['connected', 'disconnected'].includes(conn.state));
+  const saveSort = (by: string, direction: 'asc' | 'desc') => onUpdatePreferences({ ...preferences, sortBy: by as WorkSpaceSortField, sortDirection: direction });
+  const pasteHere = inside?.folderEntry;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -790,22 +833,36 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" align="start" disabled={!canChangeFiles} ariaLabel={hasDesktopCompanion ? 'Add files or folders' : 'Add files or folders. Works in the desktop app'} items={[
               { id: 'add-files', label: 'Add Files', onSelect: onAddFiles },
               { id: 'add-folder', label: 'Add Folder', onSelect: onAddFolder },
-              ...(phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: null }) }] : [])
+              ...(phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: inside?.folderEntry ?? null }) }] : [])
             ]} />
-            {phone ? null : <Button data-testid="ws-new-folder-btn" disabled={!canChangeFiles} onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
+            {phone ? null : <Button data-testid="ws-new-folder-btn" disabled={!canChangeFiles} onClick={() => setNewFolder({ parent: inside?.folderEntry ?? null })}>+ New Folder</Button>}
           </>
         ) : null}
-            <ViewPanel align="start" ariaLabel="Sort, filter and show" count={chips.length} testId="ws-view">
-              <ViewSelect label="Sort by" value={preferences.sortBy} onChange={(sortBy) => onUpdatePreferences({ ...preferences, sortBy: sortBy as WorkSpaceSortField })} options={[['name', 'Name'], ['stage', 'Stage'], ['progress', 'Progress'], ['application', 'Application']]} />
-              <ViewHeading>Filter</ViewHeading>
-              <ViewSelect label="Stage" value={activeFilter.stage ?? ''} onChange={(stage) => setFilter({ stage: stage || undefined })} options={[['', 'All'], ['__UNSET__', 'Not set'], ...approvedStages.map((s) => [s.label, s.label] as const)]} />
-              <ViewSelect label="Progress" value={activeFilter.progress ?? ''} onChange={(progress) => setFilter({ progress: (progress || undefined) as WorkSpaceFilterState['progress'] })} options={[['', 'All'], ['__UNSET__', 'Not set'], ...PROGRESS_OPTIONS.map((p) => [p, p] as const)]} />
-              <ViewSelect label="Application" value={activeFilter.application ?? ''} onChange={(application) => setFilter({ application: application || undefined })} options={[['', 'All'], ...distinctApplications.map((a) => [a, a] as const)]} />
-              <ViewHeading>Show</ViewHeading>
-              <Checkbox checked={preferences.showFolderCounts} onChange={(e) => onUpdatePreferences({ ...preferences, showFolderCounts: e.target.checked })}>Number of files in each folder</Checkbox>
-              <Checkbox checked={includeHidden} onChange={(e) => onToggleIncludeHidden(e.target.checked)}>Hidden items</Checkbox>
-            </ViewPanel>
-            <PopoverMenu triggerLabel="⋯" ariaLabel="Work Space options" items={[{ id: 'manage-sources', label: 'Folders shown here', onSelect: () => setManageSourcesOpen(true) }]} />
+        <FindField label={inside ? `Search in ${inside.displayName}` : 'Search files and folders'} value={search} onChange={setSearch} testId="ws-search" />
+        <SortMenu testId="ws-sort" fields={SORT_FIELDS} by={preferences.sortBy} direction={preferences.sortDirection} onChange={saveSort} />
+        <ViewPanel align="start" label="Filter" ariaLabel="Filter files" count={chips.length} testId="ws-filter">
+          <ViewSelect label="Stage" value={activeFilter.stage ?? ''} onChange={(stage) => setFilter({ stage: stage || undefined })} options={[['', 'All'], ['__UNSET__', 'Not set'], ...approvedStages.map((s) => [s.label, s.label] as const)]} />
+          <ViewSelect label="Progress" value={activeFilter.progress ?? ''} onChange={(progress) => setFilter({ progress: (progress || undefined) as WorkSpaceFilterState['progress'] })} options={[['', 'All'], ['__UNSET__', 'Not set'], ...PROGRESS_OPTIONS.map((p) => [p, p] as const)]} />
+          <ViewSelect label="Application" value={activeFilter.application ?? ''} onChange={(application) => setFilter({ application: application || undefined })} options={[['', 'All'], ...distinctApplications.map((a) => [a, a] as const)]} />
+        </ViewPanel>
+        <ViewSwitch value={preferences.viewMode} onChange={(viewMode) => onUpdatePreferences({ ...preferences, viewMode })} />
+        {tiles || tree.keys.length === 0 ? null : <FoldButtons expanded={narrowed || allOpen} collapsed={narrowed || openKeys.has(foldedMark)} onExpand={() => saveOpen(tree.keys)} onCollapse={() => saveOpen([])} />}
+        <ViewPanel label="More" ariaLabel="What the list shows" testId="ws-view">{(close) => (
+          <>
+            {tiles ? null : (
+              <>
+                <strong>Columns</strong>
+                <ColumnChoices columns={columns} hidden={preferences.hiddenColumns ?? []} onHidden={(hiddenColumns) => onUpdatePreferences({ ...preferences, hiddenColumns })} onOrder={(columnOrder) => onUpdatePreferences({ ...preferences, columnOrder })} />
+                <ViewHeading>Show</ViewHeading>
+              </>
+            )}
+            <Checkbox checked={preferences.showFolderCounts} onChange={(e) => onUpdatePreferences({ ...preferences, showFolderCounts: e.target.checked })}>Number of files in each folder</Checkbox>
+            <Checkbox checked={includeHidden} onChange={(e) => onToggleIncludeHidden(e.target.checked)}>Hidden items</Checkbox>
+            <ViewHeading>Folders and view</ViewHeading>
+            <Button onClick={() => { close(); setManageSourcesOpen(true); }}>Folders shown here</Button>
+            <Button onClick={() => onUpdatePreferences({ ...preferences, viewMode: 'details', sortBy: 'name', sortDirection: 'asc', columnOrder: [...DEFAULT_WORK_SPACE_COLUMN_ORDER], hiddenColumns: [], columnWidths: {}, showFolderCounts: true })}>Reset view</Button>
+          </>
+        )}</ViewPanel>
       </div> : null}
       <FilterChips chips={chips} onClear={clearFilters} />
 
@@ -825,11 +882,20 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         </div>
       ) : null}
 
+      {unreachable.length ? (
+        <Alert type="warning" showIcon data-testid="ws-storage-warning" title={`${unreachable.map((conn) => `“${conn.displayName}”`).join(', ')} cannot be reached now`}
+          description="The files are listed as they were last seen. They open again when this storage is back." action={onReload ? <Button onClick={onReload}>Try again</Button> : undefined} />
+      ) : null}
       {fileDrop.dialog}
       {loading && !hasAnySources ? <LoadingRows label="Loading Work Space files" columns={2} /> : null}
 
+      {notLoadedOffline && !hasAnySources ? (
+        <ContextualState kind="unavailable" headingLevel={2} title="These files are not available offline yet" message="Open this Project once while you are connected. After that its folders and files are listed offline too." action={onReload ? <Button onClick={onReload}>Try again</Button> : undefined} />
+      ) : null}
+      {!loading && !hasAnySources && actionError ? <ContextualState kind="unavailable" headingLevel={2} title="The files could not be loaded" message="Nothing was changed. Check the connection and try again." action={onReload ? <Button onClick={onReload}>Try again</Button> : undefined} /> : null}
+
       {/* Never asks for storage by force, and never stands in for a load that failed */}
-      {!loading && !hasAnySources && !actionError ? (
+      {!loading && !hasAnySources && !actionError && !notLoadedOffline ? (
         folderElsewhere ? (
           <ContextualState kind="unavailable" headingLevel={2} title="The Project folder is not on this computer"
             message={`“${folderElsewhere.name}” was set up on another computer, and its files stay there. If you also have this folder here, choose it.`}
@@ -868,26 +934,65 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             message="The files of this Project show here once someone adds them." action={dismissedEmptyPrompt ? <Button onClick={() => setDismissedEmptyPrompt(false)}>Add files</Button> : undefined} />
         )
       ) : hasAnySources ? (
-        <div className="cw-ws-list" role="treegrid" aria-multiselectable aria-label={`${projectName} files`} {...keys}>
-          {headerRow}
-          {standaloneFiles.map((file) => renderFileRow(file, 0))}
-          {rootFolders.map(renderFolder)}
-          {filtered && !flatVisibleFileIds.length ? <p className="cw-ws-none">No file matches. <Button variant="ghost" onClick={clearFilters}>Clear filters</Button></p> : null}
+        missing ? (
+          <ContextualState kind="unavailable" headingLevel={2} title="This folder is not here any more" message="It was moved, renamed or hidden, or you can no longer open it." action={<Button onClick={() => onOpenFolder?.(null)}>Go to Work Space</Button>} />
+        ) : (
+        <div className={tiles ? 'cw-tiles' : 'cw-ws-list'} role={tiles ? 'grid' : 'treegrid'} aria-multiselectable aria-rowcount={rows.length + (tiles ? 0 : 1)} aria-label={inside ? `${inside.displayName} files` : `${projectName} files`} style={{ '--cw-row': `${rowHeight}px`, '--cw-tile-height': `${TILE_HEIGHT}px`, '--cw-list-width': listWidth([widthOf('name', NAME_WIDTH), ...shownColumns.map((col) => widthOf(col.id, col.width))]) } as React.CSSProperties}
+          onFocus={keys.onFocus} onScroll={listScroll.onScroll}
+          ref={(node) => { listBox.current = node; keys.ref.current = node; listScroll.ref(node); }}
+          onKeyDown={(event) => {
+            if (rows.length > DRAW_ALL && (event.key === 'Home' || event.key === 'End') && (event.target as HTMLElement).matches('[data-row]')) {
+              event.preventDefault();
+              const id = event.key === 'Home' ? rowIds[0]! : rowIds.at(-1)!;
+              setSelected([id]); setLastClickedId(id); showRow.current(id);
+              return;
+            }
+            const mac = /Mac/.test(navigator.platform);
+            if (!event.defaultPrevented && pasteHere && clipboardItem && canChangeFiles && (mac ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'v' && (event.target as HTMLElement).matches('[data-row]')) {
+              event.preventDefault();
+              void onPasteIntoFolder(pasteHere);
+              return;
+            }
+            keys.onKeyDown(event);
+          }}>
+          {tiles ? (
+            <>
+              <div ref={grid.ref} role="presentation" />
+              <div className="cw-tile-grid" role="presentation" style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))` }}>{rows.slice(0, folderTiles).map((row) => ('folder' in row ? renderFolderTile(row.folder) : null))}</div>
+              <div ref={tileRows.ref} role="presentation" style={{ paddingTop: tileRows.before, paddingBottom: Math.max(0, tileRows.after) }}>
+                <div className="cw-tile-grid" role="presentation" style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))` }}>
+                  {(rows.length - folderTiles <= DRAW_ALL ? rows.slice(folderTiles) : rows.slice(folderTiles + tileRows.start * grid.columns, folderTiles + tileRows.end * grid.columns)).map((row) => ('file' in row ? renderFileTile(row.file) : renderFolderTile(row.folder)))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <ColumnHeads testId="ws-column-header" template={gridTemplateColumns} sortBy={preferences.sortBy} direction={preferences.sortDirection} onSort={saveSort}
+                columns={[{ id: 'name', label: 'Name', sort: 'name', width: widthOf('name', NAME_WIDTH) }, ...shownColumns.map((col) => ({ ...col, width: widthOf(col.id, col.width) }))]}
+                onWidth={(id, width, done) => { setDragWidth(done ? null : { id, width }); if (done) onUpdatePreferences({ ...preferences, columnWidths: { ...preferences.columnWidths, [id]: width } }); }} />
+              <div ref={list.ref} role="presentation" className="cw-ws-body" style={{ paddingTop: list.before, paddingBottom: Math.max(0, list.after) }}>
+                {rows.slice(list.start, list.end).map((row) => ('file' in row ? renderFileRow(row.file, row.depth) : renderFolderRow(row.folder, row.depth)))}
+              </div>
+            </>
+          )}
+          {!rows.length ? <p className="cw-ws-none">{narrowed ? <>Nothing here matches. <Button variant="ghost" onClick={clearFilters}>Clear search and filters</Button></> : 'This folder is empty.'}</p> : null}
         </div>
+        )
       ) : null}
 
       {chosen.length > 1 || (selecting && chosen.length) ? (
-        <SelectionBar count={chosen.length} noun="file" onClear={clearSelection}>
+        <SelectionBar count={chosen.length} noun={noun} onClear={clearSelection}>
           {canEditWorkSpace && !isOffline ? (
             <>
-              <PopoverMenu triggerLabel="Set Stage" align="start" ariaLabel="Set Stage for the selected files" items={[...approvedStages.map((s) => ({ id: s.id, label: s.label, onSelect: () => void updateMany(chosen, { stage: s.label }) })), { id: 'none', label: 'Not set', onSelect: () => void updateMany(chosen, { stage: null }) }]} />
-              <PopoverMenu triggerLabel="Set progress" align="start" ariaLabel="Set Progress for the selected files" items={[...PROGRESS_OPTIONS.map((p) => ({ id: p, label: p, onSelect: () => void updateMany(chosen, { progress: p }) })), { id: 'none', label: 'Not set', onSelect: () => void updateMany(chosen, { progress: null }) }]} />
+              <PopoverMenu triggerLabel="Set Stage" disabled={chosenFolders} triggerTitle={chosenFolders ? 'A folder has no Stage. Choose files only.' : undefined} align="start" ariaLabel="Set Stage for the selected files" items={[...approvedStages.map((s) => ({ id: s.id, label: s.label, onSelect: () => void updateMany(chosen, { stage: s.label }) })), { id: 'none', label: 'Not set', onSelect: () => void updateMany(chosen, { stage: null }) }]} />
+              <PopoverMenu triggerLabel="Set progress" disabled={chosenFolders} triggerTitle={chosenFolders ? 'A folder has no Progress. Choose files only.' : undefined} align="start" ariaLabel="Set Progress for the selected files" items={[...PROGRESS_OPTIONS.map((p) => ({ id: p, label: p, onSelect: () => void updateMany(chosen, { progress: p }) })), { id: 'none', label: 'Not set', onSelect: () => void updateMany(chosen, { progress: null }) }]} />
             </>
           ) : null}
-          {canChangeFiles && chosenReady ? (
+          {canChangeFiles ? (
             <>
-              <Button onClick={() => setTransfer({ operation: 'move', files: chosen })}>Move</Button>
-              <Button onClick={() => setTransfer({ operation: 'copy', files: chosen })}>Copy</Button>
+              {(['move', 'copy'] as const).map((operation) => (
+                <Button key={operation} disabled={chosenFolders || !chosenReady} title={chosenFolders ? 'Drag a folder to move it, or choose files only.' : chosenReady ? undefined : 'Some of these files cannot be reached now.'} onClick={() => setTransfer({ operation, files: chosen })}>{operation === 'move' ? 'Move' : 'Copy'}</Button>
+              ))}
             </>
           ) : null}
           {canEditWorkSpace && !isOffline ? <PopoverMenu triggerLabel="More" align="start" ariaLabel="More actions for the selected files" items={[
@@ -900,9 +1005,10 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
       {details ? (
         <FileDetails testId="ws-details-popover" rowId={details.inclusionId} name={details.displayName} onClose={() => setDetailsId(null)}
-          onStep={(by) => { const next = flatVisibleFileIds[flatVisibleFileIds.indexOf(details.inclusionId) + by]; if (next) { setDetailsId(next); setSelected([next]); setLastClickedId(next); } }}
+          onStep={(by) => { const next = fileIds[fileIds.indexOf(details.inclusionId) + by]; if (next) { setDetailsId(next); setSelected([next]); setLastClickedId(next); if (!document.querySelector(`[data-row="${CSS.escape(next)}"]`)) list.reach(rowIds.indexOf(next)); } }}
           rows={[
-            ['Description', details.description], ['Stage', details.stage], ['Progress', details.progress], ['Reference number', details.referenceNumber], ['Application', applicationOf(details)],
+            ['Description', details.description], ['Stage', details.stage], ['Progress', details.progress], ['Reference number', details.referenceNumber], ['File type', fileTypeOf(details.displayName) || 'Not known'], ['Size', fileSizeText(details.fileSizeBytes)], ['Application', applicationOf(details)],
+            ['Storage', STORAGE_NAMES[details.providerKind]], ['Availability', availabilityLabel(details.availability) ?? 'Available'], ['Your access', { full: 'Full', edit: 'Can edit', view: 'Can view' }[effectiveAccess]],
             ['Where it is', details.storageLocationLabel ?? 'You cannot open this place'], ['Modified date', details.lastModifiedAt ? formatDateTime(details.lastModifiedAt) : 'Not known']
           ]}
           actions={<Button variant="primary" onClick={() => { setDetailsId(null); openFile(details); }}>Open File</Button>} />
@@ -934,6 +1040,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     </div>
   );
 };
+
+const applicationOf = (entry: WorkSpaceEntryItem) => entry.detectedApplication || detectApplicationFromFileName(entry.displayName).detectedApplication;
 
 function conflictText({ conflictingFields, authoritativeContent }: WorkSpaceConflictPrompt): string {
   const names: Record<string, string> = { description: 'Description', stage: 'Stage', progress: 'Progress', referenceNumber: 'Reference number' };

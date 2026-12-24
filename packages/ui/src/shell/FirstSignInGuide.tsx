@@ -48,8 +48,7 @@ export function guideStepsFor(options: { role: 'owner' | 'admin' | 'member'; rea
 }
 
 export const PAGE_TIPS: Record<string, string> = {
-  my_projects: 'My Work brings together the Projects, Boards, Tasks, Schedule and Meetings you are part of.',
-  projects: 'Open a Project to see its files. Right-click a Project for more actions.',
+  projects: 'Double-click a Project to open it, or choose Open. Right-click it for more actions.',
   work_space: 'Set a Stage and progress beside each file. Your files stay in your own storage.',
   library: 'Library holds files the whole studio reuses, such as standards and templates.',
   people: 'See who is in your studio and which Teams they belong to.',

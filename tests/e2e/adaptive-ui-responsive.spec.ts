@@ -41,7 +41,6 @@ test('Every destination fits every target width', async ({ page, request }, info
   };
   const views: Record<string, () => Promise<void>> = {
     Home: nav('home'),
-    'My Projects': nav('my_work'),
     Boards: sidebar('boards'), Tasks: sidebar('tasks'), Schedule: sidebar('schedule'), Meetings: sidebar('meetings'),
     Chat: async () => { await openChat(page); },
     Projects: nav('projects'),

@@ -3,7 +3,18 @@
  */
 import {
   AppstoreOutlined,
+  ArrowDownOutlined,
   ArrowLeftOutlined,
+  ArrowRightOutlined,
+  ArrowUpOutlined,
+  ColumnHeightOutlined,
+  VerticalAlignMiddleOutlined,
+  UnorderedListOutlined,
+  FilePdfOutlined,
+  FileImageOutlined,
+  FileExcelOutlined,
+  FileWordOutlined,
+  FilePptOutlined,
   BellOutlined,
   BookOutlined,
   CheckOutlined,
@@ -116,6 +127,20 @@ export const PlusIcon = wrap(PlusOutlined, 18);
 export const CloseIcon = wrap(CloseOutlined, 18);
 export const DashboardIcon = wrap(DashboardOutlined, 18);
 export const ArrowLeft = wrap(ArrowLeftOutlined, 18);
+export const ArrowRight = wrap(ArrowRightOutlined, 18);
+export const ArrowUpIcon = wrap(ArrowUpOutlined, 14);
+export const ArrowDownIcon = wrap(ArrowDownOutlined, 14);
+export const ExpandAllIcon = wrap(ColumnHeightOutlined, 14);
+export const CollapseAllIcon = wrap(VerticalAlignMiddleOutlined, 14);
+export const DetailsViewIcon = wrap(UnorderedListOutlined, 14);
+export const TilesViewIcon = wrap(AppstoreOutlined, 14);
+export const PdfFileIcon = wrap(FilePdfOutlined, 18);
+export const ImageFileIcon = wrap(FileImageOutlined, 18);
+export const SheetFileIcon = wrap(FileExcelOutlined, 18);
+export const WordFileIcon = wrap(FileWordOutlined, 18);
+export const SlidesFileIcon = wrap(FilePptOutlined, 18);
+export const TextFileIcon = wrap(FileTextOutlined, 18);
+export const ProjectTileIcon = wrap(ProjectOutlined, 16);
 export const MoreVertical = wrap(MoreOutlined, 18);
 export const ExternalSquare = wrap(ExportOutlined, 16);
 export const ProfileIcon = wrap(UserOutlined, 15);
@@ -185,7 +210,6 @@ export const DestinationIcon: FC<{
     | 'contacts'
     | 'settings'
     | 'org_settings'
-    | 'my_projects'
     | 'boards'
     | 'tasks'
     | 'schedule'
@@ -199,7 +223,6 @@ export const DestinationIcon: FC<{
   switch (kind) {
     case 'my_work':
       return <HomeOutlined style={style} aria-hidden="true" />;
-    case 'my_projects':
     case 'projects':
       return <FolderOutlined style={style} aria-hidden="true" />;
     case 'library':

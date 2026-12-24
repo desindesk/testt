@@ -305,7 +305,7 @@ export const MVP_HELP_GUIDES: readonly HelpGuideArticle[] = [
     audience: 'member',
     publicSignedOutVisible: true,
     summary:
-      'Use My Work to view your Projects, Tasks, Schedule, Reminders, and safe file-backed resources.',
+      'Use My Work to view your Boards, Tasks, Schedule, Meetings and Reminders. All Projects are on the Projects page.',
     version: '1.0'
   },
   {

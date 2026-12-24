@@ -87,7 +87,6 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(navButtons).toHaveText(['Home', 'My Work', 'Projects', 'Library', 'More']);
     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText([
-      'My Projects',
       'Boards',
       'Tasks',
       'Schedule',
@@ -217,10 +216,10 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Collapse and expand the sidebar inside the workspace.
     await page.getByTestId('sidebar-collapse-btn').click();
-    await expect(page.getByLabel('My Work sidebar')).toBeHidden();
+    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-collapsed-sidebar.png') });
     await page.getByTestId('sidebar-expand-btn').click();
-    await expect(page.getByLabel('My Work sidebar')).toBeVisible();
+    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '220px');
 
     // An Organisation logo change shows up in the header without sign-out.
     await goHome(page);
@@ -287,7 +286,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByTestId('ask-search-conversation')).toHaveCount(0);
 
-    // Part A: Refined Sidebar Selection Style verification across ALL items (My Projects, nested Project, Boards, Tasks, Schedule, Meetings, Pin)
+    // Part A: Refined Sidebar Selection Style verification across ALL items (Boards, Tasks, Schedule, Meetings, Pin)
     const readSidebarItemStyles = async (locator: ReturnType<typeof page.locator>) =>
       locator.evaluate((el) => {
         const cs = getComputedStyle(el);
@@ -304,26 +303,26 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
         };
       });
 
-    // 1. Select My Projects directly -> the foundation's selected background, text & icon, regular weight 400, no line/border/shadow
+    // 1. Select Tasks directly -> the foundation's selected background, text & icon, regular weight 400, no line/border/shadow
     await page.getByTestId('home-dest-my_work').click();
-    const sidebarMyProjectsBtn = page.getByTestId('sidebar-my_projects');
+    const sidebarTasksBtn = page.getByTestId('sidebar-tasks');
     const sidebarBoardsBtn = page.getByTestId('sidebar-boards');
-    await sidebarMyProjectsBtn.click();
-    await expect(sidebarMyProjectsBtn).toHaveAttribute('aria-current', 'page');
-    await expect.soft(sidebarMyProjectsBtn).toHaveCSS('background-color', SELECTED_BG);
-    const myProjectsActive = await readSidebarItemStyles(sidebarMyProjectsBtn);
-    expect.soft(myProjectsActive.bg).toBe(SELECTED_BG);
-    expect.soft(myProjectsActive.color).toBe(PRIMARY_TEXT);
-    expect.soft(myProjectsActive.iconColor).toBe(PRIMARY_TEXT);
-    expect.soft(myProjectsActive.fontWeight).toBe('400');
-    expect.soft(myProjectsActive.borderTopColor).toBe(CLEAR);
-    expect.soft(myProjectsActive.boxShadow).toBe('none');
-    expect.soft(myProjectsActive.beforeContent).toBe('none');
+    await sidebarTasksBtn.click();
+    await expect(sidebarTasksBtn).toHaveAttribute('aria-current', 'page');
+    await expect.soft(sidebarTasksBtn).toHaveCSS('background-color', SELECTED_BG);
+    const tasksActive = await readSidebarItemStyles(sidebarTasksBtn);
+    expect.soft(tasksActive.bg).toBe(SELECTED_BG);
+    expect.soft(tasksActive.color).toBe(PRIMARY_TEXT);
+    expect.soft(tasksActive.iconColor).toBe(PRIMARY_TEXT);
+    expect.soft(tasksActive.fontWeight).toBe('400');
+    expect.soft(tasksActive.borderTopColor).toBe(CLEAR);
+    expect.soft(tasksActive.boxShadow).toBe('none');
+    expect.soft(tasksActive.beforeContent).toBe('none');
 
     // Maintain selected selected appearance on hover; unselected item has #F0F1F4 hover & #182137/#646B78 text/icon
-    await sidebarMyProjectsBtn.hover();
+    await sidebarTasksBtn.hover();
     await page.waitForTimeout(160);
-    await expect.soft(sidebarMyProjectsBtn).toHaveCSS('background-color', SELECTED_BG);
+    await expect.soft(sidebarTasksBtn).toHaveCSS('background-color', SELECTED_BG);
 
     const boardsNormal = await readSidebarItemStyles(sidebarBoardsBtn);
     expect.soft(boardsNormal.bg).toBe('rgba(0, 0, 0, 0)');
@@ -333,30 +332,14 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await sidebarBoardsBtn.hover();
     await expect.soft(sidebarBoardsBtn).toHaveCSS('background-color', cssColour(COLOR_FOUNDATION.neutral.sectionHover));
     await page.mouse.move(0, 0);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11a-sidebar-my-projects-selection.png') });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11a-sidebar-tasks-selection.png') });
 
-    // 2. Select nested Project item -> ONLY child is selected background / text / 400; parent My Projects stays neutral
-    const sidebarVillaBtn = page
-      .getByRole('navigation', { name: 'My Work sections' })
-      .getByRole('treeitem', { name: 'Residential Villa', exact: true });
-    await sidebarVillaBtn.click();
+    // 2. The sidebar holds no list of Projects. Inside a Project, AI & Search waits behind its own button.
+    await expect(page.getByLabel('My Work sidebar').getByRole('tree')).toHaveCount(0);
+    await openModule(page, 'projects');
+    await page.getByTestId(`project-row-${proj1Id}`).dblclick();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
-    await expect(sidebarVillaBtn).toHaveAttribute('aria-current', 'page');
-    await expect(sidebarMyProjectsBtn).not.toHaveAttribute('aria-current', 'page');
-    await expect.soft(sidebarVillaBtn).toHaveCSS('background-color', SELECTED_BG);
-    const villaStyles = await readSidebarItemStyles(sidebarVillaBtn);
-    expect.soft(villaStyles.bg).toBe(SELECTED_BG);
-    expect.soft(villaStyles.color).toBe(PRIMARY_TEXT);
-    expect.soft(villaStyles.fontWeight).toBe('400');
-    expect.soft(villaStyles.beforeContent).toBe('none');
-    const parentWhenChildActive = await readSidebarItemStyles(sidebarMyProjectsBtn);
-    expect.soft(parentWhenChildActive.bg).toBe('rgba(0, 0, 0, 0)');
-    expect.soft(parentWhenChildActive.color).toBe('rgb(24, 33, 55)');
-    expect.soft(parentWhenChildActive.iconColor).toBe(TEXT_SECONDARY);
-    // Inside a Project, AI & Search waits behind its own button.
     await expect(page.getByRole('button', { name: 'Open AI and Search' })).toBeVisible();
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11-sidebar-project-selection.png') });
 
     // 3. Verify Boards, Tasks, Schedule, Meetings each receive exact selected background / text / 400 selection
     for (const secId of ['boards', 'tasks', 'schedule', 'meetings'] as const) {
@@ -384,8 +367,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(pinVillaBtn).toHaveAttribute('aria-current', 'page');
     await expect(pinVillaRow).toHaveAttribute('data-active', 'true');
     await expect.soft(pinVillaRow).toHaveCSS('background-color', SELECTED_BG);
-    await expect(sidebarVillaBtn).not.toHaveAttribute('aria-current', 'page');
-    await expect(sidebarMyProjectsBtn).not.toHaveAttribute('aria-current', 'page');
+    await expect(sidebarTasksBtn).not.toHaveAttribute('aria-current', 'page');
     // Waits for the short colour change to finish.
     await expect(pinVillaBtn).toHaveCSS('color', PRIMARY_TEXT);
     const pinStyles = await readSidebarItemStyles(pinVillaBtn);
@@ -394,7 +376,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     expect.soft(pinStyles.fontWeight).toBe('400');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11c-sidebar-pin-selection.png') });
 
-    await sidebarVillaBtn.click();
+    await pinVillaBtn.click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
 
     // Part B: Project Dashboard cards have neutral borders (no coloured top accent lines) + SendOutlined composer

@@ -4,6 +4,9 @@ import { Button } from './Button';
 import { CloseIcon } from './Icons';
 import { useTemporaryOverlay } from './useTemporaryOverlay';
 
+/** Set while a panel holds text that is not saved. Back and Forward ask through it before they leave. */
+export const leaveGuard: { ask: ((leave: () => void) => void) | null } = { ask: null };
+
 const FIRST_FIELD = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), [contenteditable="true"]';
 
 /**
@@ -25,8 +28,14 @@ export const SidePanel: React.FC<{
 }> = ({ title, onClose, dirty = false, footer, actions, testId, children }) => {
   const panel = useRef<HTMLElement>(null);
   const titleId = useId();
-  const [asking, setAsking] = useState(false);
-  const close = () => (dirty ? setAsking(true) : onClose());
+  const [asking, setAsking] = useState<(() => void) | null>(null);
+  const close = () => (dirty ? setAsking(() => onClose) : onClose());
+  useLayoutEffect(() => {
+    if (!dirty) return;
+    const ask = (leave: () => void) => setAsking(() => leave);
+    leaveGuard.ask = ask;
+    return () => { if (leaveGuard.ask === ask) leaveGuard.ask = null; };
+  }, [dirty]);
   useTemporaryOverlay(true, { contains: () => true, dismiss: close });
 
   useLayoutEffect(() => {
@@ -54,8 +63,8 @@ export const SidePanel: React.FC<{
       {asking ? (
         <SemanticBanner tone="warning" announce title="You have unsaved changes." action={(
           <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-            <Button autoFocus onClick={() => setAsking(false)}>Keep editing</Button>
-            <Button onClick={onClose}>Discard</Button>
+            <Button autoFocus onClick={() => setAsking(null)}>Keep editing</Button>
+            <Button onClick={() => { leaveGuard.ask = null; asking(); }}>Discard</Button>
           </div>
         )} />
       ) : null}

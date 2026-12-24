@@ -19,7 +19,10 @@ import {
 
 const BASE_PREFS: WorkSpaceViewPreferences = {
   showFolderCounts: true,
+  viewMode: 'details',
   sortBy: 'name',
+  sortDirection: 'asc',
+  hiddenColumns: [],
   columnOrder: ['description', 'stage', 'progress', 'referenceNumber', 'application'],
   columnWidths: {},
   expandedFolderKeys: []
@@ -200,6 +203,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         displayName: 'Brief.pdf',
         availability: 'available',
         hiddenFromSection: false,
+        fileSizeBytes: null,
         detectedApplication: 'PDF Document',
         description: 'Client Brief',
         stage: null,
@@ -225,6 +229,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         displayName: '01 Plans',
         availability: 'available',
         hiddenFromSection: false,
+        fileSizeBytes: null,
         detectedApplication: 'Folder',
         description: null,
         stage: null,
@@ -250,6 +255,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         displayName: 'EmptyArchive',
         availability: 'available',
         hiddenFromSection: false,
+        fileSizeBytes: null,
         detectedApplication: 'Folder',
         description: null,
         stage: null,
@@ -275,6 +281,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         displayName: 'Level1.dwg',
         availability: 'available',
         hiddenFromSection: false,
+        fileSizeBytes: null,
         detectedApplication: 'AutoCAD',
         description: 'Ground floor plan',
         stage: 'Schematic Design',

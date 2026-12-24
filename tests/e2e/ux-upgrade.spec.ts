@@ -41,9 +41,9 @@ test('every page and open record has an address that survives a reload and Back 
   await page.getByTestId('settings-back').click();
   await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/notes$`));
   await page.keyboard.press('Control+Backslash');
-  await expect(page.getByLabel('My Work sidebar')).toBeHidden();
+  await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
   await page.keyboard.press('Control+Backslash');
-  await expect(page.getByLabel('My Work sidebar')).toBeVisible();
+  await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '220px');
 
   // An address that names nothing gives no private detail away.
   await page.goto(`/my-work/tasks/${crypto.randomUUID()}`);
@@ -91,7 +91,7 @@ test('files: keys, Details, several at once, Hide with Undo, and opening from a 
   await expect(page.locator('[data-row] .ant-tag', { hasText: 'Tender' })).toHaveCount(0);
 
   // A filter shows as a label with its own way off, and is still there after a look at another page.
-  await page.getByTestId('ws-view').click();
+  await page.getByTestId('ws-filter').click();
   await page.getByRole('combobox', { name: 'Application' }).click();
   await page.locator('.ant-select-item-option', { hasText: 'AutoCAD' }).click();
   await page.keyboard.press('Escape');

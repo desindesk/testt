@@ -1,3 +1,4 @@
+import type { ProjectFacts, WorkSpaceViewPreferences } from '@cwos/ui';
 import type {
   ActiveMemberItem,
   BillingStatusViewModel,
@@ -973,6 +974,7 @@ export const webApiClient = {
           | 'unindexed_unsupported';
         hiddenFromSection: boolean;
         detectedApplication: string;
+        fileSizeBytes: number | null;
         lastModifiedAt: string | null;
         storageLocationLabel: string | null;
         pinned: boolean;
@@ -1065,23 +1067,15 @@ export const webApiClient = {
     );
   },
 
-  getWorkSpacePreferences() {
-    return apiFetch<{
-      showFolderCounts: boolean;
-      sortBy: 'name' | 'stage' | 'progress' | 'application';
-      columnOrder: Array<'description' | 'stage' | 'progress' | 'referenceNumber' | 'application'>;
-      columnWidths: Record<string, number>;
-      expandedFolderKeys: string[];
-    }>('/v1/sources/preferences/work-space', { method: 'GET' });
+  getProjectFacts() {
+    return apiFetch<{ facts: Array<ProjectFacts & { projectId: string }> }>('/v1/projects/facts', { method: 'GET' });
   },
 
-  saveWorkSpacePreferences(body: {
-    showFolderCounts: boolean;
-    sortBy: 'name' | 'stage' | 'progress' | 'application';
-    columnOrder: Array<'description' | 'stage' | 'progress' | 'referenceNumber' | 'application'>;
-    columnWidths: Record<string, number>;
-    expandedFolderKeys: string[];
-  }) {
+  getWorkSpacePreferences() {
+    return apiFetch<WorkSpaceViewPreferences>('/v1/sources/preferences/work-space', { method: 'GET' });
+  },
+
+  saveWorkSpacePreferences(body: WorkSpaceViewPreferences) {
     return apiFetch<typeof body>('/v1/sources/preferences/work-space', {
       method: 'PATCH',
       body: JSON.stringify(body)

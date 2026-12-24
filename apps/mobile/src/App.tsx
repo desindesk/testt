@@ -185,13 +185,11 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         mobile
         onToggleSidebar={() => setDrawerOpen((prev) => !prev)}
         onCloseSidebar={() => setDrawerOpen(false)}
-        activeSidebarSection={view === 'my_work' ? 'my_projects' : null}
+        activeSidebarSection={view === 'my_work' ? 'tasks' : null}
         onSelectSidebarSection={() => {
           setDrawerOpen(false);
           setView('my_work');
         }}
-        myProjectsHierarchy={[]}
-        onSelectProject={() => setDrawerOpen(false)}
         orgLifecycle={orgLifecycle}
         role={userRole}
         onReviewSubscription={() => {

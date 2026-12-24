@@ -212,10 +212,8 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         {
           sidebarOpen: true,
           onToggleSidebar: () => undefined,
-          activeSidebarSection: 'my_projects',
+          activeSidebarSection: 'boards',
           onSelectSidebarSection: () => undefined,
-          myProjectsHierarchy: [],
-          onSelectProject: () => undefined,
           orgLifecycle: 'active',
           role: 'member',
           onOpenChat: () => undefined,
@@ -227,11 +225,11 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     );
     const sidebarLabels = [
       ...nonHomeNormal.matchAll(
-        /<button[^>]*data-testid="sidebar-(?:my_projects|boards|tasks|schedule|meetings|chat)"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/g
+        /<button[^>]*data-testid="sidebar-(?:boards|tasks|schedule|meetings|chat)"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/g
       )
     ].map((m) => m[1]);
     // Chat sits below Meetings in the workspace sidebar, with a compact unread count.
-    expect(sidebarLabels).toEqual(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
+    expect(sidebarLabels).toEqual(['Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
     expect(nonHomeNormal).toMatch(/data-testid="sidebar-chat"[^>]*aria-label="Chat, 3 unread"/);
     expect(nonHomeNormal).toContain('data-testid="chat-unread-badge"');
     expect(nonHomeNormal).toContain('cw-sidebar-heading">My Work<');
@@ -265,13 +263,11 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         {
           sidebarOpen: true,
           onToggleSidebar: () => undefined,
-          activeSidebarSection: 'my_projects',
+          activeSidebarSection: 'boards',
           onSelectSidebarSection: () => undefined,
-          myProjectsHierarchy: [],
           quickAccessPins: [
             { id: 'p1', targetKind: 'project', targetId: 'proj-1', projectId: 'proj-1', label: 'Harbor Pavilion' }
           ],
-          onSelectProject: () => undefined,
           orgLifecycle: 'active',
           role: 'member',
           onOpenChat: () => undefined,
@@ -296,8 +292,6 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
           onToggleSidebar: () => undefined,
           activeSidebarSection: null,
           onSelectSidebarSection: () => undefined,
-          myProjectsHierarchy: [],
-          onSelectProject: () => undefined,
           orgLifecycle: 'active',
           role: 'member',
           hideBottomAskSearch: true,
@@ -326,31 +320,16 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(nonHomeDashboardMode).toContain('aria-label="Project destinations"');
     expect(nonHomeDashboardMode).toMatch(/data-testid="project-dashboard-button"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-testid="project-dashboard-button"/);
 
-    // Nested project selection in My Work sidebar highlights only the child row, not parent My Projects
-    const sidebarNestedSelected = renderToStaticMarkup(
-      React.createElement(
-        NonHomeShell,
-        {
-          sidebarOpen: true,
-          onToggleSidebar: () => undefined,
-          activeSidebarSection: 'my_projects',
-          onSelectSidebarSection: () => undefined,
-          myProjectsHierarchy: [{ id: 'proj-1', label: 'Civic Pavilion' }],
-          selectedProjectId: 'proj-1',
-          onSelectProject: () => undefined,
-          orgLifecycle: 'active',
-          role: 'member',
-          onSubmitAskSearch: () => undefined
-        },
-        React.createElement('div', null, 'Project Overview')
-      )
+    // The Projects are in the page itself, so the sidebar holds no second list of them.
+    expect(nonHomeNormal).not.toContain('role="tree"');
+    // Closed, it stays as icons, each with its name.
+    const rail = renderToStaticMarkup(
+      React.createElement(NonHomeShell, {
+        sidebarOpen: false, onToggleSidebar: () => undefined, activeSidebarSection: 'tasks', onSelectSidebarSection: () => undefined, orgLifecycle: 'active', role: 'member', onSubmitAskSearch: () => undefined
+      }, React.createElement('div', null, 'Tasks'))
     );
-    const parentBtnMatch = sidebarNestedSelected.match(/<button[^>]*data-testid="sidebar-my_projects"[^>]*>/);
-    expect(parentBtnMatch).toBeTruthy();
-    expect(parentBtnMatch![0]).not.toContain('aria-current="page"');
-    const childBtnMatch = sidebarNestedSelected.match(/<[a-z]+[^>]*role="treeitem"[^>]*>/);
-    expect(childBtnMatch).toBeTruthy();
-    expect(childBtnMatch![0]).toContain('aria-current="page"');
+    expect(rail).toMatch(/data-testid="sidebar-tasks"[^>]*aria-label="Tasks"/);
+    expect(rail).toContain('data-testid="sidebar-expand-btn"');
 
     // Active Pin selection marks only the Pin item with shared aria-current / data-active without double highlight
     const sidebarPinSelected = renderToStaticMarkup(
@@ -361,9 +340,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
           onToggleSidebar: () => undefined,
           activeSidebarSection: null,
           onSelectSidebarSection: () => undefined,
-          myProjectsHierarchy: [{ id: 'proj-1', label: 'Harbor Pavilion' }],
           selectedProjectId: null,
-          onSelectProject: () => undefined,
           quickAccessPins: [
             { id: 'pin-1', targetKind: 'project', targetId: 'proj-1', projectId: 'proj-1', label: 'Harbor Pavilion' }
           ],

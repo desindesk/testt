@@ -9,7 +9,7 @@ export const workspaceShortcuts = {
   createProject: { label: 'Create Project', scope: 'any screen', key: 'P' },
   createBoard: { label: 'Create Board', scope: 'any screen', key: 'B' },
   goHome: { label: 'Go to Home', scope: 'any screen', key: '1' },
-  goMyWork: { label: 'Go to My Work and My Projects', scope: 'any screen', key: '2' },
+  goMyWork: { label: 'Go to My Work', scope: 'any screen', key: '2' },
   goTasks: { label: 'Go to Tasks', scope: 'any screen', key: '3' },
   goBoards: { label: 'Go to Boards', scope: 'any screen', key: '4' },
   goSchedule: { label: 'Go to Schedule', scope: 'any screen', key: '5' },
@@ -42,7 +42,7 @@ export const fixedShortcuts: Array<{ label: string; windows: string; mac: string
   { label: 'Select all, or clear the selection', windows: 'Ctrl+A, Escape', mac: 'Cmd+A, Escape', scope: 'a file list' },
   { label: 'Open the context menu', windows: 'Shift+F10', mac: 'Shift+F10', scope: 'a focused row, message or file' },
   { label: 'Open the focused item', windows: 'Enter', mac: 'Enter', scope: 'a list' },
-  { label: 'Undo or redo', windows: 'Ctrl+Z, Ctrl+Y', mac: 'Cmd+Z, Shift+Cmd+Z', scope: 'a text field or an open Board' },
+  { label: 'Undo or redo', windows: 'Ctrl+Z, Ctrl+Y', mac: 'Cmd+Z, Shift+Cmd+Z', scope: 'a text field or an open Board. Undo also takes back what the last message offers' },
   { label: 'Send a message, or add a line', windows: 'Enter, Shift+Enter', mac: 'Enter, Shift+Enter', scope: 'Chat' },
   { label: 'Edit your last message', windows: 'Up arrow', mac: 'Up arrow', scope: 'an empty message box in Chat' },
   { label: 'Close a menu, dialog or reply', windows: 'Escape', mac: 'Escape', scope: 'anywhere' },
@@ -52,6 +52,8 @@ export const fixedShortcuts: Array<{ label: string; windows: string; mac: string
   { label: 'Reply to, or edit, the focused message', windows: 'R, E', mac: 'R, E', scope: 'a focused message in Chat' },
   { label: 'Next or previous Project section', windows: 'Alt+Page Down, Alt+Page Up', mac: 'Option+Page Down, Option+Page Up', scope: 'a Project' },
   { label: 'Back or forward', windows: 'Alt+Left, Alt+Right', mac: 'Cmd+[, Cmd+]', scope: 'anywhere (the browser provides this on the web)' },
+  { label: 'Up to the folder above', windows: 'Alt+Up', mac: 'Cmd+Up', scope: 'a folder in Work Space or Projects' },
+  { label: 'Fold or unfold a folder', windows: 'Left, Right', mac: 'Left, Right', scope: 'a folder in a list' },
   { label: 'Move a panel, tab or Stage', windows: 'Arrow keys on its handle; Ctrl+Shift+Left or Right on a Project tab', mac: 'Arrow keys on its handle; Ctrl+Shift+Left or Right on a Project tab', scope: 'Customise layout, Configure Stages or Project tabs' },
   { label: 'Resize a panel', windows: 'Arrow keys on its resize handle; Home fits the content', mac: 'Arrow keys on its resize handle; Home fits the content', scope: 'Customise layout' }
 ];

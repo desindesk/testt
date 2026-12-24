@@ -137,13 +137,17 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await openModule(page, 'my_work');
     await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
 
-    // Open Civic Pavilion via My Projects tree -> My Work remains active, child item is highlighted without parent double-highlight!
-    const sidebarCivicBtn = page.getByLabel('My Work sidebar').getByRole('treeitem', { name: 'Civic Pavilion' });
+    // A pinned Project opened from the sidebar keeps My Work active and marks only the pin. The sidebar has no list of Projects.
+    const sidebar = page.getByLabel('My Work sidebar');
+    await expect(sidebar.getByText('Civic Pavilion')).toHaveCount(0);
+    expect((await page.request.post('/v1/pins', { data: { targetKind: 'project', targetId: civicProject.projectId, projectId: civicProject.projectId, labelSnapshot: 'Civic Pavilion' } })).ok()).toBe(true);
+    await page.reload();
+    const sidebarCivicBtn = sidebar.locator('.cw-sidebar-pin-btn', { hasText: 'Civic Pavilion' });
     await sidebarCivicBtn.click();
     await expect(page.getByRole('heading', { name: 'Civic Pavilion' })).toBeVisible();
     await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
     await expect(sidebarCivicBtn).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByTestId('sidebar-my_projects')).not.toHaveAttribute('aria-current', 'page');
+    await expect(page.getByLabel('My Work sections').locator('[aria-current="page"]')).toHaveCount(0);
 
     await page.getByTestId('project-dashboard-button').click();
     await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
@@ -152,22 +156,22 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     // Open same Project via Global Projects -> Projects stays active, My Work & sidebar are NOT falsely selected!
     await primaryNav.getByRole('button', { name: 'Projects' }).click();
     await expect(primaryNav.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
-    await page.getByTestId(`project-row-${civicProject.projectId}`).click();
+    await page.getByTestId(`project-row-${civicProject.projectId}`).dblclick();
     await expect(primaryNav.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByTestId('sidebar-my_projects')).not.toHaveAttribute('aria-current', 'page');
+    await expect(page.getByLabel('My Work sections').locator('[aria-current="page"]')).toHaveCount(0);
 
     // Desktop sidebar collapse preference persists across reload; Mobile uses temporary drawer
-    await page.getByRole('button', { name: 'Hide My Work sidebar' }).click();
-    await expect(page.getByLabel('My Work sidebar')).toBeHidden();
+    await page.getByRole('button', { name: 'Collapse My Work sidebar' }).click();
+    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
     await page.reload();
     // Reload stays on the same page (UX-112).
     await expect(page.getByTestId('global-nav-home')).toBeVisible();
     await expect(page.getByTestId('home-greeting')).toHaveCount(0);
-    await expect(page.getByLabel('My Work sidebar')).toBeHidden();
+    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
     await openModule(page, 'projects');
-    await expect(page.getByLabel('My Work sidebar')).toBeHidden();
-    await page.getByRole('button', { name: 'Show My Work sidebar' }).click();
-    await expect(page.getByLabel('My Work sidebar')).toBeVisible();
+    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
+    await page.getByRole('button', { name: 'Expand My Work sidebar' }).click();
+    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '220px');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Toggle workspace navigation' }).click();

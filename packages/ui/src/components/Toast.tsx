@@ -21,6 +21,20 @@ export const ToastHost: React.FC = () => {
     const timer = window.setTimeout(() => { if (current?.id === id) set(null); }, current?.undo ? 10_000 : 5_000);
     return () => window.clearTimeout(timer);
   }, [id, held]);
+  // Ctrl or Cmd+Z takes back what this message offers. Text fields keep their own undo.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (!current?.undo || event.defaultPrevented || event.repeat || event.shiftKey || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z'
+        || target?.closest('input, textarea, [contenteditable="true"], [role="textbox"]') || document.querySelector('[data-testid="visual-board-studio"]')) return;
+      event.preventDefault();
+      const { undo } = current;
+      set(null);
+      void undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return (
     // The live region stays in the page, so a screen reader announces what appears in it.
     <div role="status" className="cw-toast-region" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}

@@ -1,3 +1,5 @@
+import type { ProjectsViewPreferences } from '../explorer/projectFacts';
+
 export type WorkSpaceAvailabilityState =
   | 'available'
   | 'temporarily_unavailable'
@@ -16,21 +18,29 @@ export type WorkSpaceProgressValue =
   | 'Nearly Complete'
   | 'Complete';
 
-export type WorkSpaceSortField = 'name' | 'stage' | 'progress' | 'application';
+export type WorkSpaceSortField = 'name' | 'stage' | 'progress' | 'application' | 'type' | 'size';
 
 export type WorkSpaceMetadataColumn =
   | 'description'
   | 'stage'
   | 'progress'
   | 'referenceNumber'
-  | 'application';
+  | 'application'
+  | 'type'
+  | 'size'
+  | 'availability';
 
 export interface WorkSpaceViewPreferences {
   showFolderCounts: boolean;
+  viewMode: 'details' | 'tiles';
   sortBy: WorkSpaceSortField;
+  sortDirection: 'asc' | 'desc';
   columnOrder: WorkSpaceMetadataColumn[];
+  hiddenColumns: WorkSpaceMetadataColumn[];
   columnWidths: Record<string, number>;
   expandedFolderKeys: string[];
+  /** The Projects page keeps its own choices. */
+  projectsView?: ProjectsViewPreferences;
 }
 
 export interface WorkSpaceFilterState {
@@ -54,6 +64,7 @@ export interface WorkSpaceEntryItem {
   availability: WorkSpaceAvailabilityState;
   hiddenFromSection: boolean;
   detectedApplication: string;
+  fileSizeBytes: number | null;
   description: string | null;
   stage: string | null;
   progress: WorkSpaceProgressValue | null;

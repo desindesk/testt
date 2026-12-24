@@ -31,8 +31,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'home_navigation',
     category: 'Start here',
     title: 'Find your way around',
-    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to My Work, Projects and Library. More holds People, Contacts and, for Admins and Owners, Organisation Settings. My Work has a sidebar for your Projects, Boards, Tasks, Schedule, Meetings, Chat and Pin.',
-    pages: ['home', 'my_projects']
+    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to My Work, Projects and Library. More holds People, Contacts and, for Admins and Owners, Organisation Settings. My Work has a sidebar for Boards, Tasks, Schedule, Meetings, Chat and Pin. All Projects are on the Projects page.',
+    pages: ['home', 'projects']
   },
   {
     id: 'page_addresses',
@@ -41,17 +41,38 @@ export const HELP_TOPICS: HelpTopic[] = [
     summary: 'Every page, Task, Meeting, Note, Board, person and Contact has its own address. Copy it from the browser, or choose Copy link in the menu of the item. It opens only for people who already have access. Back and reload keep your place.'
   },
   {
+    id: 'back_and_up',
+    category: 'Finding your way',
+    title: 'Go back, or up to the folder above',
+    summary: 'Back is at the head of every page. It returns to what you had open before, with the same folder, filters, chosen row and place in the list. Inside a folder an arrow beside it goes up to the folder above. A name in the path goes straight to that place. The keys are Alt+Left and Alt+Up, or Cmd+[ and Cmd+Up on a Mac.',
+    pages: ['projects', 'work_space']
+  },
+  {
+    id: 'details_tiles',
+    category: 'Projects and files',
+    title: 'Folders, Details and Tiles',
+    summary: 'Projects and Work Space work like the file manager of your computer. One click chooses, a double click or Enter opens. In Details, folders unfold in the list with the arrow beside them. Tiles shows one folder at a time, and a double click goes into the next. Choose a column name to sort, and drag the line beside it to change the width. More holds the columns and the hidden items. Each person has their own view, and Projects and Work Space remember theirs separately.',
+    pages: ['projects', 'work_space']
+  },
+  {
+    id: 'project_facts',
+    category: 'Projects and files',
+    title: 'Where Stage and Progress of a Project come from',
+    summary: 'A Project has no Stage of its own. The Projects page shows the Stage that most of its files have, and how many of its files are Complete. The description is the first part of About. A dash means that nothing is known.',
+    pages: ['projects']
+  },
+  {
     id: 'sidebar_collapse',
     category: 'Finding your way',
-    title: 'Hide the sidebar, and settings menus',
-    summary: 'Press Ctrl+\\ (Cmd+\\ on a Mac), or use the panel button, to hide or show the My Work sidebar. Your choice is remembered. Settings, Profile and Help show their own menu. The first line of that menu takes you back to where you were.',
+    title: 'Make the sidebar small, and settings menus',
+    summary: 'Press Ctrl+\\ (Cmd+\\ on a Mac), or use the panel button, to show only the icons of the My Work sidebar. Your choice is remembered. Settings, Profile and Help show their own menu. The first line of that menu takes you back to where you were.',
     pages: ['preferences']
   },
   {
     id: 'responsive_navigation',
     category: 'Finding your way',
     title: 'Use a small window, tablet or phone',
-    summary: 'On narrow screens the main navigation sits below the header and scrolls sideways. The menu button opens My Projects, Boards, Tasks, Schedule, Meetings and Chat. Work Space shows the name and Stage, and a tap opens the details.'
+    summary: 'On narrow screens the main navigation sits below the header and scrolls sideways. The menu button opens Boards, Tasks, Schedule, Meetings and Chat. Work Space shows the name and Stage, and a tap opens the details.'
   },
   {
     id: 'project_tabs',
@@ -78,7 +99,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'list_keys',
     category: 'Projects and files',
     title: 'Move through a list with the keyboard',
-    summary: 'A list is one stop for the Tab key. Up and Down move by row, Shift adds rows to the selection, Enter opens and Space shows the details of a file. Right moves into the controls of a row, and Escape comes back out.',
+    summary: 'A list is one stop for the Tab key. Up and Down move by row, Shift adds rows to the selection, Enter opens and Space shows the details of a file. Right unfolds a folder or moves into the controls of a file, Left goes back to the folder, and Escape comes back to the row.',
     pages: ['work_space', 'tasks', 'contacts']
   },
   {
@@ -92,7 +113,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'hide_or_delete',
     category: 'Projects and files',
     title: 'Hide, Remove or Delete from Storage',
-    summary: 'Hide takes a file out of the list for everyone, and the file stays in your storage. Undo follows at once, and Show hidden items in the page menu brings it back later. Remove takes away the link only. Delete from Storage removes the real file, so it needs Full Access and asks first.',
+    summary: 'Hide takes a file out of the list for everyone, and the file stays in your storage. Undo follows at once, and Hidden items, under More, brings it back later. Remove takes away the link only. Delete from Storage removes the real file, so it needs Full Access and asks first.',
     pages: ['work_space']
   },
   {
@@ -119,8 +140,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'view_filter',
     category: 'Projects and files',
-    title: 'Sort and filter with View',
-    summary: 'View holds sorting, filters and columns in Work Space, Library and Tasks. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
+    title: 'Search, sort and filter a list',
+    summary: 'Projects and Work Space have Search, Sort and Filter above the list. In Library, Documents and Tasks they are under View. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
     pages: ['work_space', 'library', 'tasks']
   },
   {
@@ -477,8 +498,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Start here',
     title: 'What My Work shows',
     summary:
-      'My Work brings together the Projects, Boards, Tasks, Schedule and Meetings you take part in.',
-    targetRoute: { view: 'my_work', section: 'my_projects' },
+      'My Work brings together the Boards, Tasks, Schedule and Meetings you take part in. For your Projects, open Projects and choose Projects I work on under Filter.',
+    targetRoute: { view: 'my_work', section: 'tasks' },
     targetLabel: 'Open My Work'
   },
   {

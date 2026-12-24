@@ -5,15 +5,15 @@ export type ProfileTab = 'info' | 'security' | 'preferences' | 'notifications' |
 
 /**
  * Every page and open record of the workspace. `item` is the open record, `ask` the AI & Search conversation on top of
- * the page. The address holds identifiers only, never a name, a folder or a question. Access is checked again by the
+ * the page, `folder` the open folder, Section or Subsection. The address holds identifiers only, never a name, a folder or a question. Access is checked again by the
  * server whenever something is opened.
  */
 export type WorkspaceRoute = (
   | { view: 'home' }
   | { view: 'my_work'; section: MyWorkSection; item?: string }
-  | { view: 'projects_browser' }
+  | { view: 'projects_browser'; folder?: string }
   | { view: 'chat'; conversationId?: string; messageId?: string | null }
-  | { view: 'project'; origin?: 'my_work' | 'projects'; projectId: string; destination: ProjectDestination; dashboardOpen: boolean; item?: string }
+  | { view: 'project'; origin?: 'my_work' | 'projects'; projectId: string; destination: ProjectDestination; dashboardOpen: boolean; item?: string; folder?: string }
   | { view: 'library'; item?: string }
   | { view: 'people'; list?: 'members' | 'teams'; item?: string }
   | { view: 'contacts'; list?: 'people' | 'companies'; item?: string }
@@ -36,7 +36,7 @@ const OLD_PROJECT_PATHS: Record<string, ProjectDestination> = {
   project_schedule: 'project_schedule', 'project-schedule': 'project_schedule', project_meetings: 'project_meetings',
   'project-meetings': 'project_meetings', project_library: 'project_library', 'project-library': 'project_library'
 };
-const SECTIONS: MyWorkSection[] = ['my_projects', 'boards', 'tasks', 'schedule', 'meetings'];
+const SECTIONS: MyWorkSection[] = ['boards', 'tasks', 'schedule', 'meetings'];
 const ORG_TABS: OrgSettingsTab[] = ['general', 'connections', 'billing', 'management'];
 const PROFILE_TABS: ProfileTab[] = ['info', 'security', 'preferences', 'notifications', 'shortcuts'];
 
@@ -58,7 +58,8 @@ export function pathOfRoute(route: WorkspaceRoute): string {
       default: return join(route.view);
     }
   })();
-  return route.ask ? `${path}?ask` : path;
+  const folder = route.view === 'projects_browser' || (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen) ? route.folder : undefined;
+  return [path, [folder && `folder=${encodeURIComponent(folder)}`, route.ask && 'ask'].filter(Boolean).join('&')].filter(Boolean).join('?');
 }
 
 /** Null when the address names nothing in the app. */
@@ -68,19 +69,22 @@ export function routeOfPath(raw: string): WorkspaceRoute | null {
     try { return decodeURIComponent(part); } catch { return ''; }
   });
   const ask = url.searchParams.has('ask') ? { ask: true } : {};
+  const folder = isId(url.searchParams.get('folder') ?? undefined);
   switch (area.toLowerCase()) {
     case '': case 'home': return { view: 'home', ...ask };
-    case 'pinned': return { view: 'my_work', section: 'my_projects' };
+    case 'pinned': return { view: 'projects_browser' };
     case 'my-work': {
-      const section = SECTIONS.find((id) => id === a?.toLowerCase()) ?? 'my_projects';
+      // My Projects was a second list of the same Projects. Its links open Projects.
+      if (a?.toLowerCase() === 'my_projects') return { view: 'projects_browser', ...ask };
+      const section = SECTIONS.find((id) => id === a?.toLowerCase()) ?? 'tasks';
       return { view: 'my_work', section, item: isId(b), ...ask };
     }
     case 'projects': {
       const projectId = isId(a);
-      if (!projectId) return { view: 'projects_browser', ...ask };
+      if (!projectId) return { view: 'projects_browser', ...(folder ? { folder } : {}), ...ask };
       const place = b?.toLowerCase() ?? '';
       const destination = (Object.keys(PROJECT_PATHS) as ProjectDestination[]).find((id) => PROJECT_PATHS[id] === place) ?? OLD_PROJECT_PATHS[place] ?? 'work_space';
-      return { view: 'project', origin: 'projects', projectId, destination, dashboardOpen: place === 'dashboard', item: isId(c), ...ask };
+      return { view: 'project', origin: 'projects', projectId, destination, dashboardOpen: place === 'dashboard', item: isId(c), ...(folder && destination === 'work_space' ? { folder } : {}), ...ask };
     }
     case 'chat': return { view: 'chat', conversationId: isId(a), messageId: isId(b) ?? null };
     case 'library': return { view: 'library', item: isId(a), ...ask };

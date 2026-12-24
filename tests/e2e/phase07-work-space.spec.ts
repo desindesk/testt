@@ -155,7 +155,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // Reload Work Space & navigate back into Civic Concert Hall so mirrored real hierarchy renders
     await page.reload();
     await openModule(page, 'projects');
-    await page.getByTestId(`project-row-${projectId}`).click();
+    await page.getByTestId(`project-row-${projectId}`).dblclick();
     await expect(page.getByText('AcousticBrief.pdf')).toBeVisible();
     await expect(page.getByText('01 Drawings')).toBeVisible();
     await expect(page.getByText('02 Superseded')).toBeVisible();
@@ -217,7 +217,8 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await expect(detailsModal).toContainText('In Progress');
     await expect(detailsModal).toContainText('SK-104');
     await expect(detailsModal).toContainText('AutoCAD');
-    await page.getByRole('heading', { name: 'Civic Concert Hall', exact: true }).click();
+    // A click anywhere else closes the details.
+    await page.locator('.cw-sidebar-heading').click();
     await expect(detailsModal).toBeHidden();
 
     await page.getByTestId(`ws-file-row-${incCadId}`).press('F2');
@@ -289,7 +290,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     expect(connections.find((c) => c.connectionId === folderConnId)).toMatchObject({ displayName: 'StudioNAS' });
     await page.getByRole('button', { name: 'Home', exact: true }).click();
     await openModule(page, 'projects');
-    await page.getByTestId(`project-row-${projectId}`).click();
+    await page.getByTestId(`project-row-${projectId}`).dblclick();
     await expect(page.getByText('Offline canopy revision')).toBeVisible();
 
     // Unpin from sidebar Pinned section -> section disappears, WorkSpace icon flips back, file remains intact

@@ -3,6 +3,7 @@ import { ChatOrgSettingsPanel, ChatPreferences } from './chat/ChatSettingsPanels
 import { createChatClient } from './chat/chatClient';
 import { HelpPage } from './help/HelpPage';
 import { helpPageOf, isSettingsRoute, pageOfRoute, pathOfRoute, routeOfPath, type OrgSettingsTab, type ProfileTab, type WorkspaceRoute } from './routes';
+import { listAllSourceEntries } from './api/sourceEntries';
 import { WorkspaceFilePicker, type WorkspaceFileRequest } from './ask/WorkspaceFilePicker';
 import { currentShortcutKey, invokeWorkspaceShortcut, useAccountWorkspaceShortcuts, useTemporaryOverlay, useWorkspaceShortcut, fixedShortcuts, workspaceShortcutLabel, workspaceShortcuts, type WorkspaceShortcut } from '@cwos/ui';
 import {
@@ -73,7 +74,6 @@ import {
   Dialog,
   EmailVerificationView,
   GlobalHeader,
-  HierarchyNode,
   HomeHub,
   ImageAssetPicker,
   InvitationAcceptanceView,
@@ -141,6 +141,11 @@ import {
   ProjectTeamViewData,
   ProjectTeamWorkspace,
   ProjectsBrowserView,
+  folderTrail,
+  leaveGuard,
+  PROJECT_TABS,
+  type PageNavProps,
+  type ProjectFacts,
   QuickAccessPinItem,
   SaveSyncStatus,
   StructuredFormWrapper,
@@ -210,6 +215,13 @@ type PreHomeStage =
   | 'org_pending_deletion_blocked'
   | 'deep_link_unavailable'
   | 'workspace';
+
+/** The first words of a formatted text, without its formatting. */
+function firstWords(html: string | undefined): string | null {
+  if (!html) return null;
+  const text = new DOMParser().parseFromString(html.replace(/<\/(p|li|h\d|div)>|<br\s*\/?>/gi, ' $&'), 'text/html').body.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  return text.length > 240 ? `${text.slice(0, 240).trimEnd()}…` : text || null;
+}
 
 interface LocalProject {
   personallyInvolved?: boolean;
@@ -297,7 +309,14 @@ const PKCE_STORAGE_KEY = 'cwos_pending_pkce_v1';
 
 /** The same page and file in the desktop app. It carries identifiers only, never a name or a path. */
 const appLink = (route: WorkspaceRoute) => (entry: { inclusionId: string }) =>
-  `creativeworkos://open${pathOfRoute({ ...route, ask: undefined, ...(route.view === 'project' || route.view === 'library' ? { item: entry.inclusionId } : {}) } as WorkspaceRoute)}`;
+  `creativeworkos://open${pathOfRoute({ ...route, ask: undefined, folder: undefined, ...(route.view === 'project' || route.view === 'library' ? { item: entry.inclusionId } : {}) } as WorkspaceRoute)}`;
+
+/** The parts of an address after `?` that name a place in the app: the open folder and the conversation. */
+function pathOfSearch(url: URL): string {
+  const route = routeOfPath(url.pathname + url.search);
+  const at = route ? pathOfRoute(route).indexOf('?') : -1;
+  return at < 0 ? '' : pathOfRoute(route!).slice(at);
+}
 
 function getAskScopeKey(r: WorkspaceRoute): string {
   if (r.view === 'project') return `project:${r.projectId}`;
@@ -373,7 +392,7 @@ function readInitialUrlIntent(): {
   const callbackError = url.pathname === '/auth/callback' ? url.searchParams.get('error') : null;
   const rawNext = url.searchParams.get('next');
   const pathCandidate =
-    rawNext ?? (url.pathname !== '/' && url.pathname !== '/auth/callback' ? url.pathname + (url.searchParams.has('ask') ? '?ask' : '') : null);
+    rawNext ?? (url.pathname !== '/' && url.pathname !== '/auth/callback' ? url.pathname + pathOfSearch(url) : null);
 
   return {
     inviteToken,
@@ -767,6 +786,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     });
   };
   const historyScope = React.useRef(crypto.randomUUID());
+  /** How many pages of this app are before the open one. It survives a reload, because the browser keeps it with the page. */
+  const historyAt = () => Number((window.history.state as { at?: number } | null)?.at ?? 0);
+  const shownAt = React.useRef(historyAt());
+  const passGuard = React.useRef(false);
+  /** The next change of page takes the place of this one. */
+  const replaceNext = React.useRef(false);
   const liveRoute = React.useRef(route);
   liveRoute.current = route;
   /** Where Settings and Help lead back to. */
@@ -786,8 +811,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const setRoute = (next: WorkspaceRoute, how: 'push' | 'replace' = 'push') => {
     activeSearchControllerRef.current?.abort();
     const path = pathOfRoute(next);
-    if (stage !== 'workspace' || how === 'replace') history.replaceState({ workspace: historyScope.current, route: next }, '', path);
-    else if (path !== pathOfRoute(liveRoute.current)) history.pushState({ workspace: historyScope.current, route: next }, '', path);
+    const at = historyAt();
+    if (replaceNext.current) how = 'replace';
+    replaceNext.current = false;
+    if (stage !== 'workspace' || how === 'replace') history.replaceState({ workspace: historyScope.current, route: next, at }, '', path);
+    else if (path !== pathOfRoute(liveRoute.current)) history.pushState({ workspace: historyScope.current, route: next, at: at + 1 }, '', path);
+    shownAt.current = historyAt();
     showRoute(next);
   };
   /** Opens or closes the record that belongs to the page. The address and the Back button follow. */
@@ -805,6 +834,17 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     if (stage !== 'workspace') return;
     window.history.scrollRestoration = 'manual';
     const back = (e: PopStateEvent) => {
+      const by = historyAt() - shownAt.current;
+      if (leaveGuard.ask && by && !passGuard.current) {
+        // Something typed is not saved. Stay on the page, ask, and only then go.
+        passGuard.current = true;
+        window.history.go(-by);
+        leaveGuard.ask(() => window.history.go(by));
+        return;
+      }
+      if (passGuard.current && !by) { passGuard.current = false; return; }
+      passGuard.current = false;
+      shownAt.current = historyAt();
       const known = e.state?.workspace === historyScope.current ? (e.state.route as WorkspaceRoute) : null;
       showRoute(known ?? routeOfPath(window.location.pathname + window.location.search) ?? { view: 'home' });
     };
@@ -838,16 +878,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [projectList, setProjects] = useState<LocalProject[]>([]);
   // The device keeps Projects by identifier and the server by date, so the order is set here, once, for every list.
   const projects = useMemo(() => [...projectList].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })), [projectList]);
+  const browserProjects = useMemo(() => projects.map((project) => ({ ...project, description: firstWords(project.aboutContent) })), [projects]);
   const [sections, setSections] = useState<HierarchySectionItem[]>([]);
   const [subsections, setSubsections] = useState<HierarchySubsectionItem[]>([]);
   const [projectsLifecycleFilter, setProjectsLifecycleFilter] =
     useState<ProjectLifecycleState>('active');
-  const [expandedHierarchySections, setExpandedHierarchySections] = useState<
-    Record<string, boolean>
-  >({});
-  const [expandedHierarchySubsections, setExpandedHierarchySubsections] = useState<
-    Record<string, boolean>
-  >({});
   const [projectTeamData, setProjectTeamData] = useState<ProjectTeamViewData | null>(null);
   const [projectTeamLoading, setProjectTeamLoading] = useState(false);
   const [projectTeamError, setProjectTeamError] = useState<string | null>(null);
@@ -857,8 +892,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const DEFAULT_WS_PREFS: WorkSpaceViewPreferences = {
     showFolderCounts: true,
+    viewMode: 'details',
     sortBy: 'name',
-    columnOrder: ['description', 'stage', 'progress', 'referenceNumber', 'application'],
+    sortDirection: 'asc',
+    columnOrder: ['description', 'stage', 'progress', 'type', 'size', 'availability', 'referenceNumber', 'application'],
+    hiddenColumns: [],
     columnWidths: {},
     expandedFolderKeys: []
   };
@@ -866,6 +904,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [workSpaceConnections, setWorkSpaceConnections] = useState<WorkSpaceConnectionSummary[]>([]);
   /** The Project's folder on another computer, when this one has none for it. */
   const [folderElsewhere, setFolderElsewhere] = useState<string | null>(null);
+  /** The last list of each Project during this visit, for the time without a connection. Never written to the device. */
+  const seenFiles = useRef(new Map<string, { entries: WorkSpaceEntryItem[]; connections: WorkSpaceConnectionSummary[]; stages: WorkSpaceApprovedStage[] }>());
+  const [notLoadedOffline, setNotLoadedOffline] = useState(false);
+  const [projectFacts, setProjectFacts] = useState<ReadonlyMap<string, ProjectFacts>>();
   const [folderToMap, setFolderToMap] = useState<{ projectId: string; selectionToken: string; path: string } | null>(null);
   const [workSpaceApprovedStages, setWorkSpaceApprovedStages] = useState<WorkSpaceApprovedStage[]>([]);
   const [orgStageSettings, setOrgStageSettings] = useState<OrgStageConfigItem[]>([]);
@@ -1035,7 +1077,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const handleCopyQuickAccessLink = useCallback((pin: QuickAccessPinItem) => {
     const origin = window.location.origin;
-    let url = `${origin}/my-work/my_projects`;
+    let url = `${origin}/projects`;
     if (pin.targetKind === 'project') {
       url = `${origin}/projects/${pin.targetId}`;
     } else if (pin.targetKind === 'organisation_library_item' || pin.sectionScope === 'organisation_library') {
@@ -1083,7 +1125,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         const ctxId = scope === 'organisation_library' ? orgId : pin.projectId;
         if (ctxId) {
           try {
-            const listed = await desktopBridge.listSourceEntries({
+            const listed = await listAllSourceEntries(desktopBridge, {
               contextId: ctxId,
               sectionScope: scope,
               includeHidden: true
@@ -1113,8 +1155,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setActivePinId(pin.id);
       if (scope === 'organisation_library') setRoute({ view: 'library', item: pin.targetId });
       else if (pin.projectId) {
+        const folder = isFolder && scope === 'work_space';
         setRoute({
-          view: 'project', origin: 'my_work', projectId: pin.projectId, dashboardOpen: false, item: pin.targetId,
+          view: 'project', origin: 'my_work', projectId: pin.projectId, dashboardOpen: false, ...(folder ? { folder: pin.targetId } : { item: pin.targetId }),
           destination: scope === 'project_documents' ? 'documents' : scope === 'project_library' ? 'project_library' : 'work_space'
         });
       }
@@ -1216,7 +1259,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   };
   const canOpenSettings = role === 'admin' || role === 'owner';
   useWorkspaceShortcut('goHome', canNavigateByShortcut, () => navigateByShortcut({ view: 'home' }));
-  useWorkspaceShortcut('goMyWork', canNavigateByShortcut, () => navigateByShortcut({ view: 'my_work', section: 'my_projects' }));
+  useWorkspaceShortcut('goMyWork', canNavigateByShortcut, () => navigateByShortcut({ view: 'my_work', section: 'tasks' }));
   useWorkspaceShortcut('goTasks', canNavigateByShortcut, () => navigateByShortcut({ view: 'my_work', section: 'tasks' }));
   useWorkspaceShortcut('goBoards', canNavigateByShortcut, () => navigateByShortcut({ view: 'my_work', section: 'boards' }));
   useWorkspaceShortcut('goSchedule', canNavigateByShortcut, () => navigateByShortcut({ view: 'my_work', section: 'schedule' }));
@@ -1247,6 +1290,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     field.scrollIntoView({ block: 'center' });
     field.focus();
   });
+  const goBack = useRef<() => void>(() => undefined);
+  const goUp = useRef<(() => void) | undefined>(undefined);
   const sidebarKey = useRef(toggleSidebar);
   sidebarKey.current = toggleSidebar;
   useEffect(() => desktopBridge?.onOpenPage?.((page) => {
@@ -1293,8 +1338,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         const forward = mac ? event.metaKey && event.key === ']' : event.altKey && !event.ctrlKey && event.key === 'ArrowRight';
         if (back || forward) {
           event.preventDefault();
-          if (back) window.history.back(); else window.history.forward();
+          if (back) goBack.current(); else window.history.forward();
         }
+      }
+      if (!typing && !overlayOpen && event.key === 'ArrowUp' && !event.shiftKey && goUp.current && (mac ? event.metaKey && !event.altKey : event.altKey && !event.ctrlKey)) {
+        event.preventDefault();
+        goUp.current();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -1826,7 +1875,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       try {
         if (desktopBridge) {
           const [entryRes, connRes, remoteRes] = await Promise.all([
-            desktopBridge.listSourceEntries({
+            listAllSourceEntries(desktopBridge, {
               contextId: projectId,
               sectionScope: 'work_space',
               includeHidden: incHidden
@@ -1880,6 +1929,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 progress: 1,
                 referenceNumber: 1
               },
+              fileSizeBytes: e.sizeBytes ?? null,
               lastModifiedAt: e.lastModifiedAt ?? null,
               storageLocationLabel: e.storageLocationLabel ?? null,
               pinned: pinnedIds.has(e.primaryInclusionId)
@@ -1950,6 +2000,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 progress: 1,
                 referenceNumber: 1
               },
+              fileSizeBytes: e.fileSizeBytes,
               lastModifiedAt: e.lastModifiedAt,
               storageLocationLabel: e.storageLocationLabel,
               pinned: e.pinned,
@@ -1959,6 +2010,26 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           setWorkSpaceEntries(mapped);
           setWorkSpaceConnections(remote.connections);
           setWorkSpaceApprovedStages(remote.approvedStages);
+          setNotLoadedOffline(false);
+          seenFiles.current.set(projectId, { entries: mapped, connections: remote.connections, stages: remote.approvedStages });
+        } else {
+          const seen = seenFiles.current.get(projectId);
+          setNotLoadedOffline(!seen);
+          if (!seen) { setWorkSpaceEntries([]); setWorkSpaceConnections([]); }
+          if (seen) {
+            // Changes made offline are in the drafts, on top of the last list.
+            const drafts = new Map(savedDrafts.filter((d) => d.recordKind === 'section_file_context' && d.projectId === projectId).map((d) => [d.id, d]));
+            setWorkSpaceEntries(seen.entries.map((entry) => {
+              const draft = drafts.get(entry.inclusionId);
+              return !draft ? entry : {
+                ...entry, description: draft.content, syncState: draft.syncState,
+                stage: draft.stage !== undefined ? draft.stage : entry.stage, progress: draft.progress !== undefined ? draft.progress : entry.progress,
+                referenceNumber: draft.referenceNumber !== undefined ? draft.referenceNumber : entry.referenceNumber
+              };
+            }));
+            setWorkSpaceConnections(seen.connections);
+            setWorkSpaceApprovedStages(seen.stages);
+          }
         }
       } catch (err) {
         setWorkSpaceActionError(err instanceof Error ? err.message : 'Unable to load Work Space');
@@ -1981,6 +2052,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     if (!isOffline) {
       void webApiClient.getProject(route.projectId).catch((err) => {
         if (err instanceof ApiClientError && [403, 404].includes(err.statusCode)) {
+          seenFiles.current.delete(route.projectId);
           // A locally saved Project the server has not accepted yet is expected to 404; keep it (local-first).
           setProjects((prev) => prev.filter((p) => p.id !== route.projectId || p.syncState === 'pending_local'));
         }
@@ -1992,6 +2064,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       void refreshProjectWorkSpace(route.projectId);
     }
   }, [stage, routePage, isOffline, refreshProjectTeam, refreshProjectWorkSpace]);
+
+  useEffect(() => {
+    if (stage !== 'workspace' || route.view !== 'projects_browser' || isOffline) return;
+    let current = true;
+    webApiClient.getProjectFacts().then(({ facts }) => { if (current) setProjectFacts(new Map(facts.map((fact) => [fact.projectId, fact]))); }, () => undefined);
+    return () => { current = false; };
+  }, [stage, route.view, isOffline, projectList]);
 
   // Files change outside Creative Work OS, so the folder is read again when Work Space opens and when the person returns to the window.
   const openWorkSpaceId = stage === 'workspace' && route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen ? route.projectId : null;
@@ -2787,6 +2866,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setQuarantinedItems([]);
       setWorkSpaceEntries([]);
       setWorkSpaceConnections([]);
+      seenFiles.current.clear();
+      setProjectFacts(undefined);
       setWorkSpaceApprovedStages([]);
       setOrgStageSettings([]);
       setOrgManagedConnections([]);
@@ -3843,43 +3924,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     await hydrateFromBrowserStore();
   };
 
-  const buildMyProjectsHierarchy = (): HierarchyNode[] => {
-    const visibleProjects = projects.filter(
-      (p) => (p.lifecycle ?? 'active') === 'active' && Boolean(p.personallyInvolved)
-    );
-    const nodes: HierarchyNode[] = [];
-    for (const sec of sections) {
-      const subNodes: HierarchyNode[] = [];
-      for (const sub of subsections.filter((s) => s.sectionId === sec.id)) {
-        const subProjects = visibleProjects
-          .filter((p) => p.sectionId === sec.id && p.subsectionId === sub.id)
-          .map((p) => ({ id: p.id, label: p.name, kind: 'project' as const }));
-        if (subProjects.length > 0) {
-          subNodes.push({
-            id: sub.id,
-            label: sub.name,
-            kind: 'subsection',
-            children: subProjects
-          });
-        }
-      }
-      const directSectionProjects = visibleProjects
-        .filter((p) => p.sectionId === sec.id && !p.subsectionId)
-        .map((p) => ({ id: p.id, label: p.name, kind: 'project' as const }));
-      if (subNodes.length > 0 || directSectionProjects.length > 0) {
-        nodes.push({
-          id: sec.id,
-          label: sec.name,
-          kind: 'section',
-          children: [...subNodes, ...directSectionProjects]
-        });
-      }
-    }
-    for (const p of visibleProjects.filter((proj) => !proj.sectionId)) {
-      nodes.push({ id: p.id, label: p.name, kind: 'project' });
-    }
-    return nodes;
-  };
+  const openFolders = route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen ? folderTrail(workSpaceEntries, workSpaceConnections, route.folder) : [];
 
   // Pre-Home surfaces (rendered BEFORE any authenticated workspace chrome or Org navigation!)
   const [layouts, setLayouts] = useState<LayoutStore['layouts']>({});
@@ -4500,6 +4545,53 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       ) : null}
     </div>
   ) : null;
+  /** From the area to the open page, for the first row of every page. Names come from what is already on screen. */
+  const pagePath = ((): PageNavProps['path'] => {
+    const last = (label: string) => [{ label }];
+    const steps = ((): PageNavProps['path'] => {
+      switch (route.view) {
+        case 'my_work': return [{ label: 'My Work' }, { label: { boards: 'Boards', tasks: 'Tasks', schedule: 'Schedule', meetings: 'Meetings' }[route.section], onOpen: () => setRoute({ view: 'my_work', section: route.section }) }];
+        case 'projects_browser': {
+          const sub = subsections.find((x) => x.id === route.folder);
+          const sec = sections.find((x) => x.id === (sub?.sectionId ?? route.folder));
+          return [{ label: 'Projects', onOpen: () => setRoute({ view: 'projects_browser' }) }, ...(sec ? [{ label: sec.name, onOpen: () => setRoute({ view: 'projects_browser', folder: sec.id }) }] : []), ...(sub ? [{ label: sub.name }] : [])];
+        }
+        case 'project': {
+          const project = projects.find((x) => x.id === route.projectId);
+          const all = { label: 'Projects', onOpen: () => setRoute({ view: 'projects_browser' }) };
+          if (!project || project.lifecycle === 'trashed') return [all, { label: 'Not available' }];
+          const open = (extra: { destination?: ProjectDestination; folder?: string }) => () => setRoute({ view: 'project', origin: 'projects', projectId: project.id, destination: 'work_space', dashboardOpen: false, ...extra });
+          const tab = { label: PROJECT_TABS.find((x) => x.id === route.destination)?.label ?? 'Work Space', onOpen: open({ destination: route.destination }) };
+          return [all, { label: project.name, onOpen: open({}) }, ...(route.dashboardOpen ? last('Dashboard') : [tab, ...(route.destination === 'work_space' ? (openFolders.length > 1 && openFolders[0]!.name === project.name ? openFolders.slice(1) : openFolders).map(({ id, name }) => ({ label: name, onOpen: open({ folder: id }) })) : [])])];
+        }
+        case 'library': return [{ label: 'Library', onOpen: () => setRoute({ view: 'library' }) }];
+        case 'chat': return last('Chat');
+        case 'people': return [{ label: 'People', onOpen: () => setRoute({ view: 'people' }) }, ...last(route.list === 'teams' ? 'Teams' : 'Members')];
+        case 'contacts': return [{ label: 'Contacts', onOpen: () => setRoute({ view: 'contacts' }) }, ...last(route.list === 'companies' ? 'Companies' : 'People')];
+        case 'org_settings': return [{ label: 'Organisation Settings', onOpen: () => setRoute({ view: 'org_settings', tab: 'general' }) }, ...last({ general: 'Studio details', connections: 'Connections', billing: 'Subscription & Billing', management: 'Organisation Management' }[route.tab])];
+        case 'profile': return [{ label: 'Settings', onOpen: () => setRoute({ view: 'profile', tab: 'preferences' }) }, ...last({ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts' }[route.tab])];
+        case 'notifications': return last('Notifications');
+        case 'help': return [{ label: 'Help & Guides', onOpen: () => setRoute({ view: 'help' }) }];
+        default: return [];
+      }
+    })();
+    return route.ask ? [...steps, { label: 'AI & Search' }] : steps;
+  })();
+  const parentStep = pagePath.slice(0, -1).reverse().find((step) => step.onOpen);
+  goBack.current = () => {
+    if (historyAt() > 0) { window.history.back(); return; }
+    // Opened from a link or a new window: the place above, without a page in between that Back would return to.
+    const leave = () => {
+      const target = route.view === 'project' && !openFolders.length ? { view: 'projects_browser' as const } : null;
+      if (target || !parentStep) { setRoute(target ?? { view: 'home' }, 'replace'); return; }
+      replaceNext.current = true;
+      parentStep.onOpen!();
+    };
+    if (leaveGuard.ask) leaveGuard.ask(leave); else leave();
+  };
+  goUp.current = route.view === 'project' && route.folder && openFolders.length ? () => setRoute({ ...route, item: undefined, folder: openFolders.at(-2)?.id })
+    : route.view === 'projects_browser' && route.folder ? () => setRoute({ view: 'projects_browser', folder: subsections.find((x) => x.id === route.folder)?.sectionId }) : undefined;
+  const pageNav: PageNavProps = { onBack: () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onUp: goUp.current, path: pagePath };
   const renderMainNonHomeContent = () => {
     if (route.view === 'project') {
       const currentProj = projects.find((p) => p.id === route.projectId);
@@ -4541,72 +4633,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     switch (route.view) {
       case 'notifications': return notificationList(false);
       case 'my_work':
-        if (route.section === 'my_projects') {
-          return (
-            <ProjectsBrowserView
-              mode="my_projects"
-              loadState={listState('projects')}
-              projects={projects}
-              sections={sections}
-              subsections={subsections}
-              canCreateProject={false}
-              canManageHierarchy={false}
-              readOnlyOrg={orgLifecycle === 'restricted'}
-              isOffline={isOffline}
-              expandedSections={expandedHierarchySections}
-              onToggleSection={(sectionId) =>
-                setExpandedHierarchySections((prev) => ({
-                  ...prev,
-                  [sectionId]: !(prev[sectionId] ?? true)
-                }))
-              }
-              expandedSubsections={expandedHierarchySubsections}
-              onToggleSubsection={(subsectionId) =>
-                setExpandedHierarchySubsections((prev) => ({
-                  ...prev,
-                  [subsectionId]: !(prev[subsectionId] ?? true)
-                }))
-              }
-              onOpenProject={openPersonalProject}
-              pinnedProjectIds={pinnedProjectIds}
-              onTogglePinProject={(projectId, projectName, currentlyPinned) =>
-                handleToggleQuickAccessPin({
-                  targetKind: 'project',
-                  targetId: projectId,
-                  projectId,
-                  label: projectName,
-                  currentlyPinned
-                })
-              }
-              onMoveProject={(projectId, sectionId, subsectionId, expectedHierarchyRevision) =>
-                webApiClient
-                  .moveProjectHierarchy(projectId, {
-                    sectionId,
-                    subsectionId,
-                    expectedHierarchyRevision
-                  })
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Move failed');
-                  })
-              }
-              onArchiveProject={(projectId) => setArchiveTargetId(projectId)}
-              onExportProject={(projectId, label) => setExportTarget({ scope: 'project', projectId, label })}
-              onCopyProjectLink={copyProjectLink}
-              onAddProjectToBoard={(projectId, label) => setBoardRecord({ targetKind: 'project', targetId: projectId, label, projectId })}
-              onTrashProject={(projectId) =>
-                webApiClient
-                  .trashProject(projectId)
-                  .then(async () => {
-                    await Promise.all([syncWorkspaceState(), refreshQuickAccessPins()]);
-                  })
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Delete failed');
-                  })
-              }
-            />
-          );
-        }
         if (route.section === 'tasks') {
           return renderTasks('my_work');
         }
@@ -4826,31 +4852,22 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               </div>
             ) : null}
             <ProjectsBrowserView
-              mode="global"
               loadState={listState('projects')}
-              projects={projects}
+              onReload={() => void syncWorkspaceState()}
+              projects={browserProjects}
               sections={sections}
               subsections={subsections}
+              facts={projectFacts}
+              view={workSpacePreferences.projectsView}
+              onChangeView={(patch) => handleUpdateWorkSpacePreferences({ ...workSpacePreferences, projectsView: { ...workSpacePreferences.projectsView, ...patch } })}
+              folderId={route.folder ?? null}
+              onOpenFolder={(folder) => setRoute({ view: 'projects_browser', ...(folder ? { folder } : {}) })}
               lifecycleFilter={projectsLifecycleFilter}
               onChangeLifecycleFilter={setProjectsLifecycleFilter}
               canCreateProject={orgLifecycle !== 'restricted'}
               canManageHierarchy={(role === 'admin' || role === 'owner') && !isOffline}
               readOnlyOrg={orgLifecycle === 'restricted' || isOffline}
               isOffline={isOffline}
-              expandedSections={expandedHierarchySections}
-              onToggleSection={(sectionId) =>
-                setExpandedHierarchySections((prev) => ({
-                  ...prev,
-                  [sectionId]: !(prev[sectionId] ?? true)
-                }))
-              }
-              expandedSubsections={expandedHierarchySubsections}
-              onToggleSubsection={(subsectionId) =>
-                setExpandedHierarchySubsections((prev) => ({
-                  ...prev,
-                  [subsectionId]: !(prev[subsectionId] ?? true)
-                }))
-              }
               onOpenNewProject={openNewProjectDialog}
               pinnedProjectIds={pinnedProjectIds}
               onTogglePinProject={(projectId, projectName, currentlyPinned) =>
@@ -4976,10 +4993,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               { id: 'copy-link', label: 'Copy link', onSelect: () => copyProjectLink(proj.id) },
               ...(proj.effectiveAccess === 'full' && !isOffline ? [{ id: 'export', label: 'Export Project Data', onSelect: () => setExportTarget({ scope: 'project', projectId: proj.id, label: proj.name }) }] : [])
             ]}
-            onOpenDashboard={() => setRoute({ ...route, dashboardOpen: !route.dashboardOpen, item: undefined })}
+            onOpenDashboard={() => setRoute({ ...route, dashboardOpen: !route.dashboardOpen, item: undefined, folder: undefined })}
             onSelectDestination={(dest) => {
               setTemporaryDashboardFilter(null);
-              setRoute({ ...route, destination: dest, dashboardOpen: false, item: undefined });
+              setRoute({ ...route, destination: dest, dashboardOpen: false, item: undefined, folder: undefined });
             }}
             dashboardContent={
               askOpen ? (
@@ -4997,16 +5014,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   isOffline={isOffline}
                   onSubmitAskQuery={submitQuery}
                   onOpenSchedule={() =>
-                    setRoute({ ...route, dashboardOpen: false, destination: 'project_schedule', item: undefined })
+                    setRoute({ ...route, dashboardOpen: false, destination: 'project_schedule', item: undefined, folder: undefined })
                   }
                   onOpenMeeting={(meetingId) => openMeeting(meetingId, proj.id)}
                   onDrillDownWorkSpace={(filter) => {
                     setTemporaryDashboardFilter(filter as { progress?: '__UNSET__' | 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete'; stage?: string }); // view maps Not set → '__UNSET__'
-                    setRoute({ ...route, dashboardOpen: false, destination: 'work_space', item: undefined });
+                    setRoute({ ...route, dashboardOpen: false, destination: 'work_space', item: undefined, folder: undefined });
                   }}
                   chartsKey={`cwos_dashboard_hidden_charts:${accountIdState}`}
                   onDrillDownTasks={(filter) => {
-                    setRoute({ ...route, dashboardOpen: false, destination: 'project_tasks', item: undefined });
+                    setRoute({ ...route, dashboardOpen: false, destination: 'project_tasks', item: undefined, folder: undefined });
                     setTaskDrillDown(filter);
                   }}
                 />
@@ -5603,6 +5620,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 } : null}
                 entries={workSpaceEntries}
                 connections={workSpaceConnections}
+                folderId={route.folder ?? null}
+                onOpenFolder={(folder) => setRoute({ ...route, item: undefined, folder: folder ?? undefined })}
+                notLoadedOffline={notLoadedOffline && isOffline && !desktopBridge}
+                onReload={() => void refreshProjectWorkSpace(proj.id)}
+                onCopyLink={(entry) => {
+                  const link = `${window.location.origin}${pathOfRoute({ view: 'project', projectId: proj.id, destination: 'work_space', dashboardOpen: false, ...(entry.isDirectory ? { folder: entry.inclusionId } : { item: entry.inclusionId }) })}`;
+                  navigator.clipboard.writeText(link).then(() => showToast('Link copied'), () => showToast('The link could not be copied.'));
+                }}
+                onAddToBoard={(entry) => setBoardRecord({ targetKind: 'source_inclusion', targetId: entry.inclusionId, label: entry.displayName, projectId: proj.id })}
                 approvedStages={workSpaceApprovedStages}
                 preferences={workSpacePreferences}
                 temporaryDashboardFilter={temporaryDashboardFilter}
@@ -7200,7 +7226,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           activeSearchControllerRef.current?.abort();
           setActivePinId(null);
           if (dest === 'home') setRoute({ view: 'home' });
-          if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
+          if (dest === 'my_work') setRoute({ view: 'my_work', section: 'tasks' });
           if (dest === 'projects') setRoute({ view: 'projects_browser' });
           if (dest === 'library') setRoute({ view: 'library' });
           if (dest === 'people') setRoute({ view: 'people' });
@@ -7277,7 +7303,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   : undefined
               }
               onNavigate={(dest) => {
-                if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
+                if (dest === 'my_work') setRoute({ view: 'my_work', section: 'tasks' });
                 if (dest === 'projects') setRoute({ view: 'projects_browser' });
                 if (dest === 'library') setRoute({ view: 'library' });
                 if (dest === 'chat') setRoute({ view: 'chat' });
@@ -7311,28 +7337,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         composerScope={route.view === 'project' ? 'project' : 'workspace'}
         composerSubmitting={isSearchLoading}
         aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-        activeSidebarSection={
-          effectiveActivePinId
-            ? null
-            : route.view === 'my_work'
-              ? route.section
-              : route.view === 'project' && route.origin === 'my_work'
-                ? 'my_projects'
-                : null
-        }
+        pageNav={pageNav}
+        activeSidebarSection={!effectiveActivePinId && route.view === 'my_work' ? route.section : null}
         onSelectSidebarSection={(section) => {
           setActivePinId(null);
           setRoute({ view: 'my_work', section });
         }}
-        myProjectsHierarchy={buildMyProjectsHierarchy()}
-        selectedProjectId={
-          effectiveActivePinId
-            ? null
-            : route.view === 'project' && route.origin === 'my_work'
-              ? route.projectId
-              : null
-        }
-        onSelectProject={openPersonalProject}
         quickAccessPins={userPins}
         activePinId={effectiveActivePinId}
         quickAccessStorageKey={membershipId ? `cwos-quick-access-${membershipId}` : undefined}

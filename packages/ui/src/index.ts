@@ -77,3 +77,6 @@ export * from './control-center/ControlCenterWorkspace';
 export * from './shell/AiSearchWindow';
 export * from './projects/FileParts';
 export { useNarrow } from './components/useNarrow';
+export * from './explorer/Explorer';
+export * from './explorer/projectFacts';
+export type { PageNavProps } from './shell/PageNav';

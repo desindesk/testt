@@ -320,22 +320,34 @@ export function evaluateLibraryOperationPolicy(params: {
   return { allowed: true };
 }
 
-export type WorkSpaceSortBy = 'name' | 'stage' | 'progress' | 'application';
+export type WorkSpaceSortBy = 'name' | 'stage' | 'progress' | 'application' | 'type' | 'size';
 
 export type WorkSpaceMetadataColumnKey =
   | 'description'
   | 'stage'
   | 'progress'
   | 'referenceNumber'
-  | 'application';
+  | 'application'
+  | 'type'
+  | 'size'
+  | 'availability';
 
 export const DEFAULT_WORK_SPACE_COLUMN_ORDER: readonly WorkSpaceMetadataColumnKey[] = [
   'description',
   'stage',
   'progress',
+  'type',
+  'size',
+  'availability',
   'referenceNumber',
   'application'
 ];
+
+/** The type of a file as people name it, from its extension: "DWG", "PDF". Empty without one. */
+export function fileTypeOf(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot > 0 && dot < fileName.length - 1 ? fileName.slice(dot + 1).toUpperCase() : '';
+}
 
 export interface WorkSpaceFilterCriteria {
   stage?: string | '__UNSET__';
@@ -398,6 +410,7 @@ export interface SortableWorkSpaceFileRow {
   stage?: string | null;
   progress?: WorkSpaceProgress | null;
   application?: string | null;
+  sizeBytes?: number | null;
 }
 
 const PROGRESS_SORT_RANK: Record<WorkSpaceProgress, number> = {
@@ -407,28 +420,32 @@ const PROGRESS_SORT_RANK: Record<WorkSpaceProgress, number> = {
   Complete: 4
 };
 
+/** Files without the value come last in both directions, as an empty value says nothing about order. */
 export function sortWorkSpaceFiles<T extends SortableWorkSpaceFileRow>(
   files: readonly T[],
-  sortBy: WorkSpaceSortBy = 'name'
+  sortBy: WorkSpaceSortBy = 'name',
+  direction: 'asc' | 'desc' = 'asc'
 ): T[] {
-  return [...files].sort((a, b) => {
-    if (sortBy === 'stage') {
-      const sa = a.stage?.trim() || '\uffff';
-      const sb = b.stage?.trim() || '\uffff';
-      const cmp = sa.localeCompare(sb, undefined, { sensitivity: 'base' });
-      if (cmp !== 0) return cmp;
-    } else if (sortBy === 'progress') {
-      const pa = a.progress ? PROGRESS_SORT_RANK[a.progress] : 99;
-      const pb = b.progress ? PROGRESS_SORT_RANK[b.progress] : 99;
-      if (pa !== pb) return pa - pb;
-    } else if (sortBy === 'application') {
-      const aa = a.application?.trim() || '\uffff';
-      const ab = b.application?.trim() || '\uffff';
-      const cmp = aa.localeCompare(ab, undefined, { sensitivity: 'base' });
-      if (cmp !== 0) return cmp;
-    }
-    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-  });
+  const names = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+  const turn = direction === 'desc' ? -1 : 1;
+  const valueOf = (file: T): string | number | null => {
+    if (sortBy === 'progress') return file.progress ? PROGRESS_SORT_RANK[file.progress] : null;
+    if (sortBy === 'size') return file.sizeBytes ?? null;
+    if (sortBy === 'type') return fileTypeOf(file.name) || null;
+    return sortBy === 'name' ? null : file[sortBy]?.trim() || null;
+  };
+  return files
+    .map((file) => ({ file, value: valueOf(file) }))
+    .sort((a, b) => {
+      if (a.value !== b.value) {
+        if (a.value === null) return 1;
+        if (b.value === null) return -1;
+        const order = typeof a.value === 'number' && typeof b.value === 'number' ? a.value - b.value : names.compare(String(a.value), String(b.value));
+        if (order) return order * turn;
+      }
+      return names.compare(a.file.name, b.file.name) * (sortBy === 'name' ? turn : 1);
+    })
+    .map(({ file }) => file);
 }
 
 export function filterWorkSpaceFiles<T extends SortableWorkSpaceFileRow>(

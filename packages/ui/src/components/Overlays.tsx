@@ -99,7 +99,7 @@ export const PopoverMenu: React.FC<{
   triggerLabel: React.ReactNode | ((open: boolean) => React.ReactNode);
   triggerClassName?: string;
   triggerTitle?: string;
-  triggerVariant?: 'primary' | 'ghost';
+  triggerVariant?: 'primary' | 'secondary' | 'ghost';
   triggerTestId?: string;
   /** The open page is one of the items. */
   triggerCurrent?: boolean;

@@ -57,7 +57,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await page.getByLabel(/Project name/i).fill('Offline Civic Library');
     await expect(page.getByTestId('confirm-new-project')).toBeDisabled();
     await page.keyboard.press('Escape');
-    await page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' }).click();
+    await page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' }).dblclick();
     await expect(page.getByRole('heading', { name: 'Offline Civic Library' })).toBeVisible();
 
     // Save an offline Project Note in Overview -> persists inside IndexedDB
@@ -74,7 +74,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await expect(
       page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' })
     ).toBeVisible();
-    await page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' }).click();
+    await page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' }).dblclick();
     await openTab(page, 'notes');
     await expectStoredNote(page, 'Foundation Concept', 'Piled raft slab detail');
 
@@ -112,7 +112,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await expect(syncedProjRow).toBeVisible();
 
     // Open Offline Civic Library -> Overview so the IndexedDB Note is shown at its synced revision
-    await syncedProjRow.click();
+    await syncedProjRow.dblclick();
     await openTab(page, 'notes');
     await expect(noteRow(page, 'Foundation Concept')).toBeVisible();
     // The browser's own autosaves must never conflict with each other
@@ -290,7 +290,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.evaluate(() => window.dispatchEvent(new Event('offline')));
     // Said once, the first time this browser works offline (UX-146).
     await expect(mPage.getByTestId('toast')).toContainText('kept in this browser');
-    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Trashed Field Project' }).click();
+    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Trashed Field Project' }).dblclick();
     await openTab(mPage, 'notes');
     await writeNote(mPage, 'Mobile Field Memo', 'Measure footing elevation', 'Saved locally');
 
@@ -315,7 +315,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
 
     // MOB-02: IndexedDB eviction wipes browser cache without claiming synced cloud state; limitation disclosed
     await mPage.getByRole('banner').getByRole('button', { name: 'Projects', exact: true }).click();
-    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).click();
+    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).dblclick();
     await openTab(mPage, 'notes');
     await expect(mPage.getByText(/Offline work is kept in this browser/i)).toHaveCount(0);
 
@@ -336,7 +336,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.evaluate(() => window.dispatchEvent(new Event('online')));
     await mPage.reload();
     await openModule(mPage, 'projects');
-    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).click();
+    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).dblclick();
     await openTab(mPage, 'notes');
     await expect(mPage.getByText('Pre-Eviction Local Note')).toHaveCount(0);
     // The full text stays where the person can look it up.

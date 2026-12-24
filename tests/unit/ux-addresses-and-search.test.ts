@@ -94,7 +94,7 @@ describe('Help (UX-141)', () => {
       expect(`${topic.title} ${topic.summary}`).not.toMatch(/MVP|Recently deleted|Overview|→|->/);
     }
     const project = (destination: string) => helpPageOf({ view: 'project', projectId: A, destination, dashboardOpen: false } as WorkspaceRoute);
-    const pages = [...['my_projects', 'boards', 'tasks', 'schedule', 'meetings'].map((section) => helpPageOf({ view: 'my_work', section } as WorkspaceRoute)), ...['work_space', 'about', 'notes', 'documents', 'project_tasks', 'project_schedule', 'project_meetings', 'project_library', 'team', 'contacts'].map(project),
+    const pages = [...['boards', 'tasks', 'schedule', 'meetings'].map((section) => helpPageOf({ view: 'my_work', section } as WorkspaceRoute)), ...['work_space', 'about', 'notes', 'documents', 'project_tasks', 'project_schedule', 'project_meetings', 'project_library', 'team', 'contacts'].map(project),
       ...['home', 'projects_browser', 'library', 'people', 'contacts', 'chat', 'notifications', 'org_settings'].map((view) => helpPageOf({ view } as WorkspaceRoute)), ...['info', 'security', 'preferences', 'notifications', 'shortcuts'].map((tab) => helpPageOf({ view: 'profile', tab } as WorkspaceRoute))];
     for (const page of new Set(pages)) expect(HELP_TOPICS.some((t) => t.pages?.includes(page)), page).toBe(true);
   });

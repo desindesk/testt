@@ -322,7 +322,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
       appearance: 'light',
       viewport: '1280x800',
       renderer: 'chromium',
-      state: 'My Projects + populated Pin sidebar',
+      state: 'Tasks + populated Pin sidebar',
     });
 
     // Visual Boards Home + Studio Canvas

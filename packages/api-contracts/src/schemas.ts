@@ -423,15 +423,28 @@ export const UpdateOrgWorkSpaceStagesRequestSchema = z.object({
 });
 export type UpdateOrgWorkSpaceStagesRequest = z.infer<typeof UpdateOrgWorkSpaceStagesRequestSchema>;
 
+const WorkSpaceColumnSchema = z.enum(['description', 'stage', 'progress', 'type', 'size', 'availability', 'referenceNumber', 'application']);
+
 export const UserWorkSpacePreferencesSchema = z.object({
   showFolderCounts: z.boolean().default(true),
-  sortBy: z.enum(['name', 'stage', 'progress', 'application']).default('name'),
-  columnOrder: z
-    .array(z.enum(['description', 'stage', 'progress', 'referenceNumber', 'application']))
-    .length(5)
-    .default(['description', 'stage', 'progress', 'referenceNumber', 'application']),
-  columnWidths: z.record(z.number().int().min(80).max(600)).default({}),
-  expandedFolderKeys: z.array(z.string().max(500)).default([])
+  viewMode: z.enum(['details', 'tiles']).default('details'),
+  sortBy: z.enum(['name', 'stage', 'progress', 'application', 'type', 'size']).default('name'),
+  sortDirection: z.enum(['asc', 'desc']).default('asc'),
+  // People who saved an order before Type, Size and Availability existed have five columns. The app adds the rest.
+  columnOrder: z.array(WorkSpaceColumnSchema).max(8).default(['description', 'stage', 'progress', 'type', 'size', 'availability', 'referenceNumber', 'application']),
+  hiddenColumns: z.array(WorkSpaceColumnSchema).max(8).default([]),
+  columnWidths: z.record(z.number().int().min(60).max(600)).default({}),
+  expandedFolderKeys: z.array(z.string().max(500)).default([]),
+  /** The Projects page keeps its own choices. */
+  projectsView: z.object({
+    viewMode: z.enum(['details', 'tiles']),
+    sortBy: z.enum(['name', 'stage', 'progress', 'owner']),
+    sortDirection: z.enum(['asc', 'desc']),
+    hiddenColumns: z.array(z.enum(['description', 'stage', 'progress', 'owner', 'storage', 'state'])).max(6),
+    columnWidths: z.record(z.number().int().min(60).max(600)),
+    /** Folded Sections and Subsections. */
+    collapsed: z.array(z.string().max(80)).max(2000)
+  }).partial().default({})
 });
 export type UserWorkSpacePreferences = z.infer<typeof UserWorkSpacePreferencesSchema>;
 
