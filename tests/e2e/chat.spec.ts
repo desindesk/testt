@@ -18,6 +18,8 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   const benContext = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const ben = await benContext.newPage();
   ben.on('pageerror', (e) => errors.push(e.message));
+  // A step that hangs names itself instead of using up the whole test's time.
+  for (const p of [page, ben]) p.setDefaultTimeout(30_000);
   await ben.goto(`/?invite=${encodeURIComponent(invitationToken)}`);
   await ben.getByTestId('invite-signin-btn').click();
   await ben.getByTestId('auth-provider-google').click();
@@ -192,5 +194,7 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await expect(page.getByTestId('chat-conversation').first()).toBeVisible();
   await openProject(page, projectId);
   expect(errors).toEqual([]);
+  // Ends the live Chat connection first. Closing the context with it open can wait without end.
+  await ben.goto('about:blank');
   await benContext.close();
 });

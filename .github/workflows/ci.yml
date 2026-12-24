@@ -49,6 +49,13 @@ jobs:
       - run: npm run test:sandbox
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: test-results
+          retention-days: 7
+          if-no-files-found: ignore
 
   desktop-platform-matrix:
     name: Electron, SafeStorage & Native C++ Toolchain Matrix (Windows / macOS)
