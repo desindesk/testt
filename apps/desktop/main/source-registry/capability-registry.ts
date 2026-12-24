@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {
   DomainError,
@@ -62,7 +63,7 @@ export interface BoundConnectionRecord {
   displayName?: string;
   providerAccountRef?: string;
   providerKind: StorageProviderKind;
-  sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'note_attachment';
+  sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'note_attachment' | 'personal_workspace';
   scopeOwnership: 'personal' | 'organisation';
   isFolderRoot: boolean;
   entriesByIdentityId: Map<string, BoundConnectionEntry>;
@@ -125,6 +126,19 @@ export interface SectionMetadataEntry {
   rowRevision: number;
   fieldRevisions: Record<'description' | 'stage' | 'progress' | 'referenceNumber', number>;
   updatedAt: string;
+}
+
+const plain = (target: string) => (process.platform === 'linux' ? path.resolve(target) : path.resolve(target).toLowerCase());
+const sameFile = (a: string, b: string) => plain(a) === plain(b);
+const isInside = (folder: string, target: string) => plain(target).startsWith(plain(folder).endsWith(path.sep) ? plain(folder) : plain(folder) + path.sep);
+
+/** A registered folder is read through, so a whole drive or a personal home folder is never accepted as one. */
+export async function assertNotWholeDisk(folder: string): Promise<void> {
+  const real = await fs.realpath(folder).catch(() => path.resolve(folder));
+  const home = await fs.realpath(os.homedir()).catch(() => os.homedir());
+  if (sameFile(path.parse(real).root, real) || sameFile(real, home) || isInside(real, home)) {
+    throw new DomainError('VALIDATION_ERROR', 'Choose one folder, not a whole drive or your personal folder.');
+  }
 }
 
 export function isNetworkUncOrSmbPath(targetPath: string): boolean {
@@ -272,16 +286,85 @@ export class SourceCapabilityRegistry {
     contextId: string;
     sectionScope: BoundConnectionRecord['sectionScope'];
     scopeOwnership?: 'personal' | 'organisation';
-  }): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
+  }): Promise<BoundConnectionRecord & { rootInclusionId: string; already: boolean }> {
     const ticket = this.consumeValidTicket(params.selectionToken, params.contextId);
-    return this.connectPath({
+    if (ticket.selectionKind === 'folder') await assertNotWholeDisk(ticket.resolvedPath);
+    const personal = params.sectionScope === 'personal_workspace';
+    return this.registerOnce({
       contextId: params.contextId,
       rootPath: ticket.resolvedPath,
       providerKind: ticket.providerKind,
       sectionScope: params.sectionScope,
-      scopeOwnership: params.scopeOwnership ?? 'organisation',
-      isFolderRoot: ticket.selectionKind === 'folder'
+      scopeOwnership: personal ? 'personal' : params.scopeOwnership ?? 'organisation',
+      isFolderRoot: ticket.selectionKind === 'folder',
+      ...(personal ? { publication: { done: false } } : {})
     });
+  }
+
+  /** A registered folder itself. The scan lists only what is inside, so the folder answers to the id of its connection. */
+  private rootOf(id: string) {
+    const connection = this.connections.get(id);
+    if (!connection?.isFolderRoot || connection.state === 'disconnected') return undefined;
+    const name = connection.displayName ?? (path.basename(connection.rootPath) || connection.rootPath);
+    const availability: SourceAvailabilityState = connection.state === 'connected' || connection.state === 'unindexed_unsupported' ? 'available' : 'temporarily_unavailable';
+    const inclusion: BoundInclusionState = {
+      inclusionId: id, connectionId: id, contextId: connection.contextId, sectionScope: connection.sectionScope, physicalIdentityId: id,
+      isFolderRoot: true, displayName: name, relativePath: '', availability, hiddenFromSection: false, isDisconnected: false
+    };
+    return { connection, fullPath: connection.rootPath, entry: { relativePath: '', name, isDirectory: true, evidence: { providerKind: connection.providerKind, observedName: name } } as ObservedFileEntry, inclusion };
+  }
+
+  isRootFolder(id: string): boolean {
+    return Boolean(this.rootOf(id));
+  }
+
+  /** A file, a folder inside a registered folder, or that folder itself. */
+  getSource(id: string): BoundInclusionState {
+    return this.rootOf(id)?.inclusion ?? this.getInclusion(id);
+  }
+
+  /** Shows a file this process has already resolved and authorised in the Work Space of one more Project. */
+  linkIntoProject(source: BoundInclusionState, projectId: string): Promise<BoundConnectionRecord & { rootInclusionId: string; already: boolean }> {
+    const { connection, fullPath, entry } = this.resolveVerifiedSourcePath(source.physicalIdentityId, source.contextId);
+    if (this.isCloudKind(connection.providerKind)) {
+      throw new DomainError('PRECONDITION_FAILED', 'Files of a cloud account that is read online are added in the Project itself.');
+    }
+    return this.registerOnce({
+      contextId: projectId, rootPath: fullPath, providerKind: connection.providerKind, sectionScope: 'work_space', scopeOwnership: 'organisation',
+      isFolderRoot: entry.isDirectory, publication: { done: false }
+    }, true);
+  }
+
+  private readonly registering = new Map<string, Promise<unknown>>();
+  /** One place never holds the same path twice, also when a person clicks twice. */
+  private async registerOnce(base: Parameters<SourceCapabilityRegistry['connectPath']>[0], alsoInsideFolders = false): Promise<BoundConnectionRecord & { rootInclusionId: string; already: boolean }> {
+    const key = `${base.contextId}:${base.sectionScope}`;
+    const before = this.registering.get(key) ?? Promise.resolve();
+    const run = before.catch(() => undefined).then(async () => {
+      for (const conn of this.connections.values()) {
+        if (conn.contextId !== base.contextId || conn.sectionScope !== base.sectionScope || conn.state === 'disconnected') continue;
+        // A file chosen in the picker may also be in a registered folder: it then stays when that folder is disconnected.
+        if (sameFile(conn.rootPath, base.rootPath) && conn.isFolderRoot) return Object.assign({ ...conn }, { rootInclusionId: conn.connectionId, already: true });
+        if (!alsoInsideFolders && !sameFile(conn.rootPath, base.rootPath)) continue;
+        for (const known of conn.entriesByIdentityId.values()) {
+          if (sameFile(known.fullPath, base.rootPath) && !this.inclusions.get(known.inclusionId)?.isDisconnected) return Object.assign({ ...conn }, { rootInclusionId: known.inclusionId, already: true });
+        }
+      }
+      const made = await this.connectPath(base);
+      if (made.state !== 'connected' && made.state !== 'unindexed_unsupported') {
+        this.forgetConnection(made.connectionId);
+        throw new DomainError('PRECONDITION_FAILED', 'Storage is currently unavailable.');
+      }
+      return Object.assign(made, { already: false });
+    });
+    this.registering.set(key, run);
+    return run;
+  }
+
+  /** The Projects that also hold this file, through their own registration of it or of a folder above it. */
+  projectsHolding(fullPath: string): Array<{ contextId: string; sectionScope: SectionScopeKind }> {
+    return [...this.connections.values()].filter((conn) => conn.state !== 'disconnected' && conn.sectionScope !== 'personal_workspace' && !this.isCloudKind(conn.providerKind)
+      && (sameFile(conn.rootPath, fullPath) || (conn.isFolderRoot && isInside(conn.rootPath, fullPath))));
   }
 
   /** Main-process only: registers a folder this process has already validated. */
@@ -377,10 +460,10 @@ export class SourceCapabilityRegistry {
       .map((conn) => conn.rootPath);
   }
 
-  listUnpublished(): Array<{ connectionId: string; contextId: string; displayName: string; providerKind: StorageProviderKind; publication: SourcePublication }> {
+  listUnpublished(): Array<{ connectionId: string; contextId: string; sectionScope: SectionScopeKind; isFolderRoot: boolean; displayName: string; providerKind: StorageProviderKind; publication: SourcePublication }> {
     return Array.from(this.connections.values()).flatMap((conn) =>
       conn.publication && !conn.publication.done && conn.state !== 'disconnected'
-        ? [{ connectionId: conn.connectionId, contextId: conn.contextId, displayName: path.basename(conn.rootPath), providerKind: conn.providerKind, publication: conn.publication }]
+        ? [{ connectionId: conn.connectionId, contextId: conn.contextId, sectionScope: conn.sectionScope, isFolderRoot: conn.isFolderRoot, displayName: path.basename(conn.rootPath), providerKind: conn.providerKind, publication: conn.publication }]
         : []);
   }
 
@@ -425,6 +508,8 @@ export class SourceCapabilityRegistry {
     entry: ObservedFileEntry;
     inclusion: BoundInclusionState;
   } {
+    const root = this.rootOf(sourceIdentityId);
+    if (root) return root;
     const connIds = this.identityToConnections.get(sourceIdentityId);
     if (!connIds || connIds.size === 0) {
       throw new DomainError('FORBIDDEN', 'Unbound or unverified source identity');
@@ -1080,6 +1165,7 @@ export class SourceCapabilityRegistry {
         state: conn.state,
         entryCount: conn.entriesByIdentityId.size,
         lastCheckedAt: conn.lastCheckedAt,
+        ...(this.isCloudKind(conn.providerKind) ? {} : { storageLocationLabel: conn.rootPath }),
         diagnosticMessage: conn.diagnosticMessage
       });
     }

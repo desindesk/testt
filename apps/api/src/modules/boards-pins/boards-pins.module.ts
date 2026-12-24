@@ -50,7 +50,9 @@ import {
 } from '../../common/auth/auth-context.guard';
 import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
+import { MeetingsModule, MeetingsService } from '../meetings/meetings.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { TasksModule, TasksService } from '../tasks/tasks.module';
 import { VisualBoardsController, VisualBoardsService } from './visual-boards.service';
 
 const ELIGIBLE_QUICK_ACCESS_PIN_KINDS = new Set([
@@ -60,7 +62,11 @@ const ELIGIBLE_QUICK_ACCESS_PIN_KINDS = new Set([
   'project_library_item',
   'organisation_library_item',
   'project_document',
-  'source_inclusion'
+  'source_inclusion',
+  'project_note',
+  'task',
+  'board',
+  'meeting'
 ]);
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -69,8 +75,31 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 export class BoardsPinsService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly policy: PolicyService
+    private readonly policy: PolicyService,
+    private readonly visualBoards: VisualBoardsService,
+    private readonly tasks: TasksService,
+    private readonly meetings: MeetingsService
   ) {}
+
+  /** Each record answers for itself, with the same rule as when it is opened. Null when this person cannot open it. */
+  private async recordName(auth: AuthenticatedRequestContext, kind: string, id: string, projectId: string | null): Promise<string | null> {
+    try {
+      if (kind === 'task') {
+        const { task } = await this.tasks.getTaskDetails(auth, id);
+        return task.lifecycle === 'trashed' ? null : task.title;
+      }
+      if (kind === 'meeting') return (await this.meetings.getMeetingWorkspace(auth, id)).meeting.title;
+      if (kind === 'board') return await this.visualBoards.nameForReader(auth, id);
+      const { orgId } = this.policy.toActorContext(auth);
+      const note = (await this.db.query<{ title: string }>(
+        `SELECT title FROM project_notes WHERE id = $1 AND org_id = $2 AND project_id = $3 AND lifecycle = 'active'`, [id, orgId, projectId])).rows[0];
+      return note?.title ?? null;
+    } catch (cause) {
+      // Refused or gone. A failure of the server itself must not remove the Pin.
+      if (cause instanceof DomainError) return null;
+      throw cause;
+    }
+  }
 
   private assertActiveMember(auth: AuthenticatedRequestContext) {
     const actor = this.policy.toActorContext(auth);
@@ -89,7 +118,7 @@ export class BoardsPinsService {
     targetKind: string,
     targetId: string,
     projectId: string | null,
-    options?: { allowLegacyUnlinkedSourceInclusion?: boolean }
+    options?: { allowLegacyUnlinkedSourceInclusion?: boolean; checkRecords?: boolean; onDevice?: boolean }
   ): Promise<{
     accessible: boolean;
     liveLabel?: string;
@@ -134,14 +163,15 @@ export class BoardsPinsService {
       try {
         const sRes = await this.db.query<{
           project_id: string | null;
+          owner_account_id: string;
           section_scope: string;
           is_folder_root: boolean;
           hidden_from_section: boolean;
           disconnected_at: string | null;
           last_verified_name: string;
         }>(
-          `SELECT si.project_id, si.section_scope, si.is_folder_root, si.hidden_from_section,
-                  si.disconnected_at::text,
+          `SELECT si.project_id, si.section_scope, COALESCE(si.is_directory, psi.is_directory) AS is_folder_root, si.hidden_from_section,
+                  si.disconnected_at::text, (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = si.connection_id) AS owner_account_id,
                   COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS last_verified_name
              FROM source_inclusions si
              JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
@@ -150,6 +180,9 @@ export class BoardsPinsService {
         );
         const row = sRes.rows[0];
         if (!row) {
+          if (options?.onDevice && (targetKind === 'work_space_file' || targetKind === 'work_space_folder')) {
+            return { accessible: true, resolvedKind: targetKind, sectionScope: projectId ? 'work_space' : 'personal_workspace', isFolder: targetKind === 'work_space_folder' };
+          }
           if (
             options?.allowLegacyUnlinkedSourceInclusion &&
             targetKind === 'source_inclusion' &&
@@ -175,7 +208,7 @@ export class BoardsPinsService {
           if (row.hidden_from_section && effective.level === 'view') {
             return { accessible: false };
           }
-        } else if (row.section_scope !== 'organisation_library') {
+        } else if (row.section_scope === 'personal_workspace' ? row.owner_account_id !== auth.accountId : row.section_scope !== 'organisation_library') {
           return { accessible: false };
         }
 
@@ -203,6 +236,10 @@ export class BoardsPinsService {
       }
     }
 
+    if (options?.checkRecords && ['task', 'meeting', 'board', 'project_note'].includes(targetKind)) {
+      const name = await this.recordName(auth, targetKind, targetId, projectId);
+      return name === null ? { accessible: false } : { accessible: true, liveLabel: name, resolvedKind: targetKind };
+    }
     if (targetKind === 'project' || !effectiveProjectId) {
       return { accessible: false };
     }
@@ -478,7 +515,7 @@ export class BoardsPinsService {
       }
     };
 
-    await loadSourceScope('Work Space', 'work_space', 'work_space_file', 'work_space_folder');
+    await loadSourceScope('Project Work Space', 'work_space', 'work_space_file', 'work_space_folder');
     await loadSourceScope('Project Documents', 'project_documents', 'project_document', 'project_document');
     await loadSourceScope('Project Library', 'project_library', 'project_library_item', 'project_library_item');
     await loadSourceScope('Library', 'organisation_library', 'organisation_library_item', 'organisation_library_item');
@@ -1080,8 +1117,9 @@ export class BoardsPinsService {
       label_snapshot: string;
       sort_order: number;
       created_at: string;
+      on_device: boolean;
     }>(
-      `SELECT id, target_kind, target_id, project_id, label_snapshot, sort_order, created_at::text
+      `SELECT id, target_kind, target_id, project_id, label_snapshot, sort_order, created_at::text, on_device
          FROM user_pins
         WHERE org_id = $1 AND owner_account_id = $2
         ORDER BY sort_order ASC, created_at DESC`,
@@ -1096,14 +1134,13 @@ export class BoardsPinsService {
         p.target_kind,
         p.target_id,
         p.project_id,
-        { allowLegacyUnlinkedSourceInclusion: true }
+        { allowLegacyUnlinkedSourceInclusion: true, checkRecords: true, onDevice: p.on_device }
       );
       if (!access.accessible) {
         // Distinct from Boards: confirmed revocation/trash PERMANENTLY removes the Pin!
         await this.db.query(`DELETE FROM user_pins WHERE id = $1`, [p.id]);
         continue;
       }
-      // Filter out ineligible legacy kinds (e.g. task, board, project_note) per Product §5.1
       const canonicalKind = access.resolvedKind ?? p.target_kind;
       if (!ELIGIBLE_QUICK_ACCESS_PIN_KINDS.has(canonicalKind)) {
         continue;
@@ -1139,7 +1176,7 @@ export class BoardsPinsService {
       input.targetKind,
       input.targetId,
       input.projectId ?? null,
-      { allowLegacyUnlinkedSourceInclusion: false }
+      { allowLegacyUnlinkedSourceInclusion: false, checkRecords: true, onDevice: input.onDevice }
     );
     if (!access.accessible) {
       throw new DomainError('FORBIDDEN', 'You do not have access to pin this item');
@@ -1167,8 +1204,8 @@ export class BoardsPinsService {
     const nextTopOrder = minRes.rows[0]?.min_order !== null ? Number(minRes.rows[0]!.min_order) - 1 : 0;
     const id = crypto.randomUUID();
     await this.db.query(
-      `INSERT INTO user_pins (id, org_id, owner_account_id, target_kind, target_id, project_id, label_snapshot, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO user_pins (id, org_id, owner_account_id, target_kind, target_id, project_id, label_snapshot, sort_order, on_device)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (org_id, owner_account_id, target_kind, target_id) DO NOTHING`,
       [
         id,
@@ -1178,7 +1215,8 @@ export class BoardsPinsService {
         input.targetId,
         input.projectId ?? null,
         access.liveLabel ?? input.labelSnapshot,
-        nextTopOrder
+        nextTopOrder,
+        Boolean(input.onDevice)
       ]
     );
     return { id, targetKind: input.targetKind, targetId: input.targetId, duplicate: false };
@@ -1564,7 +1602,7 @@ export class PinsController {
 }
 
 @Module({
-  imports: [PolicyModule],
+  imports: [PolicyModule, TasksModule, MeetingsModule],
   controllers: [BoardsController, PinsController, VisualBoardsController],
   providers: [BoardsPinsService, VisualBoardsService],
   exports: [BoardsPinsService, VisualBoardsService]

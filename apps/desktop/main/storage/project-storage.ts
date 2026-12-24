@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import type {
   ChooseProjectFolderInput,
@@ -17,6 +16,7 @@ import type { LocalSqliteStore } from '../local-data/sqlite-store';
 import {
   SourceCapabilityRegistry,
   SourceConnectionSnapshot,
+  assertNotWholeDisk,
   isNetworkUncOrSmbPath
 } from '../source-registry/capability-registry';
 
@@ -294,13 +294,8 @@ export class ProjectStorage {
 
   /** A Project folder is scanned, so a whole drive or a personal home folder is never accepted as one. */
   private async assertUsableAsProject(folder: string): Promise<void> {
+    await assertNotWholeDisk(folder);
     const real = await realPath(folder);
-    const home = await realPath(os.homedir());
-    const withSeparator = real.endsWith(path.sep) ? real : real + path.sep;
-    if (samePath(path.parse(real).root, withSeparator) || samePath(path.parse(real).root, real) || samePath(real, home) ||
-        home.toLowerCase().startsWith(withSeparator.toLowerCase())) {
-      throw new DomainError('VALIDATION_ERROR', 'Choose a folder for one Project, not a whole drive or your personal folder.');
-    }
     for (const root of this.registry.listFolderRoots('work_space')) {
       if (samePath(await realPath(root), real)) {
         throw new DomainError('CONFLICT', 'This folder already belongs to a Project.');
@@ -402,22 +397,24 @@ export class ProjectStorage {
       const accepted = new Set(
         this.store.listRecords().filter((r) => r.recordKind === 'project' && r.syncState === 'server_accepted').map((r) => r.recordId)
       );
-      for (const source of waiting.filter((item) => accepted.has(item.contextId))) {
-        const { connectionId, displayName, providerKind, contextId } = source;
+      for (const source of waiting.filter((item) => item.sectionScope === 'personal_workspace' || accepted.has(item.contextId))) {
+        const { connectionId, displayName, providerKind, contextId, isFolderRoot } = source;
+        // A Workspace registration belongs to this account alone, and the server shows it to nobody else.
+        const personal = source.sectionScope === 'personal_workspace';
         const progress = { ...source.publication };
         if (!progress.serverConnectionId) {
-          const made = await request('/v1/sources', { providerKind, displayName, providerAccountRef: PROJECT_FOLDER_ACCOUNT_REF, deviceId, scopeOwnership: 'organisation' });
+          const made = await request('/v1/sources', { providerKind, displayName, providerAccountRef: PROJECT_FOLDER_ACCOUNT_REF, deviceId, scopeOwnership: personal ? 'personal' : 'organisation' });
           progress.serverConnectionId = String(made.connectionId);
           this.registry.setPublication(connectionId, progress);
         }
         if (!progress.serverIdentityId) {
-          const made = await request('/v1/sources/identities', { providerKind, lastVerifiedName: displayName, isDirectory: true });
+          const made = await request('/v1/sources/identities', { providerKind, lastVerifiedName: displayName, isDirectory: isFolderRoot });
           progress.serverIdentityId = String(made.physicalIdentityId);
           this.registry.setPublication(connectionId, progress);
         }
         await request('/v1/sources/inclusions', {
-          connectionId: progress.serverConnectionId, projectId: contextId, sectionScope: 'work_space',
-          physicalIdentityId: progress.serverIdentityId, isFolderRoot: true, isDirectory: true, displayNameSnapshot: displayName
+          connectionId: progress.serverConnectionId, ...(personal ? {} : { projectId: contextId }), sectionScope: source.sectionScope,
+          physicalIdentityId: progress.serverIdentityId, isFolderRoot, isDirectory: isFolderRoot, displayNameSnapshot: displayName
         });
         this.registry.setPublication(connectionId, { ...progress, done: true });
       }

@@ -392,7 +392,8 @@ export const CreateSourceInclusionRequestSchema = z.object({
     'organisation_library',
     'project_library',
     'note_attachment',
-    'meeting_attachment'
+    'meeting_attachment',
+    'personal_workspace'
   ]),
   physicalIdentityId: z.string().uuid(),
   isFolderRoot: z.boolean(),
@@ -403,6 +404,10 @@ export const CreateSourceInclusionRequestSchema = z.object({
   modifiedAtSource: z.string().datetime().optional()
 });
 export type CreateSourceInclusionRequest = z.infer<typeof CreateSourceInclusionRequestSchema>;
+
+/** Shows a registered file or folder in one more Project. The file itself stays where it is. */
+export const AddToProjectRequestSchema = z.object({ projectId: z.string().uuid() });
+export type AddToProjectRequest = z.infer<typeof AddToProjectRequestSchema>;
 
 export const RenameOrgWorkSpaceStageRequestSchema = z.object({
   expectedLabel: z.string().trim().min(1).max(80),
@@ -423,25 +428,37 @@ export const UpdateOrgWorkSpaceStagesRequestSchema = z.object({
 });
 export type UpdateOrgWorkSpaceStagesRequest = z.infer<typeof UpdateOrgWorkSpaceStagesRequestSchema>;
 
-const WorkSpaceColumnSchema = z.enum(['description', 'stage', 'progress', 'type', 'size', 'availability', 'referenceNumber', 'application']);
+const WorkSpaceColumnSchema = z.enum(['description', 'stage', 'progress', 'storage']);
+/** Choices saved before some columns and sort fields were removed must still load. */
+const known = <T extends z.ZodTypeAny>(item: T) => z.array(z.unknown()).transform((list) => list.flatMap((one) => { const kept = item.safeParse(one); return kept.success ? [kept.data as z.output<T>] : []; }));
+const FileSortSchema = z.enum(['name', 'stage', 'progress']);
+const ColumnWidthsSchema = z.record(z.number().int().min(60).max(600));
 
 export const UserWorkSpacePreferencesSchema = z.object({
-  showFolderCounts: z.boolean().default(true),
   viewMode: z.enum(['details', 'tiles']).default('details'),
-  sortBy: z.enum(['name', 'stage', 'progress', 'application', 'type', 'size']).default('name'),
+  sortBy: FileSortSchema.catch('name').default('name'),
   sortDirection: z.enum(['asc', 'desc']).default('asc'),
-  // People who saved an order before Type, Size and Availability existed have five columns. The app adds the rest.
-  columnOrder: z.array(WorkSpaceColumnSchema).max(8).default(['description', 'stage', 'progress', 'type', 'size', 'availability', 'referenceNumber', 'application']),
-  hiddenColumns: z.array(WorkSpaceColumnSchema).max(8).default([]),
-  columnWidths: z.record(z.number().int().min(60).max(600)).default({}),
+  hiddenColumns: known(WorkSpaceColumnSchema).default([]),
+  /** Storage is off until a person asks for it. */
+  showStorage: z.boolean().default(false),
+  columnWidths: ColumnWidthsSchema.default({}),
   expandedFolderKeys: z.array(z.string().max(500)).default([]),
-  /** The Projects page keeps its own choices. */
+  /** The Workspace page outside Projects keeps its own choices. */
+  workspaceView: z.object({
+    viewMode: z.enum(['details', 'tiles']),
+    sortBy: FileSortSchema,
+    sortDirection: z.enum(['asc', 'desc']),
+    hiddenColumns: known(WorkSpaceColumnSchema),
+    showStorage: z.boolean(),
+    columnWidths: ColumnWidthsSchema,
+    expandedFolderKeys: z.array(z.string().max(500)).max(4000)
+  }).partial().default({}),
+  /** So does the Projects page. */
   projectsView: z.object({
     viewMode: z.enum(['details', 'tiles']),
-    sortBy: z.enum(['name', 'stage', 'progress', 'owner']),
-    sortDirection: z.enum(['asc', 'desc']),
-    hiddenColumns: z.array(z.enum(['description', 'stage', 'progress', 'owner', 'storage', 'state'])).max(6),
-    columnWidths: z.record(z.number().int().min(60).max(600)),
+    /** Both are off until a person asks for them. */
+    showDescription: z.boolean(),
+    showStorage: z.boolean(),
     /** Folded Sections and Subsections. */
     collapsed: z.array(z.string().max(80)).max(2000)
   }).partial().default({})
@@ -1398,11 +1415,17 @@ export const CreatePersonalPinRequestSchema = z.object({
     'work_space_folder',
     'project_library_item',
     'organisation_library_item',
-    'project_document'
+    'project_document',
+    'project_note',
+    'task',
+    'board',
+    'meeting'
   ]),
   targetId: z.string().uuid(),
   projectId: z.string().uuid().nullable().optional(),
-  labelSnapshot: z.string().trim().min(1).max(300)
+  labelSnapshot: z.string().trim().min(1).max(300),
+  /** The desktop app lists this file from the person's own computer, and the server holds no registration of it. */
+  onDevice: z.boolean().optional()
 });
 export type CreatePersonalPinRequest = z.infer<typeof CreatePersonalPinRequestSchema>;
 

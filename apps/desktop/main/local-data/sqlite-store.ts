@@ -537,6 +537,11 @@ export class LocalSqliteStore {
       return session.role === 'admin' || session.role === 'owner' ? 'full' : 'view';
     }
 
+    // The person's own Workspace files. Nobody else's account unlocks this store.
+    if (sectionScope === 'personal_workspace') {
+      return contextId !== session.accountId ? 'none' : session.orgLifecycle === 'active' ? 'full' : 'view';
+    }
+
     const row = this.db
       .prepare(
         `SELECT effective_access, activation_generation, is_revoked

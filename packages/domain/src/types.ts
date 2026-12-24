@@ -39,7 +39,9 @@ export type SectionScopeKind =
   | 'organisation_library'
   | 'project_library'
   | 'note_attachment'
-  | 'meeting_attachment';
+  | 'meeting_attachment'
+  /** Files a person registered outside a Project. Only that account opens them. */
+  | 'personal_workspace';
 
 export type SourceConnectionState =
   | 'connected'

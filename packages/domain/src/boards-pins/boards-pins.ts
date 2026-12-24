@@ -9,7 +9,7 @@ export type BoardListSort = 'name_asc' | 'name_desc' | 'last_edited_desc' | 'cus
 /** Exact 12 Browse labels for the Universal Add Items picker (UX §20A.5) */
 export const BOARD_BROWSE_CATEGORIES = [
   'Projects',
-  'Work Space',
+  'Project Work Space',
   'Project Documents',
   'Project Notes',
   'Tasks',
@@ -24,14 +24,18 @@ export const BOARD_BROWSE_CATEGORIES = [
 
 export type BoardBrowseCategory = (typeof BOARD_BROWSE_CATEGORIES)[number];
 
-/** Exact 6 eligible object categories for Pinned (Product §5.2; UX §27) */
+/** What Pin takes. Tasks, Notes, Boards and Meetings were added by the owner on 2026-12-24. */
 export const ELIGIBLE_PIN_KINDS = [
   'project',
   'work_space_file',
   'work_space_folder',
   'project_library_item',
   'organisation_library_item',
-  'project_document'
+  'project_document',
+  'project_note',
+  'task',
+  'board',
+  'meeting'
 ] as const;
 
 export type EligiblePinKind = (typeof ELIGIBLE_PIN_KINDS)[number];

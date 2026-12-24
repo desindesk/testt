@@ -3,6 +3,7 @@ import type {
   AuthorizeCloudProviderInput,
   ChooseProjectFolderInput,
   ConnectCloudSourceInput,
+  AddSourceToProjectInput,
   ConnectSourceInput,
   CreateProjectInFolderInput,
   CreativeWorkDesktopApi,
@@ -45,6 +46,7 @@ const CHANNELS = {
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
   CANCEL_FILE_ACTION: 'cwos:file-op:cancel',
   GET_PHYSICAL_OP_STATE: 'cwos:file-op:get-state',
+  ADD_SOURCE_TO_PROJECT: 'cwos:source:add-to-project',
   SET_FILE_CLIPBOARD: 'cwos:file-op:set-clipboard',
   CLEAR_FILE_CLIPBOARD: 'cwos:file-op:clear-clipboard',
   GET_LOCAL_SYNC_STATUS: 'cwos:sync:get-status',
@@ -85,6 +87,8 @@ const desktopApi: CreativeWorkDesktopApi = {
     invoke(CHANNELS.SELECT_SOURCE_FILES, { contextId }),
   connectSource: (input: ConnectSourceInput) =>
     invoke(CHANNELS.CONNECT_SOURCE, input),
+  addToProject: (input: AddSourceToProjectInput) =>
+    invoke(CHANNELS.ADD_SOURCE_TO_PROJECT, input),
   authorizeCloudProvider: (input: AuthorizeCloudProviderInput) =>
     invoke(CHANNELS.AUTHORIZE_CLOUD_PROVIDER, input),
   connectCloudSource: (input: ConnectCloudSourceInput) =>
@@ -103,14 +107,14 @@ const desktopApi: CreativeWorkDesktopApi = {
     invoke(CHANNELS.LOCATE_SOURCE, input),
   listSourceEntries: (input: {
     contextId: string;
-    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
+    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace';
     includeHidden?: boolean;
     offset?: number;
     limit?: number;
   }) => invoke(CHANNELS.LIST_SOURCE_ENTRIES, input),
   listSourceConnections: (input: {
     contextId: string;
-    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
+    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace';
   }) => invoke(CHANNELS.LIST_SOURCE_CONNECTIONS, input),
   updateSourceMetadata: (input: UpdateSourceMetadataInput) =>
     invoke(CHANNELS.UPDATE_SOURCE_METADATA, input),

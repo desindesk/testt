@@ -320,28 +320,7 @@ export function evaluateLibraryOperationPolicy(params: {
   return { allowed: true };
 }
 
-export type WorkSpaceSortBy = 'name' | 'stage' | 'progress' | 'application' | 'type' | 'size';
-
-export type WorkSpaceMetadataColumnKey =
-  | 'description'
-  | 'stage'
-  | 'progress'
-  | 'referenceNumber'
-  | 'application'
-  | 'type'
-  | 'size'
-  | 'availability';
-
-export const DEFAULT_WORK_SPACE_COLUMN_ORDER: readonly WorkSpaceMetadataColumnKey[] = [
-  'description',
-  'stage',
-  'progress',
-  'type',
-  'size',
-  'availability',
-  'referenceNumber',
-  'application'
-];
+export type WorkSpaceSortBy = 'name' | 'stage' | 'progress';
 
 /** The type of a file as people name it, from its extension: "DWG", "PDF". Empty without one. */
 export function fileTypeOf(fileName: string): string {
@@ -410,7 +389,6 @@ export interface SortableWorkSpaceFileRow {
   stage?: string | null;
   progress?: WorkSpaceProgress | null;
   application?: string | null;
-  sizeBytes?: number | null;
 }
 
 const PROGRESS_SORT_RANK: Record<WorkSpaceProgress, number> = {
@@ -430,9 +408,7 @@ export function sortWorkSpaceFiles<T extends SortableWorkSpaceFileRow>(
   const turn = direction === 'desc' ? -1 : 1;
   const valueOf = (file: T): string | number | null => {
     if (sortBy === 'progress') return file.progress ? PROGRESS_SORT_RANK[file.progress] : null;
-    if (sortBy === 'size') return file.sizeBytes ?? null;
-    if (sortBy === 'type') return fileTypeOf(file.name) || null;
-    return sortBy === 'name' ? null : file[sortBy]?.trim() || null;
+    return sortBy === 'name' ? null : file.stage?.trim() || null;
   };
   return files
     .map((file) => ({ file, value: valueOf(file) }))

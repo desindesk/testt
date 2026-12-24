@@ -330,12 +330,12 @@ describe('Phase 07 Integration — Work Space, Approved Stages, Preferences, Pin
     expect((await factsFor(viewer.headers)).find((fact) => fact.projectId === projectId)).toMatchObject({ files: 1 });
     expect((await req(`/v1/sources/inclusions/${incBrief}/visibility`, { method: 'PATCH', headers: editor.headers, body: JSON.stringify({ hiddenFromSection: false }) })).status).toBe(200);
 
-    // Personal preferences isolation (Owner toggles showFolderCounts false; Viewer remains true)
+    // Personal preferences isolation (Owner turns Storage on; for the Viewer it stays off)
     await req('/v1/sources/preferences/work-space', {
       method: 'PATCH',
       headers: owner.headers,
       body: JSON.stringify({
-        showFolderCounts: false,
+        showStorage: true,
         sortBy: 'stage',
         columnOrder: ['stage', 'description', 'progress', 'referenceNumber', 'application'],
         columnWidths: {},
@@ -344,10 +344,13 @@ describe('Phase 07 Integration — Work Space, Approved Stages, Preferences, Pin
     });
     const viewerPrefs = (await (
       await req('/v1/sources/preferences/work-space', { headers: viewer.headers })
-    ).json()) as { showFolderCounts: boolean; sortBy: string };
-    expect(viewerPrefs.showFolderCounts).toBe(true);
+    ).json()) as { showStorage: boolean; sortBy: string };
+    expect(viewerPrefs.showStorage).toBe(false);
     expect(viewerPrefs.sortBy).toBe('name');
-    // Choices saved by an earlier version still open, and the Projects page has its own.
+    // Choices saved by an earlier version still open without the columns that are gone, and the Projects page has its own.
+    await db.query(`UPDATE user_workspace_preferences SET preferences_json = preferences_json || '{"sortBy":"size","hiddenColumns":["type","stage"]}'::jsonb WHERE account_id <> $1`, [crypto.randomUUID()]);
+    expect(await (await req('/v1/sources/preferences/work-space', { headers: owner.headers })).json()).toMatchObject({ sortBy: 'name', hiddenColumns: ['stage'] });
+    await req('/v1/sources/preferences/work-space', { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ sortBy: 'stage', showStorage: true }) });
     const ownerPrefs = (await (await req('/v1/sources/preferences/work-space', { headers: owner.headers })).json()) as Record<string, unknown>;
     expect(ownerPrefs).toMatchObject({ viewMode: 'details', sortBy: 'stage', sortDirection: 'asc', hiddenColumns: [], projectsView: {} });
     const saved = await req('/v1/sources/preferences/work-space', { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ ...ownerPrefs, projectsView: { viewMode: 'tiles', collapsed: ['x'] } }) });

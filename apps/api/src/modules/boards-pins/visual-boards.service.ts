@@ -148,6 +148,12 @@ export class VisualBoardsService {
     return { actor, boardRow, accessLevel: share.access_level };
   }
 
+  /** The name of a Board this person may open. Refused otherwise. */
+  async nameForReader(auth: AuthenticatedRequestContext, boardId: string): Promise<string | null> {
+    const { boardRow } = await this.resolveBoardAccess(auth, boardId);
+    return boardRow.lifecycle === 'active' ? boardRow.name : null;
+  }
+
   private assertCanEdit(
     actor: ReturnType<VisualBoardsService['assertActiveMember']>,
     accessLevel: 'owner' | BoardShareAccessLevel
@@ -190,6 +196,12 @@ export class VisualBoardsService {
       } catch {
         return { accessible: false };
       }
+    }
+    if (!effectiveProjectId && ['source_inclusion', 'work_space_file', 'work_space_folder'].includes(targetKind)) {
+      // A Workspace file on a shared Board opens, and shows its name, for its owner only.
+      const file = (await this.db.query<{ section_scope: string; owner_account_id: string }>(
+        `SELECT si.section_scope, sc.owner_account_id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`, [targetId, orgId])).rows[0];
+      if (file?.section_scope === 'personal_workspace' && file.owner_account_id !== auth.accountId) return { accessible: false };
     }
     return { accessible: true };
   }

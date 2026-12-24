@@ -180,7 +180,16 @@ describe('Phase 16 Integration — Personal Boards & Pinned API', () => {
     expect(dupBoard.sections).toHaveLength(1);
     expect(dupBoard.placements).toHaveLength(2);
 
-    // Pinned: rejects ineligible kind ('task' -> 400), accepts eligible ('project' -> 201)
+    // Pin: rejects a kind it does not take, and a Task this person cannot open. Accepts a Project.
+    expect(
+      (
+        await req('/v1/pins', {
+          method: 'POST',
+          headers: member.headers,
+          body: JSON.stringify({ targetKind: 'member', targetId: crypto.randomUUID(), labelSnapshot: 'No' })
+        })
+      ).status
+    ).toBe(400);
     expect(
       (
         await req('/v1/pins', {
@@ -189,7 +198,7 @@ describe('Phase 16 Integration — Personal Boards & Pinned API', () => {
           body: JSON.stringify({ targetKind: 'task', targetId: crypto.randomUUID(), labelSnapshot: 'No' })
         })
       ).status
-    ).toBe(400);
+    ).toBe(403);
 
     expect(
       (
@@ -330,7 +339,7 @@ describe('Phase 16 Integration — Personal Boards & Pinned API', () => {
           body: JSON.stringify({ targetKind: 'board', targetId: crypto.randomUUID(), labelSnapshot: 'No' })
         })
       ).status
-    ).toBe(400);
+    ).toBe(403);
     expect(
       (
         await req('/v1/pins', {

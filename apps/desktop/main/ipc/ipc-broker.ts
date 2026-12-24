@@ -4,6 +4,7 @@ import {
   CancelFileActionInputSchema,
   ChooseProjectFolderInputSchema,
   ConnectCloudSourceInputSchema,
+  AddSourceToProjectInputSchema,
   ConnectSourceInputSchema,
   ConnectStorageInputSchema,
   CreateProjectInFolderInputSchema,
@@ -150,7 +151,29 @@ export class DesktopIpcBroker {
       const input = ConnectSourceInputSchema.parse(raw);
       this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
       const conn = await this.sourceRegistry.connectFromSelectionToken(input);
-      return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId };
+      if (input.sectionScope === 'personal_workspace') this.afterSync?.();
+      return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId, already: conn.already };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.ADD_SOURCE_TO_PROJECT, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = AddSourceToProjectInputSchema.parse(raw);
+      const source = this.sourceRegistry.getSource(input.inclusionId);
+      if (source.contextId !== input.contextId || source.isDisconnected || !['personal_workspace', 'work_space'].includes(source.sectionScope)) {
+        throw new DomainError('FORBIDDEN', 'This item cannot be added to a Project');
+      }
+      // Passing a file on needs the right to change it where it comes from. The Project decides who may add to it.
+      const access = this.operationsBroker.resolveSourceAccess(this.sourceRegistry.resolveVerifiedSourcePath(source.physicalIdentityId, source.contextId));
+      if (access !== 'edit' && access !== 'full') throw new DomainError('FORBIDDEN', 'You can open this item, but you cannot add it to other Projects.');
+      try {
+        this.operationsBroker.authorizeConnectSource(input.projectId, 'work_space');
+      } catch {
+        throw new DomainError('FORBIDDEN', 'You do not have permission to add files here.');
+      }
+      if (source.contextId === input.projectId) return { status: 'already', connectionId: source.connectionId, inclusionId: source.inclusionId };
+      const made = await this.sourceRegistry.linkIntoProject(source, input.projectId);
+      this.afterSync?.();
+      return { status: made.already ? 'already' : 'added', connectionId: made.connectionId, inclusionId: made.rootInclusionId };
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.AUTHORIZE_CLOUD_PROVIDER, async (_caller, raw) => {
