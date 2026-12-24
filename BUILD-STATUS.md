@@ -286,7 +286,7 @@ Branch `suggestions`. Reports, checklist and pictures: `audit-output/CWOS-EXPLOR
 
 ## Everything left from the Product Specification audit · 2026-12-24
 
-Branch `suggestions`. A copy of the state before this work is on `DOIT`.
+Branch `DOIT`. The state before this work is on `suggestions`.
 
 - **Files:** Documents and both Libraries work with real files on the desktop and show in a browser. Notes attach real files or checked copies. Whole folders can be moved and copied. Previews of PDF, DWG and Office files. Google Drive, OneDrive and Dropbox by sign-in, where the installation is registered there.
 - **Organisation:** subscribing, Owners told about billing changes, 90 days read-only and then deletion, Projects removed from Trash after 30 days (migration 0029).
