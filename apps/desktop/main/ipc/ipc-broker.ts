@@ -5,7 +5,10 @@ import {
   ChooseProjectFolderInputSchema,
   ConnectCloudSourceInputSchema,
   AddSourceToProjectInputSchema,
+  ConnectCloudFolderInputSchema,
   ConnectSourceInputSchema,
+  ListCloudFoldersInputSchema,
+  SignInToCloudInputSchema,
   ForgetLastSeenInputSchema,
   ReadLastSeenInputSchema,
   SaveLastSeenInputSchema,
@@ -81,6 +84,10 @@ export class DesktopIpcBroker {
       promptFolderSelection: (contextId: string) => Promise<{ cancelled: boolean; folderPath?: string }>;
       promptFilesSelection?: (contextId: string) => Promise<{ cancelled: boolean; filePaths?: string[] }>;
       openPathWithOs: (verifiedPath: string) => Promise<{ opened: boolean; reason?: string }>;
+      /** The picture the system shows for a file, when a program on this computer can make one. */
+      thumbnailOf?: (verifiedPath: string) => Promise<string | null>;
+      /** The page of a cloud file at its provider. */
+      openWebPage?: (url: string) => Promise<{ opened: boolean; reason?: string }>;
       showItemInFolder?: (verifiedPath: string) => Promise<{ shown: boolean; reason?: string }>;
     },
     private readonly authService?: DesktopAuthService,
@@ -439,8 +446,13 @@ export class DesktopIpcBroker {
         sourceIdentityId: input.sourceIdentityId,
         contextId: input.contextId
       });
+      // A file of a cloud account opens on the provider's own page. This computer has no copy of it.
+      const page = await this.sourceRegistry.webPageOf(input.sourceIdentityId, input.contextId);
+      if (page) return this.osPlatformActions.openWebPage ? this.osPlatformActions.openWebPage(page) : { opened: false };
       return this.osPlatformActions.openPathWithOs(verifiedPath);
     });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.PREVIEW_SOURCE, async (_caller, raw) => this.operationsBroker.readForPreview(OpenVerifiedSourceInputSchema.parse(raw), this.osPlatformActions.thumbnailOf));
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.READ_SOURCE_FOR_ATTACHMENT, async (_caller, raw) => {
       this.localStore.getActiveSession();
@@ -580,6 +592,18 @@ export class DesktopIpcBroker {
       storage().chooseFolder(ChooseProjectFolderInputSchema.parse(raw)));
     this.handlers.set(DESKTOP_IPC_CHANNELS.CONNECT_STORAGE, async (_caller, raw) =>
       storage().connect(ConnectStorageInputSchema.parse(raw).provider));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SIGN_IN_TO_CLOUD, async (_caller, raw) => storage().signInToCloud(SignInToCloudInputSchema.parse(raw).provider));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.LIST_CLOUD_FOLDERS, async (_caller, raw) => {
+      const { locationId, folderId } = ListCloudFoldersInputSchema.parse(raw);
+      return { folders: await storage().cloudFolders(locationId, folderId) };
+    });
+    this.handlers.set(DESKTOP_IPC_CHANNELS.CONNECT_CLOUD_FOLDER, async (_caller, raw) => {
+      const input = ConnectCloudFolderInputSchema.parse(raw);
+      this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
+      const made = await storage().connectCloudFolder(input);
+      void this.afterSync?.();
+      return made;
+    });
     this.handlers.set(DESKTOP_IPC_CHANNELS.RECHECK_STORAGE, async (_caller, raw) =>
       storage().recheck(StorageLocationInputSchema.parse(raw).locationId));
     this.handlers.set(DESKTOP_IPC_CHANNELS.DISCONNECT_STORAGE, async (_caller, raw) =>

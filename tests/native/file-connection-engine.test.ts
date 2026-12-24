@@ -134,7 +134,8 @@ describe('File Connection Engine Native Validation Harness (FILE-NAS-01)', () =>
       targetName: 'Detail.pdf',
       collisionPolicy: 'skip'
     });
-    expect(skipped.state).toBe('confirmed');
+    // Nothing was written, so it is not reported as done.
+    expect(skipped.state).toBe('cancelled');
     expect(await fs.readFile(path.join(dstRoot, 'Detail.pdf'), 'utf8')).toBe('EXISTING-DESTINATION-BYTES');
 
     // 3. Simulated verification fault during cross-root move MUST preserve source (never blind delete!)

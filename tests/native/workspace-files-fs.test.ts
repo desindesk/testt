@@ -193,4 +193,34 @@ describe('Workspace files and Add to Projects on real folders', () => {
     await send(DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, again);
     expect((await fs.readdir(folder)).sort()).toEqual(['Changed.txt', 'Stone']);
   });
+
+  it('copies and moves a whole folder with everything in it, and keeps the details of moved files', async () => {
+    await register(folder, VILLA, 'work_space');
+    const other = path.join(root, 'Archive');
+    await fs.mkdir(path.join(other, 'Stone'), { recursive: true });
+    const { connectionId: archive } = await register(other, VILLA, 'work_space');
+    const find = async (name: string, connectionId?: string) => (await list(VILLA, 'work_space')).find((row) => row.displayName === name && (!connectionId || row.connectionId === connectionId))!;
+    const act = async (operation: 'copy' | 'move', input: object) => {
+      const prepared = await send<{ preparedActionId: string; confirmationId: string }>(DESKTOP_IPC_CHANNELS.PREPARE_FILE_ACTION, { operation, sourceContextId: VILLA, collisionPolicy: 'keep_both', ...input });
+      return send<{ state: string; destinationInclusionId?: string }>(DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, prepared);
+    };
+    const stone = await find('Stone', (await find('Brief.txt')).connectionId), granite = await find('Granite.txt');
+    await send(DESKTOP_IPC_CHANNELS.UPDATE_SOURCE_METADATA, { inclusionId: granite.primaryInclusionId, contextId: VILLA, description: 'Dark' });
+    const from = { sourceIdentityId: stone.sourceIdentityId, targetName: 'Stone' };
+
+    // A folder with this name is there, so the copy gets another name. Nothing is replaced or mixed.
+    expect((await act('copy', { ...from, destinationConnectionId: archive })).state).toBe('confirmed');
+    expect(await fs.readFile(path.join(other, 'Stone (1)', 'Granite.txt'), 'utf8')).toBe('granite');
+    expect(await fs.readdir(path.join(other, 'Stone'))).toEqual([]);
+    await expect(act('copy', { ...from, destinationConnectionId: archive, collisionPolicy: 'replace', confirmReplace: true })).rejects.toThrow('not replaced');
+    await expect(act('move', { ...from, destinationConnectionId: stone.connectionId, destinationFolderIdentityId: stone.sourceIdentityId })).rejects.toThrow('inside itself');
+    expect((await act('copy', { ...from, destinationConnectionId: archive, collisionPolicy: 'skip' })).state).toBe('cancelled');
+
+    const inside = await find('Stone (1)', archive);
+    expect((await act('move', { ...from, destinationConnectionId: archive, destinationFolderIdentityId: inside.sourceIdentityId })).state).toBe('confirmed');
+    expect(await fs.readFile(path.join(other, 'Stone (1)', 'Stone', 'Granite.txt'), 'utf8')).toBe('granite');
+    await expect(fs.access(path.join(folder, 'Stone'))).rejects.toThrow();
+    const moved = (await list(VILLA, 'work_space')).filter((row) => row.displayName === 'Granite.txt') as unknown as Array<{ description?: string; relativePath: string }>;
+    expect(moved.find((row) => row.relativePath.split(path.sep).includes('Stone'))?.description).toBe('Dark');
+  });
 });

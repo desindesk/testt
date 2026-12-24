@@ -6,6 +6,7 @@ import { helpPageOf, isSettingsRoute, pageOfRoute, pathOfRoute, routeOfPath, typ
 import { listAllSourceEntries } from './api/sourceEntries';
 import { ACCESS_PAGE, SERVER_AWAY, lastSeen } from './offline/lastSeen';
 import { findHelp } from './help/askHelp';
+import { readPreview } from './files/preview';
 import { runFileAction } from './api/runFileAction';
 import { fromServerFile, mergeSectionFiles, type SectionConnection, type SectionFile, type ServerSection } from './api/sectionFiles';
 import { WorkspaceFilePicker, type WorkspaceFileRequest } from './ask/WorkspaceFilePicker';
@@ -4881,7 +4882,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onAddToProjects={(items) => setAddingToProjects(items)}
                 onAddFromWorkspace={files.projectId ? () => setAddingFromWorkspace({ projectId: files.projectId!, name: files.name }) : undefined}
                 onAddFromStorage={desktopBridge ? () => setAddingFromStorage(files) : undefined}
-                onReadFile={desktopBridge ? (entry) => desktopBridge.readSourceForAttachment({ sourceIdentityId: entry.sourceIdentityId, contextId: files.id }) : undefined}
+                onReadFile={desktopBridge ? (entry) => readPreview(desktopBridge, { sourceIdentityId: entry.sourceIdentityId, contextId: files.id }) : undefined}
                 onCopyLink={(entry) => {
                   copyLink(pathOfRoute({ ...(files.projectId ? { view: 'project' as const, projectId: files.projectId, destination: 'work_space' as const, dashboardOpen: false } : { view: 'workspace' as const }), ...(entry.isDirectory ? { folder: entry.inclusionId } : { item: entry.inclusionId }) }));
                 }}
@@ -6171,6 +6172,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   await desktopBridge!.connectStorage({ provider });
                   await refreshStorageOverview();
                 }}
+                onSignIn={async (provider) => {
+                  await desktopBridge!.signInToCloud({ provider });
+                  await refreshStorageOverview();
+                }}
                 onReconnect={async (locationId) => {
                   const checked = await desktopBridge!.recheckStorage({ locationId });
                   await refreshStorageOverview();
@@ -7016,6 +7021,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       ) : null}
       {addingFromStorage && desktopBridge ? (
         <ConnectedStorageDialog load={() => desktopBridge.getStorageOverview()} onConnect={async (provider) => { await desktopBridge.connectStorage({ provider }); }}
+          onSignIn={async (provider) => { await desktopBridge.signInToCloud({ provider }); }} loadFolders={async (locationId, folderId) => (await desktopBridge.listCloudFolders({ locationId, folderId })).folders}
+          onChooseCloud={async (locationId, folder) => {
+            const made = await desktopBridge.connectCloudFolder({ locationId, folderId: folder.id, name: folder.name, contextId: addingFromStorage.id, sectionScope: addingFromStorage.scope });
+            showToast(made.already ? `${folder.name} is already here` : `${folder.name} is connected. Nothing was copied or moved.`);
+            await refreshProjectWorkSpace(addingFromStorage.id);
+          }}
           onChoose={(locationId) => addPickedFolder(addingFromStorage, locationId)} onClose={() => setAddingFromStorage(null)} />
       ) : null}
       <ConfirmDialog

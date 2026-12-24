@@ -5,6 +5,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  nativeImage,
   ipcMain,
   Menu,
   net,
@@ -22,6 +23,8 @@ import {
 } from './auth/desktop-auth-service';
 import { APP_LINK_SCHEME, pageFromArguments, pageOfAppLink } from './app-link';
 import { outsideLink } from './outside-link';
+import { CloudAccounts } from './storage/cloud-accounts';
+import type { CloudStorageProviderKind } from './providers/cloud-oauth';
 import { EphemeralTestKeyProvider, SafeStorageKeyProvider } from './auth/key-provider';
 import { DesktopIpcBroker } from './ipc/ipc-broker';
 import {
@@ -41,7 +44,6 @@ import {
 } from './local-demo';
 import { LocalSqliteStore } from './local-data/sqlite-store';
 import { FileOperationsBroker } from './operations/file-operations-broker';
-import { createStorageProviderAdapter } from './providers/storage-providers';
 import { SourceCapabilityRegistry } from './source-registry/capability-registry';
 import { ProjectStorage } from './storage/project-storage';
 import { DesktopSyncClient } from './sync/desktop-sync-client';
@@ -178,18 +180,25 @@ async function bootstrapDesktopApp(): Promise<void> {
       fork: (modulePath, args, opts) => utilityProcess.fork(modulePath, args, opts)
     }
   );
-  const sourceRegistry = new SourceCapabilityRegistry(utilityWorker, (connectionId, providerKind) =>
-    createStorageProviderAdapter(providerKind, {
-      cloud: {
-        tokenResolver: () => localStore.getCloudProviderToken(connectionId)?.accessToken ?? null
-      }
-    })
-  );
+  // App registrations at the providers. They name this app and are no secret of a person. Without one, the folder that the
+  // provider's own app keeps on this computer is used instead.
+  const cloudClient = (name: string) => {
+    const clientId = process.env[`CWOS_${name}_CLIENT_ID`]?.trim();
+    return clientId ? { clientId, clientSecret: process.env[`CWOS_${name}_CLIENT_SECRET`]?.trim() || undefined } : undefined;
+  };
+  const cloudAccounts = new CloudAccounts(localStore, {
+    clients: { google_drive: cloudClient('GOOGLE_DRIVE'), onedrive: cloudClient('ONEDRIVE'), dropbox: cloudClient('DROPBOX') },
+    openExternal: (url) => shell.openExternal(url)
+  });
+  const cloudAdapter = (connectionId: string, providerKind: CloudStorageProviderKind, accountId?: string) =>
+    cloudAccounts.adapter(providerKind, () => accountId ?? sourceRegistry.getConnection(connectionId).providerAccountRef);
+  const sourceRegistry: SourceCapabilityRegistry = new SourceCapabilityRegistry(utilityWorker, cloudAdapter);
   const operationsBroker = new FileOperationsBroker(sourceRegistry, localStore, {
     trashItemFn: async (targetPath: string) => {
       await shell.trashItem(targetPath);
     },
-    utilityWorker
+    utilityWorker,
+    cloudAdapterFactory: cloudAdapter
   });
 
   const rendererDistDir = path.resolve(__dirname, '../../../web/dist');
@@ -284,7 +293,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     if (!mainWindow) return null;
     const res = await dialog.showOpenDialog(mainWindow, { title, defaultPath, properties: ['openDirectory', 'createDirectory'] });
     return res.canceled ? null : (res.filePaths[0] ?? null);
-  });
+  }, cloudAccounts);
   let publishSoon: NodeJS.Timeout | undefined;
   projectStorage.onSourcesChanged = () => {
     clearTimeout(publishSoon);
@@ -414,6 +423,15 @@ async function bootstrapDesktopApp(): Promise<void> {
           return { cancelled: true };
         }
         return { cancelled: false, filePaths: res.filePaths };
+      },
+      thumbnailOf: async (verifiedPath) => {
+        if (process.platform === 'linux') return null;
+        const picture = await nativeImage.createThumbnailFromPath(verifiedPath, { width: 1000, height: 1000 }).catch(() => null);
+        return picture && !picture.isEmpty() ? picture.toDataURL() : null;
+      },
+      openWebPage: async (url) => {
+        await shell.openExternal(url);
+        return { opened: true };
       },
       openPathWithOs: async (verifiedPath: string) => {
         const errMsg = await shell.openPath(verifiedPath);

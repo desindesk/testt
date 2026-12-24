@@ -32,6 +32,7 @@ export const DESKTOP_IPC_CHANNELS = {
   GET_SOURCE_STATUS: 'cwos:source:get-status',
   OPEN_VERIFIED_SOURCE: 'cwos:source:open-verified',
   READ_SOURCE_FOR_ATTACHMENT: 'cwos:source:read-for-attachment',
+  PREVIEW_SOURCE: 'cwos:source:preview',
   OBSERVE_SOURCE: 'cwos:source:observe',
   PREPARE_FILE_ACTION: 'cwos:file-op:prepare',
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
@@ -60,6 +61,9 @@ export const DESKTOP_IPC_CHANNELS = {
   GET_STORAGE_OVERVIEW: 'cwos:storage:overview',
   CHOOSE_PROJECT_FOLDER: 'cwos:storage:choose-folder',
   CONNECT_STORAGE: 'cwos:storage:connect',
+  SIGN_IN_TO_CLOUD: 'cwos:storage:sign-in',
+  LIST_CLOUD_FOLDERS: 'cwos:storage:cloud-folders',
+  CONNECT_CLOUD_FOLDER: 'cwos:storage:connect-cloud-folder',
   RECHECK_STORAGE: 'cwos:storage:recheck',
   DISCONNECT_STORAGE: 'cwos:storage:disconnect',
   CREATE_PROJECT_IN_FOLDER: 'cwos:storage:create-project'
@@ -92,18 +96,32 @@ export interface StorageLocationSummary {
   name: string;
   path: string;
   state: StorageLocationState;
+  /** An account that was signed in here. Its folders are chosen in the app, because this computer has no copy of them. */
+  account?: boolean;
 }
+
+/** One folder of a cloud account. An empty id is the top. */
+export interface CloudFolder { id: string; name: string }
 
 export interface StorageOverview {
   localDisk: { state: 'connected' };
   /** Folders used for earlier Projects. Choices, not connections. */
   recentFolders: StorageLocationSummary[];
   connections: StorageLocationSummary[];
+  /** Cloud storage that can be signed in to from this installation. */
+  signInTo?: Array<'google_drive' | 'onedrive' | 'dropbox'>;
 }
 
 export type StorageFolderChoice = { cancelled: true } | { cancelled: false; folder: StorageLocationSummary };
 
 export const ConnectStorageInputSchema = z.object({ provider: ExternalStorageProviderSchema });
+export const SignInToCloudInputSchema = z.object({ provider: z.enum(['google_drive', 'onedrive', 'dropbox']) });
+const CloudFolderIdSchema = z.string().max(500).refine((id) => !id.includes('\0') && !id.includes('..'), 'Unsafe folder');
+export const ListCloudFoldersInputSchema = z.object({ locationId: SafeNonEmptyIdSchema, folderId: CloudFolderIdSchema.default('') });
+export const ConnectCloudFolderInputSchema = z.object({
+  locationId: SafeNonEmptyIdSchema, folderId: CloudFolderIdSchema.default(''), name: SafeLabelSchema, contextId: SafeNonEmptyIdSchema,
+  sectionScope: z.enum(['work_space', 'project_documents', 'organisation_library', 'project_library', 'personal_workspace'])
+});
 export const StorageLocationInputSchema = z.object({ locationId: SafeNonEmptyIdSchema });
 
 const ProjectFolderModeSchema = z.enum(['create_new', 'use_existing']);
@@ -715,6 +733,8 @@ export interface CreativeWorkDesktopApi {
   getSourceStatus(connectionId: string): Promise<DesktopSourceStatus>;
   openVerifiedSource(input: { sourceIdentityId: string; contextId: string }): Promise<{ opened: boolean; reason?: string }>;
   /** Reads one file the person chose to attach, after the same checks as opening it. */
+  /** A file for its preview on this device: a picture that is ready, or the bytes to draw one. Neither for a drawing without a picture. */
+  previewSource(input: { sourceIdentityId: string; contextId: string }): Promise<{ name: string; bytes?: Uint8Array; picture?: string }>;
   readSourceForAttachment(input: { sourceIdentityId: string; contextId: string }): Promise<{ name: string; bytes: Uint8Array }>;
   observeSource(input: { connectionId: string; checkpoint?: string }): Promise<{ jobId: string; entryCount: number; ambiguousCount: number }>;
   prepareFileAction(input: PrepareFileActionInput): Promise<PreparedFileActionResult>;
@@ -743,6 +763,10 @@ export interface CreativeWorkDesktopApi {
   getStorageOverview(): Promise<StorageOverview>;
   chooseProjectFolder(input: ChooseProjectFolderInput): Promise<StorageFolderChoice>;
   connectStorage(input: { provider: ExternalStorageProvider }): Promise<StorageFolderChoice>;
+  /** Opens the provider's own sign-in page in the browser. Cancelled when the person closes it. */
+  signInToCloud(input: z.infer<typeof SignInToCloudInputSchema>): Promise<StorageFolderChoice>;
+  listCloudFolders(input: { locationId: string; folderId?: string }): Promise<{ folders: CloudFolder[] }>;
+  connectCloudFolder(input: { locationId: string; folderId?: string; name: string; contextId: string; sectionScope: z.infer<typeof ConnectCloudFolderInputSchema>['sectionScope'] }): Promise<{ connectionId: string; already: boolean }>;
   recheckStorage(input: { locationId: string }): Promise<StorageLocationSummary>;
   disconnectStorage(input: { locationId: string }): Promise<{ disconnected: boolean }>;
   /** Makes or links the real folder, registers it and saves the Project. A failure leaves none of them behind. */

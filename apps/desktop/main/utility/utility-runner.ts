@@ -26,7 +26,7 @@ export class UtilityWorkerCoordinator {
   private worker: UtilityProcessLike | null = null;
   private readonly pending = new Map<
     string,
-    { resolve: (val: unknown) => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> }
+    { resolve: (val: unknown) => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> | undefined }
   >();
   private shuttingDown = false;
 
@@ -86,12 +86,13 @@ export class UtilityWorkerCoordinator {
     }
 
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
+      // Copying a large folder takes as long as it takes. Giving up on it here would report a failure while it still runs.
+      const timer = req.kind === 'execute_file_op' ? undefined : setTimeout(() => {
         this.pending.delete(req.id);
         child.postMessage({ id: crypto.randomUUID(), kind: 'cancel', targetRequestId: req.id });
         reject(new Error(`Utility worker timed out after ${this.requestTimeoutMs}ms`));
       }, this.requestTimeoutMs);
-      if (typeof timer.unref === 'function') {
+      if (typeof timer?.unref === 'function') {
         timer.unref();
       }
       this.pending.set(req.id, {

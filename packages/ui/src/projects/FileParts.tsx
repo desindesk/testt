@@ -93,7 +93,7 @@ export interface TransferOptions { collisionPolicy: 'keep_both' | 'skip' | 'repl
 /** Move to and Copy to: the real folder tree, with the button naming the chosen folder (UX-103). */
 export const TransferDialog: React.FC<{
   operation: 'move' | 'copy';
-  files: Array<{ displayName: string; connectionId: string; relativePath: string }>;
+  files: Array<{ displayName: string; connectionId: string; relativePath: string; isDirectory?: boolean }>;
   places: FilePlace[];
   onNewFolder: (parent: FilePlace, name: string) => Promise<void>;
   /** Resolves with the files that failed and why. */
@@ -109,7 +109,10 @@ export const TransferDialog: React.FC<{
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const place = places.find((p) => placeKey(p) === target);
-  const what = files.length === 1 ? `“${first.displayName}”` : `${files.length} files`;
+  const folder = files.some((file) => file.isDirectory);
+  const what = files.length === 1 ? `“${first.displayName}”` : `${files.length} ${folder ? 'items' : 'files'}`;
+  /** A folder cannot go into itself or a folder inside it. */
+  const inside = Boolean(place && files.some((f) => f.isDirectory && f.connectionId === place.connectionId && `${place.path}/`.startsWith(`${cleanPath(f.relativePath)}/`)));
   const verb = operation === 'move' ? 'Move' : 'Copy';
   const other = Boolean(place && files.some((f) => f.connectionId !== place.connectionId));
   const already = operation === 'move' && files.every((f) => `${f.connectionId}::${parentOf(cleanPath(f.relativePath))}` === target);
@@ -137,21 +140,21 @@ export const TransferDialog: React.FC<{
       <label className="cw-field">
         <span>If the name is already used there</span>
         <Select aria-label="If the name is already used there" value={collision} onChange={(next) => { setCollision(next); setConfirmed(false); }}
-          options={[{ value: 'keep_both', label: 'Keep both' }, { value: 'skip', label: 'Skip this file' }, { value: 'replace', label: 'Replace the file that is there' }]} />
+          options={[{ value: 'keep_both', label: 'Keep both' }, { value: 'skip', label: folder ? 'Skip it' : 'Skip this file' }, ...(folder ? [] : [{ value: 'replace' as const, label: 'Replace the file that is there' }])]} />
       </label>
       {collision === 'replace' ? <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)}>Replace it. The old file cannot be brought back from here.</Checkbox> : null}
-      {other ? <p className="cw-note">These folders are on different storage. {operation === 'move' ? 'CWOS copies the file, checks it, then deletes the original.' : 'CWOS copies the file and checks it.'}</p> : null}
+      {other ? <p className="cw-note">These folders are on different storage. {operation === 'move' ? `CWOS copies the ${folder ? 'folder' : 'file'}, checks it, then deletes the original.` : `CWOS copies the ${folder ? 'folder' : 'file'} and checks it.`}</p> : null}
       {error ? <p role="alert" className="cw-error-text">{error}</p> : null}
       <div className="cw-dialog-actions">
         <Button disabled={busy} onClick={onClose}>Cancel</Button>
-        <Button variant="primary" disabled={!place || already || busy || folderName !== null || (collision === 'replace' && !confirmed)} onClick={() => {
+        <Button variant="primary" disabled={!place || already || inside || busy || folderName !== null || (collision === 'replace' && !confirmed)} onClick={() => {
           setBusy(true);
           setError('');
           onSubmit(place!, { collisionPolicy: collision, confirmReplace: collision === 'replace' ? confirmed : undefined, crossProviderApproved: other || undefined }).then((failed) => {
             onClose();
-            if (failed.length < files.length) showToast(`${files.length - failed.length === 1 && files.length === 1 ? what : `${files.length - failed.length} files`} ${operation === 'move' ? 'moved' : 'copied'} to ${place!.name}`);
+            if (failed.length < files.length) showToast(`${files.length - failed.length === 1 && files.length === 1 ? what : `${files.length - failed.length} ${folder ? 'items' : 'files'}`} ${operation === 'move' ? 'moved' : 'copied'} to ${place!.name}`);
           }, fail).finally(() => setBusy(false));
-        }}>{busy ? 'Working…' : already ? 'Already in this folder' : place ? `${verb} to ${place.name}` : verb}</Button>
+        }}>{busy ? 'Working…' : already ? 'Already in this folder' : inside ? 'Not into itself' : place ? `${verb} to ${place.name}` : verb}</Button>
       </div>
     </Dialog>
   );
@@ -175,7 +178,7 @@ export const FileProblems: React.FC<{ message?: string | null; failures?: { tota
         {message ? <span>{message}</span> : null}
         {failures?.list.length ? (
           <>
-            <strong>{failures.list.length} of {failures.total} files were not changed</strong>
+            <strong>{failures.total === 1 ? 'Not done' : `${failures.list.length} of ${failures.total} files were not changed`}</strong>
             <ul>{failures.list.map((f, i) => <li key={i}>{f.name}: {f.reason}</li>)}</ul>
           </>
         ) : null}
@@ -322,6 +325,11 @@ export const FileDetails: React.FC<{ rowId: string; name: string; rows: Array<re
     const left = fits ? (at?.left ?? 0) + 40 : (at?.right ?? window.innerWidth) - width - 84;
     setPlace({ top: fits ? below : Math.max(8, window.innerHeight - height - 8), left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) });
     box.focus({ preventScroll: true });
+    // A preview arrives later and makes the card taller. It moves up then, so its end stays on the screen.
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => setPlace((now) => ({ ...now, top: Math.max(8, Math.min(Number(now.top ?? 8), window.innerHeight - box.offsetHeight - 8)) })));
+    watch.observe(box);
+    return () => watch.disconnect();
   }, [rowId]);
   return createPortal(
     <div ref={panel} role="dialog" aria-label={`Details of ${name}`} tabIndex={-1} className="cw-file-details" style={place} data-testid={testId}
@@ -339,20 +347,22 @@ export const FileDetails: React.FC<{ rowId: string; name: string; rows: Array<re
 
 const PICTURES: Record<string, string> = { PNG: 'image/png', JPG: 'image/jpeg', JPEG: 'image/jpeg', WEBP: 'image/webp', GIF: 'image/gif' };
 const TEXTS = new Set(['TXT', 'MD', 'CSV', 'JSON']);
-/** Pictures and plain text can be shown without another program. */
-export const canPreview = (name: string) => fileTypeOf(name) in PICTURES || TEXTS.has(fileTypeOf(name));
+const DOCUMENTS = new Set(['PDF', 'DOCX', 'XLSX', 'PPTX', 'DWG', 'DOC', 'XLS', 'PPT', 'RVT', 'SKP', 'PSD', 'AI', 'INDD', 'HEIC', 'TIF', 'TIFF']);
+/** Types that can be shown without opening another program, some of them only when their program is installed. */
+export const canPreview = (name: string) => fileTypeOf(name) in PICTURES || TEXTS.has(fileTypeOf(name)) || DOCUMENTS.has(fileTypeOf(name));
 
 /** A look at the file, read on this device only. Nothing is sent anywhere. */
-export const FilePreview: React.FC<{ name: string; read?: () => Promise<{ bytes: Uint8Array }> }> = ({ name, read }) => {
-  const [seen, setSeen] = useState<{ picture?: string; text?: string; problem?: string } | null>(null);
+export const FilePreview: React.FC<{ name: string; read?: () => Promise<{ bytes?: Uint8Array; picture?: string; text?: string; note?: string }> }> = ({ name, read }) => {
+  const [seen, setSeen] = useState<{ picture?: string; text?: string; note?: string; problem?: string } | null>(null);
   const possible = Boolean(read) && canPreview(name);
   const reader = useRef(read);
   useEffect(() => {
     if (!possible) return;
     let current = true;
-    reader.current!().then(({ bytes }) => {
+    reader.current!().then(({ bytes, ...ready }) => {
       if (!current) return;
       const type = fileTypeOf(name);
+      if (!bytes) { setSeen(ready); return; }
       if (!(type in PICTURES)) { setSeen({ text: new TextDecoder().decode(bytes.subarray(0, 4000)) }); return; }
       const load = new FileReader();
       load.onload = () => { if (current) setSeen({ picture: String(load.result) }); };
@@ -363,7 +373,8 @@ export const FilePreview: React.FC<{ name: string; read?: () => Promise<{ bytes:
   if (!possible) return <p className="cw-note cw-file-preview-none">{canPreview(name) ? 'A preview shows in the desktop app, where the file is.' : `There is no preview for ${fileTypeOf(name) || 'this type'}. Open the file to see it.`}</p>;
   return (
     <div className="cw-file-preview" data-testid="file-preview">
-      {!seen ? <span className="cw-quiet" role="status">Reading the file…</span> : seen.picture ? <img src={seen.picture} alt={`Preview of ${name}`} /> : seen.problem ? <span role="alert">{seen.problem}</span> : <pre>{seen.text || 'This file is empty.'}</pre>}
+      {!seen ? <span className="cw-quiet" role="status">Reading the file…</span> : seen.picture ? <img src={seen.picture} alt={`Preview of ${name}`} /> : seen.problem ? <span role="alert">{seen.problem}</span> : seen.text || !seen.note ? <pre>{seen.text || 'This file is empty.'}</pre> : null}
+      {seen?.note ? <span className="cw-quiet">{seen.note}</span> : null}
     </div>
   );
 };

@@ -70,7 +70,7 @@ export const ProjectLocationFields: React.FC<{
           onChange={(storage: string) => onChange({ ...value, storage, folder: null })}
           options={[
             { value: 'local_disk', label: 'Local Disk' },
-            ...(overview?.connections ?? []).map((item) => ({
+            ...(overview?.connections ?? []).filter((item) => !item.account).map((item) => ({
               value: item.locationId,
               label: `${PROVIDER_NAME[item.provider]}: ${item.name}${item.state === 'connected' ? '' : item.state === 'read_only' ? ' (read-only)' : ' (not reachable)'}`,
               disabled: item.state !== 'connected'

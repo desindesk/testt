@@ -1,13 +1,13 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Checkbox, Input, Radio, Tree, type TreeDataNode } from 'antd';
+import { Breadcrumb, Checkbox, Input, Radio, Tree, type TreeDataNode } from 'antd';
 import { Button } from '../components/Button';
-import { SearchIcon } from '../components/Icons';
+import { FolderIcon, SearchIcon } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { LoadingRows } from '../components/Loading';
-import { Dialog } from '../components/Overlays';
+import { Dialog, PopoverMenu } from '../components/Overlays';
 import { FileTypeIcon, FolderMark } from '../explorer/Explorer';
 import { ProjectMark } from '../explorer/ProjectMark';
-import type { StorageOverviewData, ExternalStorageProviderId } from '../storage/StorageConnectionsPanel';
+import type { CloudProviderId, StorageLocationItem, StorageOverviewData, ExternalStorageProviderId } from '../storage/StorageConnectionsPanel';
 import { cleanPath, FolderTree, STORAGE_NAMES, type FileFailure, type FilePlace, type TransferOptions } from './FileParts';
 import type { WorkSpaceEntryItem } from './WorkSpaceTypes';
 
@@ -200,20 +200,62 @@ export const AddFromWorkspaceDialog: React.FC<{
 const PROVIDERS: Array<[ExternalStorageProviderId, string]> = [['nas', 'Network Storage'], ['google_drive', 'Google Drive'], ['onedrive', 'OneDrive'], ['dropbox', 'Dropbox']];
 const STATES = { connected: ['success', 'Connected'], read_only: ['warning', 'Read-only'], unavailable: ['warning', 'Not reachable'] } as const;
 
+/** The folders of a signed-in cloud account, one level at a time. */
+const CloudFolderDialog: React.FC<{ account: StorageLocationItem; load: (folderId: string) => Promise<Array<{ id: string; name: string }>>; onChoose: (folder: { id: string; name: string }) => Promise<void>; onBack: () => void; onClose: () => void }> = ({ account, load, onChoose, onBack, onClose }) => {
+  const [trail, setTrail] = useState<Array<{ id: string; name: string }>>([{ id: '', name: account.name }]);
+  const [folders, setFolders] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const here = trail.at(-1)!;
+  useEffect(() => {
+    let current = true;
+    setFolders(null);
+    setError('');
+    load(here.id).then((found) => { if (current) setFolders(found); }, (cause: unknown) => { if (current) { setFolders([]); setError(cause instanceof Error ? cause.message : 'The folders could not be read.'); } });
+    return () => { current = false; };
+  }, [here.id]);
+  return (
+    <Dialog open title={`Choose a folder in ${account.name}`} onClose={() => { if (!busy) onClose(); }}>
+      <Breadcrumb aria-label="Folder" items={trail.map((step, index) => ({ key: step.id || 'top', title: index < trail.length - 1 ? <button type="button" className="cw-crumb" onClick={() => setTrail(trail.slice(0, index + 1))}>{step.name}</button> : <span className="cw-crumb" aria-current="true">{step.name}</span> }))} />
+      {!folders ? <LoadingRows label="Reading the folders" rowHeight={32} /> : (
+        <ul className="cw-source-list" aria-label="Folders">
+          {folders.map((folder) => <li key={folder.id}><Button variant="ghost" disabled={busy} onClick={() => setTrail([...trail, folder])}><FolderIcon size={16} /> {folder.name}</Button></li>)}
+          {!folders.length && !error ? <li>There is no folder inside.</li> : null}
+        </ul>
+      )}
+      {error ? <p role="alert" className="cw-error-text">{error}</p> : null}
+      <p className="cw-note">The files stay in {account.name}. People here see their names, and open them there with their own access.</p>
+      <div className="cw-dialog-actions">
+        <Button disabled={busy} onClick={onBack}>Back</Button>
+        <Button variant="primary" disabled={!here.id || busy} title={here.id ? undefined : 'Open the folder you want to add'} onClick={() => {
+          setBusy(true);
+          onChoose(here).catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : 'It could not be added. Try again.'); setBusy(false); });
+        }}>{busy ? 'Adding…' : here.id ? `Add “${here.name}”` : 'Add'}</Button>
+      </div>
+    </Dialog>
+  );
+};
+
 /** Choose a folder on network or cloud storage that is connected on this computer, or connect one. */
 export const ConnectedStorageDialog: React.FC<{
   load: () => Promise<StorageOverviewData>;
   onConnect: (provider: ExternalStorageProviderId) => Promise<void>;
   /** Opens the system's folder dialog in that storage. Resolves with false when the person cancels it. */
   onChoose: (locationId: string) => Promise<boolean>;
+  onSignIn: (provider: CloudProviderId) => Promise<void>;
+  /** A cloud account has no folder on this computer, so its folders are read and shown here. */
+  loadFolders: (locationId: string, folderId: string) => Promise<Array<{ id: string; name: string }>>;
+  onChooseCloud: (locationId: string, folder: { id: string; name: string }) => Promise<void>;
   onClose: () => void;
-}> = ({ load, onConnect, onChoose, onClose }) => {
+}> = ({ load, onConnect, onChoose, onSignIn, loadFolders, onChooseCloud, onClose }) => {
+  const [browsing, setBrowsing] = useState<StorageLocationItem | null>(null);
   const [overview, setOverview] = useState<StorageOverviewData | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const run = (work: () => Promise<unknown>) => { setBusy(true); setError(''); work().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'That did not work. Try again.')).finally(() => setBusy(false)); };
   const read = async () => setOverview(await load());
   useEffect(() => run(read), []);
+  if (browsing) return <CloudFolderDialog account={browsing} load={(folderId) => loadFolders(browsing.locationId, folderId)} onChoose={(folder) => onChooseCloud(browsing.locationId, folder).then(onClose)} onBack={() => setBrowsing(null)} onClose={onClose} />;
   return (
     <Dialog open title="Add from Connected Storage" onClose={() => { if (!busy) onClose(); }}>
       {!overview ? error ? null : <LoadingRows label="Reading connected storage" rowHeight={40} /> : overview.connections.length ? (
@@ -221,13 +263,19 @@ export const ConnectedStorageDialog: React.FC<{
           {overview.connections.map((item) => (
             <li key={item.locationId}>
               <div><strong>{item.name}</strong><span>{PROVIDERS.find(([id]) => id === item.provider)?.[1] ?? 'Storage'} · {item.path}</span></div>
-              <StatusPill tone={STATES[item.state][0]}>{STATES[item.state][1]}</StatusPill>
-              <Button disabled={busy || item.state === 'unavailable'} onClick={() => run(async () => { if (await onChoose(item.locationId)) onClose(); })}>Choose folder…</Button>
+              <StatusPill tone={STATES[item.state][0]}>{item.account && item.state === 'unavailable' ? 'Sign in again' : STATES[item.state][1]}</StatusPill>
+              <Button disabled={busy || item.state === 'unavailable'} onClick={() => { if (item.account) setBrowsing(item); else run(async () => { if (await onChoose(item.locationId)) onClose(); }); }}>Choose folder…</Button>
             </li>
           ))}
         </ul>
       ) : <p style={{ margin: 0 }}>No network or cloud storage is connected on this computer. Local Disk needs no connection.</p>}
-      <div className="cw-connect-row"><span className="cw-quiet">Connect Storage</span>{PROVIDERS.map(([id, label]) => <Button key={id} disabled={busy} onClick={() => run(async () => { await onConnect(id); await read(); })}>{label}</Button>)}</div>
+      <div className="cw-connect-row"><span className="cw-quiet">Connect Storage</span>{PROVIDERS.map(([id, label]) => id !== 'nas' && overview?.signInTo?.includes(id) ? (
+        <PopoverMenu key={id} triggerLabel={label} triggerVariant="secondary" ariaLabel={`Connect ${label}`} disabled={busy} menuWidth={260} items={[
+          { id: 'sign-in', label: `Sign in to ${label}`, onSelect: () => run(async () => { await onSignIn(id); await read(); }) },
+          { id: 'folder', label: 'Use its folder on this computer', onSelect: () => run(async () => { await onConnect(id); await read(); }) }
+        ]} />
+      ) : <Button key={id} disabled={busy} onClick={() => run(async () => { await onConnect(id); await read(); })}>{label}</Button>)}</div>
+      {busy && overview ? <p role="status" className="cw-note">Working. If a sign-in page opened in your browser, finish it there.</p> : null}
       {error ? <p role="alert" className="cw-error-text">{error}</p> : null}
       <div className="cw-dialog-actions"><Button disabled={busy} onClick={onClose}>Close</Button></div>
     </Dialog>

@@ -6,7 +6,7 @@ import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import { formatDateTime } from '../components/dateTime';
 import {
-  DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon, FileIcon, FolderIcon } from '../components/Icons';
@@ -390,7 +390,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     );
 
   const buildMenuItems = (entry: ProjectDocumentEntry) => {
-    const allowed = getAllowedActions(entry);
+    /** The registered folder itself is disconnected, never moved or renamed from inside. */
+    const isRegisteredFolder = entry.isDirectory && cleanPath(entry.relativePath) === '';
+    const allowed = getAllowedActions(entry).filter((action) => !isRegisteredFolder || !['rename', 'move', 'copy', 'cut'].includes(action));
     const items: MenuItem[] = [];
 
     if (allowed.includes('open')) {

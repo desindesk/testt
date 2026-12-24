@@ -266,7 +266,7 @@ export async function executeSafeFileOperation(
   const resolved = await resolveCollisionTargetPath(destDir, input.targetName, input.collisionPolicy);
   if (resolved.action === 'skip') {
     return {
-      state: 'confirmed',
+      state: 'cancelled',
       destinationPath: resolved.finalPath,
       verifiedSha256Match: false,
       sourceStillExists: true,
@@ -274,6 +274,11 @@ export async function executeSafeFileOperation(
     };
   }
 
+  const sourceIsFolder = (await fs.stat(input.sourcePath)).isDirectory();
+  // Replacing a whole folder would delete files nobody looked at.
+  if (resolved.collided && input.collisionPolicy === 'replace' && (sourceIsFolder || (await fs.stat(resolved.finalPath)).isDirectory())) {
+    return { state: 'failed_precondition', verifiedSha256Match: false, sourceStillExists: true, message: 'A folder with this name is already there. Folders are not replaced.' };
+  }
   if (resolved.collided && input.collisionPolicy === 'replace') {
     const destPerm = await verifyRecursiveDeleteOrMovePermission(resolved.finalPath);
     if (!destPerm.allowed) {
@@ -339,30 +344,27 @@ export async function executeSafeFileOperation(
 
   const sourceStat = await fs.stat(input.sourcePath);
   if (sourceStat.isDirectory()) {
-    const sourceDigests =
-      input.operation === 'move' ? await collectFileDigestsRelative(input.sourcePath) : null;
-    await fs.cp(input.sourcePath, resolved.finalPath, {
-      recursive: true,
-      force: input.collisionPolicy === 'replace'
-    });
-    if (input.operation === 'move') {
-      const destDigests = await collectFileDigestsRelative(resolved.finalPath);
-      const digestsMatch =
-        sourceDigests !== null &&
-        sourceDigests.size === destDigests.size &&
-        Array.from(sourceDigests.entries()).every(([rel, digest]) => destDigests.get(rel) === digest);
-
-      if (!digestsMatch || input.simulateFaultAfterCopy) {
-        return {
-          state: 'partial_requires_review',
-          destinationPath: resolved.finalPath,
-          verifiedSha256Match: digestsMatch,
-          sourceStillExists: true,
-          message: 'Destination folder copied, verification interrupted; source preserved without blind delete'
-        };
-      }
-      await fs.rm(input.sourcePath, { recursive: true, force: false });
+    try {
+      await fs.cp(input.sourcePath, resolved.finalPath, { recursive: true, force: false, errorOnExist: true });
+    } catch {
+      // Whatever was copied stays, so nothing is deleted by mistake, and the original is complete.
+      return {
+        state: 'partial_requires_review', destinationPath: resolved.finalPath, verifiedSha256Match: false, sourceStillExists: true,
+        message: 'Not every file of the folder could be copied. The original folder is unchanged.'
+      };
     }
+    const [sourceDigests, destDigests] = [await collectFileDigestsRelative(input.sourcePath), await collectFileDigestsRelative(resolved.finalPath)];
+    const digestsMatch = sourceDigests.size === destDigests.size && Array.from(sourceDigests.entries()).every(([rel, digest]) => destDigests.get(rel) === digest);
+    if (!digestsMatch || input.simulateFaultAfterCopy) {
+      return {
+        state: 'partial_requires_review',
+        destinationPath: resolved.finalPath,
+        verifiedSha256Match: digestsMatch,
+        sourceStillExists: true,
+        message: 'Destination folder copied, verification interrupted; source preserved without blind delete'
+      };
+    }
+    if (input.operation === 'move') await fs.rm(input.sourcePath, { recursive: true, force: false });
     return {
       state: 'confirmed',
       destinationPath: resolved.finalPath,

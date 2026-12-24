@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { readDrawingPicture } from './drawing-preview';
 import {
   DomainError,
   PhysicalOperationState,
@@ -28,6 +29,8 @@ import { SafeFileOperationOutcome } from '../../utility/file-operations/executor
 import { UtilityWorkerCoordinator } from '../utility/utility-runner';
 
 const ATTACHMENT_EXTENSIONS = new Set(['.pdf', '.docx', '.xlsx', '.pptx', '.txt', '.md', '.csv', '.json', '.png', '.jpg', '.jpeg', '.webp', '.gif']);
+const PREVIEW_MAX_BYTES = 60 * 1024 * 1024;
+const SYSTEM_PREVIEWS = new Set(['.doc', '.xls', '.ppt', '.rvt', '.skp', '.psd', '.ai', '.indd', '.heic', '.tif', '.tiff']);
 const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
 
 interface PendingPreparedAction {
@@ -214,6 +217,31 @@ export class FileOperationsBroker {
     }
   }
 
+  /** A file for its preview on this device. It passes the same checks as opening the file, and is sent nowhere. */
+  async readForPreview(input: { sourceIdentityId: string; contextId: string }, thumbnailOf?: (verifiedPath: string) => Promise<string | null>): Promise<{ name: string; bytes?: Uint8Array; picture?: string }> {
+    const verified = await this.authorizeAndVerifyOpen(input);
+    const { connection, entry } = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
+    if (entry.isDirectory) throw new DomainError('VALIDATION_ERROR', 'Choose a file, not a folder.');
+    if (this.isCloudKind(connection.providerKind)) {
+      if ((entry.evidence.sizeBytes ?? 0) > PREVIEW_MAX_BYTES) throw new DomainError('VALIDATION_ERROR', 'This file is too large for a preview. Open it to see it.');
+      const read = await this.createAdapterForConnection(connection.connectionId, connection.providerKind).downloadBytes!(verified);
+      return { name: entry.name, bytes: new Uint8Array(read.bytes) };
+    }
+    const name = path.basename(verified), type = path.extname(name).toLowerCase();
+    if (type === '.dwg') {
+      const picture = (await readDrawingPicture(verified)) ?? (await thumbnailOf?.(verified)) ?? undefined;
+      return { name, picture };
+    }
+    // The system knows how to draw older Office files and drawings of other programs, when their program is installed.
+    if (SYSTEM_PREVIEWS.has(type)) {
+      const picture = await thumbnailOf?.(verified);
+      if (!picture) throw new DomainError('PRECONDITION_FAILED', 'This computer cannot show this type here. Open the file to see it.');
+      return { name, picture };
+    }
+    if ((await fs.stat(verified)).size > PREVIEW_MAX_BYTES) throw new DomainError('VALIDATION_ERROR', 'This file is too large for a preview. Open it to see it.');
+    return { name, bytes: new Uint8Array(await fs.readFile(verified)) };
+  }
+
   /**
    * Returns the content of one file a person explicitly chose to attach to an AI question. It passes the same checks
    * as opening the file. Network storage stays metadata-only for AI unless the Organisation says otherwise (AI-DATA-01).
@@ -307,6 +335,8 @@ export class FileOperationsBroker {
     let sourceConnectionId: string | undefined;
     let sourceContextId = destConn.contextId;
     let sourceSectionScope: SectionScopeKind = destConn.sectionScope;
+    let sourceIsFolder = false;
+    let sourceKind: StorageProviderKind | undefined;
     let isCrossProvider = false;
 
     if (input.operation !== 'create_folder') {
@@ -330,6 +360,8 @@ export class FileOperationsBroker {
       }
 
       sourceFullPath = resolved.fullPath;
+      sourceIsFolder = resolved.entry.isDirectory && (input.operation === 'move' || input.operation === 'copy');
+      sourceKind = resolved.connection.providerKind;
       sourceConnectionId = resolved.connection.connectionId;
       sourceContextId = resolved.connection.contextId;
       sourceSectionScope = resolved.connection.sectionScope;
@@ -471,11 +503,17 @@ export class FileOperationsBroker {
         throw new DomainError('PRECONDITION_FAILED', 'The destination folder is no longer available.');
       }
       destinationFolder = folder.fullPath;
-      if (!this.isCloudKind(destConn.providerKind)) {
-        const from = path.resolve(sourceFullPath);
-        const to = path.resolve(destinationFolder);
-        if (to === from || to.startsWith(from + path.sep)) throw new DomainError('PRECONDITION_FAILED', 'A folder cannot go inside itself.');
-        if (input.operation === 'move' && path.dirname(from) === to) throw new DomainError('PRECONDITION_FAILED', 'This item is already in that folder.');
+    }
+    if ((input.operation === 'move' || input.operation === 'copy') && !this.isCloudKind(destConn.providerKind)) {
+      const from = path.resolve(sourceFullPath);
+      const to = path.resolve(destinationFolder);
+      if (to === from || to.startsWith(from + path.sep)) throw new DomainError('PRECONDITION_FAILED', 'A folder cannot go inside itself.');
+      if (input.operation === 'move' && path.dirname(from) === to) throw new DomainError('PRECONDITION_FAILED', 'This item is already in that folder.');
+    }
+    if (sourceIsFolder && input.operation !== 'rename') {
+      if (input.collisionPolicy === 'replace') throw new DomainError('PRECONDITION_FAILED', 'Folders are not replaced. Choose Keep both.');
+      if (this.isCloudKind(destConn.providerKind) || this.isCloudKind(sourceKind!)) {
+        if (isCrossProvider || input.operation === 'copy') throw new DomainError('PRECONDITION_FAILED', 'A whole folder cannot be copied to or from cloud storage here. Open the folder and choose its files.');
       }
     }
 

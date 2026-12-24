@@ -16,12 +16,18 @@ export interface StorageLocationItem {
   name: string;
   path: string;
   state: 'connected' | 'read_only' | 'unavailable';
+  /** A cloud account that was signed in here. `path` is its address. */
+  account?: boolean;
 }
+
+export type CloudProviderId = Exclude<ExternalStorageProviderId, 'nas'>;
 
 export interface StorageOverviewData {
   localDisk: { state: 'connected' };
   recentFolders: StorageLocationItem[];
   connections: StorageLocationItem[];
+  /** Cloud storage that can be signed in to here. */
+  signInTo?: CloudProviderId[];
 }
 
 export interface StorageConnectionsPanelProps {
@@ -34,6 +40,7 @@ export interface StorageConnectionsPanelProps {
   readOnly: boolean;
   isOffline: boolean;
   onConnect: (provider: ExternalStorageProviderId) => Promise<void>;
+  onSignIn?: (provider: CloudProviderId) => Promise<void>;
   onReconnect: (locationId: string) => Promise<void>;
   onDisconnect: (locationId: string) => Promise<void>;
   onReconnectOrganisation: (connectionId: string) => Promise<void>;
@@ -89,7 +96,7 @@ const headingStyle: React.CSSProperties = { margin: 0, fontSize: 14, fontWeight:
  */
 export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = ({
   overview, isDesktop, loading, organisationConnections, readOnly, isOffline,
-  onConnect, onReconnect, onDisconnect, onReconnectOrganisation, onDisconnectOrganisation
+  onConnect, onSignIn, onReconnect, onDisconnect, onReconnectOrganisation, onDisconnectOrganisation
 }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ provider: ExternalStorageProviderId; text: string } | null>(null);
@@ -138,7 +145,12 @@ export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = (
           return (
             <div key={provider.id} style={cardStyle}>
               <Row testId={`storage-provider-${provider.id}`} icon={provider.icon} title={provider.label} text={provider.text}>
-                {isDesktop ? (
+                {isDesktop && onSignIn && provider.id !== 'nas' && overview?.signInTo?.includes(provider.id) ? (
+                  <PopoverMenu triggerLabel={busy === provider.id ? 'Waiting for your browser…' : 'Connect'} triggerVariant="secondary" align="end" ariaLabel={`Connect ${provider.label}`} triggerTestId={`connect-${provider.id}`} disabled={readOnly || isOffline || busy !== null} menuWidth={280} items={[
+                    { id: 'sign-in', label: `Sign in to ${provider.label}`, onSelect: () => void run(provider.id, provider.id, () => onSignIn(provider.id as CloudProviderId)) },
+                    { id: 'folder', label: 'Use its folder on this computer', onSelect: () => void run(provider.id, provider.id, () => onConnect(provider.id)) }
+                  ]} />
+                ) : isDesktop ? (
                   <Button
                     variant="secondary"
                     data-testid={`connect-${provider.id}`}
@@ -155,10 +167,10 @@ export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = (
               ) : null}
               {local.map((item) => (
                 <Row key={item.locationId} child testId={`storage-location-${item.locationId}`} title={item.name} text={item.path}>
-                  <StatusPill tone={LOCATION_STATE[item.state].tone}>{LOCATION_STATE[item.state].label}</StatusPill>
+                  <StatusPill tone={LOCATION_STATE[item.state].tone}>{item.account && item.state === 'unavailable' ? 'Sign in again' : LOCATION_STATE[item.state].label}</StatusPill>
                   {item.state === 'connected' ? null : (
-                    <Button variant="secondary" disabled={busy !== null} onClick={() => void run(provider.id, item.locationId, () => onReconnect(item.locationId))}>
-                      Reconnect
+                    <Button variant="secondary" disabled={busy !== null} onClick={() => void run(provider.id, item.locationId, () => (item.account && onSignIn ? onSignIn(provider.id as CloudProviderId) : onReconnect(item.locationId)))}>
+                      {item.account ? 'Sign in' : 'Reconnect'}
                     </Button>
                   )}
                   {readOnly ? null : more(item.name, [{
@@ -167,7 +179,7 @@ export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = (
                     onSelect: () => setDisconnecting({
                       provider: provider.id,
                       name: item.name,
-                      text: 'You can no longer choose it for new Projects. Projects already on it keep working, and no file is changed.',
+                      text: item.account ? 'You are signed out of it on this computer. Folders you added from it show as not reachable until you sign in again. No file is changed.' : 'You can no longer choose it for new Projects. Projects already on it keep working, and no file is changed.',
                       run: () => onDisconnect(item.locationId)
                     })
                   }])}

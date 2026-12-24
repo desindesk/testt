@@ -47,6 +47,7 @@ const CHANNELS = {
   GET_SOURCE_STATUS: 'cwos:source:get-status',
   OPEN_VERIFIED_SOURCE: 'cwos:source:open-verified',
   READ_SOURCE_FOR_ATTACHMENT: 'cwos:source:read-for-attachment',
+  PREVIEW_SOURCE: 'cwos:source:preview',
   OBSERVE_SOURCE: 'cwos:source:observe',
   PREPARE_FILE_ACTION: 'cwos:file-op:prepare',
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
@@ -75,6 +76,9 @@ const CHANNELS = {
   GET_STORAGE_OVERVIEW: 'cwos:storage:overview',
   CHOOSE_PROJECT_FOLDER: 'cwos:storage:choose-folder',
   CONNECT_STORAGE: 'cwos:storage:connect',
+  SIGN_IN_TO_CLOUD: 'cwos:storage:sign-in',
+  LIST_CLOUD_FOLDERS: 'cwos:storage:cloud-folders',
+  CONNECT_CLOUD_FOLDER: 'cwos:storage:connect-cloud-folder',
   RECHECK_STORAGE: 'cwos:storage:recheck',
   DISCONNECT_STORAGE: 'cwos:storage:disconnect',
   CREATE_PROJECT_IN_FOLDER: 'cwos:storage:create-project'
@@ -137,6 +141,7 @@ const desktopApi: CreativeWorkDesktopApi = {
     invoke(CHANNELS.DISCARD_SOURCE_METADATA, input),
   getSourceStatus: (connectionId: string) =>
     invoke(CHANNELS.GET_SOURCE_STATUS, { connectionId }),
+  previewSource: (input) => invoke(CHANNELS.PREVIEW_SOURCE, input),
   readSourceForAttachment: (input: { sourceIdentityId: string; contextId: string }) =>
     invoke(CHANNELS.READ_SOURCE_FOR_ATTACHMENT, input),
   openVerifiedSource: (input: { sourceIdentityId: string; contextId: string }) =>
@@ -179,6 +184,9 @@ const desktopApi: CreativeWorkDesktopApi = {
   discardQuarantinedOp: (opId: string) => invoke(CHANNELS.DISCARD_QUARANTINED_OP, { opId }),
   getStorageOverview: () => invoke(CHANNELS.GET_STORAGE_OVERVIEW),
   chooseProjectFolder: (input: ChooseProjectFolderInput) => invoke(CHANNELS.CHOOSE_PROJECT_FOLDER, input),
+  signInToCloud: (input) => invoke(CHANNELS.SIGN_IN_TO_CLOUD, input),
+  listCloudFolders: (input) => invoke(CHANNELS.LIST_CLOUD_FOLDERS, input),
+  connectCloudFolder: (input) => invoke(CHANNELS.CONNECT_CLOUD_FOLDER, input),
   connectStorage: (input: { provider: ExternalStorageProvider }) => invoke(CHANNELS.CONNECT_STORAGE, input),
   recheckStorage: (input: { locationId: string }) => invoke(CHANNELS.RECHECK_STORAGE, input),
   disconnectStorage: (input: { locationId: string }) => invoke(CHANNELS.DISCONNECT_STORAGE, input),

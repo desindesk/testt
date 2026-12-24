@@ -202,7 +202,9 @@ export class SourceCapabilityRegistry {
     private readonly utilityWorker?: UtilityWorkerCoordinator,
     private readonly cloudAdapterFactory?: (
       connectionId: string,
-      providerKind: CloudStorageProviderKind
+      providerKind: CloudStorageProviderKind,
+      /** The signed-in account. Left out for a connection that is registered already. */
+      accountId?: string
     ) => StorageProviderAdapter
   ) {}
 
@@ -210,9 +212,9 @@ export class SourceCapabilityRegistry {
     return kind === 'google_drive' || kind === 'onedrive' || kind === 'dropbox';
   }
 
-  private getCloudAdapter(connectionId: string, providerKind: CloudStorageProviderKind): StorageProviderAdapter {
+  private getCloudAdapter(connectionId: string, providerKind: CloudStorageProviderKind, accountId = this.connections.get(connectionId)?.providerAccountRef): StorageProviderAdapter {
     if (this.cloudAdapterFactory) {
-      return this.cloudAdapterFactory(connectionId, providerKind);
+      return this.cloudAdapterFactory(connectionId, providerKind, accountId);
     }
     return createStorageProviderAdapter(providerKind);
   }
@@ -227,9 +229,10 @@ export class SourceCapabilityRegistry {
     sectionScope: BoundConnectionRecord['sectionScope'];
     scopeOwnership?: 'personal' | 'organisation';
     isFolderRoot?: boolean;
+    needsPublishing?: boolean;
   }): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
     const connectionId = params.connectionId ?? crypto.randomUUID();
-    const adapter = this.getCloudAdapter(connectionId, params.providerKind);
+    const adapter = this.getCloudAdapter(connectionId, params.providerKind, params.providerAccountRef);
     const isFolder = params.isFolderRoot ?? true;
     const avail = await adapter.probeAvailability(params.rootObjectId, isFolder);
     if (avail === 'reauth_required') {
@@ -257,13 +260,32 @@ export class SourceCapabilityRegistry {
       isFolderRoot: isFolder,
       entriesByIdentityId: new Map(),
       lastCheckedAt: new Date().toISOString(),
-      state: 'connected'
+      state: 'connected',
+      ...(params.needsPublishing ? { publication: { done: false } } : {})
     };
     this.connections.set(connectionId, record);
     await this.observeConnection(connectionId);
     const firstInclusionId =
       Array.from(record.entriesByIdentityId.values())[0]?.inclusionId ?? crypto.randomUUID();
     return Object.assign(record, { rootInclusionId: firstInclusionId });
+  }
+
+  /** Every place that shows a folder of one signed-in cloud account. */
+  connectionsOfAccount(accountId: string): string[] {
+    return [...this.connections.values()].filter((conn) => conn.providerAccountRef === accountId && conn.state !== 'disconnected').map((conn) => conn.connectionId);
+  }
+
+  findCloudFolder(contextId: string, sectionScope: BoundConnectionRecord['sectionScope'], rootObjectId: string): string | undefined {
+    return [...this.connections.values()].find((conn) => this.isCloudKind(conn.providerKind) && conn.contextId === contextId && conn.sectionScope === sectionScope && conn.rootPath === rootObjectId && conn.state !== 'disconnected')?.connectionId;
+  }
+
+  /** The page of a cloud file at its provider. Null for a file of this computer. */
+  async webPageOf(sourceIdentityId: string, contextId: string): Promise<string | null> {
+    const { connection, fullPath } = this.resolveVerifiedSourcePath(sourceIdentityId, contextId);
+    if (!this.isCloudKind(connection.providerKind)) return null;
+    const page = await this.getCloudAdapter(connection.connectionId, connection.providerKind).webPage?.(fullPath);
+    if (!page || new URL(page).protocol !== 'https:') throw new DomainError('PRECONDITION_FAILED', 'This file cannot be opened at its provider now.');
+    return page;
   }
 
   issueSelectionTicket(

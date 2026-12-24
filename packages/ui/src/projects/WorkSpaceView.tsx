@@ -123,7 +123,7 @@ export interface WorkSpaceViewProps {
   notLoadedOffline?: boolean;
   onReload?: () => void;
   /** The bytes of one file for a look at it on this device. Desktop only. */
-  onReadFile?: (entry: WorkSpaceEntryItem) => Promise<{ name: string; bytes: Uint8Array }>;
+  onReadFile?: (entry: WorkSpaceEntryItem) => Promise<{ bytes?: Uint8Array; picture?: string; text?: string; note?: string }>;
   onCopyLink?: (entry: WorkSpaceEntryItem) => void;
   onAddToBoard?: (entry: WorkSpaceEntryItem) => void;
   /** A link that opens this file in the desktop app. Given only in a browser. */
@@ -582,12 +582,13 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     if (entry.availability === 'identity_ambiguous' && canChangeThis) add('change', 'locate-file', 'Find this file…', <LinkIcon size={14} />, () => void onLocateEntry(entry));
     if (canChangeThis) {
       if (!registeredFolder) add('change', 'rename', 'Rename', <EditIcon size={14} />, () => setRenaming(entry));
-      if (file) {
+      if (!registeredFolder) {
         add('change', 'move-to', 'Move to…', <MoveIcon size={14} />, () => setTransfer({ operation: 'move', files: [entry] }));
         add('change', 'copy-to', 'Copy to…', <CopyIcon size={14} />, () => setTransfer({ operation: 'copy', files: [entry] }));
         add('change', 'cut', 'Cut', <MoveIcon size={14} />, () => onSetClipboard('cut', entry), { clipboardShortcut: 'X' });
         add('change', 'copy-clip', 'Copy', <CopyIcon size={14} />, () => onSetClipboard('copy', entry), { clipboardShortcut: 'C' });
-      } else if (clipboardItem) add('change', 'paste', `Paste “${clipboardItem.displayName}”`, <CopyIcon size={14} />, () => void onPasteIntoFolder(entry), { clipboardShortcut: 'V' });
+      }
+      if (!file && clipboardItem) add('change', 'paste', `Paste “${clipboardItem.displayName}”`, <CopyIcon size={14} />, () => void onPasteIntoFolder(entry), { clipboardShortcut: 'V' });
     }
     if (file && canEditWorkSpace && !phone) {
       add('facts', 'set-stage', 'Set Stage…', <StageIcon size={14} />, () => openPicker(entry, 'stage'));
@@ -1083,7 +1084,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           {canChangeFiles ? (
             <>
               {(['move', 'copy'] as const).map((operation) => (
-                <Button key={operation} disabled={chosenFolders || !chosenReady} title={chosenFolders ? 'Drag a folder to move it, or choose files only.' : chosenReady ? undefined : 'Some of these files cannot be reached now.'} onClick={() => setTransfer({ operation, files: chosen })}>{operation === 'move' ? 'Move' : 'Copy'}</Button>
+                <Button key={operation} disabled={!chosenReady} title={chosenReady ? undefined : 'Some of these files cannot be reached now.'} onClick={() => setTransfer({ operation, files: chosen })}>{operation === 'move' ? 'Move' : 'Copy'}</Button>
               ))}
             </>
           ) : null}

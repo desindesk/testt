@@ -6,7 +6,7 @@ import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import { formatDateTime } from '../components/dateTime';
 import {
-  DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon, FileIcon, FolderIcon, PictureIcon } from '../components/Icons';
@@ -329,7 +329,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
 
   const buildMenuItems = (entry: LibraryEntry) => {
-    const allowed = getAllowedActions(entry);
+    /** The registered folder itself is disconnected, never moved or renamed from inside. */
+    const isRegisteredFolder = entry.isDirectory && cleanPath(entry.relativePath) === '';
+    const allowed = getAllowedActions(entry).filter((action) => !isRegisteredFolder || !['rename', 'move', 'copy', 'cut'].includes(action));
     const items: MenuItem[] = [];
 
     if (allowed.includes('open')) {
@@ -366,8 +368,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     if (allowed.includes('rename')) {
       items.push({ id: 'rename', label: 'Rename', onSelect: () => void handleAction('rename', entry) });
     }
-    if (!entry.isDirectory && allowed.includes('cut') && hasDesktopCompanion) items.push({ id: 'move', label: 'Move to…', onSelect: () => setTransfer({ operation: 'move', files: [entry] }) });
-    if (!entry.isDirectory && allowed.includes('copy') && hasDesktopCompanion) items.push({ id: 'copy-to', label: 'Copy to…', onSelect: () => setTransfer({ operation: 'copy', files: [entry] }) });
+    if (allowed.includes('cut') && hasDesktopCompanion) items.push({ id: 'move', label: 'Move to…', onSelect: () => setTransfer({ operation: 'move', files: [entry] }) });
+    if (allowed.includes('copy') && hasDesktopCompanion) items.push({ id: 'copy-to', label: 'Copy to…', onSelect: () => setTransfer({ operation: 'copy', files: [entry] }) });
     if (allowed.includes('cut')) {
       items.push({ id: 'cut', label: 'Cut', clipboardShortcut: 'X', onSelect: () => void handleAction('cut', entry) });
     }

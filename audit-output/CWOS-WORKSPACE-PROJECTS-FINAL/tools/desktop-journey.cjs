@@ -499,6 +499,34 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await files.getByText('Survey.txt', { exact: true }).waitFor({ state: 'detached' });
       assert.ok(fs.existsSync(survey));
     });
+    await step('A PDF and a drawing show a preview, and a whole folder is copied and moved', async () => {
+      const body = '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>endobj\n4 0 obj<</Length 41>>stream\nBT /F 24 Tf 40 100 Td (Ground floor) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n';
+      fs.writeFileSync(path.join(project, '01 Brief/Ground.pdf'), `%PDF-1.4\n${body}trailer<</Root 1 0 R>>\n%%EOF`);
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+      const drawing = Buffer.alloc(64 + 30 + png.length);
+      drawing.write('AC1032', 0, 'latin1'); drawing.writeUInt32LE(64, 13); Buffer.from('1f256d07d43628289d57ca3f9d44102b', 'hex').copy(drawing, 64);
+      drawing[84] = 1; drawing[85] = 6; drawing.writeUInt32LE(94, 86); drawing.writeUInt32LE(png.length, 90); png.copy(drawing, 94);
+      fs.writeFileSync(path.join(project, '01 Brief/Door.dwg'), drawing);
+      fs.mkdirSync(path.join(project, '00 Old set/Details'), { recursive: true });
+      fs.writeFileSync(path.join(project, '00 Old set/Details/Sill.txt'), 'sill');
+      await page.goto(url(`${projectUrl}/work-space`));
+      const menu = async (name, item) => { await page.locator('[data-row]').filter({ hasText: name }).first().click({ button: 'right' }); await page.getByRole('menuitem', { name: item, exact: true }).click(); };
+      const picture = page.getByTestId('file-preview').locator('img');
+      for (const [name, shotName] of [['Ground.pdf', '46-preview-pdf'], ['Door.dwg', '47-preview-dwg']]) {
+        await menu(name, 'Preview');
+        await picture.waitFor();
+        await shot(shotName);
+        await page.keyboard.press('Escape');
+      }
+      const dialog = page.getByRole('dialog');
+      await menu('00 Old set', 'Copy to…');
+      await dialog.getByRole('tree').getByText('01 Brief', { exact: true }).click();
+      await dialog.getByRole('button', { name: 'Copy to 01 Brief' }).click();
+      await dialog.waitFor({ state: 'hidden' });
+      assert.equal(fs.readFileSync(path.join(project, '01 Brief/00 Old set/Details/Sill.txt'), 'utf8'), 'sill');
+      assert.ok(fs.existsSync(path.join(project, '00 Old set/Details/Sill.txt')));
+      await page.locator('[data-row]').filter({ hasText: '00 Old set' }).nth(1).waitFor();
+    });
     await step('A browser lists the same Documents and Library files', async () => {
       for (const [place, name] of [[`${projectUrl}/documents`, 'Papers'], [`${projectUrl}/library`, 'Oak swatch.txt'], ['/library', 'Masters']]) {
         for (let i = 0; ; i++) {
