@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UserWorkSpacePreferencesSchema } from '@cwos/api-contracts';
-import { AddFromWorkspaceDialog, forgetPlaces, ToastHost, AddToProjectsDialog, DEFAULT_FILE_VIEW, ProjectMark, ProjectShell, ProjectsBrowserView, WorkSpaceView, type ProjectChoice, type WorkSpaceEntryItem, type WorkSpaceViewProps } from '@cwos/ui';
+import { AddFromWorkspaceDialog, forgetPlaces, ToastHost, AddToProjectsDialog, DEFAULT_FILE_VIEW, ProjectMark, ProjectShell, ProjectsBrowserView, WorkSpaceView, WORKSPACE_FILE_VIEW, type ProjectChoice, type WorkSpaceEntryItem, type WorkSpaceViewProps } from '@cwos/ui';
 
 afterEach(() => { cleanup(); forgetPlaces(); });
 
@@ -23,15 +23,46 @@ const files = (props: Partial<WorkSpaceViewProps> = {}) => {
   } as WorkSpaceViewProps;
   return { ...render(<WorkSpaceView {...all} />), all };
 };
-const menuOf = (id: string) => { fireEvent.contextMenu(document.querySelector(`[data-row="${id}"]`)!, { clientX: 10, clientY: 10 }); return screen.getAllByRole('menuitem').map((item) => item.querySelector('.ant-menu-title-content')?.textContent?.replace(/(Enter|Space|F2|Del|Ctrl\+.*)$/, '') ?? ''); };
+const menuOf = (id: string, unfold = true) => { fireEvent.contextMenu(document.querySelector(`[data-row="${id}"]`)!, { clientX: 10, clientY: 10 }); if (unfold && screen.queryByText('More…')) fireEvent.click(screen.getByText('More…')); return screen.getAllByRole('menuitem').map((item) => item.querySelector('.ant-menu-title-content')?.textContent?.replace(/(Enter|Space|F2|Del|Ctrl\+.*)$/, '') ?? ''); };
 
 describe('Files outside Projects', () => {
   it('offers one menu for a file, with Add to Projects, and never a delete without its own warning', () => {
     const { all } = files();
     const items = menuOf('id:Stone/Granite.pdf');
-    for (const label of ['Open', 'File Details', 'Add to Projects…', 'Add to Board', 'Pin', 'Copy Link', 'Copy Path', 'Rename', 'Move to…', 'Copy to…', 'Set Stage…', 'Set Progress…', 'Hide', 'Remove from Workspace', 'Delete from Storage…']) expect(items, label).toContain(label);
+    for (const label of ['Open', 'File Details', 'Add to Projects…', 'Add to Board', 'Pin', 'Copy Link', 'Copy Path', 'Rename', 'Move to…', 'Copy to…', 'Set Stage…', 'Set Progress…', 'Remove from Workspace', 'Delete from Storage…']) expect(items, label).toContain(label);
+    expect(items).not.toContain('Hide');
     fireEvent.click(screen.getByText('Add to Projects…'));
     expect(all.onAddToProjects).toHaveBeenCalledWith([expect.objectContaining({ inclusionId: 'id:Stone/Granite.pdf' })]);
+  });
+
+  it('starts the menu with what people do most, and the rest behind More…', () => {
+    files();
+    expect(menuOf('id:Stone/Granite.pdf', false)).toEqual(['Open', 'File Details', 'Add to Projects…', 'Pin', 'Copy Link', 'Rename', 'Remove from Workspace', 'More…']);
+    fireEvent.click(screen.getByText('More…'));
+    const first = screen.getAllByRole('menuitem')[7]!;
+    expect(first.textContent).not.toBe('More…');
+    expect(document.activeElement).toBe(first);
+  });
+
+  it('leads a browser to the desktop app instead of a menu where nothing works', () => {
+    const { unmount } = files({ hasDesktopCompanion: false, desktopApp: { link: 'creativeworkos://open/workspace', download: null } });
+    expect(screen.queryByTestId('ws-add')).toBeNull();
+    expect(screen.queryByTestId('ws-new-folder-btn')).toBeNull();
+    fireEvent.click(screen.getByTestId('ws-add-on-desktop'));
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open the desktop app' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Get the desktop app' })).toBeNull();
+    unmount();
+    files({ hasDesktopCompanion: false, desktopApp: { link: 'creativeworkos://open/workspace', download: 'https://studio.example/app' } });
+    fireEvent.click(screen.getByTestId('ws-add-on-desktop'));
+    expect(screen.getByRole('button', { name: 'Get the desktop app' })).toBeTruthy();
+  });
+
+  it('starts without Stage and Progress, and shows the column when one is set', () => {
+    const { all } = files({ preferences: WORKSPACE_FILE_VIEW });
+    expect([...document.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['Name', 'Description', 'Actions']);
+    menuOf('id:Brief.txt');
+    fireEvent.click(screen.getByText('Set Progress…'));
+    expect(all.onUpdatePreferences).toHaveBeenCalledWith(expect.objectContaining({ hiddenColumns: ['stage'] }));
   });
 
   it('does not rename, remove or delete the registered folder itself', () => {

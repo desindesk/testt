@@ -198,6 +198,8 @@ export class IdentityService {
       connections: ['google', 'microsoft', 'email'] as const,
       /** Where people open this installation in a browser. The desktop app uses it for the links someone copies. */
       webAddress: process.env.WEB_ORIGIN?.split(',')[0]?.trim().replace(/\/+$/, '') || null,
+      /** Where people get the desktop app. Browsers offer it only when it is set. */
+      desktopDownload: process.env.CWOS_DESKTOP_DOWNLOAD_URL?.trim() || null,
       terms: currentTerms()
     };
   }

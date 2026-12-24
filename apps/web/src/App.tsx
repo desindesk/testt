@@ -173,6 +173,7 @@ import {
   AddToProjectsDialog,
   ConnectedStorageDialog,
   DEFAULT_FILE_VIEW,
+  WORKSPACE_FILE_VIEW,
   folderPlaces,
   projectTabLabel,
   projectTabOf,
@@ -2714,14 +2715,18 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     };
   }, []);
 
+  /** Where people get the desktop app, when this installation names a place. */
+  const [appDownload, setAppDownload] = useState<string | null>(null);
   const [entryTerms, setEntryTerms] = useState<TermsDocument | null>(null);
   useEffect(() => {
     if (stage === 'entry') void webApiClient.getEntryConfig().then((r) => setEntryTerms(r.terms), () => undefined);
   }, [stage]);
   useEffect(() => {
-    if (!desktopBridge) return;
-    setSharedAddress({ desktop: true });
-    void webApiClient.getEntryConfig().then((r) => setSharedAddress({ web: r.webAddress?.startsWith('https://') ? r.webAddress : null }), () => undefined);
+    void webApiClient.getEntryConfig().then((r) => {
+      if (desktopBridge) setSharedAddress({ web: r.webAddress?.startsWith('https://') ? r.webAddress : null });
+      else setAppDownload(r.desktopDownload?.startsWith('https://') ? r.desktopDownload : null);
+    }, () => undefined);
+    if (desktopBridge) setSharedAddress({ desktop: true });
   }, [desktopBridge]);
   const copyLink = useCallback((path: string) => {
     navigator.clipboard.writeText(linkTo(path)).then(() => showToast(LINK_COPIED), () => showToast('The link could not be copied.'));
@@ -4924,7 +4929,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onAddToBoard={(entry) => setBoardRecord({ targetKind: 'source_inclusion', targetId: entry.inclusionId, label: entry.displayName, projectId: files.projectId })}
                 approvedStages={workSpaceApprovedStages}
-                preferences={files.projectId ? workSpacePreferences : { ...DEFAULT_FILE_VIEW, ...workSpacePreferences.workspaceView }}
+                preferences={files.projectId ? workSpacePreferences : { ...WORKSPACE_FILE_VIEW, ...workSpacePreferences.workspaceView }}
                 temporaryDashboardFilter={files.projectId ? temporaryDashboardFilter : null}
                 includeHidden={workSpaceIncludeHidden}
                 clipboardItem={workSpaceClipboard}
@@ -5040,6 +5045,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onFilesChanged={() => refreshProjectWorkSpace(files.id).then(() => undefined)}
                 focusId={'item' in route ? route.item : undefined}
+                desktopApp={desktopBridge ? undefined : { link: `creativeworkos://open${pathOfRoute({ view: 'workspace' })}`, download: appDownload }}
                 appLink={desktopBridge ? undefined : appLink(route)}
                 onUpdateMany={async (chosen, patch) => {
                   const failed = await eachFile(chosen, (entry) => actions.saveDetails(entry, patch));
@@ -5234,7 +5240,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       case 'workspace':
         return accountIdState ? (
           <div className="cw-project-page">
-            <h1>Workspace</h1>
+            <div><h1>Workspace</h1><p className="cw-note">Your own files. Only you see them here.</p></div>
             {renderFiles({ id: accountIdState, projectId: null, name: 'Workspace', scope: 'personal_workspace', access: orgLifecycle === 'active' ? 'full' : 'view', lifecycle: 'active' })}
           </div>
         ) : null;

@@ -65,7 +65,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'workspace_files',
     category: 'Projects and files',
     title: 'Your own files in Workspace',
-    summary: 'Workspace is for files and folders you use outside a Project. In the desktop app choose Add, then Add Files or Add Folder. Your files stay where they are, nothing is copied, and only the folders you choose are read. Nobody else in your Organisation sees your Workspace, not even an Owner. In a browser you see the same folders and files by name, and files open in the desktop app. Remove from Workspace takes a file out of the list, and Undo brings it back.',
+    summary: 'Workspace is for files and folders you use outside a Project. In the desktop app choose Add, then Add Files or Add Folder. Your files stay where they are, nothing is copied, and only the folders you choose are read. Nobody else in your Organisation sees your Workspace, not even an Owner. In a browser you see the same folders and files by name, and files open in the desktop app. Remove from Workspace takes a file out of the list, and Undo brings it back. More… in the menu of a file holds what you need seldom. Stage and Progress are under View.',
     pages: ['workspace']
   },
   {

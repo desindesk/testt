@@ -420,6 +420,11 @@ test('Workspace: files outside Projects, and Add to Projects from both sides', a
   await folder(page, 'References').dblclick();
   await folder(page, 'Details').dblclick();
   await expect(nav(page)).toContainText('Workspace/References/Details');
+  // Stage is off for a person's own files, and one tick away.
+  await expect(sill).not.toContainText('Concept');
+  await page.getByTestId('ws-view').click();
+  await page.getByTestId('show-stage').check();
+  await page.keyboard.press('Escape');
   await expect(sill).toContainText('Concept');
   await page.goto(`/projects/${s.projectId}/work-space`);
   await expect(page.getByRole('treegrid')).toBeVisible();

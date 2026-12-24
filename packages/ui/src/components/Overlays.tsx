@@ -15,6 +15,8 @@ export interface MenuItem {
   clipboardShortcut?: 'C' | 'X' | 'V';
   /** Shown beside the label. The key itself is handled where the item is. */
   hint?: string;
+  /** Used seldom, so it waits behind More… at the end of the menu. Its key works all the same. */
+  seldom?: boolean;
   /** A line separates items of different groups. */
   group?: string;
   /** The Delete key runs this item. Use it only for a removal that is safe or that asks before acting. */
@@ -79,6 +81,8 @@ function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: Reac
   return result;
 }
 
+const MORE_ITEMS = 'more-items';
+
 /** The official Ant Design Menu used inside every shared menu surface. */
 const SharedMenu: React.FC<{
   ariaLabel?: string;
@@ -87,21 +91,38 @@ const SharedMenu: React.FC<{
   items: MenuItem[];
   inlineAfter?: { id: string; content: React.ReactNode };
   onChoose: (item: MenuItem) => void;
-}> = ({ ariaLabel, role = 'menu', items, inlineAfter, onChoose }) => (
-  <AntMenu
-    role={role}
-    aria-label={ariaLabel}
-    mode="vertical"
-    selectable={false}
-    className="cw-shared-menu"
-    style={{ borderInlineEnd: 0, background: 'transparent' }}
-    items={toAntItems(items, inlineAfter)}
-    onClick={({ key }) => {
-      const item = items.find((candidate) => candidate.id === key);
-      if (item && !item.disabled) onChoose(item);
-    }}
-  />
-);
+  /** The menu grew, so it may need another place on the screen. */
+  onGrow?: () => void;
+}> = ({ ariaLabel, role = 'menu', items, inlineAfter, onChoose, onGrow }) => {
+  const [all, setAll] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const often = items.filter((item) => !item.seldom);
+  // One or two hidden items are not worth a further step.
+  const folded = !all && items.length - often.length > 2;
+  useLayoutEffect(() => {
+    if (!all) return;
+    onGrow?.();
+    box.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR)[often.length]?.focus({ preventScroll: true });
+  }, [all]);
+  return (
+    <div ref={box}>
+      <AntMenu
+        role={role}
+        aria-label={ariaLabel}
+        mode="vertical"
+        selectable={false}
+        className="cw-shared-menu"
+        style={{ borderInlineEnd: 0, background: 'transparent' }}
+        items={toAntItems(folded ? [...often, { id: MORE_ITEMS, group: MORE_ITEMS, label: 'More…', icon: <More size={14} />, onSelect: () => undefined }] : all ? [...often, ...items.filter((item) => item.seldom)] : items, inlineAfter)}
+        onClick={({ key }) => {
+          if (key === MORE_ITEMS) { setAll(true); return; }
+          const item = items.find((candidate) => candidate.id === key);
+          if (item && !item.disabled) onChoose(item);
+        }}
+      />
+    </div>
+  );
+};
 
 export const PopoverMenu: React.FC<{
   triggerLabel: React.ReactNode | ((open: boolean) => React.ReactNode);
@@ -280,12 +301,15 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ open, x, y, ariaLabel,
     return () => { returnFocusRef.current = null; };
   }, [visible]);
 
-  useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!visible || !menu) return;
+  const place = (menu: HTMLElement) => {
     const { width, height } = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
     menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - height - 8))}px`;
+  };
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!visible || !menu) return;
+    place(menu);
     if (!menu.contains(document.activeElement)) {
       const firstItem = menu.querySelector<HTMLElement>(ITEM_SELECTOR) ?? menu.querySelector<HTMLElement>(ENTRY_SELECTOR);
       (firstItem ?? menu).focus({ preventScroll: true });
@@ -327,6 +351,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ open, x, y, ariaLabel,
     >
       {header}
       <SharedMenu
+        onGrow={() => { if (menuRef.current) place(menuRef.current); }}
         role={header ? 'group' : 'menu'}
         ariaLabel={header ? undefined : ariaLabel}
         items={items}

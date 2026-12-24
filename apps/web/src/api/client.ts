@@ -239,7 +239,7 @@ export const webApiClient = {
     return apiFetch<Pick<WorkOverview, 'sections'>>('/v1/search/related', { method: 'POST', body: JSON.stringify(body), signal });
   },
 
-  getEntryConfig(): Promise<{ terms: TermsDocument; webAddress?: string | null }> {
+  getEntryConfig(): Promise<{ terms: TermsDocument; webAddress?: string | null; desktopDownload?: string | null }> {
     return apiFetch('/v1/auth/entry-config', { method: 'GET' });
   },
 
