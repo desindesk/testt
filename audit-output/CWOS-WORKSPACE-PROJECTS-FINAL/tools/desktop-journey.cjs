@@ -9,7 +9,9 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '../../..');
 const out = path.join(root, 'audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/19-ELECTRON');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cwos-desktop-'));
+const local = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cwos-desktop-')));
+/** SHARE=1 on Windows reaches the same folders over the network, through the share every Windows computer has of its drive. */
+const work = process.env.SHARE ? '\\\\localhost\\' + local[0] + '$' + local.slice(2) : local;
 const studio = path.join(work, 'Studio');
 fs.mkdirSync(studio);
 fs.mkdirSync(out, { recursive: true });
@@ -17,7 +19,7 @@ const app = path.join(root, 'apps/desktop/.package/app');
 // The installer puts the web files beside the app. Unpacked, a link does the same.
 const web = path.join(root, 'apps/desktop/.package/web');
 if (!fs.existsSync(web)) fs.symlinkSync(path.join(root, 'apps/web'), web, 'junction');
-const args = [app, `--user-data-dir=${path.join(work, 'data')}`, '--no-sandbox'];
+const args = [app, `--user-data-dir=${path.join(local, 'data')}`, '--no-sandbox'];
 const env = { ...process.env, CWOS_ALLOW_TEST_KEYRING: 'true', NODE_ENV: 'test' };
 const steps = [];
 /** How many files the large folder gets. The app reads at most 10,000 from one folder. */
@@ -27,18 +29,18 @@ const only = process.env.ONLY && new RegExp(`Sign up|New Project makes|Files alr
 const step = async (name, run) => { if (only && !only.test(name)) return; try { await run(); steps.push(`PASS  ${name}`); } catch (e) { steps.push(`FAIL  ${name}: ${String(e.message).split('\n')[0]}`); throw e; } };
 
 (async () => {
-  const electron = await _electron.launch({ args, env, executablePath: path.join(root, 'node_modules/electron/dist/electron') });
+  const electron = await _electron.launch({ args, env, executablePath: require('electron') });
   let page, browser;
   try {
     // Playwright loads the app through its own loader, so the app does not see itself as the main module and waits. Start it as Electron does.
-    // This Linux container has no system keyring, so only the keyring is replaced. Its real use is checked on Windows and macOS.
+    // A Linux container has no system keyring, so only there the keyring is replaced. Windows and macOS use their own.
     await electron.evaluate(({ app: a, safeStorage }) => {
-      Object.assign(safeStorage, {
+      if (process.platform === 'linux') Object.assign(safeStorage, {
         isAsyncEncryptionAvailable: async () => true, isEncryptionAvailable: () => true,
         encryptString: (text) => Buffer.from(`test:${text}`), decryptString: (data) => data.toString().slice(5)
       });
       const Module = process.getBuiltinModule('module');
-      const main = `${a.getAppPath()}/dist/main/index.js`;
+      const main = process.getBuiltinModule('path').join(a.getAppPath(), 'dist', 'main', 'index.js');
       delete Module._cache[main];
       Module._load(main, null, true);
     });
@@ -46,7 +48,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       page = electron.windows().find((w) => w.url().startsWith('http://127.0.0.1'));
       if (!page) await new Promise((r) => setTimeout(r, 300));
     }
-    page.setDefaultTimeout(15_000);
+    page.setDefaultTimeout(process.env.CI ? 45_000 : 15_000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: 1440, height: 900 }).catch(() => undefined);
@@ -577,7 +579,8 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     console.log(steps.join('\n'));
     await Promise.race([electron.close(), new Promise((r) => setTimeout(r, 8000))]);
     fs.writeFileSync(path.join(out, 'journey.txt'), `${steps.filter((s) => !s.startsWith('Picture')).join('\n')}\n`);
-    if (!process.exitCode) fs.rmSync(work, { recursive: true, force: true });
+    // Only the folder this run made. Windows can hold a file for a moment after the app closed, which is no failure.
+    if (!process.exitCode) try { fs.rmSync(local, { recursive: true, force: true }); } catch { console.log('Left behind:', local); }
     process.exit();
   }
 })();

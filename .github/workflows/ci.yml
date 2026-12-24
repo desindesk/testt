@@ -109,6 +109,21 @@ jobs:
         run: npm run package:desktop
       - name: Build the Local Demo installer
         run: npm run package:desktop -- --edition=local-demo
+      - run: npx playwright install chromium
+      - name: Use the packaged app on Windows, with real folders on this computer
+        run: node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/desktop-journey.cjs
+      - name: Use the packaged app on Windows, with the same folders on a network share
+        env:
+          SHARE: '1'
+          ONLY: Move two files|Copy keeps both|Cut in one folder|Documents|Library|A Note|A PDF
+        run: node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/desktop-journey.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-journey-windows
+          path: audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/19-ELECTRON
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Record installer checksums
         shell: pwsh
         run: |

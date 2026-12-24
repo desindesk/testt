@@ -42,6 +42,8 @@ test('Progress of a file and status of a Task change on a Board card, with Undo 
   await expect(box('Status of Send the plan')).toContainText('In Progress');
   expect((await (await page.request.get(`/v1/tasks/${task.id}`)).json() as { task: { status: string } }).task.status).toBe('in_progress');
 
+  // The list of the Task closes before the next one opens, so only one is on the screen.
+  await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(0);
   // Changed on another page in the meantime: the newer value stays and shows.
   expect((await page.request.patch(`/v1/sources/inclusions/${file}/metadata`, { data: { progress: 'Complete' } })).status()).toBe(200);
   await ofFile.click();
