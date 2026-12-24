@@ -125,6 +125,8 @@ export const PopoverMenu: React.FC<{
     <div
       ref={containerRef}
       style={{ position: 'relative', display: 'inline-block' }}
+      // A choice in the menu of a row must not also open the row.
+      onClick={inRow ? (event) => event.stopPropagation() : undefined}
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}

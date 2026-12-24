@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { COLOR_FOUNDATION, SEMANTIC_COLOR_TOKENS } from '../../packages/ui/src/design-system/colorFoundation';
-import { CLEAR, cssColour, DARK_PRIMARY_BG, DARK_TEXT, TEXT_SECONDARY, PRIMARY_TEXT, SELECTED_BG, openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
+import { openSettings, CLEAR, cssColour, DARK_PRIMARY_BG, DARK_TEXT, TEXT_SECONDARY, PRIMARY_TEXT, SELECTED_BG, openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -84,7 +84,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Inside the workspace: header navigation order & active Indigo treatment, sidebar order with Chat, Pin absent initially
     await page.getByTestId('home-dest-my_work').click();
-    await expect(navButtons).toHaveText(['Home', 'My Work', 'Projects', 'Library']);
+    await expect(navButtons).toHaveText(['Home', 'My Work', 'Projects', 'Library', 'More']);
     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText([
       'My Projects',
@@ -338,7 +338,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // 2. Select nested Project item -> ONLY child is selected background / text / 400; parent My Projects stays neutral
     const sidebarVillaBtn = page
       .getByRole('navigation', { name: 'My Work sections' })
-      .getByRole('button', { name: 'Residential Villa', exact: true });
+      .getByRole('treeitem', { name: 'Residential Villa', exact: true });
     await sidebarVillaBtn.click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
     await expect(sidebarVillaBtn).toHaveAttribute('aria-current', 'page');
@@ -440,7 +440,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // Switch to Dark appearance -> verify Dark mode on Home & capture screenshot
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
-    await page.getByRole('tab', { name: 'Preferences' }).click();
+    await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-dark').first().click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.cwosMode)).toBe('dark');
     await goHome(page);
@@ -545,16 +545,18 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // Create Tasks via UI in Project Tasks + My Work Tasks
     await page.goto(`/projects/${projectId}/tasks`);
     await page.getByRole('button', { name: '+ New Task' }).click();
-    const createDialog = page.getByRole('complementary', { name: 'New Task' });
+    const createDialog = page.getByRole('dialog', { name: 'New Task' });
     await createDialog.getByLabel('Title *').fill('Review structural drawings');
-    await createDialog.getByRole('checkbox', { name: 'Maya Collab' }).check();
-    await createDialog.getByRole('button', { name: 'Create Task' }).click();
-    await page.getByRole('button', { name: 'Close' }).click();
+    await createDialog.getByRole('combobox', { name: 'Assignee' }).click();
+    await page.locator('.ant-select-item-option', { hasText: 'Maya Collab' }).click();
+    await page.keyboard.press('Escape');
+    await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'Close' }).click();
 
     await page.getByRole('button', { name: '+ New Task' }).click();
     await createDialog.getByLabel('Title *').fill('Approve facade stone sample');
-    await createDialog.getByRole('button', { name: 'Create Task' }).click();
-    await page.getByRole('button', { name: 'Close' }).click();
+    await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'Close' }).click();
 
     // --- PART A: Unpinned -> Pinned (Windows Quick Access) -> Sidebar Pinned -> Last Unpin ---
     await openModule(page, 'projects');
@@ -600,26 +602,23 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Inline StatusControl click opens dropdown without opening Task detail panel
     await chooseOption(page, stoneRow.getByRole('combobox'), 'In Progress');
-    await expect(page.getByRole('complementary', { name: 'Task detail' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Task' })).toHaveCount(0);
 
     // Direct single-click opens Task details
     await stoneRow.getByText('Approve facade stone sample').click();
-    await expect(page.getByRole('complementary', { name: 'Task detail' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Task' })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '18-tasks-direct-open.png') });
-    await page.getByRole('complementary', { name: 'Task detail' }).getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'Close' }).click();
 
-    // Authorised right-click shows Red Delete Task ONLY
+    // Someone who may delete the Task sees Delete Task
     await stoneRow.click({ button: 'right' });
     const authMenu = page.getByRole('menu', { name: /Task context actions for Approve facade stone sample/ });
     await expect(authMenu).toBeVisible();
-    // One action, named Delete Task, with its Delete key hint.
-    await expect(authMenu.getByRole('menuitem')).toHaveCount(1);
-    await expect(authMenu.getByRole('menuitem')).toHaveAccessibleName('Delete Task');
-    await expect(authMenu.getByRole('menuitem').locator('kbd')).toHaveText('Del');
-    const deleteColor = await authMenu
-      .getByRole('menuitem', { name: 'Delete Task' })
-      .evaluate((el) => getComputedStyle(el).color);
-    expect(deleteColor).toBe('rgb(169, 46, 67)');
+    // The same actions as in the Task, with Delete Task last and its Delete key hint.
+    await expect(authMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Select/, /^Add to Board/, /^Delete Task/]);
+    await expect(authMenu.getByRole('menuitem', { name: 'Delete Task' }).locator('kbd')).toHaveText('Del');
+    // Undo and Trash bring a Task back, so it is not red (UX-152).
+    await expect(authMenu.getByRole('menuitem', { name: 'Delete Task' })).not.toHaveClass(/danger/);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '19-tasks-authorised-right-click-delete.png') });
     await page.keyboard.press('Escape');
 
@@ -632,7 +631,8 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
       el.dispatchEvent(ev);
       return ev.defaultPrevented;
     });
-    expect(nativePrevented).toBe(false);
+    expect(nativePrevented).toBe(true);
+    await expect(memberPage.getByRole('menuitem', { name: 'Open' })).toBeVisible();
     await expect(memberPage.getByRole('menuitem', { name: 'Delete Task' })).toHaveCount(0);
     await memberPage.screenshot({ path: path.join(SCREENSHOT_DIR, '20-tasks-unauthorised-right-click.png') });
     await memberContext.close();
@@ -640,7 +640,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // Dark appearance verification on Tasks + Pinned sidebar + Delete Task menu
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
-    await page.getByRole('tab', { name: 'Preferences' }).click();
+    await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-dark').first().click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.cwosMode)).toBe('dark');
     await page.goto(`/projects/${projectId}/tasks`);

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openModule, chooseOption, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
+import { openTab, openModule, chooseOption, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 
 test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Groups, Access & Lifecycle', () => {
   test('verifies full-stack Global Projects, compact rows, Section/Subsection hierarchy, My Projects filtering, Project Team/Groups/Access separation, Archive/Trash/Restore, live revocation & Mobile layout', async ({
@@ -195,8 +195,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     });
 
     await page.getByTestId(`project-row-${museum.projectId}`).click();
-    await page.getByRole('button', { name: 'More Project destinations' }).click();
-    await page.getByRole('menuitem', { name: 'Team' }).click();
+    await openTab(page, 'team');
 
     await expect(page.getByRole('heading', { name: 'Project Team' })).toBeVisible();
     // Groups section hidden until a first Group is created

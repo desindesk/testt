@@ -59,13 +59,13 @@ function saveStatusLabel(status: SaveSyncStatus, customMessage?: string | null):
     case 'synced':
       return { text: 'Saved', tone: 'success' };
     case 'retryable_failure':
-      return { text: 'Saved locally — sync failed, will retry', tone: 'warning' };
+      return { text: 'Saved on this device. It is sent again soon', tone: 'warning' };
     case 'conflict':
-      return { text: 'Conflict — review changes', tone: 'danger' };
+      return { text: 'Someone else changed this', tone: 'danger' };
     case 'held_revoked':
-      return { text: 'Permission changed — local draft protected', tone: 'danger' };
+      return { text: 'Your access changed. Your text is kept', tone: 'danger' };
     case 'held_restricted':
-      return { text: 'Read-only — local draft protected', tone: 'warning' };
+      return { text: 'Read-only. Your text is kept', tone: 'warning' };
     default:
       return null;
   }
@@ -601,7 +601,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         setUploadStatusMsg(null);
       } else {
         setUploadStatusMsg(
-          res.error ?? 'Upload destination failed. Your Note is preserved — choose another destination.'
+          res.error ?? 'It could not be uploaded there. Your Note is kept. Choose another place.'
         );
       }
     } finally {
@@ -630,7 +630,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           background: 'var(--cw-bg-subtle)'
         }}
       >
-        <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Conflicting Changes — Review Required</h3>
+        <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Two people changed the same text</h3>
         {conflicts.map((c) => {
           const authTitle = typeof c.authoritativeContent.title === 'string' ? c.authoritativeContent.title : null;
           const authBody =
@@ -654,15 +654,14 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               }}
             >
               <div style={{ fontSize: '13px', fontWeight: 600 }}>
-                {c.recordKind === 'project_about' ? 'Project About conflict' : 'Project Note conflict'} (Server rev{' '}
-                {c.authoritativeRevision})
+                {c.recordKind === 'project_about' ? 'About' : 'A Note'}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                <strong>Server version:</strong> {authTitle ? `${authTitle} — ` : ''}
+                <strong>Saved by someone else:</strong> {authTitle ? `${authTitle}: ` : ''}
                 {authBody || '(empty)'}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                <strong>Your local draft:</strong> {localTitle ? `${localTitle} — ` : ''}
+                <strong>Your text:</strong> {localTitle ? `${localTitle}: ` : ''}
                 {localBody || '(empty)'}
               </div>
               <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
@@ -670,13 +669,13 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   variant="secondary"
                   onClick={() => void onResolveConflict(c.conflictId, 'keep_authoritative')}
                 >
-                  Keep server version
+                  Keep what is saved
                 </Button>
                 <Button
                   variant="primary"
                   onClick={() => void onResolveConflict(c.conflictId, 'apply_local')}
                 >
-                  Apply my local draft
+                  Use my text
                 </Button>
               </div>
             </div>
@@ -1262,6 +1261,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         data-testid="project-notes-full-list"
         style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
       >
+        {renderConflictsPanel()}
         <div
           style={{
             display: 'flex',
@@ -1499,9 +1499,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     </div>
                     {(
                       [
-                        { id: 'last_edited_desc', label: 'Last edited — newest first' },
-                        { id: 'name_asc', label: 'Name A–Z' },
-                        { id: 'category_asc', label: 'Category A–Z' },
+                        { id: 'last_edited_desc', label: 'Last edited first' },
+                        { id: 'name_asc', label: 'Name A to Z' },
+                        { id: 'category_asc', label: 'Category A to Z' },
                         ...(onSaveNotesOrder ? [{ id: 'manual' as const, label: 'My order' }] : [])
                       ] as Array<{ id: NotesSortOption; label: string }>
                     ).map((opt) => (
@@ -1568,7 +1568,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               fontSize: '13px'
             }}
           >
-            <span>Untitled local draft recovered — add a title to save it.</span>
+            <span>An untitled Note was kept. Add a title to save it.</span>
             <Button variant="secondary" title={workspaceShortcutLabel('createNote')}
                 onClick={openNewNoteEditor}>
               Resume draft
@@ -1712,7 +1712,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           title={`Delete Category "${deletingCategory?.name ?? ''}"?`}
           consequence={
             deletingCategory
-              ? `${deletingCategory.noteCount} ${deletingCategory.noteCount === 1 ? 'Note' : 'Notes'} will become uncategorised. All Note bodies, attachments, and physical files are preserved.`
+              ? `${deletingCategory.noteCount} ${deletingCategory.noteCount === 1 ? 'Note' : 'Notes'} will have no Category. The Notes and their files stay.`
               : ''
           }
           confirmLabel="Delete Category"

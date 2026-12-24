@@ -26,13 +26,13 @@ export const workspaceShortcuts = {
   searchChat: { label: 'Search conversations', scope: 'Chat', key: 'Q' },
   attachFile: { label: 'Attach a file', scope: 'Chat or AI & Search', key: 'U' },
   toggleSidebar: { label: 'Show or hide the sidebar', scope: 'any screen', key: 'Y' },
-  customiseLayout: { label: 'Customise layout', scope: 'Project Dashboard, Project Overview or a Project', key: 'L' },
+  customiseLayout: { label: 'Customise layout', scope: 'a Project Dashboard, About or a Project', key: 'L' },
   goFiles: { label: 'Go to Files (Work Space)', scope: 'a Project', key: 'W' },
   openNotifications: { label: 'Open Notifications', scope: 'any screen', key: 'O' },
   openProfile: { label: 'Open My Profile', scope: 'any screen', key: 'V' },
   openShortcuts: { label: 'Open the keyboard shortcuts list', scope: 'any screen', key: 'G' },
   togglePin: { label: 'Pin or unpin the focused item', scope: 'a focused file, folder or Project row', key: 'D' },
-  togglePanel: { label: 'Expand or collapse the focused panel', scope: 'Project Dashboard or Project Overview', key: 'Z' }
+  togglePanel: { label: 'Expand or collapse the focused panel', scope: 'a Project Dashboard or About', key: 'Z' }
 } as const;
 
 /** Built into each screen and not customisable, because they follow the operating system. */

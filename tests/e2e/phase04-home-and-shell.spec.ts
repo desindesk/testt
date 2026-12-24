@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeNote } from './project-notes';
-import { SELECTED_BG, TEXT, goHome, openModule, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
+import { openSettings, openTab, SELECTED_BG, TEXT, goHome, openModule, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 
 const VALID_1X1_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -121,7 +121,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     const projJson = (await projRes.json()) as { projects: Array<{ projectId: string; name: string }> };
     const civicProject = projJson.projects.find((p) => p.name === 'Civic Pavilion')!;
 
-    await page.getByRole('button', { name: 'Overview' }).click();
+    await openTab(page, 'notes');
     await writeNote(
       page,
       'Timber Structure Note',
@@ -138,7 +138,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
 
     // Open Civic Pavilion via My Projects tree -> My Work remains active, child item is highlighted without parent double-highlight!
-    const sidebarCivicBtn = page.getByLabel('My Work sidebar').getByRole('button', { name: 'Civic Pavilion' });
+    const sidebarCivicBtn = page.getByLabel('My Work sidebar').getByRole('treeitem', { name: 'Civic Pavilion' });
     await sidebarCivicBtn.click();
     await expect(page.getByRole('heading', { name: 'Civic Pavilion' })).toBeVisible();
     await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
@@ -147,7 +147,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
 
     await page.getByTestId('project-dashboard-button').click();
     await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
-    await page.getByTestId('project-dashboard-close').click();
+    await openTab(page, 'work_space');
 
     // Open same Project via Global Projects -> Projects stays active, My Work & sidebar are NOT falsely selected!
     await primaryNav.getByRole('button', { name: 'Projects' }).click();
@@ -160,7 +160,9 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.getByRole('button', { name: 'Hide My Work sidebar' }).click();
     await expect(page.getByLabel('My Work sidebar')).toBeHidden();
     await page.reload();
-    await expect(page.getByTestId('home-greeting')).toBeVisible();
+    // Reload stays on the same page (UX-112).
+    await expect(page.getByTestId('global-nav-home')).toBeVisible();
+    await expect(page.getByTestId('home-greeting')).toHaveCount(0);
     await expect(page.getByLabel('My Work sidebar')).toBeHidden();
     await openModule(page, 'projects');
     await expect(page.getByLabel('My Work sidebar')).toBeHidden();
@@ -200,7 +202,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await expect(page.getByTestId('global-notifications-badge')).toHaveText('2');
 
     // Clicking Civic Pavilion notification marks it read and navigates to the Project!
-    await page.getByRole('button', { name: 'Review Civic Pavilion coordination' }).click();
+    await page.getByRole('button', { name: 'Review Civic Pavilion coordination', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Civic Pavilion' })).toBeVisible();
     await expect(page.getByTestId('global-notifications-badge')).toHaveText('1');
 
@@ -210,7 +212,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.getByTestId('notifications-mark-all-read').click();
     await expect(page.getByTestId('global-notifications-badge')).toHaveCount(0);
     await page.getByTestId('notifications-clear-read').click();
-    await expect(page.getByText('No notifications.')).toBeVisible();
+    await expect(page.getByText('No notifications', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('global-notifications-button')).toHaveAttribute('aria-expanded', 'false');
 
@@ -256,26 +258,27 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Help & Guide' }).click();
     await expect(page.getByRole('heading', { name: 'Help & Guides' })).toBeVisible();
-    await page.getByLabel('Search Help & Guides').fill('storage');
+    await page.getByLabel('Search Help').fill('storage');
     await expect(page.getByText('Where your Project files are kept')).toBeVisible();
-    await page.getByLabel('Search Help & Guides').fill('Ctrl+Z');
+    await page.getByLabel('Search Help').fill('Ctrl+Z');
     await expect(page.getByText('Undo or redo', { exact: true })).toBeVisible();
-    await page.getByLabel('Search Help & Guides').fill('drop files');
+    await page.getByLabel('Search Help').fill('drop files');
     await expect(page.getByText('Drop files from your computer', { exact: true })).toBeVisible();
-    await page.getByLabel('Search Help & Guides').fill('Send messages in Chat');
+    await page.getByLabel('Search Help').fill('Send messages in Chat');
+    await page.getByText('Send messages in Chat', { exact: true }).click();
     await page.getByRole('button', { name: 'Open Chat' }).click();
     await expect(page.getByTestId('chat-workspace')).toBeVisible();
 
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'My Profile' }).click();
-    await page.getByRole('tab', { name: 'Preferences' }).click();
+    await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-dark').first().click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'My Profile' }).click();
-    await page.getByRole('tab', { name: 'Preferences' }).click();
+    await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-light').first().click();
 
     // 9. Second User Joined as Admin -> Live Demotion to Member while open on Org Settings -> Immediate Removal!
@@ -321,8 +324,9 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await memberPage.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(memberPage.getByTestId('home-dest-org_settings')).toBeVisible();
     await memberPage.getByTestId('home-dest-org_settings').click();
-    await expect(memberPage.getByRole('heading', { name: 'Organisation Settings' })).toBeVisible();
-    await expect(memberPage.getByRole('tab', { name: 'Organisation Management' })).toHaveCount(0);
+    await expect(memberPage.getByRole('heading', { name: 'Studio details' })).toBeVisible();
+    await expect(memberPage.getByTestId('settings-org-connections')).toBeVisible();
+    await expect(memberPage.getByTestId('settings-org-management')).toHaveCount(0);
 
     // Owner demotes back to Member while Admin has Organisation Settings open!
     await page.request.post(`/v1/orgs/${orgId}/members/${secondMemberId}/role`, {

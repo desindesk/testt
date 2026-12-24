@@ -55,6 +55,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await expect(card).toHaveCount(0);
   await expect(page.getByTestId('page-tip')).toBeVisible();
   await page.reload();
+  await page.getByTestId('global-nav-home').click();
   await expect(page.getByTestId('home-guide-offer')).toContainText('step 2 of 5');
   await page.getByTestId('guide-start-btn').click();
   for (const title of ['Create a Task', 'Invite people', 'Add storage if you need it']) {
@@ -81,8 +82,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await page.getByRole('button', { name: 'Close tip' }).click();
   await expect(page.getByTestId('page-tip')).toHaveCount(0);
   await page.reload();
-  await page.getByTestId('home-dest-library').click();
-  await expect(page.getByTestId('home-workspace')).toHaveCount(0);
+  await expect(page.getByTestId('org-library-view')).toBeVisible();
   await page.waitForTimeout(500);
   await expect(page.getByTestId('page-tip')).toHaveCount(0);
 

@@ -119,16 +119,16 @@ function availabilityLabel(state: ProjectDocumentEntry['availability']): {
     case 'storage_unavailable':
       return { label: 'Storage unavailable', tone: 'warning' };
     case 'reauth_required':
-      return { label: 'Reconnect required', tone: 'warning' };
+      return { label: 'Sign in again', tone: 'warning' };
     case 'permission_revoked':
     case 'provider_permission_revoked':
       return { label: 'No storage access', tone: 'danger' };
     case 'physically_deleted':
       return { label: 'Deleted in storage', tone: 'danger' };
     case 'identity_ambiguous':
-      return { label: 'Locate file', tone: 'warning' };
+      return { label: 'Find this file', tone: 'warning' };
     case 'unindexed_unsupported':
-      return { label: 'Metadata only', tone: 'neutral' };
+      return { label: 'Name only', tone: 'neutral' };
     default:
       return null;
   }

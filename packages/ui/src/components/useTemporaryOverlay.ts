@@ -10,6 +10,8 @@ const openOverlays: TemporaryOverlay[] = [];
 
 function outsideOverlays(event: Event): TemporaryOverlay[] {
   const path = event.composedPath();
+  // The list or calendar of a field is drawn at the end of the page, but it belongs to the field that opened it.
+  if (path.some((target) => target instanceof Element && target.matches('.ant-select-dropdown, .ant-picker-dropdown'))) return [];
   const outside: TemporaryOverlay[] = [];
   for (const overlay of [...openOverlays].reverse()) {
     if (overlay.contains(path)) break;

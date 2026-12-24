@@ -10,7 +10,7 @@ import {
 } from '@cwos/domain';
 import {
   OrgSettingsGeneralPanel,
-  ProjectShell,
+  ProjectDashboardView, type ProjectDashboardPayload,
   StorageConnectionsPanel,
   WorkSpaceEntryItem,
   WorkSpaceView,
@@ -333,35 +333,19 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
     expect(html).toContain('AutoCAD');
     expect(html).not.toContain('Grid view');
 
+    // The numbers are on the Dashboard itself. The Project frame around it only holds the name and the tabs.
     const dashHtml = renderToStaticMarkup(
-      React.createElement(
-        ProjectShell,
-        {
-          projectName: 'North Wing Studio',
-          activeDestination: 'work_space',
-          dashboardOpen: true,
-          onOpenDashboard: () => undefined,
-          onCloseDashboard: () => undefined,
-          onSelectDestination: () => undefined,
-          onSubmitProjectAskSearch: () => undefined,
-          workSpaceSummary: {
-            totalVisibleFiles: 2,
-            byStage: [
-              { label: 'Schematic Design', count: 1 },
-              { label: 'Not set', count: 1 }
-            ],
-            byProgress: [
-              { label: 'Not set', count: 1 },
-              { label: 'Not Started', count: 0 },
-              { label: 'In Progress', count: 1 }
-            ]
-          },
-          dashboardContent: null
-        },
-        null
-      )
+      React.createElement(ProjectDashboardView, {
+        projectName: 'North Wing Studio',
+        chartsKey: 'test',
+        data: {
+          projectId: 'p', computedAt: '2026-12-24T08:00:00Z', upNext: [], needsAttention: [],
+          workSpace: { totalFiles: 2, hasSources: true, coverageIncomplete: false, unavailableConnections: 0, chartType: 'pie', progressBuckets: [{ label: 'Not set', count: 1 }, { label: 'Not Started', count: 0 }, { label: 'In Progress', count: 1 }], stageBuckets: [{ label: 'Schematic Design', count: 1 }, { label: 'Not set', count: 1 }] },
+          tasks: { activeCount: 0, overdueCount: 0, dueThisWeekCount: 0, unassignedCount: 0, highPriorityCount: 0 }, responsibility: { projectTeamMemberCount: 1, visibleEntities: [], omittedAssigneeCount: 0 }
+        } as ProjectDashboardPayload
+      })
     );
-    expect(dashHtml).toContain('2 visible files');
+    expect(dashHtml).toContain('Work Space (2 files)');
     expect(dashHtml).toContain('Not set: 1');
     expect(dashHtml).toContain('Not Started: 0');
     expect(dashHtml).toContain('In Progress: 1');

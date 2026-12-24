@@ -12,6 +12,9 @@ export const DateInput: React.FC<Shared & { onChange: (next: string | null) => v
 
 /** A time on the clock, `HH:mm`. */
 export const TimeInput: React.FC<Shared & { onChange: (next: string) => void }> = ({ value, onChange, required, style, ...rest }) => (
-  <TimePicker {...rest} format="HH:mm" minuteStep={5} needConfirm={false} allowClear={!required} placeholder="Select time"
-    value={value ? dayjs(`2000-01-01T${value}`) : null} onChange={(next) => onChange(next ? next.format('HH:mm') : '')} style={{ width: '100%', ...style }} />
+  // A complete time counts as soon as it is typed. Ant Design waits until the field is left, so Save beside it stayed off.
+  <span style={{ display: 'contents' }} onInput={(event) => { const typed = (event.target as HTMLInputElement).value; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(typed)) onChange(typed); }}>
+    <TimePicker {...rest} format="HH:mm" minuteStep={5} needConfirm={false} allowClear={!required} placeholder="Select time"
+      value={value ? dayjs(`2000-01-01T${value}`) : null} onChange={(next) => onChange(next ? next.format('HH:mm') : '')} style={{ width: '100%', ...style }} />
+  </span>
 );

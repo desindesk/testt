@@ -2825,7 +2825,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setCreateOrgError(
         err instanceof Error
           ? err.message
-          : 'Unable to create Organisation right now. Retry safely — your name has been preserved.'
+          : 'The Organisation could not be created. The name is kept. Try again.'
       );
     } finally {
       setSubmitting(false);
@@ -5636,7 +5636,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onAddFiles={async () => {
                   if (!desktopBridge) {
                     setWorkSpaceActionError(
-                      'Selecting real OS or NAS files requires the Creative Work OS Desktop Companion app.'
+                      'A browser cannot reach your files. Add them in the desktop app.'
                     );
                     return;
                   }
@@ -5655,7 +5655,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onAddFolder={async () => {
                   if (!desktopBridge) {
                     setWorkSpaceActionError(
-                      'Connecting real storage folders requires the Creative Work OS Desktop Companion app.'
+                      'A browser cannot reach your folders. Add them in the desktop app.'
                     );
                     return;
                   }
@@ -5691,7 +5691,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onOpenFile={async (entry) => {
                   if (!desktopBridge) {
                     setWorkSpaceActionError(
-                      'Opening verified local/NAS files requires the Desktop Companion app.'
+                      'Files open in the desktop app.'
                     );
                     return;
                   }
@@ -5706,7 +5706,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onShowInFolder={async (entry) => {
                   if (!desktopBridge) {
-                    setWorkSpaceActionError('Show in Folder requires the Desktop Companion app.');
+                    setWorkSpaceActionError('Show in Folder works in the desktop app.');
                     return;
                   }
                   await desktopBridge
@@ -5726,7 +5726,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onDeleteFromStorage={async (entry) => {
                   if (!desktopBridge) {
                     setWorkSpaceActionError(
-                      'Deleting physical files from storage requires the Desktop Companion app.'
+                      'Files are deleted from storage in the desktop app.'
                     );
                     return;
                   }
@@ -5801,7 +5801,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   );
                   if (!srcEntry) return;
                   if (!desktopBridge) {
-                    setWorkSpaceActionError('Paste onto real storage requires the Desktop Companion app.');
+                    setWorkSpaceActionError('Files are pasted in the desktop app.');
                     return;
                   }
                   try {
@@ -5906,12 +5906,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     }
                     await refreshProjectWorkSpace(proj.id);
                   } catch (err) {
-                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Discard metadata failed');
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'The details could not be deleted.');
                   }
                 }}
                 onLocateEntry={async (entry) => {
                   if (!desktopBridge) {
-                    setWorkSpaceActionError('Locate File requires the Desktop Companion app.');
+                    setWorkSpaceActionError('Find this file in the desktop app.');
                     return;
                   }
                   const pick = await desktopBridge.selectSourceFiles(proj.id);
@@ -5923,7 +5923,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   });
                   if (!res.resolved) {
                     setWorkSpaceActionError(
-                      'Selected file did not match original physical identity; confirmation required for replacement.'
+                      'That is a different file, so nothing was changed.'
                     );
                   }
                   await refreshProjectWorkSpace(proj.id);
@@ -6001,7 +6001,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       });
                     } else {
                       setWorkSpaceActionError(
-                        err instanceof Error ? err.message : 'Unable to save Work Space metadata'
+                        err instanceof Error ? err.message : 'The change could not be saved. Try again.'
                       );
                     }
                   }

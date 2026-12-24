@@ -210,7 +210,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         <SemanticBanner
           tone="warning"
           announce
-          title={`Offline — showing cached Dashboard snapshot from ${formatDateTime(data.computedAt)}.`}
+          title={`Offline. This is from ${formatDateTime(data.computedAt)}.`}
         />
       ) : null}
 

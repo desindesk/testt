@@ -495,7 +495,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
       {/* Edit Project Role Modal */}
       <Dialog
         open={Boolean(editingRoleItem)}
-        title={`Edit Project Role — ${editingRoleItem?.name ?? ''}`}
+        title={`Role of ${editingRoleItem?.name ?? ''} in this Project`}
         onClose={() => setEditingRoleItem(null)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>

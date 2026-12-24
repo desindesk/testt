@@ -241,4 +241,25 @@ describe('Visual Boards (Milanote-style Infinite Canvas) API Integration', () =>
     };
     expect(colSearch.results).toHaveLength(0);
   });
+
+  it('gives a small picture of each Board without records, files, texts or bad colours (UX-130)', async () => {
+    const owner = await seedActor({ email: 'picture@vstudio.test', sub: 'auth0|vb-picture' });
+    const send = (url: string, body: unknown) => req(url, { method: 'POST', headers: owner.headers, body: JSON.stringify(body) });
+    const { board } = (await (await send('/v1/boards', { name: 'Study' })).json()) as { board: { id: string } };
+    const add = async (item: Record<string, unknown>) => expect((await send(`/v1/visual-boards/${board.id}/items`, { x: 10, y: 20, width: 200, ...item })).status).toBeLessThan(300);
+    await add({ kind: 'sticky_note', payload: { text: 'secret fee', color: '#FFF4C4' } });
+    await add({ kind: 'shape', x: 300, height: 90, payload: { label: 'Zone', fillColor: 'url(https://evil.test)' } });
+    await add({ kind: 'file_ref', payload: { fileName: 'Confidential.dwg', sourcePath: 'x' } });
+    await add({ kind: 'nested_board', payload: { title: 'Hidden board' } });
+    const res = await req('/v1/visual-boards', { headers: owner.headers });
+    const list = await res.json();
+    const text = JSON.stringify(list);
+    const { boards } = list as { boards: Array<{ id: string; preview: Array<Record<string, unknown>> }> };
+    const preview = boards.find((b) => b.id === board.id)!.preview;
+    expect(preview).toEqual([
+      { kind: 'sticky_note', x: 10, y: 20, width: 200, height: expect.any(Number), color: '#FFF4C4' },
+      { kind: 'shape', x: 300, y: 20, width: 200, height: 90, color: null }
+    ]);
+    expect(text).not.toMatch(/secret fee|Confidential|evil/);
+  });
 });

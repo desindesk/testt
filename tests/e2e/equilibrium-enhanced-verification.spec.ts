@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { openModule } from './adaptive-ui-helpers';
+import { openTab, openModule } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -338,7 +338,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
       state: 'Boards hub',
     });
 
-    await page.getByTestId(`visual-board-card-${visualBoardId}`).getByRole('button', { name: 'Open' }).click();
+    await page.getByTestId(`visual-board-card-${visualBoardId}`).getByRole('button', { name: /^Open / }).click();
     await expect(page.getByText('Compare charred cedar vs untreated larch weathering samples')).toBeVisible({ timeout: 8_000 }).catch(() => {});
     await capture(page, '08-mywork-visual-board-studio-light.png', {
       screenId: 'MYWORK-BOARD-STUDIO',
@@ -469,7 +469,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Project Shell: Work Space, Dashboard, Overview, Documents, Tasks, Library, Team, Contacts
     await page.goto(`/projects/${projectId}/work-space`);
-    await expect(page.getByTestId('ws-toolbar')).toBeVisible();
+    await expect(page.getByTestId('ws-toolbar').or(page.getByTestId('ws-empty-state')).first()).toBeVisible();
     await capture(page, '16-project-workspace-light.png', {
       screenId: 'PROJECT-WORKSPACE',
       module: 'Projects & Files',
@@ -491,7 +491,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
       renderer: 'chromium',
       state: 'Project Dashboard cards & charts',
     });
-    await page.getByTestId('project-dashboard-close').click();
+    await openTab(page, 'work_space');
 
     await page.goto(`/projects/${projectId}/overview`);
     await expect(page.getByTestId('project-overview-page')).toBeVisible();

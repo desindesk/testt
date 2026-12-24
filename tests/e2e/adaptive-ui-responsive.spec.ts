@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { LONG_NAME, LONG_STAGE, openModule, openProject, post, scanLayout, seedProject, shot, startOwner, goHome, openSidebar, openChat } from './adaptive-ui-helpers';
+import { openTab, LONG_NAME, LONG_STAGE, openModule, openProject, post, scanLayout, seedProject, shot, startOwner, goHome, openSidebar, openChat } from './adaptive-ui-helpers';
 
 // 844x390 is a phone in landscape; 640x400 is a 1280x800 window at 200% zoom.
 const SIZES = [
@@ -46,7 +46,7 @@ test('Every destination fits every target width', async ({ page, request }, info
     Chat: async () => { await openChat(page); },
     Projects: nav('projects'),
     'Project Work Space': inProject(),
-    'Project Overview': inProject(async () => { await page.getByRole('button', { name: 'Overview', exact: true }).click(); }),
+    'Project Overview': inProject(async () => { await openTab(page, 'about'); }),
     'Project Dashboard': inProject(async () => { await page.getByTestId('project-dashboard-button').click(); }),
     Library: nav('library'), People: nav('people'), Contacts: nav('contacts'), 'Organisation Settings': nav('org_settings'),
     'Profile settings': account('Settings'), 'Help & Guide': account('Help & Guide'),

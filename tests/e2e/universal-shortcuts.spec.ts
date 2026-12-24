@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { openModule, openProject, post, startOwner, chooseOption, openSelectOptions } from './adaptive-ui-helpers';
+import { openTab, openModule, openProject, post, startOwner, chooseOption, openSelectOptions } from './adaptive-ui-helpers';
 
 test('Universal shortcuts work from any screen and use the real actions', async ({ page, request }) => {
   test.setTimeout(150_000);
@@ -25,29 +25,29 @@ test('Universal shortcuts work from any screen and use the real actions', async 
   await openModule(page, 'library');
   await blur();
   await page.keyboard.press('Alt+Shift+T');
-  await expect(page.getByRole('complementary', { name: 'New Task' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'New Task' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // Inside a Project: Files, section switching and Ctrl/Cmd+K reaching the Project's own search.
   await openProject(page, projectId);
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await openTab(page, 'notes');
   await blur();
   await page.keyboard.press('Alt+Shift+W');
   await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Work Space$/ })).toBeVisible();
   await page.keyboard.press('Alt+PageDown');
-  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Overview$/ })).toBeVisible();
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^About$/ })).toBeVisible();
   await page.keyboard.press('Alt+PageUp');
   await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Work Space$/ })).toBeVisible();
   await page.keyboard.press('Control+K');
   await expect(page.locator(':focus')).toHaveAttribute('placeholder', /Project/);
 
-  // Delete on a focused Task asks first, using the Delete Task confirmation.
-  await page.getByRole('button', { name: 'Project Tasks', exact: true }).click();
+  // Delete on a focused Task moves it to Trash at once, because Undo brings it straight back (UX-122).
+  await openTab(page, 'project_tasks');
   const row = page.getByTestId('task-row').filter({ hasText: 'Check drainage' });
   await row.focus();
   await page.keyboard.press('Delete');
-  await expect(page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'Recently deleted' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(row).toHaveCount(0);
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
   await expect(row).toBeVisible();
 
   // Pin the focused Project row, then open Notifications.
@@ -75,8 +75,8 @@ test('Universal shortcuts work from any screen and use the real actions', async 
   // Turning a shortcut off stops it at once.
   await chooseOption(page, list.getByLabel('Go to Files (Work Space)'), 'Disabled');
   await openProject(page, projectId);
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await openTab(page, 'notes');
   await blur();
   await page.keyboard.press('Alt+Shift+W');
-  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Overview$/ })).toBeVisible();
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Notes$/ })).toBeVisible();
 });

@@ -254,7 +254,7 @@ export const ProfileNotificationPreferencesPanel: React.FC = () => {
       body: JSON.stringify({ notificationInApp: nextInApp, notificationEmail: nextEmail })
     })
       .then((r) => setStatusMsg(r.ok ? 'Preferences saved.' : 'Unable to save preferences.'))
-      .catch(() => setStatusMsg('Offline — unable to save preferences right now.'));
+      .catch(() => setStatusMsg('It could not be saved. Connect and try again.'));
   };
 
   const toggleInApp = (key: string) => {

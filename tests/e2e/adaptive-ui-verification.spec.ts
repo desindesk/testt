@@ -241,7 +241,7 @@ test('Stages: inline add, validate, rename, reorder, deactivate, sync and permis
   await member.reload();
   await openProject(member, projectId);
   await expect(memberPill).toHaveText('Tender Issue');
-  await expect(memberPill).toBeDisabled();
+  await expect(memberPill.getByRole('button')).toHaveCount(0);
   await memberContext.close();
 });
 
@@ -323,17 +323,17 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
   await openModule(page, 'my_work');
   await openSidebar(page, 'meetings');
   await expect(page.getByRole('status', { name: 'Loading Meetings' })).toBeVisible();
-  await expect(page.getByText('No upcoming Meetings.')).toHaveCount(0);
+  await expect(page.getByText('No upcoming Meetings', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('sidebar-tasks')).toBeEnabled();
   await shot(page, info, 'loading-1-meetings');
-  await expect(page.getByText('No upcoming Meetings.')).toBeVisible();
+  await expect(page.getByText('No upcoming Meetings', { exact: true })).toBeVisible();
   await page.route('**/v1/contacts/**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
   await openModule(page, 'contacts');
   await expect(page.getByText(/Contacts could not be loaded/)).toBeVisible();
   await shot(page, info, 'loading-2-error');
   await page.unroute('**/v1/contacts/**');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText(/No active Person Contacts found/)).toBeVisible();
+  await expect(page.getByText('No people yet', { exact: true })).toBeVisible();
 });
 
 test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation)', async ({ browser, request }, info) => {

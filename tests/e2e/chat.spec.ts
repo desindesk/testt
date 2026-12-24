@@ -109,11 +109,11 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
 
   // A Task from a message is reviewed first, then saved through the normal Task form.
   await menu(page, 'panels arrive', 'Create Task…');
-  const form = page.getByRole('complementary', { name: 'New Task' });
+  const form = page.getByRole('dialog', { name: 'New Task' });
   await expect(form.getByLabel('Title *')).toHaveValue('Hi Olive, panels arrive Tuesday');
   expect(((await (await page.request.get('/v1/tasks/my-work')).json().catch(() => ({ tasks: [] }))) as { tasks?: unknown[] }).tasks ?? []).toHaveLength(0);
   await form.getByLabel('Title *').fill('Receive panels');
-  await form.getByRole('button', { name: 'Create Task' }).click();
+  await form.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect(page.locator('.cw-attachment-list')).toContainText('Receive panels');
   await page.getByRole('button', { name: 'Send message' }).click();

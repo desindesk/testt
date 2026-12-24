@@ -1,3 +1,4 @@
+import { formatDateTime } from '../components/dateTime';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CHAT_EDIT_WINDOW_MS, chatDeliveryState,
@@ -327,7 +328,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
   const toTask = (message: ChatMessage): Modal => ({
     kind: 'task',
     title: (message.body.split('\n')[0] || 'Task from Chat').slice(0, 300),
-    description: `${message.body}\n\nFrom ${message.sender.displayName} in Chat, ${new Date(message.createdAt).toLocaleString()}\n${api.link(conversation.id, message.id)}`,
+    description: `${message.body}\n\nFrom ${message.sender.displayName} in Chat, ${formatDateTime(message.createdAt)}\n${api.link(conversation.id, message.id)}`,
     projectId: message.linkedProject?.id ?? conversation.projectId
   });
 

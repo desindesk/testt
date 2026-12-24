@@ -943,7 +943,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           message={
             effectiveLifecycle === 'archived'
               ? 'Archived Projects remain viewable read-only here until restored.'
-              : 'Deleted Projects are held here for 30 days and never remove physical files.'
+              : 'Projects stay in Trash for 30 days. Their files stay in your storage.'
           }
         />
       ) : (

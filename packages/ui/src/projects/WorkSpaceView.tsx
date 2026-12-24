@@ -583,7 +583,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     : <span className="cw-ws-unset">{canEditWorkSpace ? 'Not set' : ''}</span>;
   const pickerCell = (entry: WorkSpaceEntryItem, field: 'stage' | 'progress') => {
     const value = entry[field];
-    if (!canEditWorkSpace) return pill(field, value);
+    if (!canEditWorkSpace) return <span data-testid={`ws-${field}-pill-${entry.inclusionId}`}>{pill(field, value)}</span>;
     const isOpen = openDropdown?.inclusionId === entry.inclusionId && openDropdown.field === field;
     const name = field === 'stage' ? 'Stage' : 'Progress';
     return (
@@ -784,8 +784,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <div data-testid="ws-toolbar" className="cw-page-toolbar">
-        {canEditWorkSpace && hasAnySources ? (
+      {hasAnySources ? <div data-testid="ws-toolbar" className="cw-page-toolbar">
+        {canEditWorkSpace ? (
           <>
             <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" align="start" disabled={!canChangeFiles} ariaLabel={hasDesktopCompanion ? 'Add files or folders' : 'Add files or folders. Works in the desktop app'} items={[
               { id: 'add-files', label: 'Add Files', onSelect: onAddFiles },
@@ -795,8 +795,6 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             {phone ? null : <Button data-testid="ws-new-folder-btn" disabled={!canChangeFiles} onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
           </>
         ) : null}
-        {hasAnySources ? (
-          <>
             <ViewPanel align="start" ariaLabel="Sort, filter and show" count={chips.length} testId="ws-view">
               <ViewSelect label="Sort by" value={preferences.sortBy} onChange={(sortBy) => onUpdatePreferences({ ...preferences, sortBy: sortBy as WorkSpaceSortField })} options={[['name', 'Name'], ['stage', 'Stage'], ['progress', 'Progress'], ['application', 'Application']]} />
               <ViewHeading>Filter</ViewHeading>
@@ -808,9 +806,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
               <Checkbox checked={includeHidden} onChange={(e) => onToggleIncludeHidden(e.target.checked)}>Hidden items</Checkbox>
             </ViewPanel>
             <PopoverMenu triggerLabel="⋯" ariaLabel="Work Space options" items={[{ id: 'manage-sources', label: 'Folders shown here', onSelect: () => setManageSourcesOpen(true) }]} />
-          </>
-        ) : null}
-      </div>
+      </div> : null}
       <FilterChips chips={chips} onClear={clearFilters} />
 
       <FileProblems message={actionError} onDismiss={() => onDismissError?.()} testId="ws-error-banner" />

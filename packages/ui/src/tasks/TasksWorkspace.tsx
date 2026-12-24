@@ -843,8 +843,10 @@ export const CreatePanel: React.FC<{
     setSaving(true);
     try {
       await onCreate({ ...form, title: form.title.trim() }, another);
+      // My Work lists what a person is part of, so an unassigned Project Task would seem to be lost.
+      const elsewhere = scope === 'my_work' && !single && form.projectId && !form.assigneeMembershipIds.length && !form.assigneeTeamIds.length;
+      if (another || elsewhere) showToast(`“${form.title.trim()}” created${elsewhere ? '. It is in the Project’s Tasks, because nobody is assigned.' : ''}`);
       if (!another) return;
-      showToast(`“${form.title.trim()}” created`);
       // The Project, people and Due date usually repeat. The words belong to one Task.
       setForm((prev) => ({ ...prev, idempotencyKey: crypto.randomUUID(), title: '', description: '' }));
       setSaving(false);

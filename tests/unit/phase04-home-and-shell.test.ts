@@ -7,9 +7,15 @@ import {
   GlobalHeader,
   HomeHub,
   NonHomeShell,
-  ProjectShell,
+  ProjectDashboardView, ProjectShell, type ProjectDashboardPayload,
   SegmentedControl
 } from '@cwos/ui';
+
+const DASHBOARD = {
+  projectId: 'p', computedAt: '2026-12-24T08:00:00Z', upNext: [], needsAttention: [],
+  workSpace: { totalFiles: 2, hasSources: true, coverageIncomplete: false, unavailableConnections: 0, chartType: 'pie', progressBuckets: [{ label: 'Not set', count: 1 }, { label: 'Not Started', count: 0 }, { label: 'In Progress', count: 1 }], stageBuckets: [{ label: 'Schematic Design', count: 1 }, { label: 'Not set', count: 1 }] },
+  tasks: { activeCount: 0, overdueCount: 0, dueThisWeekCount: 0, unassignedCount: 0, highPriorityCount: 0 }, responsibility: { projectTeamMemberCount: 1, visibleEntities: [], omittedAssigneeCount: 0 }
+} as ProjectDashboardPayload;
 import { MobileAppShell } from '../../apps/mobile/src/App';
 
 describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Navigation Rules', () => {
@@ -304,21 +310,21 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
             activeDestination: 'work_space',
             dashboardOpen: true,
             onOpenDashboard: () => undefined,
-            onCloseDashboard: () => undefined,
             onSelectDestination: () => undefined,
-            onSubmitProjectAskSearch: () => undefined,
-            dashboardContent: null
+            dashboardContent: React.createElement(ProjectDashboardView, { projectName: 'Harbour Gallery', chartsKey: 'test', data: DASHBOARD })
           },
           React.createElement('div', null, 'Work Space view')
         )
       )
     );
     expect(nonHomeDashboardMode).not.toContain('cw-bottom-composer-bar');
-    expect(nonHomeDashboardMode).toContain('Search this Project');
+    expect(nonHomeDashboardMode).not.toContain('Work Space view');
     expect(nonHomeDashboardMode).toContain('Up Next');
-    expect(nonHomeDashboardMode).toContain('Tasks + Responsibility');
+    expect(nonHomeDashboardMode).toContain('Responsibility');
     expect(nonHomeDashboardMode).not.toContain('cw-dash-section--');
-    expect(nonHomeDashboardMode).not.toContain('aria-label="Project destinations"');
+    // The tabs stay beside the Dashboard, and its button shows that it is open (UX-118).
+    expect(nonHomeDashboardMode).toContain('aria-label="Project destinations"');
+    expect(nonHomeDashboardMode).toMatch(/data-testid="project-dashboard-button"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-testid="project-dashboard-button"/);
 
     // Nested project selection in My Work sidebar highlights only the child row, not parent My Projects
     const sidebarNestedSelected = renderToStaticMarkup(
@@ -342,7 +348,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     const parentBtnMatch = sidebarNestedSelected.match(/<button[^>]*data-testid="sidebar-my_projects"[^>]*>/);
     expect(parentBtnMatch).toBeTruthy();
     expect(parentBtnMatch![0]).not.toContain('aria-current="page"');
-    const childBtnMatch = sidebarNestedSelected.match(/<button[^>]*class="[^"]*\bcw-sidebar-tree-btn\b[^"]*"[^>]*>/);
+    const childBtnMatch = sidebarNestedSelected.match(/<[a-z]+[^>]*role="treeitem"[^>]*>/);
     expect(childBtnMatch).toBeTruthy();
     expect(childBtnMatch![0]).toContain('aria-current="page"');
 

@@ -282,7 +282,7 @@ export const SourcesDialog: React.FC<{
 export const FileDetails: React.FC<{ rowId: string; name: string; rows: Array<readonly [string, React.ReactNode]>; actions?: React.ReactNode; onStep: (by: 1 | -1) => void; onClose: () => void; testId?: string }> = ({ rowId, name, rows, actions, onStep, onClose, testId }) => {
   const panel = useRef<HTMLDivElement>(null);
   const rowElement = () => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(rowId)}"]`);
-  const [place, setPlace] = useState<React.CSSProperties>({ visibility: 'hidden' });
+  const [place, setPlace] = useState<React.CSSProperties>({ opacity: 0 });
   const close = (toRow: boolean) => { onClose(); if (toRow) rowElement()?.focus(); };
   useTemporaryOverlay(true, {
     contains: (path) => Boolean(panel.current && path.includes(panel.current)),
@@ -324,7 +324,9 @@ export function fileSizeText(bytes: number | null | undefined): string {
 
 /** In a browser a file cannot open. This says where it is and gives two ways on (UX-111). */
 export const OpenElsewhereDialog: React.FC<{ file: { displayName: string; storageLocationLabel: string | null; connectionDisplayName: string }; appLink: string; onClose: () => void }> = ({ file, appLink, onClose }) => {
-  const path = file.storageLocationLabel ?? file.displayName;
+  const place = file.storageLocationLabel ?? file.connectionDisplayName;
+  // A file that was added on its own is listed under its source, without its name.
+  const path = place.endsWith(file.displayName) ? place : `${place}/${file.displayName}`;
   return (
     <Dialog open title={`Open “${file.displayName}”`} onClose={onClose}>
       <p style={{ margin: 0 }}>A browser cannot open files in your own storage. This file is here:</p>

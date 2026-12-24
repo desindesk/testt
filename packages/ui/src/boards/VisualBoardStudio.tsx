@@ -2067,7 +2067,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           ) : null}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {workspace.shares.length === 0 ? (
-              <div style={{ fontSize: '12.5px', color: 'var(--cw-text-muted)' }}>Private — only you can access this Board.</div>
+              <div style={{ fontSize: '12.5px', color: 'var(--cw-text-muted)' }}>Private. Only you can open this Board.</div>
             ) : (
               workspace.shares.map((s) => (
                 <div key={s.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 8px', borderRadius: '6px', background: 'var(--cw-bg-subtle)' }}>
