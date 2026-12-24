@@ -236,7 +236,7 @@ export const ConversationDetailsDialog: React.FC<{
       {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
       <div className="cw-dialog-actions">
         {isGroup ? leaving
-          ? <Button variant="danger" disabled={busy} onClick={() => void run({ removeAccountIds: [currentAccountId] }, onLeft)}>Leave this group</Button>
+          ? <Button variant="primary" disabled={busy} onClick={() => void run({ removeAccountIds: [currentAccountId] }, onLeft)}>Leave this group</Button>
           : <Button variant="ghost" onClick={() => setLeaving(true)}>Leave group…</Button> : null}
         <Button variant="secondary" onClick={onClose}>Close</Button>
       </div>

@@ -231,7 +231,7 @@ export const AccountSecurity: React.FC<{
         ) : (
           <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
             {props.orgName && props.onLeaveOrg ? (
-              <Button variant="danger" data-testid="leave-organisation-btn" disabled={disabled} onClick={props.onLeaveOrg}>Leave {props.orgName}</Button>
+              <Button variant="secondary" data-testid="leave-organisation-btn" disabled={disabled} onClick={props.onLeaveOrg}>Leave {props.orgName}</Button>
             ) : null}
             <Button variant="danger" disabled={disabled} onClick={() => { setStatus(null); setDeleting(true); }}>Delete Account</Button>
           </div>

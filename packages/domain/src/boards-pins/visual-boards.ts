@@ -147,6 +147,8 @@ export interface VisualBoardMeta {
   lifecycle: 'active' | 'trashed';
   updatedAt: string;
   itemCount?: number;
+  /** Where the first items are, for a small picture. Records, files and Boards are left out, because not everyone may open them. */
+  preview?: Array<{ kind: BoardCanvasItemKind; x: number; y: number; width: number; height: number; color: string | null }>;
 }
 
 export interface VisualBoardWorkspacePayload {

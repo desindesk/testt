@@ -262,7 +262,7 @@ export const StructuredFormWrapper: React.FC<{
                 Stay
               </Button>
               <Button
-                variant="danger"
+                variant="primary"
                 onClick={() => {
                   setConfirmDiscard(false);
                   onCancel();

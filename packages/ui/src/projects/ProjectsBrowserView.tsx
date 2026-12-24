@@ -134,7 +134,6 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
         menuItems.push({
           id: 'trash',
           label: 'Delete',
-          danger: true,
           deleteShortcut: true,
           onSelect: () => onRequestTrashProject(project)
         });
@@ -151,7 +150,6 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
         menuItems.push({
           id: 'trash',
           label: 'Delete',
-          danger: true,
           deleteShortcut: true,
           onSelect: () => onRequestTrashProject(project)
         });
@@ -596,7 +594,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                           {
                             id: 'delete',
                             label: 'Remove Section',
-                            danger: true,
                             onSelect: () => setDeleteSectionTarget(sec)
                           }
                         ]
@@ -705,7 +702,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                                     {
                                       id: 'delete',
                                       label: 'Remove Subsection',
-                                      danger: true,
                                       onSelect: () => setDeleteSubTarget(sub)
                                     }
                                   ]

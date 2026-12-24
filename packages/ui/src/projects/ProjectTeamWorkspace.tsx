@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Button } from '../components/Button';
-import { ChevronIcon } from '../components/Icons';
+import { CloseIcon, ChevronIcon } from '../components/Icons';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
 import { ContextualState } from '../components/StructureAndForms';
@@ -494,7 +494,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                           <span>{p.displayName}</span>
                           {canManageGroups ? (
                             <AntButton type="text" aria-label={`Remove ${p.displayName} from ${grp.name}`} onClick={() => void runAction(() => onRemoveGroupMember(grp.id, p.membershipId))}>
-                              ×
+                              <CloseIcon size={12} />
                             </AntButton>
                           ) : null}
                         </span>

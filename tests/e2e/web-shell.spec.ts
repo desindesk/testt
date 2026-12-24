@@ -50,7 +50,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     const memberNav = ['My Work', 'Projects', 'Library', 'People', 'Contacts'];
     await expect(dock.getByRole('button')).toHaveText(ownerNav);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
-    await expect(page.getByPlaceholder('Ask anything or search your workspace...')).toBeVisible();
+    await expect(page.getByPlaceholder('Search Projects, files, notes and people')).toBeVisible();
 
     for (const [name, width] of [['desktop', 1280], ['tablet', 820], ['mobile', 375]] as const) {
       await page.setViewportSize({ width, height: 800 });
@@ -111,7 +111,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
 
     await page.getByTestId('project-dashboard-button').click();
     await expect(page.getByRole('navigation', { name: 'Project destinations' })).toHaveCount(0);
-    await expect(page.getByPlaceholder('Ask or search this Project…')).toBeVisible();
+    await expect(page.getByPlaceholder('Search this Project')).toBeVisible();
     const dashSearch = page.getByRole('search').getByRole('textbox');
     await expect(dashSearch).toHaveCount(1);
     await dashSearch.fill('materials');

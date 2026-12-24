@@ -712,7 +712,7 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
                   action={
                     isAdminOrOwner && onReviewSubscription ? (
                       <Button type="text" onClick={onReviewSubscription}>
-                        Review subscription →
+                        Review subscription
                       </Button>
                     ) : undefined
                   }

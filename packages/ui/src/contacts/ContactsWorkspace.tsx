@@ -16,7 +16,7 @@ import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
 import { EmptyState } from '../components/DesignSystemPrimitives';
-import { CopyIcon } from '../components/Icons';
+import { ArrowLeft, CopyIcon } from '../components/Icons';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
@@ -121,7 +121,7 @@ const letterOf = (name: string) => { const first = name.trim().charAt(0).toUpper
 const firstOfLetter = (list: Array<{ name: string }>, index: number) => { const letter = letterOf(list[index]!.name); return index === 0 || letterOf(list[index - 1]!.name) !== letter ? letter : null; };
 
 /** Calls or writes with a click, and copies with the button beside it. */
-const Reach: React.FC<{ kind: 'phone' | 'email'; value?: string }> = ({ kind, value }) => value ? (
+export const Reach: React.FC<{ kind: 'phone' | 'email'; value?: string }> = ({ kind, value }) => value ? (
   <span className="cw-reach" onClick={(e) => e.stopPropagation()}>
     <a href={`${kind === 'phone' ? 'tel' : 'mailto'}:${kind === 'phone' ? value.replace(/[^+\d]/g, '') : encodeURIComponent(value).replace('%40', '@')}`}>{value}</a>
     <Button size="row" variant="ghost" aria-label={`Copy ${value}`} title="Copy" onClick={() => navigator.clipboard.writeText(value).then(() => showToast(`${value} copied`), () => showToast('It could not be copied.'))}><CopyIcon size={12} /></Button>
@@ -388,7 +388,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <Button variant="ghost" onClick={onClearSelection}>
-                ← Back
+                <ArrowLeft size={14} /> Contacts
               </Button>
               <h2 className="cw-page-title">{selectedPersonDetails.person.name}</h2>
               {selectedPersonDetails.person.lifecycle === 'archived' ? (
@@ -499,7 +499,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <Button variant="ghost" onClick={onClearSelection}>
-                ← Back
+                <ArrowLeft size={14} /> Contacts
               </Button>
               <h2 className="cw-page-title">{selectedCompanyDetails.company.name}</h2>
               {selectedCompanyDetails.company.lifecycle === 'archived' ? (

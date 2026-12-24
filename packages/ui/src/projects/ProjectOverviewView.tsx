@@ -15,7 +15,7 @@ import {
   stripRichTextToPlainText
 } from '@cwos/domain';
 import { useMenuDismissal } from '../components/useTemporaryOverlay';
-import { ChevronDown, FileIcon, FileTextOutlinedIcon, FolderIcon } from '../components/Icons';
+import { ArrowLeft, ChevronDown, FileIcon, FileTextOutlinedIcon, FolderIcon } from '../components/Icons';
 import { formatDate as formatSubduedDate } from '../components/dateTime';
 import { EmptyState } from '../components/DesignSystemPrimitives';
 import { ContextualState } from '../components/StructureAndForms';
@@ -729,7 +729,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             data-testid="back-to-notes-btn"
             onClick={leaveNoteEditor}
           >
-            ← Back to Notes
+            <ArrowLeft size={14} /> Notes
           </Button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
             {noteStatusBadge ? (
@@ -950,7 +950,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     data-testid="add-attachment-btn"
                     onClick={() => setAttachmentMenuOpen((o) => !o)}
                   >
-                    + Add Attachment ▾
+                    + Add Attachment <ChevronDown size={11} />
                   </Button>
                   {attachmentMenuOpen ? (
                     <div
@@ -1235,7 +1235,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               Add title
             </Button>
             <Button
-              variant="danger"
+              variant="secondary"
               data-testid="untitled-prompt-discard-btn"
               onClick={() => {
                 setUntitledLeavePromptOpen(false);
@@ -1549,7 +1549,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               variant="secondary"
               onClick={() => setShowingRecentlyDeleted(false)}
             >
-              ← All Notes
+              <ArrowLeft size={14} /> Notes
             </Button>
           </div>
         )}

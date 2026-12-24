@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BOARD_BROWSE_CATEGORIES,
   BoardBackgroundStyle,
   BoardCanvasItem,
   BoardCanvasItemKind,
@@ -15,12 +14,17 @@ import {
   exportBoardToWordHtml
 } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { Dialog } from '../components/Overlays';
-import { BoardPickerItem } from './BoardsWorkspace';
+import { ArrowLeft, CloseIcon } from '../components/Icons';
+import { Dialog, PopoverMenu } from '../components/Overlays';
+import type { BoardPickerItem } from './BoardsWorkspace';
+import { RecordPicker } from './RecordPicker';
 import { STICKY_COLORS, VisualBoardCardRenderer } from './VisualBoardCardRenderer';
 import { Input, Select, Button as AntButton } from 'antd';
 import {
   AppstoreOutlined,
+  RedoOutlined,
+  SelectOutlined,
+  UndoOutlined,
   BgColorsOutlined,
   BorderOutlined,
   CheckSquareOutlined,
@@ -42,6 +46,8 @@ import {
   TableOutlined,
   VideoCameraOutlined
 } from '@ant-design/icons';
+
+type ToolKind = BoardCanvasItemKind | 'connector';
 
 export interface VisualBoardMemberOption {
   accountId: string;
@@ -84,7 +90,7 @@ export interface VisualBoardStudioProps {
 }
 
 const TOOLBAR_ITEMS: Array<{
-  kind: BoardCanvasItemKind | 'connector';
+  kind: ToolKind;
   label: string;
   icon: React.ReactNode;
   defaultWidth: number;
@@ -95,7 +101,7 @@ const TOOLBAR_ITEMS: Array<{
   { kind: 'sticky_note', label: 'Sticky', icon: <SnippetsOutlined />, defaultWidth: 220, defaultPayload: { text: '', color: '#FFF4C4' } },
   { kind: 'text', label: 'Text', icon: <FontSizeOutlined />, defaultWidth: 260, defaultPayload: { text: 'Heading', fontSize: 22, bold: true } },
   { kind: 'todo_list', label: 'To-do', icon: <CheckSquareOutlined />, defaultWidth: 260, defaultPayload: { title: 'Checklist', items: [] } },
-  { kind: 'column', label: 'Column', icon: <InsertRowRightOutlined />, defaultWidth: 300, defaultPayload: { title: 'Column', color: '#F7F8FA', collapsed: false } },
+  { kind: 'column', label: 'Section', icon: <InsertRowRightOutlined />, defaultWidth: 300, defaultPayload: { title: 'Section', color: '#F7F8FA', collapsed: false } },
   { kind: 'nested_board', label: 'Board', icon: <AppstoreOutlined />, defaultWidth: 240, defaultPayload: { title: 'New Sub-Board', coverColor: '#5046C8' } },
   { kind: 'connector', label: 'Arrow', icon: <RiseOutlined />, defaultWidth: 180, defaultPayload: {} },
   { kind: 'image', label: 'Image', icon: <PictureOutlined />, defaultWidth: 280, defaultPayload: { src: '', caption: '' } },
@@ -131,6 +137,16 @@ function getCardCenter(item: BoardCanvasItem): { x: number; y: number } {
     y: item.y + (item.height ?? 120) / 2
   };
 }
+
+/** The five used most, beside Select. The others are under More (UX-131). */
+const MAIN_TOOLS: ToolKind[] = ['image', 'note', 'column', 'text'];
+
+const ToolButton: React.FC<{ testId: string; label: string; icon: React.ReactNode; title?: string; pressed?: boolean; onClick: () => void; onDragStart?: (event: React.DragEvent<HTMLElement>) => void }> = ({ testId, label, icon, title, pressed, onClick, onDragStart }) => (
+  <AntButton type="text" className="cw-board-tool" data-testid={testId} title={title} aria-pressed={pressed} draggable={Boolean(onDragStart)} onDragStart={onDragStart} onClick={onClick}>
+    <span aria-hidden="true">{icon}</span>
+    <span>{label}</span>
+  </AntButton>
+);
 
 export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
   workspace,
@@ -245,10 +261,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
   // Save Template form
   const [tplName, setTplName] = useState(`${workspace.board.name} Template`);
   const [tplCategory, setTplCategory] = useState('Studio');
-  // CWOS Picker
-  const [pickerCategory, setPickerCategory] = useState<string>(BOARD_BROWSE_CATEGORIES[0]);
-  const [pickerQuery, setPickerQuery] = useState('');
-  const [pickerItems, setPickerItems] = useState<BoardPickerItem[]>([]);
   // Status notice
   const [toast, setToast] = useState<string | null>(null);
   const showToast = useCallback((msg: string) => {
@@ -825,11 +837,35 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     showToast('Exported PNG snapshot');
   };
 
-  // Load CWOS records when picker opens
-  useEffect(() => {
-    if (!cwosPickerOpen || !onBrowseCwosRecords) return;
-    void onBrowseCwosRecords({ category: pickerCategory, q: pickerQuery }).then(setPickerItems);
-  }, [cwosPickerOpen, pickerCategory, pickerQuery, onBrowseCwosRecords]);
+  const runTool = (kind: ToolKind) => {
+        if (kind === 'connector') {
+          if (selectedItems.length >= 2) {
+            const c1 = getCardCenter(selectedItems[0]!);
+            const c2 = getCardCenter(selectedItems[1]!);
+            void onCreateConnector(workspace.board.id, {
+              sourceItemId: selectedItems[0]!.id,
+              targetItemId: selectedItems[1]!.id,
+              x1: c1.x,
+              y1: c1.y,
+              x2: c2.x,
+              y2: c2.y
+            }).then((conn) => setConnectors((prev) => [...prev, conn]));
+          } else if (selectedItems.length === 1) {
+            setConnectFromId(selectedItems[0]!.id);
+            showToast('Choose the card the arrow goes to');
+          } else {
+            void onCreateConnector(workspace.board.id, {
+              x1: 120 - viewport.x,
+              y1: 120 - viewport.y,
+              x2: 320 - viewport.x,
+              y2: 200 - viewport.y
+            }).then((conn) => setConnectors((prev) => [...prev, conn]));
+          }
+          return;
+        }
+        const offset = (canvasItems.length % 6) * 28;
+        void spawnItem(kind, Math.round((140 - viewport.x) / viewport.zoom) + offset, Math.round((100 - viewport.y) / viewport.zoom) + offset);
+  };
 
   // Search matches on current board
   const searchMatches = useMemo(() => {
@@ -1033,7 +1069,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
 
         {/* Edge connector handle */}
         {!inColumn && canEdit && !presentationMode && (isSel || isConnectingSource) ? (
-          <AntButton danger type="primary" title="Click then click another card to connect with an arrow" aria-label="Connect arrow from this card" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => {
+          <AntButton type="primary" title="Click then click another card to connect with an arrow" aria-label="Connect arrow from this card" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => {
               e.stopPropagation();
               setConnectFromId((cur) => (cur === item.id ? null : item.id));
               showToast('Click a destination card to attach arrow');
@@ -1111,7 +1147,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           {!presentationMode ? (
             <Button variant="ghost" onClick={onBackToBoardsHome} data-testid="board-back-home">
-              ← Boards
+              <ArrowLeft size={14} /> Boards
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => setPresentationMode(false)} data-testid="exit-presentation">
@@ -1165,11 +1201,11 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 }}
                 style={{ width: '140px', fontSize: '12px' }}
               />
-              <Button variant="ghost" disabled={!canEdit || undoStack.length === 0} onClick={() => void handleUndo()} title="Undo (Ctrl+Z)">
-                ↶
+              <Button variant="ghost" disabled={!canEdit || undoStack.length === 0} onClick={() => void handleUndo()} title="Undo (Ctrl+Z)" aria-label="Undo">
+                <UndoOutlined />
               </Button>
-              <Button variant="ghost" disabled={!canEdit || redoStack.length === 0} onClick={() => void handleRedo()} title="Redo (Ctrl+Y)">
-                ↷
+              <Button variant="ghost" disabled={!canEdit || redoStack.length === 0} onClick={() => void handleRedo()} title="Redo (Ctrl+Y)" aria-label="Redo">
+                <RedoOutlined />
               </Button>
             </>
           ) : null}
@@ -1276,7 +1312,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 }}
                 style={{ fontSize: '12px' }}
               />
-              <Button variant="danger" onClick={() => void handleDeleteSelected()}>
+              <Button variant="secondary" onClick={() => void handleDeleteSelected()}>
                 Delete Arrow
               </Button>
             </>
@@ -1363,7 +1399,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               {allBoards.length > 1 ? (
                 <Button variant="secondary" onClick={() => setMoveBoardOpen(true)}>Move to Board…</Button>
               ) : null}
-              <Button variant="danger" onClick={() => void handleDeleteSelected()}>Remove</Button>
+              <Button variant="secondary" onClick={() => void handleDeleteSelected()}>Remove</Button>
             </>
           ) : (
             <>
@@ -1389,7 +1425,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 {selectedItems.every((i) => i.groupId && i.groupId === selectedItems[0]!.groupId) ? 'Ungroup' : 'Group'}
               </Button>
               <Button variant="secondary" onClick={() => void handleGroupIntoColumn()}>Group into Column</Button>
-              <Button variant="danger" onClick={() => void handleDeleteSelected()}>Remove Selected</Button>
+              <Button variant="secondary" onClick={() => void handleDeleteSelected()}>Remove Selected</Button>
             </>
           )}
         </div>
@@ -1402,8 +1438,9 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           <aside
             aria-label="Board creation tools"
             data-testid="visual-board-toolbar"
+            className="cw-board-tools"
             style={{
-              width: '74px',
+              width: '82px',
               flexShrink: 0,
               background: 'var(--cw-bg-surface)',
               borderRight: '1px solid var(--cw-border-subtle)',
@@ -1411,53 +1448,18 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               display: 'flex',
               flexDirection: 'column',
               gap: '4px',
-              overflowY: 'auto',
-              zIndex: 15
+              // Above the Board's own header, so the More tools are never cut off by it.
+              zIndex: 21
             }}
           >
-            {TOOLBAR_ITEMS.map((tool) => (
-              <AntButton type="text" key={tool.kind} draggable={tool.kind !== 'connector'} data-testid={`tool-${tool.kind}`} title={`Click or drag ${tool.label} onto the canvas`} onDragStart={(e) => {
-                  e.dataTransfer.setData('application/x-cwos-tool', tool.kind);
-                }} onClick={() => {
-                  if (tool.kind === 'connector') {
-                    if (selectedItems.length >= 2) {
-                      const c1 = getCardCenter(selectedItems[0]!);
-                      const c2 = getCardCenter(selectedItems[1]!);
-                      void onCreateConnector(workspace.board.id, {
-                        sourceItemId: selectedItems[0]!.id,
-                        targetItemId: selectedItems[1]!.id,
-                        x1: c1.x,
-                        y1: c1.y,
-                        x2: c2.x,
-                        y2: c2.y
-                      }).then((conn) => setConnectors((prev) => [...prev, conn]));
-                    } else if (selectedItems.length === 1) {
-                      setConnectFromId(selectedItems[0]!.id);
-                      showToast('Click another card to connect arrow');
-                    } else {
-                      void onCreateConnector(workspace.board.id, {
-                        x1: 120 - viewport.x,
-                        y1: 120 - viewport.y,
-                        x2: 320 - viewport.x,
-                        y2: 200 - viewport.y
-                      }).then((conn) => setConnectors((prev) => [...prev, conn]));
-                    }
-                    return;
-                  }
-                  const offset = (canvasItems.length % 6) * 28;
-                  void spawnItem(tool.kind, Math.round((140 - viewport.x) / viewport.zoom) + offset, Math.round((100 - viewport.y) / viewport.zoom) + offset);
-                }} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px' }}>
-                <span style={{ fontSize: '15px', lineHeight: 1.1 }}>{tool.icon}</span>
-                <span>{tool.label}</span>
-              </AntButton>
+            <ToolButton testId="tool-select" label="Select" icon={<SelectOutlined />} pressed={!connectFromId} onClick={() => setConnectFromId(null)} />
+            {onBrowseCwosRecords ? <ToolButton testId="tool-cwos-record" label="Add record" icon={<PlusCircleOutlined />} onClick={() => setCwosPickerOpen(true)} /> : null}
+            {MAIN_TOOLS.map((kind) => TOOLBAR_ITEMS.find((tool) => tool.kind === kind)!).map((tool) => (
+              <ToolButton key={tool.kind} testId={`tool-${tool.kind}`} label={tool.label} icon={tool.icon} title={`Click, or drag onto the Board: ${tool.label}`} onClick={() => runTool(tool.kind)}
+                onDragStart={(e) => e.dataTransfer.setData('application/x-cwos-tool', tool.kind)} />
             ))}
-
-            {onBrowseCwosRecords ? (
-              <AntButton type="primary" data-testid="tool-cwos-record" onClick={() => setCwosPickerOpen(true)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', marginTop: '4px' }}>
-                <span style={{ fontSize: '15px', lineHeight: 1.1, display: 'inline-flex', alignItems: 'center' }}><PlusCircleOutlined /></span>
-                <span>CWOS</span>
-              </AntButton>
-            ) : null}
+            <PopoverMenu triggerLabel="More" align="start" ariaLabel="More tools" triggerTestId="tool-more"
+              items={TOOLBAR_ITEMS.filter((tool) => !MAIN_TOOLS.includes(tool.kind)).map((tool) => ({ id: tool.kind, label: tool.label, icon: tool.icon, testId: `tool-${tool.kind}`, onSelect: () => runTool(tool.kind) }))} />
           </aside>
         ) : null}
 
@@ -1690,7 +1692,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 padding: '24px'
               }}
             >
-              Double-click anywhere to add a Sticky Note, drag tools from the left rail, or drop files & images directly onto the canvas.
+              Double-click to add a note. You can also drop pictures and files here.
             </div>
           ) : null}
 
@@ -1820,7 +1822,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <strong style={{ fontSize: '13.5px' }}>Unsorted ({unsortedItems.length})</strong>
-              <Button variant="ghost" onClick={() => setUnsortedOpen(false)}>✕</Button>
+              <Button variant="ghost" aria-label="Close" onClick={() => setUnsortedOpen(false)}><CloseIcon size={14} /></Button>
             </div>
             {canEdit ? (
               <form
@@ -1919,7 +1921,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <strong style={{ fontSize: '13.5px' }}>Board Comments ({workspace.comments.length})</strong>
-              <Button variant="ghost" onClick={() => setCommentsOpen(false)}>✕</Button>
+              <Button variant="ghost" aria-label="Close" onClick={() => setCommentsOpen(false)}><CloseIcon size={14} /></Button>
             </div>
             {canComment ? (
               <form
@@ -2012,7 +2014,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('front'); }}>Bring to Front</Button>
               <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('back'); }}>Send to Back</Button>
               <Button variant="ghost" onClick={() => { setContextMenu(null); setMoveBoardOpen(true); }}>Move to Board…</Button>
-              <Button variant="danger" onClick={() => { setContextMenu(null); void handleDeleteSelected(); }}>Remove from Board</Button>
+              <Button variant="secondary" onClick={() => { setContextMenu(null); void handleDeleteSelected(); }}>Remove from Board</Button>
             </>
           ) : canEdit ? (
             <>
@@ -2027,7 +2029,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       ) : null}
 
       {/* Share Modal */}
-      <Dialog open={shareOpen} title="Share Board" description="Boards are private by default. Sharing grants access only to this Board and never grants Project or physical storage permissions." onClose={() => setShareOpen(false)}>
+      <Dialog open={shareOpen} title="Share Board" description="A Board is private until you share it. Sharing gives access to this Board only, never to a Project or its files." onClose={() => setShareOpen(false)}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {isOwner && !isRestricted ? (
             <form
@@ -2083,56 +2085,20 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         </div>
       </Dialog>
 
-      {/* CWOS Record Picker Modal */}
-      <Dialog open={cwosPickerOpen} title="Add Creative Work OS Record" description="Place an existing authorised Project, Work Space file, Task, Meeting, Library item, or Contact onto this Board." onClose={() => setCwosPickerOpen(false)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-            {BOARD_BROWSE_CATEGORIES.map((cat) => (
-              <Button key={cat} variant={pickerCategory === cat ? 'primary' : 'secondary'} onClick={() => setPickerCategory(cat)}>
-                {cat}
-              </Button>
-            ))}
-          </div>
-          <Input
-            type="search"
-            value={pickerQuery}
-            onChange={(e) => setPickerQuery(e.target.value)}
-            placeholder={`Search ${pickerCategory}…`}
-            
-          />
-          <div style={{ maxHeight: '280px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {pickerItems.length === 0 ? (
-              <div style={{ fontSize: '12.5px', color: 'var(--cw-text-muted)', padding: '12px' }}>No matching accessible records.</div>
-            ) : (
-              pickerItems.map((pi) => (
-                <div key={`${pi.targetKind}:${pi.targetId}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)' }}>
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: 500 }}>{pi.label}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>{pi.subtitle}</div>
-                  </div>
-                  <Button
-                    variant="primary"
-                    onClick={() => {
-                      void spawnItem('cwos_record', Math.round((180 - viewport.x) / viewport.zoom), Math.round((140 - viewport.y) / viewport.zoom), {
-                        sourceTargetKind: pi.targetKind,
-                        sourceTargetId: pi.targetId,
-                        sourceProjectId: pi.projectId,
-                        payload: { label: pi.label, targetKind: pi.targetKind }
-                      });
-                      setCwosPickerOpen(false);
-                    }}
-                  >
-                    Add
-                  </Button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </Dialog>
+      {cwosPickerOpen && onBrowseCwosRecords ? (
+        <RecordPicker browse={onBrowseCwosRecords} onClose={() => setCwosPickerOpen(false)} onAdd={async (records) => {
+          // Side by side in rows of three, so none hides another.
+          for (const [n, record] of records.entries()) {
+            await spawnItem('cwos_record', Math.round((180 - viewport.x) / viewport.zoom) + (n % 3) * 290, Math.round((140 - viewport.y) / viewport.zoom) + Math.floor(n / 3) * 130, {
+              sourceTargetKind: record.targetKind, sourceTargetId: record.targetId, sourceProjectId: record.projectId, payload: { label: record.label, targetKind: record.targetKind }
+            });
+          }
+          setCwosPickerOpen(false);
+        }} />
+      ) : null}
 
       {/* Save as Template Modal */}
-      <Dialog open={templateSaveOpen} title="Save Board as Template" description="Protected files and CWOS record references are excluded automatically." onClose={() => setTemplateSaveOpen(false)}>
+      <Dialog open={templateSaveOpen} title="Save Board as Template" description="Files and records are left out of the template." onClose={() => setTemplateSaveOpen(false)}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -2154,7 +2120,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       </Dialog>
 
       {/* Move Selected Items to Another Board */}
-      <Dialog open={moveBoardOpen} title="Move Selected Items to Board" onClose={() => setMoveBoardOpen(false)}>
+      <Dialog open={moveBoardOpen} title="Move to another Board" onClose={() => setMoveBoardOpen(false)}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           {allBoards
             .filter((b) => b.id !== workspace.board.id)
@@ -2168,7 +2134,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   setSelectedIds([]);
                   setMoveBoardOpen(false);
                   void onMoveItemsToBoard(workspace.board.id, b.id, ids).then(() =>
-                    showToast(`Moved ${ids.length} item(s) to ${b.name}`)
+                    showToast(`Moved ${ids.length} ${ids.length === 1 ? 'item' : 'items'} to ${b.name}`)
                   );
                 }}
               >

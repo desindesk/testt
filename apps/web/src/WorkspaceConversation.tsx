@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  BoardsIcon, Button, FileIcon, FileTextOutlinedIcon, FolderIcon, LoadingSpinner, ProfileIcon, ScheduleIcon, SearchIcon, SemanticBanner, Sparkle, TasksIcon, TextField, formatDate, formatDateTime
+  ArrowLeft, BoardsIcon, Button, FileIcon, FileTextOutlinedIcon, FolderIcon, LoadingSpinner, ProfileIcon, ScheduleIcon, SearchIcon, SemanticBanner, Sparkle, TasksIcon, TextField, formatDate, formatDateTime
 } from '@cwos/ui';
 import { arrangeResults, groupOf } from './ask/searchResults';
 import { Button as AntButton } from 'antd';
@@ -74,6 +74,7 @@ export function WorkspaceConversation({
   onOpenSource,
   onSubmit,
   onGo,
+  aiReady,
   onShowInProject,
   projectName
 }: {
@@ -95,6 +96,8 @@ export function WorkspaceConversation({
   onSubmit: (query: string) => void;
   /** Everyday lists, offered when nothing was found. */
   onGo: (place: 'tasks_today' | 'meetings_week') => void;
+  /** Without an AI service there is nothing to ask, so the button is left out. */
+  aiReady: boolean;
   onShowInProject: (item: ConversationEvidenceItem) => void;
   projectName: (projectId: string) => string | undefined;
 }) {
@@ -148,7 +151,7 @@ export function WorkspaceConversation({
     <section className="cw-conversation" aria-label="Personal conversation" data-testid="ask-search-conversation">
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: 'var(--cw-space-4)' }}>
         <Button variant="ghost" onClick={onBack}>
-          {backLabel}
+          <ArrowLeft size={14} /> {backLabel}
         </Button>
         <Button variant="ghost" onClick={onNew}>
           New conversation
@@ -274,7 +277,7 @@ export function WorkspaceConversation({
               </div>
 
               {turn.offerBrief ? <div><Button variant="secondary" disabled={offline} onClick={() => onSubmit('Brief Me')}>Brief Me</Button></div> : null}
-              {turn.direct || turn.status === 'loading' || turn.status === 'error' || turn.status === 'cancelled' ? null : (
+              {!aiReady || turn.direct || turn.status === 'loading' || turn.status === 'error' || turn.status === 'cancelled' ? null : (
               <div>
                 <AntButton type="text" className="cw-ai-chip" disabled={turn.askRequested || offline} onClick={() => onAskTurnAi(activeThread.id, turn.id, turn.query, projectId)}>
                   <Sparkle size={13} style={{ color: 'var(--cw-ai)' }} />

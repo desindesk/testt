@@ -182,7 +182,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
     expect(htmlView).not.toContain('+ New Folder');
   });
 
-  it('renders nested folder headings, direct-only folder counts, repeated 6-column headers, standalone files, and ProjectShell Dashboard summary', () => {
+  it('renders nested folder headings, direct-only folder counts, one heading for all folders, standalone files, and ProjectShell Dashboard summary', () => {
     const connRoot = '22222222-2222-4222-8222-111111111111';
     const connSolo = '33333333-3333-4333-8333-111111111111';
     const entries: WorkSpaceEntryItem[] = [
@@ -315,15 +315,14 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
       })
     );
 
-    // Both standalone table and 01 Plans table render repeated column headers
-    const headerCount = html.split('ws-repeated-column-header').length - 1;
-    expect(headerCount).toBe(2);
+    // One heading for the whole list, however many folders it has (UX-106)
+    expect(html.split('ws-column-header').length - 1).toBe(1);
     expect(html).toContain('Brief.pdf');
     expect(html).toContain('01 Plans');
     // Direct-only count on DrawingsRoot: 0 direct files · 1 subfolder (NOT recursive Level1.dwg!)
-    expect(html).toContain('0 files · 1 subfolder');
+    expect(html).toContain('>1 folder<');
     // Direct-only count on 01 Plans: 1 file · 1 subfolder
-    expect(html).toContain('1 file · 1 subfolder');
+    expect(html).toContain('1 file, 1 folder');
     expect(html).toContain('Empty folder');
     expect(html).toContain('Name');
     expect(html).toContain('Description');

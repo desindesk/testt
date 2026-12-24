@@ -117,8 +117,10 @@ describe('Official Ant Design 6.7.4 design system', () => {
 
     const dark = buildThemeConfig({ isDark: true, reducedMotion: true });
     expect(dark.algorithm).toBe(theme.darkAlgorithm);
-    expect(dark.token).toEqual({ motion: false });
-    expect(dark.components).toBeUndefined();
+    // Dark mode takes every colour from Ant Design's own algorithm. Only motion comes from here.
+    expect(dark.token).toMatchObject({ motion: false });
+    expect(Object.keys(dark.token ?? {}).filter((key) => !key.startsWith('motion'))).toEqual([]);
+    expect(dark.components).toEqual({ Menu: { itemHeight: 32 } });
   });
 
   it('fills layout CSS variables from the official resolved tokens in Light and Dark', () => {

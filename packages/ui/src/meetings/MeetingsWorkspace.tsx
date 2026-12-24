@@ -19,7 +19,7 @@ import { EmptyState, SemanticBanner } from '../components/DesignSystemPrimitives
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
 import { ViewPanel, ViewSelect } from '../components/ViewPanel';
-import { RepeatIcon } from '../components/Icons';
+import { ArrowLeft, RepeatIcon } from '../components/Icons';
 import { CreatePanel, type TaskCreateInput } from '../tasks/TasksWorkspace';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { OverflowMenu } from '../components/OverflowMenu';
@@ -257,7 +257,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
       <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
           <Button variant="ghost" onClick={() => void onSelectMeeting(null)}>
-            ← Back to Meetings
+            <ArrowLeft size={14} /> Meetings
           </Button>
           <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
             {mayEdit && meeting.status !== 'cancelled' && !editing ? <Button variant="secondary" onClick={() => setEditing(true)}>Edit details</Button> : null}

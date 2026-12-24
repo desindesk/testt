@@ -168,13 +168,13 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     );
     const navMatch = adminHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
     expect(navMatch).toBeTruthy();
-    expect(navMatch![0]).not.toContain('<svg');
     const headerLabels = [...navMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
     expect(headerLabels).toEqual([
       'Home',
       'My Work',
       'Projects',
-      'Library'
+      'Library',
+      'More '
     ]);
 
     const memberHeader = renderToStaticMarkup(
@@ -197,7 +197,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     );
     const memberNavMatch = memberHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
     const memberLabels = [...memberNavMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
-    expect(memberLabels).toEqual(['Home', 'My Work', 'Projects', 'Library']);
+    expect(memberLabels).toEqual(['Home', 'My Work', 'Projects', 'Library', 'More ']);
 
     // Bottom composer appears normally in NonHomeShell, hidden on Home or when Dashboard overrides it
     const nonHomeNormal = renderToStaticMarkup(
@@ -314,7 +314,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
       )
     );
     expect(nonHomeDashboardMode).not.toContain('cw-bottom-composer-bar');
-    expect(nonHomeDashboardMode).toContain('Ask or search this Project…');
+    expect(nonHomeDashboardMode).toContain('Search this Project');
     expect(nonHomeDashboardMode).toContain('Up Next');
     expect(nonHomeDashboardMode).toContain('Tasks + Responsibility');
     expect(nonHomeDashboardMode).not.toContain('cw-dash-section--');
@@ -398,7 +398,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         onSubmitQuery: () => undefined
       })
     );
-    expect(homeComposer).toContain('Ask anything or search your workspace...');
+    expect(homeComposer).toContain('Search Projects, files, notes and people');
 
     // ContextualState heading semantics remain opt-in so Resting Home stays heading-free
     const headingState = renderToStaticMarkup(

@@ -33,14 +33,12 @@ export function buildThemeConfig(options: { isDark: boolean; reducedMotion: bool
     components.Button = LIGHT_ANTD_BUTTON_TOKENS;
     components.Badge = LIGHT_ANTD_BADGE_TOKENS;
   }
-  if (options.coarsePointer) {
-    components.Menu = { itemHeight: 44 };
-  }
+  components.Menu = { itemHeight: options.coarsePointer ? 44 : 32 };
 
   return {
     algorithm: options.isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token,
-    components: Object.keys(components).length > 0 ? components : undefined
+    components
   };
 }
 

@@ -232,7 +232,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>Up Next</h2>
           {onOpenSchedule ? (
             <AntButton type="text" className="cw-text-link" onClick={onOpenSchedule}>
-              Project Schedule →
+              Project Schedule
             </AntButton>
           ) : null}
         </div>

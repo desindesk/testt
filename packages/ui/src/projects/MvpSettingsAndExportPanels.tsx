@@ -271,24 +271,24 @@ export const ProfileNotificationPreferencesPanel: React.FC = () => {
 
   return (
     <section style={cardStyle} data-testid="profile-notification-preferences">
-      <h2 style={{ margin: 0, fontSize: '15px' }}>Notification Preferences</h2>
+      <h2 style={{ margin: 0, fontSize: '15px' }}>What we tell you about</h2>
       <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-        In-app and Email delivery channels are configured independently. Mandatory account security, ownership governance, and subscription notices remain active and cannot be disabled.
+        Messages about your account, ownership and subscription always come.
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--cw-space-4)', marginTop: '4px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <strong>In-app Notifications</strong>
-          <Checkbox checked={Boolean(inApp.tasks)} onChange={() => toggleInApp('tasks')}>Task assignments &amp; updates</Checkbox>
-          <Checkbox checked={Boolean(inApp.mentions)} onChange={() => toggleInApp('mentions')}>Direct mentions &amp; replies</Checkbox>
-          <Checkbox checked={Boolean(inApp.schedule)} onChange={() => toggleInApp('schedule')}>Schedule invitations &amp; changes</Checkbox>
-          <Checkbox checked={Boolean(inApp.reminders)} onChange={() => toggleInApp('reminders')}>Due Reminders</Checkbox>
+          <strong>In the app</strong>
+          <Checkbox checked={Boolean(inApp.tasks)} onChange={() => toggleInApp('tasks')}>Tasks given to you, and their changes</Checkbox>
+          <Checkbox checked={Boolean(inApp.mentions)} onChange={() => toggleInApp('mentions')}>Mentions and replies</Checkbox>
+          <Checkbox checked={Boolean(inApp.schedule)} onChange={() => toggleInApp('schedule')}>Invitations and changed times</Checkbox>
+          <Checkbox checked={Boolean(inApp.reminders)} onChange={() => toggleInApp('reminders')}>Reminders</Checkbox>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <strong>Email Notifications</strong>
-          <Checkbox checked={Boolean(email.tasks)} onChange={() => toggleEmail('tasks')}>Task assignments &amp; updates</Checkbox>
-          <Checkbox checked={Boolean(email.mentions)} onChange={() => toggleEmail('mentions')}>Direct mentions &amp; replies</Checkbox>
-          <Checkbox checked={Boolean(email.schedule)} onChange={() => toggleEmail('schedule')}>Schedule invitations &amp; changes</Checkbox>
-          <Checkbox checked={Boolean(email.reminders)} onChange={() => toggleEmail('reminders')}>Due Reminders</Checkbox>
+          <strong>By email</strong>
+          <Checkbox checked={Boolean(email.tasks)} onChange={() => toggleEmail('tasks')}>Tasks given to you, and their changes</Checkbox>
+          <Checkbox checked={Boolean(email.mentions)} onChange={() => toggleEmail('mentions')}>Mentions and replies</Checkbox>
+          <Checkbox checked={Boolean(email.schedule)} onChange={() => toggleEmail('schedule')}>Invitations and changed times</Checkbox>
+          <Checkbox checked={Boolean(email.reminders)} onChange={() => toggleEmail('reminders')}>Reminders</Checkbox>
         </div>
       </div>
       {statusMsg ? (

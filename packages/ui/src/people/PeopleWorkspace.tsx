@@ -1,3 +1,4 @@
+import { ArrowLeft } from '../components/Icons';
 import { LoadingRows } from '../components/Loading';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../components/Button';
@@ -462,7 +463,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
               data-testid="back-to-people-btn"
               onClick={() => setMainTab('members')}
             >
-              ← Back to People
+              <ArrowLeft size={14} /> People
             </Button>
           ) : (
             <Button
@@ -670,7 +671,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       </>
                     ) : null}
                     <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                      <strong>Email:</strong> {memberDetails.canonicalEmail} (account holder only; changed in Profile → Account & Security)
+                      <strong>Email:</strong> {memberDetails.canonicalEmail} (account holder only; changed in Settings, Account & Security)
                     </div>
                     {memberDetails.capabilities.canEditOrgManagedFields ? (
                       <>
@@ -1318,7 +1319,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                 }}
               >
                 <div>
-                  <strong>{delta.projectName ?? 'Linked Project'}</strong>: {delta.beforeLevel} → {delta.afterLevel}
+                  <strong>{delta.projectName ?? 'Linked Project'}</strong>: {delta.beforeLevel} to {delta.afterLevel}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
                   {delta.preservedReason}
@@ -1340,7 +1341,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           <Button variant="secondary" onClick={() => setRemoveMemberTarget(null)}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={() => void confirmRemoveTeamMember()}>
+          <Button variant="primary" onClick={() => void confirmRemoveTeamMember()}>
             Confirm Remove
           </Button>
         </div>

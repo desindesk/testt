@@ -46,7 +46,6 @@ import {
   ReminderOccurrenceView,
   ScheduleItemSummary,
   ScheduleViewPreferences,
-  computeProjectWorkSpaceDashboardSummary,
   evaluateOwnerExpiryReminder,
   sanitizeProtectedDeepLinkPath
 } from '@cwos/domain';
@@ -145,12 +144,10 @@ import {
   QuickAccessPinItem,
   SaveSyncStatus,
   StructuredFormWrapper,
-  Tabs,
   TextField,
   WorkSpaceApprovedStage,
   WorkSpaceConflictPrompt,
   WorkSpaceConnectionSummary,
-  WorkSpaceDashboardSummaryView,
   WorkSpaceEntryItem,
   WorkSpaceFilterState,
   WorkSpaceView,
@@ -313,27 +310,27 @@ function formatOriginBackLabel(r: WorkspaceRoute, projectName?: string): string 
     case 'home':
       return 'Back to Home';
     case 'my_work':
-      return '← Back to My Work';
+      return 'Back to My Work';
     case 'projects_browser':
-      return '← Back to Projects';
+      return 'Back to Projects';
     case 'project':
-      return `← Back to ${projectName ?? 'Project'}`;
+      return `Back to ${projectName ?? 'Project'}`;
     case 'chat':
-      return '← Back to Chat';
+      return 'Back to Chat';
     case 'library':
-      return '← Back to Library';
+      return 'Back to Library';
     case 'people':
-      return '← Back to People';
+      return 'Back to People';
     case 'contacts':
-      return '← Back to Contacts';
+      return 'Back to Contacts';
     case 'org_settings':
-      return '← Back to Organisation Settings';
+      return 'Back to Organisation Settings';
     case 'profile':
-      return '← Back to Profile';
+      return 'Back to Profile';
     case 'notifications':
-      return '← Back to Notifications';
+      return 'Back to Notifications';
     case 'help':
-      return '← Back to Help & Guides';
+      return 'Back to Help & Guides';
   }
 }
 
@@ -838,7 +835,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [newProjectDraftId, setNewProjectDraftId] = useState<string>(() => crypto.randomUUID());
   const [newProjectSubmitting, setNewProjectSubmitting] = useState(false);
   const [newProjectError, setNewProjectError] = useState<string | null>(null);
-  const [projects, setProjects] = useState<LocalProject[]>([]);
+  const [projectList, setProjects] = useState<LocalProject[]>([]);
+  // The device keeps Projects by identifier and the server by date, so the order is set here, once, for every list.
+  const projects = useMemo(() => [...projectList].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })), [projectList]);
   const [sections, setSections] = useState<HierarchySectionItem[]>([]);
   const [subsections, setSubsections] = useState<HierarchySubsectionItem[]>([]);
   const [projectsLifecycleFilter, setProjectsLifecycleFilter] =
@@ -879,9 +878,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   };
   const [orgManagedConnections, setOrgManagedConnections] = useState<OrgManagedConnectionItem[]>([]);
   const [orgConnectionsLoading, setOrgConnectionsLoading] = useState(false);
-  const [workSpaceDashboardSummary, setWorkSpaceDashboardSummary] = useState<
-    WorkSpaceDashboardSummaryView | undefined
-  >(undefined);
   const [workSpaceLoading, setWorkSpaceLoading] = useState(false);
   const [workSpaceActionError, setWorkSpaceActionError] = useState<string | null>(null);
   const [workSpaceIncludeHidden, setWorkSpaceIncludeHidden] = useState(false);
@@ -1113,37 +1109,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }
       }
 
-      // 3. Folder or Web/fallback -> open exact owning workspace directly
-      if (scope === 'organisation_library') {
-        setActivePinId(pin.id);
-        setRoute({ view: 'library' });
-      } else if (pin.projectId) {
-        setActivePinId(pin.id);
-        if (scope === 'project_documents') {
-          setRoute({
-            view: 'project',
-            origin: 'my_work',
-            projectId: pin.projectId,
-            destination: 'documents',
-            dashboardOpen: false
-          });
-        } else if (scope === 'project_library') {
-          setRoute({
-            view: 'project',
-            origin: 'my_work',
-            projectId: pin.projectId,
-            destination: 'project_library',
-            dashboardOpen: false
-          });
-        } else {
-          setRoute({
-            view: 'project',
-            origin: 'my_work',
-            projectId: pin.projectId,
-            destination: 'work_space',
-            dashboardOpen: false
-          });
-        }
+      // 3. A folder, or any file in a browser: its own list, with the item marked
+      setActivePinId(pin.id);
+      if (scope === 'organisation_library') setRoute({ view: 'library', item: pin.targetId });
+      else if (pin.projectId) {
+        setRoute({
+          view: 'project', origin: 'my_work', projectId: pin.projectId, dashboardOpen: false, item: pin.targetId,
+          destination: scope === 'project_documents' ? 'documents' : scope === 'project_library' ? 'project_library' : 'work_space'
+        });
       }
     },
     [desktopBridge, orgId]
@@ -1378,6 +1351,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [syncConflicts, setSyncConflicts] = useState<BrowserConflictRecord[]>([]);
   const [quarantinedItems, setQuarantinedItems] = useState<BrowserQuarantineRecord[]>([]);
   const [persistenceDiag, setPersistenceDiag] = useState<BrowserPersistenceDiagnostics | null>(null);
+  // Said once, the first time this browser works offline (UX-146). The full text stays in Settings, General.
+  useEffect(() => {
+    if (!isOffline || desktopBridge || !persistenceDiag || stage !== 'workspace') return;
+    try {
+      if (localStorage.getItem('cwos_offline_told')) return;
+      localStorage.setItem('cwos_offline_told', '1');
+    } catch { return; }
+    showToast('You are offline. Your work is kept in this browser and sent when you reconnect. Do not clear its data before then.');
+  }, [isOffline, persistenceDiag, stage]);
   const [quarantineError, setQuarantineError] = useState<string | null>(null);
 
   // Phase 08 Overview, About & Project Notes state
@@ -1389,9 +1371,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   >({});
   const [overviewAttachmentsByNote, setOverviewAttachmentsByNote] = useState<
     Record<string, OverviewNoteAttachmentItem[]>
-  >({});
-  const [overviewDocsPreviewByProj, setOverviewDocsPreviewByProj] = useState<
-    Record<string, OverviewDocumentPreviewItem[]>
   >({});
   const [overviewAllDocsByProj, setOverviewAllDocsByProj] = useState<
     Record<string, OverviewDocumentPreviewItem[]>
@@ -1455,7 +1434,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [schedulePrefs, setSchedulePrefs] = useState<ScheduleViewPreferences>(
     DEFAULT_SCHEDULE_VIEW_PREFERENCES
   );
-  const [scheduleOrientation, setScheduleOrientation] = useState<string>('');
   const [scheduleReminders, setScheduleReminders] = useState<{
     overdue: ReminderOccurrenceView[];
     upcoming: ReminderOccurrenceView[];
@@ -1468,7 +1446,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   // Phase 14 Meetings state
   const [meetingsUpcoming, setMeetingsUpcoming] = useState<ScheduleItemSummary[]>([]);
   const [meetingsPast, setMeetingsPast] = useState<ScheduleItemSummary[]>([]);
-  const [meetingsOrientation, setMeetingsOrientation] = useState<string>('');
   const [activeMeetingWorkspace, setActiveMeetingWorkspace] =
     useState<MeetingWorkspaceData | null>(null);
   // Phase 16 Personal Boards state
@@ -1929,17 +1906,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               ? null
               : (remoteRes?.connections.find((c) => (c.providerKind === 'local_fs' || c.providerKind === 'nas_smb') && c.isFolderRoot && !c.disconnectedAt)?.displayName ?? null)
           );
-          setWorkSpaceDashboardSummary(
-            computeProjectWorkSpaceDashboardSummary(
-              mappedEntries
-                .filter((e) => !e.isDirectory)
-                .map((e) => ({
-                  stage: e.stage,
-                  progress: e.progress,
-                  hiddenFromSection: e.hiddenFromSection
-                }))
-            )
-          );
           return;
         }
 
@@ -1993,17 +1959,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           setWorkSpaceEntries(mapped);
           setWorkSpaceConnections(remote.connections);
           setWorkSpaceApprovedStages(remote.approvedStages);
-          setWorkSpaceDashboardSummary(
-            computeProjectWorkSpaceDashboardSummary(
-              mapped
-                .filter((e) => !e.isDirectory)
-                .map((e) => ({
-                  stage: e.stage,
-                  progress: e.progress,
-                  hiddenFromSection: e.hiddenFromSection
-                }))
-            )
-          );
         }
       } catch (err) {
         setWorkSpaceActionError(err instanceof Error ? err.message : 'Unable to load Work Space');
@@ -2835,7 +2790,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setWorkSpaceApprovedStages([]);
       setOrgStageSettings([]);
       setOrgManagedConnections([]);
-      setWorkSpaceDashboardSummary(undefined);
       setWorkSpaceConflict(null);
       setTemporaryDashboardFilter(null);
       setUserPins([]);
@@ -3016,10 +2970,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         setOverviewCategoriesByProj((prev) => ({
           ...prev,
           [projectId]: overviewRes.categories
-        }));
-        setOverviewDocsPreviewByProj((prev) => ({
-          ...prev,
-          [projectId]: overviewRes.documentsPreview
         }));
         setOverviewAllDocsByProj((prev) => ({
           ...prev,
@@ -3314,7 +3264,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         ]);
         if (superseded()) return;
         setScheduleItems(res.items);
-        setScheduleOrientation(res.orientation);
         setScheduleReminders(remRes);
       } else {
         const [res, remRes] = await Promise.all([
@@ -3323,7 +3272,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         ]);
         if (superseded()) return;
         setScheduleItems(res.items);
-        setScheduleOrientation('');
         setScheduleReminders(remRes);
       }
       markList('schedule', 'ready', scheduleScopeProjectId ?? '');
@@ -3468,13 +3416,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           if (superseded()) return;
           setMeetingsUpcoming(res.upcoming);
           setMeetingsPast(res.past);
-          setMeetingsOrientation(res.orientation);
         } else {
           const res = await webApiClient.listMyWorkMeetings(includeCancelled);
           if (superseded()) return;
           setMeetingsUpcoming(res.upcoming);
           setMeetingsPast(res.past);
-          setMeetingsOrientation('');
         }
         markList('meetings', 'ready', meetingsScopeProjectId ?? '');
       } catch {
@@ -4399,6 +4345,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       onOpenSource={openSearchResult}
       onSubmit={submitQuery}
       projectName={(id) => projects.find((p) => p.id === id)?.name}
+      aiReady={Boolean(askCapabilities?.enabled) || orgLifecycle === 'restricted'}
       onShowInProject={(item) => setRoute({ view: 'project', origin: 'projects', projectId: item.projectId!, dashboardOpen: false, item: item.sourceRecordId,
         destination: item.section === 'project_documents' ? 'documents' : item.section === 'project_library' ? 'project_library' : 'work_space' })}
       onGo={(place) => {
@@ -5635,12 +5582,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 />
 
                 {quarantineNotice}
-
-                {persistenceDiag ? (
-                  <p style={{ margin: 0, fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
-                    {persistenceDiag.limitationNote}
-                  </p>
-                ) : null}
               </div>
             ) : route.destination === 'work_space' ? (
               <WorkSpaceView

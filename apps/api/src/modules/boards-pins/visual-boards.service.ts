@@ -1,3 +1,4 @@
+import { groupBy } from '../../common/group-by';
 import crypto from 'node:crypto';
 import {
   Body,
@@ -322,9 +323,23 @@ export class VisualBoardsService {
         ORDER BY b.sort_order ASC, b.updated_at DESC`,
       [actor.orgId, actor.accountId]
     );
+    const shapes = await this.db.query<{ board_id: string; kind: BoardCanvasItemKind; x: number; y: number; width: number; height: number | null; color: string | null }>(
+      `SELECT board_id, kind, x::float8, y::float8, width::float8, height::float8, color
+         FROM (SELECT board_id, kind, x, y, width, height, z_index,
+                      COALESCE(payload->>'color', payload->>'hex', payload->>'fillColor') AS color,
+                      row_number() OVER (PARTITION BY board_id ORDER BY z_index) AS n
+                 FROM board_canvas_items
+                WHERE board_id = ANY($1::uuid[]) AND parent_column_id IS NULL AND NOT in_unsorted
+                  AND kind NOT IN ('cwos_record', 'file_ref', 'folder_ref', 'nested_board', 'comment_pin')) first_items
+        WHERE n <= 30
+        ORDER BY board_id, z_index`,
+      [res.rows.map((r) => r.id)]
+    );
+    const preview = groupBy(shapes.rows, (row) => row.board_id);
 
     return {
       boards: res.rows.map((r) => ({
+        preview: (preview.get(r.id) ?? []).map(({ kind, x, y, width, height, color }) => ({ kind, x, y, width, height: height ?? 120, color: color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : null })),
         id: r.id,
         name: r.name,
         description: r.description,

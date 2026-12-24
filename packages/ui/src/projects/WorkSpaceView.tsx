@@ -376,7 +376,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     const cols = orderedMetaCols.map(
       (col) => `minmax(96px, ${preferences.columnWidths[col] ?? DEFAULT_WIDTHS[col] ?? 140}px)`
     );
-    return `minmax(180px, ${nameW}px) ${cols.join(' ')} 72px`;
+    return `minmax(${nameW}px, 1fr) ${cols.join(' ')} 72px`;
   }, [orderedMetaCols, preferences.columnWidths]);
 
   const distinctApplications = useMemo(() => {
@@ -458,12 +458,6 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     else { setSelected([id]); setLastClickedId(id); }
   });
 
-  /** Shows a problem in the page and never as a success. */
-  const attempt = async (work: () => Promise<unknown>) => {
-    setProblem(null);
-    setFailures(null);
-    try { await work(); return true; } catch (cause) { setProblem(cause instanceof Error ? cause.message : 'That did not work. Try again.'); return false; }
-  };
   const openFile = (entry: WorkSpaceEntryItem) => {
     if (appLink) setElsewhere(entry);
     else void onOpenFile(entry);

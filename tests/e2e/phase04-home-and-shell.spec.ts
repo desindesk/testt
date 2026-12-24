@@ -43,7 +43,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button'))
       .toHaveText(['My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings']);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
-    await expect(page.getByPlaceholder('Ask anything or search your workspace...')).toBeVisible();
+    await expect(page.getByPlaceholder('Search Projects, files, notes and people')).toBeVisible();
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
 
     // Desktop check

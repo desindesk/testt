@@ -186,7 +186,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               action={
                 canSeeOrgSettings && onReviewSubscription ? (
                   <Button type="text" className="cw-link-button" onClick={onReviewSubscription}>
-                    Review subscription →
+                    Review subscription
                   </Button>
                 ) : undefined
               }

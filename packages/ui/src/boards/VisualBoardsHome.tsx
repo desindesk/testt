@@ -10,9 +10,12 @@ import { MoveHandle } from '../components/CustomPanels';
 import { useItemDrag } from '../components/useItemDrag';
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { Dialog } from '../components/Overlays';
+import { Dialog, PopoverMenu } from '../components/Overlays';
+import { showToast } from '../components/Toast';
+import { BoardsIcon } from '../components/Icons';
+import { BoardPicture } from './BoardPicture';
 import { ContextualState } from '../components/StructureAndForms';
-import { Input, Button as AntButton } from 'antd';
+import { Input } from 'antd';
 
 export interface VisualBoardSearchHit {
   boardId: string;
@@ -137,15 +140,12 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
         <div>
           <h1>Boards</h1>
-          <p style={{ margin: '2px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Freeform visual workspaces for architectural concepts, moodboards, drawings, tables, and project studies.
-          </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
           <Input
             type="search"
             aria-label="Search Boards and cards"
-            placeholder="Search boards & cards…"
+            placeholder="Search Boards"
             value={query}
             onChange={(e) => void runSearch(e.target.value)}
             style={{ width: '210px', fontSize: '13px' }}
@@ -153,24 +153,14 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
           {!isRestricted ? (
             <>
               <Button variant="secondary" data-testid="boards-templates-btn" onClick={() => setTemplatesOpen(true)}>
-                Templates ({templates.length})
+                Templates
               </Button>
               <Button variant="primary" data-testid="boards-new-btn" title={workspaceShortcutLabel('createBoard')} onClick={openNewBoard}>
                 + New Board
               </Button>
             </>
           ) : null}
-          {onLoadTrashedBoards ? (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setTrashOpen(true);
-                void onLoadTrashedBoards().then(setTrashed);
-              }}
-            >
-              Trash
-            </Button>
-          ) : null}
+          {onLoadTrashedBoards ? <PopoverMenu triggerLabel="⋯" ariaLabel="Boards options" items={[{ id: 'trash', label: 'Trash', onSelect: () => { setTrashOpen(true); void onLoadTrashedBoards().then(setTrashed); } }]} /> : null}
         </div>
       </div>
 
@@ -189,10 +179,10 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
           }}
         >
           <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--cw-text-secondary)' }}>
-            Search Results ({searchHits.length})
+            {searchHits.length} found
           </div>
           {searchHits.length === 0 ? (
-            <div style={{ fontSize: '13px', color: 'var(--cw-text-muted)' }}>No matching Boards or canvas items.</div>
+            <div style={{ fontSize: '13px', color: 'var(--cw-text-muted)' }}>No Board matches.</div>
           ) : (
             searchHits.map((hit, idx) => (
               <button
@@ -215,10 +205,9 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                 <div>
                   <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>{hit.title}</div>
                   <div style={{ fontSize: '11.5px', color: 'var(--cw-text-muted)' }}>
-                    {hit.boardName} · {hit.kind.replace(/_/g, ' ')} — {hit.snippet}
+                    {hit.boardName}{hit.snippet ? `: ${hit.snippet}` : ''}
                   </div>
                 </div>
-                <span style={{ fontSize: '12px', color: 'var(--cw-accent-text)' }}>Open →</span>
               </button>
             ))
           )}
@@ -233,18 +222,11 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
       ) : boards.length === 0 ? (
         <ContextualState
           kind="empty"
-          title="Create your first Visual Board"
-          message="Start with an open infinite canvas or pick an architecture, moodboard, material palette, or site analysis template."
+          title="No Boards yet"
+          message="A Board holds pictures, notes and links to your work, for example a mood board or a site study."
           action={
             !isRestricted ? (
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <Button variant="primary" onClick={() => setNewOpen(true)}>
-                  + New Blank Board
-                </Button>
-                <Button variant="secondary" onClick={() => setTemplatesOpen(true)}>
-                  Browse Templates
-                </Button>
-              </div>
+              <Button variant="primary" onClick={() => setNewOpen(true)}>New Board</Button>
             ) : undefined
           }
         />
@@ -253,7 +235,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
           data-testid="visual-boards-grid"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
             gap: '14px'
           }}
         >
@@ -261,68 +243,26 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
             const subBoards = childrenByParent.get(b.id) ?? [];
             const movable = canReorder && b.accessLevel === 'owner' && !b.parentBoardId;
             return (
-              <div
-                key={b.id}
-                data-testid={`visual-board-card-${b.id}`}
-                {...(movable ? drag.target(b.id, (dragged) => (dragged[0] !== b.id ? 'move' : null), (dragged) => reorder(dragged[0]!, ownRootIds.indexOf(b.id))) : {})}
-                style={{
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: '10px',
-                  background: 'var(--cw-bg-surface)',
-                  overflow: 'hidden',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  boxShadow: 'var(--cw-shadow-sm)'
-                }}
-              >
-                <div style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                    {movable ? (
-                      <MoveHandle label={b.name} drag={drag.source(true, () => [b.id])}
-                        onMove={(delta) => reorder(b.id, ownRootIds.indexOf(b.id) + delta)} />
-                    ) : null}
-                    <span aria-hidden="true" style={{ width: '10px', height: '10px', flex: '0 0 auto', borderRadius: '50%', border: '1px solid var(--cw-border-subtle)', background: b.coverColor || 'var(--cw-bg-subtle)' }} />
-                    <AntButton type="text" onClick={() => onOpenBoard(b.id)} style={{ justifyContent: 'flex-start', textAlign: 'start', flex: 1, minWidth: 0 }}>
-                      {b.name}
-                    </AntButton>
-                    <span
-                      style={{
-                        fontSize: '10.5px',
-                        padding: '2px 7px',
-                        borderRadius: '99px',
-                        background: b.sharingMode === 'shared' ? 'var(--cw-success-bg)' : 'var(--cw-bg-subtle)',
-                        color: b.sharingMode === 'shared' ? 'var(--cw-success)' : 'var(--cw-text-muted)',
-                        fontWeight: 600
-                      }}
-                    >
-                      {b.sharingMode === 'shared' ? 'Shared' : 'Private'}
-                    </span>
+              <div key={b.id} className="cw-board-card" data-testid={`visual-board-card-${b.id}`}
+                {...(movable ? drag.target(b.id, (dragged) => (dragged[0] !== b.id ? 'move' : null), (dragged) => reorder(dragged[0]!, ownRootIds.indexOf(b.id))) : {})}>
+                {/* The whole card opens the Board. The other controls lie above this button. */}
+                <button type="button" className="cw-board-card-open" onClick={() => onOpenBoard(b.id)} aria-label={`Open ${b.name}`} />
+                <BoardPicture preview={b.preview} />
+                <div className="cw-board-card-text">
+                  {movable ? <MoveHandle label={b.name} drag={drag.source(true, () => [b.id])} onMove={(delta) => reorder(b.id, ownRootIds.indexOf(b.id) + delta)} /> : null}
+                  <div>
+                    <strong>{b.name}</strong>
+                    <span>{[`${b.itemCount ?? 0} ${b.itemCount === 1 ? 'item' : 'items'}`, b.sharingMode === 'shared' ? 'Shared' : '', subBoards.length ? `${subBoards.length} ${subBoards.length === 1 ? 'Board' : 'Boards'} inside` : ''].filter(Boolean).join(', ')}</span>
+                    {b.description ? <span className="cw-board-card-note">{b.description}</span> : null}
                   </div>
-                  {b.description ? (
-                    <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--cw-text-secondary)' }}>{b.description}</p>
-                  ) : null}
-                  <div style={{ fontSize: '11.5px', color: 'var(--cw-text-muted)' }}>
-                    {b.itemCount ?? 0} {b.itemCount === 1 ? 'item' : 'items'}
-                    {subBoards.length > 0 ? ` · ${subBoards.length} sub-board${subBoards.length === 1 ? '' : 's'}` : ''}
-                  </div>
-                  {subBoards.length > 0 ? (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                      {subBoards.slice(0, 4).map((sb) => (
-                        <AntButton key={sb.id} onClick={() => onOpenBoard(sb.id)}>
-                          ▦ {sb.name}
-                        </AntButton>
-                      ))}
-                    </div>
-                  ) : null}
-                  <div style={{ display: 'flex', gap: '6px', marginTop: 'auto', paddingTop: '6px' }}>
-                    <Button variant="primary" onClick={() => onOpenBoard(b.id)}>Open</Button>
-                    {!isRestricted && b.accessLevel === 'owner' ? (
-                      <>
-                        <Button variant="ghost" onClick={() => void onDuplicateBoard(b.id)}>Duplicate</Button>
-                        <Button variant="ghost" onClick={() => void onDeleteBoard(b.id)}>Trash</Button>
-                      </>
-                    ) : null}
-                  </div>
+                  <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${b.name}`} items={[
+                    { id: 'open', label: 'Open', onSelect: () => onOpenBoard(b.id) },
+                    ...subBoards.map((sb) => ({ id: sb.id, label: `Open ${sb.name}`, icon: <BoardsIcon size={14} />, onSelect: () => onOpenBoard(sb.id) })),
+                    ...(!isRestricted && b.accessLevel === 'owner' ? [
+                      { id: 'duplicate', label: 'Duplicate', onSelect: () => void onDuplicateBoard(b.id) },
+                      { id: 'trash', label: 'Move to Trash', deleteShortcut: true, onSelect: () => void onDeleteBoard(b.id).then(() => showToast(`${b.name} moved to Trash`, onRestoreBoard ? () => onRestoreBoard(b.id) : undefined), () => showToast('The Board could not be moved to Trash. Try again.')) }
+                    ] : [])
+                  ]} />
                 </div>
               </div>
             );
@@ -331,7 +271,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
       )}
 
       {/* New Blank Board Dialog */}
-      <Dialog open={newOpen} title="New Visual Board" onClose={() => setNewOpen(false)}>
+      <Dialog open={newOpen} title="New Board" onClose={() => setNewOpen(false)}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -346,22 +286,8 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
         >
-          <Input
-            type="text"
-            required
-            autoFocus
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Board name (e.g. Harbor Pavilion Concept)"
-            
-          />
-          <Input.TextArea
-            rows={2}
-            value={newDesc}
-            onChange={(e) => setNewDesc(e.target.value)}
-            placeholder="Optional description…"
-            
-          />
+          <label className="cw-field"><span>Name</span><Input required autoFocus aria-label="Board name" value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
+          <label className="cw-field"><span>Description, if you like</span><Input.TextArea rows={2} aria-label="Description" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} /></label>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button variant="ghost" onClick={() => setNewOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary" disabled={creating}>Create Board</Button>
@@ -372,58 +298,35 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
       {/* Reusable Templates Gallery Dialog */}
       <Dialog
         open={templatesOpen}
-        title="Board Templates"
-        description="Start immediately with an architecture, interiors, strategy, or studio collaboration template."
+        width={720}
+        title="Start from a template"
         onClose={() => setTemplatesOpen(false)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             {templateCategories.map((cat) => (
-              <Button key={cat} variant={templateCat === cat ? 'primary' : 'secondary'} onClick={() => setTemplateCat(cat)}>
+              <Button key={cat} aria-pressed={templateCat === cat} variant={templateCat === cat ? 'secondary' : 'ghost'} onClick={() => setTemplateCat(cat)}>
                 {cat}
               </Button>
             ))}
           </div>
-          <div style={{ maxHeight: '380px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px' }}>
+          <div className="cw-template-grid">
             {visibleTemplates.map((tpl) => (
-              <div
-                key={tpl.id}
-                data-testid={`board-template-${tpl.id}`}
-                style={{
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: '8px',
-                  padding: '12px',
-                  background: 'var(--cw-bg-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px'
-                }}
-              >
-                <div style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--cw-selection-text)', textTransform: 'uppercase' }}>
-                  {tpl.isCustom ? 'Custom · ' : ''}{tpl.category}
-                </div>
-                <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{tpl.name}</div>
-                <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', flex: 1 }}>{tpl.description}</div>
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    setTemplatesOpen(false);
-                    void onInstantiateTemplate(tpl.id, tpl.name);
-                  }}
-                >
-                  Use Template
-                </Button>
-              </div>
+              <button key={tpl.id} type="button" className="cw-template" data-testid={`board-template-${tpl.id}`} onClick={() => { setTemplatesOpen(false); void onInstantiateTemplate(tpl.id, tpl.name); }}>
+                <BoardPicture preview={tpl.items.map((item) => ({ kind: item.kind, x: item.x, y: item.y, width: item.width, height: item.height ?? 120, color: null }))} />
+                <strong>{tpl.name}</strong>
+                <span>{tpl.isCustom ? 'Made by you. ' : ''}{tpl.description}</span>
+              </button>
             ))}
           </div>
         </div>
       </Dialog>
 
       {/* Trash Dialog */}
-      <Dialog open={trashOpen} title="Board Trash" onClose={() => setTrashOpen(false)}>
+      <Dialog open={trashOpen} title="Trash" onClose={() => setTrashOpen(false)}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {trashed.length === 0 ? (
-            <div style={{ fontSize: '13px', color: 'var(--cw-text-muted)' }}>No trashed Boards.</div>
+            <div style={{ fontSize: '13px', color: 'var(--cw-text-muted)' }}>Trash is empty.</div>
           ) : (
             trashed.map((tb) => (
               <div key={tb.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px', borderRadius: '6px', border: '1px solid var(--cw-border-subtle)' }}>

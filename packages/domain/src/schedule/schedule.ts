@@ -488,9 +488,10 @@ export function formatCalendarRangeLabel(
   const last = weekDays[6] ?? first;
   const fParts = first.split('-').map(Number);
   const lParts = last.split('-').map(Number);
-  const fLabel = `${SHORT_MONTH_NAMES[(fParts[1] ?? 1) - 1]} ${fParts[2] ?? 1}`;
-  const lLabel = `${SHORT_MONTH_NAMES[(lParts[1] ?? 1) - 1]} ${lParts[2] ?? 1}, ${lParts[0] ?? cursorDate.getUTCFullYear()}`;
-  return `${fLabel} – ${lLabel}`;
+  // Day first, and the month and year of the first day only where they differ: 21 – 27 Dec 2026, 28 Dec 2026 – 3 Jan 2027.
+  const month = (parts: number[]) => SHORT_MONTH_NAMES[(parts[1] ?? 1) - 1];
+  const from = [fParts[2], ...(fParts[1] !== lParts[1] ? [month(fParts)] : []), ...(fParts[0] !== lParts[0] ? [fParts[0]] : [])].join(' ');
+  return `${from} – ${lParts[2]} ${month(lParts)} ${lParts[0]}`;
 }
 
 /**

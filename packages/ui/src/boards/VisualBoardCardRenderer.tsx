@@ -1,3 +1,4 @@
+import { BoardsIcon, CloseIcon } from '../components/Icons';
 import React, { useRef, useState } from 'react';
 import {
   BoardCanvasItem,
@@ -360,14 +361,14 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                 />
                 {canEdit && onConvertTodoToTask && !t.linkedTaskId ? (
                   <Button title="Convert checklist item to a Creative Work OS Task" onClick={() => onConvertTodoToTask(t.text, item.id, t.id)}>
-                    → Task
+                    Make Task
                   </Button>
                 ) : t.linkedTaskId ? (
                   <span style={{ fontSize: '10px', color: 'var(--cw-success-text)', fontWeight: 600 }}>Task</span>
                 ) : null}
                 {canEdit ? (
                   <Button type="text" aria-label={`Remove todo ${idx + 1}`} onClick={() => updateTodos(todos.filter((x) => x.id !== t.id))}>
-                    ×
+                    <CloseIcon size={12} />
                   </Button>
                 ) : null}
               </div>
@@ -846,7 +847,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                 flexShrink: 0
               }}
             >
-              {isShortcut ? '↗' : '▦'}
+              <BoardsIcon size={16} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <Input
@@ -864,7 +865,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
           </div>
           {item.linkedBoardId && onOpenNestedBoard ? (
             <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpenNestedBoard(item.linkedBoardId!)} style={{ width: '100%' }}>
-              Open Board →
+              Open Board
             </Button>
           ) : null}
         </div>
@@ -961,7 +962,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
           <div style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--cw-text-primary)' }}>{label}</div>
           {onOpenCwosRecord ? (
             <Button onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpenCwosRecord(item)} style={{ alignSelf: 'flex-start' }}>
-              Open original →
+              Open
             </Button>
           ) : null}
         </div>

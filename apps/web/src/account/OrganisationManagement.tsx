@@ -119,7 +119,7 @@ export const OrganisationManagement: React.FC<{
               {isPrimaryOwner && !owner.isPrimaryOwner ? (
                 <span style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
                   <Button variant="secondary" disabled={disabled} aria-label={`Make ${owner.displayName} a Member`} onClick={() => setPending({ kind: 'demote', membershipId: owner.membershipId, name: owner.displayName })}>Make Member</Button>
-                  <Button variant="danger" disabled={disabled} aria-label={`Remove ${owner.displayName} from Organisation`} onClick={() => setPending({ kind: 'remove', membershipId: owner.membershipId, name: owner.displayName })}>Remove</Button>
+                  <Button variant="secondary" disabled={disabled} aria-label={`Remove ${owner.displayName} from Organisation`} onClick={() => setPending({ kind: 'remove', membershipId: owner.membershipId, name: owner.displayName })}>Remove</Button>
                 </span>
               ) : null}
             </li>

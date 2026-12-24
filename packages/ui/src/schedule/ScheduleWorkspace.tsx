@@ -344,7 +344,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       {/* Header + Calendar / Reminders Tabs */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           {scope === 'project' ? <h2 className="cw-page-title">Schedule</h2> : <h1>Schedule</h1>}
           {scope === 'project' && activeTab === 'calendar' && orientationSummary ? (

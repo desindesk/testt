@@ -334,6 +334,8 @@ export interface DialogProps {
   title: string;
   description?: string;
   dismissOnOutsidePointer?: boolean;
+  /** 480 for text. 720 for choosing among pictures or many records. */
+  width?: 480 | 720;
   onClose: () => void;
   children: React.ReactNode;
 }
@@ -345,7 +347,7 @@ const FIRST_FIELD = 'input:not([disabled]):not([type="hidden"]), textarea:not([d
  * an outside click, so typed input survives. `dismissOnOutsidePointer` gives a modeless panel without a mask that an
  * outside pointer press or Escape closes.
  */
-export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismissOnOutsidePointer = false, onClose, children }) => {
+export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismissOnOutsidePointer = false, width = 480, onClose, children }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -360,7 +362,7 @@ export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismis
       open={open}
       title={title}
       footer={null}
-      width={480}
+      width={width}
       centered
       destroyOnHidden
       mask={dismissOnOutsidePointer ? false : { closable: false }}

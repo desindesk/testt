@@ -1430,7 +1430,8 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
 .cw-move-handle { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--cw-radius-sm); background: transparent; color: var(--cw-text-secondary); cursor: grab; touch-action: none; }
 .cw-move-handle:hover { background: var(--cw-bg-hover); }
 .cw-move-handle:focus-visible, .cw-panel-collapse:focus-visible { outline: 2px solid var(--cw-selection); }
-.cw-panel-collapse { position: absolute; inset-inline-start: 8px; top: 14px; z-index: 1; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--cw-radius-sm); background: transparent; color: var(--cw-text-secondary); cursor: pointer; }
+.cw-panel-collapse { position: absolute; inset-inline-start: 8px; top: 21px; z-index: 1; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--cw-radius-sm); background: transparent; color: var(--cw-text-secondary); cursor: pointer; }
+.cw-panel-collapse[aria-expanded='false'] { top: 14px; }
 .cw-panel-collapse:hover { background: var(--cw-bg-hover); }
 .cw-panels[data-editing="true"] .cw-panel-collapse { top: 48px; inset-inline-start: 14px; }
 .cw-panel-collapsed { padding: 14px 16px 14px 34px; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); font-size: 14px; font-weight: 600; }
@@ -1745,14 +1746,17 @@ body:has(.ant-float-btn) .cw-chat-composer {
 
 /* ─── Settings menu, and the More item that names the open page ─── */
 .cw-settings-menu { display: flex; flex-direction: column; gap: var(--cw-space-3); }
+.cw-settings-menu .cw-sidebar-nav-btn { flex: none; }
 .cw-settings-menu nav { display: flex; flex-direction: column; gap: var(--cw-space-3); }
 .cw-settings-menu .cw-sidebar-heading { margin: 0 0 4px; padding-inline-start: 13px; }
 .cw-menu-current { background: var(--cw-selection-bg) !important; color: var(--cw-selection-text) !important; font-weight: 600; }
 @media (max-width: 768px) {
-  .cw-settings-menu.cw-sidebar { width: 100%; padding: 0; border: 0; background: transparent; }
-  .cw-settings-menu nav > div { display: flex; overflow-x: auto; gap: 4px; }
+  .cw-settings-menu.cw-sidebar { position: static; flex: none; width: 100%; height: auto; padding: 0; border: 0; box-shadow: none; background: transparent; }
+  /* One row that scrolls sideways, instead of a menu over the page. */
+  .cw-settings-menu nav { flex-direction: row; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .cw-settings-menu nav > div { display: contents; }
   .cw-settings-menu .cw-sidebar-heading { display: none; }
-  .cw-settings-menu nav .cw-sidebar-nav-btn { width: auto; flex: none; }
+  .cw-settings-menu .cw-sidebar-nav-btn { width: auto; }
 }
 
 /* ─── Project tabs: one row on every screen (UX-115, UX-149) ─── */
@@ -1777,7 +1781,7 @@ body:has(.ant-float-btn) .cw-chat-composer {
 .cw-letters button { min-width: 24px; height: 20px; padding: 0; border: 0; background: none; color: var(--cw-text-secondary); font: inherit; font-size: 11px; cursor: pointer; }
 .cw-letters button:hover, .cw-letters button:focus-visible { color: var(--cw-selection-text); font-weight: 600; }
 .cw-reach { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
-.cw-reach a { overflow: hidden; text-overflow: ellipsis; color: var(--cw-link); }
+.cw-reach a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--cw-link); }
 .cw-reach .ant-btn { opacity: 0; }
 tr:hover .cw-reach .ant-btn, .cw-reach:focus-within .ant-btn, dd .cw-reach .ant-btn { opacity: 1; }
 @media (hover: none), (pointer: coarse) { .cw-reach .ant-btn { display: none; } .cw-reach a { padding: 12px 0; } .cw-letters { display: none; } }
@@ -1832,9 +1836,10 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 }
 @media (max-width: 767px) {
   /* On a phone the list is the name and the Stage. A tap on a row shows the rest. */
-  .cw-ws-row { min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(96px, 34%) 48px !important; }
+  .cw-ws-row { min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(76px, 27%) 48px !important; }
   .cw-ws-row > [data-col]:not([data-col='stage']) { display: none; }
   .cw-ws-folder .cw-ws-count { display: none; }
+  .cw-ws-folder .cw-ws-tools { margin-inline-start: auto; }
   .cw-ws-tools .cw-pin-btn { display: none; }
   .cw-column-tools { display: none; }
 }
@@ -1859,3 +1864,34 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-source-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--cw-border-subtle); }
 .cw-source-list li > div { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .cw-source-list li span { display: block; color: var(--cw-text-secondary); font-size: 12px; }
+
+/* ─── Boards list, templates, tools and record picker (UX-130 to 132) ─── */
+.cw-board-card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); overflow: hidden; }
+.cw-board-card:hover { border-color: var(--cw-border-strong); }
+.cw-board-card-open { position: absolute; inset: 0; z-index: 1; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.cw-board-card-open:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: -2px; }
+.cw-board-card-text { display: flex; align-items: flex-start; gap: 6px; padding: 10px 8px 10px 12px; }
+.cw-board-card-text > div:not(:last-child) { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; color: var(--cw-text-secondary); }
+.cw-board-card-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--cw-text-primary); }
+.cw-board-card-text > :is(button, .cw-popover, div:last-child) { position: relative; z-index: 2; }
+.cw-board-card-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-board-picture { display: grid; place-items: center; height: 130px; padding: 8px; background: var(--cw-bg-subtle); color: var(--cw-text-secondary); }
+.cw-board-picture svg { width: 100%; height: 100%; min-height: 0; }
+.cw-board-picture rect { fill: var(--cw-bg-surface); stroke: var(--cw-border-strong); stroke-width: 1px; }
+.cw-board-picture rect[data-kind='image'], .cw-board-picture rect[data-kind='drawing'] { fill: var(--cw-selection-bg); }
+.cw-board-picture rect[data-kind='text'] { fill: var(--cw-border-strong); stroke: none; }
+.cw-template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; max-height: min(60vh, 460px); overflow-y: auto; }
+.cw-template { display: flex; flex-direction: column; gap: 4px; padding: 0 0 10px; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); color: var(--cw-text-secondary); font: inherit; font-size: 12px; text-align: start; overflow: hidden; cursor: pointer; }
+.cw-template:hover { border-color: var(--cw-border-strong); }
+.cw-template:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 1px; }
+.cw-template .cw-board-picture { height: 96px; }
+.cw-template > strong, .cw-template > span { padding-inline: 10px; }
+.cw-template > strong { font-size: 13px; font-weight: 600; color: var(--cw-text-primary); }
+.cw-board-tool.ant-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 48px; padding: 4px 2px; font-size: 12px; }
+.cw-board-tool.ant-btn > span:first-child { font-size: 16px; line-height: 1.1; }
+.cw-board-tool.ant-btn[aria-pressed='true'] { background: var(--cw-selection-bg); }
+.cw-record-list { display: flex; flex-direction: column; height: 300px; overflow-y: auto; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-md); padding: 4px 10px; }
+.cw-record-list .ant-checkbox-wrapper { padding: 7px 0; border-bottom: 1px solid var(--cw-border-subtle); }
+.cw-record-list p { margin: 8px 0; color: var(--cw-text-secondary); }
+.cw-project-reach { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; }
+.cw-board-tools .cw-shared-menu.ant-menu { display: grid; grid-template-columns: 1fr 1fr; }
