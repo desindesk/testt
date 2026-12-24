@@ -136,6 +136,8 @@ export const PkceCallbackRequestSchema = z.object({
   mode: z.enum(['signin', 'signup']).default('signin'),
   deviceId: z.string().uuid().optional(),
   deepLinkPath: z.string().max(500).optional(),
+  /** The version of the terms the sign-up page showed. Without it, or with an older one, the person is asked after signing in. */
+  shownTermsVersion: z.string().max(64).optional(),
   marketingOptIn: z.boolean().optional()
 });
 export type PkceCallbackRequest = z.infer<typeof PkceCallbackRequestSchema>;
@@ -146,6 +148,8 @@ export const EstablishSessionRequestSchema = z.object({
   providerKind: AuthProviderKindSchema.optional(),
   deviceId: z.string().uuid().optional(),
   deepLinkPath: z.string().max(500).optional(),
+  /** The version of the terms the sign-up page showed. Without it, or with an older one, the person is asked after signing in. */
+  shownTermsVersion: z.string().max(64).optional(),
   marketingOptIn: z.boolean().optional()
 });
 export type EstablishSessionRequest = z.infer<typeof EstablishSessionRequestSchema>;

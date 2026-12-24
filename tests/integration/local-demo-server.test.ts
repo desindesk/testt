@@ -77,7 +77,7 @@ describe('Local Demo Edition embedded server', () => {
       const sent = await fetch(`${second.origin}/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({
         redirect_uri: REDIRECT, state: second.searchParams.get('state')!, code_challenge: second.searchParams.get('code_challenge')!, name: 'Dev Rao', email: 'dev@studio.example'
       }) });
-      const joined = await json<Established>(server.apiUrl, 'POST', '/v1/auth/pkce/callback', { code: new URL(sent.headers.get('location')!).searchParams.get('code')!, codeVerifier: again.body.codeVerifier, redirectUri: REDIRECT, mode: 'signup', deviceId: crypto.randomUUID() });
+      const joined = await json<Established>(server.apiUrl, 'POST', '/v1/auth/pkce/callback', { code: new URL(sent.headers.get('location')!).searchParams.get('code')!, codeVerifier: again.body.codeVerifier, redirectUri: REDIRECT, mode: 'signup', shownTermsVersion: 'draft', deviceId: crypto.randomUUID() });
       expect((await json(server.apiUrl, 'POST', '/v1/orgs', { displayName: 'Second Studio' }, joined.body.sessionToken)).status).toBe(201);
 
       const signup = await json(server.apiUrl, 'POST', '/v1/auth/signup/email', { email: 'ben@studio.example', password: 'LocalDemo#2026', termsAccepted: true, privacyAcknowledged: true, marketingOptIn: false });

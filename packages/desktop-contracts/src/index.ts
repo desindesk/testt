@@ -657,6 +657,8 @@ export const StartDesktopAuthInputSchema = z.object({
     .refine((val) => !val.includes('\0') && !val.includes('..') && val.startsWith('/'), 'Invalid deep-link path')
     .optional(),
   inviteToken: z.string().max(256).optional(),
+  /** The version of the terms the sign-up page showed. */
+  shownTermsVersion: z.string().max(64).optional(),
   promptLogin: z.boolean().optional()
 });
 /** Confirms the signed-in person, or adds a sign-in method, through the system browser. The session never changes. */

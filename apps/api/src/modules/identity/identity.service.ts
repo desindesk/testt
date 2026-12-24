@@ -257,6 +257,7 @@ export class IdentityService {
       mode: input.mode,
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath,
+      shownTermsVersion: input.shownTermsVersion,
       marketingOptIn: input.marketingOptIn
     });
   }
@@ -267,6 +268,7 @@ export class IdentityService {
     providerKind?: AuthProviderKind;
     deviceId?: string;
     deepLinkPath?: string;
+    shownTermsVersion?: string;
     marketingOptIn?: boolean;
   }): Promise<AuthSessionEstablishmentResult> {
     const claims = await this.identityAdapter.verifyBearerToken(input.bearerToken, {
@@ -283,7 +285,7 @@ export class IdentityService {
       providerKind,
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath,
-      acceptedTermsInForm: input.mode === 'signup',
+      acceptedTermsInForm: input.mode === 'signup' && input.shownTermsVersion === currentTerms().version,
       marketingOptIn: input.marketingOptIn
     });
   }
@@ -485,7 +487,7 @@ export class IdentityService {
     providerKind: AuthProviderKind;
     deviceId?: string;
     deepLinkPath?: string;
-    /** The sign-up page says that continuing accepts the terms, for email, Google and Microsoft. Everyone else is asked after signing in. */
+    /** The sign-up page says that continuing accepts the terms, and tells which version it showed. Everyone else is asked after signing in. */
     acceptedTermsInForm?: boolean;
     marketingOptIn?: boolean;
   }): Promise<AuthSessionEstablishmentResult> {

@@ -2513,6 +2513,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               state: string;
               redirectUri: string;
               mode: AuthEntryIntent;
+              shownTermsVersion?: string;
               inviteToken: string | null;
               deepLinkPath: string | null;
             };
@@ -2542,6 +2543,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 codeVerifier: saved.codeVerifier,
                 redirectUri: saved.redirectUri,
                 mode: saved.mode,
+                shownTermsVersion: saved.shownTermsVersion,
                 deepLinkPath: saved.deepLinkPath ?? undefined
               })
               .then((res) => ({
@@ -2738,6 +2740,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const handleProviderAuth = async (method: AuthEntryMethod) => {
     setAuthError(null);
+    // The sign-up page names the terms. Someone quick may press before their version has arrived.
+    const shownTermsVersion = authMode === 'signup' ? (entryTerms ?? await webApiClient.getEntryConfig().then((r) => r.terms, () => null))?.version : undefined;
     if (desktopBridge) {
       setSubmitting(true);
       setAwaitingBrowserAuth(true);
@@ -2746,7 +2750,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           provider: method,
           mode: authMode,
           deepLinkPath: pendingDeepLink ?? undefined,
-          inviteToken: pendingInviteToken ?? undefined
+          inviteToken: pendingInviteToken ?? undefined,
+          shownTermsVersion
         });
         const deadline = Date.now() + 5 * 60_000;
         while (res.status === 'awaiting_browser' && Date.now() < deadline) {
@@ -2793,6 +2798,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           state: challenge.state,
           redirectUri,
           mode: authMode,
+          shownTermsVersion,
           inviteToken: pendingInviteToken,
           deepLinkPath: pendingDeepLink
         })

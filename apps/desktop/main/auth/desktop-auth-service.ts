@@ -32,6 +32,7 @@ export interface DesktopAuthBackendClient {
     mode: 'signin' | 'signup';
     deviceId: string;
     deepLinkPath?: string;
+    shownTermsVersion?: string;
   }): Promise<{
     sessionToken: string;
     expiresAt: string;
@@ -98,6 +99,7 @@ interface PendingPkceAttempt {
   mode: 'signin' | 'signup';
   pendingDeepLinkPath: string | null;
   pendingInviteToken: string | null;
+  shownTermsVersion?: string;
   expiresAtMs: number;
   consumed: boolean;
   /** Set when the browser visit confirms the current session instead of opening a new one. */
@@ -311,6 +313,7 @@ export class DesktopAuthService {
       mode: input.mode,
       pendingDeepLinkPath: sanitizedDeepLink,
       pendingInviteToken: input.inviteToken ?? null,
+      shownTermsVersion: input.shownTermsVersion,
       expiresAtMs: this.getNowMs() + ttlMs,
       consumed: false
     };
@@ -411,7 +414,8 @@ export class DesktopAuthService {
       redirectUri: attempt.redirectUri,
       mode: attempt.mode,
       deviceId,
-      deepLinkPath: attempt.pendingDeepLinkPath ?? undefined
+      deepLinkPath: attempt.pendingDeepLinkPath ?? undefined,
+      shownTermsVersion: attempt.shownTermsVersion
     });
 
     await this.acceptBackendSession(established, deviceId);
