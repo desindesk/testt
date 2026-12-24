@@ -39,6 +39,8 @@ export interface TasksDestinationProps {
   /** A Task to open on arrival, from a link, notification or search result. */
   openTaskId: string | null;
   onOpenTaskHandled: () => void;
+  /** Goes up when access may have changed, so the list is read again. */
+  accessVersion: number;
   /** The Dashboard number the person chose. */
   drillDown?: { metric?: string; assigneeId?: string } | null;
   onDrillDownEnd?: () => void;
@@ -69,6 +71,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
   onSync,
   openTaskId,
   onOpenTaskHandled,
+  accessVersion,
   drillDown = null,
   onDrillDownEnd,
   onAddToBoard
@@ -217,7 +220,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
     const onFocus = () => void refreshOpen();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [refreshOpen]);
+  }, [refreshOpen, accessVersion]);
 
   useEffect(() => {
     if (isOffline) return;

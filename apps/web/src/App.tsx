@@ -1051,6 +1051,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const searchGeneration = React.useRef(0);
   const activeSearchControllerRef = React.useRef<AbortController | null>(null);
   const knownAuthority = React.useRef('');
+  /** Goes up when this person's access may have changed, and makes the open lists read again. */
+  const [accessVersion, setAccessVersion] = useState(0);
   const runSearchForTurn = useCallback(
     async (params: {
       targetScopeKey: string;
@@ -2724,13 +2726,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         setOrgName(m.orgName);
         setOrgLogoUrl(m.orgLogoUrl ?? null);
         const authority = [m.membershipId, m.activationGeneration, m.role, m.authorizationEpoch].join('/');
-        if (knownAuthority.current && knownAuthority.current !== authority) {
+        const accessChanged = Boolean(knownAuthority.current && knownAuthority.current !== authority);
+        if (accessChanged) {
           searchGeneration.current++;
           // Access changed, so the server decides again which saved answers may still be shown.
           void conversations.reload();
-          setProjects([]);
-          setListStates({});
           setConsolidatedNotices(null);
+          // The page stays open, so nothing someone is typing is lost. The new Project list below closes what they may no longer see.
+          setAccessVersion((version) => version + 1);
         }
         knownAuthority.current = authority;
         setRole(m.role);
@@ -2771,7 +2774,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             ]);
             markList('projects', 'ready');
           })
-          .catch(() => { if (active) markList('projects', 'error'); });
+          .catch(() => {
+            if (!active) return;
+            // Access changed and could not be read again, so nothing is shown until it can.
+            if (accessChanged) setProjects([]);
+            markList('projects', 'error');
+          });
       } catch (err) {
         if (active && request === latest && err instanceof ApiClientError && [401, 403].includes(err.statusCode)) {
           active = false;
@@ -3718,6 +3726,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           onSync={syncWorkspaceState}
           openTaskId={openTaskId}
           onOpenTaskHandled={clearOpenTask}
+          accessVersion={accessVersion}
           drillDown={scope === 'project' ? taskDrillDown : null}
           onDrillDownEnd={() => setTaskDrillDown(null)}
           onAddToBoard={(task) => setBoardRecord({ targetKind: 'task', targetId: task.id, label: task.title, projectId: task.projectId })}
@@ -3958,6 +3967,18 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       if (!isOffline) void refreshSchedulePeople().catch(() => undefined);
     }
   }, [stage, isOffline, meetingsScopeActive, meetingsScopeProjectId, refreshMeetings, refreshSchedulePeople, selectMeeting]);
+
+  const reloadOpenLists = React.useRef<() => void>(() => undefined);
+  reloadOpenLists.current = () => {
+    if (scheduleScopeActive) void refreshSchedule();
+    if (meetingsScopeActive) {
+      void refreshMeetings();
+      if (activeMeetingWorkspace) void selectMeeting(activeMeetingWorkspace.meeting.id);
+    }
+    if (route.view === 'contacts') void refreshContactsDirectory();
+    if (route.view === 'project' && route.destination === 'team') void refreshProjectTeam(route.projectId);
+  };
+  useEffect(() => { if (accessVersion) reloadOpenLists.current(); }, [accessVersion]);
 
   const openMeeting = (meetingId: string, projectId: string | null) => {
     const next: WorkspaceRoute = projectId

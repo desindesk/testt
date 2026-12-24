@@ -53,6 +53,28 @@ test('Dashboard numbers open exactly those Tasks, a deleted Task comes back, and
   await expect(page.getByRole('button', { name: 'Task actions' })).toBeVisible();
 });
 
+test('an access change elsewhere does not close the page or lose typed text', async ({ page, request }) => {
+  await startOwner(page, request, 'access.owner@links.test', 'Lena Roy', 'Access Studio');
+  const { projectId } = await seedProject(page, 'Quay', ['Plan.pdf']);
+  await page.reload();
+  await openProject(page, projectId);
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await page.getByTestId('overview-new-note-btn').click();
+  const title = page.getByRole('textbox', { name: /title/i }).first();
+  await title.fill('Half written');
+  // Creating a Team and linking it changes who may see what in this Organisation.
+  const { teamId } = await post<{ teamId: string }>(page, '/v1/teams', { name: 'Site crew' });
+  const before = (await (await page.request.get('/v1/auth/bootstrap')).json()) as { activeMembership: { authorizationEpoch: number } };
+  await page.request.put(`/v1/projects/${projectId}/linked-teams/${teamId}`, { data: { level: 'view' } });
+  const after = (await (await page.request.get('/v1/auth/bootstrap')).json()) as typeof before;
+  expect(after.activeMembership.authorizationEpoch).toBeGreaterThan(before.activeMembership.authorizationEpoch);
+  const read = page.waitForResponse((r) => r.url().endsWith('/v1/projects') && r.request().method() === 'GET');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await read;
+  await page.waitForTimeout(500);
+  await expect(title).toHaveValue('Half written');
+});
+
 test('an Admin compares and merges a reported duplicate Contact', async ({ page, request }, info) => {
   await startOwner(page, request, 'contacts.owner@links.test', 'Mira Nair', 'Merge Studio');
   const create = (name: string, designation: string, email: string) => post(page, '/v1/contacts/people', { name, designation, companyId: null, emails: [email], phones: [] });
