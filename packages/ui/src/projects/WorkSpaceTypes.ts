@@ -18,30 +18,30 @@ export type WorkSpaceProgressValue =
   | 'Nearly Complete'
   | 'Complete';
 
-export type WorkSpaceSortField = 'name' | 'stage' | 'progress' | 'application' | 'type' | 'size';
+export type WorkSpaceSortField = 'name' | 'stage' | 'progress';
 
-export type WorkSpaceMetadataColumn =
-  | 'description'
-  | 'stage'
-  | 'progress'
-  | 'referenceNumber'
-  | 'application'
-  | 'type'
-  | 'size'
-  | 'availability';
+export type WorkSpaceMetadataColumn = 'description' | 'stage' | 'progress' | 'storage';
 
 export interface WorkSpaceViewPreferences {
-  showFolderCounts: boolean;
   viewMode: 'details' | 'tiles';
   sortBy: WorkSpaceSortField;
   sortDirection: 'asc' | 'desc';
-  columnOrder: WorkSpaceMetadataColumn[];
   hiddenColumns: WorkSpaceMetadataColumn[];
+  /** Storage is off until a person asks for it. */
+  showStorage: boolean;
   columnWidths: Record<string, number>;
   expandedFolderKeys: string[];
-  /** The Projects page keeps its own choices. */
+}
+
+/** One saved record holds the choices of all three pages. Each page has its own. */
+export interface SavedViewPreferences extends WorkSpaceViewPreferences {
+  workspaceView?: Partial<WorkSpaceViewPreferences>;
   projectsView?: ProjectsViewPreferences;
 }
+
+export const DEFAULT_FILE_VIEW: WorkSpaceViewPreferences = {
+  viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: [], showStorage: false, columnWidths: {}, expandedFolderKeys: []
+};
 
 export interface WorkSpaceFilterState {
   stage?: string;
@@ -85,6 +85,8 @@ export interface WorkSpaceConnectionSummary {
   entryCount: number;
   isFolderRoot: boolean;
   disconnectedAt: string | null;
+  /** Where the folder is on this computer, in the desktop app only. */
+  storageLocationLabel?: string | null;
   diagnosticMessage?: string;
 }
 

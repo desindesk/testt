@@ -118,6 +118,8 @@ export interface ProjectOverviewViewProps {
   onOpenNote: (noteId: string | null) => void;
   /** Opens the Notes or Documents tab, and the kept Note when one is named. */
   onOpenPage: (page: 'notes' | 'documents', noteId?: string) => void;
+  /** Starts a new Note on the Notes page. */
+  onNewNote?: () => void;
   kept: ProjectKeptItem[];
   onToggleKept: (item: ProjectKeptItem, keep: boolean) => void;
   /** Facts the Project already holds, shown in About. */

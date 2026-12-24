@@ -108,6 +108,11 @@ type ProjectTab = 'work_space' | 'about' | 'notes' | 'documents' | 'project_task
 /** Opens a page of the open Project: its tab, or its place under More (UX-115). */
 export async function openTab(page: Page, id: ProjectTab) {
   await page.getByTestId('project-tabs-more').waitFor();
+  // Notes and Documents are parts of Overview.
+  if (id === 'notes' || id === 'documents') {
+    await openTab(page, 'about');
+    return page.getByTestId(`overview-${id}-view-all-btn`).click();
+  }
   const tab = page.getByTestId(`project-tab-${id}`);
   if (await tab.isVisible()) return tab.click();
   await page.getByTestId('project-tabs-more').click();
@@ -159,7 +164,7 @@ export async function openChat(page: Page) {
 
 export async function openProject(page: Page, projectId: string) {
   await openModule(page, 'projects');
-  await page.getByTestId(`project-row-${projectId}`).dblclick();
+  await page.getByTestId(`project-name-${projectId}`).click();
 }
 
 export const look = (el: Locator) => el.evaluate((node) => {

@@ -16,6 +16,7 @@ import { BoardsIcon } from '../components/Icons';
 import { BoardPicture } from './BoardPicture';
 import { ContextualState } from '../components/StructureAndForms';
 import { Input } from 'antd';
+import { usePinItem } from '../components/PinRecords';
 
 export interface VisualBoardSearchHit {
   boardId: string;
@@ -61,6 +62,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
   onSearchBoards,
   onReorderBoards
 }) => {
+  const pinItem = usePinItem();
   const [newOpen, setNewOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
@@ -257,6 +259,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                   </div>
                   <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${b.name}`} items={[
                     { id: 'open', label: 'Open', onSelect: () => onOpenBoard(b.id) },
+                    ...(isRestricted ? [] : pinItem({ kind: 'board', id: b.id, projectId: null, label: b.name })),
                     ...subBoards.map((sb) => ({ id: sb.id, label: `Open ${sb.name}`, icon: <BoardsIcon size={14} />, onSelect: () => onOpenBoard(sb.id) })),
                     ...(!isRestricted && b.accessLevel === 'owner' ? [
                       { id: 'duplicate', label: 'Duplicate', onSelect: () => void onDuplicateBoard(b.id) },

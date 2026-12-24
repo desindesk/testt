@@ -20,6 +20,7 @@ import { formatDate as formatSubduedDate } from '../components/dateTime';
 import { EmptyState } from '../components/DesignSystemPrimitives';
 import { ContextualState } from '../components/StructureAndForms';
 import { showToast } from '../components/Toast';
+import { usePinItem } from '../components/PinRecords';
 import { useRowKeys } from '../components/useRowKeys';
 import { Button } from '../components/Button';
 import { ListStatus } from '../components/Loading';
@@ -80,6 +81,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   openNoteId,
   onOpenNote,
   onOpenPage,
+  onNewNote,
   kept,
   onToggleKept,
   facts,
@@ -134,6 +136,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     projectLifecycle === 'active' &&
     !orgRestricted;
 
+  const pinItem = usePinItem();
   // Navigation & preserved origin state
   const subView = page === 'about' ? 'about' : page === 'documents' ? 'documents_browser' : openNoteId ? 'note_editor' : 'notes_list';
   const [categoryFilter, setCategoryFilter] = useState<NotesCategoryFilter>(initialCategoryFilter);
@@ -741,6 +744,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 triggerLabel="⋯"
                 ariaLabel="Note actions"
                 items={[
+                  ...pinItem({ kind: 'project_note', id: activeNoteId!, projectId, label: editorTitle }),
                   { id: 'keep', label: isKept('note', activeNoteId!) ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept({ kind: 'note', id: activeNoteId! }, !isKept('note', activeNoteId!)) },
                   { id: 'delete-note', label: 'Delete Note', onSelect: () => void handleConfirmDeleteNote() }
                 ]}
@@ -1692,10 +1696,11 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                           {formatSubduedDate(note.updatedAt)}
                         </td>
                       ) : null}
-                      <td>{canEdit ? (
+                      <td>{canEdit || pinItem({ kind: 'project_note', id: note.id, projectId, label: note.title }).length ? (
                         <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${note.title}`} items={[
-                          { id: 'keep', label: isKept('note', note.id) ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept({ kind: 'note', id: note.id }, !isKept('note', note.id)) },
-                          { id: 'delete', label: 'Delete Note', onSelect: () => void deleteNote(note.id, note.title) }
+                          ...pinItem({ kind: 'project_note', id: note.id, projectId, label: note.title }),
+                          ...(!canEdit ? [] : [{ id: 'keep', label: isKept('note', note.id) ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept({ kind: 'note', id: note.id }, !isKept('note', note.id)) },
+                          { id: 'delete', label: 'Delete Note', onSelect: () => void deleteNote(note.id, note.title) }])
                         ]} />
                       ) : null}</td>
                     </tr>
@@ -1742,7 +1747,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     return null;
   }
 
-  // About: the description, the facts the Project holds, and what it keeps at the top
+  const notesHere = sortProjectNotes(filterProjectNotes(notes, 'all', 'active'), preferences.sortBy === 'manual' ? 'last_edited_desc' : preferences.sortBy, []);
+  const documentsHere = [...allDocumentsEntries].sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.displayName.localeCompare(b.displayName, undefined, { numeric: true })).slice(0, 5);
+
+  // Overview: the description, the newest Notes, the first Documents, the facts the Project holds, and what it keeps at the top
   const keptLinks: Array<{ kind: ProjectKeptItem['kind']; folder: boolean; id: string; label: string; open: () => void }> = kept.flatMap<{ kind: ProjectKeptItem['kind']; folder: boolean; id: string; label: string; open: () => void }>((item) => {
     if (item.kind === 'note') {
       const note = notes.find((n) => n.id === item.id);
@@ -1855,6 +1863,31 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             ) : null}
           </div>
         )}
+      </section>
+          ) },
+          { id: 'notes', label: 'Notes', content: (
+      <section aria-label="Notes" data-testid="overview-section-notes" className="cw-dash-section">
+        <div className="cw-overview-head"><h2>Notes{notesHere.length ? <span className="cw-quiet"> {notesHere.length}</span> : null}</h2>
+          {canEdit && onNewNote ? <Button data-testid="overview-new-note-btn" title={workspaceShortcutLabel('createNote')} onClick={onNewNote}>+ New Note</Button> : null}
+          <Button variant="ghost" data-testid="overview-notes-view-all-btn" onClick={() => onOpenPage('notes')}>All Notes</Button></div>
+        {!notesHere.length && loadState !== 'ready' ? <ListStatus state={loadState} label="Notes" onRetry={onReload} />
+          : !notesHere.length ? <p className="cw-note">{canEdit ? 'Write down decisions, site observations and briefs.' : 'No Notes yet.'}</p> : (
+            <ul className="cw-overview-list" data-testid="overview-notes-preview-list">
+              {notesHere.slice(0, 5).map((note) => <li key={note.id}><button type="button" title={note.title} onClick={() => onOpenPage('notes', note.id)}><FileTextOutlinedIcon size={14} /><span>{note.title}</span><span className="cw-quiet">{formatSubduedDate(note.updatedAt)}</span></button></li>)}
+            </ul>
+          )}
+      </section>
+          ) },
+          { id: 'documents', label: 'Documents', content: (
+      <section aria-label="Documents" data-testid="overview-section-documents" className="cw-dash-section">
+        <div className="cw-overview-head"><h2>Documents{allDocumentsEntries.length ? <span className="cw-quiet"> {allDocumentsEntries.filter((d) => !d.isDirectory).length}</span> : null}</h2>
+          <Button variant="ghost" data-testid="overview-documents-view-all-btn" onClick={() => onOpenPage('documents')}>All Documents</Button></div>
+        {!allDocumentsEntries.length && loadState !== 'ready' ? <ListStatus state={loadState} label="Documents" onRetry={onReload} />
+          : !allDocumentsEntries.length ? <p className="cw-note">{canEdit ? 'Add contracts, drawings and other formal files under All Documents.' : 'No Documents yet.'}</p> : (
+            <ul className="cw-overview-list" data-testid="overview-documents-preview-list">
+              {documentsHere.map((doc) => <li key={doc.inclusionId}><button type="button" title={doc.displayName} onClick={() => (doc.isDirectory ? onOpenPage('documents') : void onOpenDocumentFile(doc))}>{doc.isDirectory ? <FolderIcon size={14} /> : <FileIcon size={14} />}<span>{doc.displayName}</span></button></li>)}
+            </ul>
+          )}
       </section>
           ) },
           { id: 'facts', label: 'Key facts', content: (

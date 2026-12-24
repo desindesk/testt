@@ -2,14 +2,14 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from './Button';
 import { CloseIcon } from './Icons';
 
-interface ToastMessage { id: number; text: string; undo?: () => unknown }
+interface ToastMessage { id: number; text: string; undo?: () => unknown; open?: { label: string; run: () => void } }
 let current: ToastMessage | null = null;
 let lastId = 0;
 const listeners = new Set<() => void>();
 const set = (next: ToastMessage | null) => { current = next; listeners.forEach((run) => run()); };
 
 /** Short feedback at the bottom of the window. One at a time: ten seconds with Undo, five without. */
-export const showToast = (text: string, undo?: () => unknown) => set({ id: ++lastId, text, undo });
+export const showToast = (text: string, undo?: () => unknown, open?: ToastMessage['open']) => set({ id: ++lastId, text, undo, open });
 export const hideToast = () => set(null);
 
 export const ToastHost: React.FC = () => {
@@ -18,7 +18,7 @@ export const ToastHost: React.FC = () => {
   const id = toast?.id;
   useEffect(() => {
     if (id === undefined || held) return;
-    const timer = window.setTimeout(() => { if (current?.id === id) set(null); }, current?.undo ? 10_000 : 5_000);
+    const timer = window.setTimeout(() => { if (current?.id === id) set(null); }, current?.undo || current?.open ? 10_000 : 5_000);
     return () => window.clearTimeout(timer);
   }, [id, held]);
   // Ctrl or Cmd+Z takes back what this message offers. Text fields keep their own undo.
@@ -42,6 +42,7 @@ export const ToastHost: React.FC = () => {
       {toast ? (
         <div className="cw-toast" key={toast.id} data-testid="toast">
           <span>{toast.text}</span>
+          {toast.open ? <Button variant="ghost" onClick={() => { const { open } = toast; set(null); open?.run(); }}>{toast.open.label}</Button> : null}
           {toast.undo ? <Button variant="ghost" onClick={() => { const { undo } = toast; set(null); void undo?.(); }}>Undo</Button> : null}
           <Button variant="ghost" aria-label="Dismiss" onClick={() => set(null)}><CloseIcon size={14} /></Button>
         </div>

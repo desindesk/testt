@@ -3,7 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fileTypeOf, sortWorkSpaceFiles } from '@cwos/domain';
-import { folderTrail, forgetPlaces, WorkSpaceView, type WorkSpaceConnectionSummary, type WorkSpaceEntryItem, type WorkSpaceViewPreferences, type WorkSpaceViewProps } from '@cwos/ui';
+import { DEFAULT_FILE_VIEW, folderTrail, forgetPlaces, WorkSpaceView, type WorkSpaceConnectionSummary, type WorkSpaceEntryItem, type WorkSpaceViewProps } from '@cwos/ui';
 import { listAllSourceEntries } from '../../apps/web/src/api/sourceEntries';
 import { pathOfRoute, routeOfPath } from '../../apps/web/src/routes';
 
@@ -15,7 +15,7 @@ const entry = (path: string, extra: Partial<WorkSpaceEntryItem> = {}): WorkSpace
   parentRelativePath: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '', isDirectory: !path.includes('.'), isFolderRoot: path === '', displayName: path.split('/').pop() || 'Villa', availability: 'available', hiddenFromSection: false,
   detectedApplication: '', fileSizeBytes: null, description: null, stage: null, progress: null, referenceNumber: null, rowRevision: 1, fieldRevisions: {}, lastModifiedAt: '2026-12-22T16:02:00Z', storageLocationLabel: `Villa/${path}`, pinned: false, ...extra
 });
-const prefs: WorkSpaceViewPreferences = { showFolderCounts: true, viewMode: 'details', sortBy: 'name', sortDirection: 'asc', columnOrder: ['description', 'stage', 'progress'], hiddenColumns: [], columnWidths: {}, expandedFolderKeys: [] };
+const prefs = DEFAULT_FILE_VIEW;
 const show = (props: Partial<WorkSpaceViewProps>) => {
   const nothing = async () => undefined;
   const all = {
@@ -105,7 +105,7 @@ describe('Folders of a Project', () => {
     const path = Array.from({ length: 12 }, (_, i) => `L${i}`);
     show({ entries: [entry(''), ...path.map((_, i) => entry(path.slice(0, i + 1).join('/'))), entry(`${path.join('/')}/Deep.dwg`)] });
     const pad = parseFloat(document.querySelector<HTMLElement>('[data-row$="Deep.dwg"] .cw-ws-name')!.style.paddingInlineStart);
-    expect(pad).toBeLessThan(206 * 0.65);
+    expect(pad).toBeLessThan(280 * 0.65);
   });
 
   it('draws a small part of ten thousand files and says how many there are', () => {
@@ -118,14 +118,13 @@ describe('Folders of a Project', () => {
 });
 
 describe('Order of files', () => {
-  const files = [{ name: 'Plan 10.dwg', sizeBytes: 5 }, { name: 'Plan 2.pdf', sizeBytes: null }, { name: 'plan 1.dwg', sizeBytes: 90 }];
+  const files = [{ name: 'Plan 10.dwg', progress: 'Not Started' as const }, { name: 'Plan 2.pdf', progress: null }, { name: 'plan 1.dwg', progress: 'Complete' as const }];
   const names = (...order: Parameters<typeof sortWorkSpaceFiles> extends [unknown, ...infer Rest] ? Rest : never) => sortWorkSpaceFiles(files, ...order).map((file) => file.name);
   it('counts as people do, turns round, and keeps files without a value last both ways', () => {
     expect(names('name')).toEqual(['plan 1.dwg', 'Plan 2.pdf', 'Plan 10.dwg']);
     expect(names('name', 'desc')).toEqual(['Plan 10.dwg', 'Plan 2.pdf', 'plan 1.dwg']);
-    expect(names('size')).toEqual(['Plan 10.dwg', 'plan 1.dwg', 'Plan 2.pdf']);
-    expect(names('size', 'desc')).toEqual(['plan 1.dwg', 'Plan 10.dwg', 'Plan 2.pdf']);
-    expect(names('type')).toEqual(['plan 1.dwg', 'Plan 10.dwg', 'Plan 2.pdf']);
+    expect(names('progress')).toEqual(['Plan 10.dwg', 'plan 1.dwg', 'Plan 2.pdf']);
+    expect(names('progress', 'desc')).toEqual(['plan 1.dwg', 'Plan 10.dwg', 'Plan 2.pdf']);
   });
   it('reads the type from the name', () => {
     expect(['a.dwg', 'archive.tar.gz', '.hidden', 'none', 'dot.'].map(fileTypeOf)).toEqual(['DWG', 'GZ', '', '', '']);
@@ -135,7 +134,7 @@ describe('Order of files', () => {
 describe('The address of a folder', () => {
   const [p, f] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
   it('leads back to the same folder and holds no name', () => {
-    for (const path of [`/projects?folder=${f}`, `/projects/${p}/work-space?folder=${f}`, `/projects/${p}/work-space?folder=${f}&ask`]) expect(pathOfRoute(routeOfPath(path)!)).toBe(path);
+    for (const path of [`/workspace?folder=${f}`, `/workspace/${f}`, `/projects?folder=${f}`, `/projects/${p}/work-space?folder=${f}`, `/projects/${p}/work-space?folder=${f}&ask`]) expect(pathOfRoute(routeOfPath(path)!)).toBe(path);
     expect(pathOfRoute(routeOfPath(`/projects/${p}/work-space?folder=../../etc`)!)).toBe(`/projects/${p}/work-space`);
     expect(pathOfRoute(routeOfPath(`/projects/${p}/notes?folder=${f}`)!)).toBe(`/projects/${p}/notes`);
     expect(routeOfPath('/my-work/my_projects')).toEqual({ view: 'projects_browser' });

@@ -13,7 +13,7 @@ const readableExcerpt = (excerpt: string) =>
 
 export type ConversationEvidenceItem = SearchEvidence;
 const OPENABLE = new Set(['task', 'project', 'project_about', 'project_note', 'note_attachment', 'meeting', 'event', 'file_metadata', 'file_content', 'member', 'team', 'person_contact', 'company_contact', 'personal_board']);
-const SECTION_NAMES = { work_space: 'Work Space', project_documents: 'Documents', project_library: 'Project Library', organisation_library: 'Library' };
+const SECTION_NAMES = { work_space: 'Project Work Space', project_documents: 'Documents', project_library: 'Project Library', organisation_library: 'Library' };
 /** The words after "Kind: name" say why a Note, Task or Meeting was found. The name itself is already shown. */
 const foundText = (item: ConversationEvidenceItem) => {
   const text = item.citableExcerptOrField ? readableExcerpt(item.citableExcerptOrField) : '';

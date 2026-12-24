@@ -1,4 +1,4 @@
-import type { ProjectFacts, WorkSpaceViewPreferences } from '@cwos/ui';
+import type { ProjectFacts, SavedViewPreferences } from '@cwos/ui';
 import type {
   ActiveMemberItem,
   BillingStatusViewModel,
@@ -1067,15 +1067,28 @@ export const webApiClient = {
     );
   },
 
+  /** The person's own files outside Projects, in the same form as those of a Project. */
+  getWorkspaceFiles(includeHidden = false) {
+    return apiFetch<Awaited<ReturnType<typeof this.getProjectWorkSpace>>>(`/v1/sources/personal${includeHidden ? '?includeHidden=true' : ''}`, { method: 'GET' });
+  },
+
+  addSourceToProject(inclusionId: string, projectId: string) {
+    return apiFetch<{ status: 'added' | 'already'; inclusionId: string; connectionId: string }>(`/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/add-to-project`, { method: 'POST', body: JSON.stringify({ projectId }) });
+  },
+
+  updateProjectDetails(projectId: string, body: { name?: string; coverUrl?: string | null }) {
+    return apiFetch<{ projectId: string; name: string; thumbnailUrl: string | null; rowRevision: number }>(`/v1/projects/${encodeURIComponent(projectId)}`, { method: 'PATCH', body: JSON.stringify(body) });
+  },
+
   getProjectFacts() {
     return apiFetch<{ facts: Array<ProjectFacts & { projectId: string }> }>('/v1/projects/facts', { method: 'GET' });
   },
 
   getWorkSpacePreferences() {
-    return apiFetch<WorkSpaceViewPreferences>('/v1/sources/preferences/work-space', { method: 'GET' });
+    return apiFetch<SavedViewPreferences>('/v1/sources/preferences/work-space', { method: 'GET' });
   },
 
-  saveWorkSpacePreferences(body: WorkSpaceViewPreferences) {
+  saveWorkSpacePreferences(body: SavedViewPreferences) {
     return apiFetch<typeof body>('/v1/sources/preferences/work-space', {
       method: 'PATCH',
       body: JSON.stringify(body)

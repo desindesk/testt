@@ -153,7 +153,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(restrictedOwner).toContain('Review subscription');
   });
 
-  it('enforces role-aware header nav off Home, ordered My Work sidebar with conditional Pin, and Home/Project composer rules', () => {
+  it('enforces role-aware header nav off Home, ordered Workspace sidebar with conditional Pin, and Home/Project composer rules', () => {
     const adminHeader = renderToStaticMarkup(
       React.createElement(GlobalHeader, {
         orgName: 'Atelier North',
@@ -177,7 +177,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     const headerLabels = [...navMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
     expect(headerLabels).toEqual([
       'Home',
-      'My Work',
+      'Workspace',
       'Projects',
       'Library',
       'More '
@@ -203,7 +203,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     );
     const memberNavMatch = memberHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
     const memberLabels = [...memberNavMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
-    expect(memberLabels).toEqual(['Home', 'My Work', 'Projects', 'Library', 'More ']);
+    expect(memberLabels).toEqual(['Home', 'Workspace', 'Projects', 'Library', 'More ']);
 
     // Bottom composer appears normally in NonHomeShell, hidden on Home or when Dashboard overrides it
     const nonHomeNormal = renderToStaticMarkup(
@@ -232,7 +232,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(sidebarLabels).toEqual(['Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
     expect(nonHomeNormal).toMatch(/data-testid="sidebar-chat"[^>]*aria-label="Chat, 3 unread"/);
     expect(nonHomeNormal).toContain('data-testid="chat-unread-badge"');
-    expect(nonHomeNormal).toContain('cw-sidebar-heading">My Work<');
+    expect(nonHomeNormal).toContain('cw-sidebar-heading">Workspace<');
     // Conditional visibility: with zero pins, NO Pin section, heading, divider, or empty state exists
     expect(nonHomeNormal).not.toContain('data-testid="sidebar-pin-section"');
     expect(nonHomeNormal).not.toContain('Quick Access');

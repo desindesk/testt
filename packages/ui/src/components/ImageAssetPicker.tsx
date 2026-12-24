@@ -6,7 +6,9 @@ const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
 const MAX_DIMENSION_PX = 512;
 
-export async function validateAndPrepareImageFile(file: File): Promise<string> {
+/** `small` always makes a new, small picture: a list can show hundreds of them. */
+export async function validateAndPrepareImageFile(file: File, small = false): Promise<string> {
+  const limit = small ? 320 : MAX_DIMENSION_PX;
   const mime = (file.type || '').toLowerCase();
   if (!ALLOWED_IMAGE_MIMES.has(mime)) {
     throw new Error('Unsupported file type. Choose a PNG, JPEG, or WebP image.');
@@ -46,12 +48,12 @@ export async function validateAndPrepareImageFile(file: File): Promise<string> {
   });
 
   // Downscale large images safely while preserving aspect ratio and transparency
-  if (img.naturalWidth <= MAX_DIMENSION_PX && img.naturalHeight <= MAX_DIMENSION_PX) {
+  if (!small && img.naturalWidth <= limit && img.naturalHeight <= limit) {
     return rawDataUrl;
   }
 
   try {
-    const scale = Math.min(MAX_DIMENSION_PX / img.naturalWidth, MAX_DIMENSION_PX / img.naturalHeight);
+    const scale = Math.min(1, limit / img.naturalWidth, limit / img.naturalHeight);
     const width = Math.max(1, Math.round(img.naturalWidth * scale));
     const height = Math.max(1, Math.round(img.naturalHeight * scale));
     const canvas = document.createElement('canvas');
@@ -62,6 +64,7 @@ export async function validateAndPrepareImageFile(file: File): Promise<string> {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, width, height);
+    if (small) return canvas.toDataURL('image/webp', 0.85);
     const outputMime = mime === 'image/jpeg' ? 'image/jpeg' : 'image/png';
     return canvas.toDataURL(outputMime, 0.92);
   } catch {

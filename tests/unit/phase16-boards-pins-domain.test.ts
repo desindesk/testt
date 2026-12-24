@@ -12,7 +12,7 @@ describe('Phase 16 Domain — Personal Boards & Pinned', () => {
   it('exposes the exact 12 Browse categories for Universal Add Items picker', () => {
     expect(BOARD_BROWSE_CATEGORIES).toEqual([
       'Projects',
-      'Work Space',
+      'Project Work Space',
       'Project Documents',
       'Project Notes',
       'Tasks',
@@ -26,8 +26,8 @@ describe('Phase 16 Domain — Personal Boards & Pinned', () => {
     ]);
   });
 
-  it('permits ONLY the 6 eligible object categories for Pinned', () => {
-    expect(ELIGIBLE_PIN_KINDS).toHaveLength(6);
+  it('takes Projects, files, folders, Library files, Documents, Notes, Tasks, Boards and Meetings, and nothing else', () => {
+    expect(ELIGIBLE_PIN_KINDS).toHaveLength(10);
     expect(isEligiblePinKind('project')).toBe(true);
     expect(isEligiblePinKind('work_space_file')).toBe(true);
     expect(isEligiblePinKind('work_space_folder')).toBe(true);
@@ -36,11 +36,8 @@ describe('Phase 16 Domain — Personal Boards & Pinned', () => {
     expect(isEligiblePinKind('project_document')).toBe(true);
 
     // Excluded categories
-    expect(isEligiblePinKind('task')).toBe(false);
-    expect(isEligiblePinKind('meeting')).toBe(false);
-    expect(isEligiblePinKind('schedule_event')).toBe(false);
-    expect(isEligiblePinKind('project_note')).toBe(false);
-    expect(isEligiblePinKind('board')).toBe(false);
+    for (const kind of ['schedule_event', 'member', 'team', 'contact_person', 'chat']) expect(isEligiblePinKind(kind), kind).toBe(false);
+    for (const kind of ['task', 'meeting', 'project_note', 'board']) expect(isEligiblePinKind(kind), kind).toBe(true);
   });
 
   it('sorts Boards by Name A-Z (default), Name Z-A, Last edited, and Custom order', () => {

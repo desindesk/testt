@@ -94,8 +94,10 @@ export class DesktopIpcBroker {
 
   private registerAllowlistedHandlers(): void {
     this.handlers.set(DESKTOP_IPC_CHANNELS.SELECT_SOURCE_FOLDER, async (_caller, raw) => {
-      const input = ContextIdSchema.parse(raw);
-      const picked = await this.osPlatformActions.promptFolderSelection(input.contextId);
+      const input = ContextIdSchema.extend({ locationId: z.string().min(1).max(80).optional() }).parse(raw);
+      if (input.locationId && !this.projectStorage) throw new DomainError('PRECONDITION_FAILED', 'Desktop storage is not configured');
+      const inside = input.locationId ? await this.projectStorage!.pickInside(input.locationId) : null;
+      const picked = input.locationId ? { cancelled: !inside, folderPath: inside ?? undefined } : await this.osPlatformActions.promptFolderSelection(input.contextId);
       if (picked.cancelled || !picked.folderPath) {
         return {
           selectionToken: '00000000-0000-4000-8000-000000000000',

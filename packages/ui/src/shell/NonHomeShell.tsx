@@ -51,6 +51,9 @@ export interface MyWorkSidebarProps {
   onToggleCollapse?: () => void;
   onClose?: () => void;
   mobile?: boolean;
+  /** The heading leads to the person's own files. */
+  onOpenWorkspace?: () => void;
+  workspaceActive?: boolean;
   /** Chat sits below Meetings and above Pin. Omit to hide it. */
   onOpenChat?: () => void;
   chatActive?: boolean;
@@ -88,6 +91,8 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
   onToggleCollapse,
   onClose,
   mobile,
+  onOpenWorkspace,
+  workspaceActive,
   onOpenChat,
   chatActive,
   chatUnread
@@ -217,7 +222,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
     style={!mobile && open && width ? { width } : undefined}
     data-open={open ? 'true' : 'false'}
     aria-hidden={mobile && !open ? true : undefined}
-    aria-label="My Work sidebar"
+    aria-label="Workspace sidebar"
   >
     {!mobile && open ? (
       <div className="cw-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabIndex={0}
@@ -249,7 +254,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
         }} />
     ) : null}
     <div className="cw-sidebar-header">
-      <span className="cw-sidebar-heading">My Work</span>
+      {onOpenWorkspace ? <button type="button" className="cw-sidebar-heading cw-sidebar-heading--link" data-testid="sidebar-workspace" aria-current={workspaceActive ? 'page' : undefined} title={withShortcutHint('Workspace', 'goMyWork')} onClick={onOpenWorkspace}>Workspace</button> : <span className="cw-sidebar-heading">Workspace</span>}
       {mobile ? (
         <Button type="text" className="cw-sidebar-toggle-btn" aria-label="Close navigation" onClick={onClose}>
           <PanelIcon size={16} />
@@ -258,12 +263,12 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
         <Tooltip placement={rail ? 'right' : 'top'} title={`${rail ? 'Expand' : 'Collapse'} sidebar (${SIDEBAR_KEY})`}>
           <Button type="text" className="cw-sidebar-toggle-btn" data-testid={rail ? 'sidebar-expand-btn' : 'sidebar-collapse-btn'} aria-expanded={open} onClick={onToggleCollapse}>
             <PanelIcon size={16} />
-            <span className="cw-sr-only">{rail ? 'Expand My Work sidebar' : 'Collapse My Work sidebar'}</span>
+            <span className="cw-sr-only">{rail ? 'Expand Workspace sidebar' : 'Collapse Workspace sidebar'}</span>
           </Button>
         </Tooltip>
       ) : null}
     </div>
-    <nav aria-label="My Work sections" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+    <nav aria-label="Workspace sections" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       {MY_WORK_SIDEBAR_ORDER.map((item) => {
         const isActive = activeSection === item.id;
         return (
@@ -316,7 +321,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
       {quickAccessOpen || rail ? (
           <div
             role="list"
-            aria-label="Pinned shortcuts"
+            aria-label="Pin"
             data-testid="pin-section-list"
             style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '4px' }}
           >
@@ -418,7 +423,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                     <div
                       ref={anchorPanelEnd}
                       role="menu"
-                      aria-label={`Pinned actions for ${pin.label}`}
+                      aria-label={`Pin actions for ${pin.label}`}
                       style={{
                         position: 'absolute',
                         right: 0,
@@ -558,7 +563,7 @@ export interface SettingsMenuProps {
   groups: Array<{ label?: string; items: Array<{ id: string; label: string; active: boolean; onSelect: () => void }> }>;
 }
 
-/** Settings, Profile and Help have their own menu instead of the My Work sidebar (UX-114). */
+/** Settings, Profile and Help have their own menu instead of the Workspace sidebar (UX-114). */
 const SettingsMenu: React.FC<SettingsMenuProps> = ({ title, backLabel, onBack, groups }) => {
   const nav = React.useRef<HTMLElement>(null);
   const open = groups.flatMap((group) => group.items).find((item) => item.active)?.id;
@@ -584,7 +589,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ title, backLabel, onBack, g
 export interface NonHomeShellProps {
   /** Back, Up and the path, at the head of every page. */
   pageNav?: PageNavProps;
-  /** Set on settings pages. The My Work sidebar is then not shown. */
+  /** Set on settings pages. The Workspace sidebar is then not shown. */
   settingsMenu?: SettingsMenuProps | null;
   sidebarOpen: boolean;
   mobile?: boolean;
@@ -607,6 +612,8 @@ export interface NonHomeShellProps {
   orgLifecycle: OrganisationLifecycle;
   role: OrganisationRole;
   onReviewSubscription?: () => void;
+  onOpenWorkspace?: () => void;
+  workspaceActive?: boolean;
   onOpenChat?: () => void;
   chatActive?: boolean;
   chatUnread?: number;
@@ -632,6 +639,8 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   orgLifecycle,
   role,
   onReviewSubscription,
+  onOpenWorkspace,
+  workspaceActive,
   onOpenChat,
   chatActive,
   chatUnread,
@@ -662,6 +671,8 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
         onUnpinQuickAccessItem={onUnpinQuickAccessItem}
         onCopyQuickAccessLink={onCopyQuickAccessLink}
         onReorderQuickAccess={onReorderQuickAccess}
+        onOpenWorkspace={onOpenWorkspace}
+        workspaceActive={workspaceActive}
         onOpenChat={onOpenChat}
         chatActive={chatActive}
         chatUnread={chatUnread}

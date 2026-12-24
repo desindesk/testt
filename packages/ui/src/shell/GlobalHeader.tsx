@@ -86,7 +86,7 @@ const MORE_ITEMS: Array<{ id: TopNavDestination; label: string; adminOnly?: bool
 
 const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string }> = [
   { id: 'home', label: 'Home' },
-  { id: 'my_work', label: 'My Work' },
+  { id: 'my_work', label: 'Workspace' },
   { id: 'projects', label: 'Projects' },
   { id: 'library', label: 'Library' }
 ];

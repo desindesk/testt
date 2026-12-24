@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Checkbox, Input, Select, Tree, type TreeDataNode } from 'antd';
+import { Breadcrumb, Checkbox, Input, Select, Tree, type TreeDataNode } from 'antd';
+import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { CloseIcon, FolderIcon, SearchIcon } from '../components/Icons';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
@@ -37,7 +38,7 @@ export function folderPlaces<T extends FolderLike>(entries: T[], sources: FileSo
   return [...places.values()].sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }));
 }
 
-const FolderTree: React.FC<{ places: FilePlace[]; value: string; onChange: (key: string) => void }> = ({ places, value, onChange }) => {
+export const FolderTree: React.FC<{ places: FilePlace[]; value: string; onChange: (key: string) => void }> = ({ places, value, onChange }) => {
   const [search, setSearch] = useState('');
   const chain = (key: string) => {
     const at = key.indexOf('::');
@@ -75,6 +76,16 @@ const FolderTree: React.FC<{ places: FilePlace[]; value: string; onChange: (key:
   );
 };
 
+const trailOf = (places: FilePlace[], place: FilePlace): FilePlace[] => {
+  const trail = [place];
+  for (let path = place.path; path;) {
+    path = parentOf(path);
+    const above = places.find((p) => p.connectionId === place.connectionId && p.path === path);
+    if (above) trail.unshift(above);
+  }
+  return trail;
+};
+
 export interface TransferOptions { collisionPolicy: 'keep_both' | 'skip' | 'replace'; confirmReplace?: boolean; crossProviderApproved?: boolean }
 
 /** Move to and Copy to: the real folder tree, with the button naming the chosen folder (UX-103). */
@@ -105,6 +116,7 @@ export const TransferDialog: React.FC<{
   return (
     <Dialog open title={`${verb} ${what}`} onClose={() => { if (!busy) onClose(); }}>
       <FolderTree places={places} value={target} onChange={(key) => { setTarget(key); setError(''); }} />
+      {place ? <Breadcrumb aria-label="Chosen folder" items={trailOf(places, place).map((step, index, all) => ({ key: placeKey(step), title: index < all.length - 1 ? <button type="button" className="cw-crumb" onClick={() => setTarget(placeKey(step))}>{step.name}</button> : <span className="cw-crumb" aria-current="true">{step.name}</span> }))} /> : null}
       {folderName === null ? (
         <div><Button disabled={!place || busy} onClick={() => setFolderName('')}>New Folder{place ? ` in ${place.name}` : ''}</Button></div>
       ) : (
@@ -236,6 +248,8 @@ export const LocateDialog: React.FC<{ name: string; onLocate: (replace: boolean)
 /** The folders and files a section shows. Storage itself is connected in Organisation Settings, Connections. */
 export const SourcesDialog: React.FC<{
   section: string;
+  /** The person's own folders. Nobody else is affected. */
+  personal?: boolean;
   sources: FileSource[];
   canEdit: boolean;
   canForget: (source: FileSource) => boolean;
@@ -243,7 +257,7 @@ export const SourcesDialog: React.FC<{
   onReconnect: (source: FileSource) => Promise<void>;
   onForget?: (source: FileSource) => Promise<void>;
   onClose: () => void;
-}> = ({ section, sources, canEdit, canForget, onDisconnect, onReconnect, onForget, onClose }) => {
+}> = ({ section, personal, sources, canEdit, canForget, onDisconnect, onReconnect, onForget, onClose }) => {
   const [asking, setAsking] = useState<{ kind: 'disconnect' | 'forget'; source: FileSource } | null>(null);
   return (
     <>
@@ -269,7 +283,7 @@ export const SourcesDialog: React.FC<{
         <div className="cw-dialog-actions"><Button variant="primary" onClick={onClose}>Close</Button></div>
       </Dialog>
       <ConfirmDialog open={asking?.kind === 'disconnect'} title={`Disconnect “${asking?.source.displayName ?? ''}” from ${section}?`} confirmLabel="Disconnect"
-        consequence={`Its files no longer show in ${section} or in Search, for everyone. The files stay in your storage, and their details come back when you reconnect.`}
+        consequence={`Its files no longer show in ${section}${personal ? '' : ' or in Search, for everyone'}. The files stay in your storage, and their details come back when you reconnect.`}
         onCancel={() => setAsking(null)} onConfirm={() => { const { source } = asking!; setAsking(null); void onDisconnect(source); }} />
       <ConfirmDialog open={asking?.kind === 'forget'} title={`Delete the details of “${asking?.source.displayName ?? ''}”?`} confirmLabel="Delete details" destructive
         consequence="Descriptions, Stages, Progress and reference numbers of its files are deleted for good. The files stay in your storage."
@@ -282,7 +296,7 @@ export const SourcesDialog: React.FC<{
  * Details beside the row, not over the list (UX-107). It takes the focus, Up and Down show the next file, and Space or
  * Escape closes it and goes back to the row.
  */
-export const FileDetails: React.FC<{ rowId: string; name: string; rows: Array<readonly [string, React.ReactNode]>; actions?: React.ReactNode; onStep: (by: 1 | -1) => void; onClose: () => void; testId?: string }> = ({ rowId, name, rows, actions, onStep, onClose, testId }) => {
+export const FileDetails: React.FC<{ rowId: string; name: string; rows: Array<readonly [string, React.ReactNode]>; preview?: React.ReactNode; actions?: React.ReactNode; onStep: (by: 1 | -1) => void; onClose: () => void; testId?: string }> = ({ rowId, name, rows, preview, actions, onStep, onClose, testId }) => {
   const panel = useRef<HTMLDivElement>(null);
   const rowElement = () => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(rowId)}"]`);
   const [place, setPlace] = useState<React.CSSProperties>({ opacity: 0 });
@@ -314,9 +328,41 @@ export const FileDetails: React.FC<{ rowId: string; name: string; rows: Array<re
         else if (event.key === ' ') { event.preventDefault(); close(true); }
       }}>
       <div className="cw-file-details-head"><strong>{name}</strong><Button size="row" variant="ghost" aria-label="Close" onClick={() => close(true)}><CloseIcon size={14} /></Button></div>
+      {preview}
       <dl>{rows.map(([label, value]) => <React.Fragment key={label}><dt>{label}</dt><dd>{value || 'Not set'}</dd></React.Fragment>)}</dl>
       {actions ? <div className="cw-dialog-actions">{actions}</div> : null}
     </div>, document.body);
+};
+
+const PICTURES: Record<string, string> = { PNG: 'image/png', JPG: 'image/jpeg', JPEG: 'image/jpeg', WEBP: 'image/webp', GIF: 'image/gif' };
+const TEXTS = new Set(['TXT', 'MD', 'CSV', 'JSON']);
+/** Pictures and plain text can be shown without another program. */
+export const canPreview = (name: string) => fileTypeOf(name) in PICTURES || TEXTS.has(fileTypeOf(name));
+
+/** A look at the file, read on this device only. Nothing is sent anywhere. */
+export const FilePreview: React.FC<{ name: string; read?: () => Promise<{ bytes: Uint8Array }> }> = ({ name, read }) => {
+  const [seen, setSeen] = useState<{ picture?: string; text?: string; problem?: string } | null>(null);
+  const possible = Boolean(read) && canPreview(name);
+  const reader = useRef(read);
+  useEffect(() => {
+    if (!possible) return;
+    let current = true;
+    reader.current!().then(({ bytes }) => {
+      if (!current) return;
+      const type = fileTypeOf(name);
+      if (!(type in PICTURES)) { setSeen({ text: new TextDecoder().decode(bytes.subarray(0, 4000)) }); return; }
+      const load = new FileReader();
+      load.onload = () => { if (current) setSeen({ picture: String(load.result) }); };
+      load.readAsDataURL(new Blob([bytes as BlobPart], { type: PICTURES[type] }));
+    }, (cause: unknown) => { if (current) setSeen({ problem: cause instanceof Error ? cause.message : 'The file could not be read.' }); });
+    return () => { current = false; };
+  }, [name, possible]);
+  if (!possible) return <p className="cw-note cw-file-preview-none">{canPreview(name) ? 'A preview shows in the desktop app, where the file is.' : `There is no preview for ${fileTypeOf(name) || 'this type'}. Open the file to see it.`}</p>;
+  return (
+    <div className="cw-file-preview" data-testid="file-preview">
+      {!seen ? <span className="cw-quiet" role="status">Reading the file…</span> : seen.picture ? <img src={seen.picture} alt={`Preview of ${name}`} /> : seen.problem ? <span role="alert">{seen.problem}</span> : <pre>{seen.text || 'This file is empty.'}</pre>}
+    </div>
+  );
 };
 
 export function fileSizeText(bytes: number | null | undefined): string {

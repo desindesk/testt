@@ -25,6 +25,7 @@ import {
   fieldStyle
 } from './TaskParts';
 import { Input, Select } from 'antd';
+import { usePinItem } from '../components/PinRecords';
 
 export interface TaskCommentInput {
   idempotencyKey: string;
@@ -86,6 +87,7 @@ function reminderSummary(r: TaskReminderItem): string {
 }
 
 export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
+  const pinItem = usePinItem();
   const { details, todayIso, isOffline, isPending, members, teams, projects, onPatch } = props;
   const { task } = details;
   const perms = task.permissions;
@@ -152,6 +154,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
                 }
               ]
             : []),
+          ...pinItem({ kind: 'task', id: task.id, projectId: task.projectId ?? null, label: task.title }),
           ...(props.onAddToBoard && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => props.onAddToBoard!(task) }] : []),
           ...(perms.canDelete ? [{ id: 'delete', label: 'Delete Task', disabled: isOffline, onSelect: props.onDelete }] : [])
         ]}

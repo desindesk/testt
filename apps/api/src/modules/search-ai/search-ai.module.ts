@@ -834,11 +834,11 @@ export class SearchAiService {
         indexedAt: new Date(ws.last_verified_at).toISOString(),
         coverageStatus: supported ? 'partial' : 'unsupported',
         authorizationCheckedAt: nowIso,
-        citableExcerptOrField: `Work Space file: ${ws.display_name}${ws.reference_number ? ` [Ref: ${ws.reference_number}]` : ''}`,
+        citableExcerptOrField: `Project Work Space file: ${ws.display_name}${ws.reference_number ? ` [Ref: ${ws.reference_number}]` : ''}`,
         matchReason:
           ws.reference_number && ws.reference_number.toLowerCase() === input.query.trim().toLowerCase()
             ? 'Exact Reference Number match'
-            : 'Matched Work Space file metadata',
+            : 'Matched Project Work Space file metadata',
         untrustedData: true
       });
     }

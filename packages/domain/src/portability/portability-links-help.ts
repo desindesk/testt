@@ -305,17 +305,17 @@ export const MVP_HELP_GUIDES: readonly HelpGuideArticle[] = [
     audience: 'member',
     publicSignedOutVisible: true,
     summary:
-      'Use My Work to view your Boards, Tasks, Schedule, Meetings and Reminders. All Projects are on the Projects page.',
+      'Use Workspace for your own files outside Projects, and for your Boards, Tasks, Schedule, Meetings and Reminders. All Projects are on the Projects page.',
     version: '1.0'
   },
   {
     id: 'projects-and-workspace',
-    title: 'Projects, Work Space & Project Documents',
+    title: 'Projects, Project Work Space & Project Documents',
     category: 'projects_workspace',
     audience: 'all',
     publicSignedOutVisible: false,
     summary:
-      'Organise real customer-controlled files in Work Space and formal files in Project Documents without copying binaries.',
+      'Organise real customer-controlled files in Project Work Space and formal files in Project Documents without copying binaries.',
     version: '1.0'
   },
   {

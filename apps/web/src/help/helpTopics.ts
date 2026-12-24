@@ -31,7 +31,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'home_navigation',
     category: 'Start here',
     title: 'Find your way around',
-    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to My Work, Projects and Library. More holds People, Contacts and, for Admins and Owners, Organisation Settings. My Work has a sidebar for Boards, Tasks, Schedule, Meetings, Chat and Pin. All Projects are on the Projects page.',
+    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to Workspace, Projects and Library. More holds People, Contacts and, for Admins and Owners, Organisation Settings. Workspace holds your own files outside Projects, and its sidebar has Boards, Tasks, Schedule, Meetings, Chat and Pin. All Projects are on the Projects page.',
     pages: ['home', 'projects']
   },
   {
@@ -50,35 +50,56 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'details_tiles',
     category: 'Projects and files',
-    title: 'Folders, Details and Tiles',
-    summary: 'Projects and Work Space work like the file manager of your computer. One click chooses, a double click or Enter opens. In Details, folders unfold in the list with the arrow beside them. Tiles shows one folder at a time, and a double click goes into the next. Choose a column name to sort, and drag the line beside it to change the width. More holds the columns and the hidden items. Each person has their own view, and Projects and Work Space remember theirs separately.',
-    pages: ['projects', 'work_space']
+    title: 'List and Gallery',
+    summary: 'Open View to choose List or Gallery. In Workspace and Project Work Space one click chooses a file or folder, and a double click or Enter opens it. In List, folders unfold with the arrow beside them; choose a column name to sort, and drag the line beside it to change the width. Gallery shows one folder at a time, like Tiles in Windows. View also holds what is shown, Expand All, Collapse All and Reset View. Projects, Workspace and Project Work Space each remember your view.',
+    pages: ['projects', 'work_space', 'workspace']
   },
   {
     id: 'project_facts',
     category: 'Projects and files',
-    title: 'Where Stage and Progress of a Project come from',
-    summary: 'A Project has no Stage of its own. The Projects page shows the Stage that most of its files have, and how many of its files are Complete. The description is the first part of About. A dash means that nothing is known.',
+    title: 'The Projects page',
+    summary: 'Projects stand in their Sections. Click the name or the picture of a Project to open it, and the arrow of a Section to fold it. Right-click a Project, or use its three dots, to pin, rename, change the cover, archive or move it to Trash. Description and Storage are off at first: turn them on under View. Renaming a Project does not rename its folder.',
     pages: ['projects']
+  },
+  {
+    id: 'workspace_files',
+    category: 'Projects and files',
+    title: 'Your own files in Workspace',
+    summary: 'Workspace is for files and folders you use outside a Project. In the desktop app choose Add, then Add Files or Add Folder. Your files stay where they are, nothing is copied, and only the folders you choose are read. Nobody else in your Organisation sees your Workspace, not even an Owner. In a browser you see the names of what you added, and files open in the desktop app.',
+    pages: ['workspace']
+  },
+  {
+    id: 'add_to_projects',
+    category: 'Projects and files',
+    title: 'Add a file from Workspace to a Project',
+    summary: 'Right-click a file or folder in Workspace and choose Add to Projects, or choose several first. The Project then shows the same file, and the original stays where it is. People in the Project see its name and open it with their own access to that storage. Your description, Stage and Progress stay private. In the desktop app you can make a real copy in a Project folder instead. Undo takes the entry away and never deletes the file. In a Project, Add from Workspace does the same from the other side.',
+    pages: ['workspace', 'work_space']
+  },
+  {
+    id: 'pin_anything',
+    category: 'Finding your way',
+    title: 'Pin what you use often',
+    summary: 'Choose Pin in the menu of a Project, folder, file, Task, Note, Document, Board, Meeting or Library file. It then shows under Pin in the sidebar. Pins are yours only and follow your account. Drag them to change their order. A Pin disappears when you may no longer open the item. Unpin never deletes anything.',
+    pages: ['projects', 'work_space', 'workspace', 'tasks']
   },
   {
     id: 'sidebar_collapse',
     category: 'Finding your way',
     title: 'Make the sidebar small, and settings menus',
-    summary: 'Press Ctrl+\\ (Cmd+\\ on a Mac), or use the panel button, to show only the icons of the My Work sidebar. Your choice is remembered. Settings, Profile and Help show their own menu. The first line of that menu takes you back to where you were.',
+    summary: 'Press Ctrl+\\ (Cmd+\\ on a Mac), or use the panel button, to show only the icons of the sidebar. Your choice is remembered. Settings, Profile and Help show their own menu. The first line of that menu takes you back to where you were.',
     pages: ['preferences']
   },
   {
     id: 'responsive_navigation',
     category: 'Finding your way',
     title: 'Use a small window, tablet or phone',
-    summary: 'On narrow screens the main navigation sits below the header and scrolls sideways. The menu button opens Boards, Tasks, Schedule, Meetings and Chat. Work Space shows the name and Stage, and a tap opens the details.'
+    summary: 'On narrow screens the main navigation sits below the header and scrolls sideways. The menu button opens Boards, Tasks, Schedule, Meetings and Chat. File lists show the name and Stage, and a tap opens the details.'
   },
   {
     id: 'project_tabs',
     category: 'Projects and files',
-    title: 'Choose your own Project tabs',
-    summary: 'A Project starts with Work Space, About and Notes. Open More and choose Add to tabs to keep a page in the row. Drag a tab, or right-click it, to move it or put it back under More. Arrange tabs in the More panel does the same by keyboard or touch. The row is yours only, and Work Space is always first.',
+    title: 'The tabs of a Project',
+    summary: 'Every Project has the same tabs in the same order: Project Work Space, Overview, Project Tasks, Project Meetings, Project Library and Project Schedule. Overview holds the description, Notes, Documents and key facts. More holds Team, Contacts and Export Project Data. In a narrow window the last tabs move under More. The Dashboard button beside the name shows the figures of the Project.',
     pages: ['work_space', 'about', 'notes', 'documents']
   },
   {
@@ -141,7 +162,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'view_filter',
     category: 'Projects and files',
     title: 'Search, sort and filter a list',
-    summary: 'Projects and Work Space have Search, Sort and Filter above the list. In Library, Documents and Tasks they are under View. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
+    summary: 'Sort and filters are under View. Search is above the list; in Project Work Space open it from the three dots or press Ctrl+F in the list. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
     pages: ['work_space', 'library', 'tasks']
   },
   {
@@ -291,15 +312,15 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'inline_studio_stages',
     pages: ['work_space'],
     category: 'Projects and files',
-    title: 'Add a Stage from Work Space',
-    summary: 'Open the Stage control on a Work Space file and choose Add Stage. Type a name and press Enter. Press Escape or Cancel to go back without adding it. The new Stage is available across every Project in your Organisation. Names must be unique.'
+    title: 'Add a Stage from Project Work Space',
+    summary: 'Open the Stage control of a file and choose Add Stage. Type a name and press Enter. Press Escape or Cancel to go back without adding it. The new Stage is available across every Project in your Organisation. Names must be unique.'
   },
   {
     id: 'configure_stages',
     pages: ['work_space'],
     category: 'Projects and files',
     title: 'Rename, reorder or deactivate Stages',
-    summary: 'Open the Stage control on a Work Space file and choose Configure Stages. Drag a Stage, or use its up and down arrows, to reorder. Choose the pencil to rename: files that use the Stage show the new name. Deactivate stops offering a Stage, and files that already use it keep it. Choose Save to apply reordering and deactivation.'
+    summary: 'Open the Stage control of a file and choose Configure Stages. Drag a Stage, or use its up and down arrows, to reorder. Choose the pencil to rename: files that use the Stage show the new name. Deactivate stops offering a Stage, and files that already use it keep it. Choose Save to apply reordering and deactivation.'
   },
   {
     id: 'stage_permissions',
@@ -384,7 +405,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Projects and files',
     title: 'The Files area stays in place',
     summary:
-      "Work Space is each Project's Files area. It is always the first Project section and cannot be moved or hidden by customising the layout, so your files are always in the same place. You can still create, rename, move and organise files and folders in it as usual. Press Alt+Shift+W in a Project to go straight to it."
+      "Project Work Space is each Project's Files area. It is always the first Project section and cannot be moved or hidden, so your files are always in the same place. You can still create, rename, move and organise files and folders in it as usual. Press Alt+Shift+W in a Project to go straight to it."
   },
   {
     id: 'chat_basics',
@@ -478,7 +499,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Your account and settings',
     title: 'Resize the sidebar',
     summary:
-      'Drag the edge of the My Work sidebar to make it wider or narrower, or focus the edge and use the Left and Right arrow keys.'
+      'Drag the edge of the sidebar to make it wider or narrower, or focus the edge and use the Left and Right arrow keys.'
   },
   {
     id: 'ai_attachments',
@@ -496,11 +517,11 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'quick_start_member',
     category: 'Start here',
-    title: 'What My Work shows',
+    title: 'What Workspace shows',
     summary:
-      'My Work brings together the Boards, Tasks, Schedule and Meetings you take part in. For your Projects, open Projects and choose Projects I work on under Filter.',
-    targetRoute: { view: 'my_work', section: 'tasks' },
-    targetLabel: 'Open My Work'
+      'Workspace holds your own files outside Projects. Its sidebar leads to the Boards, Tasks, Schedule and Meetings you take part in. For your Projects, open Projects and choose Projects I work on under View.',
+    targetRoute: { view: 'workspace' },
+    targetLabel: 'Open Workspace'
   },
   {
     id: 'file_keyboard_actions',

@@ -5,14 +5,14 @@ import { post, startOwner } from './adaptive-ui-helpers';
 export interface ExplorerStudio { projectId: string; projects: Record<string, string>; sections: Record<string, string>; items: Record<string, string>; connectionId: string; orgId: string }
 
 /** One Project folder on a network drive, with its real folders and files as the desktop app would register them. */
-export async function addFiles(page: Page, projectId: string, name: string, paths: Array<{ path: string; folder?: boolean; size?: number }>) {
-  const { connectionId } = await post<{ connectionId: string }>(page, '/v1/sources', { providerKind: 'local_fs', displayName: name, providerAccountRef: `local:${projectId}`, deviceId: crypto.randomUUID() });
+export async function addFiles(page: Page, projectId: string | null, name: string, paths: Array<{ path: string; folder?: boolean; size?: number }>) {
+  const { connectionId } = await post<{ connectionId: string }>(page, '/v1/sources', { providerKind: 'local_fs', displayName: name, providerAccountRef: `local:${projectId ?? 'mine'}`, deviceId: crypto.randomUUID(), scopeOwnership: projectId ? 'organisation' : 'personal' });
   const items: Record<string, string> = {};
   const add = async ({ path, folder = false, size }: { path: string; folder?: boolean; size?: number }) => {
     const label = path.split('/').pop() || name;
     const { physicalIdentityId } = await post<{ physicalIdentityId: string }>(page, '/v1/sources/identities', { providerKind: 'local_fs', osDeviceId: 'studio-pc', osInode: crypto.randomUUID(), lastVerifiedName: label, isDirectory: folder, ...(size ? { sizeBytes: size } : {}) });
     items[path] = (await post<{ inclusionId: string }>(page, '/v1/sources/inclusions', {
-      connectionId, projectId, sectionScope: 'work_space', physicalIdentityId, isFolderRoot: !path, isDirectory: folder, relativePath: path,
+      connectionId, ...(projectId ? { projectId } : {}), sectionScope: projectId ? 'work_space' : 'personal_workspace', physicalIdentityId, isFolderRoot: !path, isDirectory: folder, relativePath: path,
       parentRelativePath: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
     })).inclusionId;
   };
@@ -20,6 +20,19 @@ export async function addFiles(page: Page, projectId: string, name: string, path
   // Eight at a time keeps a large folder quick without flooding the test server.
   for (let i = 0; i < paths.length; i += 8) await Promise.all(paths.slice(i, i + 8).map(add));
   return { connectionId, items };
+}
+
+/** Folders and a file the person keeps outside Projects, as the desktop app would register them. */
+export async function workspaceFiles(page: Page) {
+  const MB = 1024 * 1024;
+  const references = await addFiles(page, null, 'References', [
+    ...['Materials', 'Materials/Stone', 'Details'].map((path) => ({ path, folder: true })),
+    { path: 'Materials/Stone/Granite samples.pdf', size: 3 * MB }, { path: 'Materials/Lime plaster.docx', size: 88_000 }, { path: 'Details/Window sill.dwg', size: MB }, { path: 'Details/Parapet.dwg', size: MB }, { path: 'Fee calculator.xlsx', size: 40_000 }
+  ]);
+  const inbox = await addFiles(page, null, 'Site photos', [{ path: 'East wall.jpg', size: 5 * MB }, { path: 'Court at noon.jpg', size: 6 * MB }]);
+  const res = await page.request.patch(`/v1/sources/inclusions/${references.items['Details/Window sill.dwg']}/metadata`, { data: { description: 'Good for exposed sites', stage: 'Concept', progress: 'In Progress' } });
+  if (!res.ok()) throw new Error(await res.text());
+  return { references: references.items, photos: inbox.items };
 }
 
 /** The studio of the redesign brief: Projects in Sections, and one Project with nested folders. */

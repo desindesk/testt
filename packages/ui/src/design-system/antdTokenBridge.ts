@@ -207,6 +207,7 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-chart-unset': token.colorFill,
     // The familiar colour of a folder. Always beside its name.
     '--cw-folder': COLOR_FOUNDATION.yellow.spectrum,
+    '--cw-folder-text': COLOR_FOUNDATION.carbon.base,
     // Geometry
     '--cw-radius-sm': px(token.borderRadiusSM),
     '--cw-radius-md': px(token.borderRadius),

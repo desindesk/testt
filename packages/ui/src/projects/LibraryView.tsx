@@ -374,7 +374,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     if (allowed.includes('copy_to_work_space') && onCopyToProject) {
       items.push({
         id: 'copy-ws',
-        label: 'Copy to Work Space…',
+        label: 'Copy to Project Work Space…',
         onSelect: () => void handleAction('copy_to_work_space', entry)
       });
     }

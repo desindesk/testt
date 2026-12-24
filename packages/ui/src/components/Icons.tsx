@@ -74,6 +74,7 @@ import {
   TeamOutlined,
   UpOutlined,
   UserOutlined,
+  DisconnectOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, LinkOutlined, ScissorOutlined, ReloadOutlined, TagOutlined
 } from '@ant-design/icons';
 import type { CSSProperties, ComponentType, FC, SVGProps } from 'react';
 
@@ -141,6 +142,14 @@ export const WordFileIcon = wrap(FileWordOutlined, 18);
 export const SlidesFileIcon = wrap(FilePptOutlined, 18);
 export const TextFileIcon = wrap(FileTextOutlined, 18);
 export const ProjectTileIcon = wrap(ProjectOutlined, 16);
+export const DisconnectIcon = wrap(DisconnectOutlined, 14);
+export const HideIcon = wrap(EyeInvisibleOutlined, 14);
+export const PreviewIcon = wrap(EyeOutlined, 14);
+export const InfoIcon = wrap(InfoCircleOutlined, 14);
+export const LinkIcon = wrap(LinkOutlined, 14);
+export const MoveIcon = wrap(ScissorOutlined, 14);
+export const RefreshIcon = wrap(ReloadOutlined, 14);
+export const StageIcon = wrap(TagOutlined, 14);
 export const MoreVertical = wrap(MoreOutlined, 18);
 export const ExternalSquare = wrap(ExportOutlined, 16);
 export const ProfileIcon = wrap(UserOutlined, 15);
@@ -263,7 +272,10 @@ export const QuickAccessObjectIcon: FC<{
   if (targetKind === 'work_space_folder' || isFolder) {
     return <FolderOutlined style={style} aria-hidden="true" />;
   }
-  if (targetKind === 'project_document') {
+  if (targetKind === 'task') return <CheckSquareOutlined style={style} aria-hidden="true" />;
+  if (targetKind === 'board') return <AppstoreOutlined style={style} aria-hidden="true" />;
+  if (targetKind === 'meeting') return <TeamOutlined style={style} aria-hidden="true" />;
+  if (targetKind === 'project_document' || targetKind === 'project_note') {
     return <FileTextOutlined style={style} aria-hidden="true" />;
   }
   if (targetKind === 'project_library_item' || targetKind === 'organisation_library_item') {

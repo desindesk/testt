@@ -228,6 +228,23 @@ export class ProjectStorage {
     return location;
   }
 
+  private async assertInside(connection: SavedLocation, folder: string): Promise<void> {
+    const inside = path.relative(await realPath(connection.path), await realPath(folder));
+    if (inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) {
+      throw new DomainError('VALIDATION_ERROR', `Choose a folder inside ${connection.name}.`);
+    }
+  }
+
+  /** A folder inside one connected storage, for a Project or for Workspace. Null when the person cancels. */
+  async pickInside(locationId: string): Promise<string | null> {
+    this.assertCanChange();
+    const connection = this.find(locationId);
+    if ((await this.check(connection, false)) === 'unavailable') throw new DomainError('PRECONDITION_FAILED', `${connection.name} cannot be reached now.`);
+    const folder = await this.pickFolder({ title: `Choose a folder in ${connection.name}`, defaultPath: connection.path });
+    if (folder) await this.assertInside(connection, folder);
+    return folder;
+  }
+
   /** Picking a folder authorises it for this session only. It is saved once a Project uses it. */
   async chooseFolder(input: ChooseProjectFolderInput): Promise<StorageFolderChoice> {
     this.assertCanChange();
@@ -237,12 +254,7 @@ export class ProjectStorage {
       defaultPath: connection?.path ?? this.saved().find((item) => item.provider === 'local_disk')?.path
     });
     if (!folder) return { cancelled: true };
-    if (connection) {
-      const inside = path.relative(await realPath(connection.path), await realPath(folder));
-      if (inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) {
-        throw new DomainError('VALIDATION_ERROR', `Choose a folder inside ${connection.name}.`);
-      }
-    }
+    if (connection) await this.assertInside(connection, folder);
     if (input.mode === 'use_existing') await this.assertUsableAsProject(folder);
     const location = await this.remember(connection?.provider ?? 'local_disk', folder);
     this.picked.set(location.locationId, location);

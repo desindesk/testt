@@ -405,6 +405,14 @@ export const CreateSourceInclusionRequestSchema = z.object({
 });
 export type CreateSourceInclusionRequest = z.infer<typeof CreateSourceInclusionRequestSchema>;
 
+/** The name and cover of a Project. The real folder keeps its own name. */
+export const UpdateProjectDetailsRequestSchema = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  /** A small picture made on the person's device, or null for none. Never an address, which would tell its server who looks. */
+  coverUrl: z.string().max(700_000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, 'Choose a PNG, JPEG or WebP image').nullable().optional()
+}).refine((value) => value.name !== undefined || value.coverUrl !== undefined, 'Nothing to change');
+export type UpdateProjectDetailsRequest = z.infer<typeof UpdateProjectDetailsRequestSchema>;
+
 /** Shows a registered file or folder in one more Project. The file itself stays where it is. */
 export const AddToProjectRequestSchema = z.object({ projectId: z.string().uuid() });
 export type AddToProjectRequest = z.infer<typeof AddToProjectRequestSchema>;

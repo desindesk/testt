@@ -81,8 +81,8 @@ const invoke = (channel: string, ...args: unknown[]) =>
   });
 
 const desktopApi: CreativeWorkDesktopApi = {
-  selectSourceFolder: (contextId: string) =>
-    invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId }),
+  selectSourceFolder: (contextId: string, locationId?: string) =>
+    invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId, ...(locationId ? { locationId } : {}) }),
   selectSourceFiles: (contextId: string) =>
     invoke(CHANNELS.SELECT_SOURCE_FILES, { contextId }),
   connectSource: (input: ConnectSourceInput) =>

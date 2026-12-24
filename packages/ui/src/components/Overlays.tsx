@@ -12,6 +12,10 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   clipboardShortcut?: 'C' | 'X' | 'V';
+  /** Shown beside the label. The key itself is handled where the item is. */
+  hint?: string;
+  /** A line separates items of different groups. */
+  group?: string;
   /** The Delete key runs this item. Use it only for a removal that is safe or that asks before acting. */
   deleteShortcut?: boolean;
   testId?: string;
@@ -46,14 +50,17 @@ function shortcutHint(item: MenuItem): string | null {
   if (item.id === 'rename') return 'F2';
   if (item.deleteShortcut) return 'Del';
   if (item.clipboardShortcut) return `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+${item.clipboardShortcut}`;
-  return null;
+  return item.hint ?? null;
 }
 
 /** Converts shared menu items to official Ant Design Menu items (danger, disabled, icon and shortcut extra). */
 function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: React.ReactNode }): MenuProps['items'] {
   const result: NonNullable<MenuProps['items']> = [];
+  let group: string | undefined;
   for (const item of items) {
     const hint = shortcutHint(item);
+    if (result.length && item.group !== group) result.push({ type: 'divider', key: `before-${item.id}` });
+    group = item.group;
     result.push({
       key: item.id,
       label: item.label,

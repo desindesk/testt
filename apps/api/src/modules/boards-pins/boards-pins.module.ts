@@ -1225,7 +1225,7 @@ export class BoardsPinsService {
   async reorderPins(auth: AuthenticatedRequestContext, pinIds: string[]) {
     const actor = this.assertActiveMember(auth);
     if (actor.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot reorder Quick Access while organisation is read-only');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot reorder Pin while organisation is read-only');
     }
     await this.db.withTransaction(async (tx) => {
       for (let i = 0; i < pinIds.length; i += 1) {

@@ -10,6 +10,8 @@ export type ProfileTab = 'info' | 'security' | 'preferences' | 'notifications' |
  */
 export type WorkspaceRoute = (
   | { view: 'home' }
+  /** The person's own files outside Projects. */
+  | { view: 'workspace'; item?: string; folder?: string }
   | { view: 'my_work'; section: MyWorkSection; item?: string }
   | { view: 'projects_browser'; folder?: string }
   | { view: 'chat'; conversationId?: string; messageId?: string | null }
@@ -30,7 +32,7 @@ const PROJECT_PATHS: Record<ProjectDestination, string> = {
   work_space: 'work-space', about: 'about', notes: 'notes', documents: 'documents', project_tasks: 'tasks',
   project_schedule: 'schedule', project_meetings: 'meetings', project_library: 'library', team: 'team', contacts: 'contacts'
 };
-/** Links made before Overview became three tabs, and the longer names of older links, still open the right place. */
+/** The longer names of older links still open the right place. About, Notes and Documents are parts of Overview. */
 const OLD_PROJECT_PATHS: Record<string, ProjectDestination> = {
   overview: 'about', work_space: 'work_space', project_tasks: 'project_tasks', 'project-tasks': 'project_tasks',
   project_schedule: 'project_schedule', 'project-schedule': 'project_schedule', project_meetings: 'project_meetings',
@@ -46,6 +48,7 @@ export function pathOfRoute(route: WorkspaceRoute): string {
     switch (route.view) {
       case 'home': return route.ask ? '/home' : '/';
       case 'my_work': return join('my-work', route.section, route.item);
+      case 'workspace': return join('workspace', route.item);
       case 'projects_browser': return '/projects';
       case 'project': return route.dashboardOpen ? join('projects', route.projectId, 'dashboard') : join('projects', route.projectId, PROJECT_PATHS[route.destination], route.item);
       case 'chat': return join('chat', route.conversationId, route.conversationId ? route.messageId : null);
@@ -58,7 +61,7 @@ export function pathOfRoute(route: WorkspaceRoute): string {
       default: return join(route.view);
     }
   })();
-  const folder = route.view === 'projects_browser' || (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen) ? route.folder : undefined;
+  const folder = route.view === 'projects_browser' || route.view === 'workspace' || (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen) ? route.folder : undefined;
   return [path, [folder && `folder=${encodeURIComponent(folder)}`, route.ask && 'ask'].filter(Boolean).join('&')].filter(Boolean).join('?');
 }
 
@@ -72,6 +75,7 @@ export function routeOfPath(raw: string): WorkspaceRoute | null {
   const folder = isId(url.searchParams.get('folder') ?? undefined);
   switch (area.toLowerCase()) {
     case '': case 'home': return { view: 'home', ...ask };
+    case 'workspace': return { view: 'workspace', item: isId(a), ...(folder ? { folder } : {}), ...ask };
     case 'pinned': return { view: 'projects_browser' };
     case 'my-work': {
       // My Projects was a second list of the same Projects. Its links open Projects.

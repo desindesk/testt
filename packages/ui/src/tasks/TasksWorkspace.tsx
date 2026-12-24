@@ -51,6 +51,7 @@ import {
   fieldStyle
 } from './TaskParts';
 import { Input, Select, Checkbox, Popover, type InputRef } from 'antd';
+import { usePinItem } from '../components/PinRecords';
 
 export interface TaskCreateInput {
   /** Also becomes the Task's id, so an offline save and an online retry are one Task. */
@@ -617,9 +618,11 @@ const TaskList: React.FC<{
       longPressOpened.current = false;
     }
   });
+  const pinItem = usePinItem();
   const menuItems = (t: TaskSummaryRecord): MenuItem[] => [
     { id: 'open', label: 'Open', disabled: !t.permissions.canView, onSelect: () => p.onOpen(t.id) },
     { id: 'select', label: p.chosen.includes(t.id) ? 'Deselect' : 'Select', onSelect: () => p.onToggle(t.id) },
+    ...(t.lifecycle === 'trashed' || !t.permissions.canView ? [] : pinItem({ kind: 'task', id: t.id, projectId: t.projectId ?? null, label: t.title })),
     ...(p.onAddToBoard && !p.isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => p.onAddToBoard!(t) }] : []),
     ...(t.permissions.canDelete ? [{ id: 'delete', label: 'Delete Task', deleteShortcut: true, icon: <DeleteIcon size={16} />, disabled: p.isOffline, testId: `task-context-delete-${t.id}`, onSelect: () => p.onDelete(t) }] : [])
   ];

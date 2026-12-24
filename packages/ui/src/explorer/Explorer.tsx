@@ -3,10 +3,9 @@ import { Button as AntButton, Checkbox, Input, Progress } from 'antd';
 import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
 import {
-  ArrowUpIcon, CollapseAllIcon, ArrowDownIcon, DetailsViewIcon, ExpandAllIcon, FileIcon, FolderFilled, ImageFileIcon, PdfFileIcon, SearchIcon, SheetFileIcon, SlidesFileIcon, TextFileIcon, TilesViewIcon, WordFileIcon, ChevronUp, ChevronDown
+  ArrowUpIcon, CollapseAllIcon, ArrowDownIcon, DetailsViewIcon, ExpandAllIcon, FileIcon, FolderFilled, ImageFileIcon, PdfFileIcon, SearchIcon, SheetFileIcon, SlidesFileIcon, TextFileIcon, TilesViewIcon, WordFileIcon
 } from '../components/Icons';
-import { PopoverMenu } from '../components/Overlays';
-import { SegmentedControl } from '../components/SegmentedControl';
+import { ViewChoice } from '../components/ViewPanel';
 
 /** Shared by Projects and Work Space, so folders, files and Projects look and act the same in both. */
 /** The rows are as wide as their columns, whatever their text, so every column stays in line. */
@@ -15,10 +14,11 @@ export type ViewMode = 'details' | 'tiles';
 export type SortDirection = 'asc' | 'desc';
 export interface ExplorerColumn<T extends string = string> { id: T; label: string; width: number; sort?: string; hint?: string }
 
-export const ViewSwitch: React.FC<{ value: ViewMode; onChange: (next: ViewMode) => void }> = ({ value, onChange }) => (
-  <SegmentedControl mode="group" ariaLabel="Show as" testId="view-switch" value={value} onChange={onChange} options={[
-    { id: 'details', testId: 'view-details', label: <span className="cw-view-option"><DetailsViewIcon size={14} /> Details</span> },
-    { id: 'tiles', testId: 'view-tiles', label: <span className="cw-view-option"><TilesViewIcon size={14} /> Tiles</span> }
+/** The first group of every View menu, the same in Projects, Workspace and Project Work Space. */
+export const LayoutChoice: React.FC<{ value: ViewMode; onChange: (next: ViewMode) => void }> = ({ value, onChange }) => (
+  <ViewChoice heading="Layout" value={value} onChange={onChange} options={[
+    { id: 'details', testId: 'view-details', label: <span className="cw-view-option"><DetailsViewIcon size={14} /> List</span> },
+    { id: 'tiles', testId: 'view-tiles', label: <span className="cw-view-option"><TilesViewIcon size={14} /> Gallery</span> }
   ]} />
 );
 
@@ -27,43 +27,21 @@ export const FindField: React.FC<{ label: string; value: string; onChange: (next
     onKeyDown={(event) => { if (event.key === 'Escape' && value) { event.stopPropagation(); onChange(''); } }} />
 );
 
-/** Choosing the same field again turns the order round. */
-export const SortMenu: React.FC<{ fields: ReadonlyArray<readonly [string, string]>; by: string; direction: SortDirection; onChange: (by: string, direction: SortDirection) => void; testId?: string }> = ({ fields, by, direction, onChange, testId }) => (
-  <PopoverMenu triggerLabel={`Sort: ${fields.find(([id]) => id === by)?.[1] ?? 'Name'}`} align="start" triggerVariant="secondary" menuWidth={200} triggerTestId={testId} ariaLabel="Sort by" items={[
-    ...fields.map(([id, label]) => ({ id, label, current: id === by, icon: id === by ? (direction === 'asc' ? <ArrowUpIcon size={12} /> : <ArrowDownIcon size={12} />) : <span />, onSelect: () => onChange(id, id === by && direction === 'asc' ? 'desc' : 'asc') }))
-  ]} />
+export const FoldChoice: React.FC<{ onExpand: () => void; onCollapse: () => void; expanded: boolean; collapsed: boolean }> = ({ onExpand, onCollapse, expanded, collapsed }) => (
+  <div className="cw-view-group" data-columns>
+    <strong>Folders</strong>
+    <Button variant="ghost" data-testid="expand-all" disabled={expanded} onClick={onExpand}><ExpandAllIcon size={14} /> Expand All</Button>
+    <Button variant="ghost" data-testid="collapse-all" disabled={collapsed} onClick={onCollapse}><CollapseAllIcon size={14} /> Collapse All</Button>
+  </div>
 );
 
-export const FoldButtons: React.FC<{ onExpand: () => void; onCollapse: () => void; expanded: boolean; collapsed: boolean }> = ({ onExpand, onCollapse, expanded, collapsed }) => (
-  <>
-    <Button aria-label="Expand all" title="Expand all" data-testid="expand-all" disabled={expanded} onClick={onExpand}><ExpandAllIcon size={14} /></Button>
-    <Button aria-label="Collapse all" title="Collapse all" data-testid="collapse-all" disabled={collapsed} onClick={onCollapse}><CollapseAllIcon size={14} /></Button>
-  </>
+/** What each row and tile shows. A click counts at once. */
+export const ShowChoice = <T extends string>({ heading, options, shown, onToggle }: { heading: string; options: ReadonlyArray<readonly [T, string]>; shown: (id: T) => boolean; onToggle: (id: T, on: boolean) => void }) => (
+  <div className="cw-view-group" data-columns role="group" aria-label={heading}>
+    <strong>{heading}</strong>
+    {options.map(([id, label]) => <Checkbox key={id} data-testid={`show-${id}`} checked={shown(id)} onChange={(event) => onToggle(id, event.target.checked)}>{label}</Checkbox>)}
+  </div>
 );
-
-/** Which columns show and in what order. The same moves work with a mouse, a finger and the keyboard. */
-export const ColumnChoices = <T extends string>({ columns, hidden, onOrder, onHidden }: { columns: Array<ExplorerColumn<T>>; hidden: T[]; onOrder?: (order: T[]) => void; onHidden: (hidden: T[]) => void }) => {
-  const move = (index: number, by: -1 | 1) => {
-    const order = columns.map((column) => column.id);
-    [order[index], order[index + by]] = [order[index + by]!, order[index]!];
-    onOrder!(order);
-  };
-  return (
-    <ul className="cw-column-choices" aria-label="Columns">
-      {columns.map((column, index) => (
-        <li key={column.id}>
-          <Checkbox checked={!hidden.includes(column.id)} onChange={(event) => onHidden(event.target.checked ? hidden.filter((id) => id !== column.id) : [...hidden, column.id])}>{column.label}</Checkbox>
-          {onOrder ? (
-            <span>
-              <Button size="row" variant="ghost" aria-label={`Move ${column.label} column left`} title="Move left" disabled={index === 0} onClick={() => move(index, -1)}><ChevronUp size={11} /></Button>
-              <Button size="row" variant="ghost" aria-label={`Move ${column.label} column right`} title="Move right" disabled={index === columns.length - 1} onClick={() => move(index, 1)}><ChevronDown size={11} /></Button>
-            </span>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
-};
 
 /** The one header of a list. A label sorts, and the line at its end changes the width. */
 export const ColumnHeads: React.FC<{
@@ -136,19 +114,8 @@ export const ProgressMark: React.FC<{ value: string | null }> = ({ value }) => (
   </span>
 ) : null);
 
-/** A real count: finished files of all files. */
-export const CountProgress: React.FC<{ done: number; total: number }> = ({ done, total }) => {
-  const percent = total ? Math.floor((done / total) * 100) : 0;
-  return total ? (
-    <span className="cw-progress" title={`${done} of ${total} files are Complete`}>
-      <span aria-hidden="true" className="cw-progress-bar"><Progress percent={percent} size="small" showInfo={false} strokeColor={done === total ? 'var(--cw-status-success-text)' : 'var(--cw-selection)'} /></span>
-      <span>{percent}%<span className="cw-sr-only">, {done} of {total} files are Complete</span></span>
-    </span>
-  ) : <span className="cw-quiet">No files</span>;
-};
-
 /** Tiles in rows that fit the space. It says how many fit, so a long folder can draw only what is near. */
-export function useTileColumns(minimum = 280, gap = 12) {
+export function useTileColumns(minimum = 272, gap = 4) {
   // State and not a ref, because the tiles come and go while the page stays.
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [columns, setColumns] = useState(3);
@@ -164,6 +131,9 @@ export function useTileColumns(minimum = 280, gap = 12) {
   return { ref: setBox, columns };
 }
 
+/** Every tile is this high, as in the Tiles view of Windows: the picture on the left, up to three short lines on the right. */
+export const TILE_HEIGHT = 76;
+
 export interface ExplorerTileProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title' | 'id'> {
   id: string;
   kind: 'folder' | 'file' | 'project';
@@ -171,26 +141,29 @@ export interface ExplorerTileProps extends Omit<React.HTMLAttributes<HTMLDivElem
   icon: React.ReactNode;
   marks?: React.ReactNode;
   tools?: React.ReactNode;
-  /** The second line of a folder, or where a found item is. */
+  /** How much a folder holds, or where a found item is. */
   note?: React.ReactNode;
   description?: React.ReactNode;
   stage?: React.ReactNode;
   progress?: React.ReactNode;
+  storage?: React.ReactNode;
   selected?: boolean;
   faded?: boolean;
   testId?: string;
 }
 
-export const ExplorerTile: React.FC<ExplorerTileProps> = ({ id, kind, name, icon, marks, tools, note, description, stage, progress, selected, faded, testId, ...rest }) => (
+export const ExplorerTile: React.FC<ExplorerTileProps> = ({ id, kind, name, icon, marks, tools, note, description, stage, progress, storage, selected, faded, testId, ...rest }) => (
   <div role="row" className="cw-pinnable-row cw-tile" data-kind={kind} data-row={id} data-hidden-item={faded || undefined} aria-selected={selected} data-testid={testId} {...rest}>
     <div role="gridcell" className="cw-tile-cell">
-      <div className="cw-tile-top">
-        {icon}
-        <div className="cw-tile-title"><strong title={name}>{name}</strong>{note ? <span className="cw-quiet">{note}</span> : null}</div>
+      <span className="cw-tile-icon">{icon}</span>
+      <div className="cw-tile-title">
+        <strong title={name}>{name}</strong>
         {marks}
-        {tools}
+        {description ? <div className="cw-tile-text">{description}</div> : null}
+        {note || storage ? <span className="cw-quiet">{note}{note && storage ? ' · ' : ''}{storage}</span> : null}
+        {stage || progress ? <div className="cw-tile-foot">{stage}{progress}</div> : null}
       </div>
-      {kind === 'folder' ? null : <><div className="cw-tile-text">{typeof description === 'string' ? <span>{description}</span> : description}</div><div className="cw-tile-foot">{stage}{progress}</div></>}
+      {tools}
     </div>
   </div>
 );

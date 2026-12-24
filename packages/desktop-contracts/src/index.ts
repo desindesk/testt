@@ -656,7 +656,8 @@ export interface DesktopOfflineAuthFallback {
 export interface CreativeWorkDesktopApi {
   /** A link in the browser asked for a page. Returns the way to stop listening. */
   onOpenPage?(open: (page: string) => void): () => void;
-  selectSourceFolder(contextId: string): Promise<SourceSelectionTicket>;
+  /** `locationId` starts in, and stays inside, one connected storage. */
+  selectSourceFolder(contextId: string, locationId?: string): Promise<SourceSelectionTicket>;
   selectSourceFiles(contextId: string): Promise<MultiFileSelectionTicketResult>;
   /** `already` is true when this place holds the file or folder already. Nothing is registered twice. */
   connectSource(input: ConnectSourceInput): Promise<{ connectionId: string; inclusionId: string; already: boolean }>;

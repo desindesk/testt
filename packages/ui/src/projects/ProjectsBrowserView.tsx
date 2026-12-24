@@ -2,7 +2,7 @@ import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'r
 import { Button as AntButton, Checkbox, Select } from 'antd';
 import { moveItem } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { ChevronIcon, ProjectTileIcon } from '../components/Icons';
+import { BoardsIcon, ChevronIcon, DeleteIcon, EditIcon, ExternalSquare, FileTextOutlinedIcon, FolderIcon, LinkIcon, MoveIcon, PictureIcon, PinIcon, PinnedIcon, RefreshIcon, StorageIcon } from '../components/Icons';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { OverflowMenu } from '../components/OverflowMenu';
@@ -15,10 +15,11 @@ import { useItemDrag } from '../components/useItemDrag';
 import { useNarrow } from '../components/useNarrow';
 import { useRemembered, useRememberedScroll } from '../components/useRemembered';
 import { useRowKeys } from '../components/useRowKeys';
-import { FilterChips, ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
-import { ColumnChoices, ColumnHeads, CountProgress, ExplorerTile, FindField, FolderMark, FoldButtons, listWidth, OpenButton, SortMenu, ViewSwitch, type ExplorerColumn } from '../explorer/Explorer';
-import type { ProjectColumn, ProjectFacts, ProjectsViewPreferences } from '../explorer/projectFacts';
-import { useRowHeight } from '../explorer/useWindowRows';
+import { FilterChips, ViewPanel } from '../components/ViewPanel';
+import { ExplorerTile, FindField, FolderMark, FoldChoice, LayoutChoice, OpenButton, ShowChoice } from '../explorer/Explorer';
+import { ProjectMark } from '../explorer/ProjectMark';
+import type { ProjectFacts, ProjectsViewPreferences } from '../explorer/projectFacts';
+import { EditProjectDialog } from './EditProjectDialog';
 import { STORAGE_NAMES } from './FileParts';
 import type { ProjectBrowserItem, ProjectLifecycleState, ProjectSectionModel, ProjectSubsectionModel } from './ProjectsTypes';
 
@@ -28,7 +29,7 @@ export interface ProjectsBrowserViewProps {
   projects: ProjectBrowserItem[];
   sections: ProjectSectionModel[];
   subsections: ProjectSubsectionModel[];
-  /** Counts from the files of each Project. Missing while they load and offline. */
+  /** Where the files of each Project are. Missing while it loads and offline. */
   facts?: ReadonlyMap<string, ProjectFacts>;
   view?: ProjectsViewPreferences;
   onChangeView?: (patch: ProjectsViewPreferences) => void;
@@ -55,36 +56,26 @@ export interface ProjectsBrowserViewProps {
   onMoveProject?: (projectId: string, sectionId: string | null, subsectionId: string | null, expectedHierarchyRevision?: number) => Promise<void> | void;
   onArchiveProject?: (projectId: string) => Promise<void> | void;
   onExportProject?: (projectId: string, name: string) => void;
+  /** Changes the name or the cover. Throws when it failed. */
+  onUpdateProject?: (projectId: string, patch: { name?: string; coverUrl?: string | null }) => Promise<void>;
+  /** Opens Overview, where the description is written. */
+  onEditProjectInformation?: (projectId: string) => void;
   onCopyProjectLink?: (projectId: string) => void;
   onAddProjectToBoard?: (projectId: string, name: string) => void;
   onTrashProject?: (projectId: string) => Promise<void> | void;
   onRestoreProject?: (projectId: string) => Promise<void> | void;
 }
 
-const NAME_WIDTH = 260;
-const COLUMNS: Array<ExplorerColumn<ProjectColumn>> = [
-  { id: 'description', label: 'Description', width: 230, hint: 'The first lines of About' },
-  { id: 'stage', label: 'Stage', width: 180, sort: 'stage', hint: 'The Stage most files of the Project have' },
-  { id: 'progress', label: 'Progress', width: 140, sort: 'progress', hint: 'How many files are Complete' },
-  { id: 'owner', label: 'Created by', width: 130, sort: 'owner' },
-  { id: 'storage', label: 'Storage', width: 110 },
-  { id: 'state', label: 'Availability', width: 130 }
-];
-const SORT_FIELDS = [['name', 'Name'], ['stage', 'Stage'], ['progress', 'Progress'], ['owner', 'Created by']] as const;
 const names = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 type Folder = { kind: 'section'; model: ProjectSectionModel } | { kind: 'subsection'; model: ProjectSubsectionModel };
 type Row = { folder: Folder; depth: number; count: number; folders: number } | { project: ProjectBrowserItem; depth: number };
 
-const ProjectMark: React.FC<{ project: ProjectBrowserItem; size: number }> = ({ project, size }) => project.thumbnailUrl
-  ? <img className="cw-project-mark" src={project.thumbnailUrl} alt="" width={size} height={size} />
-  : <span className="cw-project-mark" data-testid="project-neutral-thumbnail" style={{ width: size, height: size }}><ProjectTileIcon size={Math.round(size * 0.6)} /></span>;
-
 /** All Projects in their Sections, as rows that unfold or as tiles of one place at a time. Both show the same shared order. */
 export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   loadState = 'ready', onReload, projects, sections, subsections, facts, view = {}, onChangeView, folderId = null, onOpenFolder, lifecycleFilter = 'active', onChangeLifecycleFilter, canCreateProject, canManageHierarchy, readOnlyOrg,
   isOffline = false, onOpenNewProject, onOpenProject, pinnedProjectIds, onTogglePinProject, onCreateSection, onRenameSection, onDeleteSection, onCreateSubsection, onRenameSubsection, onDeleteSubsection, onReorderHierarchy,
-  onMoveProject, onArchiveProject, onExportProject, onCopyProjectLink, onAddProjectToBoard, onTrashProject, onRestoreProject
+  onMoveProject, onArchiveProject, onExportProject, onUpdateProject, onEditProjectInformation, onCopyProjectLink, onAddProjectToBoard, onTrashProject, onRestoreProject
 }) => {
   const phone = useNarrow();
   const [newSectionName, setNewSectionName] = useState('');
@@ -104,13 +95,11 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const [deleteSubTarget, setDeleteSubTarget] = useState<ProjectSubsectionModel | null>(null);
 
   const tiles = view.viewMode === 'tiles';
-  const sortBy = view.sortBy ?? 'name';
-  const direction = view.sortDirection ?? 'asc';
-  const hidden = view.hiddenColumns ?? [];
   const [search, setSearch] = useRemembered('projects-search', '');
-  const [filter, setFilter] = useRemembered<{ stage?: string; mine?: boolean }>('projects-filter', {});
+  const [filter, setFilter] = useRemembered<{ mine?: boolean }>('projects-filter', {});
   const needle = useDeferredValue(search.trim().toLowerCase());
-  const filtered = Boolean(filter.stage || filter.mine);
+  const filtered = Boolean(filter.mine);
+  const [editing, setEditing] = useState<{ project: ProjectBrowserItem; part: 'name' | 'cover' } | null>(null);
   const narrowed = filtered || Boolean(needle);
   const place = `${lifecycleFilter}:${folderId ?? ''}`;
   const [selected, setSelected] = useRemembered<string[]>(`projects-selected:${place}`, []);
@@ -124,30 +113,9 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const sortedSections = useMemo(() => [...sections].sort((a, b) => a.sortOrder - b.sortOrder || names.compare(a.name, b.name)), [sections]);
   const sortedSubsections = useMemo(() => [...subsections].sort((a, b) => a.sortOrder - b.sortOrder || names.compare(a.name, b.name)), [subsections]);
   const inLifecycle = useMemo(() => projects.filter((p) => (p.lifecycle ?? 'active') === lifecycleFilter), [projects, lifecycleFilter]);
-  const stagesInUse = useMemo(() => [...new Set([...(facts?.values() ?? [])].flatMap((fact) => fact.stages.map((stage) => stage.label)))].sort(names.compare), [facts]);
-
-  const shown = useMemo(() => {
-    const valueOf = (p: ProjectBrowserItem): string | number | null => {
-      const fact = facts?.get(p.id);
-      if (!fact) return null;
-      return sortBy === 'stage' ? fact.stages[0]?.label ?? null : sortBy === 'progress' ? (fact.files ? fact.complete / fact.files : null) : fact.createdBy;
-    };
-    const turn = direction === 'desc' ? -1 : 1;
-    return inLifecycle
-      .filter((p) => (!filter.mine || p.personallyInvolved) && (!filter.stage || facts?.get(p.id)?.stages.some((stage) => stage.label === filter.stage)) && (!needle || p.name.toLowerCase().includes(needle) || p.description?.toLowerCase().includes(needle)))
-      .sort((a, b) => {
-        if (sortBy !== 'name') {
-          const [x, y] = [valueOf(a), valueOf(b)];
-          if (x !== y) {
-            if (x === null) return 1;
-            if (y === null) return -1;
-            const order = typeof x === 'number' && typeof y === 'number' ? x - y : names.compare(String(x), String(y));
-            if (order) return order * turn;
-          }
-        }
-        return names.compare(a.name, b.name) * (sortBy === 'name' ? turn : 1);
-      });
-  }, [inLifecycle, facts, filter, needle, sortBy, direction]);
+  const shown = useMemo(() => inLifecycle
+    .filter((p) => (!filter.mine || p.personallyInvolved) && (!needle || p.name.toLowerCase().includes(needle) || p.description?.toLowerCase().includes(needle)))
+    .sort((a, b) => names.compare(a.name, b.name)), [inLifecycle, filter, needle]);
 
   const manage = canManageHierarchy && !readOnlyOrg && lifecycleFilter === 'active';
   const openSection = sortedSections.find((s) => s.id === folderId);
@@ -279,18 +247,25 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     const full = project.effectiveAccess === 'full' && !readOnlyOrg;
     const trashed = lifecycle === 'trashed';
     const pinned = Boolean(pinnedProjectIds?.has(project.id));
-    if (!trashed) items.push({ id: 'open', label: 'Open', onSelect: () => onOpenProject(project.id) });
-    if (canPin(project)) items.push({ id: 'pin-toggle', label: pinned ? 'Unpin' : 'Pin', onSelect: () => void onTogglePinProject!(project.id, project.name, pinned) });
-    if (onAddProjectToBoard && !trashed && !readOnlyOrg && !isOffline) items.push({ id: 'board', label: 'Add to Board', onSelect: () => onAddProjectToBoard(project.id, project.name) });
-    if (onCopyProjectLink && !trashed) items.push({ id: 'copy-link', label: 'Copy link', onSelect: () => onCopyProjectLink(project.id) });
+    const add = (group: string, id: string, label: string, icon: React.ReactNode, onSelect: () => void, more: Partial<MenuItem> = {}) => items.push({ group, id, label, icon, onSelect, ...more });
+    const canEdit = (project.effectiveAccess === 'edit' || full) && !readOnlyOrg && !isOffline && lifecycle === 'active' && (!project.syncState || project.syncState === 'server_accepted');
+    if (!trashed) add('open', 'open', 'Open', <FolderIcon size={14} />, () => onOpenProject(project.id), { hint: 'Enter' });
+    if (canPin(project)) add('open', 'pin-toggle', pinned ? 'Unpin' : 'Pin', pinned ? <PinnedIcon size={14} /> : <PinIcon size={14} />, () => void onTogglePinProject!(project.id, project.name, pinned));
+    if (onAddProjectToBoard && !trashed && !readOnlyOrg && !isOffline) add('open', 'board', 'Add to Board', <BoardsIcon size={14} />, () => onAddProjectToBoard(project.id, project.name));
+    if (onCopyProjectLink && !trashed) add('open', 'copy-link', 'Copy Link', <LinkIcon size={14} />, () => onCopyProjectLink(project.id));
+    if (canEdit && onUpdateProject) {
+      add('edit', 'rename', 'Rename', <EditIcon size={14} />, () => setEditing({ project, part: 'name' }));
+      add('edit', 'cover', project.thumbnailUrl ? 'Change cover…' : 'Add cover…', <PictureIcon size={14} />, () => setEditing({ project, part: 'cover' }));
+    }
+    if (canEdit && onEditProjectInformation) add('edit', 'information', 'Edit Project information', <FileTextOutlinedIcon size={14} />, () => onEditProjectInformation(project.id));
     // Reading out one's own work stays possible while the Organisation is read-only.
-    if (onExportProject && project.effectiveAccess === 'full' && !trashed && !isOffline) items.push({ id: 'export', label: 'Export Project Data', onSelect: () => onExportProject(project.id, project.name) });
+    if (onExportProject && project.effectiveAccess === 'full' && !trashed && !isOffline) add('manage', 'export', 'Export Project Data', <ExternalSquare size={14} />, () => onExportProject(project.id, project.name));
     if (!full) return items;
-    if (lifecycle === 'active' && onMoveProject) items.push({ id: 'move', label: 'Move…', onSelect: () => openMoveDialog([project]) });
-    if (lifecycle === 'active' && onArchiveProject) items.push({ id: 'archive', label: 'Archive', onSelect: () => void onArchiveProject(project.id) });
-    if (lifecycle !== 'active' && onRestoreProject) items.push({ id: 'restore', label: trashed ? 'Restore' : 'Restore to Active', onSelect: () => void onRestoreProject(project.id) });
-    // Delete asks before the Project moves to Trash.
-    if (!trashed && onTrashProject) items.push({ id: 'trash', label: 'Delete', deleteShortcut: true, onSelect: () => setTrashTarget(project) });
+    if (lifecycle === 'active' && onMoveProject) add('manage', 'move', 'Move to Section…', <MoveIcon size={14} />, () => openMoveDialog([project]));
+    if (lifecycle === 'active' && onArchiveProject) add('manage', 'archive', 'Archive', <StorageIcon size={14} />, () => void onArchiveProject(project.id));
+    if (lifecycle !== 'active' && onRestoreProject) add('manage', 'restore', trashed ? 'Restore' : 'Restore to Active', <RefreshIcon size={14} />, () => void onRestoreProject(project.id));
+    // It asks before the Project moves to Trash.
+    if (!trashed && onTrashProject) add('trash', 'trash', 'Move to Trash…', <DeleteIcon size={14} />, () => setTrashTarget(project), { deleteShortcut: true, danger: true });
     return items;
   };
   const folderMenu = ({ kind, model }: Folder): MenuItem[] => {
@@ -360,46 +335,36 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     };
   };
 
-  const none = <span className="cw-quiet">—</span>;
-  const cell = (project: ProjectBrowserItem, column: ProjectColumn): React.ReactNode => {
-    const fact = facts?.get(project.id);
-    if (column === 'description') return project.description ? <span className="cw-ws-text" title={project.description}>{project.description}</span> : none;
-    if (column === 'state') {
-      if (project.syncState && project.syncState !== 'server_accepted') return <span data-testid={`project-pending-sync-${project.id}`}><StatusPill tone="warning">Awaiting sync</StatusPill></span>;
-      return !fact?.storage.length ? none : fact.storageReady ? <span className="cw-ws-text">Available</span> : <StatusPill tone="warning">Storage unavailable</StatusPill>;
-    }
-    if (!fact) return none;
-    if (column === 'stage') {
-      const [first, ...others] = fact.stages;
-      return first ? <span className="cw-stage-most" title={fact.stages.map((stage) => `${stage.label}: ${stage.count} ${stage.count === 1 ? 'file' : 'files'}`).join('\n')}><StatusPill tone="accent">{first.label}</StatusPill>{others.length ? <span className="cw-quiet">+{others.length}<span className="cw-sr-only"> more: {others.map((stage) => stage.label).join(', ')}</span></span> : null}</span>
-        : <span className="cw-quiet">Not set</span>;
-    }
-    if (column === 'progress') return <CountProgress done={fact.complete} total={fact.files} />;
-    if (column === 'owner') return fact.createdBy ? <span className="cw-ws-text" title={fact.createdBy}>{fact.createdBy}</span> : none;
-    return fact.storage.length ? <span className="cw-ws-text">{fact.storage.map((kind) => STORAGE_NAMES[kind] ?? kind).join(', ')}</span> : none;
+  const facts1 = (project: ProjectBrowserItem) => {
+    const storage = view.showStorage ? facts?.get(project.id)?.storage.map((kind) => STORAGE_NAMES[kind] ?? kind).join(', ') : undefined;
+    return { description: view.showDescription ? project.description || undefined : undefined, storage: storage || undefined };
   };
+  const waiting = (project: ProjectBrowserItem) => (project.syncState && project.syncState !== 'server_accepted' ? <span data-testid={`project-pending-sync-${project.id}`}><StatusPill tone="warning">Awaiting sync</StatusPill></span> : null);
   const tools = (label: string, items: MenuItem[], pin?: ProjectBrowserItem) => (
     <div role={tiles ? undefined : 'gridcell'} className="cw-ws-tools" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
       {pin && canPin(pin) ? <PinToggle pinned={Boolean(pinnedProjectIds?.has(pin.id))} itemLabel={pin.name} visibility="reveal" testId={`project-pin-btn-${pin.id}`} onToggle={() => void onTogglePinProject!(pin.id, pin.name, Boolean(pinnedProjectIds?.has(pin.id)))} /> : null}
       {items.length ? <PopoverMenu triggerLabel="⋯" inRow ariaLabel={label} items={items} /> : null}
     </div>
   );
-  const [dragWidth, setDragWidth] = useState<{ id: string; width: number } | null>(null);
-  const widthOf = (id: string, first: number) => (dragWidth?.id === id ? dragWidth.width : view.columnWidths?.[id] ?? first);
-  const columns = COLUMNS.filter((column) => !hidden.includes(column.id)).map((column) => ({ ...column, width: widthOf(column.id, column.width) }));
-  const template = `minmax(${widthOf('name', NAME_WIDTH)}px, 1fr) ${columns.map((column) => `${column.width}px`).join(' ')} 72px`;
-  const saveSort = (by: string, next: 'asc' | 'desc') => onChangeView?.({ sortBy: by as 'name', sortDirection: next });
-
   const countText = (row: { count: number; folders: number }) => [row.folders ? `${row.folders} ${row.folders === 1 ? 'Subsection' : 'Subsections'}` : '', `${row.count} ${row.count === 1 ? 'Project' : 'Projects'}`].filter(Boolean).join(', ');
   const labelOf = ({ kind, model }: Folder) => `${kind === 'section' ? 'Section' : 'Subsection'} actions for ${model.name}`;
   const whereIs = (project: ProjectBrowserItem) => [sections.find((s) => s.id === project.sectionId)?.name, subsections.find((s) => s.id === project.subsectionId)?.name].filter(Boolean).join(' / ');
+  /** The name and the picture open the Project with one click. The rest of the row only chooses it. */
+  const opens = (project: ProjectBrowserItem) => (project.lifecycle === 'trashed' ? {} : {
+    onClick: (event: React.MouseEvent) => { if (event.ctrlKey || event.metaKey || event.shiftKey) return; event.stopPropagation(); onOpenProject(project.id); }
+  });
   const renderRow = (row: Row) => {
     if ('project' in row) {
       const { project, depth } = row;
+      const { description, storage } = facts1(project);
       return (
-        <div key={project.id} role="row" aria-level={depth + 1} aria-selected={selected.includes(project.id)} className="cw-pinnable-row cw-ws-row" data-row={project.id} data-testid={`project-row-${project.id}`} style={{ gridTemplateColumns: template }} {...projectEvents(project)}>
-          <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: depth * 22 + 28 }}><ProjectMark project={project} size={22} /><span title={project.name}>{project.name}</span>{project.lifecycle === 'trashed' ? null : <OpenButton name={project.name} onOpen={() => onOpenProject(project.id)} />}</div>
-          {columns.map((column) => <div key={column.id} role="gridcell" data-col={column.id}>{cell(project, column.id)}</div>)}
+        <div key={project.id} role="row" aria-level={depth + 1} aria-selected={selected.includes(project.id)} className="cw-pinnable-row cw-project-row" data-row={project.id} data-testid={`project-row-${project.id}`} style={{ '--cw-depth': depth } as React.CSSProperties} {...projectEvents(project)}>
+          <div role="gridcell" className="cw-project-main">
+            <span className="cw-project-open" {...opens(project)}><ProjectMark name={project.name} url={project.thumbnailUrl} /></span>
+            <span className="cw-project-names"><span className="cw-project-open" data-testid={`project-name-${project.id}`} title={project.name} {...opens(project)}>{project.name}</span>{description ? <span className="cw-quiet" data-testid={`project-description-${project.id}`} title={description}>{description}</span> : null}</span>
+            {waiting(project)}
+          </div>
+          {storage ? <div role="gridcell" className="cw-project-storage" data-testid={`project-storage-${project.id}`}>{storage}</div> : null}
           {tools(`More actions for ${project.name}`, projectMenu(project), project)}
         </div>
       );
@@ -408,12 +373,12 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     const { id, name } = folder.model;
     const open = narrowed || !folded.has(id);
     return (
-      <div key={id} role="row" aria-level={depth + 1} aria-expanded={open} aria-selected={selected.includes(id)} className="cw-ws-folder" data-depth={Math.min(depth, 2)} data-row={id} data-testid={`hierarchy-${folder.kind}-${id}`} {...folderEvents(folder)}>
-        <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: depth * 22 }}>
+      <div key={id} role="row" aria-level={depth + 1} aria-expanded={open} aria-selected={selected.includes(id)} className="cw-group-row" data-depth={Math.min(depth, 1)} data-row={id} data-testid={`hierarchy-${folder.kind}-${id}`} style={{ '--cw-depth': depth } as React.CSSProperties} {...folderEvents(folder)}>
+        <div role="gridcell" className="cw-project-main">
           <AntButton type="text" size="small" className="cw-fold" aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} disabled={narrowed} onClick={(event) => { event.stopPropagation(); toggle(id); }} onDoubleClick={(event) => event.stopPropagation()}><ChevronIcon expanded={open} size={12} /></AntButton>
-          <FolderMark /><span title={name}>{name}</span>
+          <span className="cw-group-name" title={name}>{name}</span><span className="cw-quiet" title={countText(row)}>({row.count})<span className="cw-sr-only"> {row.count === 1 ? 'Project' : 'Projects'}</span></span>
         </div>
-        <div role="gridcell" className="cw-ws-count"><OpenButton name={name} onOpen={() => onOpenFolder?.(id)} /><span>{countText(row)}</span></div>
+        <OpenButton name={name} onOpen={() => onOpenFolder?.(id)} />
         {tools(labelOf(folder), folderMenu(folder))}
       </div>
     );
@@ -421,12 +386,19 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const renderTile = (row: Row) => {
     if ('project' in row) {
       const { project } = row;
-      return <ExplorerTile key={project.id} id={project.id} kind="project" name={project.name} testId={`project-row-${project.id}`} selected={selected.includes(project.id)} icon={<ProjectMark project={project} size={34} />}
-        note={narrowed ? whereIs(project) : undefined} marks={project.syncState && project.syncState !== 'server_accepted' ? cell(project, 'state') : undefined} tools={tools(`More actions for ${project.name}`, projectMenu(project), project)}
-        description={project.description || <span className="cw-quiet">No description yet</span>} stage={cell(project, 'stage')} progress={cell(project, 'progress')} {...projectEvents(project)} />;
+      const { description, storage } = facts1(project);
+      return <ExplorerTile key={project.id} id={project.id} kind="project" name={project.name} testId={`project-row-${project.id}`} selected={selected.includes(project.id)} icon={<ProjectMark name={project.name} url={project.thumbnailUrl} large />}
+        note={narrowed ? whereIs(project) : undefined} marks={waiting(project)} tools={tools(`More actions for ${project.name}`, projectMenu(project), project)}
+        description={description ? <span title={description}>{description}</span> : undefined} storage={storage} {...projectEvents(project)} {...(project.lifecycle === 'trashed' ? {} : {
+          onClick: (event: React.MouseEvent<HTMLDivElement>) => {
+            // As in the list: the picture and the name open, the space around them chooses.
+            if (event.target instanceof Element && event.target.closest('.cw-tile-icon, .cw-tile-title > strong') && !event.ctrlKey && !event.metaKey && !event.shiftKey) onOpenProject(project.id);
+            else if (phone) onOpenProject(project.id); else choose(project.id, event);
+          }
+        })} />;
     }
     const { folder } = row;
-    return <ExplorerTile key={folder.model.id} id={folder.model.id} kind="folder" name={folder.model.name} testId={`hierarchy-${folder.kind}-${folder.model.id}`} selected={selected.includes(folder.model.id)} icon={<FolderMark size={30} />}
+    return <ExplorerTile key={folder.model.id} id={folder.model.id} kind="folder" name={folder.model.name} testId={`hierarchy-${folder.kind}-${folder.model.id}`} selected={selected.includes(folder.model.id)} icon={<FolderMark size={40} />}
       note={countText(row)} tools={tools(labelOf(folder), folderMenu(folder))} {...folderEvents(folder)} />;
   };
 
@@ -436,8 +408,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const allPinned = chosenProjects.every((p) => pinnedProjectIds?.has(p.id));
   const clearFilters = () => { setFilter({}); setSearch(''); };
   const chips = [
-    ...(filter.stage ? [{ id: 'stage', label: `Stage: ${filter.stage}`, onRemove: () => setFilter({ ...filter, stage: undefined }) }] : []),
-    ...(filter.mine ? [{ id: 'mine', label: 'Projects I work on', onRemove: () => setFilter({ ...filter, mine: undefined }) }] : [])
+    ...(filter.mine ? [{ id: 'mine', label: 'Projects I work on', onRemove: () => setFilter({}) }] : [])
   ];
   const menuProject = menu ? projectById.get(menu.id) : undefined;
   const menuRow = menu ? rows.find((row) => idOf(row) === menu.id) : undefined;
@@ -446,7 +417,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const empty = inLifecycle.length === 0 && (lifecycleFilter !== 'active' || sections.length === 0 || !canManageHierarchy);
   /** In a Section, its own Projects. */
   const here = !folderId || missing ? inLifecycle.length : inLifecycle.filter((p) => p.sectionId === folderId || p.subsectionId === folderId).length;
-  const rowHeight = useRowHeight();
   const modalSubsections = moveSectionId ? sortedSubsections.filter((s) => s.sectionId === moveSectionId) : [];
 
   return (
@@ -459,27 +429,23 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
             { id: 'active', label: 'Active', testId: 'projects-filter-active' }, { id: 'archived', label: 'Archived', testId: 'projects-filter-archived' }, { id: 'trashed', label: 'Trash', testId: 'projects-filter-trashed' }]} />
         ) : null}
         <div className="cw-projects-new">
+          {inLifecycle.length || narrowed ? (
+            <>
+              <FindField label="Search Projects" value={search} onChange={setSearch} testId="projects-search" />
+              <ViewPanel plain ariaLabel="View" testId="projects-view" count={chips.length}>
+                <LayoutChoice value={tiles ? 'tiles' : 'details'} onChange={(viewMode) => onChangeView?.({ viewMode })} />
+                <ShowChoice heading="Show" options={[['description', 'Description'], ['storage', 'Storage']]} shown={(id) => Boolean(id === 'description' ? view.showDescription : view.showStorage)} onToggle={(id, on) => onChangeView?.(id === 'description' ? { showDescription: on } : { showStorage: on })} />
+                {tiles || !folderIds.length ? null : <FoldChoice expanded={narrowed || !folderIds.some((id) => folded.has(id))} collapsed={narrowed || folderIds.every((id) => folded.has(id))} onExpand={() => saveFolded(new Set())} onCollapse={() => saveFolded(new Set([...sections, ...subsections].map((s) => s.id)))} />}
+                <div className="cw-view-group"><strong>Only</strong><Checkbox checked={Boolean(filter.mine)} onChange={(event) => setFilter({ mine: event.target.checked || undefined })}>Projects I work on</Checkbox></div>
+                <Button data-testid="reset-view" onClick={() => { setFolded(new Set()); onChangeView?.({ viewMode: 'details', showDescription: false, showStorage: false, collapsed: [] }); }}>Reset View</Button>
+              </ViewPanel>
+            </>
+          ) : null}
           {canCreateProject && onOpenNewProject ? <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>+ New Project</Button> : null}
           {manage && onCreateSection ? <OverflowMenu label="Projects page actions" actions={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]} /> : null}
         </div>
       </div>
 
-      {inLifecycle.length || narrowed ? (
-        <div className="cw-page-toolbar" data-testid="projects-toolbar">
-          <FindField label="Search Projects" value={search} onChange={setSearch} testId="projects-search" />
-          <SortMenu testId="projects-sort" fields={SORT_FIELDS} by={sortBy} direction={direction} onChange={saveSort} />
-          <ViewPanel align="start" label="Filter" ariaLabel="Filter Projects" count={chips.length} testId="projects-filter">
-            <ViewSelect label="Stage" value={filter.stage ?? ''} onChange={(stage) => setFilter({ ...filter, stage: stage || undefined })} options={[['', 'All'], ...stagesInUse.map((stage) => [stage, stage] as const)]} />
-            <Checkbox checked={Boolean(filter.mine)} onChange={(event) => setFilter({ ...filter, mine: event.target.checked || undefined })}>Projects I work on</Checkbox>
-          </ViewPanel>
-          <ViewSwitch value={tiles ? 'tiles' : 'details'} onChange={(viewMode) => onChangeView?.({ viewMode })} />
-          {tiles || !folderIds.length ? null : <FoldButtons expanded={narrowed || !folderIds.some((id) => folded.has(id))} collapsed={narrowed || folderIds.every((id) => folded.has(id))} onExpand={() => saveFolded(new Set())} onCollapse={() => saveFolded(new Set([...sections, ...subsections].map((s) => s.id)))} />}
-          <ViewPanel label="More" ariaLabel="What the list shows" testId="projects-view">
-            {tiles ? null : <><strong>Columns</strong><ColumnChoices columns={COLUMNS} hidden={hidden} onHidden={(hiddenColumns) => onChangeView?.({ hiddenColumns })} /><ViewHeading>View</ViewHeading></>}
-            <Button onClick={() => onChangeView?.({ viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: [], columnWidths: {} })}>Reset view</Button>
-          </ViewPanel>
-        </div>
-      ) : null}
       <FilterChips chips={chips} onClear={clearFilters} />
       {lifecycleFilter === 'trashed' && inLifecycle.length ? <p className="cw-note">Deleted Projects remain in Trash for 30 days. Physical files on external storage are never deleted.</p> : null}
 
@@ -496,20 +462,11 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
             message={lifecycleFilter === 'archived' ? 'Archived Projects remain viewable read-only here until restored.' : 'Projects stay in Trash for 30 days. Their files stay in your storage.'} />
         )
       ) : (
-        <div className={tiles ? 'cw-tiles' : 'cw-ws-list'} role={tiles ? 'grid' : 'treegrid'} aria-multiselectable aria-label="Projects" data-testid={sections.length ? 'shared-hierarchy-sections' : undefined} style={{ '--cw-row': `${rowHeight}px`, '--cw-list-width': listWidth([widthOf('name', NAME_WIDTH), ...columns.map((column) => column.width)]) } as React.CSSProperties}
+        <div className={tiles ? 'cw-tiles' : 'cw-project-list'} role={tiles ? 'grid' : 'treegrid'} aria-multiselectable aria-label="Projects" data-testid={sections.length ? 'shared-hierarchy-sections' : undefined}
           onFocus={keys.onFocus} onKeyDown={keys.onKeyDown} onScroll={scroll.onScroll} ref={(node) => { box.current = node; keys.ref.current = node; scroll.ref(node); }}>
           {tiles ? (
-            <>
-              <div className="cw-tile-grid" role="presentation">{rows.filter((row) => 'folder' in row).map(renderTile)}</div>
-              <div className="cw-tile-grid" role="presentation">{rows.filter((row) => 'project' in row).map(renderTile)}</div>
-            </>
-          ) : (
-            <>
-              <ColumnHeads testId="projects-column-header" template={template} sortBy={sortBy} direction={direction} onSort={saveSort} columns={[{ id: 'name', label: 'Name', sort: 'name', width: widthOf('name', NAME_WIDTH) }, ...columns]}
-                onWidth={(id, width, done) => { setDragWidth(done ? null : { id, width }); if (done) onChangeView?.({ columnWidths: { ...view.columnWidths, [id]: width } }); }} />
-              {rows.map(renderRow)}
-            </>
-          )}
+            <div className="cw-tile-grid" role="presentation">{rows.map(renderTile)}</div>
+          ) : rows.map(renderRow)}
           {drag.active && sections.length && !folderId ? <div className="cw-ws-none" data-testid="hierarchy-ungrouped" {...placeTarget(null, null)}>Drop here to take a Project out of its Section</div> : null}
           {!rows.length ? <p className="cw-ws-none">{narrowed ? <>No Project matches. <Button variant="ghost" onClick={clearFilters}>Clear search and filters</Button></> : 'No Projects here yet.'}</p> : null}
         </div>
@@ -523,6 +480,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         </SelectionBar>
       ) : null}
       <ContextMenu open={menuItems.length > 0} x={menu?.x ?? 0} y={menu?.y ?? 0} ariaLabel={menuProject ? `Project actions for ${menuProject.name}` : 'Section actions'} items={menuItems} onClose={() => setMenu(null)} />
+
+      {editing && onUpdateProject ? <EditProjectDialog project={editing.project} part={editing.part} onSave={(patch) => onUpdateProject(editing.project.id, patch)} onClose={() => setEditing(null)} /> : null}
 
       <Dialog
         open={moveTargets.length > 0}

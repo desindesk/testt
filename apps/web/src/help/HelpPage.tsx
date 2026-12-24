@@ -7,7 +7,7 @@ import { HELP_CATEGORIES, HELP_TOPICS, type HelpTopic } from './helpTopics';
 
 /** What each page is called when its ? button opens Help. */
 const PAGE_NAMES: Record<string, string> = {
-  home: 'Home', projects: 'Projects', work_space: 'Work Space', about: 'About', notes: 'Notes', documents: 'Documents', dashboard: 'the Dashboard', team: 'Project Team',
+  home: 'Home', projects: 'Projects', work_space: 'Project Work Space', about: 'About', notes: 'Notes', documents: 'Documents', dashboard: 'the Dashboard', team: 'Project Team',
   tasks: 'Tasks', schedule: 'Schedule', meetings: 'Meetings', boards: 'Boards', library: 'Library', people: 'People', contacts: 'Contacts', chat: 'Chat', search: 'Search',
   notifications: 'Notifications', org_settings: 'Organisation Settings', preferences: 'Settings', notifications_settings: 'Notification settings', shortcuts: 'Keyboard shortcuts', security: 'Account & Security'
 };

@@ -272,11 +272,11 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         )}
       </div>
           ) },
-          { id: 'work_space', label: 'Work Space', required: true, content: (
+          { id: 'work_space', label: 'Project Work Space', required: true, content: (
       <div className="cw-dash-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
-            Work Space ({data.workSpace.totalFiles} files)
+            Project Work Space ({data.workSpace.totalFiles} files)
           </h2>
         </div>
 
@@ -285,13 +285,13 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
             <SemanticBanner
               tone="warning"
               announce
-              title={`Incomplete coverage: ${data.workSpace.unavailableConnections} Work Space source(s) unavailable.`}
+              title={`Incomplete coverage: ${data.workSpace.unavailableConnections} Project Work Space source(s) unavailable.`}
             />
           </div>
         ) : null}
 
         {data.workSpace.totalFiles === 0 ? (
-          <div style={{ color: 'var(--cw-text-secondary)' }}>No indexed Work Space files yet.</div>
+          <div style={{ color: 'var(--cw-text-secondary)' }}>No files in Project Work Space yet.</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 'var(--cw-space-4)' }}>
             <DistributionChart

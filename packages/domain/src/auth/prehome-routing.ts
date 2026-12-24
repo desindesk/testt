@@ -17,6 +17,7 @@ export type PreHomeRouteDestination =
 
 const ALLOWED_DEEP_LINK_PREFIXES = [
   '/home',
+  '/workspace',
   '/my-work',
   '/projects',
   '/chat',

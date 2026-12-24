@@ -30,6 +30,7 @@ import { RecentlyDeletedDialog, ReferencePickerDialog, ScheduleActionDialog, Sen
 import { ParticipantList, RsvpButtons, deleteScheduleItem, describeWhen, linkOf, removalActions } from '../schedule/ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from '../schedule/scheduleActions';
 import { Input, Checkbox } from 'antd';
+import { usePinItem } from '../components/PinRecords';
 
 export interface MeetingWorkspaceData {
   meeting: ScheduleItemSummary;
@@ -178,6 +179,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   onAddRelatedItem,
   onRemoveRelatedItem
 }) => {
+  const pinItem = usePinItem();
   const [creating, setCreating] = useState(false);
   const place = `meetings:${currentProjectId ?? 'my_work'}`;
   const [filterTime, setFilterTime] = useRemembered<'all' | 'upcoming' | 'past'>(`${place}:time`, 'all');
@@ -237,6 +239,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     const removal = removalActions(meeting, actions, (action) => { if (action === 'trash') void onSelectMeeting(null); });
     const meetingActions = [
       { id: 'copy-link', label: 'Copy link', onSelect: () => void onCopyLink(meeting.id).then(() => showToast('Link copied. It opens only for people who can already see this Meeting.'), () => setErrorBanner('The link could not be copied.')) },
+      ...(isRestricted ? [] : pinItem({ kind: 'meeting', id: meeting.id, projectId: meeting.projectId ?? null, label: meeting.title })),
       ...(!isRestricted ? [{ id: 'board', label: 'Add to Board', onSelect: () => onAddToBoard(meeting) }] : []),
       ...(!isRestricted && meeting.permissions.canTakeOverOrganiser ? [{ id: 'take-over', label: 'Become organiser', onSelect: () => attempt(actions.takeOver(meeting.id), 'You could not become the organiser.') }] : []),
       ...(!isRestricted && meeting.permissions.canCancel && meeting.status !== 'cancelled' ? [{ id: 'cancel', label: 'Cancel Meeting', onSelect: () => setPendingAction(removal.cancel) }] : []),

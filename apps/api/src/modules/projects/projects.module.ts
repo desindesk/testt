@@ -36,6 +36,8 @@ import {
   SetProjectLinkedTeamRequestSchema,
   UpdateProjectAboutRequest,
   UpdateProjectAboutRequestSchema,
+  UpdateProjectDetailsRequest,
+  UpdateProjectDetailsRequestSchema,
   UpdateProjectGroupRequest,
   UpdateProjectGroupRequestSchema,
   UpdateProjectSectionRequest,
@@ -2024,6 +2026,25 @@ export class ProjectsService {
     return { removed: true as const };
   }
 
+  async updateDetails(auth: AuthenticatedRequestContext, projectId: string, input: UpdateProjectDetailsRequest): Promise<{ projectId: string; name: string; thumbnailUrl: string | null; rowRevision: number }> {
+    const actor = this.policy.toActorContext(auth);
+    return this.db.withTransaction(async (tx) => {
+      await this.policy.assertProjectAction(tx, auth, projectId, 'edit_metadata');
+      const row = (await tx.query<{ name: string; thumbnail_url: string | null; section_id: string | null; subsection_id: string | null; lifecycle: string; row_revision: string }>(
+        `UPDATE projects SET name = COALESCE($3, name), thumbnail_url = CASE WHEN $4 THEN $5 ELSE thumbnail_url END, row_revision = row_revision + 1, updated_at = now()
+          WHERE id = $1 AND org_id = $2 RETURNING name, thumbnail_url, section_id, subsection_id, lifecycle, row_revision::text`,
+        [projectId, actor.orgId, input.name ?? null, input.coverUrl !== undefined, input.coverUrl ?? null]
+      )).rows[0]!;
+      await tx.query(
+        `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+         VALUES ($1, 'org_shared', 'project', $2, $3, 'upsert', $4::jsonb)`,
+        [actor.orgId, projectId, Number(row.row_revision), JSON.stringify({ id: projectId, name: row.name, sectionId: row.section_id, subsectionId: row.subsection_id, lifecycle: row.lifecycle })]
+      );
+      await this.auditJobs.appendAudit(tx, { orgId: actor.orgId, actorAccountId: actor.accountId, targetKind: 'project', targetId: projectId, action: 'project_details_updated', metadata: { renamed: input.name !== undefined, coverChanged: input.coverUrl !== undefined } });
+      return { projectId, name: row.name, thumbnailUrl: row.thumbnail_url, rowRevision: Number(row.row_revision) };
+    });
+  }
+
   async transitionLifecycle(
     auth: AuthenticatedRequestContext,
     projectId: string,
@@ -2336,6 +2357,15 @@ export class ProjectsController {
     @Body(new ZodValidationPipe(MoveProjectHierarchyRequestSchema)) body: MoveProjectHierarchyRequest
   ) {
     return this.projectsService.moveProjectHierarchy(auth, projectId, body);
+  }
+
+  @Patch(':projectId')
+  updateDetails(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Body(new ZodValidationPipe(UpdateProjectDetailsRequestSchema)) body: UpdateProjectDetailsRequest
+  ) {
+    return this.projectsService.updateDetails(auth, projectId, body);
   }
 
   @Put(':projectId/about')

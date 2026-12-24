@@ -13,7 +13,7 @@ import {
 afterEach(cleanup);
 
 describe('Master Product Functionality Update', () => {
-  it('renders only Home, My Work, Projects, Library in main header and keeps Chat out of header', () => {
+  it('renders only Home, Workspace, Projects, Library in main header and keeps Chat out of header', () => {
     render(
       <DesignSystemProvider appearance="light">
         <GlobalHeader
@@ -35,7 +35,7 @@ describe('Master Product Functionality Update', () => {
       </DesignSystemProvider>
     );
     expect(screen.getByRole('button', { name: 'Home' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'My Work' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Workspace' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Projects' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Library' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();

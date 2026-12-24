@@ -164,7 +164,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         connections: []
       })
     );
-    expect(htmlEdit).toContain('Work Space starts empty');
+    expect(htmlEdit).toContain('No files in this Project yet');
     expect(htmlEdit).toContain('Add Files');
     expect(htmlEdit).toContain('Add Folder');
     expect(htmlEdit).toContain('New Folder');
@@ -179,7 +179,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         connections: []
       })
     );
-    expect(htmlView).toContain('Work Space (View Only)');
+    expect(htmlView).toContain('No files yet');
     expect(htmlView).not.toContain('Add Files');
     expect(htmlView).not.toContain('Add Folder');
     expect(htmlView).not.toContain('+ New Folder');
@@ -335,9 +335,8 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
     expect(html).toContain('Description');
     expect(html).toContain('Stage');
     expect(html).toContain('Progress');
-    expect(html).toContain('Reference No.');
-    expect(html).toContain('Application');
-    expect(html).toContain('AutoCAD');
+    // Only the approved columns. The rest is in File Details (owner decision 2026-12-24).
+    for (const gone of ['Reference No.', 'A-100', 'Application', 'AutoCAD', 'Availability', 'Size', 'Modified']) expect(html, gone).not.toContain(gone);
     expect(html).not.toContain('Grid view');
 
     // The numbers are on the Dashboard itself. The Project frame around it only holds the name and the tabs.
@@ -352,7 +351,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         } as ProjectDashboardPayload
       })
     );
-    expect(dashHtml).toContain('Work Space (2 files)');
+    expect(dashHtml).toContain('Project Work Space (2 files)');
     expect(dashHtml).toContain('Not set: 1');
     expect(dashHtml).toContain('Not Started: 0');
     expect(dashHtml).toContain('In Progress: 1');
