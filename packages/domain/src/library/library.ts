@@ -50,6 +50,8 @@ export interface LibraryEntry {
   hiddenFromSection: boolean;
   isDisconnected: boolean;
   storageLocationLabel: string | null;
+  /** In a folder on another computer, so it cannot be opened here. */
+  elsewhere?: boolean;
   fileSizeBytes: number | null;
   lastModifiedAt: string | null;
   fileType: string | null;
@@ -363,7 +365,7 @@ export function resolveLibraryAllowedActions(params: {
   scope: LibraryScopeKind;
   entry: Pick<
     LibraryEntry,
-    'isDirectory' | 'isFolderRoot' | 'parentRelativePath' | 'hiddenFromSection' | 'availability'
+    'isDirectory' | 'isFolderRoot' | 'parentRelativePath' | 'hiddenFromSection' | 'availability' | 'elsewhere'
   >;
   orgRole: OrganisationRole;
   orgLifecycle: OrganisationLifecycle;
@@ -404,7 +406,7 @@ export function resolveLibraryAllowedActions(params: {
     entry.availability === 'available' || entry.availability === 'unindexed_unsupported';
 
   // Open original (non-directories only)
-  if (!entry.isDirectory && isPhysicallyAvailable && providerCanRead && !isRevoked) {
+  if (!entry.isDirectory && (isPhysicallyAvailable || entry.elsewhere) && providerCanRead && !isRevoked) {
     actions.push('open');
   }
   actions.push('details');

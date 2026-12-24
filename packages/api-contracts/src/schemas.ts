@@ -395,14 +395,19 @@ export const CreateSourceInclusionRequestSchema = z.object({
     'meeting_attachment',
     'personal_workspace'
   ]),
-  physicalIdentityId: z.string().uuid(),
+  /** The id this item already has on the computer, so both sides name it the same and a repeated request adds nothing. */
+  id: z.string().uuid().toLowerCase().optional(),
+  physicalIdentityId: z.string().uuid().optional(),
+  /** The same for one file in every section of one person. Used instead of physicalIdentityId. */
+  localIdentityId: z.string().uuid().toLowerCase().optional(),
   isFolderRoot: z.boolean(),
   relativePath: z.string().max(1000).default(''),
   parentRelativePath: z.string().max(1000).default(''),
   isDirectory: z.boolean().optional(),
   displayNameSnapshot: z.string().max(255).optional(),
-  modifiedAtSource: z.string().datetime().optional()
-});
+  modifiedAtSource: z.string().datetime().optional(),
+  sizeBytes: z.number().int().nonnegative().optional()
+}).refine((value) => value.physicalIdentityId || value.localIdentityId, 'The file is not named');
 export type CreateSourceInclusionRequest = z.infer<typeof CreateSourceInclusionRequestSchema>;
 
 /** What is in a registered folder: names and places inside the folder, never where the folder is on the computer. */

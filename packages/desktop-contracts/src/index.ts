@@ -135,8 +135,8 @@ export const ConnectSourceInputSchema = z.object({
     'personal_workspace'
   ]),
   scopeOwnership: z.enum(['personal', 'organisation']).default('organisation'),
-  /** The person says that this is the Project folder the server already knows from another computer. */
-  mapsExisting: z.boolean().optional()
+  /** The person says that this is the folder a colleague added on another computer, which the server knows by this id. */
+  mapsConnectionId: SafeNonEmptyIdSchema.optional()
 });
 export type ConnectSourceInput = z.infer<typeof ConnectSourceInputSchema>;
 
@@ -440,6 +440,10 @@ export interface DesktopSourceConnectionSummary {
   isFolderRoot: boolean;
   state: DesktopSourceStatus['state'];
   entryCount: number;
+  /** What the server calls this folder or file, once it knows it. */
+  serverConnectionId?: string;
+  /** The server was told that it is disconnected, and not yet that it is back. */
+  withdrawn?: boolean;
   /** Where the folder is on this computer. Never sent to the server. */
   storageLocationLabel?: string;
   lastCheckedAt: string;

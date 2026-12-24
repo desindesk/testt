@@ -128,6 +128,17 @@ export class SourcesService {
     if (auth.activeMembership!.orgLifecycle !== 'active') throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only');
   }
 
+  /** What this person took out in a browser. Their desktop app still sees the real files, so it has to be told. */
+  private async removedByOwner(actor: { orgId: string; accountId: string }, sectionScope: SectionScopeKind, projectId: string | null): Promise<string[]> {
+    const rows = await this.db.query<{ id: string }>(
+      `SELECT si.id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id
+        WHERE si.org_id = $1 AND si.section_scope = $2 AND si.project_id IS NOT DISTINCT FROM $3 AND sc.owner_account_id = $4
+          AND si.disconnected_at IS NOT NULL AND NOT si.gone_from_storage AND sc.disconnected_at IS NULL`,
+      [actor.orgId, sectionScope, projectId, actor.accountId]
+    );
+    return rows.rows.map((row) => row.id);
+  }
+
   /** The one rule for changing a registration. Anything it does not know is refused. */
   private async assertCanManageInclusion(auth: AuthenticatedRequestContext, inc: { project_id: string | null; section_scope: SectionScopeKind; owner_account_id: string }) {
     const actor = this.policy.toActorContext(auth);
@@ -476,6 +487,7 @@ export class SourcesService {
   async createInclusion(auth: AuthenticatedRequestContext, input: CreateSourceInclusionRequest) {
     const actor = this.policy.toActorContext(auth);
     const connection = await this.findConnection(auth, input.connectionId);
+    const identityId = input.localIdentityId ? this.identityOf(actor, input.localIdentityId) : input.physicalIdentityId!;
     if (input.sectionScope === 'personal_workspace') {
       this.assertPersonalWrites(auth);
       if (input.projectId) throw new DomainError('VALIDATION_ERROR', 'A Workspace file belongs to no Project');
@@ -484,9 +496,9 @@ export class SourcesService {
         `SELECT si.id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id
           WHERE si.org_id = $1 AND sc.owner_account_id = $2 AND si.section_scope = 'personal_workspace' AND si.physical_identity_id = $3 AND si.disconnected_at IS NULL
           LIMIT 1`,
-        [actor.orgId, actor.accountId, input.physicalIdentityId]
+        [actor.orgId, actor.accountId, identityId]
       );
-      if (known.rows[0]) return { inclusionId: known.rows[0].id };
+      if (known.rows[0] && !input.id) return { inclusionId: known.rows[0].id };
     } else if (input.sectionScope === 'organisation_library') {
       this.policy.assertOrgAction(auth, actor.orgId, 'manage_org_library');
     } else if (input.projectId) {
@@ -505,7 +517,7 @@ export class SourcesService {
             AND physical_identity_id = $2
             AND disconnected_at IS NULL
           LIMIT 1`,
-        [actor.orgId, input.physicalIdentityId]
+        [actor.orgId, identityId]
       );
       if (masterCheck.rows.length > 0) {
         throw new DomainError(
@@ -516,19 +528,31 @@ export class SourcesService {
       }
     }
 
-    const inclusionId = crypto.randomUUID();
+    const inclusionId = input.id ?? crypto.randomUUID();
+    if (input.id) {
+      const known = (await this.db.query<{ connection_id: string }>('SELECT connection_id FROM source_inclusions WHERE id = $1', [input.id])).rows[0];
+      if (known && known.connection_id !== input.connectionId) throw new DomainError('CONFLICT', 'An item belongs to another folder');
+      if (known) return { inclusionId };
+    }
+    if (input.localIdentityId) {
+      await this.db.query(
+        `INSERT INTO physical_source_identities (id, org_id, provider_kind, size_bytes, last_verified_name, is_directory) VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (id) DO UPDATE SET size_bytes = EXCLUDED.size_bytes, last_verified_name = EXCLUDED.last_verified_name, last_verified_at = now()`,
+        [identityId, actor.orgId, connection.provider_kind, input.sizeBytes ?? null, input.displayNameSnapshot ?? 'File', input.isDirectory ?? input.isFolderRoot]
+      );
+    }
     await this.db.query(
       `INSERT INTO source_inclusions (
          id, org_id, connection_id, project_id, section_scope, physical_identity_id, is_folder_root,
          relative_path, parent_relative_path, is_directory, display_name_snapshot, modified_at_source
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO NOTHING`,
       [
         inclusionId,
         actor.orgId,
         input.connectionId,
         input.projectId ?? null,
         input.sectionScope,
-        input.physicalIdentityId,
+        identityId,
         input.isFolderRoot,
         input.relativePath ?? '',
         input.parentRelativePath ?? '',
@@ -1077,6 +1101,7 @@ export class SourcesService {
     );
 
     return {
+      removedIds: await this.removedByOwner(actor, 'organisation_library', null),
       entries,
       connections: Array.from(connSummaryMap.values()),
       needsAttentionConnectionCount: attentionConnections.size
@@ -1534,6 +1559,7 @@ export class SourcesService {
         : undefined;
 
     return {
+      removedIds: await this.removedByOwner(actor, sectionScope, projectId),
       entries: enrichedEntries,
       connections: Array.from(connSummaryMap.values()),
       approvedStages: stages,
@@ -1873,6 +1899,12 @@ export class SourcesService {
     return { inclusionId, hiddenFromSection: input.hiddenFromSection };
   }
 
+  /** The account is part of the key, so nobody can point at an identity of someone else. */
+  private identityOf(actor: { orgId: string; accountId: string }, localIdentityId: string): string {
+    const key = crypto.createHash('sha256').update(`${actor.orgId}:${actor.accountId}:${localIdentityId}`).digest('hex');
+    return `${key.slice(0, 8)}-${key.slice(8, 12)}-5${key.slice(13, 16)}-a${key.slice(17, 20)}-${key.slice(20, 32)}`;
+  }
+
   private async inclusionToManage(auth: AuthenticatedRequestContext, inclusionId: string) {
     const actor = this.policy.toActorContext(auth);
     const inc = (await this.db.query<{ project_id: string | null; section_scope: SectionScopeKind; owner_account_id: string; connection_id: string; relative_path: string; is_directory: boolean }>(
@@ -1927,7 +1959,7 @@ export class SourcesService {
     }
     const root = (await this.db.query<{ project_id: string | null; section_scope: SectionScopeKind; physical_identity_id: string }>(
       `SELECT si.project_id, si.section_scope, si.physical_identity_id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id
-        WHERE si.connection_id = $1 AND si.org_id = $2 AND si.is_folder_root AND si.relative_path = '' AND si.section_scope IN ('work_space', 'personal_workspace')
+        WHERE si.connection_id = $1 AND si.org_id = $2 AND si.is_folder_root AND si.relative_path = '' AND si.section_scope IN ('work_space', 'project_documents', 'project_library', 'organisation_library', 'personal_workspace')
           AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL LIMIT 1`,
       [connectionId, actor.orgId]
     )).rows[0];
@@ -1937,10 +1969,8 @@ export class SourcesService {
     const ids = input.items.map((item) => item.id);
     const rows = JSON.stringify(input.items.map((item) => {
       const cut = item.relativePath.lastIndexOf('/');
-      // The account is part of the key, so nobody can point at an identity of someone else.
-      const key = crypto.createHash('sha256').update(`${actor.orgId}:${actor.accountId}:${item.identityId}`).digest('hex');
       return {
-        id: item.id, identity_id: `${key.slice(0, 8)}-${key.slice(8, 12)}-5${key.slice(13, 16)}-a${key.slice(17, 20)}-${key.slice(20, 32)}`,
+        id: item.id, identity_id: this.identityOf(actor, item.identityId),
         path: item.relativePath, parent: cut < 0 ? '' : item.relativePath.slice(0, cut), name: item.relativePath.slice(cut + 1),
         is_directory: item.isDirectory, size_bytes: item.sizeBytes ?? null, modified_at: item.modifiedAt ?? null, hidden: item.hidden
       };

@@ -6,7 +6,7 @@ import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import { formatDateTime } from '../components/dateTime';
 import {
-  DeleteFileDialog, eachFile, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon, FileIcon, FolderIcon, PictureIcon } from '../components/Icons';
@@ -77,13 +77,8 @@ export interface LibraryViewProps {
     entry: LibraryEntry;
     description: string;
   }) => Promise<void>;
-  onCopyToProject?: (input: {
-    entry: LibraryEntry;
-    destinationProjectId: string;
-    destinationSectionScope: 'project_library' | 'work_space';
-    destinationConnectionId: string;
-    targetName: string;
-  }) => Promise<void>;
+  /** Makes a separate copy in a folder of a Project. The file in the Library stays as it is. */
+  onCopyToProject?: (entry: LibraryEntry, destination: 'project_library' | 'work_space') => void;
   onRenameEntry: (input: {
     entry: LibraryEntry;
     targetName: string;
@@ -206,12 +201,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [renameTarget, setRenameTarget] = useState<LibraryEntry | null>(null);
   const [transfer, setTransfer] = useState<{ operation: 'move' | 'copy'; files: LibraryEntry[] } | null>(null);
   const [elsewhere, setElsewhere] = useState<LibraryEntry | null>(null);
-  const [copyToProjTarget, setCopyToProjTarget] = useState<{
-    entry: LibraryEntry;
-    destinationSectionScope: 'project_library' | 'work_space';
-  } | null>(null);
-  const [copyToProjId, setCopyToProjId] = useState(editableProjects[0]?.projectId ?? '');
-  const [copyToDestConnId, setCopyToDestConnId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<LibraryEntry | null>(null);
   const [manageSourcesOpen, setManageSourcesOpen] = useState(false);
   const [locateTarget, setLocateTarget] = useState<LibraryEntry | null>(null);
@@ -294,14 +283,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           }
           break;
         case 'copy_to_project_library':
-          setCopyToProjTarget({ entry, destinationSectionScope: 'project_library' });
-          setCopyToProjId(editableProjects[0]?.projectId ?? '');
-          setCopyToDestConnId(activeConnections[0]?.connectionId ?? '');
+          onCopyToProject?.(entry, 'project_library');
           break;
         case 'copy_to_work_space':
-          setCopyToProjTarget({ entry, destinationSectionScope: 'work_space' });
-          setCopyToProjId(editableProjects[0]?.projectId ?? '');
-          setCopyToDestConnId(activeConnections[0]?.connectionId ?? '');
+          onCopyToProject?.(entry, 'work_space');
           break;
         case 'rename':
           setRenameTarget(entry);
@@ -620,7 +605,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <FolderIcon size={16} />
                   <strong style={{ fontSize: '14px' }}>{node.entry.displayName}</strong>
                   {!isReachable(node.entry) ? (
-                    <StatusPill tone="warning">Last seen contents</StatusPill>
+                    <StatusPill tone={node.entry.elsewhere ? 'neutral' : 'warning'}>{node.entry.elsewhere ? ELSEWHERE : 'Last seen contents'}</StatusPill>
                   ) : null}
                 </div>
                 <div
@@ -1195,69 +1180,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         items={menuEntry ? buildMenuItems(menuEntry) : []}
         onClose={() => setContextMenu(null)}
       />
-
-      {/* Copy to Project (Copy-First Rule) Dialog */}
-      <Dialog
-        open={Boolean(copyToProjTarget)}
-        title={
-          copyToProjTarget?.destinationSectionScope === 'work_space'
-            ? 'Copy to Project Work Space'
-            : 'Copy to Project Library'
-        }
-        onClose={() => setCopyToProjTarget(null)}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            This makes a separate copy. The file in the Library stays as it is.
-          </p>
-          <Select
-            value={copyToProjId}
-            onChange={(value: string) => setCopyToProjId(value)}
-            style={{ minWidth: 120 }}
-          >
-            <Select.Option value="">Choose a Project</Select.Option>
-            {editableProjects.map((p) => (
-              <Select.Option key={p.projectId} value={p.projectId}>
-                {p.projectName}
-              </Select.Option>
-            ))}
-          </Select>
-          <Select
-            value={copyToDestConnId}
-            onChange={(value: string) => setCopyToDestConnId(value)}
-            style={{ minWidth: 120 }}
-          >
-            <Select.Option value="">Choose where it goes</Select.Option>
-            {activeConnections.map((c) => (
-              <Select.Option key={c.connectionId} value={c.connectionId}>
-                {c.displayName}
-              </Select.Option>
-            ))}
-          </Select>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button variant="ghost" onClick={() => setCopyToProjTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!copyToProjTarget || !copyToProjId || !copyToDestConnId}
-              onClick={async () => {
-                if (!copyToProjTarget || !onCopyToProject) return;
-                await onCopyToProject({
-                  entry: copyToProjTarget.entry,
-                  destinationProjectId: copyToProjId,
-                  destinationSectionScope: copyToProjTarget.destinationSectionScope,
-                  destinationConnectionId: copyToDestConnId,
-                  targetName: copyToProjTarget.entry.displayName
-                });
-                setCopyToProjTarget(null);
-              }}
-            >
-              Copy
-            </Button>
-          </div>
-        </div>
-      </Dialog>
 
       {detailsEntry ? (
         <FileDetails testId="library-details" rowId={detailsEntry.inclusionId} name={detailsEntry.displayName} onClose={() => setDetailsEntry(null)}

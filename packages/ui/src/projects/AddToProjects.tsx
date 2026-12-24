@@ -25,6 +25,9 @@ export interface ProjectChoice {
   recent: boolean;
 }
 
+/** What the dialog needs to know about a file, from any section. */
+export type AddableItem = Pick<WorkSpaceEntryItem, 'inclusionId' | 'sourceIdentityId' | 'displayName' | 'isDirectory' | 'providerKind'>;
+
 /** Why an item did not arrive, for each item and Project. */
 export interface AddProblem extends FileFailure { project: string }
 
@@ -32,20 +35,22 @@ export interface AddProblem extends FileFailure { project: string }
  * Add to Projects. The file stays where it is and the Project shows it too. A real copy is a second, separate choice, and
  * it goes to one real folder of one Project.
  */
-export const AddToProjectsDialog: React.FC<{
-  items: WorkSpaceEntryItem[];
+export const AddToProjectsDialog = <T extends AddableItem>({ items, projects, canCopy, copyTo, loadPlaces, onAdd, onCopy, onClose }: {
+  items: T[];
+  /** Library files are only ever copied. Names the part of the Project the copy goes to. */
+  copyTo?: string;
   projects: ProjectChoice[];
   /** Real copies need the desktop app and storage that can be reached. */
   canCopy: boolean;
   loadPlaces: (projectId: string) => Promise<FilePlace[]>;
   /** Resolves with what did not arrive. */
-  onAdd: (items: WorkSpaceEntryItem[], projectIds: string[]) => Promise<AddProblem[]>;
-  onCopy: (items: WorkSpaceEntryItem[], projectId: string, place: FilePlace, options: TransferOptions) => Promise<AddProblem[]>;
+  onAdd: (items: T[], projectIds: string[]) => Promise<AddProblem[]>;
+  onCopy: (items: T[], projectId: string, place: FilePlace, options: TransferOptions) => Promise<AddProblem[]>;
   onClose: () => void;
-}> = ({ items, projects, canCopy, loadPlaces, onAdd, onCopy, onClose }) => {
+}) => {
   const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
-  const [mode, setMode] = useState<'show' | 'copy'>('show');
+  const [mode, setMode] = useState<'show' | 'copy'>(copyTo ? 'copy' : 'show');
   const [places, setPlaces] = useState<FilePlace[] | 'loading' | { failed: string }>('loading');
   const [target, setTarget] = useState('');
   const [busy, setBusy] = useState(false);
@@ -88,7 +93,7 @@ export const AddToProjectsDialog: React.FC<{
   };
 
   return (
-    <Dialog open title={one ? `Add “${one.displayName}” to Projects` : `Add ${items.length} items to Projects`} onClose={() => { if (!busy) onClose(); }}>
+    <Dialog open title={copyTo ? `Copy ${one ? `“${one.displayName}”` : `${items.length} items`} to a Project` : one ? `Add “${one.displayName}” to Projects` : `Add ${items.length} items to Projects`} onClose={() => { if (!busy) onClose(); }}>
       <Input autoFocus allowClear prefix={<SearchIcon size={14} />} aria-label="Search Projects" placeholder="Search Projects" value={search} onChange={(event) => setSearch(event.target.value)} />
       <div className="cw-project-choices" role="group" aria-label="Projects">
         {groups.map((group) => (
@@ -104,13 +109,13 @@ export const AddToProjectsDialog: React.FC<{
         ))}
         {!groups.some((group) => group.list.length) ? <p className="cw-note">{needle ? 'No Project has this name.' : 'You have no Project yet.'}</p> : null}
       </div>
-      <Radio.Group aria-label="How to add" value={mode} disabled={busy} onChange={(event) => { setMode(event.target.value as 'show' | 'copy'); setChosen((ids) => ids.slice(0, event.target.value === 'copy' ? 1 : undefined)); setProblems([]); }} className="cw-add-modes">
+      {copyTo ? null : <Radio.Group aria-label="How to add" value={mode} disabled={busy} onChange={(event) => { setMode(event.target.value as 'show' | 'copy'); setChosen((ids) => ids.slice(0, event.target.value === 'copy' ? 1 : undefined)); setProblems([]); }} className="cw-add-modes">
         <Radio value="show">Show {items.length === 1 ? 'it' : 'them'} in the Project. {items.length === 1 ? 'The original stays' : 'The originals stay'} where {items.length === 1 ? 'it is' : 'they are'}.</Radio>
         <Radio value="copy" disabled={!canCopy || folders > 0}>Make a real copy in a Project folder{!canCopy ? ' (desktop app only)' : folders ? ' (files only)' : ''}</Radio>
-      </Radio.Group>
+      </Radio.Group>}
       {mode === 'copy' && copyProject ? (
         places === 'loading' ? <LoadingRows label="Reading the folders of the Project" rowHeight={28} />
-          : Array.isArray(places) ? (places.length ? <FolderTree places={places} value={target} onChange={setTarget} /> : <p className="cw-note">This Project has no folder that can be reached. Add one in Project Work Space first.</p>)
+          : Array.isArray(places) ? (places.length ? <FolderTree places={places} value={target} onChange={setTarget} /> : <p className="cw-note">This Project has no folder that can be reached. Open the Project, go to {copyTo ?? 'Project Work Space'} and choose Add Folder first.</p>)
             : <p role="alert" className="cw-error-text">{places.failed}</p>
       ) : null}
       <p className="cw-note" data-testid="add-review">

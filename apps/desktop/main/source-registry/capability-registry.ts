@@ -71,14 +71,15 @@ export interface BoundConnectionRecord {
   lastCheckpoint?: string;
   state: DesktopSourceStatus['state'];
   diagnosticMessage?: string;
-  /** Set for Project folders the server should know about. Holds how far that got. */
+  /** The registration on the server that this folder stands for, when a colleague added it on another computer. */
+  mapsConnectionId?: string;
+  /** Set for folders and files the server should know about. Holds how far that got. */
   publication?: SourcePublication;
 }
 
 export interface SourcePublication {
   done: boolean;
   serverConnectionId?: string;
-  serverIdentityId?: string;
   /** What the server last got of the contents of a folder, as a digest. */
   contents?: string;
   /** The server was told that this place no longer shows the folder or file. */
@@ -312,8 +313,8 @@ export class SourceCapabilityRegistry {
     contextId: string;
     sectionScope: BoundConnectionRecord['sectionScope'];
     scopeOwnership?: 'personal' | 'organisation';
-    /** The same folder on another computer, which the server already knows. */
-    mapsExisting?: boolean;
+    /** The same folder on another computer, which the server already knows by this id. */
+    mapsConnectionId?: string;
   }): Promise<BoundConnectionRecord & { rootInclusionId: string; already: boolean }> {
     const ticket = this.consumeValidTicket(params.selectionToken, params.contextId);
     if (ticket.selectionKind === 'folder') await assertNotWholeDisk(ticket.resolvedPath);
@@ -325,7 +326,7 @@ export class SourceCapabilityRegistry {
       sectionScope: params.sectionScope,
       scopeOwnership: personal ? 'personal' : params.scopeOwnership ?? 'organisation',
       isFolderRoot: ticket.selectionKind === 'folder',
-      ...((personal || params.sectionScope === 'work_space') && !params.mapsExisting ? { publication: { done: false } } : {})
+      ...(params.sectionScope === 'note_attachment' ? {} : params.mapsConnectionId ? { mapsConnectionId: params.mapsConnectionId } : { publication: { done: false } })
     });
   }
 
@@ -415,7 +416,7 @@ export class SourceCapabilityRegistry {
   }
 
   private async connectPath(
-    base: Pick<BoundConnectionRecord, 'contextId' | 'rootPath' | 'providerKind' | 'sectionScope' | 'scopeOwnership' | 'isFolderRoot' | 'publication'>
+    base: Pick<BoundConnectionRecord, 'contextId' | 'rootPath' | 'providerKind' | 'sectionScope' | 'scopeOwnership' | 'isFolderRoot' | 'publication' | 'mapsConnectionId'>
   ): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
     const connectionId = crypto.randomUUID();
     const record: BoundConnectionRecord = {
@@ -494,11 +495,16 @@ export class SourceCapabilityRegistry {
   }
 
   /** What the server should know about: folders and files of Projects and of the person's own Workspace. */
-  listPublications(): Array<{ connectionId: string; contextId: string; sectionScope: SectionScopeKind; isFolderRoot: boolean; displayName: string; providerKind: StorageProviderKind; publication: SourcePublication; shown: boolean; readable: boolean }> {
-    return Array.from(this.connections.values()).flatMap((conn) => conn.publication
-      ? [{ connectionId: conn.connectionId, contextId: conn.contextId, sectionScope: conn.sectionScope, isFolderRoot: conn.isFolderRoot, displayName: path.basename(conn.rootPath), providerKind: conn.providerKind, publication: conn.publication,
-          shown: this.isShown(conn), readable: conn.state === 'connected' || conn.state === 'identity_ambiguous' }]
-      : []);
+  listPublications(): Array<{ connectionId: string; contextId: string; sectionScope: SectionScopeKind; isFolderRoot: boolean; displayName: string; providerKind: StorageProviderKind; publication: SourcePublication; shown: boolean; readable: boolean; itemId: string; identityId: string; sizeBytes?: number }> {
+    return Array.from(this.connections.values()).flatMap((conn) => {
+      if (!conn.publication) return [];
+      // A folder answers to the id of its connection, a single file to its own.
+      const [single] = conn.isFolderRoot ? [] : conn.entriesByIdentityId;
+      if (!conn.isFolderRoot && !single) return [];
+      const sizeBytes = single?.[1].entry.evidence.sizeBytes;
+      return [{ itemId: single?.[1].inclusionId ?? conn.connectionId, identityId: single?.[0] ?? conn.connectionId, ...(sizeBytes === undefined ? {} : { sizeBytes }), connectionId: conn.connectionId, contextId: conn.contextId, sectionScope: conn.sectionScope, isFolderRoot: conn.isFolderRoot, displayName: path.basename(conn.rootPath), providerKind: conn.providerKind, publication: conn.publication,
+          shown: this.isShown(conn), readable: conn.state === 'connected' || conn.state === 'identity_ambiguous' }];
+    });
   }
 
   /** What is inside a registered folder, in the order of the ids. Names and places inside the folder only. */
@@ -1241,6 +1247,8 @@ export class SourceCapabilityRegistry {
         isFolderRoot: conn.isFolderRoot,
         state: conn.state,
         entryCount: conn.entriesByIdentityId.size,
+        ...(conn.mapsConnectionId || conn.publication?.serverConnectionId ? { serverConnectionId: conn.mapsConnectionId ?? conn.publication!.serverConnectionId } : {}),
+        ...(conn.publication?.withdrawn ? { withdrawn: true } : {}),
         lastCheckedAt: conn.lastCheckedAt,
         ...(this.isCloudKind(conn.providerKind) ? {} : { storageLocationLabel: conn.rootPath }),
         diagnosticMessage: conn.diagnosticMessage

@@ -398,8 +398,82 @@ const step = async (name, run) => { try { await run(); steps.push(`PASS  ${name}
       await row('From the browser').waitFor();
       await until(() => inBrowser('Slate.txt').isVisible());
     });
+    // Documents, Project Library and Library: the same real files, each list on its own.
+    const papers = path.join(work, 'Papers'), masters = path.join(work, 'Masters');
+    fs.mkdirSync(path.join(papers, 'Permits'), { recursive: true });
+    fs.writeFileSync(path.join(papers, 'Permits', 'Planning permit.txt'), 'permit');
+    fs.mkdirSync(masters);
+    fs.writeFileSync(path.join(masters, 'Door detail.txt'), 'door');
+    const swatch = path.join(work, 'Oak swatch.txt');
+    fs.writeFileSync(swatch, 'oak');
+    const url = (place) => new URL(place, page.url()).href;
+    const projectUrl = await (async () => { await page.goto(url('/projects')); await page.locator('[data-testid^="project-name-"]').filter({ hasText: 'Courtyard House' }).click(); await page.waitForURL(/projects\/[0-9a-f-]{36}/); return /\/projects\/[0-9a-f-]{36}/.exec(page.url())[0]; })();
+    const text = (name) => page.locator('main').getByText(name, { exact: true }).first();
+    const unfold = async (name) => { const open = page.getByRole('button', { name: new RegExp(`^(Expand|Open) .*${name}`) }).first(); if (await open.count()) await open.click(); };
+    await step('Documents: a real folder is added, opened, renamed and copied, and the files on disk follow', async () => {
+      await page.goto(url(`${projectUrl}/documents`));
+      await page.getByTestId('documents-add-btn').click();
+      await pick('folder', [papers]);
+      await page.getByRole('menuitem', { name: 'Add Folder' }).click();
+      await page.getByTestId('toast').getByText('Nothing was copied or moved').waitFor();
+      await text('Papers').waitFor();
+      for (const name of ['Papers', 'Permits']) await unfold(name);
+      await text('Planning permit.txt').waitFor();
+      await shot('40-documents');
+      await text('Planning permit.txt').click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Rename' }).click();
+      await page.getByRole('dialog').getByRole('textbox').first().fill('Permit 2027.txt');
+      await page.getByRole('dialog').getByRole('button', { name: /^(Rename|Save)/ }).click();
+      await text('Permit 2027.txt').waitFor();
+      assert.ok(fs.existsSync(path.join(papers, 'Permits', 'Permit 2027.txt')));
+      await page.reload();
+      await text('Papers').waitFor();
+    });
+    await step('Project Library: a single file is added, described, taken out and brought back', async () => {
+      await page.goto(url(`${projectUrl}/library`));
+      await page.getByTestId('library-add-btn').click();
+      await pick('files', [swatch]);
+      await page.getByRole('menuitem', { name: 'Add Files' }).click();
+      await text('Oak swatch.txt').waitFor();
+      await text('Oak swatch.txt').click({ button: 'right' });
+      await page.getByRole('menuitem', { name: /^Remove/ }).click();
+      await text('Oak swatch.txt').waitFor({ state: 'detached' });
+      await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
+      await text('Oak swatch.txt').waitFor();
+      await shot('41-project-library');
+      assert.equal(fs.readFileSync(swatch, 'utf8'), 'oak');
+    });
+    await step('Library: a studio file is copied into a real folder of a Project, and the original stays', async () => {
+      await page.goto(url('/library'));
+      await page.getByTestId('library-add-btn').click();
+      await pick('folder', [masters]);
+      await page.getByRole('menuitem', { name: 'Add Folder' }).click();
+      await text('Masters').waitFor();
+      await unfold('Masters');
+      await text('Door detail.txt').click({ button: 'right' });
+      await shot('42-library');
+      await page.getByRole('menuitem', { name: 'Copy to Project Work Space…' }).click();
+      const dialog = page.getByRole('dialog', { name: /to a Project$/ });
+      await dialog.getByRole('checkbox', { name: /Courtyard House/ }).check();
+      await dialog.getByRole('tree').getByText('01 Brief', { exact: true }).click();
+      await shot('43-copy-from-library');
+      await dialog.getByRole('button', { name: 'Copy to Project' }).click();
+      await dialog.waitFor({ state: 'hidden', timeout: 30_000 });
+      assert.equal(fs.readFileSync(path.join(project, '01 Brief/Door detail.txt'), 'utf8'), 'door');
+      assert.equal(fs.readFileSync(path.join(masters, 'Door detail.txt'), 'utf8'), 'door');
+    });
+    await step('A browser lists the same Documents and Library files', async () => {
+      for (const [place, name] of [[`${projectUrl}/documents`, 'Papers'], [`${projectUrl}/library`, 'Oak swatch.txt'], ['/library', 'Masters']]) {
+        for (let i = 0; ; i++) {
+          await web2.goto(new URL(place, site).href);
+          if (await web2.locator('main').getByText(name, { exact: true }).first().waitFor({ timeout: 4000 }).then(() => true, () => false)) break;
+          assert.ok(i < 5, `${name} never showed in the browser`);
+        }
+      }
+    });
     await browser.close();
     await step('Connected Storage is offered, and nothing pretends to be connected', async () => {
+      await page.getByTestId('global-nav-my_work').click();
       await page.getByTestId('ws-add').click();
       await page.getByRole('menuitem', { name: 'Add from Connected Storage…' }).click();
       await page.getByText('No network or cloud storage is connected on this computer').waitFor();

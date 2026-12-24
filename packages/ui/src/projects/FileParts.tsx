@@ -19,6 +19,8 @@ interface FolderLike { connectionId: string; isDirectory: boolean; relativePath:
 export interface FilePlace { connectionId: string; /** Missing for the top folder of a source. */ identityId?: string; path: string; name: string }
 
 /** The file is there and can be changed. Search cannot read inside a DWG, for example, but that does not make it unavailable. */
+/** For a file in a folder that a colleague added on their computer. */
+export const ELSEWHERE = 'On another computer';
 export const isReachable = (item: { availability: string }) => item.availability === 'available' || item.availability === 'unindexed_unsupported';
 
 export const cleanPath = (path: string | null | undefined) => (path ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');

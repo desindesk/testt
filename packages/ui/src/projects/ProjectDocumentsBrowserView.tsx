@@ -6,7 +6,7 @@ import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import { formatDateTime } from '../components/dateTime';
 import {
-  DeleteFileDialog, eachFile, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon, FileIcon, FolderIcon } from '../components/Icons';
@@ -521,7 +521,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     const { entry } = node;
     const isExpanded = entry.isDirectory && expandedKeys.has(node.key);
     const isSelected = selectedIds.has(entry.inclusionId);
-    const avail = availabilityLabel(entry.availability);
+    const avail = entry.elsewhere ? { label: ELSEWHERE, tone: 'neutral' as const } : availabilityLabel(entry.availability);
     const menuItems = buildMenuItems(entry);
 
     return (

@@ -75,6 +75,8 @@ export interface WorkSpaceEntryItem {
   storageLocationLabel: string | null;
   pinned: boolean;
   syncState?: string;
+  /** In a folder on another computer, so it cannot be opened here. */
+  elsewhere?: boolean;
 }
 
 export interface WorkSpaceConnectionSummary {

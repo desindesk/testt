@@ -61,7 +61,7 @@ describe('Project folders on the server (UX-101)', () => {
       if (response.status !== 201) throw new Error(String(response.status));
       return response.json<Record<string, unknown>>();
     });
-    expect(statuses).toEqual([201, 201, 201, 201]);
+    expect(statuses).toEqual([201, 201, 201]);
 
     const seen = await (await owner('GET', `/v1/sources/projects/${projectId}/work-space`)).json<{ connections: unknown[] }>();
     expect(seen.connections).toMatchObject([{ providerKind: 'local_fs', displayName: 'Harbour House', isFolderRoot: true, disconnectedAt: null }]);
@@ -179,6 +179,26 @@ describe('Project folders on the server (UX-101)', () => {
     const left = await paths(owner, second);
     expect(left).toHaveLength(2299 + 4);
     expect(left).not.toContain('1234.txt');
+
+    // Documents and both Libraries go the same way, each to the people who may see it.
+    const studio = path.join(folder, 'Masters');
+    await fs.mkdir(studio);
+    await fs.writeFile(path.join(studio, 'Door.dwg'), 'door');
+    const pick = (contextId: string, sectionScope: 'project_documents' | 'project_library' | 'organisation_library', target: string, kind: 'folder' | 'files') =>
+      registry.connectFromSelectionToken({ selectionToken: registry.issueSelectionTicket(contextId, target, kind, 'local_fs').selectionToken, contextId, sectionScope });
+    await pick(projectId, 'project_documents', studio, 'folder');
+    const single = await pick(projectId, 'project_library', path.join(studio, 'Door.dwg'), 'files');
+    await pick(orgId, 'organisation_library', studio, 'folder');
+    await publish();
+    expect(await paths(viewer, `/v1/sources/projects/${projectId}/documents`)).toEqual(['', 'Door.dwg']);
+    // The file has one id on the computer and on the server, so a second try adds nothing.
+    expect((await rows(viewer, `/v1/sources/projects/${projectId}/library`)).map((row) => row.primaryInclusionId)).toEqual([single.rootInclusionId]);
+    expect(await paths(viewer, '/v1/sources/organisation-library')).toEqual(['', 'Door.dwg']);
+    // Taken out in a browser: only the person whose computer holds the file is told, so their list can follow.
+    expect((await owner('DELETE', `/v1/sources/inclusions/${single.rootInclusionId}`)).status).toBe(200);
+    const told = async (call: typeof owner) => (await (await call('GET', `/v1/sources/projects/${projectId}/library`)).json<{ removedIds: string[] }>()).removedIds;
+    expect(await told(owner)).toEqual([single.rootInclusionId]);
+    expect(await told(viewer)).toEqual([]);
 
     // Disconnected on the computer, so the browser no longer lists it. Connected again, it is back with its details.
     registry.disconnectConnection(conn.connectionId, true);

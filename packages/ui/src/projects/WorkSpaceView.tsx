@@ -25,7 +25,7 @@ import {
 } from '../explorer/Explorer';
 import { DRAW_ALL, useRowHeight, useWindowRows } from '../explorer/useWindowRows';
 import {
-  canPreview, cleanPath, DeleteFileDialog, eachFile, FileDetails, isReachable, FileProblems, folderPlaces, FilePreview, fileSizeText, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, STORAGE_NAMES, TransferDialog,
+  canPreview, cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, folderPlaces, FilePreview, fileSizeText, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, STORAGE_NAMES, TransferDialog,
   type FileFailure, type FilePlace, type TransferOptions
 } from './FileParts';
 import { InlineStageEditor, type InlineStageConfiguration } from './InlineStageEditor';
@@ -557,6 +557,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const buildEntryMenuItems = (entry: WorkSpaceEntryItem): MenuItem[] => {
     const items: MenuItem[] = [];
     const file = !entry.isDirectory;
+    const canChangeThis = canChangeFiles && !entry.elsewhere;
     /** The registered folder itself: it is disconnected, not renamed or removed from inside. */
     const registeredFolder = entry.isDirectory && cleanPath(entry.relativePath) === '';
     const add = (group: string, id: string, label: string, icon: React.ReactNode, onSelect: () => void, more: Partial<MenuItem> = {}) => items.push({ group, id, label, icon, onSelect, ...more });
@@ -564,7 +565,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     else add('open', 'open-folder', 'Open', <FolderIcon size={14} />, () => onOpenFolder?.(entry.inclusionId), { hint: 'Enter' });
     if (file && onReadFile && canPreview(entry.displayName) && isReachable(entry)) add('open', 'preview', 'Preview', <PreviewIcon size={14} />, () => setDetailsId(entry.inclusionId));
     add('open', 'details', file ? 'File Details' : 'Folder Details', <InfoIcon size={14} />, () => setDetailsId(entry.inclusionId), { hint: file ? 'Space' : undefined });
-    if (hasDesktopCompanion) add('open', 'show-in-folder', `Open in ${FILE_MANAGER}`, <ExternalSquare size={14} />, () => void onShowInFolder(entry));
+    if (hasDesktopCompanion && !entry.elsewhere) add('open', 'show-in-folder', `Open in ${FILE_MANAGER}`, <ExternalSquare size={14} />, () => void onShowInFolder(entry));
     if (file && canEditWorkSpace) add('open', 'select', 'Select', <TasksIcon size={14} />, () => { setSelecting(true); setSelected((prev) => [...new Set([...prev, entry.inclusionId])]); setLastClickedId(entry.inclusionId); });
 
     if (onAddToProjects && canEditWorkSpace && !isOffline) add('add', 'add-to-projects', area === 'workspace' ? 'Add to Projects…' : 'Add to other Projects…', <ProjectTileIcon size={14} />, () => onAddToProjects([entry]));
@@ -574,9 +575,9 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     if (onCopyLink) add('copy', 'copy-link', 'Copy Link', <LinkIcon size={14} />, () => onCopyLink(entry));
     if (entry.storageLocationLabel) add('copy', 'copy-path', 'Copy Path', <CopyIcon size={14} />, () => copyPath(entry.storageLocationLabel!));
 
-    if (!file && canChangeFiles) add('change', 'new-subfolder', 'New Folder', <PlusIcon size={14} />, () => setNewFolder({ parent: entry }), { hint: NEW_FOLDER_KEY });
-    if (entry.availability === 'identity_ambiguous' && canChangeFiles) add('change', 'locate-file', 'Find this file…', <LinkIcon size={14} />, () => void onLocateEntry(entry));
-    if (canChangeFiles) {
+    if (!file && canChangeThis) add('change', 'new-subfolder', 'New Folder', <PlusIcon size={14} />, () => setNewFolder({ parent: entry }), { hint: NEW_FOLDER_KEY });
+    if (entry.availability === 'identity_ambiguous' && canChangeThis) add('change', 'locate-file', 'Find this file…', <LinkIcon size={14} />, () => void onLocateEntry(entry));
+    if (canChangeThis) {
       if (!registeredFolder) add('change', 'rename', 'Rename', <EditIcon size={14} />, () => setRenaming(entry));
       if (file) {
         add('change', 'move-to', 'Move to…', <MoveIcon size={14} />, () => setTransfer({ operation: 'move', files: [entry] }));
@@ -594,7 +595,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       if (registeredFolder) add('hide', 'disconnect-folder', 'Disconnect folder…', <DisconnectIcon size={14} />, () => setManageSourcesOpen(true));
       else if (file) add('hide', 'remove-ref', area === 'workspace' ? 'Remove from Workspace' : 'Remove from Project', <DisconnectIcon size={14} />, () => void removeEntry(entry), { deleteShortcut: true });
     }
-    if (canDeleteStorage && canChangeFiles && !registeredFolder) add('delete', 'delete-storage', 'Delete from Storage…', <DeleteIcon size={14} />, () => setDeleting(entry), { danger: true });
+    if (canDeleteStorage && canChangeThis && !registeredFolder) add('delete', 'delete-storage', 'Delete from Storage…', <DeleteIcon size={14} />, () => setDeleting(entry), { danger: true });
     return items;
   };
   const copyPath = (path: string) => { navigator.clipboard.writeText(path).then(() => showToast('Path copied'), () => setProblem('The path could not be copied.')); };
@@ -723,10 +724,10 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     if (col === 'description') return textCell(entry, col);
     return <span className="cw-ws-text">{STORAGE_NAMES[entry.providerKind]}</span>;
   };
-  const marks = (entry: { hiddenFromSection: boolean; availability: WorkSpaceEntryItem['availability']; syncState?: string }) => (
+  const marks = (entry: { elsewhere?: boolean; hiddenFromSection: boolean; availability: WorkSpaceEntryItem['availability']; syncState?: string }) => (
     <>
       {entry.hiddenFromSection ? <StatusPill>Hidden</StatusPill> : null}
-      {availabilityLabel(entry.availability) ? <StatusPill tone="warning">{availabilityLabel(entry.availability)}</StatusPill> : null}
+      {entry.elsewhere ? <StatusPill tone="neutral">{ELSEWHERE}</StatusPill> : availabilityLabel(entry.availability) ? <StatusPill tone="warning">{availabilityLabel(entry.availability)}</StatusPill> : null}
       {entry.syncState && entry.syncState !== 'server_accepted' ? <StatusPill tone="warning">Waiting to sync</StatusPill> : null}
     </>
   );
@@ -1102,7 +1103,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             ] as Array<readonly [string, React.ReactNode]>),
             ['File type', details.isDirectory ? 'Folder' : fileTypeOf(details.displayName) || 'Not known'], ...(details.isDirectory ? [] : [['File size', fileSizeText(details.fileSizeBytes)], ['Application', applicationOf(details)]] as Array<readonly [string, React.ReactNode]>),
             ['Modified date', details.lastModifiedAt ? formatDateTime(details.lastModifiedAt) : 'Not known'], ['Storage', STORAGE_NAMES[details.providerKind]],
-            ['Path', details.storageLocationLabel ?? 'You cannot open this place'], ['Availability', availabilityLabel(details.availability) ?? 'Available'], ['Your access', area === 'workspace' ? 'Yours. Nobody else sees it here.' : { full: 'Full', edit: 'Can edit', view: 'Can view' }[effectiveAccess]]
+            ['Path', details.storageLocationLabel ?? 'You cannot open this place'], ['Availability', details.elsewhere ? ELSEWHERE : availabilityLabel(details.availability) ?? 'Available'], ['Your access', area === 'workspace' ? 'Yours. Nobody else sees it here.' : { full: 'Full', edit: 'Can edit', view: 'Can view' }[effectiveAccess]]
           ]}
           preview={details.isDirectory ? undefined : <FilePreview key={details.inclusionId} name={details.displayName} read={onReadFile && isReachable(details) ? () => onReadFile(details) : undefined} />}
           actions={

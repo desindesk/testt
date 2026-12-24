@@ -153,7 +153,7 @@ export class DesktopIpcBroker {
       const input = ConnectSourceInputSchema.parse(raw);
       this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
       const conn = await this.sourceRegistry.connectFromSelectionToken(input);
-      if (input.sectionScope === 'personal_workspace' || input.sectionScope === 'work_space') this.afterSync?.();
+      this.afterSync?.();
       return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId, already: conn.already };
     });
 

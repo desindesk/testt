@@ -421,7 +421,7 @@ export class ProjectStorage {
       const accepted = new Set(
         this.store.listRecords().filter((r) => r.recordKind === 'project' && r.syncState === 'server_accepted').map((r) => r.recordId)
       );
-      for (const source of sources.filter((item) => item.sectionScope === 'personal_workspace' || accepted.has(item.contextId))) {
+      for (const source of sources.filter((item) => ['personal_workspace', 'organisation_library'].includes(item.sectionScope) || accepted.has(item.contextId))) {
         // The person signed out while an earlier folder was sent.
         if (this.store.isLocked() || this.restoredFor !== session) return;
         // Whatever fails is tried again after the next sync or change. The files already work on this device.
@@ -456,13 +456,9 @@ export class ProjectStorage {
         const made = await request('/v1/sources', { providerKind, displayName, providerAccountRef: PROJECT_FOLDER_ACCOUNT_REF, deviceId, scopeOwnership: personal ? 'personal' : 'organisation' });
         save({ serverConnectionId: String(made.connectionId) });
       }
-      if (!progress.serverIdentityId) {
-        const made = await request('/v1/sources/identities', { providerKind, lastVerifiedName: displayName, isDirectory: isFolderRoot });
-        save({ serverIdentityId: String(made.physicalIdentityId) });
-      }
       await request('/v1/sources/inclusions', {
-        connectionId: progress.serverConnectionId, ...(personal ? {} : { projectId: contextId }), sectionScope: source.sectionScope,
-        physicalIdentityId: progress.serverIdentityId, isFolderRoot, isDirectory: isFolderRoot, displayNameSnapshot: displayName
+        connectionId: progress.serverConnectionId, ...(personal || source.sectionScope === 'organisation_library' ? {} : { projectId: contextId }), sectionScope: source.sectionScope,
+        id: source.itemId, localIdentityId: source.identityId, ...(source.sizeBytes === undefined ? {} : { sizeBytes: source.sizeBytes }), isFolderRoot, isDirectory: isFolderRoot, displayNameSnapshot: displayName
       });
       save({ done: true });
     }

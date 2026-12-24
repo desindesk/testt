@@ -355,8 +355,8 @@ describe('Project storage on this computer (UX-101)', () => {
     await app.storage.publish(request);
     await app.storage.publish(request);
     // The folder itself, then once what is in it.
-    expect(sent.map((item) => item.route)).toEqual(['/v1/sources', '/v1/sources/identities', '/v1/sources/inclusions', '/v1/sources/connections/cccccccc/contents']);
-    expect(sent[2]!.body).toMatchObject({ projectId: input.projectId, displayNameSnapshot: 'Harbour House', isFolderRoot: true });
+    expect(sent.map((item) => item.route)).toEqual(['/v1/sources', '/v1/sources/inclusions', '/v1/sources/connections/cccccccc/contents']);
+    expect(sent[1]!.body).toMatchObject({ projectId: input.projectId, displayNameSnapshot: 'Harbour House', isFolderRoot: true });
     const text = JSON.stringify(sent);
     expect(text).not.toContain('Studio');
     expect(text).not.toContain(os.userInfo().username);
