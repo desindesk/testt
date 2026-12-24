@@ -167,7 +167,7 @@ export class OpenAiAdapterBoundary implements AiProviderPort {
       return {
         abstained: true,
         answer:
-          'AI synthesis provider is not configured (OPENAI_API_KEY unset); returning verified deterministic search evidence only.'
+          'AI is not set up here, so there is no written answer. These are the search results.'
       };
     }
 
@@ -199,7 +199,7 @@ export class OpenAiAdapterBoundary implements AiProviderPort {
         return {
           abstained: true,
           model,
-          answer: `AI synthesis request failed (${response.status}); returning verified deterministic search evidence only.`
+          answer: `The AI service did not answer. These are the search results.`
         };
       }
 

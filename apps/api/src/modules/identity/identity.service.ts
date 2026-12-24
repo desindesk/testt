@@ -207,7 +207,7 @@ export class IdentityService {
     if (!cfg.configured) {
       throw new DomainError(
         'UNAUTHENTICATED',
-        'Identity provider is not configured in this environment (AUTH-01).'
+        'Sign-in with Google or Microsoft is not set up here.'
       );
     }
 
@@ -238,7 +238,7 @@ export class IdentityService {
   async completePkceCallback(input: PkceCallbackRequest): Promise<AuthSessionEstablishmentResult> {
     const cfg = this.resolveAuth0ClientConfig();
     if (!cfg.configured) {
-      throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
     }
 
     const exchanged = await exchangeAuth0AuthorizationCode({
@@ -341,7 +341,7 @@ export class IdentityService {
 
     const cfg = this.resolveAuth0ClientConfig();
     if (!cfg.configured) {
-      throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
     }
 
     const loginRes = await auth0PasswordLogin({
@@ -386,7 +386,7 @@ export class IdentityService {
 
   private async exchangeProviderProof(proof: { code: string; codeVerifier: string; redirectUri: string }): Promise<VerifiedTokenClaims> {
     const cfg = this.resolveAuth0ClientConfig();
-    if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+    if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
     const exchanged = await exchangeAuth0AuthorizationCode({
       domain: cfg.domain, clientId: cfg.clientId, redirectUri: proof.redirectUri, code: proof.code,
       codeVerifier: proof.codeVerifier, tokenEndpoint: cfg.tokenEndpoint, fetchImpl: cfg.fetchImpl
@@ -411,7 +411,7 @@ export class IdentityService {
         throw new DomainError('VALIDATION_ERROR', 'This account has no password. Confirm with your Google or Microsoft sign-in.');
       }
       const cfg = this.resolveAuth0ClientConfig();
-      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
       try {
         const login = await auth0PasswordLogin({
           domain: cfg.domain, clientId: cfg.clientId, audience: cfg.audience, connection: cfg.dbConnection,
@@ -860,7 +860,7 @@ export class IdentityService {
   /** A signed-in change. Without provider credentials on this server, the provider emails a link instead. */
   async changePassword(auth: AuthenticatedRequestContext, input: ChangePasswordRequest): Promise<{ changed: boolean; emailed: boolean }> {
     if (!auth.recentlyReauthenticated) {
-      throw new DomainError('REAUTH_REQUIRED', 'Fresh reauthentication is required before changing your password');
+      throw new DomainError('REAUTH_REQUIRED', 'Confirm that it is you before you change your password.');
     }
     if (!this.canUpdateProviderUser) {
       await this.forgotPassword({ email: auth.canonicalEmail }, `account:${auth.accountId}`);
@@ -1338,7 +1338,7 @@ export class IdentityService {
     if (!auth.recentlyReauthenticated || !input.reauthAssertion.trim()) {
       throw new DomainError(
         'REAUTH_REQUIRED',
-        'Fresh reauthentication is required before linking a sign-in method'
+        'Confirm that it is you before you add a way to sign in.'
       );
     }
 
@@ -1356,7 +1356,7 @@ export class IdentityService {
         throw new DomainError('CONFLICT', 'This account already signs in with an email and password.');
       }
       const cfg = this.resolveAuth0ClientConfig();
-      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
       verifiedEmail = normalizeCanonicalEmail(auth.canonicalEmail);
       const created = await auth0DatabaseSignup({
         domain: cfg.domain, clientId: cfg.clientId, connection: cfg.dbConnection, email: verifiedEmail,
@@ -1447,7 +1447,7 @@ export class IdentityService {
     if (!auth.recentlyReauthenticated || !input.reauthAssertion.trim()) {
       throw new DomainError(
         'REAUTH_REQUIRED',
-        'Fresh reauthentication is required before changing canonical email'
+        'Confirm that it is you before you change your email.'
       );
     }
 
@@ -1526,7 +1526,7 @@ export class IdentityService {
       );
 
       if (res.rows.length === 0 || res.rows[0]!.account_id !== auth.accountId) {
-        throw new DomainError('FORBIDDEN', 'Email change verification link is invalid for this account');
+        throw new DomainError('FORBIDDEN', 'This link belongs to another account. Sign in with that account and open it again.');
       }
       const row = res.rows[0]!;
       if (row.consumed_at || row.superseded_at || Date.parse(row.expires_at) <= Date.now()) {

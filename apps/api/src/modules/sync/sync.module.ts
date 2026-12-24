@@ -2627,7 +2627,7 @@ export class SyncService {
       }
       const conflict = cRes.rows[0]!;
       if (conflict.status !== 'open') {
-        throw new DomainError('CONFLICT', 'Conflict has already been resolved');
+        throw new DomainError('CONFLICT', 'This was decided already.');
       }
       if (conflict.record_kind === 'task') {
         // Applying a local version is authorised field by field in handleTaskOperation.

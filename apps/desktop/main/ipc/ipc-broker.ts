@@ -244,11 +244,11 @@ export class DesktopIpcBroker {
       const input = RemoveInclusionInputSchema.parse(raw);
       const inc = this.sourceRegistry.getInclusion(input.inclusionId);
       if (inc.contextId !== input.contextId) {
-        throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+        throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
       }
       const access = this.localStore.resolveEffectiveProjectAccess(inc.contextId, inc.sectionScope);
       if (access !== 'edit' && access !== 'full') {
-        throw new DomainError('FORBIDDEN', 'Removing source inclusion requires Edit or Full Access');
+        throw new DomainError('FORBIDDEN', 'You can look at this Project, but you cannot remove files from it. Edit access is needed.');
       }
       return [input.inclusionId, input.contextId];
     };
@@ -283,11 +283,11 @@ export class DesktopIpcBroker {
       const input = SetSourceVisibilityInputSchema.parse(raw);
       const inc = this.sourceRegistry.getInclusion(input.inclusionId);
       if (inc.contextId !== input.contextId) {
-        throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+        throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
       }
       const access = this.localStore.resolveEffectiveProjectAccess(inc.contextId, inc.sectionScope);
       if (access !== 'edit' && access !== 'full') {
-        throw new DomainError('FORBIDDEN', 'Hiding or showing sources requires Edit or Full Access');
+        throw new DomainError('FORBIDDEN', 'You can look at this Project, but you cannot hide its files. Edit access is needed.');
       }
       return this.sourceRegistry.setInclusionVisibility(
         input.inclusionId,
@@ -305,7 +305,7 @@ export class DesktopIpcBroker {
         resolved.connection.sectionScope
       );
       if (access !== 'edit' && access !== 'full') {
-        throw new DomainError('FORBIDDEN', 'Relocating a source requires Project Edit or Full Access');
+        throw new DomainError('FORBIDDEN', 'You can look at this Project, but you cannot change its files. Edit access is needed.');
       }
       return this.sourceRegistry.locateSource(input);
     });
@@ -318,7 +318,7 @@ export class DesktopIpcBroker {
         input.sectionScope
       );
       if (access === 'none') {
-        throw new DomainError('FORBIDDEN', 'No Project access for requested section sources');
+        throw new DomainError('FORBIDDEN', 'You do not have access to these files.');
       }
       return this.sourceRegistry.listSectionEntries(input);
     });
@@ -339,7 +339,7 @@ export class DesktopIpcBroker {
     this.handlers.set(DESKTOP_IPC_CHANNELS.UPDATE_SOURCE_METADATA, async (_caller, raw) => {
       const session = this.localStore.getActiveSession();
       if (session.orgLifecycle !== 'active') {
-        throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot modify Work Space metadata while read-only');
+        throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so file details cannot be changed.');
       }
       const input = UpdateSourceMetadataInputSchema.parse(raw);
       const inc = this.sourceRegistry.getInclusion(input.inclusionId);
@@ -361,11 +361,11 @@ export class DesktopIpcBroker {
         );
       }
       if (inc.contextId !== input.contextId) {
-        throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+        throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
       }
       const access = this.localStore.resolveEffectiveProjectAccess(inc.contextId, inc.sectionScope);
       if (access !== 'edit' && access !== 'full') {
-        throw new DomainError('FORBIDDEN', 'Updating Work Space metadata requires Edit or Full Access');
+        throw new DomainError('FORBIDDEN', 'You can look at this Project, but you cannot change file details. Edit access is needed.');
       }
       const updated = this.sourceRegistry.setSectionMetadata(input.inclusionId, input.contextId, {
         description: input.description,

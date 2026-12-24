@@ -218,7 +218,7 @@ export class MeetingsService {
     if (result.conflict) {
       throw new DomainError(
         'CONFLICT',
-        `${input.docKind === 'agenda' ? 'Agenda' : 'Minutes'} was updated concurrently; your draft was saved as a recoverable conflict revision`
+        `${input.docKind === 'agenda' ? 'Agenda' : 'Minutes'} was changed by someone else meanwhile. Your text is kept below as a copy.`
       );
     }
 

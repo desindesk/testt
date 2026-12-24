@@ -563,7 +563,7 @@ export class ProjectsService {
       const cur = existing.rows[0]!;
       const curRev = Number(cur.row_revision);
       if (input.expectedRevision !== undefined && input.expectedRevision !== curRev) {
-        throw new DomainError('CONFLICT', 'Project Section was modified concurrently');
+        throw new DomainError('CONFLICT', 'Someone else changed this Section meanwhile. Look again and try once more.');
       }
 
       const nextName = input.name !== undefined ? input.name.trim() : cur.name;
@@ -717,7 +717,7 @@ export class ProjectsService {
       const cur = existing.rows[0]!;
       const curRev = Number(cur.row_revision);
       if (input.expectedRevision !== undefined && input.expectedRevision !== curRev) {
-        throw new DomainError('CONFLICT', 'Project Subsection was modified concurrently');
+        throw new DomainError('CONFLICT', 'Someone else changed this Subsection meanwhile. Look again and try once more.');
       }
 
       const nextName = input.name !== undefined ? input.name.trim() : cur.name;
@@ -841,7 +841,7 @@ export class ProjectsService {
         input.expectedHierarchyRevision !== undefined &&
         input.expectedHierarchyRevision !== curHierarchyRev
       ) {
-        throw new DomainError('CONFLICT', 'Project hierarchy position changed concurrently');
+        throw new DomainError('CONFLICT', 'Someone else moved this Project meanwhile. Look again and try once more.');
       }
 
       if (input.sectionId) {
@@ -968,7 +968,7 @@ export class ProjectsService {
             conflictCopyId
           ]
         );
-        throw new DomainError('CONFLICT', 'Project About updated concurrently; conflicting draft preserved', {
+        throw new DomainError('CONFLICT', 'Someone else changed About meanwhile. Your text is kept.', {
           details: {
             conflictId,
             authoritativeRevision: curAboutRev,
@@ -1078,7 +1078,7 @@ export class ProjectsService {
         [targetMembershipId, actor.orgId]
       );
       if (memRes.rows.length === 0 || memRes.rows[0]!.state !== 'active') {
-        throw new DomainError('PRECONDITION_FAILED', 'Target membership must be active in this Organisation');
+        throw new DomainError('PRECONDITION_FAILED', 'This person is not a Member of the Organisation any more.');
       }
       const targetMem = memRes.rows[0]!;
       if (
@@ -1189,7 +1189,7 @@ export class ProjectsService {
         [teamId, actor.orgId]
       );
       if (teamRes.rows.length === 0 || teamRes.rows[0]!.archived_at !== null) {
-        throw new DomainError('PRECONDITION_FAILED', 'Active Organisation Team required');
+        throw new DomainError('PRECONDITION_FAILED', 'This Team is not active any more.');
       }
 
       await tx.query(

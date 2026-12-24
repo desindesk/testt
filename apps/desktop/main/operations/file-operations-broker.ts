@@ -151,7 +151,7 @@ export class FileOperationsBroker {
       throw new DomainError('FORBIDDEN', 'No Project access for clipboard source');
     }
     if (params.intent === 'cut' && access === 'view') {
-      throw new DomainError('FORBIDDEN', 'Cut requires Project Edit or Full Access on source');
+      throw new DomainError('FORBIDDEN', 'You can look at this file, but you cannot move it. Edit access is needed.');
     }
     if (
       params.intent === 'cut' &&
@@ -186,7 +186,7 @@ export class FileOperationsBroker {
       if (effectiveProjectAccess !== 'full' || session.orgLifecycle !== 'active') {
         throw new DomainError(
           'FORBIDDEN',
-          'Connecting Organisation Library sources requires active Admin or Owner authority'
+          'Only an Admin or Owner can add files to the Library.'
         );
       }
       return;
@@ -209,11 +209,11 @@ export class FileOperationsBroker {
     }
     const inc = this.registry.getInclusion(inclusionId);
     if (inc.contextId !== contextId) {
-      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
     const access = this.resolveAccessForScope(inc.contextId, inc.sectionScope);
     if (access !== 'full') {
-      throw new DomainError('FORBIDDEN', 'Discarding preserved source metadata requires Project Full Access');
+      throw new DomainError('FORBIDDEN', 'Full access to the Project is needed to delete these details.');
     }
   }
 
@@ -267,7 +267,7 @@ export class FileOperationsBroker {
     const session = this.localStore.getActiveSession();
     const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
     if (resolved.connection.contextId !== input.contextId) {
-      throw new DomainError('FORBIDDEN', 'Source does not belong to requested Project context');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
     const effectiveProjectAccess = this.resolveAccessForScope(
       resolved.connection.contextId,
@@ -304,7 +304,7 @@ export class FileOperationsBroker {
     const session = this.localStore.getActiveSession();
     const { status: leaseStatus, lease } = this.localStore.evaluateCurrentOfflineLease();
     if (lease && !leaseStatus.valid) {
-      throw new DomainError('FORBIDDEN', `Offline workspace lease invalid: ${leaseStatus.reason}`);
+      throw new DomainError('FORBIDDEN', `Connect to the internet once to keep working on this computer. (${leaseStatus.reason})`);
     }
 
     const destConn = this.registry.getConnection(input.destinationConnectionId);
@@ -343,7 +343,7 @@ export class FileOperationsBroker {
       const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.sourceContextId);
       // The same file can be in the person's Workspace and in a Project. The place it is used from decides.
       if (input.sourceContextId && resolved.connection.contextId !== input.sourceContextId) {
-        throw new DomainError('FORBIDDEN', 'Source does not belong to requested Project context');
+        throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
       }
       if (input.operation !== 'copy' && this.registry.isRootFolder(input.sourceIdentityId)) {
         throw new DomainError('FORBIDDEN', 'This is the registered folder itself. Move, rename or delete it in your file manager, then connect it again.');
@@ -373,7 +373,7 @@ export class FileOperationsBroker {
 
       const sourceAccess = this.resolveSourceAccess(resolved);
       if (sourceAccess === 'none') {
-        throw new DomainError('FORBIDDEN', 'No Project access for source item');
+        throw new DomainError('FORBIDDEN', 'You do not have access to this file.');
       }
 
       const libDecision = evaluateLibraryOperationPolicy({
@@ -428,33 +428,33 @@ export class FileOperationsBroker {
           if (sourceAccess !== 'full') {
             throw new DomainError(
               'FORBIDDEN',
-              'Cross-provider Move requires Project Full Access on source to authorise deletion; use Copy instead'
+              'Full access is needed to move a file to other storage, because the original is deleted there. Copy it instead.'
             );
           }
           if (!srcProviderAuthority.canDelete) {
             throw new DomainError(
               'FORBIDDEN',
-              'Source provider delete authority is required for cross-provider Move'
+              'Your storage does not let you delete the original. Copy the file instead.'
             );
           }
           if (input.crossProviderApproved !== true) {
             throw new DomainError(
               'PRECONDITION_FAILED',
-              'Cross-provider Move requires explicit copy-verify-delete confirmation'
+              'Confirm first that the original is deleted after the copy was checked.'
             );
           }
         } else if (sourceAccess === 'view') {
-          throw new DomainError('FORBIDDEN', 'Moving a source requires Edit or Full access on source context');
+          throw new DomainError('FORBIDDEN', 'You can look at this file, but you cannot move it. Edit access is needed.');
         }
         if (!srcProviderAuthority.canDelete) {
-          throw new DomainError('FORBIDDEN', 'OS/provider move/delete permission denied on source');
+          throw new DomainError('FORBIDDEN', 'Your storage does not let you move or delete this file.');
         }
       } else if (input.operation === 'rename') {
         if (sourceAccess === 'view') {
-          throw new DomainError('FORBIDDEN', 'Rename requires Project Edit or Full Access');
+          throw new DomainError('FORBIDDEN', 'You can look at this file, but you cannot rename it. Edit access is needed.');
         }
         if (!srcProviderAuthority.canDelete) {
-          throw new DomainError('FORBIDDEN', 'OS/provider write permission denied on source');
+          throw new DomainError('FORBIDDEN', 'Your storage does not let you change this file.');
         }
       }
     } else {
@@ -621,14 +621,14 @@ export class FileOperationsBroker {
       throw new DomainError('FORBIDDEN', 'Invalid or mismatched physical-operation confirmation token');
     }
     if (pending.cancelled) {
-      throw new DomainError('CONFLICT', 'Physical operation was cancelled');
+      throw new DomainError('CONFLICT', 'This was cancelled.');
     }
     if (pending.executed) {
-      throw new DomainError('CONFLICT', 'Physical operation confirmation has already been consumed');
+      throw new DomainError('CONFLICT', 'This was done already.');
     }
     if (Date.now() > pending.expiresAtMs) {
       pending.state = transitionPhysicalOpState(pending.state, 'failed_precondition');
-      throw new DomainError('PRECONDITION_FAILED', 'Physical operation confirmation expired');
+      throw new DomainError('PRECONDITION_FAILED', 'This took too long. Try again.');
     }
 
     // CRITICAL §14 & §16: Pre-execution revalidation immediately before storage mutation
@@ -690,8 +690,8 @@ export class FileOperationsBroker {
 
       if (resolved.fullPath !== pending.sourceFullPath) {
         pending.state = transitionPhysicalOpState(pending.state, 'blocked');
-        this.persistOpTransition(pending, 'Source identity relocated after prepare; re-prepare required');
-        throw new DomainError('CONFLICT', 'Source path changed after prepare; please retry');
+        this.persistOpTransition(pending, 'The file was moved meanwhile. Try again.');
+        throw new DomainError('CONFLICT', 'The file was moved meanwhile. Try again.');
       }
 
       const sourceAccess = this.resolveSourceAccess(resolved);
@@ -755,7 +755,7 @@ export class FileOperationsBroker {
         this.persistOpTransition(pending, 'Source permission revoked or downgraded after prepare');
         throw new DomainError(
           'FORBIDDEN',
-          'Pre-execution revalidation denied: source access revoked or insufficient'
+          'You no longer have the access this needs.'
         );
       }
     }

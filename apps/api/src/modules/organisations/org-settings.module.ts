@@ -154,7 +154,7 @@ export class OrgSettingsService {
   ) {
     const actor = this.assertAdminOrOwner(auth, orgId);
     if (actor.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'General settings cannot be edited in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so its settings cannot be changed.');
     }
     if (input.logoUrl !== undefined) {
       const normalizedLogo = input.logoUrl === null || input.logoUrl.trim() === '' ? null : input.logoUrl.trim();
@@ -218,7 +218,7 @@ export class OrgSettingsService {
   ) {
     const actor = this.assertAdminOrOwner(auth, orgId);
     if (actor.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot modify connections in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so its storage cannot be changed.');
     }
     await this.db.query(
       `UPDATE storage_connections SET connection_state = 'disconnected', updated_at = now()
@@ -280,7 +280,7 @@ export class OrgSettingsService {
       throw new DomainError('FORBIDDEN', 'Only Organisation Owners may cancel the subscription');
     }
     if (!actor.recentlyReauthenticated) {
-      throw new DomainError('REAUTH_REQUIRED', 'Fresh security reauthentication is required to cancel subscription');
+      throw new DomainError('REAUTH_REQUIRED', 'Confirm that it is you before the subscription is cancelled.');
     }
     const subscription = (await this.db.query<{ external_subscription_id: string | null }>(
       `SELECT external_subscription_id FROM org_billing_subscriptions WHERE org_id = $1 AND subscription_status <> 'canceled'`, [orgId])).rows[0];
@@ -314,7 +314,7 @@ export class OrgSettingsService {
       throw new DomainError('FORBIDDEN', 'Only the Primary Owner may delete the Organisation');
     }
     if (!actor.recentlyReauthenticated) {
-      throw new DomainError('REAUTH_REQUIRED', 'Fresh security reauthentication is required to delete the Organisation');
+      throw new DomainError('REAUTH_REQUIRED', 'Confirm that it is you before the Organisation is deleted.');
     }
 
     return this.db.withTransaction(async (tx) => {

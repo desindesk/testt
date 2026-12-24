@@ -195,7 +195,7 @@ describe('Phase 06 Comprehensive Native File Connection Engine & Production Perm
         { senderOriginUrl: h.trustedOrigin },
         { sourceIdentityId: contractIdentityId, contextId: h.projectB }
       )
-    ).rejects.toThrow(/does not belong to requested Project context/i);
+    ).rejects.toThrow(/not in this Project/i);
 
     await expect(
       h.broker.dispatch(
@@ -209,7 +209,7 @@ describe('Phase 06 Comprehensive Native File Connection Engine & Production Perm
           collisionPolicy: 'keep_both'
         }
       )
-    ).rejects.toThrow(/Edit or Full Access/i);
+    ).rejects.toThrow(/Edit access is needed/i);
 
     // Unrelated Project B 'edit' grant CANNOT authorise moving/copying Project A's 'view' source out if source lacks rights or cross-project move
     await expect(
@@ -224,7 +224,7 @@ describe('Phase 06 Comprehensive Native File Connection Engine & Production Perm
           collisionPolicy: 'keep_both'
         }
       )
-    ).rejects.toThrow(/Edit or Full access on source context/i);
+    ).rejects.toThrow(/cannot move it. Edit access is needed/i);
     expect(await fs.readFile(targetFile, 'utf8')).toBe(originalBytes);
 
     // Case 3: Grant Edit on Project A -> copy succeeds, delete_from_storage blocked (requires Full Access)
@@ -712,7 +712,7 @@ describe('Phase 06 Comprehensive Native File Connection Engine & Production Perm
           crossProviderApproved: true
         }
       )
-    ).rejects.toThrow(/Cross-provider Move requires Project Full Access/i);
+    ).rejects.toThrow(/Full access is needed to move a file to other storage/i);
     expect(await fs.readFile(nasFile, 'utf8')).toBe('RENDER-MASTER-V1');
 
     // 2. Full Access without crossProviderApproved fails PRECONDITION_FAILED
@@ -731,7 +731,7 @@ describe('Phase 06 Comprehensive Native File Connection Engine & Production Perm
           collisionPolicy: 'keep_both'
         }
       )
-    ).rejects.toThrow(/explicit copy-verify-delete confirmation/i);
+    ).rejects.toThrow(/Confirm first that the original is deleted/i);
 
     // Test CANCEL_FILE_ACTION cleanly cancels a prepared Copy without mutating disk
     const prepCancel = (await h.broker.dispatch(

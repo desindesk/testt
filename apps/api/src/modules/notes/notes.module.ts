@@ -727,7 +727,7 @@ export class NotesService {
       }
       const current = curRes.rows[0]!;
       if (current.lifecycle === 'trashed') {
-        throw new DomainError('CONFLICT', 'Trashed Note cannot be edited; restore it first');
+        throw new DomainError('CONFLICT', 'This Note is in Trash. Restore it before you change it.');
       }
 
       if (input.title !== undefined && input.title.trim().length === 0) {
@@ -791,7 +791,7 @@ export class NotesService {
             recoverableRevId
           ]
         );
-        throw new DomainError('CONFLICT', 'Note updated concurrently; conflicting draft preserved', {
+        throw new DomainError('CONFLICT', 'Someone else changed this Note meanwhile. Your text is kept.', {
           details: {
             conflictId,
             authoritativeRevision: curRev,
@@ -1204,7 +1204,7 @@ export class NotesService {
         [noteId, actor.orgId, projectId]
       );
       if (noteRes.rows.length === 0 || noteRes.rows[0]!.lifecycle !== 'active') {
-        throw new DomainError('NOT_FOUND', 'Active titled Project Note required before linking attachment');
+        throw new DomainError('NOT_FOUND', 'This Note is not there any more.');
       }
       if (!noteRes.rows[0]!.title.trim()) {
         throw new DomainError('VALIDATION_ERROR', 'Add a title to save this Note before attaching files');

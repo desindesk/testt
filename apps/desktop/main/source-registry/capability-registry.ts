@@ -318,13 +318,13 @@ export class SourceCapabilityRegistry {
   private consumeValidTicket(selectionToken: string, expectedContextId?: string): BoundSelectionTicket {
     const ticket = this.selectionTickets.get(selectionToken);
     if (!ticket || ticket.consumed) {
-      throw new DomainError('FORBIDDEN', 'Invalid or consumed source selection capability token');
+      throw new DomainError('FORBIDDEN', 'Choose the file or folder again.');
     }
     if (expectedContextId && ticket.contextId !== expectedContextId) {
-      throw new DomainError('FORBIDDEN', 'Invalid or consumed source selection capability token');
+      throw new DomainError('FORBIDDEN', 'Choose the file or folder again.');
     }
     if (Date.now() > ticket.expiresAtMs) {
-      throw new DomainError('PRECONDITION_FAILED', 'Source selection ticket expired');
+      throw new DomainError('PRECONDITION_FAILED', 'Choose the file or folder again.');
     }
     ticket.consumed = true;
     return ticket;
@@ -569,7 +569,7 @@ export class SourceCapabilityRegistry {
   getInclusion(inclusionId: string): BoundInclusionState {
     const inc = this.inclusions.get(inclusionId);
     if (!inc) {
-      throw new DomainError('NOT_FOUND', 'Unknown source inclusion');
+      throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     }
     return inc;
   }
@@ -596,7 +596,7 @@ export class SourceCapabilityRegistry {
     if (root) return root;
     const connIds = this.identityToConnections.get(sourceIdentityId);
     if (!connIds || connIds.size === 0) {
-      throw new DomainError('FORBIDDEN', 'Unbound or unverified source identity');
+      throw new DomainError('FORBIDDEN', 'This file is no longer listed here. Read the folder again.');
     }
 
     const candidates: Array<{
@@ -616,7 +616,7 @@ export class SourceCapabilityRegistry {
     }
 
     if (candidates.length === 0) {
-      throw new DomainError('NOT_FOUND', 'Source identity no longer active in any connected source');
+      throw new DomainError('NOT_FOUND', 'This file is no longer in a connected folder.');
     }
 
     const chosen = preferredContextId
@@ -1041,7 +1041,7 @@ export class SourceCapabilityRegistry {
   ): { removed: boolean; survivingInclusionCount: number } {
     const inc = this.getInclusion(inclusionId);
     if (inc.contextId !== contextId) {
-      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
     for (const one of this.withInside(inc)) {
       if (one.removed) continue;
@@ -1073,7 +1073,7 @@ export class SourceCapabilityRegistry {
   /** Undo of a removal. The file was never touched, so its entry and details are as before. */
   restoreInclusion(inclusionId: string, contextId: string): { restored: boolean } {
     const inc = this.getInclusion(inclusionId);
-    if (inc.contextId !== contextId) throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+    if (inc.contextId !== contextId) throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     const conn = this.getConnection(inc.connectionId);
     if (!inc.removed || conn.state === 'disconnected') return { restored: false };
     for (const one of this.withInside(inc)) {
@@ -1091,7 +1091,7 @@ export class SourceCapabilityRegistry {
   ): { updated: boolean; hiddenFromSection: boolean } {
     const inc = this.getInclusion(inclusionId);
     if (inc.contextId !== contextId) {
-      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
     inc.hiddenFromSection = hiddenFromSection;
     if (hiddenFromSection) {
@@ -1108,7 +1108,7 @@ export class SourceCapabilityRegistry {
   }): Promise<{ resolved: boolean; identityMatch: 'certain' | 'ambiguous'; availability: SourceAvailabilityState }> {
     const phys = this.physicalIdentities.get(params.sourceIdentityId);
     if (!phys) {
-      throw new DomainError('NOT_FOUND', 'Unknown physical source identity');
+      throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     }
     const ticket = this.consumeValidTicket(params.selectionToken);
     const observed = await extractFileIdentityEvidence(ticket.resolvedPath, ticket.providerKind);
@@ -1172,7 +1172,7 @@ export class SourceCapabilityRegistry {
   ): SectionMetadataEntry {
     const inc = this.getInclusion(inclusionId);
     if (inc.contextId !== contextId) {
-      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
     const existing = this.sectionMetadata.get(inclusionId);
     const currentFieldRevs = existing?.fieldRevisions ?? {
@@ -1290,12 +1290,12 @@ export class SourceCapabilityRegistry {
   discardPreservedMetadata(inclusionId: string, contextId: string): { discarded: boolean } {
     const inc = this.getInclusion(inclusionId);
     if (inc.contextId !== contextId) {
-      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
     if (!inc.isDisconnected && inc.availability !== 'physically_deleted') {
       throw new DomainError(
         'PRECONDITION_FAILED',
-        'Preserved metadata can only be permanently discarded after disconnection or confirmed deletion'
+        'The details of a file can be deleted only after its folder is disconnected.'
       );
     }
     const existed = this.sectionMetadata.delete(inclusionId);
@@ -1425,7 +1425,7 @@ export class SourceCapabilityRegistry {
   async verifyReadableForOpen(sourceIdentityId: string, expectedContextId: string): Promise<string> {
     const resolved = this.resolveVerifiedSourcePath(sourceIdentityId, expectedContextId);
     if (resolved.connection.contextId !== expectedContextId) {
-      throw new DomainError('FORBIDDEN', 'Source does not belong to requested Project context');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
     if (this.isCloudKind(resolved.connection.providerKind)) {
       const adapter = this.getCloudAdapter(

@@ -437,7 +437,7 @@ export class LocalSqliteStore {
 
   getActiveSession(): LocalStoreSession {
     if (this.locked || !this.activeSession) {
-      throw new DomainError('UNAUTHENTICATED', 'Local workspace session is locked');
+      throw new DomainError('UNAUTHENTICATED', 'The work on this computer is locked. Sign in to see it.');
     }
     return this.activeSession;
   }
@@ -711,7 +711,7 @@ export class LocalSqliteStore {
     if (!leaseCheck.status.valid) {
       throw new DomainError(
         'OFFLINE_LEASE_EXPIRED',
-        `Offline workspace lease invalid: ${leaseCheck.status.reason}`
+        `Connect to the internet once to keep working on this computer. (${leaseCheck.status.reason})`
       );
     }
 

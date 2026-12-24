@@ -591,10 +591,10 @@ export class ScheduleService {
 
     if (input.isOrgWide) {
       if (actor.role !== 'owner' && actor.role !== 'admin') {
-        throw new DomainError('FORBIDDEN', 'Only Organisation Owner or Admin may create Organisation-wide Events');
+        throw new DomainError('FORBIDDEN', 'Only an Admin or Owner can make an Event for everyone.');
       }
       if (input.itemKind !== 'event') {
-        throw new DomainError('VALIDATION_ERROR', 'Organisation-wide broadcasting is supported for Events only');
+        throw new DomainError('VALIDATION_ERROR', 'Only an Event can be for everyone.');
       }
     }
 
@@ -810,7 +810,7 @@ export class ScheduleService {
         throw new DomainError('FORBIDDEN', 'You do not have permission to edit this scheduled item');
       }
       if (input.projectId !== undefined && input.projectId !== cur.project_id) {
-        if (cur.is_org_wide && input.projectId) throw new DomainError('VALIDATION_ERROR', 'An Organisation-wide Event does not belong to a Project');
+        if (cur.is_org_wide && input.projectId) throw new DomainError('VALIDATION_ERROR', 'An Event for everyone does not belong to a Project.');
         if (cur.project_id) await this.policy.assertProjectAction(tx, auth, cur.project_id, 'edit_content');
         if (input.projectId) await this.policy.assertProjectAction(tx, auth, input.projectId, 'edit_content');
       }
@@ -1228,7 +1228,7 @@ export class ScheduleService {
     );
     const row = res.rows[0];
     if (!row || !row.is_active || row.invitation_state !== 'sent') {
-      throw new DomainError('FORBIDDEN', 'Invalid, expired, or forged RSVP link');
+      throw new DomainError('FORBIDDEN', 'This invitation link does not work any more. Ask for a new one.');
     }
 
     await this.db.query(
@@ -1458,10 +1458,10 @@ export class ScheduleService {
     input: CreateScheduleReminderRequest
   ) {
     const actor = this.assertActiveOrgMember(auth);
-    if (actor.orgLifecycle === 'restricted') throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot add reminders in read-only mode');
+    if (actor.orgLifecycle === 'restricted') throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so no reminder can be added.');
     const { item } = await this.getItem(auth, itemId);
     if (item.status === 'cancelled' || item.lifecycle === 'trashed') {
-      throw new DomainError('CONFLICT', 'Cannot add reminder to cancelled or trashed item');
+      throw new DomainError('CONFLICT', 'This was cancelled or deleted, so it can have no reminder.');
     }
     const remindAt =
       input.reminderKind === 'fixed'

@@ -133,7 +133,7 @@ export class OrganisationsService {
     if (auth.activeMembership) {
       throw new DomainError(
         'SINGLE_ACTIVE_ORG_LIMIT',
-        'Account already holds an active Organisation membership in MVP',
+        'You belong to another Organisation already. Leave it first.',
         { details: { existingOrgId: auth.activeMembership.orgId } }
       );
     }
@@ -224,7 +224,7 @@ export class OrganisationsService {
         }
         throw new DomainError(
           'SINGLE_ACTIVE_ORG_LIMIT',
-          'Account already holds an active Organisation membership in MVP'
+          'You belong to another Organisation already. Leave it first.'
         );
       }
       throw err;
@@ -823,7 +823,7 @@ export class OrganisationsService {
         }
         throw new DomainError(
           'VALIDATION_ERROR',
-          'Use Leave Organisation to end your own active membership'
+          'To end your own membership, choose Leave Organisation.'
         );
       }
 
@@ -998,7 +998,7 @@ export class OrganisationsService {
   ): Promise<{ primaryOwnerMembershipId: string }> {
     this.policy.assertOrgAction(auth, orgId, 'transfer_primary_ownership');
     if (!input.reauthAssertion.trim()) {
-      throw new DomainError('REAUTH_REQUIRED', 'Fresh reauthentication assertion required');
+      throw new DomainError('REAUTH_REQUIRED', 'Confirm that it is you first.');
     }
 
     return this.db.withTransaction(async (tx) => {

@@ -104,7 +104,7 @@ describe('Workspace files and Add to Projects on real folders', () => {
     expect(first.already).toBe(false);
     expect((await register(folder, ME, 'personal_workspace'))).toMatchObject({ already: true, connectionId: first.connectionId });
     expect(names(await list(ME, 'personal_workspace'))).toEqual(['Brief.txt', 'Granite.txt', 'Stone']);
-    await expect(list(OTHER, 'personal_workspace')).rejects.toThrow('No Project access');
+    await expect(list(OTHER, 'personal_workspace')).rejects.toThrow('do not have access');
     expect(await send(DESKTOP_IPC_CHANNELS.LIST_SOURCE_CONNECTIONS, { contextId: ME, sectionScope: 'personal_workspace' })).toMatchObject({ connections: [{ displayName: 'References', isFolderRoot: true, state: 'connected', storageLocationLabel: folder }] });
     for (const whole of [path.parse(root).root, os.homedir()]) await expect(register(whole, ME, 'personal_workspace')).rejects.toThrow('not a whole drive');
 
@@ -183,9 +183,9 @@ describe('Workspace files and Add to Projects on real folders', () => {
     const prepared = await rename(ME);
     // Access goes down after the change was prepared.
     grant(TOWER, 'view');
-    await expect(send(DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, prepared)).rejects.toThrow('source access revoked or insufficient');
-    await expect(rename(ME)).rejects.toThrow('Edit or Full Access');
-    await expect(rename(TOWER)).rejects.toThrow('Edit or Full Access');
+    await expect(send(DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, prepared)).rejects.toThrow('no longer have the access');
+    await expect(rename(ME)).rejects.toThrow('Edit access is needed');
+    await expect(rename(TOWER)).rejects.toThrow('Edit access is needed');
     expect(await fs.readFile(path.join(folder, 'Brief.txt'), 'utf8')).toBe('brief');
     expect(await send(DESKTOP_IPC_CHANNELS.OPEN_VERIFIED_SOURCE, { sourceIdentityId: brief.sourceIdentityId, contextId: ME })).toMatchObject({ opened: true });
     grant(TOWER, 'edit');
@@ -221,6 +221,6 @@ describe('Workspace files and Add to Projects on real folders', () => {
     expect(await fs.readFile(path.join(other, 'Stone (1)', 'Stone', 'Granite.txt'), 'utf8')).toBe('granite');
     await expect(fs.access(path.join(folder, 'Stone'))).rejects.toThrow();
     const moved = (await list(VILLA, 'work_space')).filter((row) => row.displayName === 'Granite.txt') as unknown as Array<{ description?: string; relativePath: string }>;
-    expect(moved.find((row) => row.relativePath.split(path.sep).includes('Stone'))?.description).toBe('Dark');
+    expect(moved.find((row) => row.relativePath.split(/[\\/]/).includes('Stone'))?.description).toBe('Dark');
   });
 });

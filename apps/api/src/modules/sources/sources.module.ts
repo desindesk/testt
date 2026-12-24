@@ -145,7 +145,7 @@ export class SourcesService {
     if (inc.section_scope === 'organisation_library') this.policy.assertOrgAction(auth, actor.orgId, 'manage_org_library');
     else if (inc.project_id) await this.policy.assertProjectAction(null, auth, inc.project_id, 'manage_sources');
     else if (inc.section_scope === 'personal_workspace' && inc.owner_account_id === actor.accountId) this.assertPersonalWrites(auth);
-    else throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    else throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
   }
 
   /**
@@ -168,7 +168,7 @@ export class SourcesService {
         WHERE si.id = $1 AND si.org_id = $2`,
       [inclusionId, actor.orgId]
     )).rows[0];
-    if (!source || !['personal_workspace', 'work_space'].includes(source.section_scope)) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!source || !['personal_workspace', 'work_space'].includes(source.section_scope)) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     // Passing a file on needs the right to manage it where it comes from, not only to see it.
     await this.assertCanManageInclusion(auth, source);
     try {
@@ -236,7 +236,7 @@ export class SourcesService {
     if (auth.activeMembership!.orgLifecycle === 'restricted') {
       throw new DomainError(
         'RESTRICTED_READ_ONLY',
-        'Cannot create new storage connections in Restricted mode'
+        'This Organisation is read-only, so no storage can be added.'
       );
     }
 
@@ -315,7 +315,7 @@ export class SourcesService {
   ): Promise<{ mapped: boolean; connectionId: string; deviceId: string }> {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot alter device mappings in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so storage cannot be changed.');
     }
 
     await this.findConnection(auth, connectionId);
@@ -680,7 +680,7 @@ export class SourcesService {
   async revokeCloudConnectionAuth(auth: AuthenticatedRequestContext, connectionId: string) {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle !== 'active') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot update connection state in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so storage cannot be changed.');
     }
     const res = await this.db.query<{
       owner_account_id: string;
@@ -1581,7 +1581,7 @@ export class SourcesService {
   }> {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle !== 'active') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot edit Work Space metadata in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so file details cannot be changed.');
     }
 
     const incRes = await this.db.query<{
@@ -1598,7 +1598,7 @@ export class SourcesService {
     );
     const inc = incRes.rows[0];
     if (!inc) {
-      throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     }
     if (inc.section_scope === 'project_documents') {
       throw new DomainError(
@@ -1762,7 +1762,7 @@ export class SourcesService {
       [inclusionId, actor.orgId]
     );
     const row = incRes.rows[0];
-    if (!row) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!row) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     await this.assertCanManageInclusion(auth, row);
 
     const confidence = evaluatePhysicalIdentityConfidence(
@@ -1859,12 +1859,12 @@ export class SourcesService {
       [inclusionId, actor.orgId]
     );
     const inc = incRes.rows[0];
-    if (!inc) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!inc) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     if (inc.project_id) {
       await this.policy.assertProjectAction(null, auth, inc.project_id, 'discard_disconnected_metadata');
     } else await this.assertCanManageInclusion(auth, inc);
     if (inc.disconnected_at === null) {
-      throw new DomainError('PRECONDITION_FAILED', 'Only disconnected inclusion metadata can be discarded');
+      throw new DomainError('PRECONDITION_FAILED', 'The details of a file can be deleted only after its folder is disconnected.');
     }
     await this.db.query(
       `DELETE FROM section_file_contexts WHERE inclusion_id = $1 AND org_id = $2`,
@@ -1888,7 +1888,7 @@ export class SourcesService {
       [inclusionId, actor.orgId]
     );
     const inc = incRes.rows[0];
-    if (!inc) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!inc) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
 
     await this.assertCanManageInclusion(auth, inc);
 
@@ -1912,7 +1912,7 @@ export class SourcesService {
          FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`,
       [inclusionId, actor.orgId]
     )).rows[0];
-    if (!inc) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!inc) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     await this.assertCanManageInclusion(auth, inc);
     return { ...inc, orgId: actor.orgId };
   }
@@ -2055,7 +2055,7 @@ export class SourcesService {
     await this.assertCanManageConnection(auth, connectionId);
 
     if (auth.activeMembership!.orgLifecycle !== 'active') {
-      throw new DomainError('FORBIDDEN', 'Disconnecting storage requires active workspace writes');
+      throw new DomainError('FORBIDDEN', 'This Organisation is read-only, so storage cannot be changed.');
     }
 
     await this.db.withTransaction(async (tx) => {
@@ -2122,17 +2122,17 @@ export class SourcesService {
     );
     const src = srcRes.rows[0];
     if (!src) {
-      throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     }
     if (src.disconnected_at !== null) {
-      throw new DomainError('PRECONDITION_FAILED', 'Source inclusion is disconnected');
+      throw new DomainError('PRECONDITION_FAILED', 'The folder of this file is disconnected.');
     }
     if (src.section_scope === 'personal_workspace') {
       // These files are opened and changed by the desktop app alone, on the person's own computer.
-      throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     }
     if (src.project_id && src.project_id !== input.projectId) {
-      throw new DomainError('FORBIDDEN', 'Source inclusion does not belong to requested Project');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
 
     const cap = assessProviderCapabilities(src.provider_kind);

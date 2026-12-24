@@ -343,7 +343,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await shot('33-pin-opens-folder');
     });
     // The Local Demo serves the same pages to a browser. It has no desktop app beside it, so it shows only what the server knows.
-    browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined) });
     const web2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     web2.setDefaultTimeout(15_000);
     const title = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getTitle()).join(' '));

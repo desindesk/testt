@@ -245,7 +245,7 @@ describe('Phase 07 Native — Work Space IPC Metadata, Nested Folder Creation, C
         { senderOriginUrl: trustedOrigin },
         { inclusionId: dwgEntry.primaryInclusionId, contextId: projectId, description: 'Blocked' }
       )
-    ).rejects.toThrow(/Edit or Full Access/i);
+    ).rejects.toThrow(/Edit access is needed/i);
 
     const showRes = (await ipc.dispatch(
       DESKTOP_IPC_CHANNELS.SHOW_IN_FOLDER,

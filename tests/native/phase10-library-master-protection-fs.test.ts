@@ -167,7 +167,7 @@ describe('Phase 10 Native — Organisation Library Master Protection, Copy-First
           sourceContextId: orgId
         }
       )
-    ).rejects.toThrow(/masters cannot be cut\/moved|Cut requires Project Edit or Full Access/i);
+    ).rejects.toThrow(/masters cannot be cut\/moved|cannot move it. Edit access is needed/i);
 
     expect(await fs.readFile(masterFile, 'utf8')).toBe('MASTER-DETAIL-BYTES');
 

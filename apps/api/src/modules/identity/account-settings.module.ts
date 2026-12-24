@@ -107,7 +107,7 @@ export class AccountSettingsService {
     if (!auth.recentlyReauthenticated) {
       throw new DomainError(
         'REAUTH_REQUIRED',
-        'Fresh security reauthentication is required to delete your account'
+        'Confirm that it is you before your account is deleted.'
       );
     }
 
