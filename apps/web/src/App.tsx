@@ -50,8 +50,6 @@ import {
   sanitizeProtectedDeepLinkPath
 } from '@cwos/domain';
 import {
-  AdaptiveHome,
-  AICompanionMode,
   AppearanceSwitcher,
   AskSearchComposer,
   AppearanceMode,
@@ -64,10 +62,6 @@ import {
   PageTip,
   guideStepsFor,
   FloatingAISearch,
-  HomeLayoutOption,
-  PersistentAICompanionFloating,
-  PersistentAICompanionPanel,
-  SplitLauncherHome,
   BillingStatusViewModel,
   BrandedBootstrapLoader,
   Button,
@@ -901,30 +895,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
     return 'system';
   });
-  const [homeLayout, setHomeLayoutState] = useState<HomeLayoutOption>(() => {
-    try {
-      const saved = localStorage.getItem('cwos-home-layout-preference');
-      if (saved === 'current' || saved === 'split_launcher' || saved === 'adaptive_home') return saved;
-    } catch {
-      // Optional preference
-    }
-    return 'current';
-  });
-  const setHomeLayout = useCallback((next: HomeLayoutOption) => {
-    setHomeLayoutState(next);
-    try {
-      localStorage.setItem('cwos-home-layout-preference', next);
-    } catch {
-      // Optional preference
-    }
-  }, []);
-  const [companionMode, setCompanionMode] = useState<AICompanionMode>('hidden');
   const [floatingAiOpen, setFloatingAiOpen] = useState(false);
   const [storageOverview, setStorageOverview] = useState<StorageOverviewData | null>(null);
   const [projectLocation, setProjectLocation] = useState<ProjectLocationValue>(DEFAULT_PROJECT_LOCATION);
   const [choosingFolder, setChoosingFolder] = useState(false);
-  const lastCompanionWidthRef = useRef<'docked' | 'expanded'>('docked');
-  const prevRouteViewRef = useRef<string>('home');
   const [route, updateRoute] = useState<WorkspaceRoute>({ view: 'home' });
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   const [desktopSidebar, setDesktopSidebar] = useState(true);
@@ -968,25 +942,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const [askOpen, setAskOpen] = useState(false);
 
-  useEffect(() => {
-    const prev = prevRouteViewRef.current;
-    prevRouteViewRef.current = route.view;
-    if (homeLayout !== 'adaptive_home') return;
-    if (prev === 'home' && route.view !== 'home' && askOpen) {
-      setCompanionMode(lastCompanionWidthRef.current);
-      setAskOpen(false);
-    } else if (prev !== 'home' && route.view === 'home') {
-      if (companionMode === 'docked' || companionMode === 'expanded') {
-        setAskOpen(true);
-      } else {
-        setAskOpen(false);
-      }
-    }
-  }, [route.view, homeLayout, askOpen, companionMode]);
-
-  useEffect(() => {
-    setCompanionMode('hidden');
-  }, [orgId]);
   const [threadsByScope, setThreadsByScope] = useState<Record<string, ConversationThread[]>>({});
   const [activeThreadIdByScope, setActiveThreadIdByScope] = useState<Record<string, string | null>>({});
   const scopeKey = getAskScopeKey(route);
@@ -1725,7 +1680,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const find = () => document.querySelector<HTMLElement>('[data-testid^="ask-search-composer-"] textarea');
     if (find()) return find()!.focus();
     // The panel is closed on this page, so open it and then place the cursor.
-    setCompanionMode(lastCompanionWidthRef.current);
+    setFloatingAiOpen(true);
     requestAnimationFrame(() => requestAnimationFrame(() => find()?.focus()));
   });
 
@@ -7264,30 +7219,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   <strong style={{ fontSize: '14px' }}>Appearance</strong>
                   <AppearanceSwitcher value={appearance} onChange={setAppearance} />
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }} data-testid="home-layout-preference">
-                  <strong style={{ fontSize: '14px' }}>Home Layout</strong>
-                  <div role="radiogroup" aria-label="Home layout" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                    {(
-                      [
-                        { id: 'current', label: '01 Current Home' },
-                        { id: 'split_launcher', label: '02 Split Launcher' },
-                        { id: 'adaptive_home', label: '03 Adaptive Home' }
-                      ] as const
-                    ).map((opt) => (
-                      <Button
-                        key={opt.id}
-                        size="sm"
-                        variant={homeLayout === opt.id ? 'primary' : 'secondary'}
-                        role="radio"
-                        aria-checked={homeLayout === opt.id}
-                        data-testid={`home-layout-option-${opt.id}`}
-                        onClick={() => setHomeLayout(opt.id)}
-                      >
-                        {opt.label}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
                 {import.meta.env.DEV ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
                     <strong style={{ fontSize: '14px' }}>Development Demo Data</strong>
@@ -7920,73 +7851,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       )}
 
       {route.view === 'home' ? (
-          homeLayout === 'adaptive_home' ? (
-            <AdaptiveHome
-              role={role}
-              orgName={orgName}
-              orgLogoUrl={orgLogoUrl}
-              orgLifecycle={orgLifecycle}
-              preferredDisplayName={
-                (myProfile as { preferredDisplayName?: string | null } | null)?.preferredDisplayName ?? null
-              }
-              userDisplayName={myProfile?.displayName || profileName || bootstrap?.account?.displayName || null}
-              userEmail={userEmail}
-              aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-              isSubmittingQuery={isSearchLoading}
-              conversationActive={askOpen}
-              belowSearch={homeGuideSlot}
-              onActivateConversation={() => setAskOpen(true)}
-              onCloseConversation={() => setAskOpen(false)}
-              recentThreadTitle={scopeThreads[0]?.title ?? null}
-              onResumeRecent={
-                scopeThreads[0]
-                  ? () => {
-                      setActiveThreadIdByScope((prev) => ({ ...prev, home: scopeThreads[0]!.id }));
-                      setAskOpen(true);
-                    }
-                  : undefined
-              }
-              onNavigate={(dest) => {
-                if (askOpen) {
-                  setCompanionMode(lastCompanionWidthRef.current);
-                }
-                setAskOpen(false);
-                if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
-                if (dest === 'projects') setRoute({ view: 'projects_browser' });
-                if (dest === 'library') setRoute({ view: 'library' });
-                if (dest === 'chat') setRoute({ view: 'chat' });
-                if (dest === 'people') setRoute({ view: 'people' });
-                if (dest === 'contacts') setRoute({ view: 'contacts' });
-                if (dest === 'org_settings' && (role === 'admin' || role === 'owner')) setRoute({ view: 'org_settings', tab: 'general' });
-              }}
-              onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
-              onSubmitAskSearch={submitQuery}
-              conversationContent={conversation}
-              conversationScrollKey={`${activeThread?.id ?? 'none'}:${activeThread?.turns.length ?? 0}:${activeThread?.turns[activeThread.turns.length - 1]?.status ?? ''}`}
-            />
-          ) : homeLayout === 'split_launcher' ? (
-            <SplitLauncherHome
-              role={role}
-              orgLifecycle={orgLifecycle}
-              aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-              isSubmittingQuery={isSearchLoading}
-              onNavigate={(dest) => {
-                if (askOpen) {
-                  setCompanionMode(lastCompanionWidthRef.current);
-                }
-                setAskOpen(false);
-                if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
-                if (dest === 'projects') setRoute({ view: 'projects_browser' });
-                if (dest === 'library') setRoute({ view: 'library' });
-                if (dest === 'chat') setRoute({ view: 'chat' });
-                if (dest === 'people') setRoute({ view: 'people' });
-                if (dest === 'contacts') setRoute({ view: 'contacts' });
-                if (dest === 'org_settings' && (role === 'admin' || role === 'owner')) setRoute({ view: 'org_settings', tab: 'general' });
-              }}
-              onSubmitAskSearch={submitQuery}
-              conversationContent={<>{homeGuideSlot}{conversation}</>}
-            />
-          ) : askOpen ? (
+          askOpen ? (
             <main
               className="cw-home-conversation"
               style={{
@@ -8029,9 +7894,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   : undefined
               }
               onNavigate={(dest) => {
-                if (askOpen) {
-                  setCompanionMode(lastCompanionWidthRef.current);
-                }
                 setAskOpen(false);
                 if (dest === 'my_work') setRoute({ view: 'my_work', section: 'my_projects' });
                 if (dest === 'projects') setRoute({ view: 'projects_browser' });
@@ -8099,28 +7961,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         chatUnread={unreadChat}
         hideBottomAskSearch={true}
         onSubmitAskSearch={submitQuery}
-        rightCompanion={
-          companionMode === 'docked' || companionMode === 'expanded' ? (
-            <PersistentAICompanionPanel
-          scope={route.view === 'project' ? 'project' : 'workspace'}
-              mode={companionMode}
-              threadTitle={activeThread?.title ?? null}
-              aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-              isSubmittingQuery={isSearchLoading}
-              conversationContent={conversation}
-              conversationScrollKey={`${activeThread?.id ?? 'none'}:${activeThread?.turns.length ?? 0}:${activeThread?.turns[activeThread.turns.length - 1]?.status ?? ''}`}
-              onExpandToggle={() => {
-                const next = companionMode === 'expanded' ? 'docked' : 'expanded';
-                lastCompanionWidthRef.current = next;
-                setCompanionMode(next);
-              }}
-              onMinimize={() => setCompanionMode('minimized')}
-              onClose={() => setCompanionMode('closed')}
-              onReopen={() => setCompanionMode(lastCompanionWidthRef.current)}
-              onSubmitAskSearch={submitQuery}
-            />
-          ) : null
-        }
       >
         {tipKey ? <PageTip text={PAGE_TIPS[tipKey]!} onClose={() => closeTip(tipKey)} /> : null}
         {renderMainNonHomeContent()}
@@ -8139,8 +7979,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       ) : null}
 
       {/* Home has its own AI & Search field, so the button would only repeat it there. */}
-      {companionMode === 'hidden' && route.view !== 'home' ? (
+      {route.view !== 'home' ? (
         <FloatingAISearch
+          scope={route.view === 'project' ? 'project' : 'workspace'}
           open={floatingAiOpen}
           onOpenChange={setFloatingAiOpen}
           mobile={mobile}
@@ -8148,14 +7989,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           isSubmittingQuery={isSearchLoading}
           conversationContent={conversation}
           onSubmitAskSearch={submitQuery}
-        />
-      ) : null}
-
-      {route.view !== 'home' ? (
-        <PersistentAICompanionFloating
-          mode={companionMode}
-          isProcessing={isSearchLoading}
-          onReopen={() => setCompanionMode(lastCompanionWidthRef.current)}
         />
       ) : null}
 

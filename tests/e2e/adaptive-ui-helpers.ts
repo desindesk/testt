@@ -103,13 +103,21 @@ export async function openModule(page: Page, id: 'my_work' | 'projects' | 'libra
   await fromHome.click();
 }
 
+/** On phones the sidebar is a drawer behind Menu. Just after a resize it may still be on its way out, so look again until it holds. */
+async function clickSidebar(page: Page, testId: string) {
+  const item = page.getByTestId(testId);
+  await expect(async () => {
+    if (!(await item.isVisible())) await page.getByRole('button', { name: 'Toggle workspace navigation' }).click({ timeout: 2_000 });
+    await item.click({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 /** Opens a My Work sidebar section, going into the workspace first when on Home and opening the phone drawer when needed. */
 export async function openSidebar(page: Page, id: 'my_projects' | 'boards' | 'tasks' | 'schedule' | 'meetings') {
   await page.getByTestId('home-workspace').or(page.getByTestId(`sidebar-${id}`)).first().waitFor({ state: 'attached' });
   if (await page.getByTestId('home-workspace').isVisible()) await page.getByTestId('home-dest-my_work').click();
   await page.getByTestId(`sidebar-${id}`).waitFor({ state: 'attached' });
-  if (!(await page.getByTestId(`sidebar-${id}`).isVisible())) await page.getByRole('button', { name: 'Toggle workspace navigation' }).click();
-  await page.getByTestId(`sidebar-${id}`).click();
+  await clickSidebar(page, `sidebar-${id}`);
 }
 
 /** Back to the standalone Home from wherever the page is. */
@@ -128,9 +136,7 @@ export async function openChat(page: Page) {
   await page.getByTestId('home-workspace').or(page.getByTestId('sidebar-chat')).first().waitFor({ state: 'attached' });
   if (await page.getByTestId('home-workspace').isVisible()) await page.getByTestId('home-dest-my_work').click();
   await page.getByTestId('sidebar-chat').waitFor({ state: 'attached' });
-  // On phones the sidebar is a drawer behind Menu.
-  if (!(await page.getByTestId('sidebar-chat').isVisible())) await page.getByRole('button', { name: 'Toggle workspace navigation' }).click();
-  await page.getByTestId('sidebar-chat').click();
+  await clickSidebar(page, 'sidebar-chat');
 }
 
 export async function openProject(page: Page, projectId: string) {

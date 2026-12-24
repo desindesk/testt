@@ -314,6 +314,9 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.mouse.move(700, 60);
   await expect(suggestion).toHaveText(/^Find a project drawing/, { timeout: 9000 });
+  // The panel floats over the page until it is closed.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('textbox', { name: 'Ask or search this Project' })).toHaveCount(0);
 
   // Slow lists show loading, then empty. Failures show Try again.
   await page.route('**/v1/**/meetings*', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });

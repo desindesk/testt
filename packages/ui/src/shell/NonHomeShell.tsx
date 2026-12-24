@@ -599,7 +599,6 @@ export interface NonHomeShellProps {
   isHome?: boolean;
   hideBottomAskSearch?: boolean;
   onSubmitAskSearch: (query: string) => void;
-  rightCompanion?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -628,7 +627,6 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   isHome = false,
   hideBottomAskSearch = false,
   onSubmitAskSearch,
-  rightCompanion,
   children
 }) => {
   const isAdminOrOwner = role === 'admin' || role === 'owner';
@@ -701,7 +699,6 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
           <AskSearchComposer variant="bottom" scope={composerScope} isSubmitting={composerSubmitting} aiAvailable={aiAvailable} onSubmitQuery={onSubmitAskSearch} />
         ) : null}
       </main>
-      {rightCompanion}
     </Layout>
   );
 };

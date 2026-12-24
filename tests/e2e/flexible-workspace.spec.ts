@@ -63,9 +63,11 @@ test('Project workspace: Files stays first, other panels move and resize by poin
 
   // Narrow screens stack panels at full width whatever their saved size.
   await page.setViewportSize({ width: 600, height: 900 });
-  const narrowAbout = await page.getByTestId('panel-about').boundingBox();
-  const narrowNotes = await page.getByTestId('panel-notes').boundingBox();
-  expect(narrowNotes!.y).toBeGreaterThan(narrowAbout!.y + narrowAbout!.height - 1);
+  await expect(async () => {
+    const about = (await page.getByTestId('panel-about').boundingBox())!;
+    const notes = (await page.getByTestId('panel-notes').boundingBox())!;
+    expect(notes.y).toBeGreaterThan(about.y + about.height - 1);
+  }).toPass({ timeout: 5_000 });
   await page.setViewportSize({ width: 1440, height: 900 });
 
   // Reset layout restores the default for this person.

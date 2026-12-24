@@ -194,7 +194,5 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   await expect(page.getByTestId('chat-conversation').first()).toBeVisible();
   await openProject(page, projectId);
   expect(errors).toEqual([]);
-  // Ends the live Chat connection first. Closing the context with it open can wait without end.
-  await ben.goto('about:blank');
   await benContext.close();
 });

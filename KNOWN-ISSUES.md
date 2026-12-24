@@ -101,7 +101,6 @@ Native Project file pins are device-local and are shown only when the source can
 - **Cloud means the folder the provider's app keeps on the computer.** CWOS recognises it by its folder name. Signing in to the provider from CWOS is not built. The old dialog, which marked an account as connected after typing its name, was removed.
 - **Not checked:** the real Windows folder dialog by hand, a real NAS, real Google Drive, OneDrive or Dropbox apps, macOS, and two physical computers.
 - **First folder read after installing** can pause the app for up to about 2 seconds while Windows starts its helper process.
-- **`flexible-workspace.spec.ts` can fail on a busy computer.** It measures the page straight after resizing it.
 - **`storage-first-verification.spec.ts` proves nothing.** It creates its own folder and never uses the product. `storage-connections.spec.ts` and `project-storage.test.ts` test the real behaviour.
 - **Changing the local encryption key** does not re-encrypt stored cloud tokens or `local_source_metadata`. Older gap. The new storage records are covered.
 
@@ -114,6 +113,5 @@ Native Project file pins are device-local and are shown only when the source can
 - **A repeating series is created 400 days ahead** and extended by the scheduler. A series can hold 500 dates.
 - **Export files are kept in the database request, not in a file store.** A very large Organisation may need a background job.
 - **The owner's approved changes UX-009, UX-011 and parts of UX-033 are still not built,** because the locked specifications were not amended.
-- **Home layouts:** Preferences offers three Home layouts. The specification describes one fixed Home. This was left for the owner to decide.
 - **Native tests on Linux:** two fail here, as before this work: the Electron start and Trash preference. They pass on Windows in CI. The container runs as root without a desktop. macOS has no result yet.
 - **Linux reuses file numbers.** If a file is deleted and another is created at once, Linux can give it the same inode, and the app then takes it for the old file after an edit. Windows and macOS, the supported desktop systems, are not known to do this.

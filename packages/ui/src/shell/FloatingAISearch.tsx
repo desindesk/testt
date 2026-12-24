@@ -4,6 +4,8 @@ import { CloseIcon, Sparkle } from '../components/Icons';
 import { AskSearchComposer } from './AskSearchComposer';
 
 export interface FloatingAISearchProps {
+  /** What a question covers from this page. */
+  scope?: 'workspace' | 'project';
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mobile?: boolean;
@@ -20,6 +22,7 @@ export interface FloatingAISearchProps {
  * and replaces the oversized permanent bottom AI & Search bar.
  */
 export const FloatingAISearch: React.FC<FloatingAISearchProps> = ({
+  scope = 'workspace',
   open,
   onOpenChange,
   mobile = false,
@@ -47,6 +50,7 @@ export const FloatingAISearch: React.FC<FloatingAISearchProps> = ({
       <div style={{ flexShrink: 0, padding: '10px 14px 12px', borderTop: '1px solid var(--cw-border-subtle)' }}>
         <AskSearchComposer
           variant="bottom"
+          scope={scope}
           aiAvailable={aiAvailable}
           isSubmitting={isSubmittingQuery}
           onSubmitQuery={onSubmitAskSearch}
