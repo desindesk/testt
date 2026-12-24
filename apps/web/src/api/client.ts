@@ -209,7 +209,7 @@ export const webApiClient = {
     for (const { file } of files) data.append('files', file);
     return apiFetch<{
       answer?: string;
-      nasDefaultPolicy?: string;
+      coverageLimitations?: string[];
       evidence: Array<{ sourceType: string; sourceRecordId: string; projectId?: string; sourceTitle?: string; citableExcerptOrField?: string | null }>;
     }>('/v1/search/ask-files', { method: 'POST', body: data, signal });
   },
@@ -217,7 +217,7 @@ export const webApiClient = {
   queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal, requestId?: string) {
     return apiFetch<{
       answer?: string;
-      nasDefaultPolicy?: string;
+      coverageLimitations?: string[];
       evidence: SearchEvidence[];
     }>(
       ask ? '/v1/search/ask' : '/v1/search',

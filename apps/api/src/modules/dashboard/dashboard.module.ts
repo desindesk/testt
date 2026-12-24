@@ -73,10 +73,12 @@ export class ProjectDashboardService {
             AND si.is_directory = false`,
         [actor.orgId, projectId]
       ),
-      this.db.query<{ total: string; unavailable: string }>(
+      this.db.query<{ total: string; unavailable: string; last_read_at: string | null }>(
         `SELECT count(*)::text AS total,
-                count(*) FILTER (WHERE sc.connection_state <> 'connected')::text AS unavailable
+                count(DISTINCT sc.id) FILTER (WHERE sc.connection_state <> 'connected')::text AS unavailable,
+                max(psi.last_verified_at) FILTER (WHERE sc.connection_state <> 'connected')::text AS last_read_at
            FROM source_inclusions si
+           JOIN physical_source_identities psi ON psi.id = si.physical_identity_id
            JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
           WHERE si.org_id = $1 AND si.project_id = $2
             AND si.section_scope = 'work_space' AND si.disconnected_at IS NULL`,
@@ -126,6 +128,7 @@ export class ProjectDashboardService {
         hasSources: totalConnections > 0,
         coverageIncomplete: unavailableConnections > 0,
         unavailableConnections,
+        lastReadAt: wsConnRes.rows[0]?.last_read_at ? new Date(wsConnRes.rows[0].last_read_at).toISOString() : null,
         chartType,
         progressBuckets,
         stageBuckets

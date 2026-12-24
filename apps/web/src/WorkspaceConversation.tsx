@@ -48,7 +48,8 @@ export interface ConversationTurn {
   related?: { kind: string; id: string };
   /** Brief Me and What Needs Attention? show the same records in groups. */
   sections?: Array<{ label: string; total: number; items: ConversationEvidenceItem[] }>;
-  nasDefaultPolicy?: string;
+  /** What the search could not read. */
+  notes?: string[];
   errorMessage?: string;
 }
 
@@ -246,7 +247,7 @@ export function WorkspaceConversation({
                     {turn.status === 'restricted_ai' ? (
                       <SemanticBanner
                         tone="advisory"
-                        title="AI processing is unavailable while this organisation is read-only. Existing search results remain accessible below."
+                        title="AI cannot be used while this organisation is read-only. The search results stay below."
                       />
                     ) : null}
                     {turn.status === 'saved' ? (
@@ -273,11 +274,7 @@ export function WorkspaceConversation({
                         </div>
                       </div>
                     )}
-                    {turn.nasDefaultPolicy ? (
-                      <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-                        Coverage note: {turn.nasDefaultPolicy}
-                      </p>
-                    ) : null}
+                    {turn.notes?.map((note) => <p key={note} className="cw-note" data-testid="search-note" style={{ margin: 0 }}>{note}</p>)}
                   </div>
                 )}
               </div>

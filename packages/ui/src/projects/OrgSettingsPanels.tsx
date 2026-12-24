@@ -225,7 +225,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
         title="General — Basic Organisation Information (Optional)"
         editing={editingInfo}
         saving={savingInfo}
-        dirty={editingInfo}
+        dirty={infoWebsite !== (generalSettings?.website ?? '') || infoEmail !== (generalSettings?.contactEmail ?? '') || infoPhone !== (generalSettings?.phoneNumber ?? '') || infoAddress !== (generalSettings?.address ?? '')}
         canEdit={canWrite}
         onStartEdit={() => {
           setInfoNotice(null);
@@ -310,7 +310,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
           <div>
             <strong style={{ fontSize: '14px' }}>Organisation Data Portability</strong>
             <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-              Export authorised Organisation-native shared records and reference-only source manifests.
+              Download what your Organisation keeps here, and a list of your files. The files themselves stay in your storage.
             </div>
           </div>
           <Button

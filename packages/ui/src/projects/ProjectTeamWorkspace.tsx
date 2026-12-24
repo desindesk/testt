@@ -41,11 +41,11 @@ const ACCESS_LABELS: Record<'view' | 'edit' | 'full' | 'none', string> = {
 };
 
 function describeProvenance(provenance: string, grantOrigin: string | null): string {
-  if (provenance === 'org_role_inherent') return 'Organisation Admin / Owner (inherent Full Access)';
-  if (grantOrigin === 'project_creator') return 'Project creator grant';
-  if (grantOrigin === 'project_team') return 'Project Team relationship';
-  if (provenance === 'explicit_direct_grant') return 'Direct Project access grant';
-  if (provenance === 'linked_org_team') return 'Via linked Organisation Team';
+  if (provenance === 'org_role_inherent') return 'Admin or Owner, always full access';
+  if (grantOrigin === 'project_creator') return 'Made this Project';
+  if (grantOrigin === 'project_team') return 'In the Project Team';
+  if (provenance === 'explicit_direct_grant') return 'Set for this person';
+  if (provenance === 'linked_org_team') return 'Through their Team';
   return 'No access';
 }
 
@@ -415,7 +415,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             <StatusPill tone="neutral">{data.groups.length}</StatusPill>
           </div>
           <p style={{ margin: '0 0 10px', fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            Lightweight visual groups for Project Team participants. Groups never grant or modify Project permissions.
+            Groups sort the people of this Project. They change nobody's access.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -536,7 +536,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <Dialog
         open={addMembersOpen}
         title="Add Members to Project Team"
-        description="Adding individual Members defaults to Edit and preserves any existing independent Project access grants."
+        description="New people get Edit, unless you choose otherwise. Access they have already stays."
         onClose={() => setAddMembersOpen(false)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -627,7 +627,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <Dialog
         open={addTeamOpen}
         title="Add Organisation Team"
-        description="Linking an Organisation Team grants View or Edit access dynamically to its current members and never grants Full Access."
+        description="Everyone in the Team gets the access you choose. People who join or leave the Team later get or lose it by themselves."
         onClose={() => setAddTeamOpen(false)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -760,7 +760,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       }}
                       style={{ minWidth: 120 }}
                     >
-                      <Select.Option value="none">No direct grant (effective: {ACCESS_LABELS[row.effectiveAccess]})</Select.Option>
+                      <Select.Option value="none">Nothing set for this person (now: {ACCESS_LABELS[row.effectiveAccess]})</Select.Option>
                       <Select.Option value="view">Direct: View</Select.Option>
                       <Select.Option value="edit">Direct: Edit</Select.Option>
                       <Select.Option value="full">Direct: Full Access</Select.Option>
@@ -781,7 +781,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <Dialog
         open={createGroupOpen}
         title="New Project Group"
-        description="Groups help organize Project Team participants and do not grant or alter Project access."
+        description="Groups sort the people of this Project. They change nobody's access."
         onClose={() => setCreateGroupOpen(false)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -883,17 +883,17 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
           removeImpact
             ? [
                 removeImpact.willLoseProjectAccess
-                  ? `${removeImpact.displayName} will lose access to this Project and any Project-Team-derived access will be revoked.`
-                  : `${removeImpact.displayName} will keep Project access through ${
+                  ? `${removeImpact.displayName} loses access to this Project.`
+                  : `${removeImpact.displayName} keeps access to this Project through ${
                       [
                         removeImpact.remainingAccessSources.orgRoleInherent
-                          ? 'their Organisation Admin/Owner role'
+                          ? 'being an Admin or Owner'
                           : null,
                         removeImpact.remainingAccessSources.directAccessLevel
-                          ? `an independent ${ACCESS_LABELS[removeImpact.remainingAccessSources.directAccessLevel]} direct grant`
+                          ? `the ${ACCESS_LABELS[removeImpact.remainingAccessSources.directAccessLevel]} access set for them`
                           : null,
                         removeImpact.remainingAccessSources.activeLinkedTeams.length > 0
-                          ? `linked Organisation Team(s): ${removeImpact.remainingAccessSources.activeLinkedTeams
+                          ? `their Teams: ${removeImpact.remainingAccessSources.activeLinkedTeams
                               .map((t) => `${t.name} (${ACCESS_LABELS[t.level]})`)
                               .join(', ')}`
                           : null
@@ -902,7 +902,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                         .join('; ')
                     }.`,
                 removeImpact.groupMembershipsToRemove.length > 0
-                  ? `They will also be removed from Project Group(s): ${removeImpact.groupMembershipsToRemove
+                  ? `They also leave these Groups: ${removeImpact.groupMembershipsToRemove
                       .map((g) => g.name)
                       .join(', ')}.`
                   : null
@@ -926,7 +926,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <ConfirmDialog
         open={Boolean(unlinkTarget)}
         title={unlinkTarget ? `Remove Team "${unlinkTarget.name}" from Project?` : 'Remove Linked Team'}
-        consequence="Team members who only accessed this Project through this linked Organisation Team will lose Project access and any Group participation tied solely to this link. Independent direct grants and individually added Project Team memberships remain intact."
+        consequence="People who are in this Project only through this Team lose access to it and leave its Groups. People you added yourself keep their access."
         confirmLabel="Remove Team"
         destructive
         onCancel={() => setUnlinkTarget(null)}

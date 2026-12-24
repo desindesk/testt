@@ -245,7 +245,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await request.post('/__test/set-org-lifecycle', { data: { orgId, lifecycle: 'restricted' } });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.getByRole('button', { name: 'Ask about these results' }).first().click();
-    await expect(page.getByText(/AI processing is unavailable while this organisation is read-only/i)).toBeVisible();
+    await expect(page.getByText(/AI cannot be used while this organisation is read-only/i)).toBeVisible();
     await page.getByRole('button', { name: 'Back to Home' }).click();
     await expect(page.getByTestId('restricted-home-banner')).toContainText('Review subscription');
     // Offline + Restricted appear independently without disabling header destinations

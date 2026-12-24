@@ -612,7 +612,7 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               </span>
             </div>
             <div style={{ fontSize: '11px', color: 'var(--cw-text-secondary)', marginTop: '2px' }}>
-              {isUnavailable ? (p.unavailableReason || 'Access revoked or unavailable') : p.targetKind.replace(/_/g, ' ')}
+              {isUnavailable ? (p.unavailableReason || 'You cannot open this any more') : p.targetKind.replace(/_/g, ' ')}
             </div>
             {!isUnavailable && isEligibleProgressTargetKind(p.targetKind) && activeBoard ? (
               <div

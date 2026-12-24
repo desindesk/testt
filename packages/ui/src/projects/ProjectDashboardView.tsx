@@ -22,6 +22,8 @@ export interface ProjectDashboardPayload {
     hasSources: boolean;
     coverageIncomplete: boolean;
     unavailableConnections: number;
+    /** When a storage place that cannot be reached was read last. */
+    lastReadAt?: string | null;
     chartType: DashboardChartType;
     progressBuckets: Array<{ label: string; count: number }>;
     stageBuckets: Array<{ label: string; count: number }>;
@@ -39,6 +41,7 @@ export interface ProjectDashboardViewProps {
   chartsKey: string;
   onSubmitAskQuery?: (query: string) => void;
   onOpenSchedule?: () => void;
+  onOpenWorkSpace?: () => void;
   onOpenMeeting?: (meetingId: string) => void;
   onDrillDownWorkSpace?: (filter: { progress?: string; stage?: string }) => void;
   onDrillDownTasks?: (filter: { metric?: string; assigneeId?: string }) => void;
@@ -187,6 +190,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
   chartsKey,
   onSubmitAskQuery,
   onOpenSchedule,
+  onOpenWorkSpace,
   onOpenMeeting,
   onDrillDownWorkSpace,
   onDrillDownTasks
@@ -276,8 +280,9 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
       <div className="cw-dash-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
-            Project Work Space ({data.workSpace.totalFiles} files)
+            Project Work Space ({data.workSpace.totalFiles === 1 ? '1 file' : `${data.workSpace.totalFiles} files`})
           </h2>
+          {onOpenWorkSpace ? <AntButton type="text" className="cw-text-link" onClick={onOpenWorkSpace}>{data.workSpace.hasSources ? 'Open files' : 'Add files'}</AntButton> : null}
         </div>
 
         {data.workSpace.coverageIncomplete ? (
@@ -285,7 +290,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
             <SemanticBanner
               tone="warning"
               announce
-              title={`Incomplete coverage: ${data.workSpace.unavailableConnections} Project Work Space source(s) unavailable.`}
+              title={`${data.workSpace.unavailableConnections === 1 ? 'One storage place' : `${data.workSpace.unavailableConnections} storage places`} of this Project cannot be reached, so these numbers may be wrong.${data.workSpace.lastReadAt ? ` Last read ${formatDateTime(data.workSpace.lastReadAt)}.` : ''}`}
             />
           </div>
         ) : null}
@@ -339,7 +344,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           { id: 'responsibility', label: 'Responsibility', defaultHalf: true, content: (
         <div className="cw-dash-section">
           <h2 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
-            Responsibility · Project Team · {data.responsibility.projectTeamMemberCount} members
+            Responsibility · Project Team · {data.responsibility.projectTeamMemberCount === 1 ? '1 member' : `${data.responsibility.projectTeamMemberCount} members`}
           </h2>
           {data.responsibility.visibleEntities.length === 0 ? (
             <div style={{ color: 'var(--cw-text-secondary)' }}>No active assigned Tasks.</div>
@@ -370,6 +375,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
                   + {data.responsibility.omittedAssigneeCount} other assignees with active Tasks
                 </div>
               ) : null}
+              <AntButton type="text" className="cw-text-link" style={{ alignSelf: 'flex-start' }} onClick={() => onDrillDownTasks?.({ metric: 'by_assignee' })}>View responsibilities</AntButton>
             </div>
           )}
         </div>

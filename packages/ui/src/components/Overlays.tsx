@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Input, Menu as AntMenu, Modal, Typography, type MenuProps } from 'antd';
 import { Button } from './Button';
 import { ChevronDown, More } from './Icons';
+import { useLeaveGuard } from './SidePanel';
 
 export interface MenuItem {
   id: string;
@@ -360,6 +361,10 @@ export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismis
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // The page behind cannot be used, so only the browser's Back button can lose what was typed. A search is no loss.
+  const [typed, setTyped] = useState(false);
+  useEffect(() => { if (!open) setTyped(false); }, [open]);
+  const { question } = useLeaveGuard(open && typed);
 
   useTemporaryOverlay(open && dismissOnOutsidePointer, {
     contains: (eventPath) => Boolean(panelRef.current && eventPath.includes(panelRef.current)),
@@ -387,7 +392,9 @@ export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismis
         panel.querySelector<HTMLElement>(FIRST_FIELD)?.focus({ preventScroll: true });
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+      <div data-unsaved style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
+        onInput={({ target }) => { if (target instanceof HTMLElement && !/^search/i.test(target.getAttribute('aria-label') ?? '') && target.getAttribute('role') !== 'combobox') setTyped(true); }}>
+        {question}
         {description ? (
           <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
             {description}

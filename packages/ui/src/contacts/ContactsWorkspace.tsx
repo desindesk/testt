@@ -454,7 +454,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
           <div>
             <h3 style={{ margin: '0 0 8px', fontSize: '14px' }}>Projects Associated</h3>
             {selectedPersonDetails.projectsAssociated.length === 0 ? (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>No direct Project associations.</p>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>Not in any Project you can open.</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {selectedPersonDetails.projectsAssociated.map((link) => (
@@ -598,7 +598,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
           <div>
             <h3 style={{ margin: '0 0 8px', fontSize: '14px' }}>Projects Associated</h3>
             {selectedCompanyDetails.projectsAssociated.length === 0 ? (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>No direct Project associations.</p>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>Not in any Project you can open.</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {selectedCompanyDetails.projectsAssociated.map((link) => (

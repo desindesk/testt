@@ -396,7 +396,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         pendingTaskIds={pending}
         conflicts={conflicts}
         details={details}
-        preferences={drillFilters ? { ...prefs, filters: drillFilters } : prefs}
+        preferences={drillFilters ? { ...prefs, filters: drillFilters, ...(drillDown?.metric === 'by_assignee' ? { groupBy: 'assignee' as const } : {}) } : prefs}
         members={members}
         teams={teams}
         projects={projects}

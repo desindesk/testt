@@ -338,7 +338,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
       </div>
 
       <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-        Signing in verifies your identity only and never authorises Gmail, Outlook, Drive, OneDrive, or Calendars.
+        Signing in only shows us who you are. It does not open your mail, calendar or storage.
       </p>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', color: 'var(--cw-text-muted)', fontSize: '12px' }}>
@@ -484,7 +484,7 @@ export const EmailVerificationView: React.FC<{
             : 'Verify your email address'}
       </h1>
       <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-        Account creation requires a verified canonical email before you can create or join an Organisation.
+        Confirm your email first. Then you can make or join an Organisation.
         {canonicalEmail && !canonicalEmail.endsWith('@unverified.invalid')
           ? ` Current email: ${canonicalEmail}`
           : ''}

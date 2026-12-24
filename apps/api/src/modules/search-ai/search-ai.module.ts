@@ -367,7 +367,7 @@ export class SearchAiService {
     const { answer, usage } = await this.aiAdapter.analyse({ task: input.query, sources: texts, files });
     const contents = uploads.map((u) => crypto.createHash('sha256').update(u.buffer).digest('hex'));
     await this.usage.record(actor, 'ask_files', input.requestId, [input.query, input.projectId ?? null, contents], usage);
-    return { answer, evidence, nasDefaultPolicy: notes.length ? notes.join(' ') : undefined };
+    return { answer, evidence, coverageLimitations: notes };
   }
 
   /** A file already in Creative Work OS keeps its Project access and its storage location's AI consent. */
@@ -1007,10 +1007,20 @@ export class SearchAiService {
     }
 
     const ranked = rankSearchEvidence(input.query, evidence);
+    // Storage of the open Project, or the person's own. A count of anyone else's would say something about places they cannot see.
+    const away = await this.db.query<{ count: string }>(
+      `SELECT count(DISTINCT sc.id)::text AS count
+         FROM storage_connections sc
+         JOIN source_inclusions si ON si.connection_id = sc.id AND si.org_id = sc.org_id AND si.disconnected_at IS NULL
+        WHERE sc.org_id = $1 AND sc.disconnected_at IS NULL AND sc.connection_state NOT IN ('connected', 'disconnected')
+          AND CASE WHEN $2::uuid IS NULL THEN sc.owner_account_id = $3 ELSE si.project_id = $2::uuid END`,
+      [actor.orgId, input.projectId ?? null, actor.accountId]
+    );
     const coverageLimitations = evaluateSearchCoverageLimitations({
       offline: false,
       orgLifecycle: auth.activeMembership?.orgLifecycle ?? 'active',
-      records: ranked
+      records: ranked,
+      unavailableProviderCount: Number(away.rows[0]!.count)
     });
     return { evidence: ranked, coverageLimitations };
   }
@@ -1064,7 +1074,7 @@ export class SearchAiService {
     }
 
     const actor = this.policy.toActorContext(auth);
-    const { evidence } = await this.searchPermittedRecords(auth, input);
+    const { evidence, coverageLimitations } = await this.searchPermittedRecords(auth, input);
 
     const consentRes = await this.db.query<{ consent_mode: AiConsentMode }>(
       `SELECT asc_tbl.consent_mode
@@ -1095,6 +1105,7 @@ export class SearchAiService {
     return {
       ...synthesis,
       evidence,
+      coverageLimitations,
       nasDefaultPolicy: nasEligibility.reason
     };
   }

@@ -133,7 +133,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByLabel(/Name/i).fill('Asha Edited');
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByText('You have unsaved changes.')).toBeVisible();
-    await page.getByRole('button', { name: 'Discard changes' }).click();
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
 
     // Create an Invitation as Owner via authenticated API cookie before signing out
     const orgRes = await page.request.get('/v1/orgs/current');

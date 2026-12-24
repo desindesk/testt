@@ -1,7 +1,8 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Tabs as AntTabs } from 'antd';
 import { EmptyState, LoadingState, SemanticBanner } from './DesignSystemPrimitives';
 import { Button } from './Button';
+import { useLeaveGuard } from './SidePanel';
 
 export interface TabItem {
   id: string;
@@ -113,7 +114,7 @@ export const ContextualState: React.FC<{
 /**
  * Structured multi-field form contract (UX §14.1):
  * Explicit Edit -> Save / Cancel, preserving uncommitted edits on failed Save,
- * and guarding dirty navigation with Stay / Discard changes.
+ * and asking before the person leaves the page with unsaved changes.
  */
 export const StructuredFormWrapper: React.FC<{
   title: string;
@@ -126,10 +127,11 @@ export const StructuredFormWrapper: React.FC<{
   onCancel: () => void;
   children: React.ReactNode;
 }> = ({ title, editing, dirty, saving, canEdit = true, onStartEdit, onSave, onCancel, children }) => {
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const { ask, question } = useLeaveGuard(editing && dirty);
 
   return (
     <section
+      data-unsaved
       style={{
         border: '1px solid var(--cw-border-subtle)',
         background: 'var(--cw-bg-surface)',
@@ -155,7 +157,7 @@ export const StructuredFormWrapper: React.FC<{
             variant="secondary"
             disabled={saving}
             onClick={() => {
-              if (dirty) setConfirmDiscard(true);
+              if (dirty) ask(onCancel);
               else onCancel();
             }}
           >
@@ -166,29 +168,7 @@ export const StructuredFormWrapper: React.FC<{
           </Button>
         </div>
       ) : null}
-      {confirmDiscard ? (
-        <SemanticBanner
-          tone="warning"
-          announce
-          title="You have unsaved changes."
-          action={
-            <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-              <Button variant="secondary" onClick={() => setConfirmDiscard(false)}>
-                Stay
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setConfirmDiscard(false);
-                  onCancel();
-                }}
-              >
-                Discard changes
-              </Button>
-            </div>
-          }
-        />
-      ) : null}
+      {question}
     </section>
   );
 };

@@ -764,7 +764,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           answer: result.answer ?? t.answer,
           evidence: result.evidence,
           sections: undefined,
-          nasDefaultPolicy: result.nasDefaultPolicy ?? t.nasDefaultPolicy,
+          notes: result.coverageLimitations,
           errorMessage: undefined
         }));
       } catch (err) {
@@ -879,6 +879,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     updateRoute(next);
   };
   const setRoute = (next: WorkspaceRoute, how: 'push' | 'replace' = 'push') => {
+    // A click or key outside a form with unsaved text asks first. Saving, and buttons inside the form, never ask.
+    const by = window.event;
+    if (leaveGuard.ask && (by instanceof MouseEvent || by instanceof KeyboardEvent) && by.target instanceof Element && !by.target.closest('[data-unsaved]')
+      && pathOfRoute({ ...next, ask: undefined }) !== pathOfRoute({ ...liveRoute.current, ask: undefined })) {
+      leaveGuard.ask(() => setRoute(next, how));
+      return;
+    }
     activeSearchControllerRef.current?.abort();
     const path = pathOfRoute(next);
     const at = historyAt();
@@ -919,8 +926,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       const known = e.state?.workspace === historyScope.current ? (e.state.route as WorkspaceRoute) : null;
       showRoute(known ?? routeOfPath(window.location.pathname + window.location.search) ?? { view: 'home' });
     };
+    // Closing or reloading a browser tab. The browser words its own question. The desktop window would just stay open, so not there.
+    const close = (e: BeforeUnloadEvent) => { if (leaveGuard.ask && !desktopBridge) e.preventDefault(); };
     window.addEventListener('popstate', back);
-    return () => window.removeEventListener('popstate', back);
+    window.addEventListener('beforeunload', close);
+    return () => { window.removeEventListener('popstate', back); window.removeEventListener('beforeunload', close); };
   }, [stage]);
   useEffect(() => {
     const path = restoreScroll.current;
@@ -2466,7 +2476,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           if (!active) return;
           setAuthError(
             initialIntent.callbackError === 'access_denied'
-              ? 'Sign-in was cancelled at the identity provider.'
+              ? 'You cancelled the sign-in.'
               : 'Authentication could not be completed. Please try again.'
           );
           setStage('entry');
@@ -2789,7 +2799,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       );
       window.location.assign(challenge.authorizationUrl);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Identity provider unavailable right now.');
+      setAuthError(err instanceof Error ? err.message : 'Google and Microsoft sign-in cannot be reached now.');
       setSubmitting(false);
     }
   };
@@ -5612,6 +5622,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     setRoute({ ...route, dashboardOpen: false, destination: 'project_schedule', item: undefined, folder: undefined })
                   }
                   onOpenMeeting={(meetingId) => openMeeting(meetingId, proj.id)}
+                  onOpenWorkSpace={() => setRoute({ ...route, dashboardOpen: false, destination: 'work_space', item: undefined, folder: undefined })}
                   onDrillDownWorkSpace={(filter) => {
                     setTemporaryDashboardFilter(filter as { progress?: '__UNSET__' | 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete'; stage?: string }); // view maps Not set → '__UNSET__'
                     setRoute({ ...route, dashboardOpen: false, destination: 'work_space', item: undefined, folder: undefined });

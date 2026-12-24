@@ -246,7 +246,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
         }}
       >
         <strong>Unavailable item</strong>
-        <div style={{ marginTop: '2px' }}>Access was revoked or the source is no longer available.</div>
+        <div style={{ marginTop: '2px' }}>You cannot open this any more, or it is gone.</div>
       </div>
     );
   }
