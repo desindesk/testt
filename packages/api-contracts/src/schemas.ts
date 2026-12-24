@@ -615,6 +615,11 @@ export const BillingStatusResponseSchema = z.object({
   cancelAtPeriodEnd: z.boolean(),
   /** Plan, card and invoices open at the payment provider. False until this installation and this Organisation have one. */
   onlinePaymentReady: z.boolean(),
+  /** The periods someone can subscribe for now. Empty when there is a subscription already or online payment is not set up. */
+  subscribeFor: z.array(z.enum(['month', 'year'])),
+  billingInterval: z.enum(['month', 'year']).nullable(),
+  /** When a read-only Organisation goes to deletion. Null while it is active. */
+  retentionEndsAt: z.string().datetime().nullable(),
   aiUse: z.object({
     questionsThisMonth: z.number().int().nonnegative(),
     /** First day of the counted month, in UTC. */
@@ -623,6 +628,9 @@ export const BillingStatusResponseSchema = z.object({
   })
 });
 export type BillingStatusResponse = z.infer<typeof BillingStatusResponseSchema>;
+
+export const StartSubscriptionRequestSchema = z.object({ interval: z.enum(['month', 'year']) });
+export type StartSubscriptionRequest = z.infer<typeof StartSubscriptionRequestSchema>;
 
 // Native Export Manifest (Tech Spec Â§27.2)
 export const RequestExportSchema = z.object({

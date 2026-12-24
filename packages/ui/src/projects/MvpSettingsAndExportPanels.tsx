@@ -5,6 +5,7 @@ import { StatusPill, TextField } from '../components/InputsAndPills';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { ConfirmDialog } from '../components/Overlays';
 import { ContextualState, StructuredFormWrapper } from '../components/StructureAndForms';
+import { BILLING_BAND_NAMES, type BillingBand } from '@cwos/domain';
 import { Checkbox } from 'antd';
 
 export interface BillingStatusViewModel {
@@ -18,6 +19,11 @@ export interface BillingStatusViewModel {
   subscriptionStatus?: string | null;
   cancelAtPeriodEnd?: boolean;
   onlinePaymentReady?: boolean;
+  /** The periods someone can subscribe for now. */
+  subscribeFor?: Array<'month' | 'year'>;
+  billingInterval?: 'month' | 'year' | null;
+  /** When a read-only Organisation goes to deletion. */
+  retentionEndsAt?: string | null;
   aiUse?: { questionsThisMonth: number; monthStart: string; renewsAt: string | null };
 }
 
@@ -26,15 +32,6 @@ const EMPTY_BILLING_DETAILS: BillingDetails = { billingName: '', billingAddress:
 const BILLING_FIELDS: Array<[keyof BillingDetails, string]> = [
   ['billingName', 'Billing name'], ['billingAddress', 'Billing address'], ['billingTaxId', 'Tax ID'], ['billingInvoiceEmail', 'Invoice email']
 ];
-
-const BAND_LABELS: Record<string, string> = {
-  band_1: '1 Member',
-  band_5: 'Up to 5 Members',
-  band_10: 'Up to 10 Members',
-  band_20: 'Up to 20 Members',
-  band_21_50: '21 to 50 Members',
-  contact_us_51_plus: '51 Members or more (contact us)'
-};
 
 const cardStyle: React.CSSProperties = {
   border: '1px solid var(--cw-border-subtle)',
@@ -62,24 +59,32 @@ export const OrgSubscriptionBillingPanel: React.FC<{
   onManageMembers?: () => void;
   /** Opens the payment provider's page for the plan, card and invoices. */
   onManagePlan?: () => Promise<void>;
-}> = ({ billing, loading, role, isOffline, details = EMPTY_BILLING_DETAILS, onSaveDetails, onCancelSubscription, onManageMembers, onManagePlan }) => {
+  onSubscribe?: (interval: 'month' | 'year') => Promise<void>;
+  /** Takes a cancellation back while the paid period runs. */
+  onKeepSubscription?: () => Promise<void>;
+}> = ({ billing, loading, role, isOffline, details = EMPTY_BILLING_DETAILS, onSaveDetails, onCancelSubscription, onManageMembers, onManagePlan, onSubscribe, onKeepSubscription }) => {
   const [draft, setDraft] = useState<BillingDetails | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  const paid = billing?.subscriptionStatus === 'active' || billing?.subscriptionStatus === 'past_due';
   const fail = (cause: unknown) => setMessage({ tone: 'error', text: cause instanceof Error ? cause.message : 'That did not work. Try again.' });
+  // During the trial there is already a record. A billing period says that there is a real subscription.
+  const paid = billing?.subscriptionStatus === 'active' || billing?.subscriptionStatus === 'past_due' || (billing?.subscriptionStatus === 'trialing' && Boolean(billing.billingInterval));
+  const firstPaymentLater = billing?.subscriptionStatus === 'trialing' && paid;
+  const choices = billing?.subscribeFor ?? [];
+  const [busy, setBusy] = useState(false);
+  const run = (work: () => Promise<void>) => { setMessage(null); setBusy(true); work().catch(fail).finally(() => setBusy(false)); };
 
   if (loading && !billing) {
     return <ContextualState kind="loading" title="Loading subscription status…" message="" />;
   }
 
-  const bandLabel = billing ? (BAND_LABELS[billing.band] ?? billing.band) : 'Unavailable';
+  const bandLabel = billing ? (BILLING_BAND_NAMES[billing.band as BillingBand] ?? billing.band) : 'Unavailable';
   const stateLabel =
     billing?.lifecycle === 'restricted'
-      ? 'Restricted (Read-only)'
+      ? 'Read-only'
       : billing?.lifecycle === 'pending_deletion'
-        ? 'Pending Deletion'
+        ? 'Being deleted'
         : billing?.cancelAtPeriodEnd ? 'Cancelled, still active' : paid ? 'Active' : '30-day trial';
 
   return (
@@ -98,19 +103,39 @@ export const OrgSubscriptionBillingPanel: React.FC<{
           </StatusPill>
         </div>
         <div>
-          <strong>{paid ? 'Paid until:' : 'Trial ends:'}</strong>{' '}
+          <strong>{billing?.lifecycle === 'restricted' ? 'Ended:' : firstPaymentLater ? 'First payment:' : paid ? 'Paid until:' : 'Trial ends:'}</strong>{' '}
           {billing?.entitlementVerifiedThrough ? formatDate(billing.entitlementVerifiedThrough) : 'Not available'}
         </div>
         {billing?.cancelAtPeriodEnd ? (
           <SemanticBanner tone="warning" title={`The subscription will not renew.${billing.entitlementVerifiedThrough ? ` Work stays open until ${formatDate(billing.entitlementVerifiedThrough)}, then the Organisation becomes read-only.` : ''}`} />
         ) : null}
-        <div style={{ color: 'var(--cw-text-secondary)' }}>
-          {billing?.onlinePaymentReady
-            ? 'Plan and payment changes open with the payment provider.'
-            : 'Online payment is coming. Contact us to change your plan.'}
-        </div>
-        {billing?.onlinePaymentReady && onManagePlan ? (
-          <div><Button variant="primary" disabled={isOffline} onClick={() => { setMessage(null); onManagePlan().catch(fail); }}>Manage Plan and Payment</Button></div>
+        {billing?.billingInterval && paid ? <div><strong>Billed:</strong> every {billing.billingInterval}</div> : null}
+        {billing?.lifecycle === 'restricted' && billing.retentionEndsAt ? (
+          <SemanticBanner tone="warning" title={`Nothing can be changed until someone subscribes. Without a subscription this Organisation is deleted after ${formatDate(billing.retentionEndsAt)}. Files in your own storage are never deleted.`} />
+        ) : null}
+        {choices.length && onSubscribe ? (
+          <>
+            <div style={{ color: 'var(--cw-text-secondary)' }}>
+              {billing?.lifecycle === 'active' ? 'You pay nothing before your trial ends. ' : ''}The price for {bandLabel === '1 Member' ? 'one Member' : bandLabel.toLowerCase().replace('members', 'Members')} shows on the next page, before you pay.
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {choices.map((interval, index) => (
+                <Button key={interval} variant={index === choices.length - 1 ? 'primary' : 'secondary'} disabled={isOffline || busy} data-testid={`subscribe-${interval}`} onClick={() => run(() => onSubscribe(interval))}>{interval === 'month' ? 'Subscribe Monthly' : 'Subscribe Yearly'}</Button>
+              ))}
+            </div>
+          </>
+        ) : null}
+        {!choices.length && !paid && billing ? (
+          <div style={{ color: 'var(--cw-text-secondary)' }}>{billing.requiresContactUs ? 'For more than 50 people, contact us and we set it up with you.' : 'Online payment is coming. Contact us to change your plan.'}</div>
+        ) : null}
+        {billing?.onlinePaymentReady && paid && onManagePlan ? (
+          <>
+            <div style={{ color: 'var(--cw-text-secondary)' }}>Change the card, the billing period and see invoices on the page of the payment provider. It shows what a change costs before you agree.</div>
+            <div><Button variant="primary" disabled={isOffline || busy} onClick={() => run(onManagePlan)}>Manage Plan and Payment</Button></div>
+          </>
+        ) : null}
+        {paid && billing?.cancelAtPeriodEnd && onKeepSubscription ? (
+          <div><Button variant="secondary" disabled={isOffline || busy} onClick={() => run(async () => { await onKeepSubscription(); setMessage({ tone: 'success', text: 'The subscription goes on.' }); })}>Keep Subscription</Button></div>
         ) : null}
         {role === 'owner' && paid && !billing?.cancelAtPeriodEnd && onCancelSubscription ? (
           <div>
@@ -148,7 +173,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
         </div>
         {onManageMembers ? <div><Button variant="secondary" onClick={onManageMembers}>Manage Members</Button></div> : null}
         <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-          When someone leaves, their seat is free at once. A smaller plan starts with your next bill.
+          An invitation costs nothing until the person joins. When someone leaves, their seat is free at once, and a smaller plan starts with your next bill.
         </p>
       </section>
 
@@ -185,7 +210,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
       <section style={cardStyle} aria-labelledby="billing-sec-invoices">
         <h2 id="billing-sec-invoices" style={{ margin: 0, fontSize: '15px' }}>Payment &amp; Invoices</h2>
         <div><strong>Payment method:</strong> {paid ? 'Kept by the payment provider.' : 'No payment card is needed during the 30-day trial.'}</div>
-        <div><strong>Invoices:</strong> No invoices yet.</div>
+        <div><strong>Invoices:</strong> Open Manage Plan and Payment to see and download them.</div>
       </section>
         </>
       ) : null}

@@ -2635,6 +2635,14 @@ export const webApiClient = {
     );
   },
 
+  keepOrgSubscription(orgId: string) {
+    return apiFetch<{ orgId: string; cancelAtPeriodEnd: boolean }>(`/v1/orgs/${encodeURIComponent(orgId)}/settings/keep-subscription`, { method: 'POST', body: '{}' });
+  },
+
+  startSubscription(interval: 'month' | 'year') {
+    return apiFetch<{ url: string }>('/v1/billing/subscribe', { method: 'POST', body: JSON.stringify({ interval }) });
+  },
+
   deleteOrganisation(orgId: string, confirmOrganisationName: string) {
     return apiFetch<{ orgId: string; lifecycle: string; recoveryDeadline: string | null }>(
       `/v1/orgs/${encodeURIComponent(orgId)}/settings/delete-organisation`,

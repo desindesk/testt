@@ -22,6 +22,7 @@ import {
   PeopleWorkspaceProps,
   TeamImpactSummaryView
 } from './PeopleTypes';
+import { BILLING_BAND_NAMES, evaluateBillingBand } from '@cwos/domain';
 import { Checkbox } from 'antd';
 
 function initialsFor(name: string): string {
@@ -83,6 +84,19 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   const [formerMembers, setFormerMembers] = useState<FormerMemberItem[]>([]);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
+  /** What it means for the bill when everyone invited joins. Counted when the dialog opens. */
+  const [seatNote, setSeatNote] = useState('');
+  useEffect(() => {
+    if (!inviteOpen) return;
+    let current = true;
+    setSeatNote('');
+    Promise.all([actions.listManageMembers(), actions.listManageInvitations()]).then(([{ members: now }, { invitations }]) => {
+      if (!current) return;
+      const before = evaluateBillingBand(now.length).band, after = evaluateBillingBand(now.length + invitations.length + 1).band;
+      setSeatNote(`This costs nothing until they join. ${before === after && after !== 'band_21_50' ? `Your plan size stays ${BILLING_BAND_NAMES[after]}.` : `When everyone you invited joins, your plan size is ${BILLING_BAND_NAMES[after]}, and the next bill follows it.`}`);
+    }, () => undefined);
+    return () => { current = false; };
+  }, [inviteOpen, actions]);
   const [offboardTarget, setOffboardTarget] = useState<{
     member: ManageMemberItem;
     impact: OffboardingImpactSummaryView;
@@ -850,7 +864,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                   kind="empty"
                   title="No pending invitations"
                   message="People you invite by email show here until they accept."
-                  action={!isOffline && !isRestricted ? <Button variant="primary" onClick={() => setInviteOpen(true)}>Invite Member</Button> : undefined}
+                  action={!isOffline ? <Button variant="primary" onClick={() => setInviteOpen(true)}>Invite Member</Button> : undefined}
                 />
               ) : (
                 manageInvites.map((inv) => (
@@ -1165,6 +1179,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             onChange={(e) => setInviteEmail(e.target.value)}
             placeholder="teammate@studio.example"
           />
+          {seatNote ? <p className="cw-note" data-testid="invite-seat-note">{seatNote}</p> : null}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setInviteOpen(false)}>
               Cancel

@@ -2068,12 +2068,16 @@ export class ProjectsService {
         previous_section_id: string | null;
         previous_subsection_id: string | null;
         lifecycle: string;
+        over: boolean;
       }>(
-        `SELECT name, section_id, subsection_id, previous_section_id, previous_subsection_id, lifecycle
+        `SELECT name, section_id, subsection_id, previous_section_id, previous_subsection_id, lifecycle,
+                lifecycle = 'trashed' AND trashed_at <= now() - interval '30 days' AS over
            FROM projects WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [projectId, actor.orgId]
       );
-      const current = currentRes.rows[0]!;
+      const current = currentRes.rows[0];
+      if (!current) throw new DomainError('NOT_FOUND', 'This Project no longer exists.');
+      if (current.over) throw new DomainError('CONFLICT', 'This Project was deleted more than 30 days ago and cannot be restored.');
 
       let nextSectionId = current.section_id;
       let nextSubsectionId = current.subsection_id;

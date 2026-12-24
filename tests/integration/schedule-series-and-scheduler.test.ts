@@ -280,4 +280,57 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
     }
     expect((await member.call('POST', '/v1/orgs', { displayName: 'A new start' })).status).toBe(201);
   });
+
+  it('keeps a read-only Organisation for 90 days with notices, and then for 30 more days in which it can come back', async () => {
+    const owner = await seed('retained');
+    const maintenance = app.get(MaintenanceService);
+    const state = async () => (await db.query<{ lifecycle: string }>(`SELECT lifecycle FROM organisations WHERE id = $1`, [owner.orgId])).rows[0]!.lifecycle;
+    const titles = async () => (await notices(owner)).map((n) => n.title).filter((t) => t.includes('delete'));
+    await db.query(`UPDATE organisations SET entitlement_verified_through = now() WHERE id = $1`, [owner.orgId]);
+    await maintenance.runHourly();
+    expect(await state()).toBe('restricted');
+    const ends = (await owner.call('GET', '/v1/billing/status')).body.retentionEndsAt as string;
+    expect(Date.parse(ends)).toBeGreaterThan(Date.now() + 89 * 86_400_000);
+    const before = (days: number) => maintenance.runHourly(new Date(Date.parse(ends) - days * 86_400_000).toISOString());
+    await before(31);
+    expect(await titles()).toEqual([]);
+    for (const days of [29, 28, 13, 0.5]) await before(days);
+    expect(await titles()).toHaveLength(3);
+    expect(await state()).toBe('restricted');
+    await before(-0.1);
+    expect(await state()).toBe('pending_deletion');
+    expect(await titles()).toContain('Your Organisation is being deleted');
+    // Coming back does not make an ended trial paid, and the 90 days start again.
+    expect((await owner.call('POST', `/v1/orgs/${owner.orgId}/settings/recover-organisation`)).body.lifecycle).toBe('restricted');
+    expect(Date.parse((await owner.call('GET', '/v1/billing/status')).body.retentionEndsAt)).toBeGreaterThan(Date.now() + 89 * 86_400_000);
+  });
+
+  it('empties a Project from Trash after 30 days with everything in it, and refuses to restore it from then on', async () => {
+    const owner = await seed('emptied');
+    const make = async (name: string) => {
+      expect((await owner.call('POST', '/v1/projects', { name, idempotencyKey: crypto.randomUUID() })).status).toBe(201);
+      return (await db.query<{ id: string }>(`SELECT id FROM projects WHERE name = $1`, [name])).rows[0]!.id;
+    };
+    const id = await make('Old House'), kept = await make('New House');
+    for (const projectId of [id, kept]) {
+      await owner.call('POST', '/v1/tasks', { title: `Task ${projectId}`, projectId });
+      await owner.call('POST', '/v1/schedule', event({ title: `Walk ${projectId}`, projectId }));
+      expect((await owner.call('POST', `/v1/projects/${projectId}/notes`, { title: 'Secret note', content: '<p>x</p>' })).status).toBe(201);
+      const conn = (await owner.call('POST', '/v1/sources', { providerKind: 'local_fs', displayName: `Folder ${projectId}`, scopeOwnership: 'organisation', providerAccountRef: 'device', deviceId: crypto.randomUUID() })).body.connectionId;
+      expect((await owner.call('POST', '/v1/sources/inclusions', { connectionId: conn, projectId, sectionScope: 'work_space', localIdentityId: crypto.randomUUID(), isFolderRoot: true, isDirectory: true, relativePath: '', displayNameSnapshot: 'House' })).status).toBe(201);
+    }
+    expect((await owner.call('POST', `/v1/projects/${id}/trash`)).status).toBe(201);
+    const maintenance = app.get(MaintenanceService);
+    await maintenance.runHourly(new Date(Date.now() + 29 * 86_400_000).toISOString());
+    expect((await db.query(`SELECT 1 FROM projects WHERE id = $1`, [id])).rows).toHaveLength(1);
+    await db.query(`UPDATE projects SET trashed_at = now() - interval '31 days' WHERE id = $1`, [id]);
+    expect((await owner.call('POST', `/v1/projects/${id}/restore`)).status).toBe(409);
+    await maintenance.runHourly();
+    const left = async (projectId: string) => Promise.all(['projects WHERE id', 'project_notes WHERE project_id', 'continuity_task_records WHERE project_id', 'continuity_schedule_items WHERE project_id', 'source_inclusions WHERE project_id']
+      .map(async (from) => (await db.query(`SELECT 1 FROM ${from} = $1`, [projectId])).rows.length));
+    expect(await left(id)).toEqual([0, 0, 0, 0, 0]);
+    expect(await left(kept)).toEqual([1, 1, 1, 1, 1]);
+    expect((await db.query<{ display_name: string }>(`SELECT display_name FROM storage_connections WHERE display_name LIKE 'Folder %'`)).rows.map((r) => r.display_name)).toEqual([`Folder ${kept}`]);
+    expect((await db.query(`SELECT 1 FROM sync_change_log WHERE delta_payload::text LIKE '%Old House%'`)).rows).toEqual([]);
+  });
 });

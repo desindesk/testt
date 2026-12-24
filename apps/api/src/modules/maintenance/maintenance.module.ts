@@ -1,6 +1,7 @@
 import { Injectable, Logger, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
+import { BillingModule, BillingService, READ_ONLY_DAYS } from '../billing/billing.module';
 import { NotifyModule, NotifyService } from '../notifications/notify.module';
 import { RemindersNotificationsModule, RemindersService } from '../reminders/reminders.module';
 import { ScheduleMeetingsModule, ScheduleService } from '../schedule/schedule.module';
@@ -27,7 +28,8 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
     private readonly reminders: RemindersService,
     private readonly schedule: ScheduleService,
     private readonly notify: NotifyService,
-    private readonly auditJobs: AuditJobsService
+    private readonly auditJobs: AuditJobsService,
+    private readonly billing: BillingService
   ) {}
 
   onModuleInit() {
@@ -51,9 +53,12 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
   async runHourly(nowIso = new Date().toISOString()) {
     await this.step('trial notices', () => this.sendExpiryNotices(nowIso));
     await this.step('expiry', () => this.restrictExpired(nowIso));
+    await this.step('read-only retention', () => this.endRetention(nowIso));
     await this.step('organisation deletion', () => this.finishDeletions(nowIso));
     await this.step('series', () => this.schedule.extendSeries());
     await this.step('trash', () => this.emptyTrash(nowIso));
+    await this.step('projects in trash', () => this.emptyProjects(nowIso));
+    await this.step('seats', () => this.billing.syncSeats());
   }
 
   /** One failing step must not stop the others, and never the server. */
@@ -119,6 +124,42 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /**
+   * An Organisation stays read-only for 90 days, with notices before the end. Then it goes to the same 30 days that a
+   * deletion by its Primary Owner has, so there is always a way back (Product §3A.5).
+   */
+  private endRetention(nowIso: string) {
+    return this.db.withTransaction(async (tx) => {
+      const ending = await tx.query<{ id: string; since: string; days: number; ends_on: string; owner_account_id: string | null }>(
+        `SELECT o.id, to_char(o.restricted_since AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS since, m.account_id AS owner_account_id,
+                ceil(extract(epoch FROM o.restricted_since + interval '${READ_ONLY_DAYS} days' - $1::timestamptz) / 86400)::int AS days,
+                to_char((o.restricted_since + interval '${READ_ONLY_DAYS} days') AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS ends_on
+           FROM organisations o LEFT JOIN memberships m ON m.id = o.primary_owner_membership_id
+          WHERE o.lifecycle = 'restricted' AND o.restricted_since <= $1::timestamptz - interval '${READ_ONLY_DAYS - 30} days' FOR UPDATE OF o SKIP LOCKED`, [nowIso]);
+      for (const org of ending.rows) {
+        if (org.days > 0) {
+          // The closest one that is due. It is sent once, however often this runs.
+          const left = [1, 3, 7, 14, 30].find((step) => org.days <= step)!;
+          await this.tellAdmins(tx, org.id, {
+            key: `retention:${org.id}:${org.since}:${left}`, title: `Your Organisation will be deleted after ${org.ends_on}`,
+            body: 'It has been read-only for some time. Subscribe to keep it, or export your data. Files in your own storage are never deleted.'
+          });
+          continue;
+        }
+        if (!org.owner_account_id) continue;
+        await tx.query(
+          `UPDATE organisations SET lifecycle = 'pending_deletion', deletion_requested_at = $2::timestamptz, deletion_recovery_deadline = $2::timestamptz + interval '30 days',
+                  deletion_requested_by_account_id = $3, authorization_epoch = authorization_epoch + 1, updated_at = now() WHERE id = $1`, [org.id, nowIso, org.owner_account_id]);
+        await this.tellAdmins(tx, org.id, {
+          key: `retention:${org.id}:${org.since}:0`, title: 'Your Organisation is being deleted',
+          body: 'The 90 days of read-only use ended. The Primary Owner can still bring it back for 30 days: sign in and choose Recover.'
+        });
+        // The log needs a person. It says that nobody asked for this.
+        await this.auditJobs.appendAudit(tx, { orgId: org.id, actorAccountId: org.owner_account_id, targetKind: 'organisation', targetId: org.id, action: 'organisation_retention_ended', metadata: { automatic: true } });
+      }
+    });
+  }
+
   /** The 30 days to recover an Organisation are over. Access ends for good, and people can join another Organisation. */
   private finishDeletions(nowIso: string) {
     return this.db.withTransaction(async (tx) => {
@@ -164,6 +205,43 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * A Project 30 days after it was deleted, with its Tasks, Meetings, Notes, conversation, access and lists of files.
+   * The files themselves are in the customer's storage and stay there. People's own Boards stay too.
+   */
+  private emptyProjects(nowIso: string) {
+    return this.db.withTransaction(async (tx) => {
+      const projects = (await tx.query<{ id: string; org_id: string }>(
+        `SELECT id, org_id FROM projects WHERE lifecycle = 'trashed' AND trashed_at <= $1::timestamptz - interval '30 days' ORDER BY trashed_at LIMIT 20 FOR UPDATE SKIP LOCKED`, [nowIso])).rows;
+      for (const { id, org_id: orgId } of projects) {
+        const ids = async (sql: string) => (await tx.query<{ id: string }>(sql, [id])).rows.map((row) => row.id);
+        const tasks = await ids(`SELECT id FROM continuity_task_records WHERE project_id = $1`), items = await ids(`SELECT id FROM continuity_schedule_items WHERE project_id = $1`);
+        const notes = await ids(`SELECT id FROM project_notes WHERE project_id = $1`), inclusions = await ids(`SELECT id FROM source_inclusions WHERE project_id = $1`);
+        const connections = await ids(`SELECT DISTINCT connection_id AS id FROM source_inclusions WHERE project_id = $1`), files = await ids(`SELECT DISTINCT physical_identity_id AS id FROM source_inclusions WHERE project_id = $1`);
+        const gone = async (table: string, column: string, of: string[]) => { if (of.length) await tx.query(`DELETE FROM ${table} WHERE ${column} = ANY($1::uuid[])`, [of]); };
+        await gone('project_note_attachments', 'project_id', [id]);
+        await gone('project_note_revisions', 'note_id', notes);
+        await gone('section_file_contexts', 'inclusion_id', inclusions);
+        await gone('continuity_task_assignees', 'task_id', tasks);
+        await gone('continuity_schedule_participants', 'schedule_item_id', items);
+        await tx.query(`UPDATE chat_messages SET linked_project_id = NULL WHERE linked_project_id = $1`, [id]);
+        await tx.query(`UPDATE export_jobs SET project_id = NULL WHERE project_id = $1`, [id]);
+        for (const table of ['project_notes', 'project_note_categories', 'project_note_attachment_defaults', 'project_about_revisions', 'source_inclusions', 'continuity_task_records', 'continuity_schedule_items',
+          'reminders', 'chat_conversations', 'board_placements', 'user_pins', 'in_app_notifications', 'offboarding_review_flags', 'sync_conflicts',
+          'project_group_members', 'project_groups', 'project_direct_grants', 'project_linked_teams', 'project_team_members']) await gone(table, 'project_id', [id]);
+        // A folder or file that only this Project listed is forgotten. Another place that lists it keeps it.
+        const unused = (await tx.query<{ id: string }>(`SELECT id FROM storage_connections c WHERE id = ANY($1::uuid[]) AND NOT EXISTS (SELECT 1 FROM source_inclusions WHERE connection_id = c.id)
+          AND NOT EXISTS (SELECT 1 FROM project_note_attachment_defaults WHERE connection_id = c.id)`, [connections])).rows.map((row) => row.id);
+        for (const table of ['ai_source_consents', 'device_source_mappings']) await gone(table, 'connection_id', unused);
+        await gone('storage_connections', 'id', unused);
+        await tx.query(`DELETE FROM physical_source_identities p WHERE id = ANY($1::uuid[]) AND NOT EXISTS (SELECT 1 FROM source_inclusions WHERE physical_identity_id = p.id) AND NOT EXISTS (SELECT 1 FROM schedule_attachments WHERE source_identity_id = p.id)`, [files]);
+        // Devices that were away still learn that these records are gone, and no longer what was in them.
+        await tx.query(`UPDATE sync_change_log SET change_kind = 'tombstone', delta_payload = NULL WHERE org_id = $1 AND record_id = ANY($2::uuid[])`, [orgId, [id, ...tasks, ...items, ...notes]]);
+        await gone('projects', 'id', [id]);
+      }
+    });
+  }
+
+  /**
    * Removes native records 30 days after they were deleted. Files in customer storage are never touched.
    * Restore refuses these records from the same moment, whether or not this has run yet.
    */
@@ -185,7 +263,7 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
 }
 
 @Module({
-  imports: [RemindersNotificationsModule, ScheduleMeetingsModule, NotifyModule, AuditJobsModule],
+  imports: [BillingModule, RemindersNotificationsModule, ScheduleMeetingsModule, NotifyModule, AuditJobsModule],
   providers: [MaintenanceService],
   exports: [MaintenanceService]
 })

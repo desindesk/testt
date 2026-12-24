@@ -264,6 +264,7 @@ export const SourcesDialog: React.FC<{
   return (
     <>
       <Dialog open title={`Folders shown in ${section}`} onClose={onClose}>
+        {section === 'Library' && canEdit ? <p className="cw-note">Members can only open these files here. Whether they can change them on their computer is set in your storage: give Members the right to read this folder, not to write.</p> : null}
         {sources.length === 0 ? <p style={{ margin: 0 }}>No folder or file has been added yet.</p> : (
           <ul className="cw-source-list">
             {sources.map((source) => {

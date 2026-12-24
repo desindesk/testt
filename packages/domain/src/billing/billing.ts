@@ -8,6 +8,10 @@ export interface BillingBandEvaluation {
   additionalMembersAbove20: number;
 }
 
+export const BILLING_BAND_NAMES: Record<BillingBand, string> = {
+  band_1: '1 Member', band_5: 'Up to 5 Members', band_10: 'Up to 10 Members', band_20: 'Up to 20 Members', band_21_50: '21 to 50 Members', contact_us_51_plus: 'More than 50 Members'
+};
+
 /**
  * Evaluates commercial Member band per Product §3A.4 and accepted PROD-BILL-50 ruling:
  * - Bands: 1, up to 5, up to 10, up to 20, 21-50 additional-Member self-service, 51+ Contact us.
