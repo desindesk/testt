@@ -268,7 +268,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByTestId('projects-filter-archived').click();
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
     await page.getByRole('menuitem', { name: 'Move to Trash…' }).click();
-    await expect(page.getByRole('dialog')).toContainText(/Physical files/i);
+    await expect(page.getByRole('dialog')).toContainText('The files in your storage are never deleted.');
     await page.getByRole('button', { name: 'Move to Trash' }).click();
 
     await page.getByTestId('projects-filter-trashed').click();

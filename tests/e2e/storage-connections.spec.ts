@@ -18,7 +18,8 @@ test('a browser never claims to reach this computer and explains where Projects 
   await expect(panel.getByTestId('storage-local-disk')).toContainText('A browser cannot reach folders on your computer');
   await expect(panel.getByTestId('storage-provider-dropbox')).toBeVisible();
   await expect(panel.getByText('Connected', { exact: true })).toHaveCount(0);
-  await expect(panel.getByRole('button')).toHaveCount(0);
+  // Help is the only thing to press: a browser offers no way to connect anything.
+  await expect(panel.getByRole('button')).toHaveText(['Learn more']);
   await expect(panel).not.toContainText('Old drive');
   await shot(page, info, 'ux101-web-connections');
   for (const width of [768, 390, 320]) {
