@@ -142,7 +142,7 @@ jobs:
       - name: Use the packaged app on Windows, with the same folders on a network share
         env:
           SHARE: '1'
-          ONLY: Move two files|Copy keeps both|Hide leaves|Delete from Storage asks|Gallery|Cut in one folder|A folder with|Storage that goes away|Documents:|Library: a|A Note:|A PDF
+          ONLY: 'Move two files|Copy keeps both|Hide leaves|Delete from Storage asks|Gallery|Cut in one folder|A folder with|Storage that goes away|Documents:|Library: a|A Note:|A PDF'
         run: node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/desktop-journey.cjs
       - uses: actions/upload-artifact@v4
         if: always()
