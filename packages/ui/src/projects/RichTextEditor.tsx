@@ -39,6 +39,8 @@ export interface RichTextEditorProps {
   ariaLabel: string;
   testId?: string;
   minHeightPx?: number;
+  /** A command for the selected text, or for the line the cursor is on. */
+  lineAction?: { label: string; onRun: (text: string) => void };
 }
 
 /**
@@ -53,7 +55,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   disabled = false,
   ariaLabel,
   testId,
-  minHeightPx = 140
+  minHeightPx = 140,
+  lineAction
 }) => {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const lastEmittedRef = useRef<string>(value);
@@ -83,6 +86,25 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     }
     // Mount initialization
   }, []);
+
+  /** The selection, or the whole line without one. The last place in the text counts, so the button also works by keyboard. */
+  const lineRef = useRef('');
+  useEffect(() => {
+    if (!lineAction) return;
+    const remember = () => {
+      const el = editorRef.current;
+      const selection = window.getSelection();
+      if (!el || !selection?.anchorNode || !el.contains(selection.anchorNode)) return;
+      const chosen = selection.toString().trim();
+      let block: Node | null = selection.anchorNode;
+      while (block && block !== el && !(block instanceof HTMLElement && /^(P|DIV|LI|H[1-6]|BLOCKQUOTE)$/.test(block.tagName))) block = block.parentNode;
+      lineRef.current = (chosen || (block === el ? selection.anchorNode.textContent : block?.textContent) || '').split('\n')[0]!.trim();
+      setHasLine(Boolean(lineRef.current));
+    };
+    document.addEventListener('selectionchange', remember);
+    return () => document.removeEventListener('selectionchange', remember);
+  }, [lineAction]);
+  const [hasLine, setHasLine] = useState(false);
 
   const emitCurrentHtml = () => {
     const el = editorRef.current;
@@ -154,7 +176,6 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         }}
       >
         <Button
-          size="sm"
           variant="ghost"
           type="button"
           disabled={disabled}
@@ -164,7 +185,6 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           H2
         </Button>
         <Button
-          size="sm"
           variant="ghost"
           type="button"
           disabled={disabled}
@@ -174,7 +194,6 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           H3
         </Button>
         <Button
-          size="sm"
           variant="ghost"
           type="button"
           disabled={disabled}
@@ -184,7 +203,6 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           <strong>B</strong>
         </Button>
         <Button
-          size="sm"
           variant="ghost"
           type="button"
           disabled={disabled}
@@ -194,7 +212,6 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           <em>I</em>
         </Button>
         <Button
-          size="sm"
           variant="ghost"
           type="button"
           disabled={disabled}
@@ -204,7 +221,6 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           • List
         </Button>
         <Button
-          size="sm"
           variant="ghost"
           type="button"
           disabled={disabled}
@@ -214,7 +230,6 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           1. List
         </Button>
         <Button
-          size="sm"
           variant="ghost"
           type="button"
           disabled={disabled}
@@ -226,6 +241,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         >
           Link
         </Button>
+        {lineAction ? (
+          <Button type="button" disabled={disabled || !hasLine} title={hasLine ? undefined : 'Place the cursor on a line first'} onMouseDown={(e) => e.preventDefault()}
+            onClick={() => lineAction.onRun(lineRef.current)}>{lineAction.label}</Button>
+        ) : null}
       </div>
 
       {linkPromptOpen ? (
@@ -256,10 +275,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             onChange={(e) => setLinkLabel(e.target.value)}
             style={{ flex: '1 1 140px', fontSize: '13px' }}
           />
-          <Button size="sm" variant="primary" type="button" onClick={handleInsertLink}>
+          <Button variant="primary" type="button" onClick={handleInsertLink}>
             Insert
           </Button>
-          <Button size="sm" variant="ghost" type="button" onClick={() => setLinkPromptOpen(false)}>
+          <Button variant="ghost" type="button" onClick={() => setLinkPromptOpen(false)}>
             Close
           </Button>
           {linkError ? (

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { openModule } from './adaptive-ui-helpers';
+import { openTab, openModule } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -149,7 +149,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     const secondProjJson = (await secondProjRes.json()) as { projectId?: string; id?: string };
     const secondProjectId = secondProjJson.projectId ?? secondProjJson.id!;
 
-    // Seed Tasks (one assigned standalone/personal so My Work Tasks is populated too), Schedule, Note, Contact, Visual Board
+    // Seed Tasks (one assigned standalone/personal so Workspace Tasks is populated too), Schedule, Note, Contact, Visual Board
     const t0 = await page.request.post('/v1/tasks', {
       data: {
         title: 'Finalise Harbour Timber Samples Board',
@@ -251,7 +251,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Reload Home after seeding data
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'My Work', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Workspace', exact: true })).toBeVisible();
     await capture(page, '04-home-light-1280.png', {
       screenId: 'HOME-LIGHT',
       module: 'Global Application',
@@ -317,12 +317,12 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pin');
     await capture(page, '06-mywork-projects-pin-populated-light.png', {
       screenId: 'MYWORK-PROJECTS-PIN',
-      module: 'My Work & Pin',
+      module: 'Workspace & Pin',
       route: '/my-work',
       appearance: 'light',
       viewport: '1280x800',
       renderer: 'chromium',
-      state: 'My Projects + populated Pin sidebar',
+      state: 'Tasks + populated Pin sidebar',
     });
 
     // Visual Boards Home + Studio Canvas
@@ -330,7 +330,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByTestId('visual-boards-home')).toBeVisible();
     await capture(page, '07-mywork-boards-home-light.png', {
       screenId: 'MYWORK-BOARDS',
-      module: 'My Work',
+      module: 'Workspace',
       route: '/my-work/boards',
       appearance: 'light',
       viewport: '1280x800',
@@ -338,11 +338,11 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
       state: 'Boards hub',
     });
 
-    await page.getByTestId(`visual-board-card-${visualBoardId}`).getByRole('button', { name: 'Open' }).click();
+    await page.getByTestId(`visual-board-card-${visualBoardId}`).getByRole('button', { name: /^Open / }).click();
     await expect(page.getByText('Compare charred cedar vs untreated larch weathering samples')).toBeVisible({ timeout: 8_000 }).catch(() => {});
     await capture(page, '08-mywork-visual-board-studio-light.png', {
       screenId: 'MYWORK-BOARD-STUDIO',
-      module: 'My Work',
+      module: 'Workspace',
       route: `/my-work/boards/${visualBoardId}`,
       appearance: 'light',
       viewport: '1280x800',
@@ -469,7 +469,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Project Shell: Work Space, Dashboard, Overview, Documents, Tasks, Library, Team, Contacts
     await page.goto(`/projects/${projectId}/work-space`);
-    await expect(page.getByTestId('ws-toolbar')).toBeVisible();
+    await expect(page.getByTestId('ws-toolbar').or(page.getByTestId('ws-empty-state')).first()).toBeVisible();
     await capture(page, '16-project-workspace-light.png', {
       screenId: 'PROJECT-WORKSPACE',
       module: 'Projects & Files',
@@ -491,7 +491,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
       renderer: 'chromium',
       state: 'Project Dashboard cards & charts',
     });
-    await page.getByTestId('project-dashboard-close').click();
+    await openTab(page, 'work_space');
 
     await page.goto(`/projects/${projectId}/overview`);
     await expect(page.getByTestId('project-overview-page')).toBeVisible();

@@ -1,3 +1,5 @@
+import { showToast } from '../components/Toast';
+import { Reach } from './ContactsWorkspace';
 import React, { useMemo, useState } from 'react';
 import {
   CompanyContactSummary,
@@ -101,9 +103,6 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
   const [editingRoleItem, setEditingRoleItem] = useState<ProjectContactItem | null>(null);
   const [editRoleValue, setEditRoleValue] = useState('');
 
-  // Reversible Undo banner for Remove from Project
-  const [undoRemove, setUndoRemove] = useState<ProjectContactItem | null>(null);
-
   const allItems = useMemo(() => [...people, ...companies], [people, companies]);
   const isFiltered = Boolean(searchQuery.trim() || selectedRoleFilter || selectedCompanyFilter);
 
@@ -175,10 +174,11 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
             {item.contactLifecycle === 'archived' ? <StatusPill tone="neutral">Archived</StatusPill> : null}
           </div>
           {item.projectRole ? (
-            <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--cw-accent-text)' }}>
-              Project Role: {item.projectRole}
+            <div style={{ fontSize: '13px' }}>
+              {item.projectRole}
             </div>
           ) : null}
+          {item.phone || item.email ? <div className="cw-project-reach"><Reach kind="phone" value={item.phone} /><Reach kind="email" value={item.email} /></div> : null}
           {secondary ? (
             <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{secondary}</div>
           ) : null}
@@ -187,6 +187,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         {canEditProjectContacts ? (
           <PopoverMenu
             triggerLabel="⋯"
+            inRow
             ariaLabel={`Actions for ${item.name}`}
             items={[
               {
@@ -200,10 +201,10 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
               {
                 id: 'remove',
                 label: 'Remove from Project',
-                danger: true,
+                deleteShortcut: true,
                 onSelect: async () => {
                   await onRemoveProjectContact(item);
-                  setUndoRemove(item);
+                  showToast(`${item.name} removed from this Project. They stay in Contacts.`, () => onAddExistingContact({ contactKind: item.contactKind, contactId: item.contactId, projectRole: item.projectRole }));
                 }
               }
             ]}
@@ -263,42 +264,6 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
       </div>
 
       {/* Reversible Undo banner */}
-      {undoRemove ? (
-        <div
-          role="status"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '8px 12px',
-            borderRadius: 'var(--cw-radius-sm)',
-            border: '1px solid var(--cw-border-strong)',
-            background: 'var(--cw-bg-surface)',
-            fontSize: '13px'
-          }}
-        >
-          <span>Removed "{undoRemove.name}" from this Project (kept in Organisation Contacts).</span>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={async () => {
-                await onAddExistingContact({
-                  contactKind: undoRemove.contactKind,
-                  contactId: undoRemove.contactId,
-                  projectRole: undoRemove.projectRole
-                });
-                setUndoRemove(null);
-              }}
-            >
-              Undo
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setUndoRemove(null)}>
-              Dismiss
-            </Button>
-          </div>
-        </div>
-      ) : null}
 
       {/* 1. PEOPLE (Flat Section) */}
       {(!isFiltered || filtered.people.length > 0) ? (
@@ -318,7 +283,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>People</h2>
             {canEditProjectContacts ? (
-              <Button size="sm" variant="secondary" onClick={() => openAddModal('person')}>
+              <Button variant="secondary" onClick={() => openAddModal('person')}>
                 + Add Person
               </Button>
             ) : null}
@@ -355,7 +320,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Companies</h2>
             {canEditProjectContacts ? (
-              <Button size="sm" variant="secondary" onClick={() => openAddModal('company')}>
+              <Button variant="secondary" onClick={() => openAddModal('company')}>
                 + Add Company
               </Button>
             ) : null}
@@ -383,7 +348,6 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <SegmentedControl
             mode="group"
-            size="sm"
             ariaLabel="Add contact mode"
             value={addMode}
             onChange={setAddMode}
@@ -488,11 +452,10 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           </datalist>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
-            <Button size="sm" variant="ghost" onClick={() => setAddModalKind(null)}>
+            <Button variant="ghost" onClick={() => setAddModalKind(null)}>
               Cancel
             </Button>
             <Button
-              size="sm"
               variant="primary"
               disabled={addMode === 'existing' ? !selectedExistingId : !newName.trim()}
               onClick={async () => {
@@ -532,7 +495,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
       {/* Edit Project Role Modal */}
       <Dialog
         open={Boolean(editingRoleItem)}
-        title={`Edit Project Role — ${editingRoleItem?.name ?? ''}`}
+        title={`Role of ${editingRoleItem?.name ?? ''} in this Project`}
         onClose={() => setEditingRoleItem(null)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -545,11 +508,10 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
             
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
-            <Button size="sm" variant="ghost" onClick={() => setEditingRoleItem(null)}>
+            <Button variant="ghost" onClick={() => setEditingRoleItem(null)}>
               Cancel
             </Button>
             <Button
-              size="sm"
               variant="primary"
               onClick={async () => {
                 if (!editingRoleItem) return;

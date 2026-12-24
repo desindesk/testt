@@ -28,12 +28,12 @@ export function dayLabel(iso: string, now = new Date()): string {
   yesterday.setDate(now.getDate() - 1);
   if (sameDay(date, now)) return 'Today';
   if (sameDay(date, yesterday)) return 'Yesterday';
-  return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
-export const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+export const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 export function listTime(iso: string, now = new Date()): string {
   const date = new Date(iso);
-  return sameDay(date, now) ? timeLabel(iso) : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return sameDay(date, now) ? timeLabel(iso) : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 export const fileSize = (bytes: number) =>

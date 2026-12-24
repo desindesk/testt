@@ -7,7 +7,7 @@ import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
 
 /** Arrangements that can be personalised. The key says which screen, never which Project. */
-const LAYOUT_KEYS = ['project_dashboard', 'project_overview', 'project_tabs'];
+const LAYOUT_KEYS = ['project_dashboard', 'project_overview', 'project_tabs', 'project_row'];
 
 @Injectable()
 export class LayoutsService {

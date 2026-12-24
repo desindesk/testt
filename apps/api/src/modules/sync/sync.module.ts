@@ -1946,11 +1946,13 @@ export class SyncService {
       project_id: string | null;
       section_scope: string;
     }>(
-      `SELECT id, project_id, section_scope FROM source_inclusions WHERE id = $1 AND org_id = $2`,
-      [op.recordId, actor.orgId]
+      // A Workspace file of another person is as good as missing.
+      `SELECT si.id, si.project_id, si.section_scope FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id
+        WHERE si.id = $1 AND si.org_id = $2 AND (si.project_id IS NOT NULL OR si.section_scope = 'organisation_library' OR sc.owner_account_id = $3)`,
+      [op.recordId, actor.orgId, actor.accountId]
     );
     const inc = incRes.rows[0];
-    if (!inc) {
+    if (!inc || (inc.section_scope === 'organisation_library' && actor.role === 'member')) {
       return {
         opId: op.opId,
         status: 'permanent_validation_failure',

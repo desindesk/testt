@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import type {
   ChooseProjectFolderInput,
@@ -17,6 +16,7 @@ import type { LocalSqliteStore } from '../local-data/sqlite-store';
 import {
   SourceCapabilityRegistry,
   SourceConnectionSnapshot,
+  assertNotWholeDisk,
   isNetworkUncOrSmbPath
 } from '../source-registry/capability-registry';
 
@@ -36,6 +36,7 @@ export type PublishRequest = (path: string, body: Record<string, unknown>) => Pr
 export const PROJECT_FOLDER_ACCOUNT_REF = 'project-folder';
 
 const RECENT_LOCAL_FOLDERS = 5;
+const CONTENTS_AT_ONCE = 1000;
 const CHECK_TIMEOUT_MS = 5000;
 const PROVIDER_LABEL: Record<ExternalStorageProvider, string> = {
   nas: 'Network Storage',
@@ -106,13 +107,19 @@ export class ProjectStorage {
   private readonly pendingChecks = new Map<string, Promise<StorageLocationState>>();
   private restoredFor: string | null = null;
   private publishing = false;
+  private publishAgain = false;
+  /** Something registered here changed, so the server may have to hear about it. */
+  onSourcesChanged?: () => void;
 
   constructor(
     private readonly store: LocalSqliteStore,
     private readonly registry: SourceCapabilityRegistry,
     private readonly pickFolder: (options: { title: string; defaultPath?: string }) => Promise<string | null>
   ) {
-    registry.onConnectionChanged = (connectionId) => this.saveSource(connectionId);
+    registry.onConnectionChanged = (connectionId) => {
+      this.saveSource(connectionId);
+      this.onSourcesChanged?.();
+    };
     store.onSessionLocked(() => this.forgetSession());
   }
 
@@ -228,6 +235,23 @@ export class ProjectStorage {
     return location;
   }
 
+  private async assertInside(connection: SavedLocation, folder: string): Promise<void> {
+    const inside = path.relative(await realPath(connection.path), await realPath(folder));
+    if (inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) {
+      throw new DomainError('VALIDATION_ERROR', `Choose a folder inside ${connection.name}.`);
+    }
+  }
+
+  /** A folder inside one connected storage, for a Project or for Workspace. Null when the person cancels. */
+  async pickInside(locationId: string): Promise<string | null> {
+    this.assertCanChange();
+    const connection = this.find(locationId);
+    if ((await this.check(connection, false)) === 'unavailable') throw new DomainError('PRECONDITION_FAILED', `${connection.name} cannot be reached now.`);
+    const folder = await this.pickFolder({ title: `Choose a folder in ${connection.name}`, defaultPath: connection.path });
+    if (folder) await this.assertInside(connection, folder);
+    return folder;
+  }
+
   /** Picking a folder authorises it for this session only. It is saved once a Project uses it. */
   async chooseFolder(input: ChooseProjectFolderInput): Promise<StorageFolderChoice> {
     this.assertCanChange();
@@ -237,12 +261,7 @@ export class ProjectStorage {
       defaultPath: connection?.path ?? this.saved().find((item) => item.provider === 'local_disk')?.path
     });
     if (!folder) return { cancelled: true };
-    if (connection) {
-      const inside = path.relative(await realPath(connection.path), await realPath(folder));
-      if (inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) {
-        throw new DomainError('VALIDATION_ERROR', `Choose a folder inside ${connection.name}.`);
-      }
-    }
+    if (connection) await this.assertInside(connection, folder);
     if (input.mode === 'use_existing') await this.assertUsableAsProject(folder);
     const location = await this.remember(connection?.provider ?? 'local_disk', folder);
     this.picked.set(location.locationId, location);
@@ -294,13 +313,8 @@ export class ProjectStorage {
 
   /** A Project folder is scanned, so a whole drive or a personal home folder is never accepted as one. */
   private async assertUsableAsProject(folder: string): Promise<void> {
+    await assertNotWholeDisk(folder);
     const real = await realPath(folder);
-    const home = await realPath(os.homedir());
-    const withSeparator = real.endsWith(path.sep) ? real : real + path.sep;
-    if (samePath(path.parse(real).root, withSeparator) || samePath(path.parse(real).root, real) || samePath(real, home) ||
-        home.toLowerCase().startsWith(withSeparator.toLowerCase())) {
-      throw new DomainError('VALIDATION_ERROR', 'Choose a folder for one Project, not a whole drive or your personal folder.');
-    }
     for (const root of this.registry.listFolderRoots('work_space')) {
       if (samePath(await realPath(root), real)) {
         throw new DomainError('CONFLICT', 'This folder already belongs to a Project.');
@@ -393,38 +407,79 @@ export class ProjectStorage {
    * Sends the folder name and never a path. Runs after a sync, and continues where it stopped.
    */
   async publish(request: PublishRequest): Promise<void> {
-    if (this.publishing || this.store.isLocked() || this.restoredFor !== this.sessionKey()) return;
-    const waiting = this.registry.listUnpublished();
-    if (!waiting.length) return;
+    if (this.publishing) {
+      this.publishAgain = true;
+      return;
+    }
+    if (this.store.isLocked() || this.restoredFor !== this.sessionKey()) return;
+    const sources = this.registry.listPublications();
+    if (!sources.length) return;
     this.publishing = true;
+    const session = this.sessionKey();
     try {
       const { deviceId } = this.store.getActiveSession();
       const accepted = new Set(
         this.store.listRecords().filter((r) => r.recordKind === 'project' && r.syncState === 'server_accepted').map((r) => r.recordId)
       );
-      for (const source of waiting.filter((item) => accepted.has(item.contextId))) {
-        const { connectionId, displayName, providerKind, contextId } = source;
-        const progress = { ...source.publication };
-        if (!progress.serverConnectionId) {
-          const made = await request('/v1/sources', { providerKind, displayName, providerAccountRef: PROJECT_FOLDER_ACCOUNT_REF, deviceId, scopeOwnership: 'organisation' });
-          progress.serverConnectionId = String(made.connectionId);
-          this.registry.setPublication(connectionId, progress);
-        }
-        if (!progress.serverIdentityId) {
-          const made = await request('/v1/sources/identities', { providerKind, lastVerifiedName: displayName, isDirectory: true });
-          progress.serverIdentityId = String(made.physicalIdentityId);
-          this.registry.setPublication(connectionId, progress);
-        }
-        await request('/v1/sources/inclusions', {
-          connectionId: progress.serverConnectionId, projectId: contextId, sectionScope: 'work_space',
-          physicalIdentityId: progress.serverIdentityId, isFolderRoot: true, isDirectory: true, displayNameSnapshot: displayName
-        });
-        this.registry.setPublication(connectionId, { ...progress, done: true });
+      for (const source of sources.filter((item) => item.sectionScope === 'personal_workspace' || accepted.has(item.contextId))) {
+        // The person signed out while an earlier folder was sent.
+        if (this.store.isLocked() || this.restoredFor !== session) return;
+        // Whatever fails is tried again after the next sync or change. The files already work on this device.
+        await this.publishSource(source, deviceId, request).catch(() => undefined);
       }
-    } catch {
-      // Tried again after the next sync. The Project and its folder already work on this device.
     } finally {
       this.publishing = false;
+      if (this.publishAgain) {
+        this.publishAgain = false;
+        void this.publish(request);
+      }
     }
+  }
+
+  private async publishSource(source: ReturnType<SourceCapabilityRegistry['listPublications']>[number], deviceId: string, request: PublishRequest): Promise<void> {
+    const { connectionId, displayName, providerKind, contextId, isFolderRoot } = source;
+    // A Workspace registration belongs to this account alone, and the server shows it to nobody else.
+    const personal = source.sectionScope === 'personal_workspace';
+    let progress = { ...source.publication };
+    const save = (next: Partial<typeof progress>) => {
+      progress = { ...progress, ...next };
+      this.registry.setPublication(connectionId, progress);
+    };
+    const onServer = () => `/v1/sources/connections/${progress.serverConnectionId}`;
+    if (!source.shown) {
+      if (!progress.serverConnectionId || progress.withdrawn) return;
+      await request(`${onServer()}/disconnect`, { confirmDisconnect: true });
+      return save({ withdrawn: true, contents: undefined });
+    }
+    if (!progress.done) {
+      if (!progress.serverConnectionId) {
+        const made = await request('/v1/sources', { providerKind, displayName, providerAccountRef: PROJECT_FOLDER_ACCOUNT_REF, deviceId, scopeOwnership: personal ? 'personal' : 'organisation' });
+        save({ serverConnectionId: String(made.connectionId) });
+      }
+      if (!progress.serverIdentityId) {
+        const made = await request('/v1/sources/identities', { providerKind, lastVerifiedName: displayName, isDirectory: isFolderRoot });
+        save({ serverIdentityId: String(made.physicalIdentityId) });
+      }
+      await request('/v1/sources/inclusions', {
+        connectionId: progress.serverConnectionId, ...(personal ? {} : { projectId: contextId }), sectionScope: source.sectionScope,
+        physicalIdentityId: progress.serverIdentityId, isFolderRoot, isDirectory: isFolderRoot, displayNameSnapshot: displayName
+      });
+      save({ done: true });
+    }
+    if (progress.withdrawn) {
+      await request(`${onServer()}/reconnect`, {});
+      save({ withdrawn: false });
+    }
+    // Storage that cannot be reached keeps its last known list.
+    if (!isFolderRoot || !source.readable) return;
+    const items = this.registry.listFolderContents(connectionId);
+    const digest = crypto.createHash('sha256').update(JSON.stringify(items)).digest('hex');
+    if (digest === progress.contents) return;
+    for (let start = 0; start === 0 || start < items.length; start += CONTENTS_AT_ONCE) {
+      const part = items.slice(start, start + CONTENTS_AT_ONCE);
+      const last = start + CONTENTS_AT_ONCE >= items.length;
+      await request(`${onServer()}/contents`, { items: part, after: start ? items[start - 1]!.id : null, upTo: last ? null : part.at(-1)!.id });
+    }
+    save({ contents: digest });
   }
 }

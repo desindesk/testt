@@ -26,10 +26,12 @@ test('opens exactly what was found, and answers fixed requests without guessing'
   const latest = page.getByTestId('ask-search-conversation').locator('article').last();
 
   await ask('Harbour');
-  await expect(latest).toContainText('Meeting: Harbour review');
+  await expect(latest.getByRole('region', { name: 'Best match' })).toContainText('Harbour');
+  await expect(latest.getByRole('region', { name: 'Files' })).toContainText('Harbour facade.pdf');
+  await expect(latest.getByRole('region', { name: 'Meetings and Events' })).toContainText('Harbour review');
   await expect(latest).toContainText('10:00');
   await shot(page, info, '01-results');
-  await latest.getByRole('button', { name: 'Open Meeting' }).click();
+  await latest.getByRole('button', { name: 'Harbour review' }).click();
   await expect(page.getByRole('heading', { name: 'Harbour review' })).toBeVisible();
   expect(item.id).toBeTruthy();
 
@@ -51,7 +53,7 @@ test('opens exactly what was found, and answers fixed requests without guessing'
   await expect(form.getByRole('textbox', { name: 'Time', exact: true })).toHaveValue('17:00');
   const count = async () => ((await (await page.request.get('/v1/reminders')).json()) as { upcoming: unknown[] }).upcoming.length;
   expect(await count()).toBe(0);
-  await form.getByRole('button', { name: 'Save' }).click();
+  await page.locator('.cw-side-panel').getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
   expect(await count()).toBe(1);
 
@@ -88,7 +90,7 @@ test('an invitation in Notifications opens the item, where the person can answer
   await guest.reload();
   await guest.getByRole('button', { name: /Notifications/ }).first().click();
   await guest.getByText('Invitation: Crane lift').click();
-  const panel = guest.locator('.cw-schedule-panel');
+  const panel = guest.locator('.cw-side-panel');
   await panel.getByRole('button', { name: 'Accept' }).click();
   await expect(panel.getByRole('button', { name: 'Accept' })).toHaveAttribute('aria-pressed', 'true');
   await shot(guest, info, '01-invited');

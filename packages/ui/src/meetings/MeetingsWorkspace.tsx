@@ -8,22 +8,29 @@ import {
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
   TaskSummaryRecord,
+  computeProjectMeetingsOrientation,
   describeRecurrence,
   resolveDefaultMeetingTab
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { formatDate, formatDateTime, localDateTime } from '../components/dateTime';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { SemanticBanner } from '../components/DesignSystemPrimitives';
+import { EmptyState, SemanticBanner } from '../components/DesignSystemPrimitives';
+import { showToast } from '../components/Toast';
+import { useRemembered } from '../components/useRemembered';
+import { ViewPanel, ViewSelect } from '../components/ViewPanel';
+import { ArrowLeft, RepeatIcon } from '../components/Icons';
+import { CreatePanel, type TaskCreateInput } from '../tasks/TasksWorkspace';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { OverflowMenu } from '../components/OverflowMenu';
 import { RichTextEditor, RichTextView } from '../projects/RichTextEditor';
 import { ItemSupport } from '../schedule/ItemSupport';
 import { ScheduleEditor } from '../schedule/ScheduleEditor';
 import { RecentlyDeletedDialog, ReferencePickerDialog, ScheduleActionDialog, SendReviewDialog, type PendingAction } from '../schedule/ScheduleDialogs';
-import { ParticipantList, RsvpButtons, describeWhen, linkOf, removalActions } from '../schedule/ScheduleItemDetails';
+import { ParticipantList, RsvpButtons, deleteScheduleItem, describeWhen, linkOf, removalActions } from '../schedule/ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from '../schedule/scheduleActions';
-import { Input, Select, Checkbox } from 'antd';
+import { Input, Checkbox } from 'antd';
+import { usePinItem } from '../components/PinRecords';
 
 export interface MeetingWorkspaceData {
   meeting: ScheduleItemSummary;
@@ -58,7 +65,6 @@ export interface MeetingsWorkspaceProps {
   currentProjectName?: string;
   canCreate: boolean;
   isRestricted: boolean;
-  orientationSummary?: string;
   upcoming: ScheduleItemSummary[];
   past: ScheduleItemSummary[];
   activeMeeting: MeetingWorkspaceData | null;
@@ -74,6 +80,8 @@ export interface MeetingsWorkspaceProps {
     expectedRevision: number
   ) => Promise<{ revision: number }>;
   onCreateRelatedTask: (meetingId: string, title: string, projectId: string | null) => Promise<void>;
+  /** Creates the reviewed Task and links it to the Meeting. */
+  onCreateTaskFromLine: (meetingId: string, input: TaskCreateInput) => Promise<void>;
   onUnlinkRelatedTask: (meetingId: string, taskId: string) => Promise<void>;
   onRelinkRelatedTask: (meetingId: string, taskId: string) => Promise<void>;
   /** Tasks the person may link, by name. */
@@ -91,7 +99,8 @@ const SAVE_AFTER_MS = 1200;
 /** Agenda or Minutes: saves on its own while someone writes, and keeps the text when saving fails (UX §26.6). */
 const MeetingDocument: React.FC<{
   label: string; placeholder: string; html: string; revision: number; readOnly: boolean; onSave: (html: string, revision: number) => Promise<{ revision: number }>;
-}> = ({ label, placeholder, html, revision, readOnly, onSave }) => {
+  onMakeTask?: (line: string) => void;
+}> = ({ label, placeholder, html, revision, readOnly, onSave, onMakeTask }) => {
   const [draft, setDraft] = useState(html);
   const [state, setState] = useState<'idle' | 'waiting' | 'saving' | 'saved' | 'failed'>('idle');
   const [failure, setFailure] = useState('');
@@ -133,10 +142,10 @@ const MeetingDocument: React.FC<{
   if (readOnly) return html ? <RichTextView html={html} /> : <p style={{ color: 'var(--cw-text-secondary)' }}>No {label} yet.</p>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-      <RichTextEditor ariaLabel={label} placeholder={placeholder} value={draft} minHeightPx={200} onBlur={() => void flush.current()}
+      <RichTextEditor ariaLabel={label} placeholder={placeholder} value={draft} minHeightPx={200} onBlur={() => void flush.current()} lineAction={onMakeTask ? { label: 'Make Task', onRun: onMakeTask } : undefined}
         onChange={(next) => { work.current.draft = next; setDraft(next); setState('waiting'); }} />
       {state === 'failed' ? (
-        <SemanticBanner tone="error" announce title={failure}><Button size="sm" variant="secondary" onClick={() => void flush.current()}>Try again</Button></SemanticBanner>
+        <SemanticBanner tone="error" announce title={failure}><Button variant="secondary" onClick={() => void flush.current()}>Try again</Button></SemanticBanner>
       ) : <span role="status" style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', minHeight: '18px' }}>{state === 'saving' || state === 'waiting' ? 'Saving…' : state === 'saved' ? 'Saved' : ''}</span>}
     </div>
   );
@@ -150,7 +159,6 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   currentProjectName,
   canCreate,
   isRestricted,
-  orientationSummary,
   upcoming,
   past,
   activeMeeting,
@@ -160,6 +168,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   actions,
   onSaveContent,
   onCreateRelatedTask,
+  onCreateTaskFromLine,
   onUnlinkRelatedTask,
   onRelinkRelatedTask,
   onFindTasks,
@@ -170,23 +179,25 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   onAddRelatedItem,
   onRemoveRelatedItem
 }) => {
+  const pinItem = usePinItem();
   const [creating, setCreating] = useState(false);
-  const [filterTime, setFilterTime] = useState<'all' | 'upcoming' | 'past'>('all');
-  const [filterProjectId, setFilterProjectId] = useState('');
-  const [filterPerson, setFilterPerson] = useState('');
+  const place = `meetings:${currentProjectId ?? 'my_work'}`;
+  const [filterTime, setFilterTime] = useRemembered<'all' | 'upcoming' | 'past'>(`${place}:time`, 'all');
+  const [filterProjectId, setFilterProjectId] = useRemembered(`${place}:project`, '');
+  const [filterPerson, setFilterPerson] = useRemembered(`${place}:person`, '');
   const [editing, setEditing] = useState(false);
   const [sending, setSending] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [deletedOpen, setDeletedOpen] = useState(false);
   const [picking, setPicking] = useState<'related' | 'task' | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [showCancelled, setShowCancelled] = useState(false);
 
   // Active workspace tab (initialized once per opened Meeting; never auto-switched while working)
   const [tabByMeeting, setTabByMeeting] = useState<Record<string, MeetingContentTab>>({});
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [showCompletedTasks, setShowCompletedTasks] = useState(false);
-  const [undoUnlinkedTask, setUndoUnlinkedTask] = useState<{ meetingId: string; taskId: string } | null>(null);
+  /** A line of the Minutes on its way to becoming a Task (UX-129). */
+  const [taskLine, setTaskLine] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const matches = (m: ScheduleItemSummary) =>
@@ -195,8 +206,9 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   const filteredUpcoming = upcoming.filter(matches);
   const filteredPast = past.filter(matches);
   const openId = activeMeeting?.meeting.id ?? null;
-  useEffect(() => { setEditing(false); setSending(false); setPicking(null); setErrorBanner(null); setNotice(null); }, [openId]);
+  useEffect(() => { setEditing(false); setSending(false); setPicking(null); setErrorBanner(null); setTaskLine(null); }, [openId]);
   const attempt = (work: Promise<unknown>, fallback: string) => { setErrorBanner(null); work.catch((error: unknown) => setErrorBanner(messageOf(error, fallback))); };
+  const orientationSummary = computeProjectMeetingsOrientation([...upcoming, ...past], new Date().toISOString(), formatDateTime);
   const fixedProject = scope === 'project' && currentProjectId ? { projectId: currentProjectId, name: currentProjectName ?? 'This Project' } : undefined;
 
   // Full Create Mode
@@ -207,28 +219,18 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   };
   useWorkspaceShortcut('createMeeting', canCreate && !isRestricted && !creating && !activeMeeting, openNewMeeting);
 
-  if (creating) {
-    return (
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', maxWidth: '640px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: '20px' }}>New Meeting</h1>
-          <Button variant="secondary" size="sm" onClick={() => setCreating(false)}>
-            Back to Meetings
-          </Button>
-        </div>
-        <ScheduleEditor
-          item={null} kind="meeting" start={newStart} end={localDateTime(new Date(newStart).getTime() + 3_600_000)} people={people} projects={projects} fixedProject={fixedProject}
-          canCreateOrgWide={false} compact={false} findConflicts={actions.findConflicts} onCancel={() => setCreating(false)}
-          onSave={async (input, _changed, offsets) => {
-            const created = await actions.create(input);
-            for (const relativeOffsetMinutes of offsets) await actions.addReminder(created.id, { reminderKind: 'relative', relativeOffsetMinutes }).catch(() => undefined);
-            setCreating(false);
-            await onSelectMeeting(created.id);
-          }}
-        />
-      </section>
-    );
-  }
+  const createPanel = creating ? (
+    <ScheduleEditor
+      item={null} kind="meeting" start={newStart} end={localDateTime(new Date(newStart).getTime() + 3_600_000)} people={people} projects={projects} fixedProject={fixedProject}
+      canCreateOrgWide={false} findConflicts={actions.findConflicts} onCancel={() => setCreating(false)}
+      onSave={async (input, _changed, offsets) => {
+        const created = await actions.create(input);
+        for (const relativeOffsetMinutes of offsets) await actions.addReminder(created.id, { reminderKind: 'relative', relativeOffsetMinutes }).catch(() => undefined);
+        setCreating(false);
+        await onSelectMeeting(created.id);
+      }}
+    />
+  ) : null;
 
   // Full Main-Area Meeting Workspace
   if (activeMeeting) {
@@ -236,11 +238,12 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     const mayEdit = meeting.permissions.canEdit && !isRestricted;
     const removal = removalActions(meeting, actions, (action) => { if (action === 'trash') void onSelectMeeting(null); });
     const meetingActions = [
-      { id: 'copy-link', label: 'Copy link', onSelect: () => void onCopyLink(meeting.id).then(() => setNotice('Link copied. It opens only for people who can already see this Meeting.'), () => setErrorBanner('The link could not be copied.')) },
+      { id: 'copy-link', label: 'Copy link', onSelect: () => void onCopyLink(meeting.id).then(() => showToast('Link copied. It opens only for people who can already see this Meeting.'), () => setErrorBanner('The link could not be copied.')) },
+      ...(isRestricted ? [] : pinItem({ kind: 'meeting', id: meeting.id, projectId: meeting.projectId ?? null, label: meeting.title })),
       ...(!isRestricted ? [{ id: 'board', label: 'Add to Board', onSelect: () => onAddToBoard(meeting) }] : []),
       ...(!isRestricted && meeting.permissions.canTakeOverOrganiser ? [{ id: 'take-over', label: 'Become organiser', onSelect: () => attempt(actions.takeOver(meeting.id), 'You could not become the organiser.') }] : []),
       ...(!isRestricted && meeting.permissions.canCancel && meeting.status !== 'cancelled' ? [{ id: 'cancel', label: 'Cancel Meeting', onSelect: () => setPendingAction(removal.cancel) }] : []),
-      ...(!isRestricted && meeting.permissions.canDelete ? [{ id: 'delete', label: 'Delete', destructive: true, onSelect: () => setPendingAction(removal.trash) }] : [])
+      ...(!isRestricted && meeting.permissions.canDelete ? [{ id: 'delete', label: 'Delete', onSelect: () => deleteScheduleItem(meeting, actions, setPendingAction, removal.trash, () => void onSelectMeeting(null), (cause) => setErrorBanner(messageOf(cause, 'It could not be deleted.'))) }] : [])
     ];
     const activeTab: MeetingContentTab =
       tabByMeeting[meeting.id] ??
@@ -256,18 +259,18 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     return (
       <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
-          <Button variant="ghost" size="sm" onClick={() => void onSelectMeeting(null)}>
-            ← Back to Meetings
+          <Button variant="ghost" onClick={() => void onSelectMeeting(null)}>
+            <ArrowLeft size={14} /> Meetings
           </Button>
           <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-            {mayEdit && meeting.status !== 'cancelled' && !editing ? <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>Edit details</Button> : null}
+            {mayEdit && meeting.status !== 'cancelled' && !editing ? <Button variant="secondary" onClick={() => setEditing(true)}>Edit details</Button> : null}
             {!isRestricted && meeting.permissions.canSendInvitations && meeting.hasPendingSend ? (
-              <Button variant="primary" size="sm" onClick={() => setSending(true)}>
+              <Button variant="primary" onClick={() => setSending(true)}>
                 Send…
               </Button>
             ) : null}
             {onOpenInSchedule ? (
-              <Button variant="secondary" size="sm" onClick={onOpenInSchedule}>
+              <Button variant="secondary" onClick={onOpenInSchedule}>
                 Open in Schedule
               </Button>
             ) : null}
@@ -276,11 +279,9 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         </div>
 
         {errorBanner ? <SemanticBanner tone="error" announce title={errorBanner} /> : null}
-        {notice ? <SemanticBanner tone="success" announce title={notice} /> : null}
         {editing ? (
-          <section aria-label="Meeting details" style={{ maxWidth: '640px' }}>
             <ScheduleEditor
-              key={meeting.id} item={meeting} kind="meeting" start="" end="" people={people} projects={projects} canCreateOrgWide={false} compact={false}
+              key={meeting.id} item={meeting} kind="meeting" start="" end="" people={people} projects={projects} canCreateOrgWide={false}
               findConflicts={actions.findConflicts} onCancel={() => setEditing(false)}
               onSave={async (_input, changed) => {
                 if (!Object.keys(changed).length) return setEditing(false);
@@ -292,11 +293,10 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                 else await save('this');
               }}
             />
-          </section>
         ) : null}
 
         <header style={{ borderBottom: '1px solid var(--cw-border-subtle)', paddingBottom: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <h1 style={{ margin: 0, fontSize: '20px', overflowWrap: 'anywhere' }}>{meeting.title}{meeting.status === 'cancelled' ? ' (Cancelled)' : ''}</h1>
+          <h1 style={{ overflowWrap: 'anywhere' }}>{meeting.title}{meeting.status === 'cancelled' ? ' (Cancelled)' : ''}</h1>
           <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)', display: 'flex', gap: 'var(--cw-space-3)', flexWrap: 'wrap', overflowWrap: 'anywhere' }}>
             <span>{describeWhen(meeting)}{repeats(meeting) ? ` · ${describeRecurrence(meeting.recurrenceRule, formatDate)}` : ''}</span>
             {meeting.permissions.canSeeProjectRelationship && meeting.projectName ? <span>Project: {meeting.projectName}</span> : null}
@@ -328,6 +328,11 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
               key={`${meeting.id}-${activeTab}`} label={activeTab === 'agenda' ? 'Agenda' : 'Minutes'} placeholder={activeTab === 'agenda' ? MEETING_AGENDA_PLACEHOLDER : MEETING_MINUTES_PLACEHOLDER}
               html={activeTab === 'agenda' ? activeMeeting.agendaHtml : activeMeeting.minutesHtml} revision={activeTab === 'agenda' ? activeMeeting.agendaRevision : activeMeeting.minutesRevision}
               readOnly={!mayEdit} onSave={(html, revision) => onSaveContent(meeting.id, activeTab, html, revision)}
+              onMakeTask={activeTab === 'minutes' ? (line) => {
+                const title = line.trim().slice(0, 300);
+                if (activeMeeting.relatedTasks.some((t) => t.title.trim().toLowerCase() === title.toLowerCase())) showToast(`“${title}” is already a Task of this Meeting.`);
+                else setTaskLine(title);
+              } : undefined}
             />
             {activeMeeting.conflictRevisions.filter((copy) => copy.docKind === activeTab).map((copy) => (
               <details key={copy.id} style={{ fontSize: '13px' }}>
@@ -335,7 +340,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                 <RichTextView html={copy.contentHtml} />
               </details>
             ))}
-            {mayEdit ? <div><Button variant="ghost" size="sm" onClick={() => setTabByMeeting((prev) => ({ ...prev, [meeting.id]: 'related_tasks' }))}>+ Create Task</Button></div> : null}
+            {mayEdit ? <div><Button variant="ghost" onClick={() => setTabByMeeting((prev) => ({ ...prev, [meeting.id]: 'related_tasks' }))}>+ Create Task</Button></div> : null}
           </>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
@@ -354,32 +359,15 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                   onChange={(e) => setNewTaskTitle(e.target.value)}
                   style={{ flex: 1 }}
                 />
-                <Button type="submit" variant="primary" size="sm">
+                <Button type="submit" variant="primary">
                   + Create Task
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => setPicking('task')}>Add existing Task</Button>
+                <Button variant="secondary" onClick={() => setPicking('task')}>Add existing Task</Button>
               </form>
             ) : null}
 
-            {undoUnlinkedTask ? (
-              <div role="status" style={{ padding: '6px 10px', background: 'var(--cw-bg-daylight)', border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-sm)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>Removed from Related Tasks</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={async () => {
-                    const u = undoUnlinkedTask;
-                    setUndoUnlinkedTask(null);
-                    await onRelinkRelatedTask(u.meetingId, u.taskId);
-                  }}
-                >
-                  Undo
-                </Button>
-              </div>
-            ) : null}
-
             {activeTasks.length === 0 ? (
-              <div style={{ color: 'var(--cw-text-secondary)' }}>No active Related Tasks.</div>
+              <EmptyState title="No open Tasks" description="Type a title above, or select a line in Minutes and choose Make Task." />
             ) : (
               <table className="cw-tasks-table" style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid var(--cw-border-subtle)' }}>
                 <thead>
@@ -406,10 +394,9 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                         {meeting.permissions.canEdit && !isRestricted ? (
                           <Button
                             variant="ghost"
-                            size="sm"
                             onClick={async () => {
                               await onUnlinkRelatedTask(meeting.id, t.id);
-                              setUndoUnlinkedTask({ meetingId: meeting.id, taskId: t.id });
+                              showToast('Removed from Related Tasks. The Task itself stays.', () => onRelinkRelatedTask(meeting.id, t.id));
                             }}
                           >
                             Remove from Related Tasks
@@ -424,7 +411,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
 
             {completedTasks.length > 0 ? (
               <div>
-                <Button variant="ghost" size="sm" onClick={() => setShowCompletedTasks((v) => !v)}>
+                <Button variant="ghost" onClick={() => setShowCompletedTasks((v) => !v)}>
                   {showCompletedTasks ? 'Hide' : 'Show'} Completed ({completedTasks.length})
                 </Button>
                 {showCompletedTasks ? (
@@ -460,7 +447,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           <div data-testid="meeting-related-section" className="cw-meeting-section">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <strong>Related ({activeMeeting.relatedItems.length})</strong>
-              {mayEdit ? <Button variant="secondary" size="sm" data-testid="meeting-add-related-btn" onClick={() => setPicking('related')}>+ Add</Button> : null}
+              {mayEdit ? <Button variant="secondary" data-testid="meeting-add-related-btn" onClick={() => setPicking('related')}>+ Add</Button> : null}
             </div>
 
             {activeMeeting.relatedItems.length === 0 ? (
@@ -481,10 +468,10 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                     }}
                   >
                     <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                      <Button variant="ghost" size="sm" onClick={() => actions.openReference({ targetKind: r.targetKind, targetId: r.targetId, label: r.displayLabel, detail: r.detail, projectId: r.projectId })}>{r.displayLabel}</Button>
+                      <Button variant="ghost" onClick={() => actions.openReference({ targetKind: r.targetKind, targetId: r.targetId, label: r.displayLabel, detail: r.detail, projectId: r.projectId })}>{r.displayLabel}</Button>
                       <span style={{ fontSize: '11px', color: 'var(--cw-text-secondary)' }}>{r.detail}</span>
                     </span>
-                    {mayEdit ? <Button variant="ghost" size="sm" aria-label={`Remove related ${r.displayLabel}`} onClick={() => attempt(onRemoveRelatedItem(meeting.id, r.id), 'It could not be removed.')}>Remove</Button> : null}
+                    {mayEdit ? <Button variant="ghost" aria-label={`Remove related ${r.displayLabel}`} onClick={() => attempt(onRemoveRelatedItem(meeting.id, r.id), 'It could not be removed.')}>Remove</Button> : null}
                   </li>
                 ))}
               </ul>
@@ -497,6 +484,15 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           onPick={(target) => onRelinkRelatedTask(meeting.id, target.targetId)} />
         <SendReviewDialog item={sending ? meeting : null} repeating={repeats(meeting)} actions={actions} onClose={() => setSending(false)} />
         <ScheduleActionDialog action={pendingAction} onClose={() => setPendingAction(null)} />
+        {taskLine !== null ? (
+          <CreatePanel scope="my_work" single members={people.members} teams={people.teams} projects={projects} onCancel={() => setTaskLine(null)}
+            initial={{ title: taskLine, projectId: projects.some((p) => p.projectId === meeting.projectId && p.canEdit) ? meeting.projectId : null }}
+            onCreate={async (input) => {
+              await onCreateTaskFromLine(meeting.id, input);
+              setTaskLine(null);
+              showToast(`Task “${input.title}” created and linked to this Meeting.`);
+            }} />
+        ) : null}
       </section>
     );
   }
@@ -528,9 +524,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         <div>
           <strong style={{ color: 'var(--cw-text-primary)' }}>{m.title}</strong>
           {m.recurrenceRule && m.recurrenceRule.frequency !== 'never' ? (
-            <span aria-label="Repeats" style={{ marginLeft: '6px', fontSize: '11px', color: 'var(--cw-ai)', fontWeight: 600 }}>
-              ↻
-            </span>
+            <RepeatIcon size={12} aria-label="Repeats" style={{ marginInlineStart: 6 }} />
           ) : null}
           <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
             {describeWhen(m)}
@@ -549,10 +543,8 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
-            {scope === 'project' ? 'Project Meetings' : 'Meetings'}
-          </h1>
-          {scope === 'project' && orientationSummary ? (
+          {scope === 'project' ? <h2 className="cw-page-title">Meetings</h2> : <h1>Meetings</h1>}
+          {scope === 'project' && loadState === 'ready' ? (
             <p
               data-testid="project-meetings-orientation"
               style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}
@@ -563,32 +555,18 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center', fontSize: '13px', minWidth: 0 }}>
-          <Select style={{ minWidth: 120 }} aria-label="Filter by time" value={filterTime} onChange={(value: string) => setFilterTime(value as 'all' | 'upcoming' | 'past')}>
-            <Select.Option value="all">Upcoming &amp; Past</Select.Option>
-            <Select.Option value="upcoming">Upcoming</Select.Option>
-            <Select.Option value="past">Past</Select.Option>
-          </Select>
-          {scope === 'my_work' ? (
-            <Select style={{ minWidth: 120 }} aria-label="Filter by Project" value={filterProjectId} onChange={(value: string) => setFilterProjectId(value)}>
-              <Select.Option value="">All Projects</Select.Option>
-              {projects.map((p) => (
-                <Select.Option key={p.projectId} value={p.projectId}>
-                  {p.name}
-                </Select.Option>
-              ))}
-            </Select>
-          ) : null}
-          {people.members.length ? (
-            <Select showSearch optionFilterProp="label" style={{ minWidth: 140 }} aria-label="Filter by Participant" value={filterPerson} onChange={setFilterPerson}
-              options={[{ value: '', label: 'All Participants' }, ...people.members.map((m) => ({ value: m.membershipId, label: m.displayName })), ...people.teams.map((t) => ({ value: t.teamId, label: `Team: ${t.name}` }))]} />
-          ) : null}
-          <Button variant="ghost" size="sm" disabled={isRestricted} onClick={() => setDeletedOpen(true)}>Recently deleted</Button>
-          <Checkbox checked={showCancelled} onChange={(e) => {
-                setShowCancelled(e.target.checked);
-                onToggleShowCancelled?.(e.target.checked);
-              }} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>Show cancelled</Checkbox>
+          <ViewPanel label="Filter" ariaLabel="Meeting filters" count={[filterTime !== 'all', scope === 'my_work' && filterProjectId, filterPerson, showCancelled].filter(Boolean).length}>
+            <ViewSelect label="Time" value={filterTime} onChange={(value) => setFilterTime(value as 'all' | 'upcoming' | 'past')} options={[['all', 'Upcoming and past'], ['upcoming', 'Upcoming'], ['past', 'Past']]} />
+            {scope === 'my_work' ? <ViewSelect label="Project" value={filterProjectId} onChange={setFilterProjectId} options={[['', 'All Projects'], ...projects.map((p) => [p.projectId, p.name] as const)]} /> : null}
+            {people.members.length ? (
+              <ViewSelect label="Participant" value={filterPerson} onChange={setFilterPerson}
+                options={[['', 'Everyone'], ...people.members.map((m) => [m.membershipId, m.displayName] as const), ...people.teams.map((t) => [t.teamId, `Team: ${t.name}`] as const)]} />
+            ) : null}
+            <Checkbox checked={showCancelled} onChange={(e) => { setShowCancelled(e.target.checked); onToggleShowCancelled?.(e.target.checked); }}>Show cancelled</Checkbox>
+          </ViewPanel>
+          <OverflowMenu label="Meetings actions" actions={[{ id: 'trash', label: 'Trash', disabled: isRestricted, onSelect: () => setDeletedOpen(true) }]} />
           {canCreate && !isRestricted ? (
-            <Button variant="primary" size="sm" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
+            <Button variant="primary" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
               + New Meeting
             </Button>
           ) : null}
@@ -599,11 +577,11 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
 
       {loadState === 'ready' && filterTime !== 'past' ? (
         <div className="cw-meeting-section" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-          <h2 style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-strong)', textTransform: 'uppercase' }}>
+          <h2 style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-strong)'}}>
             Upcoming ({filteredUpcoming.length})
           </h2>
           {filteredUpcoming.length === 0 ? (
-            <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>No upcoming Meetings.</div>
+            <EmptyState title="No upcoming Meetings" description="Agenda, Minutes and follow-up Tasks stay together in one Meeting." action={canCreate && !isRestricted ? <Button variant="primary" onClick={openNewMeeting}>New Meeting</Button> : undefined} />
           ) : (
             renderRows(filteredUpcoming)
           )}
@@ -612,7 +590,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
 
       {loadState === 'ready' && filterTime !== 'upcoming' ? (
         <div className="cw-meeting-section cw-meeting-section--past" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-          <h2 style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-strong)', textTransform: 'uppercase' }}>
+          <h2 style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-strong)'}}>
             Past ({filteredPast.length})
           </h2>
           {filteredPast.length === 0 ? (
@@ -623,6 +601,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         </div>
       ) : null}
       <RecentlyDeletedDialog open={deletedOpen} kind="meeting" actions={actions} onClose={() => setDeletedOpen(false)} />
+      {createPanel}
     </section>
   );
 };

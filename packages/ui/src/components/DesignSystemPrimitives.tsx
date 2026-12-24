@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Card, Empty, Flex, Spin, Statistic, Tag, Typography, type AlertProps, type CardProps, type TagProps } from 'antd';
+import { Alert, Card, Flex, Spin, Statistic, Tag, Typography, type AlertProps, type CardProps, type TagProps } from 'antd';
 
 /**
  * Meaning of a message or status. Each maps onto Ant Design's own semantic types; there is no custom palette.
@@ -85,21 +85,17 @@ export const StatusTag: React.FC<StatusTagProps> = ({ tone = 'neutral', children
   </Tag>
 );
 
+/** What belongs here and the next step, in words. No picture, so a small list stays small. */
 export const EmptyState: React.FC<{
   title?: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
 }> = ({ title = 'Nothing here yet', description, action }) => (
-  <Empty
-    description={
-      <Flex vertical gap={4} align="center">
-        {title ? <Typography.Text strong>{title}</Typography.Text> : null}
-        {description ? <Typography.Text type="secondary">{description}</Typography.Text> : null}
-      </Flex>
-    }
-  >
+  <Flex vertical gap={8} align="center" className="cw-empty-state">
+    {title ? <Typography.Text strong>{title}</Typography.Text> : null}
+    {description ? <Typography.Text type="secondary">{description}</Typography.Text> : null}
     {action}
-  </Empty>
+  </Flex>
 );
 
 export const LoadingState: React.FC<{ label?: string }> = ({ label = 'Loading…' }) => (

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { goHome, openModule, openSidebar, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { openSettings, goHome, openModule, openSidebar, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const pick = async (page: Page, field: string, option: string) => {
@@ -20,8 +20,9 @@ test('plans, edits, sends, deletes and restores an Event, and works with its fil
   await openSidebar(page, 'schedule');
 
   // Create through the form, with a repeat, a reminder and someone outside the Organisation.
-  await page.getByRole('button', { name: '+ New Event' }).click();
-  const panel = page.locator('.cw-schedule-panel');
+  await page.getByTestId('schedule-new').click();
+  await page.getByRole('menuitem', { name: 'Event' }).click();
+  const panel = page.locator('.cw-side-panel');
   await panel.getByLabel('Title *').fill('Site walk');
   await panel.getByLabel('Location').fill('Gate 4');
   await panel.getByRole('combobox', { name: 'Participants' }).fill('client@outside.test');
@@ -63,17 +64,18 @@ test('plans, edits, sends, deletes and restores an Event, and works with its fil
   await panel.getByLabel('Title *').fill('Site walk with crane');
   await panel.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('radio', { name: 'Entire series' })).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.locator('.ant-modal').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('calendar-agenda-view').getByText('Site walk with crane')).toHaveCount(1);
   await expect(page.getByTestId('calendar-agenda-view').getByText('Site walk', { exact: true })).toHaveCount(2);
 
   // Delete the series and bring it back.
-  await panel.getByRole('button', { name: 'Show more' }).click();
-  await panel.getByRole('button', { name: 'Delete' }).click();
+  await panel.getByRole('button', { name: /^Actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('radio', { name: 'Entire series' }).check();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.locator('.ant-modal').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByTestId('calendar-agenda-view')).not.toContainText('Site walk');
-  await page.getByRole('button', { name: 'Recently deleted' }).click();
+  await page.getByRole('button', { name: 'Schedule actions' }).click();
+  await page.getByRole('menuitem', { name: 'Trash' }).click();
   await page.getByRole('button', { name: /^Restore Site walk/ }).click();
   await expect(page.getByTestId('schedule-recently-deleted')).toContainText('Nothing was deleted');
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click();
@@ -141,33 +143,34 @@ test('sets, changes, repeats and removes a reminder', async ({ page, request }, 
   await startOwner(page, request, 'reminder.owner@plan.test', 'Ravi Iyer', 'Remind Studio');
   await openSidebar(page, 'schedule');
   await page.getByRole('radio', { name: 'Reminders' }).or(page.getByRole('tab', { name: 'Reminders' })).first().click();
-  await page.getByRole('button', { name: '+ New Reminder' }).click();
+  await page.getByTestId('schedule-new').click();
+  await page.getByRole('menuitem', { name: 'Reminder' }).click();
   const form = page.getByTestId('reminder-editor');
   await form.getByLabel('Description *').fill('Water samples');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await page.locator('.cw-side-panel').getByRole('button', { name: 'Save' }).click();
   await expect(form).toContainText('Enter a description, a date and a time.');
   await form.getByRole('textbox', { name: 'Time', exact: true }).fill('23:50');
   await page.keyboard.press('Tab');
   await pick(page, 'Repeat', 'Daily');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await page.locator('.cw-side-panel').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('reminder-row')).toContainText('Every day');
   await page.getByRole('button', { name: 'Actions for Water samples' }).click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
   await form.getByLabel('Description *').fill('Water samples, tank B');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await page.locator('.cw-side-panel').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('reminder-row')).toContainText('tank B');
   await shot(page, info, '01-reminders');
   await page.getByRole('button', { name: /^Actions for/ }).click();
   await page.getByRole('menuitem', { name: 'Remove' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
-  await expect(page.getByText('Your reminders will appear here.')).toBeVisible();
+  await expect(page.getByText('No reminders', { exact: true })).toBeVisible();
 });
 
 test('downloads a real export and proves who is asking before a sensitive change', async ({ page, request }, info) => {
   await startOwner(page, request, 'account.owner@plan.test', 'Nila Das', 'Account Studio');
   await seedProject(page, 'Export me', ['Plan.pdf']);
   await openModule(page, 'org_settings');
-  await page.getByRole('button', { name: 'Organisation Management' }).or(page.getByRole('tab', { name: 'Organisation Management' })).first().click();
+  await openSettings(page, 'org-management');
   await expect(page.getByTestId('org-management-panel')).toBeVisible();
   await page.getByRole('button', { name: 'Export Organisation Data First' }).click();
   await page.getByRole('button', { name: 'Prepare Export' }).click();
@@ -180,8 +183,8 @@ test('downloads a real export and proves who is asking before a sensitive change
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click();
 
   await page.getByTestId('profile-trigger').or(page.getByRole('button', { name: /Nila Das/ })).first().click();
-  await page.getByText('My Profile').click();
-  await page.getByRole('tab', { name: /Security/ }).or(page.getByRole('button', { name: /Security/ })).first().click();
+  await page.getByRole('menuitem', { name: 'My Profile' }).click();
+  await openSettings(page, 'security');
   await expect(page.getByTestId('active-sessions')).toContainText('this device');
   await shot(page, info, '02-security');
 
@@ -189,7 +192,7 @@ test('downloads a real export and proves who is asking before a sensitive change
   await post(page, '/__test/expire-reauthentication', {});
   await goHome(page);
   await openModule(page, 'org_settings');
-  await page.getByRole('button', { name: 'Organisation Management' }).or(page.getByRole('tab', { name: 'Organisation Management' })).first().click();
+  await openSettings(page, 'org-management');
   const remove = async () => {
     await page.getByRole('button', { name: 'Delete Organisation' }).click();
     await page.getByRole('dialog').getByRole('textbox').fill('Account Studio');

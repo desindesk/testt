@@ -88,8 +88,8 @@ export const DuplicateControls: React.FC<{
   const close = () => { setMode(null); setOtherId(undefined); setReason(''); setError(null); };
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => { setReported(false); setMode('flag'); }}>{reported ? 'Reported' : 'Report duplicate'}</Button>
-      {isAdmin ? <Button size="sm" variant="ghost" onClick={() => setMode('merge')}>Merge duplicate…</Button> : null}
+      <Button variant="ghost" onClick={() => { setReported(false); setMode('flag'); }}>{reported ? 'Reported' : 'Report duplicate'}</Button>
+      {isAdmin ? <Button variant="ghost" onClick={() => setMode('merge')}>Merge duplicate…</Button> : null}
       <Dialog open={mode !== null} title={mode === 'flag' ? 'Report duplicate' : 'Merge duplicate'} onClose={close}
         description={mode === 'flag' ? 'An Owner or Admin decides whether to merge them. Nothing changes now.' : kind === 'person' ? 'Only people at the same Company can be merged.' : 'Choose the Company that is the same as this one.'}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
@@ -124,8 +124,8 @@ export const DuplicateReports: React.FC<{ actions: ContactDuplicateActions; name
         <div key={flag.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <span>{nameOf(flag.contactKind, flag.primaryContactId)} and {nameOf(flag.contactKind, flag.duplicateContactId)}{flag.reason ? `: ${flag.reason}` : ''}</span>
           <span style={{ display: 'flex', gap: '8px' }}>
-            <Button size="sm" variant="secondary" onClick={() => setMerging(flag)}>Compare</Button>
-            <Button size="sm" variant="ghost" onClick={() => void actions.onDismissFlag(flag.id).catch((cause: unknown) => setError(messageOf(cause)))}>Not a duplicate</Button>
+            <Button variant="secondary" onClick={() => setMerging(flag)}>Compare</Button>
+            <Button variant="ghost" onClick={() => void actions.onDismissFlag(flag.id).catch((cause: unknown) => setError(messageOf(cause)))}>Not a duplicate</Button>
           </span>
         </div>
       ))}

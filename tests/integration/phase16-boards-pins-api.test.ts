@@ -180,7 +180,16 @@ describe('Phase 16 Integration — Personal Boards & Pinned API', () => {
     expect(dupBoard.sections).toHaveLength(1);
     expect(dupBoard.placements).toHaveLength(2);
 
-    // Pinned: rejects ineligible kind ('task' -> 400), accepts eligible ('project' -> 201)
+    // Pin: rejects a kind it does not take, and a Task this person cannot open. Accepts a Project.
+    expect(
+      (
+        await req('/v1/pins', {
+          method: 'POST',
+          headers: member.headers,
+          body: JSON.stringify({ targetKind: 'member', targetId: crypto.randomUUID(), labelSnapshot: 'No' })
+        })
+      ).status
+    ).toBe(400);
     expect(
       (
         await req('/v1/pins', {
@@ -189,7 +198,7 @@ describe('Phase 16 Integration — Personal Boards & Pinned API', () => {
           body: JSON.stringify({ targetKind: 'task', targetId: crypto.randomUUID(), labelSnapshot: 'No' })
         })
       ).status
-    ).toBe(400);
+    ).toBe(403);
 
     expect(
       (
@@ -225,6 +234,64 @@ describe('Phase 16 Integration — Personal Boards & Pinned API', () => {
       pins: Array<unknown>;
     };
     expect(pinsAfterRevoke.pins).toHaveLength(0);
+  });
+
+  it('changes the Progress of a file and the status of a Task from a Board card in the record itself, and only with the right to', async () => {
+    const owner = await seedActor({ email: 'owner@prog.test', sub: 'auth0|prog-owner' });
+    const editor = await seedActor({ email: 'editor@prog.test', sub: 'auth0|prog-editor', orgId: owner.orgId });
+    const viewer = await seedActor({ email: 'viewer@prog.test', sub: 'auth0|prog-viewer', orgId: owner.orgId });
+    const projectId = await createProject(owner.headers, 'Harbour House');
+    const send = (who: typeof owner, method: string, route: string, body?: unknown) => req(route, { method, headers: who.headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+    for (const [who, level] of [[editor, 'edit'], [viewer, 'view']] as const) {
+      expect((await send(owner, 'PUT', `/v1/projects/${projectId}/direct-grants/${who.membershipId}`, { level })).status).toBe(200);
+    }
+    const { connectionId } = await (await send(owner, 'POST', '/v1/sources', { providerKind: 'local_fs', displayName: 'Drawings', providerAccountRef: 'project-folder', deviceId: crypto.randomUUID(), scopeOwnership: 'organisation' })).json<{ connectionId: string }>();
+    const { physicalIdentityId } = await (await send(owner, 'POST', '/v1/sources/identities', { providerKind: 'local_fs', lastVerifiedName: 'Plan.dwg' })).json<{ physicalIdentityId: string }>();
+    const { inclusionId } = await (await send(owner, 'POST', '/v1/sources/inclusions', { connectionId, projectId, sectionScope: 'work_space', physicalIdentityId, isFolderRoot: false, relativePath: 'Plan.dwg' })).json<{ inclusionId: string }>();
+    // Several earlier edits, so the revision of the row and those of its fields differ.
+    for (const description of ['Ground', 'Floor', 'Ground floor']) expect((await send(owner, 'PATCH', `/v1/sources/inclusions/${inclusionId}/metadata`, { description })).status).toBe(200);
+    const made = await send(owner, 'POST', '/v1/tasks', { title: 'Send plan', projectId, idempotencyKey: crypto.randomUUID() });
+    expect(made.status).toBe(201);
+    const taskId = (await made.json<{ task: { id: string } }>()).task.id;
+
+    const cards = async (who: typeof owner) => {
+      const { board } = await (await send(who, 'POST', '/v1/boards', { name: 'Review', layout: 'stacked' })).json<{ board: { id: string } }>();
+      const place = async (targetKind: string, targetId: string) => {
+        const placed = await send(who, 'POST', `/v1/boards/${board.id}/placements`, { sectionId: null, targetKind, targetId, projectId, labelSnapshot: 'Card' });
+        expect(placed.status).toBe(201);
+        return `/v1/boards/${board.id}/placements/${(await placed.json<{ id: string }>()).id}/progress`;
+      };
+      return { file: await place('work_space_file', inclusionId), task: await place('task', taskId) };
+    };
+    const now = async () => {
+      const { entries } = await (await send(owner, 'GET', `/v1/sources/projects/${projectId}/work-space`)).json<{ entries: Array<{ contextMetadata: { progress: string | null; description: string | null; fieldRevisions: Record<string, number> } }> }>();
+      const { task } = await (await send(owner, 'GET', `/v1/tasks/${taskId}`)).json<{ task: { status: string } }>();
+      return { ...entries[0]!.contextMetadata, task: task.status };
+    };
+    const editing = await cards(editor), viewing = await cards(viewer);
+    const before = await now();
+
+    const saved = await send(editor, 'PATCH', editing.file, { value: 'Nearly Complete' });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ targetKind: 'work_space_file', targetId: inclusionId, projectId, progress: 'Nearly Complete' });
+    expect((await send(editor, 'PATCH', editing.task, { value: 'in_progress' })).status).toBe(200);
+    const after = await now();
+    expect(after).toMatchObject({ progress: 'Nearly Complete', description: 'Ground floor', task: 'in_progress' });
+    // The revision moves on, so someone who still has the old value open gets a conflict and overwrites nothing.
+    expect(after.fieldRevisions.progress).toBeGreaterThan(before.fieldRevisions.progress!);
+    expect((await send(owner, 'PATCH', `/v1/sources/inclusions/${inclusionId}/metadata`, { progress: 'Complete', baseFieldRevisions: before.fieldRevisions })).status).toBe(409);
+    expect((await send(editor, 'PATCH', editing.task, { value: 'to_do' })).status).toBe(200);
+    expect((await now()).task).toBe('open');
+
+    // Refused: a person who may only view, a value that does not exist, someone else's Board, an archived Project.
+    expect((await send(viewer, 'PATCH', viewing.file, { value: 'Complete' })).status).toBe(403);
+    expect((await send(viewer, 'PATCH', viewing.task, { value: 'completed' })).status).toBe(403);
+    expect((await send(editor, 'PATCH', editing.file, { value: 'Done' })).status).toBe(422);
+    expect((await send(viewer, 'PATCH', editing.file, { value: 'Complete' })).status).toBe(404);
+    await db.query(`UPDATE projects SET lifecycle = 'archived' WHERE id = $1`, [projectId]);
+    expect((await send(editor, 'PATCH', editing.file, { value: 'Complete' })).status).toBe(403);
+    expect((await send(editor, 'PATCH', editing.task, { value: 'completed' })).status).toBe(403);
+    expect(await now()).toMatchObject({ progress: 'Nearly Complete', task: 'open' });
   });
 
   it('supports Quick Access pin ordering, duplicate prevention, live rename sync, trash/restore non-restoration, legacy pin migration, account isolation, and restricted read-only enforcement', async () => {
@@ -330,7 +397,7 @@ describe('Phase 16 Integration — Personal Boards & Pinned API', () => {
           body: JSON.stringify({ targetKind: 'board', targetId: crypto.randomUUID(), labelSnapshot: 'No' })
         })
       ).status
-    ).toBe(400);
+    ).toBe(403);
     expect(
       (
         await req('/v1/pins', {

@@ -121,7 +121,7 @@ const DESTINATION_COMMANDS: Partial<Record<HomeDestination, WorkspaceShortcut>> 
 };
 
 const CORE_HOME_DESTINATIONS: Array<{ id: HomeDestination; label: string }> = [
-  { id: 'my_work', label: 'My Work' },
+  { id: 'my_work', label: 'Workspace' },
   { id: 'projects', label: 'Projects' },
   { id: 'library', label: 'Library' },
   { id: 'people', label: 'People' },
@@ -186,7 +186,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               action={
                 canSeeOrgSettings && onReviewSubscription ? (
                   <Button type="text" className="cw-link-button" onClick={onReviewSubscription}>
-                    Review subscription →
+                    Review subscription
                   </Button>
                 ) : undefined
               }

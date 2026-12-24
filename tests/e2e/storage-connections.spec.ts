@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { acceptTerms, persona, shot } from './adaptive-ui-helpers';
+import { openSettings, acceptTerms, persona, shot } from './adaptive-ui-helpers';
 
 test('a browser never claims to reach this computer and explains where Projects are created', async ({ page, request }, info) => {
   test.setTimeout(90_000);
@@ -13,7 +13,7 @@ test('a browser never claims to reach this computer and explains where Projects 
   await page.getByTestId('create-org-submit').click();
 
   await page.getByTestId('home-dest-org_settings').click();
-  await page.getByRole('tab', { name: 'Connections' }).click();
+  await openSettings(page, 'org-connections');
   const panel = page.getByTestId('storage-connections-panel');
   await expect(panel.getByTestId('storage-local-disk')).toContainText('A browser cannot reach folders on your computer');
   await expect(panel.getByTestId('storage-provider-dropbox')).toBeVisible();

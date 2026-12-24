@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {
   DomainError,
@@ -25,6 +26,8 @@ import {
 import {
   ObservedFileEntry,
   extractFileIdentityEvidence,
+  identityKeys,
+  indexObserved,
   matchObservedIdentity
 } from '../../utility/file-identity/file-identity';
 import { LocalFileMetadataSummary, inspectMetadataOnly } from '../../utility/indexing/metadata-indexer';
@@ -60,7 +63,7 @@ export interface BoundConnectionRecord {
   displayName?: string;
   providerAccountRef?: string;
   providerKind: StorageProviderKind;
-  sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'note_attachment';
+  sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'note_attachment' | 'personal_workspace';
   scopeOwnership: 'personal' | 'organisation';
   isFolderRoot: boolean;
   entriesByIdentityId: Map<string, BoundConnectionEntry>;
@@ -76,6 +79,10 @@ export interface SourcePublication {
   done: boolean;
   serverConnectionId?: string;
   serverIdentityId?: string;
+  /** What the server last got of the contents of a folder, as a digest. */
+  contents?: string;
+  /** The server was told that this place no longer shows the folder or file. */
+  withdrawn?: boolean;
 }
 
 /** Everything needed to bring a connection back after a restart with the same identities and metadata. */
@@ -110,7 +117,22 @@ export interface BoundInclusionState {
   availability: SourceAvailabilityState;
   hiddenFromSection: boolean;
   isDisconnected: boolean;
+  /** A person took it out of its section. It stays out when the folder is read again. */
+  removed?: boolean;
 }
+
+/** One file or folder inside a registered folder, as the server may know it. */
+export interface FolderContentsItem {
+  id: string;
+  identityId: string;
+  relativePath: string;
+  isDirectory: boolean;
+  sizeBytes?: number;
+  modifiedAt?: string;
+  hidden: boolean;
+}
+
+type DetailField = 'description' | 'stage' | 'progress' | 'referenceNumber';
 
 export interface SectionMetadataEntry {
   inclusionId: string;
@@ -121,8 +143,28 @@ export interface SectionMetadataEntry {
   referenceNumber?: string;
   detectedApplication?: string;
   rowRevision: number;
-  fieldRevisions: Record<'description' | 'stage' | 'progress' | 'referenceNumber', number>;
+  fieldRevisions: Record<DetailField, number>;
   updatedAt: string;
+  /** The revisions the server gave out last. An edit made without a connection is based on them. */
+  serverFieldRevisions?: Record<string, number>;
+  /** Changed here and not yet accepted by the server. Missing on entries from before the server knew these files. */
+  unsent?: DetailField[];
+}
+
+const DETAIL_FIELDS: DetailField[] = ['description', 'stage', 'progress', 'referenceNumber'];
+const unsentDetails = (entry?: SectionMetadataEntry): DetailField[] => entry?.unsent ?? DETAIL_FIELDS.filter((field) => entry?.[field]);
+
+const plain = (target: string) => (process.platform === 'linux' ? path.resolve(target) : path.resolve(target).toLowerCase());
+const sameFile = (a: string, b: string) => plain(a) === plain(b);
+const isInside = (folder: string, target: string) => plain(target).startsWith(plain(folder).endsWith(path.sep) ? plain(folder) : plain(folder) + path.sep);
+
+/** A registered folder is read through, so a whole drive or a personal home folder is never accepted as one. */
+export async function assertNotWholeDisk(folder: string): Promise<void> {
+  const real = await fs.realpath(folder).catch(() => path.resolve(folder));
+  const home = await fs.realpath(os.homedir()).catch(() => os.homedir());
+  if (sameFile(path.parse(real).root, real) || sameFile(real, home) || isInside(real, home)) {
+    throw new DomainError('VALIDATION_ERROR', 'Choose one folder, not a whole drive or your personal folder.');
+  }
 }
 
 export function isNetworkUncOrSmbPath(targetPath: string): boolean {
@@ -270,16 +312,87 @@ export class SourceCapabilityRegistry {
     contextId: string;
     sectionScope: BoundConnectionRecord['sectionScope'];
     scopeOwnership?: 'personal' | 'organisation';
-  }): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
+    /** The same folder on another computer, which the server already knows. */
+    mapsExisting?: boolean;
+  }): Promise<BoundConnectionRecord & { rootInclusionId: string; already: boolean }> {
     const ticket = this.consumeValidTicket(params.selectionToken, params.contextId);
-    return this.connectPath({
+    if (ticket.selectionKind === 'folder') await assertNotWholeDisk(ticket.resolvedPath);
+    const personal = params.sectionScope === 'personal_workspace';
+    return this.registerOnce({
       contextId: params.contextId,
       rootPath: ticket.resolvedPath,
       providerKind: ticket.providerKind,
       sectionScope: params.sectionScope,
-      scopeOwnership: params.scopeOwnership ?? 'organisation',
-      isFolderRoot: ticket.selectionKind === 'folder'
+      scopeOwnership: personal ? 'personal' : params.scopeOwnership ?? 'organisation',
+      isFolderRoot: ticket.selectionKind === 'folder',
+      ...((personal || params.sectionScope === 'work_space') && !params.mapsExisting ? { publication: { done: false } } : {})
     });
+  }
+
+  /** A registered folder itself. The scan lists only what is inside, so the folder answers to the id of its connection. */
+  private rootOf(id: string) {
+    const connection = this.connections.get(id);
+    if (!connection?.isFolderRoot || connection.state === 'disconnected') return undefined;
+    const name = connection.displayName ?? (path.basename(connection.rootPath) || connection.rootPath);
+    const availability: SourceAvailabilityState = connection.state === 'connected' || connection.state === 'unindexed_unsupported' ? 'available' : 'temporarily_unavailable';
+    const inclusion: BoundInclusionState = {
+      inclusionId: id, connectionId: id, contextId: connection.contextId, sectionScope: connection.sectionScope, physicalIdentityId: id,
+      isFolderRoot: true, displayName: name, relativePath: '', availability, hiddenFromSection: false, isDisconnected: false
+    };
+    return { connection, fullPath: connection.rootPath, entry: { relativePath: '', name, isDirectory: true, evidence: { providerKind: connection.providerKind, observedName: name } } as ObservedFileEntry, inclusion };
+  }
+
+  isRootFolder(id: string): boolean {
+    return Boolean(this.rootOf(id));
+  }
+
+  /** A file, a folder inside a registered folder, or that folder itself. */
+  getSource(id: string): BoundInclusionState {
+    return this.rootOf(id)?.inclusion ?? this.getInclusion(id);
+  }
+
+  /** Shows a file this process has already resolved and authorised in the Work Space of one more Project. */
+  linkIntoProject(source: BoundInclusionState, projectId: string): Promise<BoundConnectionRecord & { rootInclusionId: string; already: boolean }> {
+    const { connection, fullPath, entry } = this.resolveVerifiedSourcePath(source.physicalIdentityId, source.contextId);
+    if (this.isCloudKind(connection.providerKind)) {
+      throw new DomainError('PRECONDITION_FAILED', 'Files of a cloud account that is read online are added in the Project itself.');
+    }
+    return this.registerOnce({
+      contextId: projectId, rootPath: fullPath, providerKind: connection.providerKind, sectionScope: 'work_space', scopeOwnership: 'organisation',
+      isFolderRoot: entry.isDirectory, publication: { done: false }
+    }, true);
+  }
+
+  private readonly registering = new Map<string, Promise<unknown>>();
+  /** One place never holds the same path twice, also when a person clicks twice. */
+  private async registerOnce(base: Parameters<SourceCapabilityRegistry['connectPath']>[0], alsoInsideFolders = false): Promise<BoundConnectionRecord & { rootInclusionId: string; already: boolean }> {
+    const key = `${base.contextId}:${base.sectionScope}`;
+    const before = this.registering.get(key) ?? Promise.resolve();
+    const run = before.catch(() => undefined).then(async () => {
+      for (const conn of this.connections.values()) {
+        if (conn.contextId !== base.contextId || conn.sectionScope !== base.sectionScope || conn.state === 'disconnected') continue;
+        // A file chosen in the picker may also be in a registered folder: it then stays when that folder is disconnected.
+        if (sameFile(conn.rootPath, base.rootPath) && conn.isFolderRoot) return Object.assign({ ...conn }, { rootInclusionId: conn.connectionId, already: true });
+        if (!alsoInsideFolders && !sameFile(conn.rootPath, base.rootPath)) continue;
+        for (const known of conn.entriesByIdentityId.values()) {
+          if (sameFile(known.fullPath, base.rootPath) && !this.inclusions.get(known.inclusionId)?.isDisconnected) return Object.assign({ ...conn }, { rootInclusionId: known.inclusionId, already: true });
+        }
+      }
+      const made = await this.connectPath(base);
+      if (made.state !== 'connected' && made.state !== 'unindexed_unsupported') {
+        this.forgetConnection(made.connectionId);
+        throw new DomainError('PRECONDITION_FAILED', 'Storage is currently unavailable.');
+      }
+      return Object.assign(made, { already: false });
+    });
+    this.registering.set(key, run);
+    return run;
+  }
+
+  /** The Projects that also hold this file, through their own registration of it or of a folder above it. */
+  projectsHolding(fullPath: string): Array<{ contextId: string; sectionScope: SectionScopeKind }> {
+    return [...this.connections.values()].filter((conn) => this.isShown(conn) && conn.sectionScope !== 'personal_workspace' && !this.isCloudKind(conn.providerKind)
+      && (sameFile(conn.rootPath, fullPath) || (conn.isFolderRoot && isInside(conn.rootPath, fullPath))));
   }
 
   /** Main-process only: registers a folder this process has already validated. */
@@ -323,8 +436,8 @@ export class SourceCapabilityRegistry {
 
   snapshotConnection(connectionId: string): SourceConnectionSnapshot | null {
     const conn = this.connections.get(connectionId);
-    // A single file that was taken out of its section leaves nothing worth bringing back.
-    if (!conn || (!conn.isFolderRoot && conn.entriesByIdentityId.size === 0)) return null;
+    // A single file that was taken out of its section leaves nothing worth bringing back, once the server knows.
+    if (!conn || (!this.isShown(conn) && !conn.isFolderRoot && !(conn.publication?.serverConnectionId && !conn.publication.withdrawn))) return null;
     const { entriesByIdentityId, ...connection } = conn;
     return {
       connection,
@@ -375,11 +488,31 @@ export class SourceCapabilityRegistry {
       .map((conn) => conn.rootPath);
   }
 
-  listUnpublished(): Array<{ connectionId: string; contextId: string; displayName: string; providerKind: StorageProviderKind; publication: SourcePublication }> {
-    return Array.from(this.connections.values()).flatMap((conn) =>
-      conn.publication && !conn.publication.done && conn.state !== 'disconnected'
-        ? [{ connectionId: conn.connectionId, contextId: conn.contextId, displayName: path.basename(conn.rootPath), providerKind: conn.providerKind, publication: conn.publication }]
-        : []);
+  /** False once a person disconnected the folder, or removed the one file this connection stands for. */
+  private isShown(conn: BoundConnectionRecord): boolean {
+    return conn.state !== 'disconnected' && (conn.isFolderRoot || [...conn.entriesByIdentityId.values()].some((item) => !this.inclusions.get(item.inclusionId)?.removed));
+  }
+
+  /** What the server should know about: folders and files of Projects and of the person's own Workspace. */
+  listPublications(): Array<{ connectionId: string; contextId: string; sectionScope: SectionScopeKind; isFolderRoot: boolean; displayName: string; providerKind: StorageProviderKind; publication: SourcePublication; shown: boolean; readable: boolean }> {
+    return Array.from(this.connections.values()).flatMap((conn) => conn.publication
+      ? [{ connectionId: conn.connectionId, contextId: conn.contextId, sectionScope: conn.sectionScope, isFolderRoot: conn.isFolderRoot, displayName: path.basename(conn.rootPath), providerKind: conn.providerKind, publication: conn.publication,
+          shown: this.isShown(conn), readable: conn.state === 'connected' || conn.state === 'identity_ambiguous' }]
+      : []);
+  }
+
+  /** What is inside a registered folder, in the order of the ids. Names and places inside the folder only. */
+  listFolderContents(connectionId: string): FolderContentsItem[] {
+    const conn = this.getConnection(connectionId);
+    return Array.from(conn.entriesByIdentityId).flatMap(([identityId, item]) => {
+      const inclusion = this.inclusions.get(item.inclusionId);
+      const relativePath = path.sep === '\\' ? item.entry.relativePath.replace(/\\/g, '/') : item.entry.relativePath;
+      // shortcut: a path of more than 1,000 characters stays on the computer, raise the limit of the server if someone needs it.
+      if (!inclusion || inclusion.removed || item.availability === 'physically_deleted' || !relativePath || relativePath.length > 1000) return [];
+      const { sizeBytes, lastModifiedAt } = item.entry.evidence;
+      return [{ id: item.inclusionId, identityId, relativePath, isDirectory: item.entry.isDirectory, hidden: inclusion.hiddenFromSection,
+        ...(item.entry.isDirectory || sizeBytes === undefined ? {} : { sizeBytes }), ...(lastModifiedAt ? { modifiedAt: new Date(lastModifiedAt).toISOString() } : {}) }];
+    }).sort((a, b) => (a.id < b.id ? -1 : 1));
   }
 
   setPublication(connectionId: string, publication: SourcePublication): void {
@@ -423,6 +556,8 @@ export class SourceCapabilityRegistry {
     entry: ObservedFileEntry;
     inclusion: BoundInclusionState;
   } {
+    const root = this.rootOf(sourceIdentityId);
+    if (root) return root;
     const connIds = this.identityToConnections.get(sourceIdentityId);
     if (!connIds || connIds.size === 0) {
       throw new DomainError('FORBIDDEN', 'Unbound or unverified source identity');
@@ -465,9 +600,34 @@ export class SourceCapabilityRegistry {
     fullPath: string;
     providerKind: StorageProviderKind;
     priorEntriesInConnection: Map<string, BoundConnectionEntry>;
+    known: Map<string, Set<string>>;
   }): string {
+    const keys = identityKeys(params.observed.evidence);
+    const remember = (id: string) => {
+      for (const key of keys) {
+        const ids = params.known.get(key);
+        if (ids) ids.add(id); else params.known.set(key, new Set([id]));
+      }
+    };
+    const candidates = new Set(keys.flatMap((key) => [...(params.known.get(key) ?? [])]));
     // 1. Check same connection's prior entries first (verified rename/move within root)
-    for (const [existingId] of params.priorEntriesInConnection) {
+    for (const existingId of candidates) {
+      const existingPhys = this.physicalIdentities.get(existingId);
+      if (
+        existingPhys &&
+        params.priorEntriesInConnection.has(existingId) &&
+        evaluatePhysicalIdentityConfidence(existingPhys.evidence, params.observed.evidence) === 'certain'
+      ) {
+        existingPhys.evidence = params.observed.evidence;
+        existingPhys.lastKnownFullPath = params.fullPath;
+        existingPhys.sourceRevision += 1;
+        remember(existingId);
+        return existingId;
+      }
+    }
+
+    // 2. Check all tracked physical identities for verified overlap (e.g. parent folder + individual file)
+    for (const existingId of candidates) {
       const existingPhys = this.physicalIdentities.get(existingId);
       if (
         existingPhys &&
@@ -475,18 +635,7 @@ export class SourceCapabilityRegistry {
       ) {
         existingPhys.evidence = params.observed.evidence;
         existingPhys.lastKnownFullPath = params.fullPath;
-        existingPhys.sourceRevision += 1;
-        return existingId;
-      }
-    }
-
-    // 2. Check all tracked physical identities for verified overlap (e.g. parent folder + individual file)
-    for (const [existingId, existingPhys] of this.physicalIdentities) {
-      if (
-        evaluatePhysicalIdentityConfidence(existingPhys.evidence, params.observed.evidence) === 'certain'
-      ) {
-        existingPhys.evidence = params.observed.evidence;
-        existingPhys.lastKnownFullPath = params.fullPath;
+        remember(existingId);
         return existingId;
       }
     }
@@ -501,6 +650,7 @@ export class SourceCapabilityRegistry {
       isDirectory: params.observed.isDirectory,
       lastKnownFullPath: params.fullPath
     });
+    remember(newId);
     return newId;
   }
 
@@ -675,12 +825,13 @@ export class SourceCapabilityRegistry {
     const priorEntries = new Map(conn.entriesByIdentityId);
     const nextEntries = new Map<string, BoundConnectionEntry>();
     let ambiguousCount = 0;
+    const seen = indexObserved(scanEntries);
 
     // Step A: Reconcile prior entries for rename, ambiguous swap, or deletion
     for (const [identityId, priorItem] of priorEntries) {
       const phys = this.physicalIdentities.get(identityId);
       if (!phys) continue;
-      const matchRes = matchObservedIdentity(phys.evidence, scanEntries);
+      const matchRes = matchObservedIdentity(phys.evidence, seen);
       if (matchRes.status === 'ambiguous') {
         ambiguousCount += 1;
         // Preserve prior identity & metadata, mark identity_ambiguous — NEVER auto-retarget to same filename!
@@ -704,6 +855,15 @@ export class SourceCapabilityRegistry {
       }
     }
 
+    /** Which tracked identities can match, by what a certain match must share. */
+    const known = new Map<string, Set<string>>();
+    for (const [id, phys] of this.physicalIdentities) {
+      for (const key of identityKeys(phys.evidence)) {
+        const ids = known.get(key);
+        if (ids) ids.add(id); else known.set(key, new Set([id]));
+      }
+    }
+
     // Step B: Populate all currently scanned entries using verified physical identity matching
     for (const entry of scanEntries) {
       const fullPath =
@@ -713,7 +873,8 @@ export class SourceCapabilityRegistry {
         observed: entry,
         fullPath,
         providerKind: conn.providerKind,
-        priorEntriesInConnection: priorEntries
+        priorEntriesInConnection: priorEntries,
+        known
       });
 
       const priorMatch = priorEntries.get(identityId);
@@ -746,7 +907,7 @@ export class SourceCapabilityRegistry {
         relativePath: entry.relativePath || entry.name,
         availability: entryAvailability,
         hiddenFromSection: existingInc?.hiddenFromSection ?? false,
-        isDisconnected: false
+        ...(existingInc?.removed ? { removed: true, isDisconnected: true } : { isDisconnected: false })
       });
 
       if (!existingInc?.hiddenFromSection) {
@@ -832,7 +993,7 @@ export class SourceCapabilityRegistry {
     conn.state = 'connected';
     for (const entry of conn.entriesByIdentityId.values()) {
       const inc = this.inclusions.get(entry.inclusionId);
-      if (inc) inc.isDisconnected = false;
+      if (inc) inc.isDisconnected = Boolean(inc.removed);
     }
     const obs = await this.observeConnection(connectionId);
     return { reconnected: true, state: obs.state };
@@ -846,11 +1007,10 @@ export class SourceCapabilityRegistry {
     if (inc.contextId !== contextId) {
       throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
     }
-    inc.isDisconnected = true;
-    inc.availability = 'disconnected';
-    const conn = this.connections.get(inc.connectionId);
-    if (conn) {
-      conn.entriesByIdentityId.delete(inc.physicalIdentityId);
+    for (const one of this.withInside(inc)) {
+      if (one.removed) continue;
+      one.removed = true;
+      one.isDisconnected = true;
     }
 
     const surviving = Array.from(this.inclusions.values()).filter(
@@ -865,6 +1025,27 @@ export class SourceCapabilityRegistry {
     }
     this.onConnectionChanged?.(inc.connectionId);
     return { removed: true, survivingInclusionCount: surviving.length };
+  }
+
+  /** An entry, and for a folder also what is inside it. */
+  private withInside(inc: BoundInclusionState): BoundInclusionState[] {
+    if (!this.physicalIdentities.get(inc.physicalIdentityId)?.isDirectory) return [inc];
+    const above = inc.relativePath.replace(/[\\/]+$/, '') + path.sep;
+    return [inc, ...[...this.inclusions.values()].filter((one) => one.connectionId === inc.connectionId && one.relativePath.startsWith(above))];
+  }
+
+  /** Undo of a removal. The file was never touched, so its entry and details are as before. */
+  restoreInclusion(inclusionId: string, contextId: string): { restored: boolean } {
+    const inc = this.getInclusion(inclusionId);
+    if (inc.contextId !== contextId) throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+    const conn = this.getConnection(inc.connectionId);
+    if (!inc.removed || conn.state === 'disconnected') return { restored: false };
+    for (const one of this.withInside(inc)) {
+      delete one.removed;
+      one.isDisconnected = false;
+    }
+    this.onConnectionChanged?.(inc.connectionId);
+    return { restored: true };
   }
 
   setInclusionVisibility(
@@ -949,6 +1130,8 @@ export class SourceCapabilityRegistry {
       detectedApplication?: string;
       expectedRevision?: number;
       baseFieldRevisions?: Record<string, number>;
+      /** Set when the server accepted these values, with the revisions it gave them. */
+      serverFieldRevisions?: Record<string, number>;
     }
   ): SectionMetadataEntry {
     const inc = this.getInclusion(inclusionId);
@@ -963,6 +1146,11 @@ export class SourceCapabilityRegistry {
       referenceNumber: 1
     };
     const curRev = existing?.rowRevision ?? 1;
+    const changed = DETAIL_FIELDS.filter((field) => updates[field] !== undefined);
+    const waiting = unsentDetails(existing);
+    const sending: Pick<SectionMetadataEntry, 'unsent' | 'serverFieldRevisions'> = updates.serverFieldRevisions
+      ? { unsent: waiting.filter((field) => !changed.includes(field)), serverFieldRevisions: updates.serverFieldRevisions }
+      : { unsent: [...new Set([...waiting, ...changed])], serverFieldRevisions: existing?.serverFieldRevisions };
 
     if (updates.expectedRevision !== undefined || updates.baseFieldRevisions !== undefined) {
       const merge = evaluateWorkSpaceMetadataFieldMerge({
@@ -998,7 +1186,8 @@ export class SourceCapabilityRegistry {
         detectedApplication: updates.detectedApplication ?? existing?.detectedApplication,
         rowRevision: curRev + 1,
         fieldRevisions: merge.mergedState.fieldRevisions,
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        ...sending
       };
       this.sectionMetadata.set(inclusionId, next);
       this.onConnectionChanged?.(inc.connectionId);
@@ -1025,7 +1214,8 @@ export class SourceCapabilityRegistry {
       detectedApplication: updates.detectedApplication ?? existing?.detectedApplication,
       rowRevision: existing ? curRev + 1 : 1,
       fieldRevisions: nextFieldRevisions,
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
+      ...sending
     };
     this.sectionMetadata.set(inclusionId, next);
     this.onConnectionChanged?.(inc.connectionId);
@@ -1052,6 +1242,7 @@ export class SourceCapabilityRegistry {
         state: conn.state,
         entryCount: conn.entriesByIdentityId.size,
         lastCheckedAt: conn.lastCheckedAt,
+        ...(this.isCloudKind(conn.providerKind) ? {} : { storageLocationLabel: conn.rootPath }),
         diagnosticMessage: conn.diagnosticMessage
       });
     }
@@ -1160,7 +1351,9 @@ export class SourceCapabilityRegistry {
           stage: 1,
           progress: 1,
           referenceNumber: 1
-        }
+        },
+        unsentDetails: unsentDetails(meta),
+        serverFieldRevisions: meta?.serverFieldRevisions
       };
     });
 

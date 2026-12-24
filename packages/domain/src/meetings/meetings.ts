@@ -75,11 +75,12 @@ export function partitionAndSortMeetings<
  */
 export function computeProjectMeetingsOrientation(
   meetings: readonly Pick<ScheduleItemSummary, 'title' | 'startsAt' | 'status' | 'lifecycle'>[],
-  nowIso: string
+  nowIso: string,
+  format: (iso: string) => string = (iso) => iso.slice(0, 16).replace('T', ' ')
 ): string {
   const { upcoming } = partitionAndSortMeetings(meetings, nowIso, false);
   if (upcoming.length === 0) return '0 upcoming';
   const next = upcoming[0]!;
-  const whenShort = next.startsAt.slice(0, 16).replace('T', ' ');
+  const whenShort = format(next.startsAt);
   return `${upcoming.length} upcoming · Next: ${next.title} ${whenShort}`;
 }

@@ -316,12 +316,26 @@ describe('Phase 07 Integration — Work Space, Approved Stages, Preferences, Pin
     expect(wsJson.dashboardSummary.byProgress).toContainEqual({ label: 'In Progress', count: 1 });
     expect(wsJson.dashboardSummary.byProgress.find((b) => b.label === 'Not Started')).toBeUndefined();
 
-    // Personal preferences isolation (Owner toggles showFolderCounts false; Viewer remains true)
+    // The Projects page shows counts from the same files, only for Projects the person may open.
+    type Facts = { facts: Array<{ projectId: string; createdBy: string; files: number; complete: number; stages: unknown[]; storage: string[] }> };
+    const factsFor = async (headers: Record<string, string>) => ((await (await req('/v1/projects/facts', { headers })).json()) as Facts).facts;
+    const known = (await factsFor(viewer.headers)).find((fact) => fact.projectId === projectId)!;
+    expect(known).toMatchObject({ files: 2, complete: 0, stages: [{ label: 'Schematic', count: 2 }] });
+    const stranger = await addMember('stranger.p7@studio.test', 'auth0|st-p7', 'Stranger Lee');
+    expect(await factsFor(stranger.headers)).toEqual([]);
+    const outsider = await seedUser('outsider.p7@studio.test', 'auth0|out-p7', 'Outsider Ola');
+    await req('/v1/orgs', { method: 'POST', headers: outsider.headers, body: JSON.stringify({ displayName: 'Other Studio' }) });
+    expect(await factsFor(outsider.headers)).toEqual([]);
+    expect((await req(`/v1/sources/inclusions/${incBrief}/visibility`, { method: 'PATCH', headers: editor.headers, body: JSON.stringify({ hiddenFromSection: true }) })).status).toBe(200);
+    expect((await factsFor(viewer.headers)).find((fact) => fact.projectId === projectId)).toMatchObject({ files: 1 });
+    expect((await req(`/v1/sources/inclusions/${incBrief}/visibility`, { method: 'PATCH', headers: editor.headers, body: JSON.stringify({ hiddenFromSection: false }) })).status).toBe(200);
+
+    // Personal preferences isolation (Owner turns Storage on; for the Viewer it stays off)
     await req('/v1/sources/preferences/work-space', {
       method: 'PATCH',
       headers: owner.headers,
       body: JSON.stringify({
-        showFolderCounts: false,
+        showStorage: true,
         sortBy: 'stage',
         columnOrder: ['stage', 'description', 'progress', 'referenceNumber', 'application'],
         columnWidths: {},
@@ -330,9 +344,17 @@ describe('Phase 07 Integration — Work Space, Approved Stages, Preferences, Pin
     });
     const viewerPrefs = (await (
       await req('/v1/sources/preferences/work-space', { headers: viewer.headers })
-    ).json()) as { showFolderCounts: boolean; sortBy: string };
-    expect(viewerPrefs.showFolderCounts).toBe(true);
+    ).json()) as { showStorage: boolean; sortBy: string };
+    expect(viewerPrefs.showStorage).toBe(false);
     expect(viewerPrefs.sortBy).toBe('name');
+    // Choices saved by an earlier version still open without the columns that are gone, and the Projects page has its own.
+    await db.query(`UPDATE user_workspace_preferences SET preferences_json = preferences_json || '{"sortBy":"size","hiddenColumns":["type","stage"]}'::jsonb WHERE account_id <> $1`, [crypto.randomUUID()]);
+    expect(await (await req('/v1/sources/preferences/work-space', { headers: owner.headers })).json()).toMatchObject({ sortBy: 'name', hiddenColumns: ['stage'] });
+    await req('/v1/sources/preferences/work-space', { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ sortBy: 'stage', showStorage: true }) });
+    const ownerPrefs = (await (await req('/v1/sources/preferences/work-space', { headers: owner.headers })).json()) as Record<string, unknown>;
+    expect(ownerPrefs).toMatchObject({ viewMode: 'details', sortBy: 'stage', sortDirection: 'asc', hiddenColumns: [], projectsView: {} });
+    const saved = await req('/v1/sources/preferences/work-space', { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ ...ownerPrefs, projectsView: { viewMode: 'tiles', collapsed: ['x'] } }) });
+    expect(await saved.json()).toMatchObject({ viewMode: 'details', projectsView: { viewMode: 'tiles', collapsed: ['x'] } });
 
     // Sync offline Work Space metadata conflict + resolution
     const bootRes = await (await req('/v1/sync/bootstrap', { headers: editor.headers })).json() as {

@@ -1,3 +1,4 @@
+import { formatDateTime } from '../components/dateTime';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CHAT_EDIT_WINDOW_MS, chatDeliveryState,
@@ -188,7 +189,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
       <aside className="cw-chat-list" aria-label="Conversations">
         <header>
           <h1>Chat</h1>
-          <Button size="sm" variant="primary" disabled={readOnly || isOffline} title={`New conversation (${workspaceShortcutLabel('newConversation')})`} onClick={() => setCreating(true)}>
+          <Button variant="primary" disabled={readOnly || isOffline} title={`New conversation (${workspaceShortcutLabel('newConversation')})`} onClick={() => setCreating(true)}>
             <PlusIcon size={13} /> New
           </Button>
         </header>
@@ -197,9 +198,9 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
           onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }} />
         {!searching ? (
           <div className="cw-chat-filters">
-            <SegmentedControl mode="group" size="sm" ariaLabel="Chat categories" value={filter} onChange={setFilter}
+            <SegmentedControl mode="group" ariaLabel="Chat categories" value={filter} onChange={setFilter}
               options={[{ id: 'direct', label: 'Members' }, { id: 'team', label: 'Teams' }, { id: 'group', label: 'Groups' }, { id: 'project', label: 'Projects' }]} />
-            <Button size="sm" variant="ghost" aria-pressed={archived} onClick={() => setArchived(!archived)}>{archived ? 'Back' : 'Archived'}</Button>
+            <Button variant="ghost" aria-pressed={archived} onClick={() => setArchived(!archived)}>{archived ? 'Back' : 'Archived'}</Button>
           </div>
         ) : null}
         {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
@@ -225,7 +226,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
             <>
               {shown.map(row)}
               {shown.length === 0 ? <p className="cw-menu-note">{archived ? 'No archived conversations.' : 'No conversations in this category yet. Choose New to start one.'}</p> : null}
-              {cursor ? <Button size="sm" variant="ghost" onClick={() => void loadMore().catch(() => setError('More conversations could not be loaded.'))}>Show more</Button> : null}
+              {cursor ? <Button variant="ghost" onClick={() => void loadMore().catch(() => setError('More conversations could not be loaded.'))}>Show more</Button> : null}
             </>
           )}
         </div>
@@ -327,7 +328,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
   const toTask = (message: ChatMessage): Modal => ({
     kind: 'task',
     title: (message.body.split('\n')[0] || 'Task from Chat').slice(0, 300),
-    description: `${message.body}\n\nFrom ${message.sender.displayName} in Chat, ${new Date(message.createdAt).toLocaleString()}\n${api.link(conversation.id, message.id)}`,
+    description: `${message.body}\n\nFrom ${message.sender.displayName} in Chat, ${formatDateTime(message.createdAt)}\n${api.link(conversation.id, message.id)}`,
     projectId: message.linkedProject?.id ?? conversation.projectId
   });
 
@@ -361,7 +362,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
     return (
       <section className="cw-chat-empty">
         <p>This conversation is no longer available to you.</p>
-        <Button size="sm" onClick={() => onSelect(null)}>Back to conversations</Button>
+        <Button onClick={() => onSelect(null)}>Back to conversations</Button>
       </section>
     );
   }
@@ -382,7 +383,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
             : conversation.kind === 'direct' ? 'Direct message'
               : `${conversation.kind === 'project' ? 'Project' : conversation.kind === 'team' ? 'Team' : 'Group'}${participants.length ? ` · ${participants.length} ${participants.length === 1 ? 'person' : 'people'}` : ''}`}</small>
         </button>
-        {conversation.projectId ? <Button size="sm" onClick={() => onOpenProject(conversation.projectId!)}>Open Project</Button> : null}
+        {conversation.projectId ? <Button onClick={() => onOpenProject(conversation.projectId!)}>Open Project</Button> : null}
         <PopoverMenu triggerLabel="⋯" ariaLabel="Conversation actions" items={[
           { id: 'details', label: conversation.canManage ? 'Manage group' : 'Details', onSelect: () => setModal({ kind: 'details' }) },
           { id: 'pinned', label: 'Pinned messages', onSelect: () => {
@@ -403,7 +404,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
         }}>
         {timeline.state === 'loading' && messages.length === 0 ? <LoadingRows label="Loading messages" rowHeight={44} /> : null}
         {timeline.state === 'error' ? <ListStatus state={isOffline ? 'offline' : 'error'} label="Messages" onRetry={() => void timeline.reload()} /> : null}
-        {timeline.hasMore ? <Button size="sm" variant="ghost" onClick={() => void older()}>Show earlier messages</Button> : null}
+        {timeline.hasMore ? <Button variant="ghost" onClick={() => void older()}>Show earlier messages</Button> : null}
         {timeline.state === 'ready' && messages.length === 0 && outgoing.length === 0 ? <p className="cw-menu-note">No messages yet. Say hello.</p> : null}
         {messages.map((m, i) => {
           const label = dayLabel(m.createdAt);
@@ -478,13 +479,13 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
         })}
         {timeline.atLatest ? outgoing.map((m) => <OutgoingMessage key={m.id} message={m} api={api} isOffline={isOffline} />) : null}
       </div>
-      {!timeline.atLatest ? <div className="cw-chat-bar"><Button size="sm" onClick={() => { stuck.current = true; focused.current = null; onSelect({ conversationId: conversation.id, messageId: null }); void timeline.reload(); }}>Go to newest messages</Button></div> : null}
+      {!timeline.atLatest ? <div className="cw-chat-bar"><Button onClick={() => { stuck.current = true; focused.current = null; onSelect({ conversationId: conversation.id, messageId: null }); void timeline.reload(); }}>Go to newest messages</Button></div> : null}
       {dragging ? <div className="cw-drop-overlay" aria-hidden="true">{capabilities?.uploads.enabled ? 'Drop files to attach' : 'Uploading to Chat is off'}</div> : null}
       {picking ? (
         <div className="cw-chat-bar">
           <span>{picking.length} selected</span>
-          <Button size="sm" variant="ghost" onClick={() => setPicking(null)}>Cancel</Button>
-          <Button size="sm" variant="primary" disabled={picking.length === 0} onClick={() => setModal({ kind: 'ai', messageIds: picking })}>Use AI…</Button>
+          <Button variant="ghost" onClick={() => setPicking(null)}>Cancel</Button>
+          <Button variant="primary" disabled={picking.length === 0} onClick={() => setModal({ kind: 'ai', messageIds: picking })}>Use AI…</Button>
         </div>
       ) : canPost ? (
         <ChatComposer api={api} conversationId={conversation.id} capabilities={capabilities} participants={participants} currentAccountId={currentAccountId}
@@ -545,7 +546,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
         }} />
       {modal?.kind === 'pinned' ? (
         <div className="cw-chat-side" role="dialog" aria-label="Pinned messages">
-          <header><h3>Pinned messages</h3><Button size="sm" variant="ghost" onClick={() => setModal(null)}>Close</Button></header>
+          <header><h3>Pinned messages</h3><Button variant="ghost" onClick={() => setModal(null)}>Close</Button></header>
           {pinned === null ? <LoadingRows label="Loading pinned messages" /> : pinned.length === 0 ? <p className="cw-menu-note">No pinned messages.</p> : pinned.map((m) => (
             <AntButton type="text" key={m.id} className="cw-chat-row" onClick={() => { setModal(null); onSelect({ conversationId: conversation.id, messageId: m.id }); }}>
               <span className="cw-chat-row-text"><span className="cw-chat-row-title">{m.sender.displayName}</span><span className="cw-chat-row-preview">{m.body || 'Attachment'}</span></span>
@@ -554,8 +555,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
         </div>
       ) : null}
       {modal?.kind === 'task' ? (
-        <div className="cw-chat-side">
-          <CreatePanel scope="my_work" narrow members={task.members} teams={task.teams} projects={task.projects} onCancel={() => setModal(null)}
+          <CreatePanel scope="my_work" single members={task.members} teams={task.teams} projects={task.projects} onCancel={() => setModal(null)}
             initial={{
               title: modal.title, description: modal.description.slice(0, 10_000),
               projectId: task.projects.some((p) => p.projectId === modal.projectId && p.canEdit) ? modal.projectId : null
@@ -566,7 +566,6 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
               // The Task identifier is the one the form generated, so it can be offered back to the conversation.
               setReferences((current) => [...current, { kind: 'task', id: input.idempotencyKey, label: input.title }]);
             }} />
-        </div>
       ) : null}
     </section>
   );
@@ -584,8 +583,8 @@ const OutgoingMessage: React.FC<{ message: ChatOutgoing; api: ChatApi; isOffline
     </div>
     {message.state === 'failed' ? (
       <div className="cw-chat-reactions">
-        <Button size="sm" onClick={() => api.retry(message.id)}>Try again</Button>
-        <Button size="sm" variant="ghost" onClick={() => api.discard(message.id)}>Discard</Button>
+        <Button onClick={() => api.retry(message.id)}>Try again</Button>
+        <Button variant="ghost" onClick={() => api.discard(message.id)}>Discard</Button>
       </div>
     ) : null}
   </div>

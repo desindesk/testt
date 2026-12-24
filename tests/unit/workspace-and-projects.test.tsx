@@ -1,0 +1,220 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UserWorkSpacePreferencesSchema } from '@cwos/api-contracts';
+import { AddFromWorkspaceDialog, forgetPlaces, ToastHost, AddToProjectsDialog, DEFAULT_FILE_VIEW, ProjectMark, ProjectShell, ProjectsBrowserView, WorkSpaceView, type ProjectChoice, type WorkSpaceEntryItem, type WorkSpaceViewProps } from '@cwos/ui';
+
+afterEach(() => { cleanup(); forgetPlaces(); });
+
+const file = (path: string, more: Partial<WorkSpaceEntryItem> = {}): WorkSpaceEntryItem => ({
+  inclusionId: `id:${path}`, sourceIdentityId: `s:${path}`, overlappingInclusionIds: [], connectionId: 'c1', connectionDisplayName: 'References', providerKind: 'local_fs', relativePath: path, parentRelativePath: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '',
+  isDirectory: !path.includes('.'), isFolderRoot: !path, displayName: path.split('/').at(-1) || 'References', availability: 'available', hiddenFromSection: false, detectedApplication: 'Other', fileSizeBytes: 5_000_000, description: null, stage: null, progress: null,
+  referenceNumber: 'REF-7', rowRevision: 1, fieldRevisions: {}, lastModifiedAt: '2026-12-24T12:00:00Z', storageLocationLabel: `C:\\Studio\\${path}`, pinned: false, syncState: 'server_accepted', ...more
+});
+const nothing = async () => undefined;
+const files = (props: Partial<WorkSpaceViewProps> = {}) => {
+  const all = {
+    area: 'workspace', projectId: 'me', projectName: 'Workspace', effectiveAccess: 'full', orgLifecycle: 'active', projectLifecycle: 'active', isOffline: false, hasDesktopCompanion: true, approvedStages: [], preferences: DEFAULT_FILE_VIEW,
+    connections: [{ connectionId: 'c1', providerKind: 'local_fs', displayName: 'References', state: 'connected', entryCount: 3, isFolderRoot: true, disconnectedAt: null }], entries: ['', 'Stone', 'Stone/Granite.pdf', 'Brief.txt'].map((path) => file(path)),
+    temporaryDashboardFilter: null, includeHidden: false, clipboardItem: null, onUpdatePreferences: vi.fn(), onClearDashboardFilter: vi.fn(), onToggleIncludeHidden: vi.fn(), onAddFiles: vi.fn(), onAddFolder: vi.fn(), onCreateFolder: vi.fn(nothing), onOpenFile: vi.fn(nothing),
+    onShowInFolder: vi.fn(nothing), onRenameEntry: nothing, onDeleteFromStorage: nothing, onSetClipboard: vi.fn(), onPasteIntoFolder: nothing, onTransferFile: nothing, onFilesChanged: nothing, onSetVisibility: nothing, onRemoveInclusion: nothing, onRestoreInclusion: nothing, onTogglePin: vi.fn(nothing),
+    onDisconnectConnection: nothing, onReconnectConnection: nothing, onLocateEntry: nothing, onUpdateMetadata: nothing, onUpdateMany: async () => [], onOpenFolder: vi.fn(), onAddToProjects: vi.fn(), onAddToBoard: vi.fn(), onCopyLink: vi.fn(), onReload: vi.fn(), ...props
+  } as WorkSpaceViewProps;
+  return { ...render(<WorkSpaceView {...all} />), all };
+};
+const menuOf = (id: string) => { fireEvent.contextMenu(document.querySelector(`[data-row="${id}"]`)!, { clientX: 10, clientY: 10 }); return screen.getAllByRole('menuitem').map((item) => item.querySelector('.ant-menu-title-content')?.textContent?.replace(/(Enter|Space|F2|Del|Ctrl\+.*)$/, '') ?? ''); };
+
+describe('Files outside Projects', () => {
+  it('offers one menu for a file, with Add to Projects, and never a delete without its own warning', () => {
+    const { all } = files();
+    const items = menuOf('id:Stone/Granite.pdf');
+    for (const label of ['Open', 'File Details', 'Add to Projects…', 'Add to Board', 'Pin', 'Copy Link', 'Copy Path', 'Rename', 'Move to…', 'Copy to…', 'Set Stage…', 'Set Progress…', 'Hide', 'Remove from Workspace', 'Delete from Storage…']) expect(items, label).toContain(label);
+    fireEvent.click(screen.getByText('Add to Projects…'));
+    expect(all.onAddToProjects).toHaveBeenCalledWith([expect.objectContaining({ inclusionId: 'id:Stone/Granite.pdf' })]);
+  });
+
+  it('does not rename, remove or delete the registered folder itself', () => {
+    files();
+    const items = menuOf('id:');
+    expect(items).toContain('Disconnect folder…');
+    for (const label of ['Rename', 'Delete from Storage…', 'Remove from Workspace', 'Hide']) expect(items, label).not.toContain(label);
+  });
+
+  it('gives a person who can only view no way to change or pass on a file', () => {
+    files({ area: 'project', effectiveAccess: 'view' });
+    expect(screen.queryByTestId('ws-add')).toBeNull();
+    expect(screen.queryByTestId('ws-new-folder-btn')).toBeNull();
+    const items = menuOf('id:Brief.txt');
+    expect(items).toContain('Open');
+    for (const label of ['Add to other Projects…', 'Rename', 'Move to…', 'Cut', 'Set Stage…', 'Hide', 'Remove from Project', 'Delete from Storage…']) expect(items, label).not.toContain(label);
+  });
+
+  it('keeps the four Project tools in their order and shows no removed field', () => {
+    files({ area: 'project', onAddFromWorkspace: vi.fn() });
+    expect([...screen.getByTestId('ws-toolbar').querySelectorAll('button')].map((button) => button.dataset.testid)).toEqual(['ws-add', 'ws-new-folder-btn', 'ws-view', 'ws-more']);
+    expect([...document.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['Name', 'Description', 'Stage', 'Progress', 'Actions']);
+    fireEvent.click(screen.getByTestId('ws-view'));
+    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Description', 'Stage', 'Progress', 'Storage']);
+    expect(document.body.textContent).not.toMatch(/REF-7|Availability|4\.8 MB|2026/);
+  });
+
+  it('shows the date, the size and the reference number in File Details only', () => {
+    files();
+    fireEvent.keyDown(document.querySelector('[data-row="id:Brief.txt"]')!, { key: ' ' });
+    const details = screen.getByTestId('ws-details-popover').textContent;
+    for (const text of ['REF-7', '4.8 MB', '2026', 'C:\\Studio\\Brief.txt', 'Local Disk', 'Available']) expect(details).toContain(text);
+  });
+
+  it('marks the file of the address without closing a menu or taking the search field that is already in use', async () => {
+    const waitPastTheMark = () => act(() => new Promise<void>((done) => { setTimeout(done, 120); }));
+    files({ focusId: 'Brief.txt', entries: ['', 'Brief.txt'].map((path) => file(path, path ? { inclusionId: path } : {})) });
+    fireEvent.click(screen.getByTestId('ws-more'));
+    expect(screen.getByRole('menu')).toBeTruthy();
+    await waitPastTheMark();
+    expect(screen.getByRole('menu')).toBeTruthy();
+    cleanup();
+    files({ focusId: 'Brief.txt', entries: ['', 'Brief.txt'].map((path) => file(path, path ? { inclusionId: path } : {})) });
+    await waitPastTheMark();
+    expect((document.activeElement as HTMLElement).dataset.row).toBe('Brief.txt');
+  });
+
+  it('offers Undo after taking a file out, and says so when that is refused', async () => {
+    const onRemoveInclusion = vi.fn(nothing), onRestoreInclusion = vi.fn(nothing);
+    files({ onRemoveInclusion, onRestoreInclusion, entries: ['', 'Brief.txt'].map((path) => file(path)) });
+    render(<ToastHost />);
+    const remove = async () => {
+      fireEvent.contextMenu(screen.getByText('Brief.txt'));
+      fireEvent.click(await screen.findByText(/^Remove from (Project|Workspace)$/));
+      await screen.findByText(/The file stays in your storage\.$/);
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    };
+    await remove();
+    await waitFor(() => expect(screen.getByTestId('toast').textContent).toContain('Brief.txt is back'));
+    expect(onRestoreInclusion).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Brief.txt' }));
+    onRestoreInclusion.mockRejectedValueOnce(new Error('You can no longer change this Project.'));
+    await remove();
+    await waitFor(() => expect(screen.getByTestId('toast').textContent).toContain('You can no longer change this Project.'));
+  });
+
+  it('names the hidden items before it shows them again', async () => {
+    const onSetVisibility = vi.fn(nothing);
+    const { all } = files({ includeHidden: true, onSetVisibility, entries: ['', 'Stone', 'Stone/Granite.pdf', 'Brief.txt'].map((path) => file(path, { hiddenFromSection: path === 'Brief.txt' })) });
+    fireEvent.click(screen.getByTestId('ws-more'));
+    fireEvent.click(screen.getByText('Restore Hidden Items…'));
+    const dialog = await screen.findByRole('dialog', { name: 'Show 1 hidden item again?' });
+    expect(dialog.textContent).toContain('Brief.txt');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show again' }));
+    await waitFor(() => expect(onSetVisibility).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Brief.txt' }), false));
+    expect(onSetVisibility).toHaveBeenCalledTimes(1);
+    expect(all.onToggleIncludeHidden).not.toHaveBeenCalledWith(true);
+  });
+
+  it('refuses a folder name that is taken, and makes the folder once', async () => {
+    const { all } = files();
+    fireEvent.keyDown(window, { key: 'N', ctrlKey: true, shiftKey: true });
+    const dialog = await screen.findByRole('dialog', { name: /New Folder/ });
+    fireEvent.change(within(dialog).getByLabelText('Folder name'), { target: { value: 'stone' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create Folder' }));
+    await screen.findByText(/already used in References/);
+    expect(all.onCreateFolder).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText('Folder name'), { target: { value: 'Timber' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create Folder' }));
+    await waitFor(() => expect(all.onCreateFolder).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('Add to Projects', () => {
+  const projects: ProjectChoice[] = [
+    { id: 'p1', name: 'Hill View Villa', place: 'Architecture', pinned: true, recent: false }, { id: 'p2', name: 'Riverside House', place: 'Architecture', pinned: false, recent: true },
+    { id: 'p3', name: 'Closed Project', place: '', pinned: false, recent: false, reason: 'You do not have permission to add files here.' }
+  ];
+  it('shows the original by default, says so, and blocks a Project without permission', async () => {
+    const onAdd = vi.fn(async () => []), onClose = vi.fn();
+    render(<AddToProjectsDialog items={[file('Brief.txt')]} projects={projects} canCopy loadPlaces={async () => []} onAdd={onAdd} onCopy={vi.fn()} onClose={onClose} />);
+    expect((screen.getByRole('radio', { name: /original stays where it is/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('checkbox', { name: /Closed Project/ }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByTestId('add-to-project-confirm') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Hill View Villa/ }));
+    expect(screen.getByTestId('add-review').textContent).toContain('Your description, Stage and Progress stay with you');
+    // A second click while the first still runs does nothing.
+    fireEvent.click(screen.getByTestId('add-to-project-confirm'));
+    fireEvent.click(screen.getByTestId('add-to-project-confirm'));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd).toHaveBeenCalledWith([expect.objectContaining({ displayName: 'Brief.txt' })], ['p1']);
+  });
+
+  it('names what did not arrive and tries only that again', async () => {
+    const onAdd = vi.fn().mockResolvedValueOnce([{ name: 'Brief.txt', project: 'Hill View Villa', reason: 'Storage is currently unavailable.' }]).mockResolvedValueOnce([]);
+    render(<AddToProjectsDialog items={[file('Brief.txt'), file('Stone/Granite.pdf')]} projects={projects} canCopy={false} loadPlaces={async () => []} onAdd={onAdd} onCopy={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Hill View Villa/ }));
+    fireEvent.click(screen.getByTestId('add-to-project-confirm'));
+    await screen.findByText('Some items could not be added.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(2));
+    expect(onAdd.mock.calls[1]![0].map((item: WorkSpaceEntryItem) => item.displayName)).toEqual(['Brief.txt']);
+  });
+
+  it('says when Workspace could not be read, and never calls it empty', async () => {
+    render(<AddFromWorkspaceDialog projectName="Villa" load={async () => { throw new Error('The server did not answer'); }} onAdd={vi.fn()} onOpenWorkspace={vi.fn()} onClose={vi.fn()} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('The server did not answer');
+    expect(document.body.textContent).not.toContain('Nothing is in your Workspace');
+  });
+});
+
+describe('Projects page', () => {
+  const page = (props = {}) => render(<ProjectsBrowserView projects={[{ id: 'p1', name: 'Hill View Villa', sectionId: 's1', description: 'A house on a slope', effectiveAccess: 'full' }]} sections={[{ id: 's1', name: 'Architecture', sortOrder: 0, rowRevision: 1 }]} subsections={[]}
+    facts={new Map([['p1', { storage: ['nas_smb'] }]])} canCreateProject canManageHierarchy readOnlyOrg={false} onOpenProject={vi.fn()} onChangeView={vi.fn()} onUpdateProject={vi.fn()} onTogglePinProject={vi.fn()} {...props} />);
+
+  it('shows the picture and the name, and Description and Storage only when asked for', () => {
+    const { rerender, unmount } = page();
+    expect(document.body.textContent).not.toMatch(/A house on a slope|Network|Stage|Progress|Owner|Created by/);
+    unmount();
+    void rerender;
+    page({ view: { showDescription: true, showStorage: true } });
+    expect(screen.getByTestId('project-description-p1').textContent).toBe('A house on a slope');
+    expect(screen.getByTestId('project-storage-p1').textContent).toBe('Network');
+    fireEvent.click(screen.getByTestId('projects-view'));
+    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Description', 'Storage', 'Projects I work on']);
+  });
+
+  it('opens with one click on the name, and never from the menu', () => {
+    const onOpenProject = vi.fn();
+    page({ onOpenProject });
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Hill View Villa' }));
+    fireEvent.click(screen.getByText('Rename'));
+    expect(onOpenProject).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByTestId('project-name-p1'));
+    expect(onOpenProject).toHaveBeenCalledWith('p1');
+  });
+
+  it('writes whole letters on a Project without a cover', () => {
+    render(<><ProjectMark name="Hill View Villa" /><ProjectMark name="கோவில் தோட்டம்" /></>);
+    expect(screen.getAllByTestId('project-neutral-thumbnail').map((mark) => mark.textContent)).toEqual(['HV', 'கோதோ']);
+  });
+});
+
+describe('Project tabs', () => {
+  const shell = (activeDestination: 'work_space' | 'notes' | 'team') => render(<ProjectShell projectName="Villa" activeDestination={activeDestination} dashboardOpen={false} moreActions={[{ id: 'export', label: 'Export Project Data', onSelect: vi.fn() }]} onOpenDashboard={vi.fn()} onSelectDestination={vi.fn()} dashboardContent={null}>x</ProjectShell>);
+  it('stand in the one approved order, with Notes and Documents inside Overview', () => {
+    const { unmount } = shell('notes');
+    const tabs = [...document.querySelectorAll<HTMLElement>('[data-testid^="project-tab-"]')];
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Project Work Space', 'Overview', 'Project Tasks', 'Project Meetings', 'Project Library', 'Project Schedule']);
+    expect(tabs.filter((tab) => tab.getAttribute('aria-current')).map((tab) => tab.textContent)).toEqual(['Overview']);
+    fireEvent.click(screen.getByTestId('project-tabs-more'));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Team', 'Contacts', 'Export Project Data']);
+    unmount();
+    shell('team');
+    expect(screen.getByTestId('project-tabs-more').textContent).toContain('More: Team');
+  });
+});
+
+describe('Saved views', () => {
+  it('start calm, keep each page apart, and drop what older versions saved', () => {
+    expect(UserWorkSpacePreferencesSchema.parse({})).toMatchObject({ viewMode: 'details', showStorage: false, hiddenColumns: [], workspaceView: {}, projectsView: {} });
+    expect(UserWorkSpacePreferencesSchema.parse({ sortBy: 'application', hiddenColumns: ['size', 'stage'], columnOrder: ['type'], showFolderCounts: false, workspaceView: { viewMode: 'tiles' }, projectsView: { viewMode: 'tiles', sortBy: 'owner', hiddenColumns: ['owner'] } }))
+      .toEqual({ viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: ['stage'], showStorage: false, columnWidths: {}, expandedFolderKeys: [], workspaceView: { viewMode: 'tiles' }, projectsView: { viewMode: 'tiles' } });
+  });
+});

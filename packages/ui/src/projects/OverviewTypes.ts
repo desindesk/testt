@@ -9,7 +9,8 @@ import {
   StorageProviderKind
 } from '@cwos/domain';
 
-export type OverviewSubView = 'overview' | 'notes_list' | 'note_editor' | 'documents_browser';
+/** A Note or Document at the head of its list for everyone in the Project. Not the same as a personal Pin. */
+export interface ProjectKeptItem { kind: 'note' | 'document'; id: string }
 
 export type SaveSyncStatus =
   | 'idle'
@@ -110,6 +111,19 @@ export interface OverviewUntitledDraft {
 }
 
 export interface ProjectOverviewViewProps {
+  /** The three tabs that replaced Overview (UX-116). */
+  page: 'about' | 'notes' | 'documents';
+  /** The open Note, from the address. A new Note has an identifier before it is saved. */
+  openNoteId: string | null;
+  onOpenNote: (noteId: string | null) => void;
+  /** Opens the Notes or Documents tab, and the kept Note when one is named. */
+  onOpenPage: (page: 'notes' | 'documents', noteId?: string) => void;
+  /** Starts a new Note on the Notes page. */
+  onNewNote?: () => void;
+  kept: ProjectKeptItem[];
+  onToggleKept: (item: ProjectKeptItem, keep: boolean) => void;
+  /** Facts the Project already holds, shown in About. */
+  facts: Array<{ label: string; value: string }>;
   loadState?: ListLoadState;
   onReload?: () => void;
   projectId: string;
@@ -185,13 +199,11 @@ export interface ProjectOverviewViewProps {
   onOpenAttachment: (attachment: OverviewNoteAttachmentItem) => Promise<void> | void;
 
   // Documents Preview & Full Browser (Phase 09 inside Overview)
-  documentsPreview: OverviewDocumentPreviewItem[];
   allDocumentsEntries: OverviewDocumentPreviewItem[];
   onOpenDocumentFile: (entry: OverviewDocumentPreviewItem) => Promise<void> | void;
   renderDocumentsBrowser?: (ctx: {
     focusedFolderPath: string | null;
     onClearFocusedFolder: () => void;
-    onBackToOverview: () => void;
   }) => React.ReactNode;
 
   // Conflicts (About & Notes)

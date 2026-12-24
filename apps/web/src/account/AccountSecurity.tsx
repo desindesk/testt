@@ -35,6 +35,7 @@ export const AccountSecurity: React.FC<{
   const { email, isOffline, methods, desktop } = props;
   const confirmed = useReauthentication();
   const [sessions, setSessions] = useState<Session[] | null>(null);
+  const [allSessions, setAllSessions] = useState(false);
   const [status, setStatus] = useState<{ tone: 'success' | 'error'; text: string } | null>(props.notice);
   const [busy, setBusy] = useState(false);
   const [changingEmail, setChangingEmail] = useState(false);
@@ -147,14 +148,14 @@ export const AccountSecurity: React.FC<{
               <TextField label="New email" type="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
             )}
             <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-              <Button type="submit" size="sm" variant="primary" disabled={disabled || !(awaitingCode ? emailCode.trim() : newEmail.trim())}>
+              <Button type="submit" variant="primary" disabled={disabled || !(awaitingCode ? emailCode.trim() : newEmail.trim())}>
                 {awaitingCode ? 'Confirm Email' : 'Send Confirmation'}
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => { setChangingEmail(false); setAwaitingCode(null); setNewEmail(''); setEmailCode(''); }}>Cancel</Button>
+              <Button variant="secondary" onClick={() => { setChangingEmail(false); setAwaitingCode(null); setNewEmail(''); setEmailCode(''); }}>Cancel</Button>
             </div>
           </form>
         ) : (
-          <Button size="sm" variant="secondary" disabled={disabled} onClick={() => { setStatus(null); setChangingEmail(true); }}>Change Email</Button>
+          <Button variant="secondary" disabled={disabled} onClick={() => { setStatus(null); setChangingEmail(true); }}>Change Email</Button>
         )}
       </section>
 
@@ -163,11 +164,11 @@ export const AccountSecurity: React.FC<{
         <div>You sign in with <strong>{methods.map((m) => METHOD_NAMES[m]).join(', ')}</strong>.</div>
         <div style={muted}>Adding a method does not connect your mail, calendar or storage, and never joins two accounts.</div>
         <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
-          <Button size="sm" variant="secondary" disabled={disabled} onClick={() => { setStatus(null); setPasswordFor(methods.includes('email_password') ? 'change' : 'add'); }}>
+          <Button variant="secondary" disabled={disabled} onClick={() => { setStatus(null); setPasswordFor(methods.includes('email_password') ? 'change' : 'add'); }}>
             {methods.includes('email_password') ? 'Change Password' : 'Add Email and Password'}
           </Button>
           {providers.map((provider) => (
-            <Button key={provider} size="sm" variant="secondary" disabled={disabled} onClick={() => void link(provider)}>Add {METHOD_NAMES[provider]} Sign-in</Button>
+            <Button key={provider} variant="secondary" disabled={disabled} onClick={() => void link(provider)}>Add {METHOD_NAMES[provider]} Sign-in</Button>
           ))}
         </div>
       </section>
@@ -176,14 +177,14 @@ export const AccountSecurity: React.FC<{
         <h2 id="acct-sessions" style={{ margin: 0, fontSize: '15px' }}>Active sessions</h2>
         {sessions === null ? <div style={muted}>{isOffline ? 'Sessions cannot be checked while you are offline.' : 'Loading sessions…'}</div> : (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, width: '100%', display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-            {sessions.map((session) => (
+            {[...sessions].sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, allSessions ? undefined : 10).map((session) => (
               <li key={session.sessionId} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
                 <span>
                   <strong>{session.clientLabel || 'Unknown device'}</strong>{session.isCurrent ? ' (this device)' : ''}
                   <span style={muted}> · Signed in {formatDateTime(session.createdAt)}</span>
                 </span>
                 {session.isCurrent ? null : (
-                  <Button size="sm" variant="secondary" disabled={disabled} aria-label={`Sign out ${session.clientLabel || 'unknown device'}`} onClick={() => void act(async () => {
+                  <Button variant="secondary" disabled={disabled} aria-label={`Sign out ${session.clientLabel || 'unknown device'}`} onClick={() => void act(async () => {
                     await webApiClient.revokeSession({ sessionId: session.sessionId });
                     await loadSessions();
                     return `${session.clientLabel || 'That device'} was signed out.`;
@@ -193,8 +194,9 @@ export const AccountSecurity: React.FC<{
             ))}
           </ul>
         )}
+        {(sessions?.length ?? 0) > 10 && !allSessions ? <Button variant="ghost" onClick={() => setAllSessions(true)}>Show all {sessions!.length} sessions</Button> : null}
         {(sessions?.length ?? 0) > 1 ? (
-          <Button size="sm" variant="secondary" disabled={disabled} onClick={() => void act(async () => {
+          <Button variant="secondary" disabled={disabled} onClick={() => void act(async () => {
             await webApiClient.revokeSession({ revokeAllOtherSessions: true });
             await loadSessions();
             return 'All other devices were signed out.';
@@ -209,13 +211,13 @@ export const AccountSecurity: React.FC<{
             ? 'Storage folders you connect belong to this computer and your account. They are separate from how you sign in.'
             : 'Storage folders are connected in the desktop app, on the computer that holds them.'}
         </div>
-        {desktop && props.onOpenConnections ? <Button size="sm" variant="secondary" onClick={props.onOpenConnections}>Open Connections</Button> : null}
+        {desktop && props.onOpenConnections ? <Button variant="secondary" onClick={props.onOpenConnections}>Open Connections</Button> : null}
       </section>
 
       <section style={settingsCard} aria-labelledby="acct-export">
         <h2 id="acct-export" style={{ margin: 0, fontSize: '15px' }}>Export my data</h2>
         <div style={muted}>Your profile, preferences, pins, private Boards, reminders and saved AI conversations.</div>
-        <Button size="sm" variant="secondary" disabled={isOffline} onClick={props.onOpenPersonalExport}>Export My Data</Button>
+        <Button variant="secondary" disabled={isOffline} onClick={props.onOpenPersonalExport}>Export My Data</Button>
       </section>
 
       <section style={{ ...settingsCard, borderColor: 'var(--cw-danger-border)' }} aria-labelledby="acct-manage">
@@ -224,14 +226,14 @@ export const AccountSecurity: React.FC<{
         {props.isPrimaryOwner ? (
           <>
             <div>You are the Primary Owner. Transfer that role before you leave the Organisation or delete your account.</div>
-            <Button size="sm" variant="secondary" onClick={props.onOpenOwnership}>Open Organisation Management</Button>
+            <Button variant="secondary" onClick={props.onOpenOwnership}>Open Organisation Management</Button>
           </>
         ) : (
           <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
             {props.orgName && props.onLeaveOrg ? (
-              <Button variant="danger" size="sm" data-testid="leave-organisation-btn" disabled={disabled} onClick={props.onLeaveOrg}>Leave {props.orgName}</Button>
+              <Button variant="secondary" data-testid="leave-organisation-btn" disabled={disabled} onClick={props.onLeaveOrg}>Leave {props.orgName}</Button>
             ) : null}
-            <Button variant="danger" size="sm" disabled={disabled} onClick={() => { setStatus(null); setDeleting(true); }}>Delete Account</Button>
+            <Button variant="danger" disabled={disabled} onClick={() => { setStatus(null); setDeleting(true); }}>Delete Account</Button>
           </div>
         )}
       </section>

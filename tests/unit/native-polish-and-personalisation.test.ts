@@ -93,7 +93,7 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
       expect(html).toContain('Good morning, Arun Menon.');
       expect(html).toContain('cw-home-stage');
       expect(html).toContain('cw-home-group');
-      expect(html).toContain('Ask anything or search your workspace...');
+      expect(html).toContain('Search Projects, files, notes and people');
       expect(html).toContain('home-dest-my_work');
       // Members do not see Organisation Settings.
       expect(html).not.toContain('Organisation Settings');

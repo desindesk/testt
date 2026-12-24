@@ -392,7 +392,8 @@ export const CreateSourceInclusionRequestSchema = z.object({
     'organisation_library',
     'project_library',
     'note_attachment',
-    'meeting_attachment'
+    'meeting_attachment',
+    'personal_workspace'
   ]),
   physicalIdentityId: z.string().uuid(),
   isFolderRoot: z.boolean(),
@@ -403,6 +404,39 @@ export const CreateSourceInclusionRequestSchema = z.object({
   modifiedAtSource: z.string().datetime().optional()
 });
 export type CreateSourceInclusionRequest = z.infer<typeof CreateSourceInclusionRequestSchema>;
+
+/** What is in a registered folder: names and places inside the folder, never where the folder is on the computer. */
+export const FolderContentsRequestSchema = z.object({
+  items: z.array(z.object({
+    id: z.string().uuid().toLowerCase(),
+    /** The same for one file in two registered folders of one person. */
+    identityId: z.string().uuid().toLowerCase(),
+    relativePath: z.string().min(1).max(1000).refine(
+      (value) => !/^[a-z]:[\\/]/i.test(value) && value.split('/').every((part) => part !== '' && part !== '.' && part !== '..'),
+      'Use a path inside the folder'
+    ),
+    isDirectory: z.boolean(),
+    sizeBytes: z.number().int().nonnegative().optional(),
+    modifiedAt: z.string().datetime().optional(),
+    hidden: z.boolean().default(false)
+  })).max(1000).refine((items) => new Set(items.map((item) => item.id)).size === items.length, 'An item is listed twice'),
+  /** The items are everything with an id after the first and up to the second. Null means from the start or to the end. */
+  after: z.string().uuid().toLowerCase().nullable(),
+  upTo: z.string().uuid().toLowerCase().nullable()
+});
+export type FolderContentsRequest = z.infer<typeof FolderContentsRequestSchema>;
+
+/** The name and cover of a Project. The real folder keeps its own name. */
+export const UpdateProjectDetailsRequestSchema = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  /** A small picture made on the person's device, or null for none. Never an address, which would tell its server who looks. */
+  coverUrl: z.string().max(700_000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, 'Choose a PNG, JPEG or WebP image').nullable().optional()
+}).refine((value) => value.name !== undefined || value.coverUrl !== undefined, 'Nothing to change');
+export type UpdateProjectDetailsRequest = z.infer<typeof UpdateProjectDetailsRequestSchema>;
+
+/** Shows a registered file or folder in one more Project. The file itself stays where it is. */
+export const AddToProjectRequestSchema = z.object({ projectId: z.string().uuid() });
+export type AddToProjectRequest = z.infer<typeof AddToProjectRequestSchema>;
 
 export const RenameOrgWorkSpaceStageRequestSchema = z.object({
   expectedLabel: z.string().trim().min(1).max(80),
@@ -423,15 +457,40 @@ export const UpdateOrgWorkSpaceStagesRequestSchema = z.object({
 });
 export type UpdateOrgWorkSpaceStagesRequest = z.infer<typeof UpdateOrgWorkSpaceStagesRequestSchema>;
 
+const WorkSpaceColumnSchema = z.enum(['description', 'stage', 'progress', 'storage']);
+/** Choices saved before some columns and sort fields were removed must still load. */
+const known = <T extends z.ZodTypeAny>(item: T) => z.array(z.unknown()).transform((list) => list.flatMap((one) => { const kept = item.safeParse(one); return kept.success ? [kept.data as z.output<T>] : []; }));
+const FileSortSchema = z.enum(['name', 'stage', 'progress']);
+const ColumnWidthsSchema = z.record(z.number().int().min(60).max(600));
+
 export const UserWorkSpacePreferencesSchema = z.object({
-  showFolderCounts: z.boolean().default(true),
-  sortBy: z.enum(['name', 'stage', 'progress', 'application']).default('name'),
-  columnOrder: z
-    .array(z.enum(['description', 'stage', 'progress', 'referenceNumber', 'application']))
-    .length(5)
-    .default(['description', 'stage', 'progress', 'referenceNumber', 'application']),
-  columnWidths: z.record(z.number().int().min(80).max(600)).default({}),
-  expandedFolderKeys: z.array(z.string().max(500)).default([])
+  viewMode: z.enum(['details', 'tiles']).default('details'),
+  sortBy: FileSortSchema.catch('name').default('name'),
+  sortDirection: z.enum(['asc', 'desc']).default('asc'),
+  hiddenColumns: known(WorkSpaceColumnSchema).default([]),
+  /** Storage is off until a person asks for it. */
+  showStorage: z.boolean().default(false),
+  columnWidths: ColumnWidthsSchema.default({}),
+  expandedFolderKeys: z.array(z.string().max(500)).default([]),
+  /** The Workspace page outside Projects keeps its own choices. */
+  workspaceView: z.object({
+    viewMode: z.enum(['details', 'tiles']),
+    sortBy: FileSortSchema,
+    sortDirection: z.enum(['asc', 'desc']),
+    hiddenColumns: known(WorkSpaceColumnSchema),
+    showStorage: z.boolean(),
+    columnWidths: ColumnWidthsSchema,
+    expandedFolderKeys: z.array(z.string().max(500)).max(4000)
+  }).partial().default({}),
+  /** So does the Projects page. */
+  projectsView: z.object({
+    viewMode: z.enum(['details', 'tiles']),
+    /** Both are off until a person asks for them. */
+    showDescription: z.boolean(),
+    showStorage: z.boolean(),
+    /** Folded Sections and Subsections. */
+    collapsed: z.array(z.string().max(80)).max(2000)
+  }).partial().default({})
 });
 export type UserWorkSpacePreferences = z.infer<typeof UserWorkSpacePreferencesSchema>;
 
@@ -1051,6 +1110,17 @@ export const UpdateTaskRequestSchema = z.object({
 });
 export type UpdateTaskRequest = z.infer<typeof UpdateTaskRequestSchema>;
 
+/** Several Tasks changed in one action. Undo sends each Task's earlier values the same way. */
+export const BulkUpdateTasksRequestSchema = z.object({
+  changes: z.array(
+    UpdateTaskRequestSchema.pick({
+      status: true, priority: true, dueDate: true, assigneeMembershipIds: true, assigneeTeamIds: true, expectedRevision: true, baseFieldRevisions: true
+    }).extend({ taskId: z.string().uuid() })
+  ).min(1).max(100)
+    .refine((changes) => new Set(changes.map((c) => c.taskId)).size === changes.length, 'Each Task can appear once')
+});
+export type BulkUpdateTasksRequest = z.infer<typeof BulkUpdateTasksRequestSchema>;
+
 /** Fields an offline Task edit may carry through sync; Project and Assignee changes need live authority. */
 export const SyncTaskPatchSchema = UpdateTaskRequestSchema.pick({
   title: true,
@@ -1374,11 +1444,17 @@ export const CreatePersonalPinRequestSchema = z.object({
     'work_space_folder',
     'project_library_item',
     'organisation_library_item',
-    'project_document'
+    'project_document',
+    'project_note',
+    'task',
+    'board',
+    'meeting'
   ]),
   targetId: z.string().uuid(),
   projectId: z.string().uuid().nullable().optional(),
-  labelSnapshot: z.string().trim().min(1).max(300)
+  labelSnapshot: z.string().trim().min(1).max(300),
+  /** The desktop app lists this file from the person's own computer, and the server holds no registration of it. */
+  onDevice: z.boolean().optional()
 });
 export type CreatePersonalPinRequest = z.infer<typeof CreatePersonalPinRequestSchema>;
 

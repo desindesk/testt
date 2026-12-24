@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { goHome, openModule, openProject, openSidebar, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { openTab, goHome, openModule, openProject, openSidebar, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
 
 const localDay = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -26,7 +26,7 @@ test('Dashboard numbers open exactly those Tasks, a deleted Task comes back, and
   await expect(page.getByText('Later work')).toBeVisible();
   await page.getByTestId('project-dashboard-button').click();
   await expect(page.getByRole('button', { name: 'Show chart' })).toHaveCount(1);
-  await page.getByTestId('project-dashboard-close').click();
+  await openTab(page, 'project_tasks');
 
   await page.getByText('Late drawings').click();
   await page.getByRole('button', { name: 'Task actions' }).click();
@@ -41,15 +41,14 @@ test('Dashboard numbers open exactly those Tasks, a deleted Task comes back, and
 
   await page.getByRole('button', { name: 'Task actions' }).click();
   await page.getByRole('menuitem', { name: 'Delete Task' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete Task' }).click();
   await expect(page.getByText('Late drawings', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Late drawings', { exact: true }).first()).toBeVisible();
 
   await goHome(page);
   await openSidebar(page, 'boards');
-  await page.getByText('Site wall').first().click();
-  await page.getByRole('button', { name: 'Open original →' }).click();
+  await page.getByRole('button', { name: 'Open Site wall' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Task actions' })).toBeVisible();
 });
 
@@ -58,8 +57,8 @@ test('an access change elsewhere does not close the page or lose typed text', as
   const { projectId } = await seedProject(page, 'Quay', ['Plan.pdf']);
   await page.reload();
   await openProject(page, projectId);
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
-  await page.getByTestId('overview-new-note-btn').click();
+  await openTab(page, 'notes');
+  await page.getByTestId('notes-list-new-note-btn').click();
   const title = page.getByRole('textbox', { name: /title/i }).first();
   await title.fill('Half written');
   // Creating a Team and linking it changes who may see what in this Organisation.
@@ -86,7 +85,7 @@ test('an Admin compares and merges a reported duplicate Contact', async ({ page,
   await page.getByRole('combobox', { name: 'Duplicate Contact' }).click();
   await page.locator('.ant-select-item-option', { hasText: 'R. Kumar' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Report', exact: true }).click();
-  await page.getByRole('button', { name: '← Back' }).click();
+  await page.getByTestId('page-nav').getByRole('button', { name: 'Contacts', exact: true }).click();
   const reports = page.getByRole('region', { name: 'Reported duplicates' });
   await expect(reports).toContainText('Ravi Kumar and R. Kumar');
   await reports.getByRole('button', { name: 'Compare' }).click();

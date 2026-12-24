@@ -253,3 +253,33 @@ Product and UX Revision 5 were compared with the code that actually runs. The pa
 - **Browser suite:** of 36 tests, 34 pass, one benchmark is skipped and one fails. `storage-first-verification` fails only here, because the container has no ffmpeg for its video.
 - **Not verified:** real Auth0, Stripe, email and OpenAI, the Windows and macOS apps, and a manual review by the owner.
 - **One Home:** the owner chose the fixed Home of the specification on 2026-12-24. The Split Launcher and Adaptive Home layouts, their choice in Preferences and the docked AI panel that belonged to them are removed. The AI & Search button and Ctrl or Cmd+K now open the same panel.
+
+## UX upgrade, UX-101 to UX-152 · 2026-12-24
+
+Branch `suggestions`, local commits on top of `fac2d0d`. Not pushed. Reports, pictures and the review page are in [docs/ux-upgrade/2026-12-24-0441](docs/ux-upgrade/2026-12-24-0441/00-EXECUTIVE-SUMMARY.md).
+
+- **Built:** all 52 recommendations. 48 are checked and pass. UX-111, 147, 148 and 149 are partly checked and need Windows, a screen reader or a real phone.
+- **New for developers:** addresses in `apps/web/src/routes.ts`; shared `SidePanel`, `Toast`, `ViewPanel`, `SelectionBar`, `useRowKeys`, `FileParts`; Help in `apps/web/src/help`; migration `0026_project_kept_items.sql`; `POST /v1/tasks/bulk`; links `creativeworkos://open/…` into the desktop app.
+- **Checked:** build, lint, 255 unit, 121 integration, 17 security and 43 browser tests; ten desktop steps with real folders in Electron on Linux; 26 pages for names, contrast and finger size.
+- **Not checked:** Windows, macOS, network and cloud storage, real phones, real screen readers, PostgreSQL 17 for the new code.
+- **Installers:** the standard app and the Local Demo for Windows were built from this code. Neither was started on Windows.
+- **Next:** the owner checklist, then the owner's decision about pushing and about the specification amendments.
+
+## Projects and Work Space like a file manager · 2026-12-24
+
+Branch `suggestions`. Reports, checklist and pictures: `audit-output/CWOS-EXPLORER-REDESIGN/` ([summary](audit-output/CWOS-EXPLORER-REDESIGN/IMPLEMENTATION-SUMMARY.md)).
+
+- **Built (owner request of 24 December):** the sidebar has no list of Projects. Projects and Work Space share a list with folders (Details) and tiles of one open folder (Tiles, without a tree, as the owner asked). Every page starts with Back and the path, and folders have Up. The open folder is part of the address.
+- **For developers:** `packages/ui/src/explorer/`, `packages/ui/src/shell/PageNav.tsx`, `GET /v1/projects/facts`, `apps/web/src/api/sourceEntries.ts`. Saved views have `viewMode`, `sortDirection`, `hiddenColumns` and `projectsView`. No database change.
+- **Fixed on the way:** the desktop app listed only 200 files of a Project, and compared every file with every other one when it read a folder.
+- **Checked:** build, lint, 268 unit, 121 integration, 17 security and 49 browser tests, and 14 desktop steps with real folders in Electron on Linux, also with 9,000 files.
+- **Not checked:** Windows, macOS, network and cloud storage, real phones, screen readers, and the look against `CWOS-Explorer.html`, which was not attached.
+
+## Workspace, Projects and Project Work Space · 2026-12-24
+
+- **Made:** new names, the Projects page without Stage, Progress and Owner, fixed Project tabs, Overview with Notes and Documents, one Explorer for Workspace and Project Work Space, List and Gallery, personal files (`personal_workspace`, migration 0027), Add to Projects and Add from Workspace, the contents of registered folders in a browser (migration 0028), Undo for every Remove, rename and cover of a Project, Pin for more records.
+- **Checked:** 284 unit, 128 integration, 17 security, 51 browser tests, 28 of 28 desktop steps in Electron on Linux, three of them with a separate browser on the same server. Native: 45 pass, 2 fail because of this computer.
+- **Built:** both Windows installers, not signed and never started on Windows.
+- **Board cards:** `PATCH /v1/boards/:id/placements/:id/progress` wrote to columns and a table that do not exist. It now goes through the services of files and Tasks. Cards on the Board screen now show Progress of a file and Status of a Task and change the record itself, with Undo (`tests/e2e/board-progress.spec.ts`). 285 unit and 130 integration tests pass. The newest Local Demo installer has SHA-256 `7a21536d163f3881a1a7011f6ba4994832788e9cd61eddbb959fdcbe188b016c`.
+- **Evidence:** `audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/`, start with `01-IMPLEMENTATION-SUMMARY.md`.
+- **Next:** the owner sends the two pictures and `CWOS-Explorer.html`, and tries the Local Demo on Windows.

@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 describe('Final AI & Search Interface (ChatGPT-style, 64px Sidebar, Conversation-Level Pin)', () => {
-  it('renders minimal header (Home & My Work only, no Projects), 64px sidebar, sends a message, pins the entire conversation, searches chats, retries without duplicating user message, and docks on My Work', async () => {
+  it('renders minimal header (Home & Workspace only, no Projects), 64px sidebar, sends a message, pins the entire conversation, searches chats, retries without duplicating user message, and docks on Workspace', async () => {
     const onNavigateHome = vi.fn();
     const onNavigateMyWork = vi.fn();
     let callCount = 0;
@@ -37,10 +37,10 @@ describe('Final AI & Search Interface (ChatGPT-style, 64px Sidebar, Conversation
 
     render(<Harness />);
 
-    // Header has Home & My Work, NEVER Projects
+    // Header has Home & Workspace, NEVER Projects
     const headerNav = screen.getByTestId('ai-header-nav');
     expect(headerNav.textContent).toContain('Home');
-    expect(headerNav.textContent).toContain('My Work');
+    expect(headerNav.textContent).toContain('Workspace');
     expect(headerNav.textContent).not.toContain('Projects');
 
     // Compact 64px sidebar collapsed by default
@@ -77,7 +77,7 @@ describe('Final AI & Search Interface (ChatGPT-style, 64px Sidebar, Conversation
     });
     expect(screen.getAllByText('Courtyard House budget').length).toBeGreaterThanOrEqual(1);
 
-    // Clicking My Work navigates and docks the AI window without losing conversation
+    // Clicking Workspace navigates and docks the AI window without losing conversation
     fireEvent.click(screen.getByTestId('ai-header-my-work'));
     expect(onNavigateMyWork).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('ai-search-window').getAttribute('data-window-state')).toBe('docked');

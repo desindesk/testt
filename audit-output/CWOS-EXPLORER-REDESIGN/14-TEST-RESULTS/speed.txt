@@ -1,0 +1,5 @@
+Files | Shown after | Tiles | Search | Choose one | Choose all | Rows drawn | Memory
+---|---|---|---|---|---|---|---
+100 | 2191 ms | 791 ms | 533 ms | 117 ms | 940 ms | 113 | 148 MB
+1,000 | 1219 ms | 137 ms | 344 ms | 323 ms | 406 ms | 36 | 148 MB
+10,000 | 1889 ms | 179 ms | 1040 ms | 1008 ms | 399 ms | 36 | 148 MB

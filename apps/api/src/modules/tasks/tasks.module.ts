@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Injectable,
   Module,
   Param,
@@ -14,6 +15,8 @@ import {
   UseGuards
 } from '@nestjs/common';
 import {
+  BulkUpdateTasksRequest,
+  BulkUpdateTasksRequestSchema,
   CreateTaskCommentRequest,
   CreateTaskCommentRequestSchema,
   CreateTaskReminderRequest,
@@ -52,7 +55,7 @@ import {
 import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { PolicyModule } from '../policy/policy.module';
-import { TaskCoreModule, TaskCoreService } from './task-core.service';
+import { TaskCoreModule, TaskCoreService, type TaskNoticeDigest } from './task-core.service';
 
 const ISO = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
 
@@ -186,7 +189,26 @@ export class TasksService {
     return this.db.withTransaction((tx) => this.core.create(tx, auth, input));
   }
 
-  async updateTask(auth: AuthenticatedRequestContext, taskId: string, input: UpdateTaskRequest) {
+  /** Each Task is checked and saved on its own, so one refusal leaves the others changed and is reported by name. */
+  async updateTasks(auth: AuthenticatedRequestContext, input: BulkUpdateTasksRequest) {
+    const digest: TaskNoticeDigest = new Map();
+    const results: Array<{ taskId: string; task: Awaited<ReturnType<TasksService['updateTask']>>['task']; error: string | null }> = [];
+    for (const { taskId, ...change } of input.changes) {
+      const notices: TaskNoticeDigest = new Map();
+      try {
+        const { task } = await this.updateTask(auth, taskId, change, notices);
+        for (const [account, held] of notices) digest.set(account, [...(digest.get(account) ?? []), ...held]);
+        results.push({ taskId, task, error: null });
+      } catch (err) {
+        if (!(err instanceof DomainError)) throw err;
+        results.push({ taskId, task: null, error: err.message });
+      }
+    }
+    await this.db.withTransaction((tx) => this.core.sendDigest(tx, digest, crypto.randomUUID()));
+    return { results };
+  }
+
+  async updateTask(auth: AuthenticatedRequestContext, taskId: string, input: UpdateTaskRequest, digest?: TaskNoticeDigest) {
     const actor = this.core.requireWritableMember(auth);
     const { expectedRevision, baseFieldRevisions, ...patch } = input;
     return this.db.withTransaction(async (tx) => {
@@ -210,7 +232,7 @@ export class TasksService {
           );
         }
       }
-      const task = await this.core.applyPatch(tx, auth, row, patch);
+      const task = await this.core.applyPatch(tx, auth, row, patch, digest);
       return { task, accessEnded: task === null };
     });
   }
@@ -685,6 +707,15 @@ export class TasksController {
     @Body(new ZodValidationPipe(CreateWorkTaskRequestSchema)) body: CreateWorkTaskRequest
   ) {
     return this.tasksService.createTask(auth, body);
+  }
+
+  @Post('bulk')
+  @HttpCode(200)
+  updateMany(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Body(new ZodValidationPipe(BulkUpdateTasksRequestSchema)) body: BulkUpdateTasksRequest
+  ) {
+    return this.tasksService.updateTasks(auth, body);
   }
 
   @Get(':taskId')

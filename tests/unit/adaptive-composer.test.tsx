@@ -26,15 +26,15 @@ it('rotates only while an empty contextual composer is visible and inactive', ()
     onIntersection?.([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)
   );
   const tick = () => act(() => { vi.advanceTimersByTime(4000); });
-  expect(input.getAttribute('placeholder')).toBe('Ask or search this Project…');
+  expect(input.getAttribute('placeholder')).toBe('Search this Project');
   tick();
-  expect(input.getAttribute('placeholder')).toBe('Ask or search this Project…');
+  expect(input.getAttribute('placeholder')).toBe('Search this Project');
   visible(true);
   tick();
   expect(input.getAttribute('placeholder')).toBe('Find a project drawing by name…');
   fireEvent.focus(input);
   tick();
-  expect(input.getAttribute('placeholder')).toBe('Ask or search this Project…');
+  expect(input.getAttribute('placeholder')).toBe('Search this Project');
   fireEvent.change(input, { target: { value: 'draft query' } });
   fireEvent.blur(input);
   tick();

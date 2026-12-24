@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
+import { openTab, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 import { writeNote } from './project-notes';
 
 test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitations & Final Home Shell E2E', () => {
@@ -46,11 +46,11 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     const dock = page.getByRole('navigation', { name: 'Workspace destinations' });
     await expect(primary).toHaveCount(0);
     await expect(page.locator('.cw-sidebar')).toHaveCount(0);
-    const ownerNav = ['My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'];
-    const memberNav = ['My Work', 'Projects', 'Library', 'People', 'Contacts'];
+    const ownerNav = ['Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'];
+    const memberNav = ['Workspace', 'Projects', 'Library', 'People', 'Contacts'];
     await expect(dock.getByRole('button')).toHaveText(ownerNav);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
-    await expect(page.getByPlaceholder('Ask anything or search your workspace...')).toBeVisible();
+    await expect(page.getByPlaceholder('Search Projects, files, notes and people')).toBeVisible();
 
     for (const [name, width] of [['desktop', 1280], ['tablet', 820], ['mobile', 375]] as const) {
       await page.setViewportSize({ width, height: 800 });
@@ -98,29 +98,32 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     // Navigate to Projects -> Create Project -> ProjectShell + Dashboard + Overview IndexedDB persistence
     await page.getByTestId('home-dest-projects').click();
     await expect(primary).toBeVisible();
-    await expect(page.getByLabel('My Work sidebar')).toBeVisible();
+    await expect(page.getByLabel('Workspace sidebar')).toBeVisible();
 
-    await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText(['My Projects', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
+    await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText(['Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Hide My Work sidebar' }).click();
-    await expect(page.getByLabel('My Work sidebar')).toBeHidden();
-    await page.getByRole('button', { name: 'Show My Work sidebar' }).click();
+    await page.getByRole('button', { name: 'Collapse Workspace sidebar' }).click();
+    // The sidebar stays as a narrow row of icons, each with its name for a screen reader.
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
+    await expect(page.getByRole('button', { name: 'Schedule', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Expand Workspace sidebar' }).click();
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
     await createAndOpenProject(page, 'Harbour Gallery');
 
     await expect(page.getByRole('heading', { name: 'Harbour Gallery' })).toBeVisible();
 
     await page.getByTestId('project-dashboard-button').click();
-    await expect(page.getByRole('navigation', { name: 'Project destinations' })).toHaveCount(0);
-    await expect(page.getByPlaceholder('Ask or search this Project…')).toBeVisible();
+    // The tabs stay, so the way back is where it always is (UX-118).
+    await expect(page.getByRole('navigation', { name: 'Project destinations' })).toBeVisible();
+    await expect(page.getByTestId('project-dashboard-button')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByPlaceholder('Search this Project')).toBeVisible();
     const dashSearch = page.getByRole('search').getByRole('textbox');
     await expect(dashSearch).toHaveCount(1);
     await dashSearch.fill('materials');
     await dashSearch.press('Enter');
-    await expect(page.getByTestId('project-dashboard-close')).toBeVisible();
     await expect(page.getByText(/^Nothing matched these words/)).toBeVisible();
-    await page.getByTestId('project-dashboard-close').click();
-
-    await page.getByRole('button', { name: 'Overview' }).click();
+    await page.getByRole('button', { name: 'Back to Harbour Gallery' }).click();
+    await openTab(page, 'notes');
     await writeNote(page, 'Facade Material Note', 'Terracotta rainscreen panel', 'Saved');
 
     // Profile dirty guard -> Cancel -> Discard

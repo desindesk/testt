@@ -1,3 +1,4 @@
+import { formatDate } from './dateTime';
 import React from 'react';
 import { Modal, Space, Typography } from 'antd';
 import { WarningOutlined } from '@ant-design/icons';
@@ -9,20 +10,6 @@ export interface OwnerExpiryReminderModalProps {
   orgName: string;
   onManageSubscription: () => void;
   onDismiss: () => void;
-}
-
-function formatExpiryDate(iso: string): string {
-  const ts = Date.parse(iso);
-  if (!Number.isFinite(ts)) return iso.slice(0, 10);
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    }).format(new Date(ts));
-  } catch {
-    return iso.slice(0, 10);
-  }
 }
 
 /**
@@ -47,7 +34,7 @@ export const OwnerExpiryReminderModal: React.FC<OwnerExpiryReminderModalProps> =
     ? ''
     : reminder.isExpired
       ? `${orgName} is now in read-only Restricted mode. Your studio files and records remain safe. Renew to restore full editing access.`
-      : `${orgName}'s ${subject} ends on ${formatExpiryDate(reminder.expiresAtIso)}. Renew before expiry to avoid interruption and keep full editing access for your studio.`;
+      : `${orgName}'s ${subject} ends on ${formatDate(reminder.expiresAtIso)}. Renew before expiry to avoid interruption and keep full editing access for your studio.`;
 
   return (
     <Modal
@@ -69,10 +56,10 @@ export const OwnerExpiryReminderModal: React.FC<OwnerExpiryReminderModalProps> =
       }
       footer={
         <Space wrap>
-          <Button variant="ghost" size="sm" data-testid="owner-expiry-dismiss-btn" onClick={onDismiss}>
+          <Button variant="ghost" data-testid="owner-expiry-dismiss-btn" onClick={onDismiss}>
             Dismiss
           </Button>
-          <Button variant="primary" size="sm" data-testid="owner-expiry-manage-btn" onClick={onManageSubscription}>
+          <Button variant="primary" data-testid="owner-expiry-manage-btn" onClick={onManageSubscription}>
             Manage Subscription
           </Button>
         </Space>

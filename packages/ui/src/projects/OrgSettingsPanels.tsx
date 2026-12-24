@@ -138,9 +138,9 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
           isActive: s.isActive
         }))
       );
-      setSavedNotice('Studio Work Space Stages updated.');
+      setSavedNotice('Studio Stages updated.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to save Work Space Stages');
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save Stages');
     } finally {
       setSaving(false);
     }
@@ -315,7 +315,6 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
           </div>
           <Button
             variant="secondary"
-            size="sm"
             disabled={isOffline || orgLifecycle === 'deleted'}
             onClick={onOpenOrgExport}
           >
@@ -337,11 +336,11 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
       >
         <div>
           <h2 style={{ margin: '0 0 4px', fontSize: '15px', fontWeight: 600 }}>
-            General — Studio Work Space Stages (Optional)
+            General — Studio Stages (Optional)
           </h2>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
             Approved Stages appear in Project Work Space Stage selectors and Dashboard summaries.
-            Leave empty if your studio does not require Work Space Stages.
+            Leave empty if your studio does not require Stages.
           </p>
         </div>
 
@@ -439,7 +438,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
           <Input
             type="text"
-            aria-label="New Work Space Stage label"
+            aria-label="New Stage label"
             data-testid="org-stage-new-input"
             placeholder="Add Stage label (e.g. Concept Design)..."
             value={newLabel}

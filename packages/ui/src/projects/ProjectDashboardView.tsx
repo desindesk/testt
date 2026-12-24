@@ -94,7 +94,7 @@ const DistributionChart: React.FC<{
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
         <strong style={{ color: 'var(--cw-text-primary)' }}>{title}</strong>
-        <Button variant="ghost" size="sm" aria-expanded={!collapsed} onClick={onToggle}>
+        <Button variant="ghost" aria-expanded={!collapsed} onClick={onToggle}>
           {collapsed ? 'Show chart' : 'Hide chart'}
         </Button>
       </div>
@@ -210,7 +210,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         <SemanticBanner
           tone="warning"
           announce
-          title={`Offline — showing cached Dashboard snapshot from ${formatDateTime(data.computedAt)}.`}
+          title={`Offline. This is from ${formatDateTime(data.computedAt)}.`}
         />
       ) : null}
 
@@ -232,7 +232,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>Up Next</h2>
           {onOpenSchedule ? (
             <AntButton type="text" className="cw-text-link" onClick={onOpenSchedule}>
-              Project Schedule →
+              Project Schedule
             </AntButton>
           ) : null}
         </div>
@@ -261,7 +261,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
                 <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center', color: 'var(--cw-text-secondary)' }}>
                   <span>{item.isAllDay ? formatDate(item.startsAt.slice(0, 10)) : formatDateTime(item.startsAt)}</span>
                   {item.itemKind === 'meeting' && onOpenMeeting ? (
-                    <Button variant="secondary" size="sm" onClick={() => onOpenMeeting(item.id)}>
+                    <Button variant="secondary" onClick={() => onOpenMeeting(item.id)}>
                       Open
                     </Button>
                   ) : null}
@@ -272,11 +272,11 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         )}
       </div>
           ) },
-          { id: 'work_space', label: 'Work Space', required: true, content: (
+          { id: 'work_space', label: 'Project Work Space', required: true, content: (
       <div className="cw-dash-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
-            Work Space ({data.workSpace.totalFiles} files)
+            Project Work Space ({data.workSpace.totalFiles} files)
           </h2>
         </div>
 
@@ -285,13 +285,13 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
             <SemanticBanner
               tone="warning"
               announce
-              title={`Incomplete coverage: ${data.workSpace.unavailableConnections} Work Space source(s) unavailable.`}
+              title={`Incomplete coverage: ${data.workSpace.unavailableConnections} Project Work Space source(s) unavailable.`}
             />
           </div>
         ) : null}
 
         {data.workSpace.totalFiles === 0 ? (
-          <div style={{ color: 'var(--cw-text-secondary)' }}>No indexed Work Space files yet.</div>
+          <div style={{ color: 'var(--cw-text-secondary)' }}>No files in Project Work Space yet.</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 'var(--cw-space-4)' }}>
             <DistributionChart

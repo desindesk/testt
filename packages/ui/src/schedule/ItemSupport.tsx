@@ -48,7 +48,7 @@ export const ItemSupport: React.FC<{
               return (
                 <li key={r.id} style={line}>
                   <span>{label}{r.status === 'active' ? '' : r.status === 'dismissed' ? ' · Dismissed' : ' · Stopped'}</span>
-                  {readOnly ? null : <Button size="sm" variant="ghost" aria-label={`Remove reminder ${label}`} onClick={() => act(actions.removeReminder(itemId, r.id))}>Remove</Button>}
+                  {readOnly ? null : <Button variant="ghost" aria-label={`Remove reminder ${label}`} onClick={() => act(actions.removeReminder(itemId, r.id))}>Remove</Button>}
                 </li>
               );
             })}
@@ -65,12 +65,12 @@ export const ItemSupport: React.FC<{
               {custom !== null ? (
                 <>
                   <DatePicker aria-label="Reminder time" allowClear={false} showTime={{ format: 'HH:mm' }} format="D MMM YYYY, HH:mm" value={dayjs(custom)} onChange={(next) => next && setCustom(next.format('YYYY-MM-DDTHH:mm'))} />
-                  <Button size="sm" variant="primary" onClick={() => { setAdding(false); setCustom(null); act(actions.addReminder(itemId, { reminderKind: 'fixed', remindAt: new Date(custom).toISOString() })); }}>Add</Button>
+                  <Button variant="primary" onClick={() => { setAdding(false); setCustom(null); act(actions.addReminder(itemId, { reminderKind: 'fixed', remindAt: new Date(custom).toISOString() })); }}>Add</Button>
                 </>
               ) : null}
-              <Button size="sm" variant="ghost" onClick={() => { setAdding(false); setCustom(null); }}>Cancel</Button>
+              <Button variant="ghost" onClick={() => { setAdding(false); setCustom(null); }}>Cancel</Button>
             </div>
-          ) : <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>+ Add reminder</Button>}
+          ) : <Button variant="secondary" onClick={() => setAdding(true)}>+ Add reminder</Button>}
         </section>
       ) : null}
       {show.attachments ? (
@@ -79,13 +79,13 @@ export const ItemSupport: React.FC<{
           <ul style={list}>
             {data?.attachments.map((file) => (
               <li key={file.id} style={line}>
-                {file.target ? <Button size="sm" variant="ghost" onClick={() => actions.openReference(file.target!)}>{file.displayName}</Button> : <span style={{ color: 'var(--cw-text-secondary)' }}>A file you cannot open</span>}
-                {canEdit && !readOnly ? <Button size="sm" variant="ghost" aria-label={`Remove attachment ${file.displayName ?? 'you cannot open'}`} onClick={() => act(actions.detach(itemId, file.id))}>Remove</Button> : null}
+                {file.target ? <Button variant="ghost" onClick={() => actions.openReference(file.target!)}>{file.displayName}</Button> : <span style={{ color: 'var(--cw-text-secondary)' }}>A file you cannot open</span>}
+                {canEdit && !readOnly ? <Button variant="ghost" aria-label={`Remove attachment ${file.displayName ?? 'you cannot open'}`} onClick={() => act(actions.detach(itemId, file.id))}>Remove</Button> : null}
               </li>
             ))}
           </ul>
           {data && !data.attachments.length && (!canEdit || readOnly) ? <span style={{ color: 'var(--cw-text-secondary)' }}>No files.</span> : null}
-          {canEdit && !readOnly ? <Button size="sm" variant="secondary" data-testid="add-attachment-btn" onClick={() => setPicking(true)}>+ Add attachment</Button> : null}
+          {canEdit && !readOnly ? <Button variant="secondary" data-testid="add-attachment-btn" onClick={() => setPicking(true)}>+ Add attachment</Button> : null}
           <ReferencePickerDialog open={picking} title="Add attachment" find={(query) => actions.findReferences(itemId, query, false)} onClose={() => setPicking(false)}
             onPick={async (target) => { await actions.attach(itemId, target.targetId); await load(); }} />
         </section>

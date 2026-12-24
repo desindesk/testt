@@ -10,7 +10,7 @@ import {
 } from '@cwos/domain';
 import {
   OrgSettingsGeneralPanel,
-  ProjectShell,
+  ProjectDashboardView, type ProjectDashboardPayload,
   StorageConnectionsPanel,
   WorkSpaceEntryItem,
   WorkSpaceView,
@@ -19,7 +19,10 @@ import {
 
 const BASE_PREFS: WorkSpaceViewPreferences = {
   showFolderCounts: true,
+  viewMode: 'details',
   sortBy: 'name',
+  sortDirection: 'asc',
+  hiddenColumns: [],
   columnOrder: ['description', 'stage', 'progress', 'referenceNumber', 'application'],
   columnWidths: {},
   expandedFolderKeys: []
@@ -161,7 +164,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         connections: []
       })
     );
-    expect(htmlEdit).toContain('Work Space starts empty');
+    expect(htmlEdit).toContain('No files in this Project yet');
     expect(htmlEdit).toContain('Add Files');
     expect(htmlEdit).toContain('Add Folder');
     expect(htmlEdit).toContain('New Folder');
@@ -176,13 +179,13 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         connections: []
       })
     );
-    expect(htmlView).toContain('Work Space (View Only)');
+    expect(htmlView).toContain('No files yet');
     expect(htmlView).not.toContain('Add Files');
     expect(htmlView).not.toContain('Add Folder');
     expect(htmlView).not.toContain('+ New Folder');
   });
 
-  it('renders nested folder headings, direct-only folder counts, repeated 6-column headers, standalone files, and ProjectShell Dashboard summary', () => {
+  it('renders nested folder headings, direct-only folder counts, one heading for all folders, standalone files, and ProjectShell Dashboard summary', () => {
     const connRoot = '22222222-2222-4222-8222-111111111111';
     const connSolo = '33333333-3333-4333-8333-111111111111';
     const entries: WorkSpaceEntryItem[] = [
@@ -200,6 +203,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         displayName: 'Brief.pdf',
         availability: 'available',
         hiddenFromSection: false,
+        fileSizeBytes: null,
         detectedApplication: 'PDF Document',
         description: 'Client Brief',
         stage: null,
@@ -225,6 +229,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         displayName: '01 Plans',
         availability: 'available',
         hiddenFromSection: false,
+        fileSizeBytes: null,
         detectedApplication: 'Folder',
         description: null,
         stage: null,
@@ -250,6 +255,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         displayName: 'EmptyArchive',
         availability: 'available',
         hiddenFromSection: false,
+        fileSizeBytes: null,
         detectedApplication: 'Folder',
         description: null,
         stage: null,
@@ -275,6 +281,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
         displayName: 'Level1.dwg',
         availability: 'available',
         hiddenFromSection: false,
+        fileSizeBytes: null,
         detectedApplication: 'AutoCAD',
         description: 'Ground floor plan',
         stage: 'Schematic Design',
@@ -315,54 +322,36 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
       })
     );
 
-    // Both standalone table and 01 Plans table render repeated column headers
-    const headerCount = html.split('ws-repeated-column-header').length - 1;
-    expect(headerCount).toBe(2);
+    // One heading for the whole list, however many folders it has (UX-106)
+    expect(html.split('ws-column-header').length - 1).toBe(1);
     expect(html).toContain('Brief.pdf');
     expect(html).toContain('01 Plans');
     // Direct-only count on DrawingsRoot: 0 direct files · 1 subfolder (NOT recursive Level1.dwg!)
-    expect(html).toContain('0 files · 1 subfolder');
+    expect(html).toContain('>1 folder<');
     // Direct-only count on 01 Plans: 1 file · 1 subfolder
-    expect(html).toContain('1 file · 1 subfolder');
+    expect(html).toContain('1 file, 1 folder');
     expect(html).toContain('Empty folder');
     expect(html).toContain('Name');
     expect(html).toContain('Description');
     expect(html).toContain('Stage');
     expect(html).toContain('Progress');
-    expect(html).toContain('Reference No.');
-    expect(html).toContain('Application');
-    expect(html).toContain('AutoCAD');
+    // Only the approved columns. The rest is in File Details (owner decision 2026-12-24).
+    for (const gone of ['Reference No.', 'A-100', 'Application', 'AutoCAD', 'Availability', 'Size', 'Modified']) expect(html, gone).not.toContain(gone);
     expect(html).not.toContain('Grid view');
 
+    // The numbers are on the Dashboard itself. The Project frame around it only holds the name and the tabs.
     const dashHtml = renderToStaticMarkup(
-      React.createElement(
-        ProjectShell,
-        {
-          projectName: 'North Wing Studio',
-          activeDestination: 'work_space',
-          dashboardOpen: true,
-          onOpenDashboard: () => undefined,
-          onCloseDashboard: () => undefined,
-          onSelectDestination: () => undefined,
-          onSubmitProjectAskSearch: () => undefined,
-          workSpaceSummary: {
-            totalVisibleFiles: 2,
-            byStage: [
-              { label: 'Schematic Design', count: 1 },
-              { label: 'Not set', count: 1 }
-            ],
-            byProgress: [
-              { label: 'Not set', count: 1 },
-              { label: 'Not Started', count: 0 },
-              { label: 'In Progress', count: 1 }
-            ]
-          },
-          dashboardContent: null
-        },
-        null
-      )
+      React.createElement(ProjectDashboardView, {
+        projectName: 'North Wing Studio',
+        chartsKey: 'test',
+        data: {
+          projectId: 'p', computedAt: '2026-12-24T08:00:00Z', upNext: [], needsAttention: [],
+          workSpace: { totalFiles: 2, hasSources: true, coverageIncomplete: false, unavailableConnections: 0, chartType: 'pie', progressBuckets: [{ label: 'Not set', count: 1 }, { label: 'Not Started', count: 0 }, { label: 'In Progress', count: 1 }], stageBuckets: [{ label: 'Schematic Design', count: 1 }, { label: 'Not set', count: 1 }] },
+          tasks: { activeCount: 0, overdueCount: 0, dueThisWeekCount: 0, unassignedCount: 0, highPriorityCount: 0 }, responsibility: { projectTeamMemberCount: 1, visibleEntities: [], omittedAssigneeCount: 0 }
+        } as ProjectDashboardPayload
+      })
     );
-    expect(dashHtml).toContain('2 visible files');
+    expect(dashHtml).toContain('Project Work Space (2 files)');
     expect(dashHtml).toContain('Not set: 1');
     expect(dashHtml).toContain('Not Started: 0');
     expect(dashHtml).toContain('In Progress: 1');

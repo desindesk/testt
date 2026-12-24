@@ -1,8 +1,6 @@
 import { useItemDrag } from '../components/useItemDrag';
-import { anchorPanelEnd } from '../components/anchorPanel';
-import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   EMPTY_TASK_FILTERS,
   TASK_PRIORITY_LABELS,
@@ -25,8 +23,14 @@ import {
 import { Button } from '../components/Button';
 import { LoadingRows } from '../components/Loading';
 import { DeleteIcon } from '../components/Icons';
-import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor } from '../components/Overlays';
-import { ContextualState, ToastUndoBanner } from '../components/StructureAndForms';
+import { DateInput } from '../components/DateInput';
+import { SelectionBar } from '../components/SelectionBar';
+import { SidePanel } from '../components/SidePanel';
+import { showToast } from '../components/Toast';
+import { useRowKeys } from '../components/useRowKeys';
+import { FilterChips, ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
+import { ContextMenu, PopoverMenu, contextMenuKeyboardAnchor, runSelectionShortcut, type MenuItem } from '../components/Overlays';
+import { ContextualState } from '../components/StructureAndForms';
 import { TaskDetailActions, TaskDetailPanel } from './TaskDetailPanel';
 import {
   AssigneePicker,
@@ -46,8 +50,8 @@ import {
   errorText,
   fieldStyle
 } from './TaskParts';
-import dayjs from 'dayjs';
-import { DatePicker, Input, Select, Checkbox } from 'antd';
+import { Input, Select, Checkbox, Popover, type InputRef } from 'antd';
+import { usePinItem } from '../components/PinRecords';
 
 export interface TaskCreateInput {
   /** Also becomes the Task's id, so an offline save and an online retry are one Task. */
@@ -93,6 +97,8 @@ export interface TasksWorkspaceProps extends TaskDetailActions {
   onCreateTask: (input: TaskCreateInput) => Promise<TaskSummaryRecord>;
   /** Resolves with the saved Task, or null when the change ended this person's access. */
   onUpdateTask: (task: TaskSummaryRecord, patch: TaskFieldPatch) => Promise<TaskSummaryRecord | null>;
+  /** Several Tasks at once. Each result says whether that Task changed. */
+  onUpdateTasks: (changes: Array<{ task: TaskSummaryRecord; patch: TaskFieldPatch }>) => Promise<Array<{ taskId: string; task: TaskSummaryRecord | null; error: string | null }>>;
   onTrashTask: (taskId: string) => Promise<void>;
   onRestoreTask: (taskId: string) => Promise<void>;
   onLoadTrashed: () => Promise<void>;
@@ -105,7 +111,6 @@ const NARROW_QUERY = '(max-width: 1023px)';
 /** Beside an open panel, columns need this much room before the title is squeezed; otherwise rows stack. */
 const TIGHT_WITH_PANEL_QUERY = '(max-width: 1535px)';
 const TRASH_RETENTION_DAYS = 30;
-const UNDO_VISIBLE_MS = 10_000;
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
@@ -125,6 +130,10 @@ const localDay = (iso: string, addDays = 0) => {
   return viewerCalendarDate(d);
 };
 
+const DUE_LABELS: Record<TaskDueFilter, string> = {
+  all: 'Any time', overdue: 'Overdue', due_today: 'Due today', upcoming: 'Upcoming', due_this_week: 'Due this week', no_due: 'No Due date'
+};
+
 export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
   const { scope, tasks, details, preferences: prefs, members, teams, projects, isOffline, pendingTaskIds } = props;
   const narrow = useMediaQuery(NARROW_QUERY);
@@ -133,20 +142,8 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
   const [creating, setCreating] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<TaskSummaryRecord | null>(null);
-  const [undo, setUndo] = useState<{ task: TaskSummaryRecord; previous: TaskStatus } | null>(null);
-
-  const [deleted, setDeleted] = useState<TaskSummaryRecord | null>(null);
-  useEffect(() => {
-    if (!deleted) return;
-    const timer = setTimeout(() => setDeleted(null), UNDO_VISIBLE_MS);
-    return () => clearTimeout(timer);
-  }, [deleted]);
-  useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), UNDO_VISIBLE_MS);
-    return () => clearTimeout(timer);
-  }, [undo]);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const rangeStart = useRef<string | null>(null);
 
   const groups = useMemo(
     () =>
@@ -166,6 +163,9 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
       }).filter((g) => g.tasks.length > 0),
     [tasks, scope, prefs, todayIso]
   );
+  const visibleTasks = groups.flatMap((g) => g.tasks);
+  // Only Tasks still in the list count, so nothing hidden by a filter is ever changed.
+  const selected = visibleTasks.filter((t) => chosen.includes(t.id));
   const orientation = computeProjectTasksOrientation(tasks, todayIso).summaryText;
   const drag = useItemDrag<TaskSummaryRecord>();
   // While a Task is held, show every group it could go to, including empty ones.
@@ -206,16 +206,52 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
     }, 'The Task could not be saved');
 
   const changeStatus = async (task: TaskSummaryRecord, next: TaskStatus) => {
-    setUndo(null);
     await run(async () => {
       const saved = await props.onUpdateTask(task, { status: next });
-      if (saved && next === 'completed') setUndo({ task: saved, previous: task.status });
+      if (saved && next === 'completed') showToast('Task done', () => patchTask(saved, { status: task.status }));
     }, 'The Status could not be changed');
   };
 
+  /** Trash keeps a Task for 30 days, so deleting asks nothing and offers Undo (UX-122). */
+  const deleteTask = (task: TaskSummaryRecord) =>
+    void run(async () => {
+      await props.onTrashTask(task.id);
+      showToast('Task moved to Trash', () => run(() => props.onRestoreTask(task.id), 'The Task could not be restored. It is in Trash'));
+    }, 'The Task could not be deleted');
+
+  const changeSelected = (patchFor: (task: TaskSummaryRecord) => TaskFieldPatch, before: (task: TaskSummaryRecord) => TaskFieldPatch, done: string) =>
+    run(async () => {
+      const targets = selected;
+      const results = await props.onUpdateTasks(targets.map((task) => ({ task, patch: patchFor(task) })));
+      const failed = results.filter((r) => r.error);
+      const saved = results.flatMap((r) => (r.task ? [r.task] : []));
+      const names = failed.map((r) => targets.find((t) => t.id === r.taskId)?.title ?? 'Task');
+      setChosen(failed.map((r) => r.taskId));
+      if (failed.length) setError(`${failed.length} of ${results.length} Tasks did not change: ${names.join(', ')}. ${failed[0]!.error}`);
+      if (saved.length) {
+        showToast(`${saved.length} ${saved.length === 1 ? 'Task' : 'Tasks'} ${done}`, () => run(async () => {
+          const back = await props.onUpdateTasks(saved.map((task) => ({ task, patch: before(targets.find((t) => t.id === task.id)!) })));
+          const kept = back.filter((r) => r.error);
+          if (kept.length) setError(`${kept.length} ${kept.length === 1 ? 'Task was' : 'Tasks were'} not changed back. ${kept[0]!.error}`);
+        }, 'The Tasks could not be changed back'));
+      }
+    }, 'The Tasks could not be changed');
+
   const openTask = (taskId: string) => {
     setCreating(false);
+    setChosen([]);
     void run(() => props.onSelectTask(taskId), 'This Task could not be opened');
+  };
+  const toggleChosen = (taskId: string) => {
+    rangeStart.current = taskId;
+    setChosen((prev) => (prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]));
+  };
+  const chooseRange = (taskId: string) => {
+    const ids = visibleTasks.map((t) => t.id);
+    const from = Math.max(0, ids.indexOf(rangeStart.current ?? details?.task.id ?? taskId));
+    const to = ids.indexOf(taskId);
+    if (rangeStart.current === null) rangeStart.current = ids[from] ?? taskId;
+    setChosen(ids.slice(Math.min(from, to), Math.max(from, to) + 1));
   };
 
   const openCreate = () => {
@@ -226,17 +262,22 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
 
   useWorkspaceShortcut('createTask', props.canCreateTask && !recovering && !creating && !details, openCreate);
 
-  const filtersActive =
-    prefs.filters.assigneeIds.length > 0 ||
-    (scope === 'my_work' && prefs.filters.projectIds.length > 0) ||
-    prefs.filters.priorities.length > 0 ||
-    prefs.filters.due !== 'all' ||
-    prefs.filters.statuses.length > 0;
-  const clearFilters = () =>
-    void run(() => props.onUpdatePreferences({ filters: EMPTY_TASK_FILTERS }), 'Filters could not be cleared');
+  const f = prefs.filters;
+  const savePrefs = (patch: Partial<TaskViewPreferences>) => void run(() => props.onUpdatePreferences(patch), 'View could not be saved');
+  const setFilter = (patch: Partial<TaskSavedFilters>) => savePrefs({ filters: { ...f, ...patch } });
+  const clearFilters = () => savePrefs({ filters: EMPTY_TASK_FILTERS });
+  const assigneeName = (id: string) => id === '__unassigned__' ? 'Unassigned' : teams.find((t) => t.teamId === id)?.name ?? members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
+  const chips = [
+    ...f.assigneeIds.map((id) => ({ id: `a-${id}`, label: `Assignee: ${assigneeName(id)}`, onRemove: () => setFilter({ assigneeIds: f.assigneeIds.filter((x) => x !== id) }) })),
+    ...(scope === 'my_work' ? f.projectIds.map((id) => ({ id: `p-${id}`, label: `Project: ${id === '__standalone__' ? 'None' : projects.find((p) => p.projectId === id)?.name ?? 'Unavailable'}`, onRemove: () => setFilter({ projectIds: f.projectIds.filter((x) => x !== id) }) })) : []),
+    ...f.priorities.map((id) => ({ id: `r-${id}`, label: `Priority: ${TASK_PRIORITY_LABELS[id]}`, onRemove: () => setFilter({ priorities: f.priorities.filter((x) => x !== id) }) })),
+    ...(f.due !== 'all' ? [{ id: 'due', label: `Due: ${DUE_LABELS[f.due]}`, onRemove: () => setFilter({ due: 'all' }) }] : []),
+    ...f.statuses.map((id) => ({ id: `s-${id}`, label: `Status: ${TASK_STATUS_LABELS[id]}`, onRemove: () => setFilter({ statuses: f.statuses.filter((x) => x !== id) }) }))
+  ];
 
   const panelOpen = creating || Boolean(details);
   const conflicts = props.conflicts.filter((c) => tasks.some((t) => t.id === c.taskId));
+  const every = (allowed: (task: TaskSummaryRecord) => boolean) => !isOffline && selected.every((t) => allowed(t) && !pendingTaskIds.has(t.id));
 
   return (
     <section
@@ -245,48 +286,66 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
-            {scope === 'project' ? 'Project Tasks' : 'Tasks'}
-          </h1>
+          {scope === 'project' ? <h2 className="cw-page-title">Tasks</h2> : <h1>Tasks</h1>}
           {scope === 'project' && props.loadState === 'ready' ? (
-            <p
-              data-testid="project-tasks-orientation"
-              style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}
-            >
+            <p data-testid="project-tasks-orientation" style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               {orientation}
             </p>
           ) : null}
         </div>
         <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start' }}>
           {props.canCreateTask && !recovering ? (
-            <Button variant="primary" size="sm" data-testid="new-task-btn" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
+            <Button variant="primary" data-testid="new-task-btn" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
               + New Task
             </Button>
           ) : null}
-          <ViewMenu
-            scope={scope}
-            prefs={prefs}
-            members={members}
-            teams={teams}
-            projects={projects}
-            recovering={recovering}
-            isOffline={isOffline}
-            onChange={(patch) => void run(() => props.onUpdatePreferences(patch), 'View could not be saved')}
-            onToggleRecovery={() => {
-              setRecovering(!recovering);
-              setCreating(false);
-              void props.onSelectTask(null);
-              if (!recovering) void run(props.onLoadTrashed, 'Recently deleted could not be loaded');
-            }}
-          />
+          <ViewPanel ariaLabel="Task view">
+            {(close) => (
+              <>
+                {recovering ? null : (
+                  <>
+                    <ViewSelect label="Group by" value={prefs.groupBy} onChange={(v) => savePrefs({ groupBy: v as TaskGroupBy })} options={[
+                      ['status', 'Status'], ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []), ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'None']]} />
+                    <ViewSelect label="Sort" value={prefs.sortBy} onChange={(v) => savePrefs({ sortBy: v as TaskSortBy })} options={[
+                      ['due_date', 'Due date'], ['priority', 'Priority'], ['updated_at', 'Recently updated'], ['title', 'Title']]} />
+                    <Checkbox checked={prefs.showCompleted} onChange={(e) => savePrefs({ showCompleted: e.target.checked })}>Show completed</Checkbox>
+                    <ViewHeading>Filters</ViewHeading>
+                    <ViewSelect label="Assignee" value={f.assigneeIds[0] ?? ''} onChange={(v) => setFilter({ assigneeIds: v ? [v] : [] })} options={[
+                      ['', 'Anyone'], ['__unassigned__', 'Unassigned'], ...teams.map((t) => [t.teamId, `${t.name} (Team)`] as const), ...members.map((m) => [m.membershipId, m.displayName] as const)]} />
+                    {scope === 'my_work' ? (
+                      <ViewSelect label="Project" value={f.projectIds[0] ?? ''} onChange={(v) => setFilter({ projectIds: v ? [v] : [] })} options={[
+                        ['', 'Any Project'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
+                    ) : null}
+                    <ViewSelect label="Priority" value={f.priorities[0] ?? ''} onChange={(v) => setFilter({ priorities: v ? [v as TaskPriority] : [] })} options={[
+                      ['', 'Any Priority'], ...TASK_PRIORITY_ORDER.map((p) => [p, TASK_PRIORITY_LABELS[p]] as const)]} />
+                    <ViewSelect label="Due" value={f.due} onChange={(v) => setFilter({ due: v as TaskDueFilter })} options={Object.entries(DUE_LABELS)} />
+                    <ViewSelect label="Status" value={f.statuses[0] ?? ''} onChange={(v) => setFilter({ statuses: v ? [v as TaskStatus] : [] })} options={[
+                      ['', 'Any Status'], ...TASK_STATUS_ORDER.map((s) => [s, TASK_STATUS_LABELS[s]] as const)]} />
+                    <ViewHeading>Columns</ViewHeading>
+                    {(['status', 'project', 'assignee', 'due', 'priority'] as const).filter((c) => scope === 'my_work' || c !== 'project').map((c) => (
+                      <Checkbox key={c} checked={prefs.visibleColumns[c]} onChange={(e) => savePrefs({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })}>
+                        {{ status: 'Status', project: 'Project', assignee: 'Assignee', due: 'Due', priority: 'Priority' }[c]}
+                      </Checkbox>
+                    ))}
+                  </>
+                )}
+                <Button disabled={isOffline && !recovering} onClick={() => {
+                  close();
+                  setRecovering(!recovering);
+                  setCreating(false);
+                  setChosen([]);
+                  void props.onSelectTask(null);
+                  if (!recovering) void run(props.onLoadTrashed, 'Trash could not be loaded');
+                }}>
+                  {recovering ? 'Back to Tasks' : 'Trash'}
+                </Button>
+              </>
+            )}
+          </ViewPanel>
         </div>
       </div>
 
-      {error ? (
-        <Notice kind="error" onDismiss={() => setError(null)}>
-          {error}
-        </Notice>
-      ) : null}
+      {error ? <Notice kind="error" onDismiss={() => setError(null)}>{error}</Notice> : null}
       {conflicts.map((c) => (
         <ConflictNotice
           key={c.conflictId}
@@ -298,175 +357,171 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
           }
         />
       ))}
-      {filtersActive && !recovering ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', fontSize: '13px' }}>
-          <span style={{ color: 'var(--cw-text-secondary)' }}>Filters are on</span>
-          <Button size="sm" variant="ghost" onClick={clearFilters}>
-            Clear filters
-          </Button>
-        </div>
+      {recovering ? null : <FilterChips chips={chips} onClear={clearFilters} />}
+
+      {recovering ? (
+        <TrashedTasks
+          tasks={props.trashedTasks}
+          todayIso={todayIso}
+          isOffline={isOffline}
+          onRestore={(id) => void run(() => props.onRestoreTask(id), 'The Task could not be restored')}
+        />
+      ) : props.loadState === 'loading' && tasks.length === 0 ? (
+        <LoadingRows label="Loading Tasks" rowHeight={36} />
+      ) : props.loadState === 'error' && tasks.length === 0 ? (
+        <ContextualState
+          kind="error"
+          title="Tasks could not be loaded"
+          message="Check your connection and try again."
+          action={<Button onClick={() => void props.onReload()}>Try again</Button>}
+        />
+      ) : groups.length === 0 ? (
+        chips.length ? (
+          <ContextualState kind="empty" title="No Tasks match these filters" message="" action={<Button onClick={clearFilters}>Clear filters</Button>} />
+        ) : (
+          <ContextualState
+            kind="empty"
+            title="No active Tasks"
+            message={scope === 'my_work' ? 'Tasks assigned to you or your Teams, and standalone Tasks you create, appear here.' : 'Tasks in this Project appear here.'}
+            action={props.canCreateTask ? <Button variant="primary" onClick={openCreate}>+ New Task</Button> : undefined}
+          />
+        )
+      ) : (
+        <TaskList
+          groups={shownGroups}
+          dropOn={(key) => drag.target(key, ([task]) => (groupPatch(task, key) ? 'move' : null), ([task]) => {
+            const patch = groupPatch(task, key);
+            if (!task || !patch) return;
+            if (patch.status) void changeStatus(task, patch.status);
+            else void patchTask(task, patch);
+          })}
+          dragTask={(task) => drag.source(!isOffline && ['status', 'priority', 'project'].includes(prefs.groupBy) &&
+            (task.permissions.canEditCoreFields || task.permissions.canProgressStatus || task.permissions.canEditProject), () => [task])}
+          showLabels={prefs.groupBy !== 'none'}
+          columns={{ ...prefs.visibleColumns, project: scope === 'my_work' && prefs.visibleColumns.project }}
+          todayIso={todayIso}
+          stacked={narrow || (panelOpen && tightWithPanel)}
+          openId={details?.task.id ?? null}
+          chosen={chosen}
+          pendingTaskIds={pendingTaskIds}
+          isOffline={isOffline}
+          onOpen={openTask}
+          onToggle={toggleChosen}
+          onRange={chooseRange}
+          onChooseAll={() => setChosen(visibleTasks.map((t) => t.id))}
+          onClearChosen={() => setChosen([])}
+          onStatusChange={(t, s) => void changeStatus(t, s)}
+          onDelete={deleteTask}
+          onAddToBoard={props.onAddToBoard}
+        />
+      )}
+
+      {selected.length > 0 && !recovering ? (
+        <SelectionBar count={selected.length} noun="Task" onClear={() => setChosen([])}>
+          <AssignSelected members={members} teams={teams} disabled={!every((t) => t.permissions.canEditAssignees)}
+            onAssign={(next) => void changeSelected(() => ({ assigneeMembershipIds: next.memberIds, assigneeTeamIds: next.teamIds }),
+              (t) => ({ assigneeMembershipIds: t.directAssignees.map((m) => m.membershipId), assigneeTeamIds: t.assignedTeams.map((x) => x.teamId) }), 'reassigned')} />
+          <span style={{ width: 150 }}>
+            <DateInput aria-label="Due date for the selected Tasks" placeholder="Due date" value={null} disabled={!every((t) => t.permissions.canEditCoreFields)}
+              onChange={(dueDate) => { if (dueDate) void changeSelected(() => ({ dueDate }), (t) => ({ dueDate: t.dueDate }), 'moved to a new Due date'); }} />
+          </span>
+          <PopoverMenu triggerLabel="Priority" ariaLabel="Priority for the selected Tasks" disabled={!every((t) => t.permissions.canEditCoreFields)}
+            items={TASK_PRIORITY_ORDER.map((priority) => ({ id: priority, label: TASK_PRIORITY_LABELS[priority], onSelect: () => void changeSelected(() => ({ priority }), (t) => ({ priority: t.priority }), 'changed') }))} />
+          <Button disabled={!every((t) => t.status === 'completed' || t.permissions.allowedStatuses.includes('completed'))}
+            onClick={() => void changeSelected(() => ({ status: 'completed' }), (t) => ({ status: t.status }), 'done')}>Done</Button>
+        </SelectionBar>
       ) : null}
 
-      <div style={{ display: 'flex', gap: 'var(--cw-space-4)', alignItems: 'flex-start' }}>
-        {/* Stays mounted behind a narrow takeover so list state and scroll survive closing the panel. */}
-        <div style={{ flex: 1, minWidth: 0, display: narrow && panelOpen ? 'none' : 'block' }}>
-          {recovering ? (
-            <RecentlyDeleted
-              tasks={props.trashedTasks}
-              todayIso={todayIso}
-              isOffline={isOffline}
-              onRestore={(id) => void run(() => props.onRestoreTask(id), 'The Task could not be restored')}
-            />
-          ) : props.loadState === 'loading' && tasks.length === 0 ? (
-            <LoadingRows label="Loading Tasks" rowHeight={36} />
-          ) : props.loadState === 'error' && tasks.length === 0 ? (
-            <ContextualState
-              kind="error"
-              title="Tasks could not be loaded"
-              message="Check your connection and try again."
-              action={<Button onClick={() => void props.onReload()}>Try again</Button>}
-            />
-          ) : groups.length === 0 ? (
-            filtersActive ? (
-              <ContextualState
-                kind="empty"
-                title="No Tasks match these filters"
-                message=""
-                action={<Button onClick={clearFilters}>Clear filters</Button>}
-              />
-            ) : (
-              <ContextualState
-                kind="empty"
-                title="No active Tasks"
-                message={
-                  scope === 'my_work'
-                    ? 'Tasks assigned to you or your Teams, and standalone Tasks you create, appear here.'
-                    : 'Tasks in this Project appear here.'
-                }
-              />
-            )
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              {shownGroups.map((group) => (
-                <TaskGroup
-                  key={group.key}
-                  drop={drag.target(group.key, ([task]) => (groupPatch(task, group.key) ? 'move' : null), ([task]) => {
-                    const patch = groupPatch(task, group.key);
-                    if (!task || !patch) return;
-                    if (patch.status) void changeStatus(task, patch.status);
-                    else void patchTask(task, patch);
-                  })}
-                  dragTask={(task) => drag.source(!isOffline && ['status', 'priority', 'project'].includes(prefs.groupBy) &&
-                    (task.permissions.canEditCoreFields || task.permissions.canProgressStatus || task.permissions.canEditProject), () => [task])}
-                  label={group.label}
-                  showLabel={prefs.groupBy !== 'none'}
-                  tasks={group.tasks}
-                  columns={{ ...prefs.visibleColumns, project: scope === 'my_work' && prefs.visibleColumns.project }}
-                  todayIso={todayIso}
-                  stacked={narrow || (panelOpen && tightWithPanel)}
-                  selectedId={details?.task.id ?? null}
-                  pendingTaskIds={pendingTaskIds}
-                  isOffline={isOffline}
-                  onOpen={openTask}
-                  onStatusChange={(t, s) => void changeStatus(t, s)}
-                  onDelete={setDeleting}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        {creating ? (
-          <CreatePanel
-            scope={scope}
-            narrow={narrow}
-            projectId={props.currentProjectId}
-            projectName={props.currentProjectName}
-            members={members}
-            teams={teams}
-            projects={projects}
-            onCancel={() => setCreating(false)}
-            onCreate={async (input) => {
-              const created = await props.onCreateTask(input);
-              setCreating(false);
-              // The Task exists now; failing to open it must not look like a failed creation.
-              await props.onSelectTask(created.id).catch(() => undefined);
-            }}
-          />
-        ) : details ? (
-          <TaskDetailPanel
-            key={details.task.id}
-            {...props}
-            details={details}
-            todayIso={todayIso}
-            narrow={narrow}
-            isPending={pendingTaskIds.has(details.task.id)}
-            onPatch={(patch) => patchTask(details.task, patch)}
-            onStatusChange={(next) => changeStatus(details.task, next)}
-            onDelete={() => setDeleting(details.task)}
-            onClose={() => void props.onSelectTask(null)}
-          />
-        ) : null}
-      </div>
-
-      <ConfirmDialog
-        open={deleting !== null}
-        title="Delete Task?"
-        consequence={`"${deleting?.title ?? ''}" moves to Recently deleted and its reminders stop. To keep a record of work that is no longer needed, set its Status to Cancelled instead.`}
-        confirmLabel="Delete Task"
-        destructive
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => {
-          const target = deleting;
-          setDeleting(null);
-          if (target) void run(async () => {
-            await props.onTrashTask(target.id);
-            setUndo(null);
-            setDeleted(target);
-          }, 'The Task could not be deleted');
-        }}
-      />
-      {deleted ? (
-        <ToastUndoBanner message="Task deleted" onDismiss={() => setDeleted(null)} onUndo={() => {
-          setDeleted(null);
-          void run(() => props.onRestoreTask(deleted.id), 'The Task could not be restored. It is in Recently deleted');
-        }} />
-      ) : null}
-      {undo && !deleted ? (
-        <ToastUndoBanner
-          message="Task completed"
-          onUndo={() => {
-            const { task, previous } = undo;
-            setUndo(null);
-            void patchTask(task, { status: previous });
+      {creating ? (
+        <CreatePanel
+          scope={scope}
+          projectId={props.currentProjectId}
+          projectName={props.currentProjectName}
+          members={members}
+          teams={teams}
+          projects={projects}
+          onCancel={() => setCreating(false)}
+          onCreate={async (input, another) => {
+            const created = await props.onCreateTask(input);
+            if (another) return;
+            setCreating(false);
+            // The Task exists now; failing to open it must not look like a failed creation.
+            await props.onSelectTask(created.id).catch(() => undefined);
           }}
-          onDismiss={() => setUndo(null)}
+        />
+      ) : details ? (
+        <TaskDetailPanel
+          key={details.task.id}
+          {...props}
+          details={details}
+          todayIso={todayIso}
+          isPending={pendingTaskIds.has(details.task.id)}
+          onPatch={(patch) => patchTask(details.task, patch)}
+          onStatusChange={(next) => changeStatus(details.task, next)}
+          onDelete={() => deleteTask(details.task)}
+          onClose={() => void props.onSelectTask(null)}
         />
       ) : null}
     </section>
   );
 };
 
-const TaskGroup: React.FC<{
-  drop: object;
+/** Chooses who the selected Tasks go to. It replaces their assignees, which Undo brings back. */
+const AssignSelected: React.FC<{
+  members: TaskMemberOption[]; teams: TaskTeamOption[]; disabled: boolean; onAssign: (next: { memberIds: string[]; teamIds: string[] }) => void;
+}> = ({ members, teams, disabled, onAssign }) => {
+  const [open, setOpen] = useState(false);
+  const [next, setNext] = useState<{ memberIds: string[]; teamIds: string[] }>({ memberIds: [], teamIds: [] });
+  return (
+    <Popover open={open} trigger="click" placement="top" onOpenChange={(show) => { setOpen(show); if (show) setNext({ memberIds: [], teamIds: [] }); }}
+      content={(
+        <div role="dialog" aria-label="Assign the selected Tasks" style={{ width: 260, display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+          <AssigneePicker members={members} teams={teams} {...next} onChange={setNext} />
+          <Button variant="primary" disabled={next.memberIds.length + next.teamIds.length === 0} onClick={() => { setOpen(false); onAssign(next); }}>Assign</Button>
+        </div>
+      )}>
+      <Button disabled={disabled} aria-haspopup="dialog" aria-expanded={open}>Assign</Button>
+    </Popover>
+  );
+};
+
+/** A round checkbox that finishes the Task in one click (UX-119). The Status list stays for the other states. */
+const DoneCheck: React.FC<{ task: TaskSummaryRecord; onChange: (next: TaskStatus) => void }> = ({ task, onChange }) => {
+  const done = task.status === 'completed';
+  const next: TaskStatus = done ? 'open' : 'completed';
+  return (
+    <span className="cw-round-check" onClick={(e) => e.stopPropagation()}>
+      <Checkbox checked={done} aria-label={`Done: ${task.title}`} disabled={!task.permissions.allowedStatuses.includes(next)} onChange={() => onChange(next)} />
+    </span>
+  );
+};
+
+const TaskList: React.FC<{
+  groups: Array<{ key: string; label: string; tasks: TaskSummaryRecord[] }>;
+  dropOn: (key: string) => object;
   dragTask: (task: TaskSummaryRecord) => object;
-  label: string;
-  showLabel: boolean;
-  tasks: TaskSummaryRecord[];
+  showLabels: boolean;
   columns: TaskViewPreferences['visibleColumns'];
   todayIso: string;
   stacked: boolean;
-  selectedId: string | null;
+  openId: string | null;
+  chosen: string[];
   pendingTaskIds: ReadonlySet<string>;
   isOffline: boolean;
   onOpen: (taskId: string) => void;
+  onToggle: (taskId: string) => void;
+  onRange: (taskId: string) => void;
+  onChooseAll: () => void;
+  onClearChosen: () => void;
   onStatusChange: (task: TaskSummaryRecord, next: TaskStatus) => void;
   onDelete: (task: TaskSummaryRecord) => void;
+  onAddToBoard?: (task: { id: string; title: string; projectId: string | null }) => void;
 }> = (p) => {
   const [contextMenu, setContextMenu] = useState<{ task: TaskSummaryRecord; x: number; y: number } | null>(null);
-  const menuTask = contextMenu ? p.tasks.find((task) => task.id === contextMenu.task.id) : undefined;
+  const menuTask = contextMenu ? p.groups.flatMap((g) => g.tasks).find((task) => task.id === contextMenu.task.id) : undefined;
   const touchTimerRef = useRef<number | null>(null);
   const longPressOpened = useRef(false);
+  const keys = useRowKeys((row, event) => { if (event.shiftKey) p.onRange(row.dataset.row!); });
   const clearTouchTimer = () => {
     if (touchTimerRef.current !== null) {
       window.clearTimeout(touchTimerRef.current);
@@ -475,7 +530,6 @@ const TaskGroup: React.FC<{
   };
   useEffect(() => () => clearTouchTimer(), []);
 
-  const cell: React.CSSProperties = { padding: 'var(--cw-space-2)', textAlign: 'left', verticalAlign: 'middle' };
   const due = (t: TaskSummaryRecord) => {
     if (!t.dueDate) return null;
     const overdue = isTaskOverdue(t, p.todayIso);
@@ -499,36 +553,44 @@ const TaskGroup: React.FC<{
   );
   const rowProps = (t: TaskSummaryRecord) => ({
     'data-testid': 'task-row',
+    'data-row': t.id,
     'data-task-id': t.id,
-    'data-selected': p.selectedId === t.id ? 'true' : 'false',
+    'data-selected': p.openId === t.id ? 'true' : 'false',
     'data-can-delete': t.permissions.canDelete ? 'true' : 'false',
     className: 'cw-task-row',
     ...p.dragTask(t),
-    tabIndex: 0,
     'aria-label': t.title,
-    onClick: () => {
-      if (t.permissions.canView) p.onOpen(t.id);
+    'aria-selected': p.chosen.includes(t.id),
+    onClick: (e: React.MouseEvent<HTMLElement>) => {
+      if (e.ctrlKey || e.metaKey) p.onToggle(t.id);
+      else if (e.shiftKey) p.onRange(t.id);
+      else if (p.chosen.length > 0 && window.matchMedia('(pointer: coarse)').matches) p.onToggle(t.id);
+      else if (t.permissions.canView) p.onOpen(t.id);
     },
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
       if (e.target !== e.currentTarget) return;
+      if (p.chosen.length > 0 || e.key !== 'Escape') {
+        if (runSelectionShortcut(e, p.onChooseAll, p.onClearChosen)) return;
+      }
+      if (e.key === ' ' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        p.onToggle(t.id);
+        return;
+      }
       if ((e.key === 'Enter' || e.key === ' ') && t.permissions.canView) {
         e.preventDefault();
         p.onOpen(t.id);
         return;
       }
-      // Delete asks first: it opens the same confirmation as the Delete Task menu action.
       if (e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && t.permissions.canDelete && !p.isOffline) {
         e.preventDefault();
         p.onDelete(t);
         return;
       }
-      if (t.permissions.canDelete) {
-        const anchor = contextMenuKeyboardAnchor(e);
-        if (anchor) setContextMenu({ task: t, ...anchor });
-      }
+      const anchor = contextMenuKeyboardAnchor(e);
+      if (anchor) setContextMenu({ task: t, ...anchor });
     },
     onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
-      if (!t.permissions.canDelete) return;
       e.preventDefault();
       e.stopPropagation();
       setContextMenu({ task: t, x: e.clientX, y: e.clientY });
@@ -536,11 +598,9 @@ const TaskGroup: React.FC<{
     onTouchStart: (e: React.TouchEvent<HTMLElement>) => {
       clearTouchTimer();
       longPressOpened.current = false;
-      if (!t.permissions.canDelete || e.touches.length !== 1 ||
+      if (e.touches.length !== 1 ||
         (e.target instanceof Element && e.target.closest('button, input, select, textarea, a'))) return;
-      const touch = e.touches[0]!;
-      const x = touch.clientX;
-      const y = touch.clientY;
+      const { clientX: x, clientY: y } = e.touches[0]!;
       touchTimerRef.current = window.setTimeout(() => {
         touchTimerRef.current = null;
         longPressOpened.current = true;
@@ -558,297 +618,112 @@ const TaskGroup: React.FC<{
       longPressOpened.current = false;
     }
   });
-  const keepClick = (e: React.SyntheticEvent) => e.stopPropagation();
+  const pinItem = usePinItem();
+  const menuItems = (t: TaskSummaryRecord): MenuItem[] => [
+    { id: 'open', label: 'Open', disabled: !t.permissions.canView, onSelect: () => p.onOpen(t.id) },
+    { id: 'select', label: p.chosen.includes(t.id) ? 'Deselect' : 'Select', onSelect: () => p.onToggle(t.id) },
+    ...(t.lifecycle === 'trashed' || !t.permissions.canView ? [] : pinItem({ kind: 'task', id: t.id, projectId: t.projectId ?? null, label: t.title })),
+    ...(p.onAddToBoard && !p.isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => p.onAddToBoard!(t) }] : []),
+    ...(t.permissions.canDelete ? [{ id: 'delete', label: 'Delete Task', deleteShortcut: true, icon: <DeleteIcon size={16} />, disabled: p.isOffline, testId: `task-context-delete-${t.id}`, onSelect: () => p.onDelete(t) }] : [])
+  ];
+  const stop = { onClick: (e: React.SyntheticEvent) => e.stopPropagation() };
+  const heads = (['status', 'project', 'assignee', 'due', 'priority'] as const).filter((c) => p.columns[c]);
+  const width = { status: '140px', project: '16%', assignee: '18%', due: '130px', priority: '96px' };
 
   return (
-    <section aria-label={p.label} data-testid="task-group" {...p.drop}>
-      {p.showLabel ? (
-        <h2 style={{ margin: '0 0 6px', fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-secondary)' }}>
-          {p.label} <span style={{ color: 'var(--cw-text-muted)', fontWeight: 400 }}>{p.tasks.length}</span>
-        </h2>
-      ) : null}
-      {p.tasks.length === 0 ? <p className="cw-menu-note">Drop here</p> : p.stacked ? (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {p.tasks.map((t) => (
-            <li
-              key={t.id}
-              {...rowProps(t)}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 'var(--cw-space-2)',
-                padding: '10px 4px',
-                borderBottom: '1px solid var(--cw-border-subtle)',
-                fontSize: '13px',
-                cursor: 'pointer',
-                background: p.selectedId === t.id ? 'var(--cw-bg-active-soft)' : undefined
-              }}
-            >
-              <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div style={{ fontWeight: 500, fontSize: '14px' }}>{title(t)}</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', alignItems: 'center' }}>
-                  {p.columns.status ? (
-                    <span onClick={keepClick} onMouseDown={keepClick} onContextMenu={keepClick} onKeyDown={keepClick}>
-                      {status(t)}
-                    </span>
-                  ) : null}
-                  {p.columns.project && t.projectName ? <span>{t.projectName}</span> : null}
-                  {p.columns.assignee ? <span>{assigneeSummary(t)}</span> : null}
-                  {p.columns.due ? due(t) : null}
-                  {p.columns.priority && t.priority !== 'none' ? (
-                    <span style={PRIORITY_STYLE[t.priority]}>{TASK_PRIORITY_LABELS[t.priority]}</span>
-                  ) : null}
-                </div>
+    <>
+      {p.stacked ? (
+        <div {...keys} data-testid="task-list">
+          {p.groups.map((group) => (
+            <section key={group.key} aria-label={group.label} data-testid="task-group" {...p.dropOn(group.key)}>
+              {p.showLabels ? (
+                <h3 style={{ margin: '14px 0 6px', fontSize: '13px', fontWeight: 600 }}>
+                  {group.label} <span style={{ color: 'var(--cw-text-secondary)', fontWeight: 400 }}>{group.tasks.length}</span>
+                </h3>
+              ) : null}
+              {group.tasks.length === 0 ? <p className="cw-menu-note">Drop here</p> : null}
+              <div role="listbox" aria-multiselectable="true" aria-label={group.label}>
+                {group.tasks.map((t) => (
+                  <div key={t.id} role="option" {...rowProps(t)} style={{ display: 'flex', gap: 'var(--cw-space-2)', padding: '10px 4px', borderBottom: '1px solid var(--cw-border-subtle)', fontSize: '13px' }}>
+                    <DoneCheck task={t} onChange={(s) => p.onStatusChange(t, s)} />
+                    <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <div style={{ fontWeight: 500, fontSize: '14px' }}>{title(t)}</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', alignItems: 'center' }}>
+                        {p.columns.status ? <span {...stop}>{status(t)}</span> : null}
+                        {p.columns.project && t.projectName ? <span>{t.projectName}</span> : null}
+                        {p.columns.assignee ? <span>{assigneeSummary(t)}</span> : null}
+                        {p.columns.due ? due(t) : null}
+                        {p.columns.priority && t.priority !== 'none' ? <span style={PRIORITY_STYLE[t.priority]}>{TASK_PRIORITY_LABELS[t.priority]}</span> : null}
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </li>
+            </section>
           ))}
-        </ul>
+        </div>
       ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', tableLayout: 'fixed' }}>
-          <thead>
-            <tr style={{ color: 'var(--cw-text-muted)', fontSize: '12px' }}>
-              <th style={cell}>Task title</th>
-              {p.columns.status ? <th style={{ ...cell, width: '120px' }}>Status</th> : null}
-              {p.columns.project ? <th style={{ ...cell, width: '16%' }}>Project</th> : null}
-              {p.columns.assignee ? <th style={{ ...cell, width: '18%' }}>Assignee</th> : null}
-              {p.columns.due ? <th style={{ ...cell, width: '120px' }}>Due</th> : null}
-              {p.columns.priority ? <th style={{ ...cell, width: '84px' }}>Priority</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {p.tasks.map((t) => (
-              <tr
-                key={t.id}
-                {...rowProps(t)}
-                style={{
-                  borderTop: '1px solid var(--cw-border-subtle)',
-                  cursor: 'pointer',
-                  background: p.selectedId === t.id ? 'var(--cw-bg-active-soft)' : undefined
-                }}
-              >
-                <td style={{ ...cell, fontWeight: 500 }}>{title(t)}</td>
-                {p.columns.status ? (
-                  <td style={cell}>
-                    <span onClick={keepClick} onMouseDown={keepClick} onContextMenu={keepClick} onKeyDown={keepClick}>
-                      {status(t)}
-                    </span>
-                  </td>
-                ) : null}
-                {p.columns.project ? <td style={cell}>{t.projectName}</td> : null}
-                {p.columns.assignee ? <td style={cell}>{assigneeSummary(t)}</td> : null}
-                {p.columns.due ? <td style={cell}>{due(t)}</td> : null}
-                {p.columns.priority ? (
-                  <td style={{ ...cell, ...PRIORITY_STYLE[t.priority] }}>{TASK_PRIORITY_LABELS[t.priority]}</td>
-                ) : null}
+        <div {...keys} data-testid="task-list">
+          <table className="cw-list-table" role="grid" aria-multiselectable="true" aria-label="Tasks">
+            <thead>
+              <tr>
+                <th style={{ width: '40px' }}><span className="cw-sr-only">Done</span></th>
+                <th>Task title</th>
+                {heads.map((c) => <th key={c} style={{ width: width[c] }}>{{ status: 'Status', project: 'Project', assignee: 'Assignee', due: 'Due', priority: 'Priority' }[c]}</th>)}
               </tr>
+            </thead>
+            {p.groups.map((group) => (
+              <tbody key={group.key} data-testid="task-group" aria-label={group.label} {...p.dropOn(group.key)}>
+                {p.showLabels ? (
+                  <tr className="cw-list-group"><th colSpan={heads.length + 2} scope="rowgroup">{group.label} <span>{group.tasks.length}</span></th></tr>
+                ) : null}
+                {group.tasks.length === 0 ? <tr><td colSpan={heads.length + 2} className="cw-menu-note">Drop here</td></tr> : null}
+                {group.tasks.map((t) => (
+                  <tr key={t.id} {...rowProps(t)}>
+                    <td><DoneCheck task={t} onChange={(s) => p.onStatusChange(t, s)} /></td>
+                    <td style={{ fontWeight: 500 }}>{title(t)}</td>
+                    {heads.map((c) => (
+                      <td key={c}>
+                        {c === 'status' ? <span {...stop}>{status(t)}</span>
+                          : c === 'project' ? t.projectName
+                            : c === 'assignee' ? assigneeSummary(t)
+                              : c === 'due' ? due(t)
+                                : <span style={PRIORITY_STYLE[t.priority]}>{TASK_PRIORITY_LABELS[t.priority]}</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
             ))}
-          </tbody>
-        </table>
+          </table>
+        </div>
       )}
       <ContextMenu
-        open={Boolean(menuTask?.permissions.canDelete)}
+        open={Boolean(menuTask)}
         x={contextMenu?.x ?? 0}
         y={contextMenu?.y ?? 0}
         ariaLabel={menuTask ? `Task context actions for ${menuTask.title}` : 'Task context menu'}
         onClose={() => setContextMenu(null)}
-        items={
-          menuTask?.permissions.canDelete
-            ? [
-                {
-                  id: 'delete',
-                  label: 'Delete Task',
-                  deleteShortcut: true,
-                  icon: <DeleteIcon size={16} />,
-                  danger: true,
-                  disabled: p.isOffline,
-                  testId: `task-context-delete-${menuTask.id}`,
-                  onSelect: () => p.onDelete(menuTask)
-                }
-              ]
-            : []
-        }
+        items={menuTask ? menuItems(menuTask) : []}
       />
-    </section>
+    </>
   );
 };
 
-const ViewMenu: React.FC<{
-  scope: 'my_work' | 'project';
-  prefs: TaskViewPreferences;
-  members: TaskMemberOption[];
-  teams: TaskTeamOption[];
-  projects: TaskProjectOption[];
-  recovering: boolean;
-  isOffline: boolean;
-  onChange: (patch: Partial<TaskViewPreferences>) => void;
-  onToggleRecovery: () => void;
-}> = ({ scope, prefs, members, teams, projects, recovering, isOffline, onChange, onToggleRecovery }) => {
-  const [open, setOpen] = useState(false);
-  const container = useRef<HTMLDivElement>(null);
-  useTemporaryOverlay(open, {
-    contains: (path) => container.current !== null && path.includes(container.current),
-    dismiss: (reason) => {
-      if (reason === 'escape') container.current?.querySelector('button')?.focus();
-      setOpen(false);
-    }
-  });
-
-  const f = prefs.filters;
-  const setFilter = (patch: Partial<TaskSavedFilters>) => onChange({ filters: { ...f, ...patch } });
-  const single = (value: string) => (value ? [value] : []);
-  const select = (
-    label: string,
-    value: string,
-    onSelect: (value: string) => void,
-    options: ReadonlyArray<readonly [string, string]>
-  ) => (
-    <Field label={label}>
-      <Select value={value} onChange={(value: string) => onSelect(value)} style={fieldStyle}>
-        {options.map(([id, text]) => (
-          <Select.Option key={id} value={id}>
-            {text}
-          </Select.Option>
-        ))}
-      </Select>
-    </Field>
-  );
-  const heading = (text: string) => (
-    <div
-      style={{ fontWeight: 600, borderTop: '1px solid var(--cw-border-subtle)', paddingTop: '10px', fontSize: '12px' }}
-    >
-      {text}
-    </div>
-  );
-  const columns = (['status', 'project', 'assignee', 'due', 'priority'] as const).filter(
-    (c) => scope === 'my_work' || c !== 'project'
-  );
-  const columnLabel = { status: 'Status', project: 'Project', assignee: 'Assignee', due: 'Due', priority: 'Priority' };
-
-  return (
-    <div ref={container} style={{ position: 'relative' }}>
-      <Button size="sm" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-        View ▾
-      </Button>
-      {open ? (
-        <div
-          ref={anchorPanelEnd}
-          role="dialog"
-          aria-label="Task view"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            right: 0,
-            zIndex: 30,
-            width: 'min(280px, 88vw)',
-            maxHeight: '70vh',
-            overflowY: 'auto',
-            boxSizing: 'border-box',
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-strong)',
-            borderRadius: 'var(--cw-radius-lg)',
-            boxShadow: 'var(--cw-shadow-md)',
-            padding: 'var(--cw-space-3)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            fontSize: '13px'
-          }}
-        >
-          {recovering ? null : (
-            <>
-              {select('Group by', prefs.groupBy, (v) => onChange({ groupBy: v as TaskGroupBy }), [
-                ['status', 'Status'],
-                ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []),
-                ['assignee', 'Assignee'],
-                ['priority', 'Priority'],
-                ['none', 'None']
-              ])}
-              {select('Sort', prefs.sortBy, (v) => onChange({ sortBy: v as TaskSortBy }), [
-                ['due_date', 'Due date'],
-                ['priority', 'Priority'],
-                ['updated_at', 'Recently updated'],
-                ['title', 'Title']
-              ])}
-              <Checkbox checked={prefs.showCompleted} onChange={(e) => onChange({ showCompleted: e.target.checked })} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center' }}>Show completed</Checkbox>
-              {heading('Filters')}
-              {select('Assignee', f.assigneeIds[0] ?? '', (v) => setFilter({ assigneeIds: single(v) }), [
-                ['', 'Anyone'],
-                ['__unassigned__', 'Unassigned'],
-                ...teams.map((t) => [t.teamId, `${t.name} (Team)`] as const),
-                ...members.map((m) => [m.membershipId, m.displayName] as const)
-              ])}
-              {scope === 'my_work'
-                ? select('Project', f.projectIds[0] ?? '', (v) => setFilter({ projectIds: single(v) }), [
-                    ['', 'Any Project'],
-                    ['__standalone__', 'No Project'],
-                    ...projects.map((p) => [p.projectId, p.name] as const)
-                  ])
-                : null}
-              {select(
-                'Priority',
-                f.priorities[0] ?? '',
-                (v) => setFilter({ priorities: single(v) as TaskPriority[] }),
-                [['', 'Any Priority'], ...TASK_PRIORITY_ORDER.map((p) => [p, TASK_PRIORITY_LABELS[p]] as const)]
-              )}
-              {select('Due', f.due, (v) => setFilter({ due: v as TaskDueFilter }), [
-                ['all', 'Any time'],
-                ['overdue', 'Overdue'],
-                ['due_today', 'Due today'],
-                ['upcoming', 'Upcoming'],
-                ['due_this_week', 'Due this week'],
-                ['no_due', 'No Due date']
-              ])}
-              {select('Status', f.statuses[0] ?? '', (v) => setFilter({ statuses: single(v) as TaskStatus[] }), [
-                ['', 'Any Status'],
-                ...TASK_STATUS_ORDER.map((s) => [s, TASK_STATUS_LABELS[s]] as const)
-              ])}
-              {heading('Columns')}
-              {columns.map((c) => (
-                <Checkbox checked={prefs.visibleColumns[c]} onChange={(e) => onChange({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })} key={c} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center' }}>{columnLabel[c]}</Checkbox>
-              ))}
-            </>
-          )}
-          <Button
-            size="sm"
-            disabled={isOffline && !recovering}
-            onClick={() => {
-              setOpen(false);
-              onToggleRecovery();
-            }}
-          >
-            {recovering ? 'Back to Tasks' : 'Recently deleted'}
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  );
-};
-
-const RecentlyDeleted: React.FC<{
+const TrashedTasks: React.FC<{
   tasks: TaskSummaryRecord[];
   todayIso: string;
   isOffline: boolean;
   onRestore: (taskId: string) => void;
 }> = ({ tasks, todayIso, isOffline, onRestore }) => (
-  <section aria-label="Recently deleted">
-    <h2 style={{ margin: '0 0 8px', fontSize: '15px' }}>Recently deleted</h2>
+  <section aria-label="Trash">
+    <h2 style={{ margin: '0 0 8px', fontSize: '15px' }}>Trash</h2>
     {tasks.length === 0 ? (
-      <ContextualState kind="empty" title="Nothing to recover" message="Deleted Tasks you can restore appear here." />
+      <ContextualState kind="empty" title="Trash is empty" message="Deleted Tasks stay here for 30 days. You can restore them until then." />
     ) : (
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {tasks.map((t) => (
-          <li
-            key={t.id}
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 'var(--cw-space-2)',
-              padding: '10px 4px',
-              borderBottom: '1px solid var(--cw-border-subtle)',
-              fontSize: '13px'
-            }}
-          >
+          <li key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)', padding: '10px 4px', borderBottom: '1px solid var(--cw-border-subtle)', fontSize: '13px' }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{t.title}</div>
               {t.trashedAt ? (
@@ -859,8 +734,8 @@ const RecentlyDeleted: React.FC<{
               ) : null}
             </div>
             {t.permissions.canRestore ? (
-              <Button size="sm" disabled={isOffline} onClick={() => onRestore(t.id)}>
-                Restore Task
+              <Button size="row" disabled={isOffline} onClick={() => onRestore(t.id)}>
+                Restore
               </Button>
             ) : null}
           </li>
@@ -907,10 +782,10 @@ const ConflictNotice: React.FC<{
           ))}
         </ul>
         <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-          <Button size="sm" disabled={disabled} onClick={() => onResolve('local')}>
+          <Button disabled={disabled} onClick={() => onResolve('local')}>
             Use mine
           </Button>
-          <Button size="sm" disabled={disabled} onClick={() => onResolve('authoritative')}>
+          <Button disabled={disabled} onClick={() => onResolve('authoritative')}>
             Keep current
           </Button>
         </div>
@@ -919,48 +794,47 @@ const ConflictNotice: React.FC<{
   );
 };
 
+const emptyTask = (scope: 'my_work' | 'project', projectId?: string): TaskCreateInput => ({
+  idempotencyKey: crypto.randomUUID(),
+  title: '',
+  status: 'open',
+  priority: 'none',
+  projectId: scope === 'project' ? (projectId ?? null) : null,
+  assigneeMembershipIds: [],
+  assigneeTeamIds: [],
+  startDate: null,
+  dueDate: null,
+  description: ''
+});
+
 /** Also used by Chat, so a Task made from a message goes through the same review form. */
 export const CreatePanel: React.FC<{
   scope: 'my_work' | 'project';
-  narrow: boolean;
   projectId?: string;
   projectName?: string;
   members: TaskMemberOption[];
   teams: TaskTeamOption[];
   projects: TaskProjectOption[];
   onCancel: () => void;
-  onCreate: (input: TaskCreateInput) => Promise<void>;
+  /** With `another` the panel stays open for the next Task. */
+  onCreate: (input: TaskCreateInput, another: boolean) => Promise<void>;
   initial?: Partial<Pick<TaskCreateInput, 'title' | 'description' | 'projectId'>>;
-}> = ({ scope, narrow, projectId, projectName, members, teams, projects, onCancel, onCreate, initial }) => {
-  const [form, setForm] = useState<TaskCreateInput>(() => ({
-    idempotencyKey: crypto.randomUUID(),
-    title: '',
-    status: 'open',
-    priority: 'none',
-    projectId: scope === 'project' ? (projectId ?? null) : null,
-    assigneeMembershipIds: [],
-    assigneeTeamIds: [],
-    startDate: null,
-    dueDate: null,
-    description: '',
-    ...initial
-  }));
+  /** One Task comes from this form, so it does not offer the next one. */
+  single?: boolean;
+}> = ({ scope, projectId, projectName, members, teams, projects, onCancel, onCreate, initial, single }) => {
+  const [form, setForm] = useState<TaskCreateInput>(() => ({ ...emptyTask(scope, projectId), ...initial }));
+  const [more, setMore] = useState(Boolean(initial?.description));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const formId = useId();
+  const titleField = useRef<InputRef>(null);
   const set = (patch: Partial<TaskCreateInput>) => setForm((prev) => ({ ...prev, ...patch }));
-  const dirty = Boolean(
-    form.title.trim() ||
-      form.description.trim() ||
-      form.startDate ||
-      form.dueDate ||
-      form.assigneeMembershipIds.length ||
-      form.assigneeTeamIds.length
-  );
 
-  const submit = async () => {
+  const submit = async (another: boolean) => {
+    if (saving) return;
     if (!form.title.trim()) {
       setError('Title is required.');
+      titleField.current?.focus();
       return;
     }
     const dates = validateTaskDates(form.startDate, form.dueDate);
@@ -971,7 +845,15 @@ export const CreatePanel: React.FC<{
     setError(null);
     setSaving(true);
     try {
-      await onCreate({ ...form, title: form.title.trim() });
+      await onCreate({ ...form, title: form.title.trim() }, another);
+      // My Work lists what a person is part of, so an unassigned Project Task would seem to be lost.
+      const elsewhere = scope === 'my_work' && !single && form.projectId && !form.assigneeMembershipIds.length && !form.assigneeTeamIds.length;
+      if (another || elsewhere) showToast(`“${form.title.trim()}” created${elsewhere ? '. It is in the Project’s Tasks, because nobody is assigned.' : ''}`);
+      if (!another) return;
+      // The Project, people and Due date usually repeat. The words belong to one Task.
+      setForm((prev) => ({ ...prev, idempotencyKey: crypto.randomUUID(), title: '', description: '' }));
+      setSaving(false);
+      titleField.current?.focus();
     } catch (err) {
       // Everything typed stays, and the same key makes a retry safe.
       setError(errorText(err, 'The Task could not be created'));
@@ -980,138 +862,50 @@ export const CreatePanel: React.FC<{
   };
 
   return (
-    <aside
-      aria-label="New Task"
-      onKeyDown={(e) => {
-        // An open picker or list takes Escape first.
-        if (e.key !== 'Escape' || confirmDiscard || document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-picker-dropdown:not(.ant-picker-dropdown-hidden)')) return;
-        e.stopPropagation();
-        if (dirty) setConfirmDiscard(true);
-        else onCancel();
-      }}
-      style={{
-        flex: narrow ? '1 1 100%' : '0 0 400px',
-        boxSizing: 'border-box',
-        minWidth: 0,
-        border: '1px solid var(--cw-border-subtle)',
-        borderRadius: 'var(--cw-radius-lg)',
-        background: 'var(--cw-bg-surface)',
-        padding: 'var(--cw-space-4)'
-      }}
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-        noValidate
-        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
-      >
-        <h2 style={{ margin: 0, fontSize: '16px' }}>New Task</h2>
+    <SidePanel title="New Task" testId="new-task-panel" onClose={onCancel} dirty={Boolean(form.title.trim() || form.description.trim())}
+      footer={(
+        <>
+          {single ? null : <Button disabled={saving} onClick={() => void submit(true)}>Create and add another</Button>}
+          <Button variant="primary" type="submit" form={formId} disabled={saving}>{saving ? 'Creating…' : 'Create'}</Button>
+        </>
+      )}>
+      <form id={formId} aria-label="New Task" noValidate onSubmit={(e) => { e.preventDefault(); void submit(false); }} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
         {error ? <Notice kind="error">{error}</Notice> : null}
         <Field label="Title *">
-          <Input
-            autoFocus
-            required
-            maxLength={300}
-            value={form.title}
-            onChange={(e) => set({ title: e.target.value })}
-            style={fieldStyle}
-          />
+          <Input ref={titleField} autoFocus required maxLength={300} value={form.title} onChange={(e) => set({ title: e.target.value })} style={fieldStyle} />
         </Field>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          <Field label="Status">
-            <Select
-              value={form.status}
-              onChange={(value: string) => set({ status: value as TaskStatus })}
-              style={fieldStyle}
-            >
-              {TASK_STATUS_ORDER.map((s) => (
-                <Select.Option key={s} value={s}>
-                  {TASK_STATUS_LABELS[s]}
-                </Select.Option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Priority">
-            <PrioritySelect value={form.priority} onChange={(priority) => set({ priority })} />
-          </Field>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <span style={{ color: 'var(--cw-text-secondary)', fontSize: '12px' }}>Assignee</span>
-          <AssigneePicker
-            members={members}
-            teams={teams}
-            memberIds={form.assigneeMembershipIds}
-            teamIds={form.assigneeTeamIds}
-            onChange={(next) => set({ assigneeMembershipIds: next.memberIds, assigneeTeamIds: next.teamIds })}
-          />
-        </div>
         <Field label="Project">
           {scope === 'project' ? (
             <Input readOnly value={projectName ?? ''} style={fieldStyle} />
           ) : (
-            <Select
-              value={form.projectId ?? ''}
-              onChange={(value: string) => set({ projectId: value || null })}
-              style={fieldStyle}
-            >
-              <Select.Option value="">No Project</Select.Option>
-              {projects
-                .filter((p) => p.canEdit)
-                .map((p) => (
-                  <Select.Option key={p.projectId} value={p.projectId}>
-                    {p.name}
-                  </Select.Option>
-                ))}
-            </Select>
+            <Select showSearch optionFilterProp="label" value={form.projectId ?? ''} onChange={(value: string) => set({ projectId: value || null })} style={fieldStyle}
+              options={[{ value: '', label: 'No Project' }, ...projects.filter((p) => p.canEdit).map((p) => ({ value: p.projectId, label: p.name }))]} />
           )}
         </Field>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          <Field label="Start">
-            <DatePicker
-              value={form.startDate ? dayjs(form.startDate) : null}
-              onChange={(_date, dateString) => set({ startDate: typeof dateString === 'string' && dateString ? dateString : null })}
-              style={{ ...fieldStyle, width: '100%' }}
-              placeholder="Select Date"
-            />
-          </Field>
-          <Field label="Due">
-            <DatePicker
-              value={form.dueDate ? dayjs(form.dueDate) : null}
-              onChange={(_date, dateString) => set({ dueDate: typeof dateString === 'string' && dateString ? dateString : null })}
-              style={{ ...fieldStyle, width: '100%' }}
-              placeholder="Select Date"
-            />
-          </Field>
-        </div>
-        <Field label="Description">
-          <Input.TextArea
-            rows={4}
-            maxLength={10000}
-            value={form.description}
-            onChange={(e) => set({ description: e.target.value })}
-            style={{ ...fieldStyle, resize: 'vertical' }}
-          />
+        <Field label="Assignee">
+          <AssigneePicker members={members} teams={teams} memberIds={form.assigneeMembershipIds} teamIds={form.assigneeTeamIds}
+            onChange={(next) => set({ assigneeMembershipIds: next.memberIds, assigneeTeamIds: next.teamIds })} />
         </Field>
-        <div className="cw-panel-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
-          <Button variant="ghost" onClick={() => (dirty ? setConfirmDiscard(true) : onCancel())}>
-            Cancel
-          </Button>
-          <Button variant="primary" type="submit" disabled={saving}>
-            {saving ? 'Creating…' : 'Create Task'}
-          </Button>
+        <Field label="Due"><DateInput value={form.dueDate} onChange={(dueDate) => set({ dueDate })} /></Field>
+        <div>
+          <Button variant="ghost" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Fewer fields' : 'More fields'}</Button>
         </div>
+        {more ? (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <Field label="Status">
+                <Select value={form.status} onChange={(value: string) => set({ status: value as TaskStatus })} style={fieldStyle}
+                  options={TASK_STATUS_ORDER.map((s) => ({ value: s, label: TASK_STATUS_LABELS[s] }))} />
+              </Field>
+              <Field label="Priority"><PrioritySelect value={form.priority} onChange={(priority) => set({ priority })} /></Field>
+            </div>
+            <Field label="Start"><DateInput value={form.startDate} onChange={(startDate) => set({ startDate })} /></Field>
+            <Field label="Description">
+              <Input.TextArea rows={4} maxLength={10000} value={form.description} onChange={(e) => set({ description: e.target.value })} style={{ ...fieldStyle, resize: 'vertical' }} />
+            </Field>
+          </>
+        ) : null}
       </form>
-      <ConfirmDialog
-        open={confirmDiscard}
-        title="Discard this Task?"
-        consequence="What you entered has not been saved."
-        confirmLabel="Discard changes"
-        destructive
-        onCancel={() => setConfirmDiscard(false)}
-        onConfirm={onCancel}
-      />
-    </aside>
+    </SidePanel>
   );
 };

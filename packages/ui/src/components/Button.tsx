@@ -3,7 +3,8 @@ import { Button as AntButton } from 'antd';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
-  size?: 'sm' | 'md';
+  /** 32 px on pages. `row` is 24 px, for controls inside a list row only. */
+  size?: 'row' | 'md';
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -17,8 +18,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const antType =
-    // Small destructive buttons repeat inside rows, so they are outlined; the confirming button stays solid.
-    variant === 'primary' || (variant === 'danger' && size !== 'sm')
+    variant === 'primary' || variant === 'danger'
       ? 'primary'
       : variant === 'ghost'
         ? 'text'
@@ -29,7 +29,7 @@ export const Button: React.FC<ButtonProps> = ({
       htmlType={type}
       type={antType}
       danger={variant === 'danger'}
-      size={size === 'sm' ? 'small' : 'middle'}
+      size={size === 'row' ? 'small' : 'middle'}
       disabled={disabled}
       onClick={onClick}
       style={style}

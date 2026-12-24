@@ -86,10 +86,10 @@ export function ChatOrgSettingsPanel({ readOnly }: { readOnly: boolean }) {
             </Select>
             {pending !== undefined && pending !== value.retentionDays ? (
               <>
-                <Button size="sm" variant={pending === null ? 'primary' : 'danger'} onClick={() => { update({ retentionDays: pending }); setPending(undefined); }}>
+                <Button variant={pending === null ? 'primary' : 'danger'} onClick={() => { update({ retentionDays: pending }); setPending(undefined); }}>
                   {pending === null ? 'Save' : `Delete messages older than ${label(pending)}`}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setPending(undefined)}>Cancel</Button>
+                <Button variant="ghost" onClick={() => setPending(undefined)}>Cancel</Button>
               </>
             ) : null}
           </label>

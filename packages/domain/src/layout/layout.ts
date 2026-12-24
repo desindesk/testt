@@ -38,11 +38,13 @@ export interface PanelDefinition {
   /** Required panels can move and collapse but not be hidden. */
   required?: boolean;
   defaultHalf?: boolean;
+  /** Starts out of view until the person adds it. */
+  defaultHidden?: boolean;
 }
 
 export const defaultPanelLayout = (panels: PanelDefinition[]): PanelLayout => ({
   order: panels.map((p) => p.id),
-  hidden: [],
+  hidden: panels.filter((p) => p.defaultHidden).map((p) => p.id),
   collapsed: [],
   half: panels.filter((p) => p.defaultHalf).map((p) => p.id)
 });
@@ -60,7 +62,7 @@ export function resolvePanelLayout(panels: PanelDefinition[], saved: PanelLayout
   const isNew = (id: string) => !saved.order.includes(id);
   return {
     order,
-    hidden: saved.hidden.filter((id) => known.has(id) && !required.has(id)),
+    hidden: [...saved.hidden.filter((id) => known.has(id) && !required.has(id)), ...fallback.hidden.filter(isNew)],
     collapsed: saved.collapsed.filter((id) => known.has(id)),
     half: [...saved.half.filter((id) => known.has(id)), ...fallback.half.filter(isNew)],
     ...(saved.spans ? { spans: Object.fromEntries(Object.entries(saved.spans).filter(([id, span]) => known.has(id) && (PANEL_SPANS as readonly number[]).includes(span))) } : {}),

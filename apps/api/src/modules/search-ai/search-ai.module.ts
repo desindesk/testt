@@ -603,6 +603,7 @@ export class SearchAiService {
         sourceTitle: doc.display_name,
         sourceVersion: 'project_documents:v1',
         section: 'project_documents',
+        path: doc.relative_path,
         indexedAt: new Date(doc.last_verified_at).toISOString(),
         coverageStatus: 'partial',
         authorizationCheckedAt: nowIso,
@@ -829,14 +830,15 @@ export class SearchAiService {
         referenceNumber: ws.reference_number,
         sourceVersion: 'work_space:v1',
         section: 'work_space',
+        path: ws.relative_path,
         indexedAt: new Date(ws.last_verified_at).toISOString(),
         coverageStatus: supported ? 'partial' : 'unsupported',
         authorizationCheckedAt: nowIso,
-        citableExcerptOrField: `Work Space file: ${ws.display_name}${ws.reference_number ? ` [Ref: ${ws.reference_number}]` : ''}`,
+        citableExcerptOrField: `Project Work Space file: ${ws.display_name}${ws.reference_number ? ` [Ref: ${ws.reference_number}]` : ''}`,
         matchReason:
           ws.reference_number && ws.reference_number.toLowerCase() === input.query.trim().toLowerCase()
             ? 'Exact Reference Number match'
-            : 'Matched Work Space file metadata',
+            : 'Matched Project Work Space file metadata',
         untrustedData: true
       });
     }

@@ -117,6 +117,18 @@ export class FileOperationsBroker {
     return this.localStore.resolveEffectiveProjectAccess(contextId, sectionScope);
   }
 
+  /**
+   * Access to one resolved source. A Workspace file that a Project also holds follows that Project too: without Edit there
+   * it can be opened but not changed, so a personal registration never becomes a way around the Project.
+   */
+  resolveSourceAccess(resolved: { connection: { contextId: string; sectionScope: SectionScopeKind }; fullPath: string }): ProjectAccessLevel | 'none' {
+    const access = this.resolveAccessForScope(resolved.connection.contextId, resolved.connection.sectionScope);
+    if (resolved.connection.sectionScope !== 'personal_workspace' || access === 'none') return access;
+    const levels = this.registry.projectsHolding(resolved.fullPath).map((place) => this.resolveAccessForScope(place.contextId, place.sectionScope));
+    if (levels.some((level) => level !== 'edit' && level !== 'full')) return 'view';
+    return levels.includes('edit') ? 'edit' : access;
+  }
+
   setClipboardIntent(params: {
     intent: 'cut' | 'copy';
     sourceIdentityId: string;
@@ -131,10 +143,7 @@ export class FileOperationsBroker {
     if (resolved.connection.connectionId !== params.sourceConnectionId) {
       throw new DomainError('FORBIDDEN', 'Clipboard source connection binding mismatch');
     }
-    const access = this.resolveAccessForScope(
-      resolved.connection.contextId,
-      resolved.connection.sectionScope
-    );
+    const access = this.resolveSourceAccess(resolved);
     if (access === 'none') {
       throw new DomainError('FORBIDDEN', 'No Project access for clipboard source');
     }
@@ -301,7 +310,14 @@ export class FileOperationsBroker {
     let isCrossProvider = false;
 
     if (input.operation !== 'create_folder') {
-      const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId);
+      const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.sourceContextId);
+      // The same file can be in the person's Workspace and in a Project. The place it is used from decides.
+      if (input.sourceContextId && resolved.connection.contextId !== input.sourceContextId) {
+        throw new DomainError('FORBIDDEN', 'Source does not belong to requested Project context');
+      }
+      if (input.operation !== 'copy' && this.registry.isRootFolder(input.sourceIdentityId)) {
+        throw new DomainError('FORBIDDEN', 'This is the registered folder itself. Move, rename or delete it in your file manager, then connect it again.');
+      }
       const srcAdapter = this.createAdapterForConnection(
         resolved.connection.connectionId,
         resolved.connection.providerKind
@@ -323,7 +339,7 @@ export class FileOperationsBroker {
           resolved.connection.connectionId !== destConn.connectionId &&
           resolved.connection.providerKind === 'nas_smb');
 
-      const sourceAccess = this.resolveAccessForScope(sourceContextId, sourceSectionScope);
+      const sourceAccess = this.resolveSourceAccess(resolved);
       if (sourceAccess === 'none') {
         throw new DomainError('FORBIDDEN', 'No Project access for source item');
       }
@@ -640,10 +656,7 @@ export class FileOperationsBroker {
         throw new DomainError('CONFLICT', 'Source path changed after prepare; please retry');
       }
 
-      const sourceAccess = this.resolveAccessForScope(
-        resolved.connection.contextId,
-        resolved.connection.sectionScope
-      );
+      const sourceAccess = this.resolveSourceAccess(resolved);
       const srcAdapter = this.createAdapterForConnection(
         resolved.connection.connectionId,
         resolved.connection.providerKind

@@ -1,6 +1,14 @@
 import { useFileDrop } from '../components/useFileDrop';
-import { anchorPanelEnd } from '../components/anchorPanel';
-import { useMenuDismissal } from '../components/useTemporaryOverlay';
+import { useRowKeys } from '../components/useRowKeys';
+import { useNarrow } from '../components/useNarrow';
+import { showToast } from '../components/Toast';
+import { SelectionBar } from '../components/SelectionBar';
+import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
+import { formatDateTime } from '../components/dateTime';
+import {
+  DeleteFileDialog, eachFile, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  type FileFailure, type FilePlace
+} from './FileParts';
 import { ChevronIcon, FileIcon, FolderIcon, PictureIcon } from '../components/Icons';
 import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +28,6 @@ import {
   buildLibraryTree,
   computeLibraryNeedsAttention,
   inferDocumentFileType,
-  isValidDocumentPhysicalDestination,
   resolveLibraryAllowedActions,
   searchLibraryEntries
 } from '@cwos/domain';
@@ -28,7 +35,8 @@ import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatusPill } from '../components/InputsAndPills';
-import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { ContextualState } from '../components/StructureAndForms';
+import { Dialog, PopoverMenu } from '../components/Overlays';
 import { PinToggle } from '../components/PinToggle';
 import { Input, Select, Checkbox, Button as AntButton } from 'antd';
 
@@ -54,6 +62,9 @@ export interface LibraryViewProps {
   editableProjects?: LibraryEditableProjectOption[];
   onUpdatePreferences: (patch: Partial<LibraryViewPreferences>) => Promise<void> | void;
   onReload: (includeHidden: boolean) => Promise<void>;
+  focusId?: string | null;
+  /** A link that opens this file in the desktop app. Given only in a browser. */
+  appLink?: (entry: LibraryEntry) => string;
   onAddFiles: () => Promise<void>;
   onAddFolder: () => Promise<void>;
   onNewFolder: (input: {
@@ -88,8 +99,10 @@ export interface LibraryViewProps {
     targetName: string;
     collisionPolicy: CollisionPolicy;
     confirmReplace?: boolean;
+    crossProviderApproved?: boolean;
   }) => Promise<void>;
   onRemoveInclusion: (inclusionId: string) => Promise<void>;
+  onRestoreInclusion: (inclusionId: string) => Promise<void>;
   onSetVisibility: (inclusionId: string, hiddenFromSection: boolean) => Promise<void>;
   onDeleteFromStorage: (entry: LibraryEntry) => Promise<void>;
   onDisconnectSource: (connectionId: string) => Promise<void>;
@@ -102,27 +115,6 @@ export interface LibraryViewProps {
   onTogglePinEntry?: (entry: LibraryEntry, currentlyPinned: boolean) => Promise<void> | void;
 }
 
-function formatBytes(bytes: number | null): string {
-  if (bytes === null || Number.isNaN(bytes)) return 'Unavailable';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return 'Unavailable';
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return 'Unavailable';
-  return new Date(ms).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
-
 function thumbnailBadge(displayName: string, isDirectory: boolean): React.ReactNode {
   if (isDirectory) return <FolderIcon />;
   const lower = displayName.toLowerCase();
@@ -132,15 +124,7 @@ function thumbnailBadge(displayName: string, isDirectory: boolean): React.ReactN
   return <FileIcon />;
 }
 
-/**
- * Phase 10 — Organisation Library & Project Library Shared Real-Folder Browser.
- * Authority: Product §§10–12, 15, 22–24; UX §§29, 33, 34.
- *
- * - List (default, ~44px thumbnail beside filename + ~2-line inline-editable file Description)
- * - Gallery (only alternate layout, one predictable larger thumbnail size — NO Small/Medium/Large controls)
- * - Continuous vertically scrolling real-folder hierarchy (folders NEVER have descriptions)
- * - Needs Attention (n) toggle filter (hidden when zero issues)
- */
+/** Library and Project Library: real folders, a picture and a description for each file, as a list or a gallery (UX-105 to 111). */
 export const LibraryView: React.FC<LibraryViewProps> = ({
   loadState = 'ready',
   hasDesktopCompanion = false,
@@ -157,6 +141,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   editableProjects = [],
   onUpdatePreferences,
   onReload,
+  focusId,
+  appLink,
   onAddFiles,
   onAddFolder,
   onNewFolder,
@@ -166,6 +152,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onRenameEntry,
   onMoveOrCopyEntry,
   onRemoveInclusion,
+  onRestoreInclusion,
   onSetVisibility,
   onDeleteFromStorage,
   onDisconnectSource,
@@ -196,8 +183,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [needsAttentionActive, setNeedsAttentionActive] = useState(false);
   const [includeHidden, setIncludeHidden] = useState(false);
-  const [viewMenuOpen, setViewMenuOpen] = useState(false);
-  const viewMenuRef = useMenuDismissal(viewMenuOpen, () => setViewMenuOpen(false));
+  const phone = useNarrow();
+  const [selecting, setSelecting] = useState(false);
+  const [failures, setFailures] = useState<{ total: number; list: FileFailure[] } | null>(null);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(
     () => new Set(preferences.expandedFolderKeys)
   );
@@ -214,12 +202,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   // Dialog states
   const [detailsEntry, setDetailsEntry] = useState<LibraryEntry | null>(null);
-  const [newFolderOpen, setNewFolderOpen] = useState(false);
-  const [newFolderName, setNewFolderName] = useState('');
-  const [newFolderDestConnId, setNewFolderDestConnId] = useState('');
-  const [newFolderParentId, setNewFolderParentId] = useState<string | undefined>(undefined);
+  const [newFolder, setNewFolder] = useState<{ parent: LibraryEntry | null } | null>(null);
   const [renameTarget, setRenameTarget] = useState<LibraryEntry | null>(null);
-  const [renameValue, setRenameValue] = useState('');
+  const [transfer, setTransfer] = useState<{ operation: 'move' | 'copy'; files: LibraryEntry[] } | null>(null);
+  const [elsewhere, setElsewhere] = useState<LibraryEntry | null>(null);
   const [copyToProjTarget, setCopyToProjTarget] = useState<{
     entry: LibraryEntry;
     destinationSectionScope: 'project_library' | 'work_space';
@@ -228,9 +214,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [copyToDestConnId, setCopyToDestConnId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<LibraryEntry | null>(null);
   const [manageSourcesOpen, setManageSourcesOpen] = useState(false);
-  const [disconnectTarget, setDisconnectTarget] = useState<LibraryConnectionSummary | null>(null);
   const [locateTarget, setLocateTarget] = useState<LibraryEntry | null>(null);
-  const [locateUseReplacement, setLocateUseReplacement] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const savedScrollYRef = useRef(0);
 
@@ -282,13 +266,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       isOffline
     });
 
+  const setHidden = async (files: LibraryEntry[], hidden: boolean, quiet = false) => {
+    const failed = await eachFile(files, (file) => onSetVisibility(file.inclusionId, hidden));
+    setFailures(failed.length ? { total: files.length, list: failed } : null);
+    const done = files.filter((file) => !failed.some((f) => f.name === file.displayName));
+    if (!done.length || quiet) return;
+    setSelectedIds(new Set());
+    showToast(hidden ? (done.length === 1 ? `${done[0]!.displayName} is hidden. The ${done[0]!.isDirectory ? 'folder' : 'file'} stays in your storage.` : `${done.length} files are hidden. They stay in your storage.`)
+      : done.length === 1 ? `${done[0]!.displayName} shows again` : `${done.length} files show again`, () => setHidden(done, !hidden, true));
+  };
+
   const handleAction = async (action: LibraryActionKind, entry: LibraryEntry) => {
     setContextMenu(null);
     setFeedbackError(null);
     try {
       switch (action) {
         case 'open':
-          await onOpenFile(entry);
+          if (appLink) setElsewhere(entry); else await onOpenFile(entry);
           break;
         case 'details':
           setDetailsEntry(entry);
@@ -311,7 +305,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           break;
         case 'rename':
           setRenameTarget(entry);
-          setRenameValue(entry.displayName);
           break;
         case 'cut':
           setClipboard({ intent: 'cut', entry });
@@ -323,12 +316,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           break;
         case 'remove_from_library':
           await onRemoveInclusion(entry.inclusionId);
+          showToast(`${entry.displayName} is removed from the Library. The ${entry.isDirectory ? 'folder' : 'file'} stays in your storage.`,
+            () => onRestoreInclusion(entry.inclusionId).catch(() => showToast(`${entry.displayName} could not be brought back. Try again.`)));
           break;
         case 'hide_from_library':
-          await onSetVisibility(entry.inclusionId, true);
+          await setHidden([entry], true);
           break;
         case 'show_in_library':
-          await onSetVisibility(entry.inclusionId, false);
+          await setHidden([entry], false);
           break;
         case 'delete_from_storage':
           setDeleteTarget(entry);
@@ -357,7 +352,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const items: MenuItem[] = [];
 
     if (allowed.includes('open')) {
-      items.push({ id: 'open', label: 'Open Original', onSelect: () => void handleAction('open', entry) });
+      items.push({ id: 'open', label: 'Open File', onSelect: () => void handleAction('open', entry) });
     }
     if (allowed.includes('details')) {
       items.push({ id: 'details', label: 'Details', onSelect: () => void handleAction('details', entry) });
@@ -383,13 +378,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     if (allowed.includes('copy_to_work_space') && onCopyToProject) {
       items.push({
         id: 'copy-ws',
-        label: 'Copy to Work Space…',
+        label: 'Copy to Project Work Space…',
         onSelect: () => void handleAction('copy_to_work_space', entry)
       });
     }
     if (allowed.includes('rename')) {
       items.push({ id: 'rename', label: 'Rename', onSelect: () => void handleAction('rename', entry) });
     }
+    if (!entry.isDirectory && allowed.includes('cut') && hasDesktopCompanion) items.push({ id: 'move', label: 'Move to…', onSelect: () => setTransfer({ operation: 'move', files: [entry] }) });
+    if (!entry.isDirectory && allowed.includes('copy') && hasDesktopCompanion) items.push({ id: 'copy-to', label: 'Copy to…', onSelect: () => setTransfer({ operation: 'copy', files: [entry] }) });
     if (allowed.includes('cut')) {
       items.push({ id: 'cut', label: 'Cut', clipboardShortcut: 'X', onSelect: () => void handleAction('cut', entry) });
     }
@@ -399,19 +396,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     if (entry.isDirectory && canManageSection && !isOffline) {
       items.push({
         id: 'new-sub',
-        label: '+ New Folder here',
+        label: 'New Folder',
         onSelect: () => {
           setContextMenu(null);
-          setNewFolderName('');
-          setNewFolderDestConnId(entry.connectionId);
-          setNewFolderParentId(entry.physicalIdentityId);
-          setNewFolderOpen(true);
+          setNewFolder({ parent: entry });
         }
       });
       if (clipboard) {
         items.push({
           id: 'paste-here',
-          label: `Paste "${clipboard.entry.displayName}" here`,
+          label: `Paste “${clipboard.entry.displayName}”`,
           onSelect: async () => {
             setContextMenu(null);
             await onMoveOrCopyEntry({
@@ -438,14 +432,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     if (allowed.includes('hide_from_library')) {
       items.push({
         id: 'hide',
-        label: 'Hide from Library',
+        label: `Hide from ${heading}`,
         onSelect: () => void handleAction('hide_from_library', entry)
       });
     }
     if (allowed.includes('show_in_library')) {
       items.push({
         id: 'show',
-        label: 'Show in Library',
+        label: `Show in ${heading}`,
         onSelect: () => void handleAction('show_in_library', entry)
       });
     }
@@ -469,6 +463,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     }
   };
 
+  // A phone shows the name only. The description is one tap away in Details.
+  const showDescriptions = preferences.showDescriptions && !phone;
   const renderDescriptionCell = (entry: LibraryEntry) => {
     // Folders NEVER have descriptions (Product §§11–12; UX §34.2)
     if (entry.isDirectory || !preferences.showDescriptions) return null;
@@ -545,7 +541,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         return;
       }
     }
-    if (event.metaKey || event.ctrlKey) {
+    if (event.metaKey || event.ctrlKey || selecting) {
       setSelectedIds((previous) => {
         const next = new Set(previous);
         if (!next.delete(id)) next.add(id);
@@ -559,15 +555,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const handleLibrarySelectionKey = (event: React.KeyboardEvent<HTMLElement>) =>
     runSelectionShortcut(event, () => setSelectedIds(new Set(visibleSelectionIds())), () => setSelectedIds(new Set()));
 
-  const [dropError, setDropError] = useState<string | null>(null);
   const canDragFiles = canManageSection && !isOffline && hasDesktopCompanion;
   const fileDrop = useFileDrop<LibraryEntry>((operation, entry, folder) => onMoveOrCopyEntry({
     operation, entry, destinationConnectionId: folder.connectionId, destinationFolderId: folder.physicalIdentityId,
     targetName: entry.displayName, collisionPolicy: 'keep_both'
-  }), setDropError);
+  }), setFeedbackError);
   /** Dragging a selected item takes the whole selection. */
   const dragSelection = (entry: LibraryEntry) =>
-    selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && item.availability === 'available') : [entry];
+    selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && isReachable(item)) : [entry];
 
   const renderTreeNodes = (nodes: LibraryTreeNode[]): React.ReactNode => {
     const folders = nodes.filter((n) => n.entry.isDirectory);
@@ -584,7 +579,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 className="cw-pinnable-row"
                 role="treeitem"
                 aria-expanded={isExpanded}
-                tabIndex={0}
+                aria-level={node.depth + 1}
+                aria-label={node.entry.displayName}
+                data-row={node.entry.inclusionId}
                 aria-selected={selectedIds.has(node.entry.inclusionId)}
                 onClick={(event) => selectLibraryRow(event, node.entry)}
                 onDoubleClick={() => toggleFolder(node.key)}
@@ -593,13 +590,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   if (runContextActionShortcut(event, () => buildMenuItems(node.entry), selectedIds.size <= 1)) return;
                   const anchor = contextMenuKeyboardAnchor(event);
                   if (anchor) setContextMenu({ ...anchor, entry: node.entry });
-                  else if (event.target === event.currentTarget && event.key === 'Enter') toggleFolder(node.key);
+                  else if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); toggleFolder(node.key); }
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   setContextMenu({ x: e.clientX, y: e.clientY, entry: node.entry });
                 }}
-                {...fileDrop.source(canDragFiles && node.entry.availability === 'available', () => dragSelection(node.entry))}
+                {...fileDrop.source(canDragFiles && isReachable(node.entry), () => dragSelection(node.entry))}
                 {...fileDrop.target(canDragFiles, node.entry)}
                 style={{
                   display: 'flex',
@@ -622,8 +619,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   </AntButton>
                   <FolderIcon size={16} />
                   <strong style={{ fontSize: '14px' }}>{node.entry.displayName}</strong>
-                  {node.entry.availability !== 'available' ? (
-                    <StatusPill tone="warning">Last-known contents</StatusPill>
+                  {!isReachable(node.entry) ? (
+                    <StatusPill tone="warning">Last seen contents</StatusPill>
                   ) : null}
                 </div>
                 <div
@@ -642,6 +639,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   {menuItems.length > 0 ? (
                     <PopoverMenu
                       triggerLabel="⋯"
+                      inRow
                       ariaLabel={`Actions for ${node.entry.displayName}`}
                       items={menuItems}
                     />
@@ -692,9 +690,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     key={node.key}
                     className="cw-pinnable-row cw-virtual-row"
                     data-testid={`library-file-${entry.inclusionId}`}
-                    tabIndex={0}
-                    {...fileDrop.source(canDragFiles && entry.availability === 'available', () => dragSelection(entry))}
-                    onClick={(event) => selectLibraryRow(event, entry)}
+                    role="treeitem"
+                    aria-label={entry.displayName}
+                    aria-selected={isSelected}
+                    data-row={entry.inclusionId}
+                    {...fileDrop.source(canDragFiles && isReachable(entry), () => dragSelection(entry))}
+                    onClick={(event) => { if (phone && !selecting) setDetailsEntry(entry); else selectLibraryRow(event, entry); }}
+                  {...longPress(entry)}
                     onDoubleClick={() => void handleAction('open', entry)}
                     onKeyDown={(e) => {
                       if (e.target !== e.currentTarget || handleLibrarySelectionKey(e)) return;
@@ -705,6 +707,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         return;
                       }
                       if (e.key === 'Enter') void handleAction('open', entry);
+                    else if (e.key === ' ') { e.preventDefault(); setDetailsEntry(entry); }
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -763,6 +766,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         ) : null}
                         <PopoverMenu
                           triggerLabel="⋯"
+                          inRow
                           ariaLabel={`Actions for ${entry.displayName}`}
                           items={menuItems}
                         />
@@ -784,10 +788,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   className="cw-pinnable-row cw-virtual-row"
                   data-testid={`library-file-${entry.inclusionId}`}
                   role="treeitem"
+                  aria-level={node.depth + 1}
+                  aria-label={entry.displayName}
                   aria-selected={isSelected}
-                  tabIndex={0}
-                  {...fileDrop.source(canDragFiles && entry.availability === 'available', () => dragSelection(entry))}
-                  onClick={(event) => selectLibraryRow(event, entry)}
+                  data-row={entry.inclusionId}
+                  {...fileDrop.source(canDragFiles && isReachable(entry), () => dragSelection(entry))}
+                  onClick={(event) => { if (phone && !selecting) setDetailsEntry(entry); else selectLibraryRow(event, entry); }}
+                  {...longPress(entry)}
                   onDoubleClick={() => void handleAction('open', entry)}
                   onKeyDown={(e) => {
                     if (e.target !== e.currentTarget || handleLibrarySelectionKey(e)) return;
@@ -798,6 +805,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       return;
                     }
                     if (e.key === 'Enter') void handleAction('open', entry);
+                    else if (e.key === ' ') { e.preventDefault(); setDetailsEntry(entry); }
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
@@ -805,7 +813,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   }}
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: preferences.showDescriptions
+                    gridTemplateColumns: showDescriptions
                       ? 'minmax(200px, 1.2fr) minmax(180px, 1.5fr) auto'
                       : '1fr auto',
                     alignItems: 'center',
@@ -813,7 +821,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     padding: '8px 10px',
                     paddingLeft: `${26 + node.depth * 20}px`,
                     borderRadius: 'var(--cw-radius-sm)',
-                    background: isSelected ? 'var(--cw-bg-subtle)' : 'transparent',
+                    background: isSelected ? 'var(--cw-selection-bg)' : 'transparent',
                     cursor: 'pointer'
                   }}
                 >
@@ -857,7 +865,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       ) : null}
                     </div>
                   </div>
-                  {preferences.showDescriptions ? renderDescriptionCell(entry) : null}
+                  {showDescriptions ? renderDescriptionCell(entry) : null}
                   <div
                     style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}
                     onClick={(e) => e.stopPropagation()}
@@ -873,6 +881,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     ) : null}
                     <PopoverMenu
                       triggerLabel="⋯"
+                      inRow
                       ariaLabel={`Actions for ${entry.displayName}`}
                       items={menuItems}
                     />
@@ -887,6 +896,46 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   };
 
 
+  const press = useRef<number | undefined>(undefined);
+  /** A long press starts choosing several files, as in the phone's own file app. */
+  const longPress = (entry: LibraryEntry) => ({
+    onTouchStart: (event: React.TouchEvent) => {
+      window.clearTimeout(press.current);
+      if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('button, input, a'))) return;
+      press.current = window.setTimeout(() => { setSelecting(true); setSelectedIds((prev) => new Set([...prev, entry.inclusionId])); }, 500);
+    },
+    onTouchMove: () => window.clearTimeout(press.current), onTouchEnd: () => window.clearTimeout(press.current), onTouchCancel: () => window.clearTimeout(press.current)
+  });
+  useEffect(() => () => window.clearTimeout(press.current), []);
+  const keys = useRowKeys((row, event) => {
+    const id = row.dataset.row!;
+    if (event.shiftKey && lastSelectedId) {
+      const ids = visibleSelectionIds();
+      const [a, b] = [ids.indexOf(lastSelectedId), ids.indexOf(id)];
+      setSelectedIds(new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1)));
+    } else { setSelectedIds(new Set([id])); setLastSelectedId(id); }
+  });
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusId || shown.current === focusId || !entries.some((e) => e.inclusionId === focusId)) return;
+    shown.current = focusId;
+    const path: string[] = [];
+    const walk = (nodes: LibraryTreeNode[], above: string[]): boolean => nodes.some((n) => {
+      if (n.entry.inclusionId === focusId) { path.push(...above); return true; }
+      return walk(n.children, [...above, n.key]);
+    });
+    walk(tree, []);
+    setExpandedKeys((prev) => new Set([...prev, ...path]));
+    setSelectedIds(new Set([focusId]));
+    setLastSelectedId(focusId);
+    window.setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(focusId)}"]`)?.scrollIntoView({ block: 'center' }), 60);
+  }, [focusId, entries]);
+  const places = useMemo(() => (transfer || newFolder ? folderPlaces(entries, connections, (e) => e.physicalIdentityId) : []), [transfer, newFolder, entries, connections]);
+  const placeOf = (entry: LibraryEntry): FilePlace => ({ connectionId: entry.connectionId, identityId: entry.physicalIdentityId, path: entry.relativePath, name: entry.displayName });
+  const makeFolder = (parent: FilePlace, name: string) => onNewFolder({ destinationConnectionId: parent.connectionId, parentIdentityId: parent.identityId, folderName: name });
+  const chosen = entries.filter((e) => selectedIds.has(e.inclusionId) && !e.isDirectory);
+  const allowedForAll = (action: LibraryActionKind) => chosen.every((e) => getAllowedActions(e).includes(action));
+
   const menuEntry = contextMenu ? entries.find((entry) => entry.inclusionId === contextMenu.entry.inclusionId) : undefined;
 
   return (
@@ -895,9 +944,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-        <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>{heading}</h2>
+        {scope === 'organisation_library' ? <h1>{heading}</h1> : <h2 className="cw-page-title">{heading}</h2>}
         {isOffline ? (
-          <StatusPill tone="warning">Offline — showing permitted last-known hierarchy</StatusPill>
+          <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill>
         ) : null}
       </div>
 
@@ -906,9 +955,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 260px', maxWidth: '420px' }}>
           <Input
             type="search"
-            aria-label="Search Library"
+            aria-label={`Search ${heading}`}
             data-testid="library-search-input"
-            placeholder="Search Library…"
+            placeholder={`Search ${heading}`}
             value={searchQuery}
             onChange={(e) => {
               if (!searchQuery && e.target.value && typeof window !== 'undefined') {
@@ -922,7 +971,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             style={{ width: '100%', fontSize: '13px' }}
           />
           {searchQuery ? (
-            <Button size="sm" variant="ghost" onClick={() => setSearchQuery('')}>
+            <Button variant="ghost" onClick={() => setSearchQuery('')}>
               Clear
             </Button>
           ) : null}
@@ -931,7 +980,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         {/* Needs Attention (n) appears ONLY when actionable issues exist */}
         {needsAttention.count > 0 ? (
           <Button
-            size="sm"
             variant={needsAttentionActive ? 'primary' : 'secondary'}
             data-testid="library-needs-attention-btn"
             onClick={() => setNeedsAttentionActive((v) => !v)}
@@ -941,168 +989,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         ) : null}
       </div>
 
-      {/* Toolbar: + Add ▾ · + New Folder · View ▾ · ⋯ */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {canManageSection ? (
-            <>
-              <PopoverMenu
-                triggerLabel="+ Add ▾"
-                triggerVariant="primary"
-                triggerTestId="library-add-btn"
-                align="start"
-                disabled={isOffline}
-                ariaLabel="Add files or a folder"
-                items={[
-                  { id: 'add-files', label: 'Add Files', onSelect: () => void onAddFiles() },
-                  { id: 'add-folder', label: 'Add Folder', onSelect: () => void onAddFolder() }
-                ]}
-              />
-
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={isOffline}
-                data-testid="library-new-folder-btn"
-                onClick={() => {
-                  setNewFolderName('');
-                  setNewFolderParentId(undefined);
-                  setNewFolderDestConnId(
-                    activeConnections.length === 1 ? activeConnections[0]!.connectionId : ''
-                  );
-                  setNewFolderOpen(true);
-                }}
-              >
-                + New Folder
-              </Button>
-            </>
-          ) : null}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div ref={viewMenuRef} style={{ position: 'relative' }}>
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-haspopup="menu"
-              aria-expanded={viewMenuOpen}
-              data-testid="library-view-btn"
-              onClick={() => {
-                setViewMenuOpen((o) => !o);
-              }}
-            >
-              View ▾
-            </Button>
-            {viewMenuOpen ? (
-              <div
-                ref={anchorPanelEnd}
-                role="menu"
-                data-testid="library-view-menu"
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: '100%',
-                  marginTop: '4px',
-                  zIndex: 25,
-                  minWidth: '220px',
-                  background: 'var(--cw-bg-surface)',
-                  border: '1px solid var(--cw-border-strong)',
-                  borderRadius: 'var(--cw-radius-md)',
-                  boxShadow: 'var(--cw-shadow-md)',
-                  padding: '8px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px'
-                }}
-              >
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-text-secondary)' }}>
-                  Layout
-                </div>
-                <SegmentedControl
-                  mode="group"
-                  size="sm"
-                  ariaLabel="Library layout"
-                  value={preferences.layout}
-                  onChange={(mode) => {
-                    void onUpdatePreferences({ layout: mode });
-                    setViewMenuOpen(false);
-                  }}
-                  options={[
-                    { id: 'list', label: 'List' },
-                    { id: 'gallery', label: 'Gallery' }
-                  ]}
-                />
-
-                <div style={{ borderTop: '1px solid var(--cw-border-subtle)', margin: '2px 0' }} />
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-text-secondary)' }}>
-                  Sort
-                </div>
-                {(
-                  [
-                    { id: 'name_asc', label: 'Name A–Z' },
-                    { id: 'name_za', label: 'Name Z–A' },
-                    { id: 'date_modified', label: 'Date Modified' },
-                    { id: 'file_type', label: 'File Type' }
-                  ] as Array<{ id: LibrarySortOption; label: string }>
-                ).map((opt) => (
-                  <Button
-                    key={opt.id}
-                    size="sm"
-                    variant={preferences.sortBy === opt.id ? 'secondary' : 'ghost'}
-                    onClick={() => {
-                      void onUpdatePreferences({ sortBy: opt.id });
-                      setViewMenuOpen(false);
-                    }}
-                  >
-                    {opt.label}
-                  </Button>
-                ))}
-
-                <div style={{ borderTop: '1px solid var(--cw-border-subtle)', margin: '2px 0' }} />
-                <Checkbox checked={preferences.showDescriptions} onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>Show file descriptions</Checkbox>
-              </div>
-            ) : null}
-          </div>
-
-          {canManageSection ? (
-            <PopoverMenu
-              triggerLabel="⋯"
-              ariaLabel="Library actions"
-              items={[
-                {
-                  id: 'manage-sources',
-                  label: 'Manage Sources',
-                  onSelect: () => setManageSourcesOpen(true)
-                },
-                {
-                  id: 'toggle-hidden',
-                  label: includeHidden ? 'Hide hidden items' : 'Show hidden items',
-                  onSelect: () => {
-                    const next = !includeHidden;
-                    setIncludeHidden(next);
-                    void onReload(next);
-                  }
-                }
-              ]}
-            />
-          ) : null}
-        </div>
+      <div className="cw-page-toolbar">
+        {canManageSection ? (
+          <>
+            <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="library-add-btn" align="start" disabled={isOffline || !hasDesktopCompanion}
+              ariaLabel={hasDesktopCompanion ? 'Add files or a folder' : 'Add files or a folder. Works in the desktop app'} items={[
+                { id: 'add-files', label: 'Add Files', onSelect: () => void onAddFiles() },
+                { id: 'add-folder', label: 'Add Folder', onSelect: () => void onAddFolder() },
+                ...(phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: null }) }] : [])
+              ]} />
+            {phone ? null : <Button disabled={isOffline || !hasDesktopCompanion} data-testid="library-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
+          </>
+        ) : null}
+        <ViewPanel align="start" ariaLabel="Layout, sort and show" testId="library-view-btn">
+          <SegmentedControl mode="group" ariaLabel="Library layout" value={preferences.layout} onChange={(layout) => void onUpdatePreferences({ layout })} options={[{ id: 'list', label: 'List' }, { id: 'gallery', label: 'Gallery' }]} />
+          <ViewSelect label="Sort by" value={preferences.sortBy} onChange={(sortBy) => void onUpdatePreferences({ sortBy: sortBy as LibrarySortOption })} options={[['name_asc', 'Name A to Z'], ['name_za', 'Name Z to A'], ['date_modified', 'Newest change first'], ['file_type', 'Kind of file']]} />
+          <ViewHeading>Show</ViewHeading>
+          <Checkbox checked={preferences.showDescriptions} onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })}>Descriptions</Checkbox>
+          {canManageSection ? <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReload(e.target.checked); }}>Hidden items</Checkbox> : null}
+        </ViewPanel>
+        {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Folders shown here', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
       </div>
 
-      {feedbackError ? (
-        <div
-          role="alert"
-          style={{
-            padding: '8px 12px',
-            borderRadius: 'var(--cw-radius-sm)',
-            border: '1px solid var(--cw-status-danger)',
-            fontSize: '13px',
-            color: 'var(--cw-status-danger)'
-          }}
-        >
-          {feedbackError}
-        </div>
-      ) : null}
+      <FileProblems message={feedbackError} failures={failures} onDismiss={() => { setFeedbackError(null); setFailures(null); }} />
 
       {/* Main Content: Needs Attention Filter OR Search Results OR Continuous Real-Folder Hierarchy */}
       {needsAttentionActive ? (
@@ -1119,8 +1028,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong>Actionable Issues ({needsAttention.count})</strong>
-            <Button size="sm" variant="ghost" onClick={() => setNeedsAttentionActive(false)}>
+            <strong>Needs attention ({needsAttention.count})</strong>
+            <Button variant="ghost" onClick={() => setNeedsAttentionActive(false)}>
               Back to Library
             </Button>
           </div>
@@ -1145,7 +1054,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <div style={{ display: 'flex', gap: '6px' }}>
                   {issue.kind === 'connection_issue' ? (
                     <Button
-                      size="sm"
                       variant="secondary"
                       onClick={() => void onReconnectSource(issue.connectionId)}
                     >
@@ -1153,11 +1061,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     </Button>
                   ) : issue.affectedEntries[0] ? (
                     <Button
-                      size="sm"
                       variant="secondary"
                       onClick={() => {
                         setLocateTarget(issue.affectedEntries[0]!);
-                        setLocateUseReplacement(false);
                       }}
                     >
                       {issue.affectedEntries[0]!.isDirectory ? 'Locate Folder' : 'Locate File'}
@@ -1226,7 +1132,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </div>
               </div>
               {!entry.isDirectory ? (
-                <Button size="sm" variant="ghost" onClick={() => void handleAction('open', entry)}>
+                <Button variant="ghost" onClick={() => void handleAction('open', entry)}>
                   Open
                 </Button>
               ) : null}
@@ -1236,7 +1142,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       ) : (
         <div
           role="tree"
-          aria-label={`${heading} files and folders`}
+          aria-multiselectable
+          aria-label={heading}
+          {...keys}
           style={{
             background: 'var(--cw-bg-surface)',
             border: '1px solid var(--cw-border-subtle)',
@@ -1251,7 +1159,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: preferences.showDescriptions
+                gridTemplateColumns: showDescriptions
                   ? 'minmax(200px, 1.2fr) minmax(180px, 1.5fr) auto'
                   : '1fr auto',
                 padding: '6px 10px',
@@ -1261,23 +1169,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 color: 'var(--cw-text-secondary)'
               }}
             >
-              <span>Name / Thumbnail</span>
-              {preferences.showDescriptions ? <span>Description</span> : null}
+              <span>Name</span>
+              {showDescriptions ? <span>Description</span> : null}
               <span />
             </div>
           ) : null}
           {fileDrop.dialog}
-          {dropError ? <p role="alert" className="cw-chat-notice">{dropError} <Button size="sm" variant="ghost" onClick={() => setDropError(null)}>Dismiss</Button></p> : null}
           {entries.length === 0 && loadState !== 'ready' ? (
             <ListStatus state={loadState} label="Library files" columns={2} onRetry={() => void onReload(false)} />
           ) : tree.length === 0 ? (
-            <div style={{ padding: 'var(--cw-space-6)', textAlign: 'center' }}>
-              <p style={{ margin: 0, fontSize: '14px', color: 'var(--cw-text-secondary)' }}>
-                {canManageSection
-                  ? `Add real folders or individual files to build your ${heading}.`
-                  : `No items have been connected to ${heading} yet.`}
-              </p>
-            </div>
+            <ContextualState kind="empty" title={`${heading} is empty`} message={scope === 'organisation_library' ? 'Materials, details and references for the whole studio show here.' : 'References that belong to this Project show here.'}
+              action={canManageSection && !isOffline && hasDesktopCompanion ? <Button onClick={() => void onAddFolder()}>Add Folder</Button> : undefined} />
           ) : (
             renderTreeNodes(tree)
           )}
@@ -1294,90 +1196,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         onClose={() => setContextMenu(null)}
       />
 
-      {/* Details Dialog */}
-      <Dialog open={Boolean(detailsEntry)} title="Details" dismissOnOutsidePointer onClose={() => setDetailsEntry(null)}>
-        {detailsEntry ? (
-          <dl
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '140px 1fr',
-              gap: '8px 12px',
-              margin: 0,
-              fontSize: '13px'
-            }}
-          >
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Filename</dt>
-            <dd style={{ margin: 0, fontWeight: 500 }}>{detailsEntry.displayName}</dd>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Storage location</dt>
-            <dd style={{ margin: 0 }}>{detailsEntry.storageLocationLabel ?? 'Unavailable'}</dd>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>File type</dt>
-            <dd style={{ margin: 0 }}>
-              {detailsEntry.fileType ?? inferDocumentFileType(detailsEntry.displayName, detailsEntry.isDirectory)}
-            </dd>
-            {!detailsEntry.isDirectory ? (
-              <>
-                <dt style={{ color: 'var(--cw-text-secondary)' }}>File size</dt>
-                <dd style={{ margin: 0 }}>{formatBytes(detailsEntry.fileSizeBytes)}</dd>
-                <dt style={{ color: 'var(--cw-text-secondary)' }}>Description</dt>
-                <dd style={{ margin: 0 }}>{detailsEntry.description || 'None'}</dd>
-                <dt style={{ color: 'var(--cw-text-secondary)' }}>Description updated</dt>
-                <dd style={{ margin: 0 }}>{formatDate(detailsEntry.descriptionUpdatedAt)}</dd>
-              </>
-            ) : null}
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Last modified</dt>
-            <dd style={{ margin: 0 }}>{formatDate(detailsEntry.lastModifiedAt)}</dd>
-          </dl>
-        ) : null}
-      </Dialog>
-
-      {/* New Folder Dialog */}
-      <Dialog open={newFolderOpen} title="New Folder" onClose={() => setNewFolderOpen(false)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <Input
-            type="text"
-            placeholder="Folder name"
-            value={newFolderName}
-            onChange={(e) => setNewFolderName(e.target.value)}
-            
-          />
-          <Select
-            value={newFolderDestConnId}
-            onChange={(value: string) => setNewFolderDestConnId(value)}
-            style={{ minWidth: 120 }}
-          >
-            <Select.Option value="">Select real storage destination…</Select.Option>
-            {activeConnections.map((c) => (
-              <Select.Option key={c.connectionId} value={c.connectionId}>
-                {c.displayName} ({c.providerKind})
-              </Select.Option>
-            ))}
-          </Select>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setNewFolderOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={
-                !newFolderName.trim() ||
-                !isValidDocumentPhysicalDestination({ destinationConnectionId: newFolderDestConnId })
-              }
-              onClick={async () => {
-                await onNewFolder({
-                  destinationConnectionId: newFolderDestConnId,
-                  parentIdentityId: newFolderParentId,
-                  folderName: newFolderName.trim()
-                });
-                setNewFolderOpen(false);
-              }}
-            >
-              Create Folder
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
       {/* Copy to Project (Copy-First Rule) Dialog */}
       <Dialog
         open={Boolean(copyToProjTarget)}
@@ -1390,14 +1208,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            Creates an independent physical copy in the destination Project storage. The original source master remains untouched.
+            This makes a separate copy. The file in the Library stays as it is.
           </p>
           <Select
             value={copyToProjId}
             onChange={(value: string) => setCopyToProjId(value)}
             style={{ minWidth: 120 }}
           >
-            <Select.Option value="">Select destination Project…</Select.Option>
+            <Select.Option value="">Choose a Project</Select.Option>
             {editableProjects.map((p) => (
               <Select.Option key={p.projectId} value={p.projectId}>
                 {p.projectName}
@@ -1409,19 +1227,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onChange={(value: string) => setCopyToDestConnId(value)}
             style={{ minWidth: 120 }}
           >
-            <Select.Option value="">Select real storage destination…</Select.Option>
+            <Select.Option value="">Choose where it goes</Select.Option>
             {activeConnections.map((c) => (
               <Select.Option key={c.connectionId} value={c.connectionId}>
-                {c.displayName} ({c.providerKind})
+                {c.displayName}
               </Select.Option>
             ))}
           </Select>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setCopyToProjTarget(null)}>
+            <Button variant="ghost" onClick={() => setCopyToProjTarget(null)}>
               Cancel
             </Button>
             <Button
-              size="sm"
               variant="primary"
               disabled={!copyToProjTarget || !copyToProjId || !copyToDestConnId}
               onClick={async () => {
@@ -1436,162 +1253,58 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 setCopyToProjTarget(null);
               }}
             >
-              Create Physical Copy
+              Copy
             </Button>
           </div>
         </div>
       </Dialog>
 
-      {/* Rename Dialog */}
-      <Dialog open={Boolean(renameTarget)} title="Rename in Storage" onClose={() => setRenameTarget(null)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <Input
-            type="text"
-            value={renameValue}
-            onChange={(e) => setRenameValue(e.target.value)}
-            
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setRenameTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={!renameTarget || !renameValue.trim()}
-              onClick={async () => {
-                if (!renameTarget) return;
-                await onRenameEntry({
-                  entry: renameTarget,
-                  targetName: renameValue.trim(),
-                  collisionPolicy: 'keep_both'
-                });
-                setRenameTarget(null);
-              }}
-            >
-              Rename
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
-      {/* Delete from Storage Confirmation */}
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        title={`Delete "${deleteTarget?.displayName ?? ''}" from Storage?`}
-        consequence="This permanently deletes the real physical file/folder from customer storage (preferring provider/OS Trash where supported). Independent references across Work Space, Documents, Notes, or Libraries will lose their physical source. This cannot be undone by Creative Work OS."
-        confirmLabel="Delete from Storage"
-        destructive
-        onCancel={() => setDeleteTarget(null)}
-        onConfirm={async () => {
-          if (!deleteTarget) return;
-          await onDeleteFromStorage(deleteTarget);
-          setDeleteTarget(null);
-        }}
-      />
-
-      {/* Manage Sources Dialog */}
-      <Dialog
-        open={manageSourcesOpen}
-        title={`Manage ${heading} Sources`}
-        onClose={() => setManageSourcesOpen(false)}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {connections.length === 0 ? (
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No sources connected yet.
-            </p>
-          ) : (
-            connections.map((conn) => {
-              const isDisconnected = Boolean(conn.disconnectedAt) || conn.state === 'disconnected';
-              const entryForConn = entries.find((e) => e.connectionId === conn.connectionId);
-              return (
-                <div
-                  key={conn.connectionId}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '10px',
-                    borderRadius: 'var(--cw-radius-sm)',
-                    border: '1px solid var(--cw-border-subtle)'
-                  }}
-                >
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: 600 }}>{conn.displayName}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
-                      {conn.providerKind} · {isDisconnected ? 'Disconnected' : conn.state}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    {isDisconnected ? (
-                      <>
-                        <Button size="sm" variant="secondary" onClick={() => void onReconnectSource(conn.connectionId)}>
-                          Reconnect
-                        </Button>
-                        {canFullDelete && entryForConn ? (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => void onDiscardDisconnectedMetadata(entryForConn.inclusionId)}
-                          >
-                            Discard metadata
-                          </Button>
-                        ) : null}
-                      </>
-                    ) : (
-                      <Button size="sm" variant="secondary" onClick={() => setDisconnectTarget(conn)}>
-                        Disconnect
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </Dialog>
-
-      {/* Disconnect Source Confirmation */}
-      <ConfirmDialog
-        open={Boolean(disconnectTarget)}
-        title={`Disconnect "${disconnectTarget?.displayName ?? ''}"?`}
-        consequence="Removes this source from Library visibility and Search/AI. Physical files are never deleted, and other sections or your provider account remain unaffected."
-        confirmLabel="Disconnect Source"
-        destructive
-        onCancel={() => setDisconnectTarget(null)}
-        onConfirm={async () => {
-          if (!disconnectTarget) return;
-          await onDisconnectSource(disconnectTarget.connectionId);
-          setDisconnectTarget(null);
-        }}
-      />
-
-      {/* Locate File/Folder with Use as Replacement */}
-      <Dialog open={Boolean(locateTarget)} title="Locate Source" onClose={() => setLocateTarget(null)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Select the real object in storage to verify identity for "{locateTarget?.displayName}". Filename matching alone is never used.
-          </p>
-          <Checkbox checked={locateUseReplacement} onChange={(e) => setLocateUseReplacement(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>Explicitly approve "Use as Replacement" if a different physical object is chosen</Checkbox>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setLocateTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={async () => {
-                if (!locateTarget) return;
-                await onLocateSource(locateTarget.physicalIdentityId, locateUseReplacement);
-                setLocateTarget(null);
-              }}
-            >
-              Locate…
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+      {detailsEntry ? (
+        <FileDetails testId="library-details" rowId={detailsEntry.inclusionId} name={detailsEntry.displayName} onClose={() => setDetailsEntry(null)}
+          onStep={(by) => {
+            const files = visibleSelectionIds().map((id) => entries.find((e) => e.inclusionId === id)!).filter((e) => !e.isDirectory);
+            const next = files[files.findIndex((e) => e.inclusionId === detailsEntry.inclusionId) + by];
+            if (next) { setDetailsEntry(next); setSelectedIds(new Set([next.inclusionId])); setLastSelectedId(next.inclusionId); }
+          }}
+          rows={[
+            ['Description', detailsEntry.description],
+            ['Where it is', detailsEntry.availability === 'permission_revoked' || detailsEntry.availability === 'provider_permission_revoked' ? 'You cannot open this place' : detailsEntry.storageLocationLabel ?? detailsEntry.connectionDisplayName],
+            ['Kind', detailsEntry.fileType ?? inferDocumentFileType(detailsEntry.displayName, detailsEntry.isDirectory)],
+            ...(detailsEntry.isDirectory ? [] : [['Size', fileSizeText(detailsEntry.fileSizeBytes)] as const]),
+            ['Modified date', detailsEntry.lastModifiedAt ? formatDateTime(detailsEntry.lastModifiedAt) : 'Not known']
+          ]}
+          actions={getAllowedActions(detailsEntry).includes('open') ? <Button variant="primary" onClick={() => { const entry = detailsEntry; setDetailsEntry(null); void handleAction('open', entry); }}>Open File</Button> : undefined} />
+      ) : null}
+      {chosen.length > 1 || (selecting && chosen.length) ? (
+        <SelectionBar count={chosen.length} noun="file" onClear={() => { setSelectedIds(new Set()); setSelecting(false); }}>
+          {hasDesktopCompanion && allowedForAll('cut') ? <Button onClick={() => setTransfer({ operation: 'move', files: chosen })}>Move</Button> : null}
+          {hasDesktopCompanion && allowedForAll('copy') ? <Button onClick={() => setTransfer({ operation: 'copy', files: chosen })}>Copy</Button> : null}
+          {allowedForAll('hide_from_library') ? <Button onClick={() => void setHidden(chosen, true)}>Hide</Button> : null}
+        </SelectionBar>
+      ) : null}
+      {newFolder ? <NewFolderDialog places={places} parent={newFolder.parent ? placeOf(newFolder.parent) : null} onCreate={makeFolder} onClose={() => setNewFolder(null)} /> : null}
+      {renameTarget ? <RenameDialog name={renameTarget.displayName} onRename={(targetName) => onRenameEntry({ entry: renameTarget, targetName, collisionPolicy: 'keep_both' })} onClose={() => setRenameTarget(null)} /> : null}
+      {transfer ? (
+        <TransferDialog operation={transfer.operation} files={transfer.files} places={places} onNewFolder={makeFolder} onClose={() => setTransfer(null)}
+          onSubmit={async (place, options) => {
+            const failed = await eachFile(transfer.files, (entry) => onMoveOrCopyEntry({ operation: transfer.operation, entry, destinationConnectionId: place.connectionId, destinationFolderId: place.identityId, targetName: entry.displayName, ...options }));
+            setFailures(failed.length ? { total: transfer.files.length, list: failed } : null);
+            setSelectedIds(new Set());
+            return failed;
+          }} />
+      ) : null}
+      <DeleteFileDialog file={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={() => {
+        const entry = deleteTarget!;
+        setDeleteTarget(null);
+        onDeleteFromStorage(entry).catch((error: unknown) => setFeedbackError(error instanceof Error ? error.message : 'The file could not be deleted.'));
+      }} />
+      {manageSourcesOpen ? (
+        <SourcesDialog section={heading} sources={connections} canEdit={canManageSection && !isOffline} canForget={(source) => canFullDelete && entries.some((e) => e.connectionId === source.connectionId)} onClose={() => setManageSourcesOpen(false)}
+          onDisconnect={(source) => onDisconnectSource(source.connectionId)} onReconnect={(source) => onReconnectSource(source.connectionId)}
+          onForget={(source) => onDiscardDisconnectedMetadata(entries.find((e) => e.connectionId === source.connectionId)!.inclusionId)} />
+      ) : null}
+      {locateTarget ? <LocateDialog name={locateTarget.displayName} onLocate={(replace) => onLocateSource(locateTarget.physicalIdentityId, replace)} onClose={() => setLocateTarget(null)} /> : null}
+      {elsewhere && appLink ? <OpenElsewhereDialog file={elsewhere} appLink={appLink(elsewhere)} onClose={() => setElsewhere(null)} /> : null}
     </div>
   );
 };

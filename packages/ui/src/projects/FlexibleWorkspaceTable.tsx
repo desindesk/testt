@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Dropdown, Input, Popover, Progress, Select, Space, Table, Tag, Typography, type TableProps } from 'antd';
-import { ChevronDown, FolderIcon } from '../components/Icons';
+import { MoreVertical, ChevronDown, FolderIcon } from '../components/Icons';
 
 export type ReorderableColumnKey = 'description' | 'stages' | 'progress';
 
@@ -297,7 +297,7 @@ export const FlexibleWorkspaceTable: React.FC<FlexibleWorkspaceTableProps> = ({
           }}
         >
           <Button type="text" size="small" aria-label={`Reorder ${key} column`} data-testid={`col-reorder-${key}`}>
-            ⋮
+            <MoreVertical size={14} />
           </Button>
         </Dropdown>
       </div>

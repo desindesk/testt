@@ -3,6 +3,8 @@ import { TaskCommentRecord, TaskStatus, formatTaskDate, isTaskOverdue, validateT
 import { Button } from '../components/Button';
 import { formatDateTime } from '../components/dateTime';
 import { PopoverMenu } from '../components/Overlays';
+import { DateInput, TimeInput } from '../components/DateInput';
+import { SidePanel } from '../components/SidePanel';
 import {
   AssigneePicker,
   DateField,
@@ -23,6 +25,7 @@ import {
   fieldStyle
 } from './TaskParts';
 import { Input, Select } from 'antd';
+import { usePinItem } from '../components/PinRecords';
 
 export interface TaskCommentInput {
   idempotencyKey: string;
@@ -57,7 +60,6 @@ export interface TaskDetailActions {
 interface TaskDetailPanelProps extends TaskDetailActions {
   details: TaskDetailsPayload;
   todayIso: string;
-  narrow: boolean;
   isOffline: boolean;
   isPending: boolean;
   currentAccountId: string;
@@ -85,7 +87,8 @@ function reminderSummary(r: TaskReminderItem): string {
 }
 
 export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
-  const { details, todayIso, narrow, isOffline, isPending, members, teams, projects, onPatch } = props;
+  const pinItem = usePinItem();
+  const { details, todayIso, isOffline, isPending, members, teams, projects, onPatch } = props;
   const { task } = details;
   const perms = task.permissions;
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +97,8 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
   const [assigning, setAssigning] = useState<{ memberIds: string[]; teamIds: string[] } | null>(null);
   const [requesting, setRequesting] = useState(false);
   const [requestNote, setRequestNote] = useState('');
+  const [suggested, setSuggested] = useState<string | null>(null);
+  const [comment, setComment] = useState('');
   const [addingReminder, setAddingReminder] = useState(false);
 
   const run = async (action: () => Promise<void>, fallback: string): Promise<boolean> => {
@@ -131,55 +136,30 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
   const showProject = perms.canSeeProjectRelationship || perms.canEditProject;
 
   return (
-    <aside
-      aria-label="Task detail"
-      data-testid="task-detail"
-      style={{
-        flex: narrow ? '1 1 100%' : '0 0 400px',
-        boxSizing: 'border-box',
-        minWidth: 0,
-        maxHeight: narrow ? undefined : 'calc(100vh - 180px)',
-        overflowY: narrow ? undefined : 'auto',
-        border: '1px solid var(--cw-border-subtle)',
-        borderRadius: 'var(--cw-radius-lg)',
-        background: 'var(--cw-bg-surface)',
-        color: 'var(--cw-text-primary)',
-        padding: 'var(--cw-space-4)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '14px',
-        fontSize: '13px'
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Button variant="ghost" size="sm" onClick={props.onClose}>
-          {narrow ? '← Back to Tasks' : 'Close'}
-        </Button>
-        <PopoverMenu
-          triggerLabel="⋯"
-          ariaLabel="Task actions"
-          items={[
-            ...(props.onCopyLink
-              ? [
-                  {
-                    id: 'copy',
-                    label: 'Copy link',
-                    onSelect: () =>
-                      void run(async () => {
-                        await props.onCopyLink!(task.id);
-                        setInfo('Link copied. It opens only for people who already have access.');
-                      }, 'The link could not be copied')
-                  }
-                ]
-              : []),
-            ...(props.onAddToBoard && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => props.onAddToBoard!(task) }] : []),
-            ...(perms.canDelete
-              ? [{ id: 'delete', label: 'Delete Task', danger: true, disabled: isOffline, onSelect: props.onDelete }]
-              : [])
-          ]}
-        />
-      </div>
-
+    <SidePanel title="Task" testId="task-detail" onClose={props.onClose} dirty={Boolean(comment.trim() || requestNote.trim())} actions={(
+      <PopoverMenu
+        triggerLabel="⋯"
+        ariaLabel="Task actions"
+        items={[
+          ...(props.onCopyLink
+            ? [
+                {
+                  id: 'copy',
+                  label: 'Copy link',
+                  onSelect: () =>
+                    void run(async () => {
+                      await props.onCopyLink!(task.id);
+                      setInfo('Link copied. It opens only for people who already have access.');
+                    }, 'The link could not be copied')
+                }
+              ]
+            : []),
+          ...pinItem({ kind: 'task', id: task.id, projectId: task.projectId ?? null, label: task.title }),
+          ...(props.onAddToBoard && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => props.onAddToBoard!(task) }] : []),
+          ...(perms.canDelete ? [{ id: 'delete', label: 'Delete Task', disabled: isOffline, onSelect: props.onDelete }] : [])
+        ]}
+      />
+    )}>
       {error ? (
         <Notice kind="error" onDismiss={() => setError(null)}>
           {error}
@@ -217,11 +197,10 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
               onChange={setAssigning}
             />
             <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-              <Button size="sm" variant="ghost" onClick={() => setAssigning(null)}>
+              <Button variant="ghost" onClick={() => setAssigning(null)}>
                 Cancel
               </Button>
               <Button
-                size="sm"
                 variant="primary"
                 onClick={async () => {
                   const saved = await onPatch({
@@ -242,7 +221,6 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             </span>
             {perms.canEditAssignees ? (
               <Button
-                size="sm"
                 variant="ghost"
                 disabled={isOffline}
                 onClick={() =>
@@ -256,12 +234,11 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
               </Button>
             ) : perms.canRequestReassignment ? (
               <Button
-                size="sm"
                 variant="ghost"
                 disabled={isOffline || ownRequestOpen}
                 onClick={() => setRequesting(true)}
               >
-                {ownRequestOpen ? 'Reassignment requested' : 'Request reassignment'}
+                {ownRequestOpen ? 'Reassignment requested' : 'Ask to reassign'}
               </Button>
             ) : null}
           </div>
@@ -271,16 +248,19 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             onSubmit={(e) => {
               e.preventDefault();
               void run(
-                () => props.onRequestReassignment(task.id, requestNote.trim()),
+                () => props.onRequestReassignment(task.id, [suggested ? `Suggested: ${suggested}.` : '', requestNote.trim()].filter(Boolean).join(' ')),
                 'The request could not be sent'
               ).then((ok) => {
                 if (!ok) return;
                 setRequesting(false);
                 setRequestNote('');
+                setSuggested(null);
               });
             }}
             style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
           >
+            <Select showSearch allowClear aria-label="Suggest someone" placeholder="Suggest someone (optional)" value={suggested} onChange={(name?: string) => setSuggested(name ?? null)}
+              style={fieldStyle} options={members.filter((m) => !task.directAssignees.some((a) => a.membershipId === m.membershipId)).map((m) => ({ value: m.displayName, label: m.displayName, key: m.membershipId }))} />
             <Input
               aria-label="Note for reassignment request"
               placeholder="Optional note"
@@ -290,10 +270,10 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
               style={fieldStyle}
             />
             <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-              <Button size="sm" variant="ghost" onClick={() => setRequesting(false)}>
+              <Button variant="ghost" onClick={() => setRequesting(false)}>
                 Cancel
               </Button>
-              <Button size="sm" variant="primary" type="submit" disabled={busy}>
+              <Button variant="primary" type="submit" disabled={busy}>
                 Send request
               </Button>
             </div>
@@ -356,7 +336,6 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
           <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
             <span>Reminder: {reminderSummary(r)}</span>
             <Button
-              size="sm"
               variant="ghost"
               disabled={isOffline || busy}
               onClick={() =>
@@ -381,7 +360,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
           />
         ) : perms.canManageReminders && !finished ? (
           <div>
-            <Button size="sm" variant="ghost" disabled={isOffline} onClick={() => setAddingReminder(true)}>
+            <Button variant="ghost" disabled={isOffline} onClick={() => setAddingReminder(true)}>
               + Add reminder
             </Button>
           </div>
@@ -417,8 +396,10 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
         busy={busy}
         run={run}
         actions={props}
+        draft={comment}
+        setDraft={setComment}
       />
-    </aside>
+    </SidePanel>
   );
 };
 
@@ -464,13 +445,10 @@ const ReminderForm: React.FC<{
       </Field>
       {kind === 'fixed' ? (
         <Field label={`Date and time (${timeZone})`}>
-          <Input
-            type="datetime-local"
-            required
-            value={fixedAt}
-            onChange={(e) => setFixedAt(e.target.value)}
-            style={fieldStyle}
-          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--cw-space-2)' }}>
+            <DateInput aria-label="Reminder date" required value={fixedAt.split('T')[0] || null} onChange={(day) => setFixedAt(`${day ?? ''}T${fixedAt.split('T')[1] ?? ''}`)} />
+            <TimeInput aria-label="Reminder time" required value={fixedAt.split('T')[1] || null} onChange={(time) => setFixedAt(`${fixedAt.split('T')[0]}T${time}`)} />
+          </div>
         </Field>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--cw-space-2)' }}>
@@ -483,21 +461,15 @@ const ReminderForm: React.FC<{
             </Select>
           </Field>
           <Field label={`Time (${timeZone})`}>
-            <Input
-              type="time"
-              required
-              value={wallTime}
-              onChange={(e) => setWallTime(e.target.value)}
-              style={fieldStyle}
-            />
+            <TimeInput aria-label="Reminder time" required value={wallTime || null} onChange={setWallTime} />
           </Field>
         </div>
       )}
       <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button size="sm" variant="primary" type="submit" disabled={busy}>
+        <Button variant="primary" type="submit" disabled={busy || (kind === 'fixed' ? !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(fixedAt) : !wallTime)}>
           Save reminder
         </Button>
       </div>
@@ -514,12 +486,13 @@ const Comments: React.FC<{
   busy: boolean;
   run: (action: () => Promise<void>, fallback: string) => Promise<boolean>;
   actions: TaskDetailActions;
-}> = ({ details, isOffline, currentAccountId, busy, run, actions }) => {
+  draft: string;
+  setDraft: (next: string) => void;
+}> = ({ details, isOffline, currentAccountId, busy, run, actions, draft, setDraft }) => {
   const { task, commentThreads } = details;
   const perms = task.permissions;
   const textarea = useRef<HTMLTextAreaElement>(null);
   const sendKey = useRef<string>(crypto.randomUUID());
-  const [draft, setDraft] = useState('');
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [replyTo, setReplyTo] = useState<TaskCommentRecord | null>(null);
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
@@ -613,7 +586,6 @@ const Comments: React.FC<{
               {
                 id: 'delete',
                 label: 'Delete',
-                danger: true,
                 onSelect: () =>
                   void run(() => actions.onDeleteComment(task.id, c.id), 'The comment could not be deleted')
               }
@@ -642,10 +614,10 @@ const Comments: React.FC<{
             style={fieldStyle}
           />
           <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
+            <Button variant="ghost" onClick={() => setEditing(null)}>
               Cancel
             </Button>
-            <Button size="sm" variant="primary" type="submit" disabled={busy}>
+            <Button variant="primary" type="submit" disabled={busy}>
               Save
             </Button>
           </div>
@@ -663,7 +635,6 @@ const Comments: React.FC<{
       )}
       {!c.deletedAt && perms.canComment && !isOffline ? (
         <Button
-          size="sm"
           variant="ghost"
           style={{ padding: '2px 0' }}
           onClick={() => {
@@ -692,7 +663,6 @@ const Comments: React.FC<{
         <strong>Comments</strong>
         {perms.canFollow ? (
           <Button
-            size="sm"
             variant="ghost"
             disabled={isOffline || busy}
             aria-pressed={task.isFollowing}
@@ -728,7 +698,7 @@ const Comments: React.FC<{
           {replyTo ? (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ color: 'var(--cw-text-secondary)' }}>Replying to {replyTo.authorDisplayName}</span>
-              <Button size="sm" variant="ghost" onClick={() => setReplyTo(null)}>
+              <Button variant="ghost" onClick={() => setReplyTo(null)}>
                 Cancel reply
               </Button>
             </div>
@@ -780,6 +750,7 @@ const Comments: React.FC<{
             ref={(field) => { textarea.current = field?.resizableTextArea?.textArea ?? null; }}
             rows={2}
             maxLength={5000}
+            data-escape={suggestions.length > 0 ? 'self' : undefined}
             aria-label="Write a comment"
             aria-controls={suggestions.length > 0 ? 'task-mention-options' : undefined}
             aria-activedescendant={suggestions[active] ? `task-mention-${suggestions[active].id}` : undefined}
@@ -807,7 +778,7 @@ const Comments: React.FC<{
             style={{ ...fieldStyle, resize: 'vertical' }}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button size="sm" variant="primary" type="submit" disabled={busy || !draft.trim()}>
+            <Button variant="primary" type="submit" disabled={busy || !draft.trim()}>
               Comment
             </Button>
           </div>

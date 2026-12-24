@@ -1,15 +1,13 @@
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { OverflowMenu, type MenuAction } from '../components/OverflowMenu';
-import React from 'react';
 import { Button } from '../components/Button';
-import { useTabOrder } from '../components/CustomPanels';
 import { PopoverMenu } from '../components/Overlays';
-import { WorkSpaceDashboardSummaryView, WorkSpaceProgressValue } from '../projects/WorkSpaceTypes';
-import { AskSearchComposer } from './AskSearchComposer';
-import { Button as AntButton } from 'antd';
 
 export type ProjectDestination =
   | 'work_space'
-  | 'overview'
+  | 'about'
+  | 'notes'
+  | 'documents'
   | 'project_tasks'
   | 'project_schedule'
   | 'project_meetings'
@@ -21,211 +19,100 @@ export interface ProjectShellProps {
   projectName: string;
   activeDestination: ProjectDestination;
   dashboardOpen: boolean;
-  /** Less frequent actions on the Project itself. */
+  /** Actions on the Project itself, beside its name. */
   actions?: MenuAction[];
+  /** Under More, after Team and Contacts. */
+  moreActions?: MenuAction[];
   onOpenDashboard: () => void;
-  onCloseDashboard: () => void;
   onSelectDestination: (dest: ProjectDestination) => void;
-  onSubmitProjectAskSearch: (query: string) => void;
-  workSpaceSummary?: WorkSpaceDashboardSummaryView;
-  onDrillDownWorkSpaceFilter?: (filter: {
-    stage?: string;
-    progress?: WorkSpaceProgressValue | '__UNSET__';
-  }) => void;
   dashboardContent: React.ReactNode;
   children: React.ReactNode;
 }
 
-const PRIMARY_PROJECT_TABS: Array<{ id: ProjectDestination; label: string }> = [
-  { id: 'work_space', label: 'Work Space' },
-  { id: 'overview', label: 'Overview' },
+/** The owner's fixed order (2026-12-24). About, Notes and Documents are parts of Overview and keep their own addresses. */
+export const PROJECT_TABS: Array<{ id: ProjectDestination; label: string }> = [
+  { id: 'work_space', label: 'Project Work Space' },
+  { id: 'about', label: 'Overview' },
   { id: 'project_tasks', label: 'Project Tasks' },
-  { id: 'project_schedule', label: 'Project Schedule' },
   { id: 'project_meetings', label: 'Project Meetings' },
-  { id: 'project_library', label: 'Project Library' }
+  { id: 'project_library', label: 'Project Library' },
+  { id: 'project_schedule', label: 'Project Schedule' }
 ];
+const MORE_TABS: typeof PROJECT_TABS = [{ id: 'team', label: 'Team' }, { id: 'contacts', label: 'Contacts' }];
+/** The tab a page belongs to. */
+export const projectTabOf = (destination: ProjectDestination): ProjectDestination => (destination === 'notes' || destination === 'documents' ? 'about' : destination);
+export const projectTabLabel = (destination: ProjectDestination) => [...PROJECT_TABS, ...MORE_TABS].find((tab) => tab.id === projectTabOf(destination))!.label;
 
-/**
- * Locked Full-Project Shell (Product §§8.4-8.5; UX §21):
- * - Prominent Dashboard control beside Project name (separate intelligence surface).
- * - While Dashboard is open, normal destination row is hidden and top Ask / Search replaces bottom composer.
- * - Normal destinations: Work Space · Overview · Project Tasks · Project Schedule · Project Meetings · Project Library · More (Team, Contacts).
- */
+/** One Project: its name, the Dashboard beside it, and the same tabs in the same order for everyone (Product §8.4). */
 export const ProjectShell: React.FC<ProjectShellProps> = ({
-  projectName,
-  activeDestination,
-  dashboardOpen,
-  actions = [],
-  onOpenDashboard,
-  onCloseDashboard,
-  onSelectDestination,
-  onSubmitProjectAskSearch,
-  workSpaceSummary,
-  onDrillDownWorkSpaceFilter,
-  dashboardContent,
-  children
+  projectName, activeDestination, dashboardOpen, actions = [], moreActions = [], onOpenDashboard, onSelectDestination, dashboardContent, children
 }) => {
-  // Work Space is the Project's Files area: it always stays first and cannot be moved or hidden.
-  const tabs = useTabOrder('project_tabs', PRIMARY_PROJECT_TABS, ['work_space']);
-  // Alt+Page Down / Alt+Page Up (Option on a Mac) move to the next or previous Project section, in this person's tab order.
-  const sectionKeys = React.useRef({ order: tabs.order, active: activeDestination, select: onSelectDestination, dashboardOpen });
-  sectionKeys.current = { order: tabs.order, active: activeDestination, select: onSelectDestination, dashboardOpen };
+  const active = dashboardOpen ? null : projectTabOf(activeDestination);
+  // Tabs without room move under More, the last ones first, so the row never wraps and never changes its order.
+  const nav = useRef<HTMLElement | null>(null);
+  const ruler = useRef<HTMLDivElement | null>(null);
+  const [fits, setFits] = useState(PROJECT_TABS.length);
+  useLayoutEffect(() => {
+    if (!nav.current || !ruler.current) return;
+    const measure = () => {
+      const widths = [...ruler.current!.children].map((tab) => (tab as HTMLElement).offsetWidth);
+      const more = widths.pop() ?? 0;
+      const room = nav.current!.clientWidth;
+      if (!room) return;
+      let [count, used] = [0, more];
+      while (count < widths.length && used + widths[count]! <= room) used += widths[count++]!;
+      setFits(Math.max(1, count));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(nav.current);
+    return () => watch.disconnect();
+  }, []);
+  const row = PROJECT_TABS.slice(0, fits);
+  const under = [...PROJECT_TABS.slice(fits), ...MORE_TABS];
+  const openUnderMore = under.find((tab) => tab.id === active);
+
+  // Alt+Page Down / Alt+Page Up (Option on a Mac) move to the next or previous Project section.
+  const sectionKeys = useRef({ active, select: onSelectDestination });
+  sectionKeys.current = { active, select: onSelectDestination };
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const step = event.key === 'PageDown' ? 1 : event.key === 'PageUp' ? -1 : 0;
-      const { order, active, select, dashboardOpen: onDashboard } = sectionKeys.current;
-      if (!step || onDashboard) return;
-      const index = order.indexOf(active);
-      const next = order[(index < 0 ? 0 : index + step + order.length) % order.length];
-      if (!next) return;
+      if (!step) return;
+      const index = PROJECT_TABS.findIndex((tab) => tab.id === sectionKeys.current.active);
       event.preventDefault();
-      select(next as ProjectDestination);
+      sectionKeys.current.select(PROJECT_TABS[(index < 0 ? 0 : index + step + PROJECT_TABS.length) % PROJECT_TABS.length]!.id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
   return (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-3)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
-        <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>{projectName}</h1>
-        {!dashboardOpen ? (
-          <Button variant="secondary" size="sm" data-testid="project-dashboard-button" onClick={onOpenDashboard}>
-            Project Dashboard
-          </Button>
-        ) : (
-          <Button variant="secondary" size="sm" data-testid="project-dashboard-close" onClick={onCloseDashboard}>
-            ← Back to Project
-          </Button>
-        )}
+    <div className="cw-project-page">
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
+        <h1>{projectName}</h1>
+        <Button data-testid="project-dashboard-button" aria-pressed={dashboardOpen} className={dashboardOpen ? 'cw-pressed' : undefined} onClick={onOpenDashboard}>Dashboard</Button>
         {actions.length ? <OverflowMenu label={`Actions for ${projectName}`} actions={actions} /> : null}
       </div>
-    </div>
 
-    {dashboardOpen ? (
-      dashboardContent ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
-          {dashboardContent}
+      <nav ref={nav} aria-label="Project destinations" className="cw-project-tabs">
+        <div ref={ruler} className="cw-project-tab-ruler" aria-hidden="true">
+          {PROJECT_TABS.map((tab) => <span key={tab.id} className="cw-project-tab">{tab.label}</span>)}
+          <span className="cw-project-tab">More: Contacts ⌄</span>
         </div>
-      ) : (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
-        <AskSearchComposer
-          variant="dashboard"
-          onSubmitQuery={onSubmitProjectAskSearch}
-        />
-        <section
-          aria-label="Project Dashboard resting overview"
-          data-testid="project-dashboard-resting-sections"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: 'var(--cw-space-4)'
-          }}
-        >
-          <div className="cw-dash-section">
-            <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Up Next</h2>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No upcoming Project Schedule items or Meetings recorded yet.
-            </p>
-          </div>
-          <div className="cw-dash-section">
-            <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Work Space</h2>
-            {workSpaceSummary && workSpaceSummary.totalVisibleFiles > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '12px' }}>
-                <div style={{ color: 'var(--cw-text-secondary)' }}>
-                  {workSpaceSummary.totalVisibleFiles} visible{' '}
-                  {workSpaceSummary.totalVisibleFiles === 1 ? 'file' : 'files'}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {workSpaceSummary.byProgress.map((item) => (
-                    <AntButton key={`prog-${item.label}`} onClick={() =>
-                        onDrillDownWorkSpaceFilter?.({
-                          progress: item.label === 'Not set' ? '__UNSET__' : item.label
-                        })
-                      }>
-                      {item.label}: {item.count}
-                    </AntButton>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {workSpaceSummary.byStage.map((item) => (
-                    <AntButton key={`stage-${item.label}`} onClick={() =>
-                        onDrillDownWorkSpaceFilter?.({
-                          stage: item.label === 'Not set' ? '__UNSET__' : item.label
-                        })
-                      }>
-                      Stage {item.label}: {item.count}
-                    </AntButton>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                Open Work Space or Overview to inspect Project files and Notes.
-              </p>
-            )}
-          </div>
-          <div className="cw-dash-section">
-            <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Tasks + Responsibility</h2>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No active Project Tasks assigned yet.
-            </p>
-          </div>
-        </section>
-      </div>
-      )
-    ) : (
-      <>
-        <nav
-          aria-label="Project destinations"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '4px',
-            borderBottom: '1px solid var(--cw-border-subtle)'
-          }}
-        >
-          {tabs.order.map((id) => {
-            const tab = PRIMARY_PROJECT_TABS.find((t) => t.id === id)!;
-            const active = activeDestination === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                title={tabs.isFixed(tab.id) ? undefined : 'Drag to reorder, or press Ctrl+Shift with an arrow key'}
-                {...tabs.tabProps(tab.id)}
-                onClick={() => onSelectDestination(tab.id)}
-                style={{
-                  padding: '8px 12px',
-                  border: 'none',
-                  borderBottom: `2px solid ${active ? 'var(--cw-selection)' : 'transparent'}`,
-                  background: 'transparent',
-                  color: active ? 'var(--cw-selection-text)' : 'var(--cw-text-secondary)',
-                  font: 'inherit',
-                  fontWeight: active ? 600 : 500,
-                  cursor: 'pointer'
-                }}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-          <PopoverMenu
-            triggerLabel="More ▾"
-            ariaLabel="More Project destinations"
-            items={[
-              { id: 'team', label: 'Team', onSelect: () => onSelectDestination('team') },
-              { id: 'contacts', label: 'Contacts', onSelect: () => onSelectDestination('contacts') },
-              ...(tabs.customised ? [{ id: 'reset-tabs', label: 'Restore tab order', onSelect: tabs.reset }] : [])
-            ]}
-          />
-        </nav>
-        <div>{children}</div>
-      </>
-    )}
-  </div>
+        {row.map((tab) => (
+          <button key={tab.id} type="button" className="cw-project-tab" aria-current={active === tab.id ? 'page' : undefined} data-testid={`project-tab-${tab.id}`} onClick={() => onSelectDestination(tab.id)}>{tab.label}</button>
+        ))}
+        <PopoverMenu triggerLabel={openUnderMore ? `More: ${openUnderMore.label}` : 'More'} triggerClassName="cw-project-tab" triggerTestId="project-tabs-more" triggerCurrent={Boolean(openUnderMore)} align="end" menuWidth={220}
+          ariaLabel={openUnderMore ? `More, ${openUnderMore.label} is open` : 'More Project destinations'}
+          items={[
+            ...under.map((tab) => ({ id: tab.id, testId: `more-tab-${tab.id}`, label: tab.label, current: tab.id === active, onSelect: () => onSelectDestination(tab.id) })),
+            ...moreActions.map((action) => ({ ...action, group: 'actions', testId: `more-${action.id}` }))
+          ]} />
+      </nav>
+      <div>{dashboardOpen ? dashboardContent : children}</div>
+    </div>
   );
 };

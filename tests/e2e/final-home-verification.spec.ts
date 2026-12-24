@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { COLOR_FOUNDATION, SEMANTIC_COLOR_TOKENS } from '../../packages/ui/src/design-system/colorFoundation';
-import { CLEAR, cssColour, DARK_PRIMARY_BG, DARK_TEXT, TEXT_SECONDARY, PRIMARY_TEXT, SELECTED_BG, openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
+import { openSettings, CLEAR, cssColour, DARK_PRIMARY_BG, DARK_TEXT, TEXT_SECONDARY, PRIMARY_TEXT, SELECTED_BG, openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -79,15 +79,14 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(navButtons).toHaveCount(0);
     await expect(page.locator('.cw-sidebar')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button')).toHaveText([
-      'My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'
+      'Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'
     ]);
 
     // Inside the workspace: header navigation order & active Indigo treatment, sidebar order with Chat, Pin absent initially
     await page.getByTestId('home-dest-my_work').click();
-    await expect(navButtons).toHaveText(['Home', 'My Work', 'Projects', 'Library']);
+    await expect(navButtons).toHaveText(['Home', 'Workspace', 'Projects', 'Library', 'More']);
     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText([
-      'My Projects',
+    await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText([
       'Boards',
       'Tasks',
       'Schedule',
@@ -217,10 +216,10 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Collapse and expand the sidebar inside the workspace.
     await page.getByTestId('sidebar-collapse-btn').click();
-    await expect(page.getByLabel('My Work sidebar')).toBeHidden();
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-collapsed-sidebar.png') });
     await page.getByTestId('sidebar-expand-btn').click();
-    await expect(page.getByLabel('My Work sidebar')).toBeVisible();
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
 
     // An Organisation logo change shows up in the header without sign-out.
     await goHome(page);
@@ -281,13 +280,13 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Ask / Search opens its conversation on Home's own page (no sidebar) -> Back to Home restores minimal Home
     await expect(page.getByTestId('ask-search-conversation')).toBeVisible();
-    await expect(page.getByLabel('My Work sidebar')).toHaveCount(0);
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Back to Home' }).click();
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByTestId('ask-search-conversation')).toHaveCount(0);
 
-    // Part A: Refined Sidebar Selection Style verification across ALL items (My Projects, nested Project, Boards, Tasks, Schedule, Meetings, Pin)
+    // Part A: Refined Sidebar Selection Style verification across ALL items (Boards, Tasks, Schedule, Meetings, Pin)
     const readSidebarItemStyles = async (locator: ReturnType<typeof page.locator>) =>
       locator.evaluate((el) => {
         const cs = getComputedStyle(el);
@@ -304,26 +303,26 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
         };
       });
 
-    // 1. Select My Projects directly -> the foundation's selected background, text & icon, regular weight 400, no line/border/shadow
+    // 1. Select Tasks directly -> the foundation's selected background, text & icon, regular weight 400, no line/border/shadow
     await page.getByTestId('home-dest-my_work').click();
-    const sidebarMyProjectsBtn = page.getByTestId('sidebar-my_projects');
+    const sidebarTasksBtn = page.getByTestId('sidebar-tasks');
     const sidebarBoardsBtn = page.getByTestId('sidebar-boards');
-    await sidebarMyProjectsBtn.click();
-    await expect(sidebarMyProjectsBtn).toHaveAttribute('aria-current', 'page');
-    await expect.soft(sidebarMyProjectsBtn).toHaveCSS('background-color', SELECTED_BG);
-    const myProjectsActive = await readSidebarItemStyles(sidebarMyProjectsBtn);
-    expect.soft(myProjectsActive.bg).toBe(SELECTED_BG);
-    expect.soft(myProjectsActive.color).toBe(PRIMARY_TEXT);
-    expect.soft(myProjectsActive.iconColor).toBe(PRIMARY_TEXT);
-    expect.soft(myProjectsActive.fontWeight).toBe('400');
-    expect.soft(myProjectsActive.borderTopColor).toBe(CLEAR);
-    expect.soft(myProjectsActive.boxShadow).toBe('none');
-    expect.soft(myProjectsActive.beforeContent).toBe('none');
+    await sidebarTasksBtn.click();
+    await expect(sidebarTasksBtn).toHaveAttribute('aria-current', 'page');
+    await expect.soft(sidebarTasksBtn).toHaveCSS('background-color', SELECTED_BG);
+    const tasksActive = await readSidebarItemStyles(sidebarTasksBtn);
+    expect.soft(tasksActive.bg).toBe(SELECTED_BG);
+    expect.soft(tasksActive.color).toBe(PRIMARY_TEXT);
+    expect.soft(tasksActive.iconColor).toBe(PRIMARY_TEXT);
+    expect.soft(tasksActive.fontWeight).toBe('400');
+    expect.soft(tasksActive.borderTopColor).toBe(CLEAR);
+    expect.soft(tasksActive.boxShadow).toBe('none');
+    expect.soft(tasksActive.beforeContent).toBe('none');
 
     // Maintain selected selected appearance on hover; unselected item has #F0F1F4 hover & #182137/#646B78 text/icon
-    await sidebarMyProjectsBtn.hover();
+    await sidebarTasksBtn.hover();
     await page.waitForTimeout(160);
-    await expect.soft(sidebarMyProjectsBtn).toHaveCSS('background-color', SELECTED_BG);
+    await expect.soft(sidebarTasksBtn).toHaveCSS('background-color', SELECTED_BG);
 
     const boardsNormal = await readSidebarItemStyles(sidebarBoardsBtn);
     expect.soft(boardsNormal.bg).toBe('rgba(0, 0, 0, 0)');
@@ -333,30 +332,14 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await sidebarBoardsBtn.hover();
     await expect.soft(sidebarBoardsBtn).toHaveCSS('background-color', cssColour(COLOR_FOUNDATION.neutral.sectionHover));
     await page.mouse.move(0, 0);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11a-sidebar-my-projects-selection.png') });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11a-sidebar-tasks-selection.png') });
 
-    // 2. Select nested Project item -> ONLY child is selected background / text / 400; parent My Projects stays neutral
-    const sidebarVillaBtn = page
-      .getByRole('navigation', { name: 'My Work sections' })
-      .getByRole('button', { name: 'Residential Villa', exact: true });
-    await sidebarVillaBtn.click();
+    // 2. The sidebar holds no list of Projects. Inside a Project, AI & Search waits behind its own button.
+    await expect(page.getByLabel('Workspace sidebar').getByRole('tree')).toHaveCount(0);
+    await openModule(page, 'projects');
+    await page.getByTestId(`project-name-${proj1Id}`).click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
-    await expect(sidebarVillaBtn).toHaveAttribute('aria-current', 'page');
-    await expect(sidebarMyProjectsBtn).not.toHaveAttribute('aria-current', 'page');
-    await expect.soft(sidebarVillaBtn).toHaveCSS('background-color', SELECTED_BG);
-    const villaStyles = await readSidebarItemStyles(sidebarVillaBtn);
-    expect.soft(villaStyles.bg).toBe(SELECTED_BG);
-    expect.soft(villaStyles.color).toBe(PRIMARY_TEXT);
-    expect.soft(villaStyles.fontWeight).toBe('400');
-    expect.soft(villaStyles.beforeContent).toBe('none');
-    const parentWhenChildActive = await readSidebarItemStyles(sidebarMyProjectsBtn);
-    expect.soft(parentWhenChildActive.bg).toBe('rgba(0, 0, 0, 0)');
-    expect.soft(parentWhenChildActive.color).toBe('rgb(24, 33, 55)');
-    expect.soft(parentWhenChildActive.iconColor).toBe(TEXT_SECONDARY);
-    // Inside a Project, AI & Search waits behind its own button.
     await expect(page.getByRole('button', { name: 'Open AI and Search' })).toBeVisible();
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11-sidebar-project-selection.png') });
 
     // 3. Verify Boards, Tasks, Schedule, Meetings each receive exact selected background / text / 400 selection
     for (const secId of ['boards', 'tasks', 'schedule', 'meetings'] as const) {
@@ -384,8 +367,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(pinVillaBtn).toHaveAttribute('aria-current', 'page');
     await expect(pinVillaRow).toHaveAttribute('data-active', 'true');
     await expect.soft(pinVillaRow).toHaveCSS('background-color', SELECTED_BG);
-    await expect(sidebarVillaBtn).not.toHaveAttribute('aria-current', 'page');
-    await expect(sidebarMyProjectsBtn).not.toHaveAttribute('aria-current', 'page');
+    await expect(sidebarTasksBtn).not.toHaveAttribute('aria-current', 'page');
     // Waits for the short colour change to finish.
     await expect(pinVillaBtn).toHaveCSS('color', PRIMARY_TEXT);
     const pinStyles = await readSidebarItemStyles(pinVillaBtn);
@@ -394,7 +376,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     expect.soft(pinStyles.fontWeight).toBe('400');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11c-sidebar-pin-selection.png') });
 
-    await sidebarVillaBtn.click();
+    await pinVillaBtn.click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
 
     // Part B: Project Dashboard cards have neutral borders (no coloured top accent lines) + SendOutlined composer
@@ -425,7 +407,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.getByTestId('global-nav-my_work')).not.toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('global-nav-projects')).toHaveCSS('background-color', SELECTED_BG);
     await expect(page.getByTestId('global-nav-my_work')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect.soft(sidebarVillaBtn).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect.soft(page.getByTestId('sidebar-tasks')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     const activeTab = page.getByRole('tab', { name: 'Active', exact: true });
     const archivedTab = page.getByRole('tab', { name: 'Archived', exact: true });
     await expect(activeTab).toHaveAttribute('aria-selected', 'true');
@@ -440,7 +422,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // Switch to Dark appearance -> verify Dark mode on Home & capture screenshot
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
-    await page.getByRole('tab', { name: 'Preferences' }).click();
+    await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-dark').first().click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.cwosMode)).toBe('dark');
     await goHome(page);
@@ -542,19 +524,21 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     const mayaMembership = membersRes.members.find((m) => m.displayName === 'Maya Collab');
     expect(mayaMembership).toBeTruthy();
 
-    // Create Tasks via UI in Project Tasks + My Work Tasks
+    // Create Tasks via UI in Project Tasks + Workspace Tasks
     await page.goto(`/projects/${projectId}/tasks`);
     await page.getByRole('button', { name: '+ New Task' }).click();
-    const createDialog = page.getByRole('complementary', { name: 'New Task' });
+    const createDialog = page.getByRole('dialog', { name: 'New Task' });
     await createDialog.getByLabel('Title *').fill('Review structural drawings');
-    await createDialog.getByRole('checkbox', { name: 'Maya Collab' }).check();
-    await createDialog.getByRole('button', { name: 'Create Task' }).click();
-    await page.getByRole('button', { name: 'Close' }).click();
+    await createDialog.getByRole('combobox', { name: 'Assignee' }).click();
+    await page.locator('.ant-select-item-option', { hasText: 'Maya Collab' }).click();
+    await page.keyboard.press('Escape');
+    await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'Close' }).click();
 
     await page.getByRole('button', { name: '+ New Task' }).click();
     await createDialog.getByLabel('Title *').fill('Approve facade stone sample');
-    await createDialog.getByRole('button', { name: 'Create Task' }).click();
-    await page.getByRole('button', { name: 'Close' }).click();
+    await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'Close' }).click();
 
     // --- PART A: Unpinned -> Pinned (Windows Quick Access) -> Sidebar Pinned -> Last Unpin ---
     await openModule(page, 'projects');
@@ -590,7 +574,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.getByTestId('sidebar-pin-section')).toBeVisible();
 
     // --- PART B: Task list without three-dot menus, direct open, authorised vs unauthorised right-click ---
-    // My Work > Tasks lists personal Tasks and Tasks assigned to you; this unassigned Project Task is listed in its Project.
+    // Workspace > Tasks lists personal Tasks and Tasks assigned to you; this unassigned Project Task is listed in its Project.
     await page.goto(`/projects/${projectId}/tasks`);
     const stoneRow = page.getByTestId('task-row').filter({ hasText: 'Approve facade stone sample' });
     await expect(stoneRow).toBeVisible();
@@ -600,26 +584,23 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Inline StatusControl click opens dropdown without opening Task detail panel
     await chooseOption(page, stoneRow.getByRole('combobox'), 'In Progress');
-    await expect(page.getByRole('complementary', { name: 'Task detail' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Task' })).toHaveCount(0);
 
     // Direct single-click opens Task details
     await stoneRow.getByText('Approve facade stone sample').click();
-    await expect(page.getByRole('complementary', { name: 'Task detail' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Task' })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '18-tasks-direct-open.png') });
-    await page.getByRole('complementary', { name: 'Task detail' }).getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('dialog', { name: 'Task' }).getByRole('button', { name: 'Close' }).click();
 
-    // Authorised right-click shows Red Delete Task ONLY
+    // Someone who may delete the Task sees Delete Task
     await stoneRow.click({ button: 'right' });
     const authMenu = page.getByRole('menu', { name: /Task context actions for Approve facade stone sample/ });
     await expect(authMenu).toBeVisible();
-    // One action, named Delete Task, with its Delete key hint.
-    await expect(authMenu.getByRole('menuitem')).toHaveCount(1);
-    await expect(authMenu.getByRole('menuitem')).toHaveAccessibleName('Delete Task');
-    await expect(authMenu.getByRole('menuitem').locator('kbd')).toHaveText('Del');
-    const deleteColor = await authMenu
-      .getByRole('menuitem', { name: 'Delete Task' })
-      .evaluate((el) => getComputedStyle(el).color);
-    expect(deleteColor).toBe('rgb(169, 46, 67)');
+    // The same actions as in the Task, with Delete Task last and its Delete key hint.
+    await expect(authMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Select/, /^Pin/, /^Add to Board/, /^Delete Task/]);
+    await expect(authMenu.getByRole('menuitem', { name: 'Delete Task' }).locator('kbd')).toHaveText('Del');
+    // Undo and Trash bring a Task back, so it is not red (UX-152).
+    await expect(authMenu.getByRole('menuitem', { name: 'Delete Task' })).not.toHaveClass(/danger/);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '19-tasks-authorised-right-click-delete.png') });
     await page.keyboard.press('Escape');
 
@@ -632,7 +613,8 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
       el.dispatchEvent(ev);
       return ev.defaultPrevented;
     });
-    expect(nativePrevented).toBe(false);
+    expect(nativePrevented).toBe(true);
+    await expect(memberPage.getByRole('menuitem', { name: 'Open' })).toBeVisible();
     await expect(memberPage.getByRole('menuitem', { name: 'Delete Task' })).toHaveCount(0);
     await memberPage.screenshot({ path: path.join(SCREENSHOT_DIR, '20-tasks-unauthorised-right-click.png') });
     await memberContext.close();
@@ -640,7 +622,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // Dark appearance verification on Tasks + Pinned sidebar + Delete Task menu
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
-    await page.getByRole('tab', { name: 'Preferences' }).click();
+    await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-dark').first().click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.cwosMode)).toBe('dark');
     await page.goto(`/projects/${projectId}/tasks`);

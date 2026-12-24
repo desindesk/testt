@@ -363,7 +363,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => void commitInlineNewBoard(false)}
           >
             ← Back to Boards
@@ -662,7 +661,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
             <div style={{ position: 'relative' }}>
               <Button
                 variant="ghost"
-                size="sm"
                 aria-label={`Card actions for ${p.label}`}
                 onClick={() => {
                   setMoveCardId(null);
@@ -694,7 +692,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 >
                   <Button
                     variant="ghost"
-                    size="sm"
                     onClick={() => setMoveCardId(p.id)}
                   >
                     Move to…
@@ -712,7 +709,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                     >
                       <Button
                         variant="ghost"
-                        size="sm"
                         disabled={p.sectionId === null}
                         onClick={() => void handleMoveCardTo(p.id, null)}
                       >
@@ -722,7 +718,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                         <Button
                           key={s.id}
                           variant="ghost"
-                          size="sm"
                           disabled={p.sectionId === s.id}
                           onClick={() => void handleMoveCardTo(p.id, s.id)}
                         >
@@ -733,7 +728,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                   ) : null}
                   <Button
                     variant="ghost"
-                    size="sm"
                     onClick={() => void handleRemoveCardWithUndo(p)}
                   >
                     Remove from Board
@@ -750,13 +744,12 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
       <section data-testid="active-board-workspace" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {/* Header bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-          <Button variant="ghost" size="sm" onClick={() => void onSelectBoard(null)}>
+          <Button variant="ghost" onClick={() => void onSelectBoard(null)}>
             ← Back to Boards
           </Button>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <SegmentedControl
               mode="group"
-              size="sm"
               ariaLabel="Board layout"
               value={board.layout}
               onChange={(lyt) =>
@@ -771,7 +764,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               <>
                 <Button
                   variant="primary"
-                  size="sm"
                   data-testid="board-add-items-btn"
                   onClick={() => openPickerFor(null)}
                 >
@@ -779,7 +771,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 </Button>
                 <Button
                   variant="secondary"
-                  size="sm"
                   data-testid="board-add-section-btn"
                   onClick={() => setAddingSection(true)}
                 >
@@ -848,10 +839,10 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
           >
             <span>{undoBanner.message} ·</span>
             <div style={{ display: 'flex', gap: '8px' }}>
-              <Button variant="primary" size="sm" onClick={() => void undoBanner.onUndo()}>
+              <Button variant="primary" onClick={() => void undoBanner.onUndo()}>
                 Undo
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setUndoBanner(null)}>
+              <Button variant="ghost" onClick={() => setUndoBanner(null)}>
                 Dismiss
               </Button>
             </div>
@@ -924,10 +915,10 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               }}
               style={{ flex: 1, fontSize: '13px' }}
             />
-            <Button type="submit" variant="primary" size="sm">
+            <Button type="submit" variant="primary">
               Add
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAddingSection(false)}>
+            <Button type="button" variant="ghost" onClick={() => setAddingSection(false)}>
               Cancel
             </Button>
           </form>
@@ -999,8 +990,8 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                         onChange={(e) => setRenameSectionDraft(e.target.value)}
                         style={{ flex: 1, fontSize: '13px' }}
                       />
-                      <Button type="submit" variant="primary" size="sm">Save</Button>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setRenamingSectionId(null)}>Cancel</Button>
+                      <Button type="submit" variant="primary">Save</Button>
+                      <Button type="button" variant="ghost" onClick={() => setRenamingSectionId(null)}>Cancel</Button>
                     </form>
                   ) : (
                     <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={() => void onUpdateSection(board.id, sec.id, { isCollapsed: !sec.isCollapsed })}>
@@ -1010,12 +1001,11 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
 
                   {!isRestricted ? (
                     <div style={{ display: 'flex', gap: '4px', alignItems: 'center', position: 'relative' }}>
-                      <Button variant="secondary" size="sm" onClick={() => openPickerFor(sec.id)}>
+                      <Button variant="secondary" onClick={() => openPickerFor(sec.id)}>
                         + Add Items
                       </Button>
                       <Button
                         variant="ghost"
-                        size="sm"
                         aria-label={`Section actions for ${sec.name}`}
                         onClick={() => setSectionMenuId((cur) => (cur === sec.id ? null : sec.id))}
                       >
@@ -1043,7 +1033,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                         >
                           <Button
                             variant="ghost"
-                            size="sm"
                             onClick={() => {
                               setSectionMenuId(null);
                               setRenamingSectionId(sec.id);
@@ -1055,7 +1044,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                           {secIdx > 0 ? (
                             <Button
                               variant="ghost"
-                              size="sm"
                               onClick={() => {
                                 setSectionMenuId(null);
                                 void handleMoveSectionOrder(sec.id, -1);
@@ -1067,7 +1055,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                           {secIdx < sections.length - 1 ? (
                             <Button
                               variant="ghost"
-                              size="sm"
                               onClick={() => {
                                 setSectionMenuId(null);
                                 void handleMoveSectionOrder(sec.id, 1);
@@ -1078,7 +1065,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                           ) : null}
                           <Button
                             variant="ghost"
-                            size="sm"
                             onClick={() => void handleRemoveSectionWithUndo(sec)}
                           >
                             Remove Section
@@ -1131,7 +1117,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                   <Button
                     key={cat}
                     variant={pickerCategory === cat ? 'primary' : 'secondary'}
-                    size="sm"
                     data-testid={`picker-cat-${cat.toLowerCase().replace(/\s+/g, '-')}`}
                     onClick={() => setPickerCategory(cat)}
                   >
@@ -1217,12 +1202,11 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 {selectedPickerMap.size} {selectedPickerMap.size === 1 ? 'item' : 'items'} selected
               </span>
               <div style={{ display: 'flex', gap: '8px' }}>
-                <Button variant="secondary" size="sm" onClick={() => setPickerTargetSectionId(undefined)}>
+                <Button variant="secondary" onClick={() => setPickerTargetSectionId(undefined)}>
                   Cancel
                 </Button>
                 <Button
                   variant="primary"
-                  size="sm"
                   data-testid="picker-confirm-add-btn"
                   disabled={selectedPickerMap.size === 0 || committingPicker}
                   onClick={() => void commitPickerSelections()}
@@ -1243,12 +1227,12 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
   return (
     <section data-testid="boards-collection-view" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
+        <h1>
           {trashMode ? 'Recently deleted Boards' : 'Boards'}
         </h1>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', position: 'relative' }}>
           {trashMode ? (
-            <Button variant="secondary" size="sm" onClick={() => setTrashMode(false)}>
+            <Button variant="secondary" onClick={() => setTrashMode(false)}>
               ← Back to Boards
             </Button>
           ) : (
@@ -1256,7 +1240,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               <div style={{ position: 'relative' }}>
                 <Button
                   variant="secondary"
-                  size="sm"
                   data-testid="boards-view-menu-btn"
                   onClick={() => {
                     setListOverflowOpen(false);
@@ -1331,7 +1314,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               <div style={{ position: 'relative' }}>
                 <Button
                   variant="ghost"
-                  size="sm"
                   aria-label="Boards overflow actions"
                   data-testid="boards-list-overflow-btn"
                   onClick={() => {
@@ -1361,7 +1343,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                   >
                     <Button
                       variant="ghost"
-                      size="sm"
                       onClick={async () => {
                         setListOverflowOpen(false);
                         setTrashMode(true);
@@ -1380,7 +1361,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
               {!isRestricted ? (
                 <Button
                   variant="primary"
-                  size="sm"
                   data-testid="new-board-btn"
                   title={workspaceShortcutLabel('createBoard')}
                   onClick={openNewBoard}
@@ -1410,10 +1390,10 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
         >
           <span>{undoBanner.message}</span>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <Button variant="primary" size="sm" onClick={() => void undoBanner.onUndo()}>
+            <Button variant="primary" onClick={() => void undoBanner.onUndo()}>
               Undo
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setUndoBanner(null)}>
+            <Button variant="ghost" onClick={() => setUndoBanner(null)}>
               Dismiss
             </Button>
           </div>
@@ -1452,7 +1432,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                 {onRestoreBoard ? (
                   <Button
                     variant="secondary"
-                    size="sm"
                     onClick={async () => {
                       await onRestoreBoard(b.id);
                       setTrashedList((prev) => prev.filter((item) => item.id !== b.id));
@@ -1529,8 +1508,8 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                     onChange={(e) => setRenameBoardDraft(e.target.value)}
                     style={{ flex: 1, fontSize: '13px' }}
                   />
-                  <Button type="submit" variant="primary" size="sm">Save</Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setRenamingBoardId(null)}>Cancel</Button>
+                  <Button type="submit" variant="primary">Save</Button>
+                  <Button type="button" variant="ghost" onClick={() => setRenamingBoardId(null)}>Cancel</Button>
                 </form>
               ) : (
                 <div
@@ -1560,7 +1539,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                   <>
                     <Button
                       variant="ghost"
-                      size="sm"
                       aria-label={`Board actions for ${b.name}`}
                       onClick={() => setBoardRowMenuId((cur) => (cur === b.id ? null : b.id))}
                     >
@@ -1588,7 +1566,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                       >
                         <Button
                           variant="ghost"
-                          size="sm"
                           onClick={() => {
                             setBoardRowMenuId(null);
                             setRenamingBoardId(b.id);
@@ -1599,7 +1576,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                         </Button>
                         <Button
                           variant="ghost"
-                          size="sm"
                           onClick={() => {
                             setBoardRowMenuId(null);
                             void onDuplicateBoard(b.id);
@@ -1609,7 +1585,6 @@ export const BoardsWorkspace: React.FC<BoardsWorkspaceProps> = ({
                         </Button>
                         <Button
                           variant="ghost"
-                          size="sm"
                           onClick={async () => {
                             setBoardRowMenuId(null);
                             await onDeleteBoard(b.id);

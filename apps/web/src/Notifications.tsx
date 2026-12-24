@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, SegmentedControl, SemanticBanner, formatDate, formatDateTime } from '@cwos/ui';
+import { Button, EmptyState, PopoverMenu, SegmentedControl, SemanticBanner, formatDate, formatDateTime, formatTime } from '@cwos/ui';
 import { webApiClient } from './api/client';
 import { Button as AntButton } from 'antd';
 
@@ -21,6 +21,18 @@ function formatRelativeTime(isoDate: string): string {
   return formatDate(timestamp);
 }
 
+/** Later today (in three hours), tomorrow and Monday at nine, in this person's own time. */
+export function laterTimes(now = new Date()): Array<{ id: string; label: string; at: Date }> {
+  const day = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 9);
+  const soon = new Date(now.getTime() + 3 * 3_600_000);
+  soon.setMinutes(0, 0, 0);
+  return [
+    ...(soon.getDate() === now.getDate() ? [{ id: 'later', label: `Remind me today at ${formatTime(soon)}`, at: soon }] : []),
+    { id: 'tomorrow', label: 'Remind me tomorrow', at: day(1) },
+    { id: 'monday', label: 'Remind me next Monday', at: day(((8 - now.getDay()) % 7) || 7) }
+  ];
+}
+
 export function Notifications({
   notices,
   offline = false,
@@ -28,6 +40,7 @@ export function Notifications({
   onMarkAllRead,
   onClearRead,
   onOpenTarget,
+  onRemindLater,
   onViewAll
 }: {
   notices: ConsolidatedNotice[] | null;
@@ -36,6 +49,8 @@ export function Notifications({
   onMarkAllRead?: () => Promise<void>;
   onClearRead?: () => Promise<void>;
   onOpenTarget?: (notice: ConsolidatedNotice) => void;
+  /** Makes a normal Reminder that links back, at a time that has been resolved already. */
+  onRemindLater?: (notice: ConsolidatedNotice, at: Date) => Promise<void>;
   onViewAll?: () => void;
 }) {
   const [unreadOnly, setUnreadOnly] = React.useState(false);
@@ -54,9 +69,7 @@ export function Notifications({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-          <h2 style={{ margin: 0, fontSize: onViewAll ? '14px' : '20px', fontWeight: 600 }}>
-            Notifications
-          </h2>
+          {onViewAll ? <h2 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Notifications</h2> : <h1>Notifications</h1>}
           {unreadCount > 0 ? (
             <span
               data-testid="notifications-unread-summary"
@@ -71,7 +84,6 @@ export function Notifications({
             {onMarkAllRead && unreadCount > 0 ? (
               <Button
                 variant="ghost"
-                size="sm"
                 disabled={offline || busy}
                 data-testid="notifications-mark-all-read"
                 onClick={() => {
@@ -88,7 +100,6 @@ export function Notifications({
             {onClearRead && hasReadItems ? (
               <Button
                 variant="ghost"
-                size="sm"
                 disabled={offline || busy}
                 data-testid="notifications-clear-read"
                 onClick={() => {
@@ -108,7 +119,6 @@ export function Notifications({
 
       <SegmentedControl
         mode="group"
-        size="sm"
         ariaLabel="Notification filter"
         value={unreadOnly ? 'unread' : 'all'}
         onChange={(next) => setUnreadOnly(next === 'unread')}
@@ -123,9 +133,7 @@ export function Notifications({
           Notifications are unavailable right now.
         </p>
       ) : visible.length === 0 ? (
-        <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-          {unreadOnly ? 'No unread notifications.' : 'No notifications.'}
-        </p>
+        <EmptyState title={unreadOnly ? 'Nothing unread' : 'No notifications'} description="Tasks given to you, Meeting changes, mentions and reminders appear here." />
       ) : (
         <ul className="cw-notification-feed" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
           {visible.map((n) => {
@@ -169,26 +177,18 @@ export function Notifications({
                     >
                       {formatRelativeTime(n.createdAt)}
                     </time>
+                    <PopoverMenu triggerLabel="⋯" inRow disabled={offline} ariaLabel={`Actions for ${n.title}`} items={[
+                      ...(isUnread ? [{ id: 'read', label: 'Mark as read', onSelect: () => { setError(''); void onRead(n.id).catch(() => setError('Could not mark this notification as read.')); } }] : []),
+                      ...(onRemindLater ? laterTimes().map((time) => ({
+                        id: time.id, label: time.label, onSelect: () => {
+                          setError('');
+                          onRemindLater(n, time.at).then(() => (isUnread ? onRead(n.id) : undefined)).catch(() => setError('The Reminder could not be saved. Try again.'));
+                        }
+                      })) : [])
+                    ]} />
                   </div>
                 </div>
                 <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>{n.body}</p>
-                {isUnread ? (
-                  <div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={offline}
-                      onClick={() => {
-                        setError('');
-                        void onRead(n.id).catch(() =>
-                          setError('Could not mark this notification as read.')
-                        );
-                      }}
-                    >
-                      Mark as read
-                    </Button>
-                  </div>
-                ) : null}
               </li>
             );
           })}
@@ -201,7 +201,7 @@ export function Notifications({
 
       {onViewAll ? (
         <div style={{ borderTop: '1px solid var(--cw-border-subtle)', paddingTop: '8px' }}>
-          <Button variant="ghost" size="sm" onClick={onViewAll}>
+          <Button variant="ghost" onClick={onViewAll}>
             View All Notifications
           </Button>
         </div>

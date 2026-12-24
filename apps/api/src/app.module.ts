@@ -39,6 +39,7 @@ import { OrgSettingsModule } from './modules/organisations/org-settings.module';
 import { PeopleTeamsModule } from './modules/people-teams/people-teams.module';
 import { PolicyModule } from './modules/policy/policy.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { KeptItemsModule } from './modules/projects/kept-items.module';
 import {
   OPENAI_ADAPTER_OPTIONS,
   OpenAiAdapterOptions,
@@ -107,6 +108,7 @@ export class AppModule {
         PolicyModule,
         PeopleTeamsModule,
         ProjectsModule,
+        KeptItemsModule,
         NotesModule,
         MyWorkModule,
         BoardsPinsModule,

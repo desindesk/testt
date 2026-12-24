@@ -1,3 +1,4 @@
+import type { ProjectFacts, SavedViewPreferences } from '@cwos/ui';
 import type {
   ActiveMemberItem,
   BillingStatusViewModel,
@@ -38,7 +39,7 @@ import type {
   VisualBoardMeta,
   VisualBoardWorkspacePayload
 } from '@cwos/domain';
-import type { TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
+import type { ProjectKeptItem, TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
 import {
   AcceptInvitationRequest,
   CreateOrganisationRequest,
@@ -87,6 +88,8 @@ export interface SearchEvidence {
   citableExcerptOrField?: string | null;
   section?: 'work_space' | 'project_documents' | 'project_library' | 'organisation_library';
   startsAt?: string;
+  /** Folder path of a file, inside its Project folder. */
+  path?: string | null;
 }
 export interface WorkOverview {
   from: string;
@@ -971,6 +974,7 @@ export const webApiClient = {
           | 'unindexed_unsupported';
         hiddenFromSection: boolean;
         detectedApplication: string;
+        fileSizeBytes: number | null;
         lastModifiedAt: string | null;
         storageLocationLabel: string | null;
         pinned: boolean;
@@ -1042,6 +1046,10 @@ export const webApiClient = {
     );
   },
 
+  restoreSourceInclusion(inclusionId: string) {
+    return apiFetch<{ restored: boolean }>(`/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/restore`, { method: 'POST' });
+  },
+
   disconnectSourceConnection(connectionId: string) {
     return apiFetch<{ disconnected: boolean; physicalFilesDeleted: false }>(
       `/v1/sources/connections/${encodeURIComponent(connectionId)}/disconnect`,
@@ -1063,23 +1071,28 @@ export const webApiClient = {
     );
   },
 
-  getWorkSpacePreferences() {
-    return apiFetch<{
-      showFolderCounts: boolean;
-      sortBy: 'name' | 'stage' | 'progress' | 'application';
-      columnOrder: Array<'description' | 'stage' | 'progress' | 'referenceNumber' | 'application'>;
-      columnWidths: Record<string, number>;
-      expandedFolderKeys: string[];
-    }>('/v1/sources/preferences/work-space', { method: 'GET' });
+  /** The person's own files outside Projects, in the same form as those of a Project. */
+  getWorkspaceFiles(includeHidden = false) {
+    return apiFetch<Awaited<ReturnType<typeof this.getProjectWorkSpace>>>(`/v1/sources/personal${includeHidden ? '?includeHidden=true' : ''}`, { method: 'GET' });
   },
 
-  saveWorkSpacePreferences(body: {
-    showFolderCounts: boolean;
-    sortBy: 'name' | 'stage' | 'progress' | 'application';
-    columnOrder: Array<'description' | 'stage' | 'progress' | 'referenceNumber' | 'application'>;
-    columnWidths: Record<string, number>;
-    expandedFolderKeys: string[];
-  }) {
+  addSourceToProject(inclusionId: string, projectId: string) {
+    return apiFetch<{ status: 'added' | 'already'; inclusionId: string; connectionId: string }>(`/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/add-to-project`, { method: 'POST', body: JSON.stringify({ projectId }) });
+  },
+
+  updateProjectDetails(projectId: string, body: { name?: string; coverUrl?: string | null }) {
+    return apiFetch<{ projectId: string; name: string; thumbnailUrl: string | null; rowRevision: number }>(`/v1/projects/${encodeURIComponent(projectId)}`, { method: 'PATCH', body: JSON.stringify(body) });
+  },
+
+  getProjectFacts() {
+    return apiFetch<{ facts: Array<ProjectFacts & { projectId: string }> }>('/v1/projects/facts', { method: 'GET' });
+  },
+
+  getWorkSpacePreferences() {
+    return apiFetch<SavedViewPreferences>('/v1/sources/preferences/work-space', { method: 'GET' });
+  },
+
+  saveWorkSpacePreferences(body: SavedViewPreferences) {
     return apiFetch<typeof body>('/v1/sources/preferences/work-space', {
       method: 'PATCH',
       body: JSON.stringify(body)
@@ -2037,6 +2050,25 @@ export const webApiClient = {
     return apiFetch<{ task: TaskSummaryRecord | null; accessEnded: boolean }>(`/v1/tasks/${encodeURIComponent(taskId)}`, {
       method: 'PATCH',
       body: JSON.stringify(body)
+    });
+  },
+
+  listKeptItems(projectId: string) {
+    return apiFetch<{ items: ProjectKeptItem[] }>(`/v1/projects/${encodeURIComponent(projectId)}/kept`);
+  },
+
+  keepItem(projectId: string, item: ProjectKeptItem) {
+    return apiFetch<{ items: ProjectKeptItem[] }>(`/v1/projects/${encodeURIComponent(projectId)}/kept/${item.kind}/${encodeURIComponent(item.id)}`, { method: 'PUT' });
+  },
+
+  releaseItem(projectId: string, item: ProjectKeptItem) {
+    return apiFetch<{ items: ProjectKeptItem[] }>(`/v1/projects/${encodeURIComponent(projectId)}/kept/${item.kind}/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+  },
+
+  updateTasks(changes: Array<Record<string, unknown> & { taskId: string }>) {
+    return apiFetch<{ results: Array<{ taskId: string; task: TaskSummaryRecord | null; error: string | null }> }>('/v1/tasks/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ changes })
     });
   },
 

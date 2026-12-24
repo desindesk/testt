@@ -16,6 +16,7 @@ export const DESKTOP_IPC_CHANNELS = {
   DISCONNECT_SOURCE: 'cwos:source:disconnect',
   RECONNECT_SOURCE: 'cwos:source:reconnect',
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
+  RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
   SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
   LOCATE_SOURCE: 'cwos:source:locate',
   LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
@@ -31,6 +32,7 @@ export const DESKTOP_IPC_CHANNELS = {
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
   CANCEL_FILE_ACTION: 'cwos:file-op:cancel',
   GET_PHYSICAL_OP_STATE: 'cwos:file-op:get-state',
+  ADD_SOURCE_TO_PROJECT: 'cwos:source:add-to-project',
   SET_FILE_CLIPBOARD: 'cwos:file-op:set-clipboard',
   CLEAR_FILE_CLIPBOARD: 'cwos:file-op:clear-clipboard',
   GET_LOCAL_SYNC_STATUS: 'cwos:sync:get-status',
@@ -129,11 +131,17 @@ export const ConnectSourceInputSchema = z.object({
     'project_documents',
     'organisation_library',
     'project_library',
-    'note_attachment'
+    'note_attachment',
+    'personal_workspace'
   ]),
-  scopeOwnership: z.enum(['personal', 'organisation']).default('organisation')
+  scopeOwnership: z.enum(['personal', 'organisation']).default('organisation'),
+  /** The person says that this is the Project folder the server already knows from another computer. */
+  mapsExisting: z.boolean().optional()
 });
 export type ConnectSourceInput = z.infer<typeof ConnectSourceInputSchema>;
+
+export const AddSourceToProjectInputSchema = z.object({ inclusionId: SafeNonEmptyIdSchema, contextId: SafeNonEmptyIdSchema, projectId: SafeNonEmptyIdSchema });
+export type AddSourceToProjectInput = z.infer<typeof AddSourceToProjectInputSchema>;
 
 export const DisconnectSourceInputSchema = z.object({
   connectionId: SafeNonEmptyIdSchema,
@@ -169,7 +177,8 @@ export const ListSourceEntriesInputSchema = z.object({
     'project_documents',
     'organisation_library',
     'project_library',
-    'note_attachment'
+    'note_attachment',
+    'personal_workspace'
   ]),
   includeHidden: z.boolean().default(false),
   offset: z.number().int().nonnegative().default(0),
@@ -189,7 +198,9 @@ export const UpdateSourceMetadataInputSchema = z.object({
   progress: z.enum(['Not Started', 'In Progress', 'Nearly Complete', 'Complete']).nullable().optional(),
   referenceNumber: z.string().max(120).nullable().optional(),
   expectedRevision: z.number().int().nonnegative().optional(),
-  baseFieldRevisions: z.record(z.number().int().nonnegative()).optional()
+  baseFieldRevisions: z.record(z.number().int().nonnegative()).optional(),
+  /** Set when the server accepted these values, with the revisions it gave them. */
+  serverFieldRevisions: z.record(z.number().int().nonnegative()).optional()
 });
 export type UpdateSourceMetadataInput = z.infer<typeof UpdateSourceMetadataInputSchema>;
 
@@ -199,7 +210,8 @@ export const ListSourceConnectionsInputSchema = z.object({
     'work_space',
     'project_documents',
     'organisation_library',
-    'project_library'
+    'project_library',
+    'personal_workspace'
   ])
 });
 
@@ -234,7 +246,8 @@ export const ConnectCloudSourceInputSchema = z.object({
     'project_documents',
     'organisation_library',
     'project_library',
-    'note_attachment'
+    'note_attachment',
+    'personal_workspace'
   ]),
   scopeOwnership: z.enum(['personal', 'organisation']).default('organisation'),
   isFolderRoot: z.boolean().default(true)
@@ -277,6 +290,8 @@ export const ObserveSourceInputSchema = z.object({
 export const PrepareFileActionInputSchema = z.object({
   operation: z.enum(['create_folder', 'rename', 'copy', 'move', 'delete_from_storage']),
   sourceIdentityId: SafeNonEmptyIdSchema,
+  /** The Project or Workspace the file is used from. */
+  sourceContextId: SafeNonEmptyIdSchema.optional(),
   destinationConnectionId: SafeNonEmptyIdSchema,
   targetName: SafeLabelSchema.refine(
     (name) => !name.includes('/') && !name.includes('\\'),
@@ -412,16 +427,21 @@ export interface DesktopSourceEntrySummary {
   storageLocationLabel?: string;
   rowRevision?: number;
   fieldRevisions?: Record<string, number>;
+  /** Details changed on this computer that the server has not accepted yet, and the revisions they are based on. */
+  unsentDetails?: Array<'description' | 'stage' | 'progress' | 'referenceNumber'>;
+  serverFieldRevisions?: Record<string, number>;
 }
 
 export interface DesktopSourceConnectionSummary {
   connectionId: string;
   providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
   displayName: string;
-  sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'note_attachment';
+  sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'note_attachment' | 'personal_workspace';
   isFolderRoot: boolean;
   state: DesktopSourceStatus['state'];
   entryCount: number;
+  /** Where the folder is on this computer. Never sent to the server. */
+  storageLocationLabel?: string;
   lastCheckedAt: string;
   diagnosticMessage?: string;
 }
@@ -643,19 +663,26 @@ export interface DesktopOfflineAuthFallback {
  * Conceptually `window.creativeWorkDesktop` (Tech Spec §40.3).
  */
 export interface CreativeWorkDesktopApi {
-  selectSourceFolder(contextId: string): Promise<SourceSelectionTicket>;
+  /** A link in the browser asked for a page. Returns the way to stop listening. */
+  onOpenPage?(open: (page: string) => void): () => void;
+  /** `locationId` starts in, and stays inside, one connected storage. */
+  selectSourceFolder(contextId: string, locationId?: string): Promise<SourceSelectionTicket>;
   selectSourceFiles(contextId: string): Promise<MultiFileSelectionTicketResult>;
-  connectSource(input: ConnectSourceInput): Promise<{ connectionId: string; inclusionId: string }>;
+  /** `already` is true when this place holds the file or folder already. Nothing is registered twice. */
+  connectSource(input: ConnectSourceInput): Promise<{ connectionId: string; inclusionId: string; already: boolean }>;
+  /** Shows a registered file or folder in one more Project. The file itself stays where it is. */
+  addToProject(input: AddSourceToProjectInput): Promise<{ status: 'added' | 'already'; connectionId: string; inclusionId: string }>;
   authorizeCloudProvider(input: AuthorizeCloudProviderInput): Promise<{ authorized: boolean; connectionId: string }>;
   connectCloudSource(input: ConnectCloudSourceInput): Promise<{ connectionId: string; inclusionId: string }>;
   revokeCloudProvider(input: { connectionId: string }): Promise<{ revoked: boolean; connectionId: string }>;
   disconnectSource(input: { connectionId: string; confirmDisconnect: boolean }): Promise<{ disconnected: boolean }>;
   reconnectSource(input: { connectionId: string; selectionToken: string }): Promise<{ reconnected: boolean; state: DesktopSourceStatus['state'] }>;
   removeInclusion(input: { inclusionId: string; contextId: string }): Promise<{ removed: boolean; survivingInclusionCount: number }>;
+  restoreInclusion(input: { inclusionId: string; contextId: string }): Promise<{ restored: boolean }>;
   setSourceVisibility(input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }): Promise<{ updated: boolean; hiddenFromSection: boolean }>;
   locateSource(input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }): Promise<{ resolved: boolean; identityMatch: 'certain' | 'ambiguous'; availability: DesktopSourceEntrySummary['availability'] }>;
-  listSourceEntries(input: { contextId: string; sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library'; includeHidden?: boolean; offset?: number; limit?: number }): Promise<ListSourceEntriesResult>;
-  listSourceConnections(input: { contextId: string; sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' }): Promise<{ connections: DesktopSourceConnectionSummary[] }>;
+  listSourceEntries(input: { contextId: string; sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace'; includeHidden?: boolean; offset?: number; limit?: number }): Promise<ListSourceEntriesResult>;
+  listSourceConnections(input: { contextId: string; sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace' }): Promise<{ connections: DesktopSourceConnectionSummary[] }>;
   updateSourceMetadata(input: UpdateSourceMetadataInput): Promise<{ inclusionId: string; updated: boolean; rowRevision: number; fieldRevisions: Record<string, number> }>;
   showInFolder(input: { sourceIdentityId: string; contextId: string }): Promise<{ shown: boolean; reason?: string }>;
   discardSourceMetadata(input: { inclusionId: string; contextId: string }): Promise<{ discarded: boolean }>;

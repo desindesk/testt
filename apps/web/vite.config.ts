@@ -4,8 +4,9 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  // Relative base ensures the same dist bundle works both on HTTP servers and Electron loadFile()
-  base: './',
+  // From the root, because pages have deep addresses (/projects/…/work-space). Relative files made a reload there a blank page.
+  // The desktop app serves this folder from the root of its own local server.
+  base: '/',
   resolve: {
     alias: {
       '@cwos/domain': path.resolve(import.meta.dirname, '../../packages/domain/src/index.ts'),

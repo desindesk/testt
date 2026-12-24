@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { listAllSourceEntries } from '../api/sourceEntries';
 import { Button, Dialog, ListStatus, type ComposerFile, type ListLoadState, type TaskProjectOption } from '@cwos/ui';
 import type { CreativeWorkDesktopApi, DesktopSourceEntrySummary } from '@cwos/desktop-contracts';
 import { Input, Select, Checkbox } from 'antd';
@@ -11,7 +12,6 @@ export interface WorkspaceFileRequest {
 }
 
 const PROJECT_SECTIONS = ['work_space', 'project_documents', 'project_library'] as const;
-const PAGE = 500;
 const LIBRARY = 'library';
 
 /** Lists files the desktop app may already open, and reads only the ones chosen here. */
@@ -40,7 +40,7 @@ export function WorkspaceFilePicker({
     setState('loading');
     setChosen(new Map());
     const sections = place === LIBRARY ? (['organisation_library'] as const) : PROJECT_SECTIONS;
-    Promise.all(sections.map((sectionScope) => bridge.listSourceEntries({ contextId, sectionScope, limit: PAGE }))).then(
+    Promise.all(sections.map((sectionScope) => listAllSourceEntries(bridge, { contextId, sectionScope }))).then(
       (lists) => {
         if (!alive) return;
         const files = lists.flatMap((l) => l.entries).filter((e) => !e.isDirectory && e.availability === 'available' &&

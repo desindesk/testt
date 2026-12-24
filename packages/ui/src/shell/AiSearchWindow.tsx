@@ -524,7 +524,7 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
         overflow: 'hidden'
       }}
     >
-      {/* Minimal Header: Left (sidebar toggle + title), Centre (Home, My Work), Right (Min, Max/Restore, Close) */}
+      {/* Minimal Header: Left (sidebar toggle + title), Centre (Home, Workspace), Right (Min, Max/Restore, Close) */}
       <header
         style={{
           display: 'grid',
@@ -570,7 +570,7 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
               onWindowStateChange('docked');
             }}
           >
-            My Work
+            Workspace
           </Button>
         </Space>
 

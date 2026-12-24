@@ -3,6 +3,7 @@ import { useMenuDismissal, useTemporaryOverlay } from './useTemporaryOverlay';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Input, Menu as AntMenu, Modal, Typography, type MenuProps } from 'antd';
 import { Button } from './Button';
+import { ChevronDown, More } from './Icons';
 
 export interface MenuItem {
   id: string;
@@ -11,9 +12,15 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   clipboardShortcut?: 'C' | 'X' | 'V';
+  /** Shown beside the label. The key itself is handled where the item is. */
+  hint?: string;
+  /** A line separates items of different groups. */
+  group?: string;
   /** The Delete key runs this item. Use it only for a removal that is safe or that asks before acting. */
   deleteShortcut?: boolean;
   testId?: string;
+  /** The page that is open now. */
+  current?: boolean;
   onSelect: () => void;
 }
 
@@ -43,14 +50,17 @@ function shortcutHint(item: MenuItem): string | null {
   if (item.id === 'rename') return 'F2';
   if (item.deleteShortcut) return 'Del';
   if (item.clipboardShortcut) return `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+${item.clipboardShortcut}`;
-  return null;
+  return item.hint ?? null;
 }
 
 /** Converts shared menu items to official Ant Design Menu items (danger, disabled, icon and shortcut extra). */
 function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: React.ReactNode }): MenuProps['items'] {
   const result: NonNullable<MenuProps['items']> = [];
+  let group: string | undefined;
   for (const item of items) {
     const hint = shortcutHint(item);
+    if (result.length && item.group !== group) result.push({ type: 'divider', key: `before-${item.id}` });
+    group = item.group;
     result.push({
       key: item.id,
       label: item.label,
@@ -58,7 +68,8 @@ function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: Reac
       danger: item.danger,
       disabled: item.disabled,
       extra: hint ? <kbd aria-hidden="true" className="cw-menu-kbd">{hint}</kbd> : undefined,
-      ...(item.testId ? { 'data-testid': item.testId } : {})
+      ...(item.testId ? { 'data-testid': item.testId } : {}),
+      ...(item.current ? { 'aria-current': 'page', className: 'cw-menu-current' } : {})
     } as NonNullable<MenuProps['items']>[number]);
     if (inlineAfter?.id === item.id) {
       result.push({ type: 'group', key: `${item.id}-inline`, label: inlineAfter.content });
@@ -95,16 +106,20 @@ export const PopoverMenu: React.FC<{
   triggerLabel: React.ReactNode | ((open: boolean) => React.ReactNode);
   triggerClassName?: string;
   triggerTitle?: string;
-  triggerVariant?: 'primary' | 'ghost';
+  triggerVariant?: 'primary' | 'secondary' | 'ghost';
   triggerTestId?: string;
+  /** The open page is one of the items. */
+  triggerCurrent?: boolean;
   disabled?: boolean;
+  /** The trigger sits inside a list row, so it is 24 px high. */
+  inRow?: boolean;
   align?: 'start' | 'end';
   menuWidth?: number;
   inlineAfter?: { id: string; content: React.ReactNode };
   ariaLabel: string;
   header?: React.ReactNode;
   items: MenuItem[];
-}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, disabled, align = 'end', menuWidth = 240, inlineAfter, ariaLabel, header, items }) => {
+}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, triggerCurrent, disabled, inRow, align = 'end', menuWidth = 240, inlineAfter, ariaLabel, header, items }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useMenuDismissal(open, () => setOpen(false));
   const menuRef = useRef<HTMLDivElement>(null);
@@ -117,6 +132,8 @@ export const PopoverMenu: React.FC<{
     <div
       ref={containerRef}
       style={{ position: 'relative', display: 'inline-block' }}
+      // A choice in the menu of a row must not also open the row.
+      onClick={inRow ? (event) => event.stopPropagation() : undefined}
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -126,14 +143,16 @@ export const PopoverMenu: React.FC<{
         variant={triggerVariant}
         disabled={disabled}
         data-testid={triggerTestId}
-        size="sm"
+        size={inRow ? 'row' : 'md'}
         aria-label={ariaLabel}
-        title={triggerTitle}
+        title={triggerTitle ?? (triggerLabel === '⋯' ? 'More actions' : undefined)}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-current={triggerCurrent ? 'page' : undefined}
         onClick={() => setOpen((prev) => !prev)}
       >
-        {typeof triggerLabel === 'function' ? triggerLabel(open) : triggerLabel}
+        {typeof triggerLabel === 'function' ? triggerLabel(open) : triggerLabel === '⋯' ? <More size={16} />
+          : typeof triggerLabel === 'string' ? <>{triggerLabel} <ChevronDown size={11} /></> : triggerLabel}
       </Button>
       {open ? (
         <div ref={align === 'start' ? anchorPanelStart : anchorPanelEnd} className="cw-menu-panel" style={{ position: 'absolute', width: menuWidth }}>
@@ -324,6 +343,8 @@ export interface DialogProps {
   title: string;
   description?: string;
   dismissOnOutsidePointer?: boolean;
+  /** 480 for text. 720 for choosing among pictures or many records. */
+  width?: 480 | 720;
   onClose: () => void;
   children: React.ReactNode;
 }
@@ -335,7 +356,7 @@ const FIRST_FIELD = 'input:not([disabled]):not([type="hidden"]), textarea:not([d
  * an outside click, so typed input survives. `dismissOnOutsidePointer` gives a modeless panel without a mask that an
  * outside pointer press or Escape closes.
  */
-export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismissOnOutsidePointer = false, onClose, children }) => {
+export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismissOnOutsidePointer = false, width = 480, onClose, children }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -350,7 +371,7 @@ export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismis
       open={open}
       title={title}
       footer={null}
-      width={480}
+      width={width}
       centered
       destroyOnHidden
       mask={dismissOnOutsidePointer ? false : { closable: false }}

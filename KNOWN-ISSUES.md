@@ -115,3 +115,35 @@ Native Project file pins are device-local and are shown only when the source can
 - **The owner's approved changes UX-009, UX-011 and parts of UX-033 are still not built,** because the locked specifications were not amended.
 - **Native tests on Linux:** two fail here, as before this work: the Electron start and Trash preference. They pass on Windows in CI. The container runs as root without a desktop. macOS has no result yet.
 - **Linux reuses file numbers.** If a file is deleted and another is created at once, Linux can give it the same inode, and the app then takes it for the old file after an edit. Windows and macOS, the supported desktop systems, are not known to do this.
+
+## UX upgrade · 2026-12-24
+
+Full list: [20-REMAINING-ISSUES.md](docs/ux-upgrade/2026-12-24-0441/20-REMAINING-ISSUES.md).
+
+- **Specification text is behind the app.** Project tabs, About, Notes and Documents, More in the top bar, and deleting a Task without a question follow the approved review and need dated amendments by the owner.
+- **Links from a browser into the desktop app were not tried on Windows.** The Local Demo does not register them.
+- **Two native tests cannot pass in a Linux container as administrator**: the system keyring and the read-only folder. They are unchanged.
+- **The floating AI button can cover a row until the page is scrolled** (UX-137, option A, chosen by the owner).
+- **Moving a real file has no Undo.**
+
+## Projects and Work Space · 2026-12-24
+
+Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-ISSUES.md).
+
+- **The specification text still describes My Projects in the sidebar.** It needs a dated amendment by the owner.
+- **The desktop app reads at most 10,000 items from a local folder and 2,000 from a cloud folder,** and the page does not say when it stops there.
+- **A file has no owner and a Project has no lead in the data,** so no such value is shown.
+- **The browser button does not ask before it leaves a dialog** in the middle of the page. Side panels ask.
+
+## Workspace, Projects and Project Work Space · 2026-12-24
+
+- **Three references are missing.** The Projects picture, the Project picture and `CWOS-Explorer.html` did not arrive, so nothing was compared with them.
+- **The size of Windows tiles was not measured.** No Windows computer was available.
+- **Specifications are behind.** They still name My Work, Work Space and the older tabs. `AGENTS.md` holds the owner's newer rules.
+- **A folder cannot be copied** with Add to Projects, only shown. Files can be copied in the desktop app.
+- **Dialogs in the middle of the page** do not ask on the browser's Back button.
+- **What a person removes or disconnects in a browser** stays listed in the desktop app that registered it. The other way round works.
+- **Two people who register the same shared folder** in one Project both send it, so a browser lists it twice.
+- **Folders added inside a Project before 24 December 2026** in the desktop app must be added once more to show in a browser.
+- **At most 10,000 files** of one folder are read and sent.
+- **No preview** for PDF, DWG and Office files.

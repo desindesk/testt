@@ -22,8 +22,8 @@ export interface GuideStep {
 
 const WORK_SPACE_STEP: GuideStep = {
   destination: 'work_space',
-  title: 'Open Work Space',
-  text: 'Work Space is the first tab of every Project. It shows the Project files with their Stage and progress. If you see a list of Projects here, open one first.'
+  title: 'Open Project Work Space',
+  text: 'Project Work Space is the first tab of every Project. It shows the Project files with their Stage and progress. If you see a list of Projects here, open one first.'
 };
 
 const MANAGER_STEPS: GuideStep[] = [
@@ -48,8 +48,7 @@ export function guideStepsFor(options: { role: 'owner' | 'admin' | 'member'; rea
 }
 
 export const PAGE_TIPS: Record<string, string> = {
-  my_projects: 'My Work brings together the Projects, Boards, Tasks, Schedule and Meetings you are part of.',
-  projects: 'Open a Project to see its files. Right-click a Project for more actions.',
+  projects: 'Click the name or the picture of a Project to open it. Right-click it for more actions.',
   work_space: 'Set a Stage and progress beside each file. Your files stay in your own storage.',
   library: 'Library holds files the whole studio reuses, such as standards and templates.',
   people: 'See who is in your studio and which Teams they belong to.',

@@ -157,7 +157,7 @@ export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = (
                 <Row key={item.locationId} child testId={`storage-location-${item.locationId}`} title={item.name} text={item.path}>
                   <StatusPill tone={LOCATION_STATE[item.state].tone}>{LOCATION_STATE[item.state].label}</StatusPill>
                   {item.state === 'connected' ? null : (
-                    <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void run(provider.id, item.locationId, () => onReconnect(item.locationId))}>
+                    <Button variant="secondary" disabled={busy !== null} onClick={() => void run(provider.id, item.locationId, () => onReconnect(item.locationId))}>
                       Reconnect
                     </Button>
                   )}
@@ -183,7 +183,7 @@ export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = (
                       {connected ? 'Connected' : disconnected ? 'Disconnected' : 'Needs sign-in'}
                     </StatusPill>
                     {disconnected ? (
-                      <Button variant="secondary" size="sm" disabled={readOnly || isOffline || busy !== null} onClick={() => void run(provider.id, item.connectionId, () => onReconnectOrganisation(item.connectionId))}>
+                      <Button variant="secondary" disabled={readOnly || isOffline || busy !== null} onClick={() => void run(provider.id, item.connectionId, () => onReconnectOrganisation(item.connectionId))}>
                         Reconnect
                       </Button>
                     ) : readOnly || isOffline ? null : more(item.displayName, [{

@@ -118,8 +118,8 @@ export const OrganisationManagement: React.FC<{
               <span><strong>{owner.displayName}</strong><span style={muted}> · {owner.canonicalEmail} · {owner.isPrimaryOwner ? 'Primary Owner' : 'Owner'}</span></span>
               {isPrimaryOwner && !owner.isPrimaryOwner ? (
                 <span style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-                  <Button size="sm" variant="secondary" disabled={disabled} aria-label={`Make ${owner.displayName} a Member`} onClick={() => setPending({ kind: 'demote', membershipId: owner.membershipId, name: owner.displayName })}>Make Member</Button>
-                  <Button size="sm" variant="danger" disabled={disabled} aria-label={`Remove ${owner.displayName} from Organisation`} onClick={() => setPending({ kind: 'remove', membershipId: owner.membershipId, name: owner.displayName })}>Remove</Button>
+                  <Button variant="secondary" disabled={disabled} aria-label={`Make ${owner.displayName} a Member`} onClick={() => setPending({ kind: 'demote', membershipId: owner.membershipId, name: owner.displayName })}>Make Member</Button>
+                  <Button variant="secondary" disabled={disabled} aria-label={`Remove ${owner.displayName} from Organisation`} onClick={() => setPending({ kind: 'remove', membershipId: owner.membershipId, name: owner.displayName })}>Remove</Button>
                 </span>
               ) : null}
             </li>
@@ -132,9 +132,9 @@ export const OrganisationManagement: React.FC<{
         ))}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
           {choose(newOwner, setNewOwner, 'New Owner', isOwner)}
-          <Button size="sm" variant="secondary" disabled={disabled || !newOwner} onClick={() => setPending({ kind: 'add', membershipId: newOwner!, name: nameOf(newOwner!) })}>Add Owner</Button>
+          <Button variant="secondary" disabled={disabled || !newOwner} onClick={() => setPending({ kind: 'add', membershipId: newOwner!, name: nameOf(newOwner!) })}>Add Owner</Button>
         </div>
-        {!isPrimaryOwner ? <Button size="sm" variant="secondary" disabled={disabled} onClick={() => setPending({ kind: 'step-down' })}>Step Down as Owner</Button> : null}
+        {!isPrimaryOwner ? <Button variant="secondary" disabled={disabled} onClick={() => setPending({ kind: 'step-down' })}>Step Down as Owner</Button> : null}
       </section>
 
       {isPrimaryOwner ? (
@@ -143,7 +143,7 @@ export const OrganisationManagement: React.FC<{
           <div style={muted}>There is always exactly one Primary Owner. Only they can remove other Owners or delete the Organisation. After a transfer you stay an Owner.</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
             {choose(successor, setSuccessor, 'New Primary Owner', (id) => id === membershipId)}
-            <Button size="sm" variant="secondary" disabled={disabled || !successor || transferPending} onClick={() => setPending({ kind: 'transfer', membershipId: successor!, name: nameOf(successor!) })}>Transfer</Button>
+            <Button variant="secondary" disabled={disabled || !successor || transferPending} onClick={() => setPending({ kind: 'transfer', membershipId: successor!, name: nameOf(successor!) })}>Transfer</Button>
           </div>
         </section>
       ) : null}
@@ -155,8 +155,8 @@ export const OrganisationManagement: React.FC<{
             Everyone loses access to {orgName} at once. For 30 days only you can bring it back or export its data. After that, its Creative Work OS data is deleted for good. Files in your own storage are never deleted. Cancelling a subscription is a different action.
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
-            <Button size="sm" variant="secondary" disabled={isOffline} onClick={onExport}>Export Organisation Data First</Button>
-            <Button size="sm" variant="danger" disabled={isOffline || busy} onClick={() => setPending({ kind: 'delete' })}>Delete Organisation</Button>
+            <Button variant="secondary" disabled={isOffline} onClick={onExport}>Export Organisation Data First</Button>
+            <Button variant="danger" disabled={isOffline || busy} onClick={() => setPending({ kind: 'delete' })}>Delete Organisation</Button>
           </div>
         </section>
       ) : null}
@@ -199,7 +199,7 @@ export const OwnershipRequests: React.FC<{ orgId: string; orgName: string; isOff
           <span>{request.requestKind === 'add_owner'
             ? 'You would have Full Access to every Project and could cancel the subscription.'
             : 'You alone could then remove Owners, transfer Primary Ownership or delete the Organisation.'} The request ends on {formatDate(request.expiresAt)}. If you do nothing, nothing changes.</span>
-          <Button size="sm" variant="primary" disabled={isOffline || busy} onClick={() => {
+          <Button variant="primary" disabled={isOffline || busy} onClick={() => {
             setBusy(true);
             setError(null);
             void confirmed(() => webApiClient.governanceAction(orgId, `requests/${request.id}/accept`, { accept: true }))

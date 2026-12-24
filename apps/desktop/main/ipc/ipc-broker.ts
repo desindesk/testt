@@ -4,6 +4,7 @@ import {
   CancelFileActionInputSchema,
   ChooseProjectFolderInputSchema,
   ConnectCloudSourceInputSchema,
+  AddSourceToProjectInputSchema,
   ConnectSourceInputSchema,
   ConnectStorageInputSchema,
   CreateProjectInFolderInputSchema,
@@ -93,8 +94,10 @@ export class DesktopIpcBroker {
 
   private registerAllowlistedHandlers(): void {
     this.handlers.set(DESKTOP_IPC_CHANNELS.SELECT_SOURCE_FOLDER, async (_caller, raw) => {
-      const input = ContextIdSchema.parse(raw);
-      const picked = await this.osPlatformActions.promptFolderSelection(input.contextId);
+      const input = ContextIdSchema.extend({ locationId: z.string().min(1).max(80).optional() }).parse(raw);
+      if (input.locationId && !this.projectStorage) throw new DomainError('PRECONDITION_FAILED', 'Desktop storage is not configured');
+      const inside = input.locationId ? await this.projectStorage!.pickInside(input.locationId) : null;
+      const picked = input.locationId ? { cancelled: !inside, folderPath: inside ?? undefined } : await this.osPlatformActions.promptFolderSelection(input.contextId);
       if (picked.cancelled || !picked.folderPath) {
         return {
           selectionToken: '00000000-0000-4000-8000-000000000000',
@@ -150,7 +153,29 @@ export class DesktopIpcBroker {
       const input = ConnectSourceInputSchema.parse(raw);
       this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
       const conn = await this.sourceRegistry.connectFromSelectionToken(input);
-      return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId };
+      if (input.sectionScope === 'personal_workspace' || input.sectionScope === 'work_space') this.afterSync?.();
+      return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId, already: conn.already };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.ADD_SOURCE_TO_PROJECT, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = AddSourceToProjectInputSchema.parse(raw);
+      const source = this.sourceRegistry.getSource(input.inclusionId);
+      if (source.contextId !== input.contextId || source.isDisconnected || !['personal_workspace', 'work_space'].includes(source.sectionScope)) {
+        throw new DomainError('FORBIDDEN', 'This item cannot be added to a Project');
+      }
+      // Passing a file on needs the right to change it where it comes from. The Project decides who may add to it.
+      const access = this.operationsBroker.resolveSourceAccess(this.sourceRegistry.resolveVerifiedSourcePath(source.physicalIdentityId, source.contextId));
+      if (access !== 'edit' && access !== 'full') throw new DomainError('FORBIDDEN', 'You can open this item, but you cannot add it to other Projects.');
+      try {
+        this.operationsBroker.authorizeConnectSource(input.projectId, 'work_space');
+      } catch {
+        throw new DomainError('FORBIDDEN', 'You do not have permission to add files here.');
+      }
+      if (source.contextId === input.projectId) return { status: 'already', connectionId: source.connectionId, inclusionId: source.inclusionId };
+      const made = await this.sourceRegistry.linkIntoProject(source, input.projectId);
+      this.afterSync?.();
+      return { status: made.already ? 'already' : 'added', connectionId: made.connectionId, inclusionId: made.rootInclusionId };
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.AUTHORIZE_CLOUD_PROVIDER, async (_caller, raw) => {
@@ -204,8 +229,8 @@ export class DesktopIpcBroker {
       return this.sourceRegistry.reconnectConnection(input.connectionId, input.selectionToken);
     });
 
-    this.handlers.set(DESKTOP_IPC_CHANNELS.REMOVE_INCLUSION, async (_caller, raw) => {
-      this.localStore.getActiveSession();
+    /** Taking an entry out and bringing it back need the same right. */
+    const changeable = (raw: unknown): [string, string] => {
       const input = RemoveInclusionInputSchema.parse(raw);
       const inc = this.sourceRegistry.getInclusion(input.inclusionId);
       if (inc.contextId !== input.contextId) {
@@ -215,7 +240,17 @@ export class DesktopIpcBroker {
       if (access !== 'edit' && access !== 'full') {
         throw new DomainError('FORBIDDEN', 'Removing source inclusion requires Edit or Full Access');
       }
-      return this.sourceRegistry.removeInclusion(input.inclusionId, input.contextId);
+      return [input.inclusionId, input.contextId];
+    };
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.REMOVE_INCLUSION, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      return this.sourceRegistry.removeInclusion(...changeable(raw));
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.RESTORE_INCLUSION, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      return this.sourceRegistry.restoreInclusion(...changeable(raw));
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.SET_SOURCE_VISIBILITY, async (_caller, raw) => {
@@ -313,7 +348,8 @@ export class DesktopIpcBroker {
         progress: input.progress,
         referenceNumber: input.referenceNumber,
         expectedRevision: input.expectedRevision,
-        baseFieldRevisions: input.baseFieldRevisions
+        baseFieldRevisions: input.baseFieldRevisions,
+        serverFieldRevisions: input.serverFieldRevisions
       });
       this.localStore.saveSectionSourceMetadata({
         inclusionId: input.inclusionId,
@@ -590,6 +626,13 @@ export class DesktopIpcBroker {
     if (!handler) {
       throw new DomainError('FORBIDDEN', `IPC channel '${channel}' is not on the allowlist`);
     }
-    return handler(caller, payload);
+    try {
+      return await handler(caller, payload);
+    } catch (cause) {
+      // The list of what does not fit a schema is for the log, not for a person.
+      if (!(cause instanceof z.ZodError)) throw cause;
+      console.error(`Refused ${channel}`, cause.issues.map((issue) => `${issue.path.join('.')}: ${issue.code}`));
+      throw new DomainError('VALIDATION_ERROR', 'The app could not read this request. Restart it and try again.');
+    }
   }
 }

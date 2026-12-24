@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Button } from '../components/Button';
-import { ChevronIcon } from '../components/Icons';
+import { CloseIcon, ChevronIcon } from '../components/Icons';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
 import { ContextualState } from '../components/StructureAndForms';
@@ -158,7 +158,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             <>
               <Button
                 variant="primary"
-                size="sm"
                 data-testid="add-project-team-members-btn"
                 onClick={() => {
                   setSelectedMemberIds([]);
@@ -170,7 +169,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
               </Button>
               <Button
                 variant="secondary"
-                size="sm"
                 data-testid="add-project-linked-team-btn"
                 onClick={() => {
                   setSelectedTeamId(data.availableOrgTeams[0]?.teamId ?? '');
@@ -186,7 +184,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
           {canManageGroups ? (
             <Button
               variant="secondary"
-              size="sm"
               data-testid="new-project-group-btn"
               onClick={() => {
                 setNewGroupName('');
@@ -201,7 +198,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
           {isFull ? (
             <Button
               variant="secondary"
-              size="sm"
               data-testid="manage-project-access-btn"
               onClick={() => setAccessDialogOpen(true)}
             >
@@ -273,7 +269,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                 {isFull ? (
                   <Button
                     variant="ghost"
-                    size="sm"
                     disabled={busy}
                     data-testid={`remove-team-member-${member.membershipId}`}
                     onClick={() => {
@@ -374,7 +369,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                         </Select>
                         <Button
                           variant="ghost"
-                          size="sm"
                           disabled={busy}
                           onClick={() => setUnlinkTarget(team)}
                         >
@@ -460,7 +454,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       <div style={{ display: 'flex', gap: '6px' }}>
                         <Button
                           variant="ghost"
-                          size="sm"
                           onClick={() => {
                             setRenameGroupTarget(grp);
                             setRenameGroupValue(grp.name);
@@ -470,7 +463,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                         </Button>
                         <Button
                           variant="ghost"
-                          size="sm"
                           onClick={() => setDeleteGroupTarget(grp)}
                         >
                           Delete
@@ -502,7 +494,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                           <span>{p.displayName}</span>
                           {canManageGroups ? (
                             <AntButton type="text" aria-label={`Remove ${p.displayName} from ${grp.name}`} onClick={() => void runAction(() => onRemoveGroupMember(grp.id, p.membershipId))}>
-                              ×
+                              <CloseIcon size={12} />
                             </AntButton>
                           ) : null}
                         </span>
@@ -527,7 +519,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       </Select>
                       <Button
                         variant="secondary"
-                        size="sm"
                         disabled={busy || !pickedId || !participantMap.has(pickedId)}
                         onClick={() => void runAction(() => onAddGroupMember(grp.id, pickedId))}
                       >

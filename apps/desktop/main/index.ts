@@ -20,6 +20,7 @@ import {
   DesktopEstablishedMembership,
   DesktopEstablishedSession
 } from './auth/desktop-auth-service';
+import { APP_LINK_SCHEME, pageFromArguments, pageOfAppLink } from './app-link';
 import { EphemeralTestKeyProvider, SafeStorageKeyProvider } from './auth/key-provider';
 import { DesktopIpcBroker } from './ipc/ipc-broker';
 import {
@@ -58,6 +59,8 @@ export * from './storage/project-storage';
 export * from './sync/desktop-sync-client';
 export * from './sync/http-sync-transport';
 export * from './utility/utility-runner';
+
+let showPage: ((page: string) => void) | null = null;
 
 const STATIC_MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -281,6 +284,11 @@ async function bootstrapDesktopApp(): Promise<void> {
     const res = await dialog.showOpenDialog(mainWindow, { title, defaultPath, properties: ['openDirectory', 'createDirectory'] });
     return res.canceled ? null : (res.filePaths[0] ?? null);
   });
+  let publishSoon: NodeJS.Timeout | undefined;
+  projectStorage.onSourcesChanged = () => {
+    clearTimeout(publishSoon);
+    publishSoon = setTimeout(() => publishProjectFolders(), 1500);
+  };
   const publishProjectFolders = () => {
     const sessionToken = desktopAuth.getActiveSessionForMainProcess()?.sessionToken;
     if (!sessionToken) return;
@@ -363,8 +371,18 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   syncClient = new DesktopSyncClient(localStore, syncTransport);
 
+  /** A link from the browser moves the open window to that page. The link carries no command. */
+  showPage = (page) => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+    mainWindow.webContents.send('cwos:app:open-page', page);
+  };
+
   app.on('open-url', (event, url) => {
     event.preventDefault();
+    const page = pageOfAppLink(url);
+    if (page) showPage?.(page);
     if (url.startsWith('creativeworkos://auth/callback')) {
       void desktopAuth.handleCallbackUrl(url).catch(() => undefined);
     }
@@ -615,10 +633,11 @@ async function bootstrapDesktopApp(): Promise<void> {
     mainWindow?.show();
   });
 
+  const firstPage = pageFromArguments(process.argv) ?? '/';
   if (devRendererUrl) {
-    await mainWindow.loadURL(devRendererUrl);
+    await mainWindow.loadURL(firstPage === '/' ? devRendererUrl : new URL(firstPage, devRendererUrl).href);
   } else if (rendererServer) {
-    await mainWindow.loadURL(`${rendererServer.origin}/`);
+    await mainWindow.loadURL(`${rendererServer.origin}${firstPage}`);
   }
 
   let localDemoStopped = false;
@@ -656,16 +675,20 @@ async function bootstrapDesktopApp(): Promise<void> {
 
 // Guard app startup so importing main modules never boots Electron GUI or overwrites session handlers automatically
 if (typeof app !== 'undefined' && process.versions.electron && require.main === module) {
-  // Two Local Demo windows must never open the same embedded database folder at once.
-  if (IS_LOCAL_DEMO_EDITION && !app.requestSingleInstanceLock()) {
+  // One window per data folder: a second start, for example from a link in the browser, goes to the open one. Two Local
+  // Demo windows must also never open the same embedded database at once.
+  if (!app.requestSingleInstanceLock()) {
     app.quit();
   } else {
-    app.on('second-instance', () => {
+    if (app.isPackaged && !IS_LOCAL_DEMO_EDITION) app.setAsDefaultProtocolClient(APP_LINK_SCHEME);
+    app.on('second-instance', (_event, args) => {
       const win = BrowserWindow.getAllWindows()[0];
       if (win) {
         if (win.isMinimized()) win.restore();
         win.focus();
       }
+      const page = pageFromArguments(args);
+      if (page) showPage?.(page);
     });
     void app.whenReady().then(bootstrapDesktopApp);
   }

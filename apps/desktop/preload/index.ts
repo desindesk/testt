@@ -3,6 +3,7 @@ import type {
   AuthorizeCloudProviderInput,
   ChooseProjectFolderInput,
   ConnectCloudSourceInput,
+  AddSourceToProjectInput,
   ConnectSourceInput,
   CreateProjectInFolderInput,
   CreativeWorkDesktopApi,
@@ -30,6 +31,7 @@ const CHANNELS = {
   DISCONNECT_SOURCE: 'cwos:source:disconnect',
   RECONNECT_SOURCE: 'cwos:source:reconnect',
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
+  RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
   SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
   LOCATE_SOURCE: 'cwos:source:locate',
   LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
@@ -45,6 +47,7 @@ const CHANNELS = {
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
   CANCEL_FILE_ACTION: 'cwos:file-op:cancel',
   GET_PHYSICAL_OP_STATE: 'cwos:file-op:get-state',
+  ADD_SOURCE_TO_PROJECT: 'cwos:source:add-to-project',
   SET_FILE_CLIPBOARD: 'cwos:file-op:set-clipboard',
   CLEAR_FILE_CLIPBOARD: 'cwos:file-op:clear-clipboard',
   GET_LOCAL_SYNC_STATUS: 'cwos:sync:get-status',
@@ -79,12 +82,14 @@ const invoke = (channel: string, ...args: unknown[]) =>
   });
 
 const desktopApi: CreativeWorkDesktopApi = {
-  selectSourceFolder: (contextId: string) =>
-    invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId }),
+  selectSourceFolder: (contextId: string, locationId?: string) =>
+    invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId, ...(locationId ? { locationId } : {}) }),
   selectSourceFiles: (contextId: string) =>
     invoke(CHANNELS.SELECT_SOURCE_FILES, { contextId }),
   connectSource: (input: ConnectSourceInput) =>
     invoke(CHANNELS.CONNECT_SOURCE, input),
+  addToProject: (input: AddSourceToProjectInput) =>
+    invoke(CHANNELS.ADD_SOURCE_TO_PROJECT, input),
   authorizeCloudProvider: (input: AuthorizeCloudProviderInput) =>
     invoke(CHANNELS.AUTHORIZE_CLOUD_PROVIDER, input),
   connectCloudSource: (input: ConnectCloudSourceInput) =>
@@ -97,20 +102,22 @@ const desktopApi: CreativeWorkDesktopApi = {
     invoke(CHANNELS.RECONNECT_SOURCE, input),
   removeInclusion: (input: { inclusionId: string; contextId: string }) =>
     invoke(CHANNELS.REMOVE_INCLUSION, input),
+  restoreInclusion: (input: { inclusionId: string; contextId: string }) =>
+    invoke(CHANNELS.RESTORE_INCLUSION, input),
   setSourceVisibility: (input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }) =>
     invoke(CHANNELS.SET_SOURCE_VISIBILITY, input),
   locateSource: (input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }) =>
     invoke(CHANNELS.LOCATE_SOURCE, input),
   listSourceEntries: (input: {
     contextId: string;
-    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
+    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace';
     includeHidden?: boolean;
     offset?: number;
     limit?: number;
   }) => invoke(CHANNELS.LIST_SOURCE_ENTRIES, input),
   listSourceConnections: (input: {
     contextId: string;
-    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
+    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace';
   }) => invoke(CHANNELS.LIST_SOURCE_CONNECTIONS, input),
   updateSourceMetadata: (input: UpdateSourceMetadataInput) =>
     invoke(CHANNELS.UPDATE_SOURCE_METADATA, input),
@@ -165,7 +172,12 @@ const desktopApi: CreativeWorkDesktopApi = {
   connectStorage: (input: { provider: ExternalStorageProvider }) => invoke(CHANNELS.CONNECT_STORAGE, input),
   recheckStorage: (input: { locationId: string }) => invoke(CHANNELS.RECHECK_STORAGE, input),
   disconnectStorage: (input: { locationId: string }) => invoke(CHANNELS.DISCONNECT_STORAGE, input),
-  createProjectInFolder: (input: CreateProjectInFolderInput) => invoke(CHANNELS.CREATE_PROJECT_IN_FOLDER, input)
+  createProjectInFolder: (input: CreateProjectInFolderInput) => invoke(CHANNELS.CREATE_PROJECT_IN_FOLDER, input),
+  onOpenPage: (open: (page: string) => void) => {
+    const listener = (_event: unknown, page: unknown) => { if (typeof page === 'string') open(page); };
+    ipcRenderer.on('cwos:app:open-page', listener);
+    return () => { ipcRenderer.removeListener('cwos:app:open-page', listener); };
+  }
 };
 
 contextBridge.exposeInMainWorld('creativeWorkDesktop', desktopApi);

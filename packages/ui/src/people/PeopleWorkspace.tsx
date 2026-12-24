@@ -1,9 +1,13 @@
+import { ArrowLeft } from '../components/Icons';
 import { LoadingRows } from '../components/Loading';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { formatDate } from '../components/dateTime';
 import { StatusPill, TextField } from '../components/InputsAndPills';
-import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { SidePanel } from '../components/SidePanel';
+import { showToast } from '../components/Toast';
+import { useRemembered } from '../components/useRemembered';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState, StructuredFormWrapper, Tabs } from '../components/StructureAndForms';
 import {
@@ -39,21 +43,29 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   currentMembershipId,
   currentUserRole,
   isOffline,
+  list,
+  openId,
+  onOpen,
   actions,
   onMyProfileUpdated
 }) => {
   const isAdminOrOwner = currentUserRole === 'admin' || currentUserRole === 'owner';
   const isRestricted = orgLifecycle === 'restricted';
 
-  const [mainTab, setMainTab] = useState<'members' | 'teams' | 'manage'>('members');
+  const [managing, setManaging] = useState(false);
+  const mainTab = managing ? 'manage' : list;
+  const setMainTab = (tab: 'members' | 'teams' | 'manage') => { setManaging(tab === 'manage'); if (tab !== 'manage') onOpen(tab, null); };
+  // The address says which person or Team is open.
+  const selectedMemberId = mainTab === 'members' ? openId : null;
+  const selectedTeamId = mainTab === 'teams' ? openId : null;
+  const setSelectedMemberId = (id: string | null) => onOpen('members', id);
+  const setSelectedTeamId = (id: string | null) => onOpen('teams', id);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
 
   // Active Members tab state
-  const [memberSearch, setMemberSearch] = useState('');
+  const [memberSearch, setMemberSearch] = useRemembered('people:search', '');
   const [members, setMembers] = useState<ActiveMemberItem[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [memberDetails, setMemberDetails] = useState<MemberDetailsViewModel | null>(null);
   const [editingMember, setEditingMember] = useState(false);
   const [savingMember, setSavingMember] = useState(false);
@@ -80,7 +92,6 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   const [teamsSearch, setTeamsSearch] = useState('');
   const [showArchivedTeams, setShowArchivedTeams] = useState(false);
   const [teams, setTeams] = useState<OrgTeamSummary[]>([]);
-  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [teamDetails, setTeamDetails] = useState<OrgTeamDetailsViewModel | null>(null);
   const [newTeamOpen, setNewTeamOpen] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
@@ -223,7 +234,6 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     if (!memberDetails || isOffline || isRestricted) return;
     setSavingMember(true);
     setErrorBanner(null);
-    setNoticeBanner(null);
     try {
       const payload: Record<string, unknown> = {
         expectedProfileRevision: memberDetails.profileRevision,
@@ -242,7 +252,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       const updated = await actions.updateMemberProfile(memberDetails.membershipId, payload);
       setMemberDetails(updated);
       setEditingMember(false);
-      setNoticeBanner('Member details saved.');
+      showToast('Member details saved.');
       if (updated.membershipId === currentMembershipId && onMyProfileUpdated) {
         onMyProfileUpdated(updated);
       }
@@ -259,12 +269,11 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     e.preventDefault();
     if (!inviteEmail.trim() || isOffline) return;
     setErrorBanner(null);
-    setNoticeBanner(null);
     try {
       const res = await actions.inviteMember(inviteEmail.trim());
       setInviteEmail('');
       setInviteOpen(false);
-      setNoticeBanner(
+      showToast(
         res.alreadyPending
           ? `Invitation is already pending for ${res.invitedEmail}.`
           : `Invitation sent to ${res.invitedEmail}.`
@@ -279,7 +288,6 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     e.preventDefault();
     if (!newTeamName.trim() || isOffline || isRestricted) return;
     setErrorBanner(null);
-    setNoticeBanner(null);
     try {
       const created = await actions.createTeam(newTeamName.trim());
       setNewTeamName('');
@@ -287,7 +295,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setShowArchivedTeams(false);
       await loadTeams(false, teamsSearch);
       setSelectedTeamId(created.teamId);
-      setNoticeBanner(`Team "${created.name}" created.`);
+      showToast(`Team "${created.name}" created.`);
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -306,7 +314,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setRenameTeamOpen(false);
       await loadTeams(showArchivedTeams, teamsSearch);
       await loadTeamDetails(renamed.teamId);
-      setNoticeBanner(`Team renamed to "${renamed.name}".`);
+      showToast(`Team renamed to "${renamed.name}".`);
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -352,7 +360,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setAddImpactPreview(null);
       await loadTeams(false, teamsSearch);
       await loadTeamDetails(teamDetails.teamId);
-      setNoticeBanner('Members added to Team.');
+      showToast('Members added to Team.');
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -386,7 +394,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setRetainProjectIds([]);
       await loadTeams(false, teamsSearch);
       await loadTeamDetails(teamDetails.teamId);
-      setNoticeBanner('Member removed from Team.');
+      showToast('Member removed from Team.');
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -413,7 +421,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setArchiveTeamImpact(null);
       setSelectedTeamId(null);
       await loadTeams(showArchivedTeams, teamsSearch);
-      setNoticeBanner(`Team "${teamDetails.name}" archived.`);
+      showToast(`Team "${teamDetails.name}" archived.`);
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -442,9 +450,9 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
         }}
       >
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px' }}>People</h1>
+          <h1>People</h1>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Internal {orgName} Members and Organisation Teams. External Contacts live in Contacts.
+            The people of {orgName} and their Teams. Clients and consultants are in Contacts.
           </p>
         </div>
 
@@ -455,7 +463,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
               data-testid="back-to-people-btn"
               onClick={() => setMainTab('members')}
             >
-              ← Back to People
+              <ArrowLeft size={14} /> People
             </Button>
           ) : (
             <Button
@@ -505,22 +513,6 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
         </div>
       ) : null}
 
-      {noticeBanner ? (
-        <div
-          role="status"
-          style={{
-            padding: '10px 12px',
-            borderRadius: 'var(--cw-radius-md)',
-            background: 'var(--cw-status-success-bg)',
-            border: '1px solid var(--cw-status-success-border)',
-            color: 'var(--cw-status-success-text)',
-            fontSize: '13px'
-          }}
-        >
-          {noticeBanner}
-        </div>
-      ) : null}
-
       {mainTab !== 'manage' ? (
         <Tabs
           ariaLabel="People sections"
@@ -537,7 +529,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       ) : null}
 
       {mainTab === 'members' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: selectedMemberId ? '1fr 1.2fr' : '1fr', gap: 'var(--cw-space-4)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 'var(--cw-space-4)' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
             <TextField
               label="Search Members"
@@ -551,7 +543,8 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
               <ContextualState
                 kind="empty"
                 title="No active Members match"
-                message="Try clearing your search filter or invite team members from Manage Members."
+                message="Nobody matches your search."
+                action={memberSearch ? <Button onClick={() => setMemberSearch('')}>Clear search</Button> : undefined}
               />
             ) : (
               <div
@@ -618,7 +611,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           </div>
 
           {memberDetails ? (
-            <div data-testid="member-details-panel">
+            <SidePanel title={memberDetails.displayName} testId="member-details-panel" onClose={() => setSelectedMemberId(null)} dirty={editingMember && isMemberDirty}>
               <StructuredFormWrapper
                 title="Member Details"
                 editing={editingMember}
@@ -678,7 +671,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       </>
                     ) : null}
                     <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                      <strong>Email:</strong> {memberDetails.canonicalEmail} (account holder only; changed in Profile → Account & Security)
+                      <strong>Email:</strong> {memberDetails.canonicalEmail} (account holder only; changed in Settings, Account & Security)
                     </div>
                     {memberDetails.capabilities.canEditOrgManagedFields ? (
                       <>
@@ -699,7 +692,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <strong style={{ fontSize: '16px' }}>{memberDetails.displayName}</strong>
-                      <Button variant="ghost" size="sm" onClick={() => setSelectedMemberId(null)}>
+                      <Button variant="ghost" onClick={() => setSelectedMemberId(null)}>
                         Close
                       </Button>
                     </div>
@@ -741,7 +734,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                   </div>
                 )}
               </StructuredFormWrapper>
-            </div>
+            </SidePanel>
           ) : null}
         </div>
       ) : null}
@@ -819,38 +812,28 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       </span>
                     ) : (
                       <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={isOffline || isRestricted}
-                          onClick={() => {
-                            const nextRole = m.role === 'member' ? 'admin' : 'member';
-                            void actions
-                              .changeMemberRole(m.membershipId, nextRole)
-                              .then(() => {
-                                setNoticeBanner(`${m.displayName} is now ${nextRole}.`);
-                                return loadManageData(manageSearch);
-                              })
-                              .catch((err) => setErrorBanner(getErrMessage(err)));
-                          }}
-                        >
-                          {m.role === 'member' ? 'Promote to Admin' : 'Demote to Member'}
-                        </Button>
-                        {m.membershipId !== currentMembershipId ? (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            disabled={isOffline || isRestricted}
-                            onClick={() => {
+                        <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${m.displayName}`} disabled={isOffline || isRestricted} items={[
+                          {
+                            id: 'role', label: m.role === 'member' ? 'Promote to Admin' : 'Demote to Member', onSelect: () => {
+                              const nextRole = m.role === 'member' ? 'admin' : 'member';
+                              void actions
+                                .changeMemberRole(m.membershipId, nextRole)
+                                .then(() => {
+                                  showToast(`${m.displayName} is now ${nextRole === 'admin' ? 'an Admin' : 'a Member'}.`);
+                                  return loadManageData(manageSearch);
+                                })
+                                .catch((err) => setErrorBanner(getErrMessage(err)));
+                            }
+                          },
+                          ...(m.membershipId !== currentMembershipId ? [{
+                            id: 'remove', label: 'Remove from Organisation…', onSelect: () => {
                               void actions
                                 .previewOffboarding(m.membershipId)
                                 .then((impact) => setOffboardTarget({ member: m, impact }))
                                 .catch((err) => setErrorBanner(getErrMessage(err)));
-                            }}
-                          >
-                            Remove from Organisation
-                          </Button>
-                        ) : null}
+                            }
+                          }] : [])
+                        ]} />
                       </>
                     )}
                   </div>
@@ -860,13 +843,14 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           ) : manageSubTab === 'invitations' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                Pending invitees join as Member once verified and do not consume paid seats until accepted.
+                People join as Members when they accept. An invitation uses no paid seat.
               </p>
               {manageInvites.length === 0 ? (
                 <ContextualState
                   kind="empty"
                   title="No pending invitations"
-                  message="Use Invite Member to send a Member invitation by email."
+                  message="People you invite by email show here until they accept."
+                  action={!isOffline && !isRestricted ? <Button variant="primary" onClick={() => setInviteOpen(true)}>Invite Member</Button> : undefined}
                 />
               ) : (
                 manageInvites.map((inv) => (
@@ -895,38 +879,18 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       <StatusPill tone={inv.state === 'expired' ? 'warning' : 'neutral'}>
                         {inv.state === 'expired' ? 'Expired' : 'Pending'}
                       </StatusPill>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={isOffline}
-                        onClick={() => {
-                          void actions
-                            .resendInvitation(inv.id)
-                            .then(() => {
-                              setNoticeBanner(`Resent invitation to ${inv.invitedEmail}.`);
-                              return loadManageData(manageSearch);
-                            })
-                            .catch((err) => setErrorBanner(getErrMessage(err)));
-                        }}
-                      >
-                        Resend
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        disabled={isOffline}
-                        onClick={() => {
-                          void actions
-                            .cancelInvitation(inv.id)
-                            .then(() => {
-                              setNoticeBanner(`Cancelled invitation for ${inv.invitedEmail}.`);
-                              return loadManageData(manageSearch);
-                            })
-                            .catch((err) => setErrorBanner(getErrMessage(err)));
-                        }}
-                      >
-                        Cancel
-                      </Button>
+                      <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for the invitation to ${inv.invitedEmail}`} disabled={isOffline} items={[
+                        {
+                          id: 'resend', label: 'Send again', onSelect: () => void actions.resendInvitation(inv.id)
+                            .then(() => { showToast(`Invitation sent again to ${inv.invitedEmail}.`); return loadManageData(manageSearch); })
+                            .catch((err) => setErrorBanner(getErrMessage(err)))
+                        },
+                        {
+                          id: 'cancel', label: 'Cancel invitation', onSelect: () => void actions.cancelInvitation(inv.id)
+                            .then(() => { showToast(`Invitation to ${inv.invitedEmail} cancelled.`); return loadManageData(manageSearch); })
+                            .catch((err) => setErrorBanner(getErrMessage(err)))
+                        }
+                      ]} />
                     </div>
                   </div>
                 ))
@@ -969,14 +933,13 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                         <StatusPill tone="warning">Reinvite pending</StatusPill>
                       ) : (
                         <Button
-                          size="sm"
                           variant="secondary"
                           disabled={isOffline}
                           onClick={() => {
                             void actions
                               .reinviteFormerMember(fm.membershipId)
                               .then(() => {
-                                setNoticeBanner(
+                                showToast(
                                   `Reinvitation sent to ${fm.canonicalEmail}. Rejoining returns as Member without restoring prior Teams or Project grants.`
                                 );
                                 return loadManageData(manageSearch);
@@ -1010,7 +973,6 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
               </div>
               <SegmentedControl
                 mode="group"
-                size="sm"
                 ariaLabel="Teams lifecycle filter"
                 value={showArchivedTeams ? 'archived' : 'active'}
                 onChange={(next) => {
@@ -1038,15 +1000,16 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             ) : null}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: selectedTeamId ? '1fr 1.3fr' : '1fr', gap: 'var(--cw-space-4)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 'var(--cw-space-4)' }}>
             {teams.length === 0 ? (
               <ContextualState
                 kind="empty"
                 title={showArchivedTeams ? 'No archived Teams' : 'No Organisation Teams yet'}
+                action={isAdminOrOwner && !showArchivedTeams && !isOffline && !isRestricted ? <Button variant="primary" onClick={() => { setNewTeamName(''); setNewTeamOpen(true); }}>New Team</Button> : undefined}
                 message={
                   showArchivedTeams
-                    ? 'Archived Organisation Teams stay preserved here without auto-reactivating former Project links on Restore.'
-                    : 'Create reusable Teams such as Architecture or Interiors to link live across Projects.'
+                    ? 'Teams you archive are kept here. A restored Team is not linked to its former Projects again.'
+                    : 'A Team, such as Architecture or Interiors, can be linked to several Projects at once.'
                 }
               />
             ) : (
@@ -1094,14 +1057,13 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       </button>
                       {showArchivedTeams && isAdminOrOwner ? (
                         <Button
-                          size="sm"
                           variant="secondary"
                           disabled={isOffline || isRestricted}
                           onClick={() => {
                             void actions
                               .restoreTeam(t.teamId)
                               .then(() => {
-                                setNoticeBanner(
+                                showToast(
                                   `Restored "${t.name}". Previous Project links and Task/Schedule assignments stay inactive until deliberately relinked.`
                                 );
                                 return loadTeams(true, teamsSearch);
@@ -1119,68 +1081,22 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             )}
 
             {teamDetails ? (
-              <section
-                data-testid="team-details-panel"
-                style={{
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: 'var(--cw-radius-lg)',
-                  background: 'var(--cw-bg-surface)',
-                  padding: 'var(--cw-space-5)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 'var(--cw-space-4)'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
-                  <div>
-                    <h2 style={{ margin: 0, fontSize: '16px' }}>{teamDetails.name}</h2>
-                    {teamDetails.archivedAt ? <StatusPill tone="warning">Archived</StatusPill> : null}
-                  </div>
-                  <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
-                    {isAdminOrOwner && !teamDetails.archivedAt ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={isOffline || isRestricted}
-                          onClick={() => {
-                            setRenameTeamValue(teamDetails.name);
-                            setRenameTeamOpen(true);
-                          }}
-                        >
-                          Rename
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          data-testid="team-add-members-btn"
-                          disabled={isOffline || isRestricted}
-                          onClick={() => void openAddMembersPicker()}
-                        >
-                          + Add Members
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          data-testid="archive-team-btn"
-                          disabled={isOffline || isRestricted}
-                          onClick={() => void requestArchiveTeam()}
-                        >
-                          Archive Team
-                        </Button>
-                      </>
-                    ) : null}
-                    <Button size="sm" variant="ghost" onClick={() => setSelectedTeamId(null)}>
-                      Close
-                    </Button>
-                  </div>
-                </div>
+              <SidePanel title={teamDetails.name} testId="team-details-panel" onClose={() => setSelectedTeamId(null)} actions={isAdminOrOwner && !teamDetails.archivedAt ? (
+                <PopoverMenu triggerLabel="⋯" ariaLabel={`Actions for ${teamDetails.name}`} disabled={isOffline || isRestricted} items={[
+                  { id: 'rename', label: 'Rename', onSelect: () => { setRenameTeamValue(teamDetails.name); setRenameTeamOpen(true); } },
+                  { id: 'archive', label: 'Archive Team…', testId: 'archive-team-btn', onSelect: () => void requestArchiveTeam() }
+                ]} />
+              ) : undefined}>
+                {teamDetails.archivedAt ? <div><StatusPill tone="warning">Archived</StatusPill></div> : null}
+                {isAdminOrOwner && !teamDetails.archivedAt ? (
+                  <div><Button variant="primary" data-testid="team-add-members-btn" disabled={isOffline || isRestricted} onClick={() => void openAddMembersPicker()}>+ Add Members</Button></div>
+                ) : null}
 
                 <div>
                   <strong style={{ fontSize: '13px' }}>Members ({teamDetails.members.length})</strong>
                   {teamDetails.members.length === 0 ? (
                     <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                      Zero Members. Active Members can be added now or later.
+                      No Members yet.
                     </p>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: 'var(--cw-space-2)' }}>
@@ -1202,7 +1118,6 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                           </div>
                           {isAdminOrOwner && !teamDetails.archivedAt ? (
                             <Button
-                              size="sm"
                               variant="ghost"
                               disabled={isOffline || isRestricted}
                               onClick={() => void requestRemoveTeamMember(tm.membershipId, tm.displayName)}
@@ -1228,7 +1143,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                     </div>
                   </div>
                 ) : null}
-              </section>
+              </SidePanel>
             ) : null}
           </div>
         </section>
@@ -1280,7 +1195,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           void actions
             .offboardMember(targetId)
             .then(() => {
-              setNoticeBanner('Member removed from Organisation; historical attribution preserved.');
+              showToast('Member removed from Organisation; historical attribution preserved.');
               return loadManageData(manageSearch);
             })
             .catch((err) => setErrorBanner(getErrMessage(err)));
@@ -1404,7 +1319,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                 }}
               >
                 <div>
-                  <strong>{delta.projectName ?? 'Linked Project'}</strong>: {delta.beforeLevel} → {delta.afterLevel}
+                  <strong>{delta.projectName ?? 'Linked Project'}</strong>: {delta.beforeLevel} to {delta.afterLevel}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
                   {delta.preservedReason}
@@ -1426,7 +1341,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           <Button variant="secondary" onClick={() => setRemoveMemberTarget(null)}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={() => void confirmRemoveTeamMember()}>
+          <Button variant="primary" onClick={() => void confirmRemoveTeamMember()}>
             Confirm Remove
           </Button>
         </div>

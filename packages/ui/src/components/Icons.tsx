@@ -3,9 +3,29 @@
  */
 import {
   AppstoreOutlined,
+  ArrowDownOutlined,
   ArrowLeftOutlined,
+  ArrowRightOutlined,
+  ArrowUpOutlined,
+  ColumnHeightOutlined,
+  VerticalAlignMiddleOutlined,
+  UnorderedListOutlined,
+  FilePdfOutlined,
+  FileImageOutlined,
+  FileExcelOutlined,
+  FileWordOutlined,
+  FilePptOutlined,
   BellOutlined,
   BookOutlined,
+  CheckOutlined,
+  CopyOutlined,
+  FilterOutlined,
+  LeftOutlined,
+  MailOutlined,
+  MenuOutlined,
+  PhoneOutlined,
+  RetweetOutlined,
+  WarningOutlined,
   CalendarOutlined,
   CheckSquareOutlined,
   CloseOutlined,
@@ -54,6 +74,7 @@ import {
   TeamOutlined,
   UpOutlined,
   UserOutlined,
+  DisconnectOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, LinkOutlined, ScissorOutlined, ReloadOutlined, TagOutlined
 } from '@ant-design/icons';
 import type { CSSProperties, ComponentType, FC, SVGProps } from 'react';
 
@@ -63,10 +84,11 @@ function wrap<T extends { style?: CSSProperties; className?: string }>(
   Icon: ComponentType<T>,
   defaultSize: number,
 ) {
-  return ({ size = defaultSize, style, className }: P) => (
+  return ({ size = defaultSize, style, className, 'aria-label': label }: P) => (
     <Icon
       {...({
-        'aria-hidden': true,
+        // An icon beside its own words is decoration. One that stands alone carries a name.
+        ...(label ? { 'aria-label': label, role: 'img' } : { 'aria-hidden': true }),
         className,
         style: { fontSize: size, ...(style as CSSProperties) },
       } as unknown as T)}
@@ -78,6 +100,15 @@ function wrap<T extends { style?: CSSProperties; className?: string }>(
 export const ChevronDown = wrap(DownOutlined, 14);
 export const ChevronRight = wrap(RightOutlined, 14);
 export const ChevronUp = wrap(UpOutlined, 14);
+export const ChevronLeft = wrap(LeftOutlined, 14);
+export const RepeatIcon = wrap(RetweetOutlined, 12);
+export const WarningIcon = wrap(WarningOutlined, 12);
+export const MenuIcon = wrap(MenuOutlined, 18);
+export const CheckIcon = wrap(CheckOutlined, 14);
+export const FilterIcon = wrap(FilterOutlined, 14);
+export const PhoneIcon = wrap(PhoneOutlined, 14);
+export const MailIcon = wrap(MailOutlined, 14);
+export const CopyIcon = wrap(CopyOutlined, 14);
 export const More = wrap(EllipsisOutlined, 18);
 export const Bell = wrap(BellOutlined, 18);
 export const FolderIcon = wrap(FolderOutlined, 18);
@@ -97,6 +128,28 @@ export const PlusIcon = wrap(PlusOutlined, 18);
 export const CloseIcon = wrap(CloseOutlined, 18);
 export const DashboardIcon = wrap(DashboardOutlined, 18);
 export const ArrowLeft = wrap(ArrowLeftOutlined, 18);
+export const ArrowRight = wrap(ArrowRightOutlined, 18);
+export const ArrowUpIcon = wrap(ArrowUpOutlined, 14);
+export const ArrowDownIcon = wrap(ArrowDownOutlined, 14);
+export const ExpandAllIcon = wrap(ColumnHeightOutlined, 14);
+export const CollapseAllIcon = wrap(VerticalAlignMiddleOutlined, 14);
+export const DetailsViewIcon = wrap(UnorderedListOutlined, 14);
+export const TilesViewIcon = wrap(AppstoreOutlined, 14);
+export const PdfFileIcon = wrap(FilePdfOutlined, 18);
+export const ImageFileIcon = wrap(FileImageOutlined, 18);
+export const SheetFileIcon = wrap(FileExcelOutlined, 18);
+export const WordFileIcon = wrap(FileWordOutlined, 18);
+export const SlidesFileIcon = wrap(FilePptOutlined, 18);
+export const TextFileIcon = wrap(FileTextOutlined, 18);
+export const ProjectTileIcon = wrap(ProjectOutlined, 16);
+export const DisconnectIcon = wrap(DisconnectOutlined, 14);
+export const HideIcon = wrap(EyeInvisibleOutlined, 14);
+export const PreviewIcon = wrap(EyeOutlined, 14);
+export const InfoIcon = wrap(InfoCircleOutlined, 14);
+export const LinkIcon = wrap(LinkOutlined, 14);
+export const MoveIcon = wrap(ScissorOutlined, 14);
+export const RefreshIcon = wrap(ReloadOutlined, 14);
+export const StageIcon = wrap(TagOutlined, 14);
 export const MoreVertical = wrap(MoreOutlined, 18);
 export const ExternalSquare = wrap(ExportOutlined, 16);
 export const ProfileIcon = wrap(UserOutlined, 15);
@@ -152,7 +205,7 @@ export const ChevronIcon: FC<{ expanded?: boolean; size?: number }> = ({ expande
     style={{
       fontSize: size,
       transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
-      transition: 'transform 120ms ease',
+      transition: 'transform var(--cw-motion-fast) var(--cw-ease)',
     }}
   />
 );
@@ -166,7 +219,6 @@ export const DestinationIcon: FC<{
     | 'contacts'
     | 'settings'
     | 'org_settings'
-    | 'my_projects'
     | 'boards'
     | 'tasks'
     | 'schedule'
@@ -180,7 +232,6 @@ export const DestinationIcon: FC<{
   switch (kind) {
     case 'my_work':
       return <HomeOutlined style={style} aria-hidden="true" />;
-    case 'my_projects':
     case 'projects':
       return <FolderOutlined style={style} aria-hidden="true" />;
     case 'library':
@@ -221,7 +272,10 @@ export const QuickAccessObjectIcon: FC<{
   if (targetKind === 'work_space_folder' || isFolder) {
     return <FolderOutlined style={style} aria-hidden="true" />;
   }
-  if (targetKind === 'project_document') {
+  if (targetKind === 'task') return <CheckSquareOutlined style={style} aria-hidden="true" />;
+  if (targetKind === 'board') return <AppstoreOutlined style={style} aria-hidden="true" />;
+  if (targetKind === 'meeting') return <TeamOutlined style={style} aria-hidden="true" />;
+  if (targetKind === 'project_document' || targetKind === 'project_note') {
     return <FileTextOutlined style={style} aria-hidden="true" />;
   }
   if (targetKind === 'project_library_item' || targetKind === 'organisation_library_item') {

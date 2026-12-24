@@ -902,4 +902,60 @@ describe('Phase 12 Integration — Tasks API (identity, privacy, participation, 
     expect(await prefs('my_work')).toMatchObject({ groupBy: 'project', filters });
     expect(await prefs('project')).toMatchObject({ groupBy: 'status', sortBy: 'title' });
   });
+
+  it('changes several Tasks in one request, tells each person once, and refuses only what is not theirs to change (UX-121)', async () => {
+    const { owner, editor, viewer, projectId } = await studio();
+    const made = [];
+    for (const title of ['One', 'Two', 'Three']) made.push(await create(owner, { title, projectId }));
+    const before = (await notices(editor)).length;
+    const bulk = (actor: Actor, changes: unknown[]) =>
+      call<{ results: Array<{ taskId: string; task: Task | null; error: string | null }> }>(actor, 'POST', '/v1/tasks/bulk', { changes });
+    const change = (t: Task, patchOf: Record<string, unknown>) => ({ taskId: t.id, expectedRevision: t.rowRevision, baseFieldRevisions: t.fieldRevisions, ...patchOf });
+
+    const given = await bulk(owner, made.map((t) => change(t, { assigneeMembershipIds: [editor.membershipId], priority: 'high' })));
+    expect(given.status).toBeLessThan(300);
+    expect(given.body.results.map((r) => r.error)).toEqual([null, null, null]);
+    expect(given.body.results.every((r) => r.task!.priority === 'high')).toBe(true);
+    const told = await notices(editor);
+    expect(told).toHaveLength(before + 1);
+    expect(told[0]).toMatchObject({ title: '3 Tasks assigned to you', category: 'task_assignment' });
+
+    // A viewer changes none of them, and nothing is half done.
+    const refused = await bulk(viewer, given.body.results.map((r) => change(r.task!, { status: 'completed' })));
+    expect(refused.body.results.every((r) => r.task === null && r.error)).toBe(true);
+    for (const t of made) expect(await get(owner, t.id)).toMatchObject({ status: 'open' });
+
+    // One stale Task fails by itself. The other is saved.
+    const [first, second] = given.body.results.map((r) => r.task!);
+    await patch(owner, first!, { expectedRevision: first!.rowRevision, dueDate: '2027-01-05' });
+    const mixed = await bulk(owner, [change(first!, { dueDate: '2027-02-01' }), change(second!, { dueDate: '2027-02-01' })]);
+    expect(mixed.body.results[0]!.error).toBeTruthy();
+    expect(mixed.body.results[1]!.error).toBeNull();
+    expect((await get(owner, first!.id)).dueDate).toBe('2027-01-05');
+    expect((await get(owner, second!.id)).dueDate).toBe('2027-02-01');
+
+    expect((await bulk(owner, [])).status).toBe(400);
+    expect((await bulk(owner, [change(first!, {}), change(first!, {})])).status).toBe(400);
+  });
+
+  it('keeps a Note at the top for the whole Project, and only for people who may edit it (UX-116)', async () => {
+    const { owner, editor, viewer, outsider, projectId } = await studio();
+    const note = (await call<{ id: string }>(owner, 'POST', `/v1/projects/${projectId}/notes`, { title: 'Brief', content: '<p>x</p>' })).body.id;
+    const url = `/v1/projects/${projectId}/kept`;
+    const kept = async (actor: Actor) => (await call<{ items: unknown[] }>(actor, 'GET', url)).body.items;
+
+    expect((await call(viewer, 'PUT', `${url}/note/${note}`)).status).toBe(403);
+    expect(await kept(owner)).toEqual([]);
+    expect((await call(editor, 'PUT', `${url}/note/${note}`)).status).toBe(200);
+    expect((await call(editor, 'PUT', `${url}/note/${note}`)).status).toBe(200);
+    expect(await kept(viewer)).toEqual([{ kind: 'note', id: note }]);
+    expect((await call(outsider, 'GET', url)).status).toBe(403);
+
+    // Something that is not in this Project, and a kind that cannot be kept.
+    expect((await call(editor, 'PUT', `${url}/note/${crypto.randomUUID()}`)).status).toBe(404);
+    expect((await call(editor, 'PUT', `${url}/task/${note}`)).status).toBe(422);
+    expect((await call(viewer, 'DELETE', `${url}/note/${note}`)).status).toBe(403);
+    expect((await call(editor, 'DELETE', `${url}/note/${note}`)).status).toBe(200);
+    expect(await kept(viewer)).toEqual([]);
+  });
 });

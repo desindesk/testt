@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { openModule, createAndOpenProject } from './adaptive-ui-helpers';
+import { openSettings, openTab, openModule, createAndOpenProject } from './adaptive-ui-helpers';
 import { expect, test } from '@playwright/test';
 
 test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Personal Preferences & Offline Edits', () => {
@@ -38,7 +38,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByTestId('org-stage-new-input').fill('Technical Delivery');
     await page.getByTestId('org-stage-add-btn').click();
     await page.getByTestId('org-stage-save-btn').click();
-    await expect(page.getByText('Studio Work Space Stages updated.')).toBeVisible();
+    await expect(page.getByText('Studio Stages updated.')).toBeVisible();
     await page.getByRole('button', { name: 'Home', exact: true }).click();
 
     // 2. Create Project -> lands on Work Space with empty onboarding controls including "Do this later"
@@ -46,13 +46,14 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await createAndOpenProject(page, 'Civic Concert Hall');
 
     await expect(page.getByTestId('ws-empty-state')).toBeVisible();
-    await page.getByTestId('ws-empty-later-btn').click();
-    await expect(page.getByTestId('ws-empty-state')).toHaveCount(0);
+    // A browser cannot reach folders, so it says where to add them and offers no button that cannot work.
+    await expect(page.getByTestId('ws-empty-state')).toContainText('Add them in the desktop app');
+    await expect(page.getByTestId('ws-empty-state').getByRole('button')).toHaveText(['Add from Workspace']);
 
     // Navigate freely to Overview & back to verify storage setup is never forced
-    await page.getByRole('button', { name: 'Overview', exact: true }).click();
-    await expect(page.getByTestId('overview-new-note-btn')).toBeVisible();
-    await page.getByRole('button', { name: 'Work Space', exact: true }).click();
+    await openTab(page, 'notes');
+    await expect(page.getByTestId('notes-list-new-note-btn')).toBeVisible();
+    await page.getByRole('button', { name: 'Project Work Space', exact: true }).click();
 
     // Seed real Work Space folder hierarchy + empty leaf folder + standalone top-level file
     const bootstrapRes = await page.request.get('/v1/auth/bootstrap');
@@ -154,20 +155,21 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // Reload Work Space & navigate back into Civic Concert Hall so mirrored real hierarchy renders
     await page.reload();
     await openModule(page, 'projects');
-    await page.getByTestId(`project-row-${projectId}`).click();
+    await page.getByTestId(`project-name-${projectId}`).click();
     await expect(page.getByText('AcousticBrief.pdf')).toBeVisible();
     await expect(page.getByText('01 Drawings')).toBeVisible();
     await expect(page.getByText('02 Superseded')).toBeVisible();
     await expect(page.getByText('Empty folder')).toBeVisible();
     await expect(page.getByTestId(`ws-file-row-${incCadId}`).getByText('Plan-A01.dwg')).toBeVisible();
-    await expect(page.getByText('AutoCAD')).toBeVisible();
+    // The application, the reference number and the date are in File Details only.
+    await expect(page.getByText('AutoCAD')).toHaveCount(0);
 
     // Direct-only folder count verified: 01 Drawings has 1 file & 1 subfolder; StudioNAS root has 0 files & 1 subfolder
-    await expect(page.getByText('0 files · 1 subfolder')).toBeVisible();
-    await expect(page.getByText('1 file · 1 subfolder')).toBeVisible();
+    await expect(page.getByText('1 folder', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 file, 1 folder')).toBeVisible();
 
-    // Verify repeated compact column headers (once for standalone Brief, once inside 01 Drawings)
-    expect(await page.getByTestId('ws-repeated-column-header').count()).toBe(2);
+    // One heading for the whole list, whatever the number of folders (UX-106)
+    await expect(page.getByTestId('ws-column-header')).toHaveCount(1);
 
     // 3. Edit Description, Stage, Progress, Reference No. inline
     await page.getByTestId(`ws-cell-description-${incCadId}`).click();
@@ -201,28 +203,29 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await stagePicker.click();
     await page.screenshot({ path: test.info().outputPath('work-space-renamed-stage.png') });
 
-    await page.getByTestId(`ws-cell-ref-${incCadId}`).click();
-    await page.getByTestId(`ws-input-ref-${incCadId}`).fill('SK-104');
-    await page.getByTestId(`ws-input-ref-${incCadId}`).press('Enter');
-    await expect(page.getByTestId(`ws-cell-ref-${incCadId}`)).toHaveText('SK-104');
+    await expect(page.getByTestId(`ws-cell-ref-${incCadId}`)).toHaveCount(0);
 
     // Open Details from the keyboard context menu and check exact fields.
     await page.getByTestId(`ws-file-row-${incCadId}`).focus();
     await page.keyboard.press('Shift+F10');
-    await page.getByRole('menu', { name: 'Work Space item actions' }).getByRole('menuitem', { name: 'Details' }).click();
+    await page.getByRole('menu', { name: 'Project Work Space item actions' }).getByRole('menuitem', { name: 'File Details' }).click();
     const detailsModal = page.getByTestId('ws-details-popover');
     await expect(detailsModal).toContainText('Acoustic shell geometry');
     await expect(detailsModal).toContainText('Schematic Design');
     await expect(detailsModal).toContainText('In Progress');
+    // The reference number is written here.
+    await page.getByTestId(`ws-cell-ref-${incCadId}`).click();
+    await page.getByTestId(`ws-input-ref-${incCadId}`).fill('SK-104');
+    await page.getByTestId(`ws-input-ref-${incCadId}`).press('Enter');
     await expect(detailsModal).toContainText('SK-104');
     await expect(detailsModal).toContainText('AutoCAD');
-    await page.getByRole('heading', { name: 'Civic Concert Hall', exact: true }).click();
+    // A click anywhere else closes the details.
+    await page.getByRole('heading', { level: 1 }).click();
     await expect(detailsModal).toBeHidden();
 
     await page.getByTestId(`ws-file-row-${incCadId}`).press('F2');
-    const renameDialog = page.getByRole('dialog', { name: 'Rename', exact: true });
-    await expect(renameDialog.getByRole('textbox')).toHaveValue('Plan-A01.dwg');
-    await renameDialog.getByRole('button', { name: 'Cancel' }).click();
+    // A browser cannot rename a real file, so it offers no form that could only fail.
+    await expect(page.getByRole('dialog', { name: /^Rename/ })).toHaveCount(0);
     const focusFile = page.getByTestId(`ws-file-row-${incCadId}`);
     await focusFile.press('Control+a');
     await expect(focusFile).toHaveAttribute('aria-selected', 'true');
@@ -230,10 +233,12 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await focusFile.press('Escape');
     await expect(focusFile).toHaveAttribute('aria-selected', 'false');
 
-    // Toggle "Show folder counts" preference OFF in overflow -> hides counts cleanly & persists across reload
-    await page.getByRole('button', { name: 'Work Space options' }).click();
-    await page.getByRole('menuitem', { name: /Show folder counts/ }).click();
-    await expect(page.getByText('1 file · 1 subfolder')).toHaveCount(0);
+    // Turn a column off in View
+    await page.getByTestId('ws-view').click();
+    await page.getByTestId('show-description').uncheck();
+    await expect(page.getByTestId('ws-colheader-description')).toHaveCount(0);
+    await page.getByTestId('show-description').check();
+    await page.keyboard.press('Escape');
 
     // Single-click Windows Quick Access Pin Plan-A01.dwg -> conditional sidebar Pinned section appears immediately (without opening the file)
     const wsPinBtn = page.getByTestId(`ws-pin-btn-${incCadId}`);
@@ -256,10 +261,10 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
 
     // Drill down from Dashboard into Stage Schematic Design (temporary filter -> hides Brief.pdf)
     await page.getByRole('button', { name: 'Stage Schematic Design: 1' }).click();
-    await expect(page.getByText('Filtered from Dashboard')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Active filters' })).toContainText('Stage: Schematic Design');
     await expect(page.getByTestId(`ws-file-row-${incCadId}`).getByText('Plan-A01.dwg')).toBeVisible();
     await expect(page.getByText('AcousticBrief.pdf')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Clear filter' }).click();
+    await page.getByRole('button', { name: 'Remove filter Stage: Schematic Design' }).click();
     await expect(page.getByText('AcousticBrief.pdf')).toBeVisible();
 
     // 4. Offline browser metadata edit -> survives reload -> reconnects & syncs server_accepted
@@ -270,7 +275,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByTestId(`ws-cell-description-${incCadId}`).click();
     await page.getByTestId(`ws-input-description-${incCadId}`).fill('Offline canopy revision');
     await page.getByTestId(`ws-input-description-${incCadId}`).press('Enter');
-    await expect(page.getByText('pending_local')).toBeVisible();
+    await expect(page.getByText('Waiting to sync')).toBeVisible();
 
     await page.context().setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -279,7 +284,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // Verify Organisation Settings -> Connections lists StudioNAS health & affected Project count
     await page.getByRole('button', { name: 'Home', exact: true }).click();
     await openModule(page, 'org_settings');
-    await page.getByRole('tab', { name: 'Connections' }).click();
+    await openSettings(page, 'org-connections');
     // Network folders belong to the computer that has them, so a browser says where to connect them instead of listing them.
     await expect(page.getByRole('region', { name: 'Additional storage' })).toContainText('Connect these in the desktop app');
     const { connections } = (await (await page.request.get('/v1/sources/connections?scope=organisation')).json()) as {
@@ -288,7 +293,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     expect(connections.find((c) => c.connectionId === folderConnId)).toMatchObject({ displayName: 'StudioNAS' });
     await page.getByRole('button', { name: 'Home', exact: true }).click();
     await openModule(page, 'projects');
-    await page.getByTestId(`project-row-${projectId}`).click();
+    await page.getByTestId(`project-name-${projectId}`).click();
     await expect(page.getByText('Offline canopy revision')).toBeVisible();
 
     // Unpin from sidebar Pinned section -> section disappears, WorkSpace icon flips back, file remains intact

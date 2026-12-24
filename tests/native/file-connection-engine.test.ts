@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { evaluatePhysicalIdentityConfidence, type PhysicalIdentityEvidence } from '@cwos/domain';
 import { describe, expect, it } from 'vitest';
 import {
   assertDeviceLocalDbPath,
@@ -9,6 +10,7 @@ import {
 } from '../../apps/desktop/main/index';
 import {
   extractFileIdentityEvidence,
+  indexObserved,
   matchObservedIdentity,
   normalizeCrossOsRelativePath,
   reconcileCompanionObservations
@@ -64,7 +66,7 @@ describe('File Connection Engine Native Validation Harness (FILE-NAS-01)', () =>
     const renamed = path.join(root, 'Section-A-Issued.pdf');
     await fs.rename(fileA, renamed);
     const afterRename = await scanDirectoryBounded({ rootPath: root, providerKind: 'nas_smb' });
-    const certainMatch = matchObservedIdentity(priorEvidence, afterRename.entries);
+    const certainMatch = matchObservedIdentity(priorEvidence, indexObserved(afterRename.entries));
     expect(certainMatch.status).toBe('certain');
 
     // Replace with brand-new file under the OLD name => different inode => MUST return ambiguous, never certain!
@@ -78,6 +80,31 @@ describe('File Connection Engine Native Validation Harness (FILE-NAS-01)', () =>
     expect(afterSwap.ambiguousNames).toContain('Section-A.pdf');
 
     await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('finds the same matches by lookup as by comparing every file, and stays quick for ten thousand', () => {
+    const pick = <T,>(list: T[], n: number) => list[n % list.length]!;
+    const evidence = (n: number): PhysicalIdentityEvidence => ({
+      providerKind: pick(['local_fs', 'nas_smb', 'google_drive'] as const as never, n),
+      ...(n % 5 === 0 ? { providerObjectId: `o${n % 7}` } : {}), ...(n % 4 === 0 ? {} : { osDeviceId: `d${n % 2}`, osInode: `i${n % 11}` }),
+      headerSha256: `h${n % 3}`, sizeBytes: n % 2, observedName: `name${n % 9}`
+    });
+    const entries = Array.from({ length: 300 }, (_, n) => ({ relativePath: `f${n}`, name: `name${n % 13}`, isDirectory: false, evidence: evidence(n * 7 + 3) }));
+    const seen = indexObserved(entries);
+    for (let n = 0; n < 400; n += 1) {
+      const prior = evidence(n);
+      const certain = entries.filter((entry) => evaluatePhysicalIdentityConfidence(prior, entry.evidence) === 'certain');
+      const expected = certain.length === 1 ? 'certain' : certain.length > 1 || entries.some((entry) => entry.name === prior.observedName) ? 'ambiguous' : 'absent';
+      const found = matchObservedIdentity(prior, seen);
+      expect(found.status).toBe(expected);
+      if (found.status === 'certain') expect(found.match).toBe(certain[0]);
+    }
+    const many = Array.from({ length: 10_000 }, (_, n) => ({ relativePath: `f${n}`, name: `f${n}`, isDirectory: false, evidence: { providerKind: 'local_fs' as const, osDeviceId: '1', osInode: String(n), observedName: `f${n}` } }));
+    const from = performance.now();
+    const index = indexObserved(many);
+    for (const entry of many) expect(matchObservedIdentity(entry.evidence, index).status).toBe('certain');
+    // Comparing each with all took many seconds. The limit is wide, because test computers differ.
+    expect(performance.now() - from).toBeLessThan(2_000);
   });
 
   it('enforces collision Keep Both / Skip / Replace, verified move, and halts without blind delete on partial failure', async () => {

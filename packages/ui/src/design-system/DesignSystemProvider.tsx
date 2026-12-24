@@ -8,7 +8,7 @@ import { LIGHT_ANTD_BADGE_TOKENS, LIGHT_ANTD_BUTTON_TOKENS, LIGHT_ANTD_COLOR_TOK
 /**
  * The application's one permanent design foundation: official Ant Design 6.7.4.
  *
- * - Official default and dark theme algorithms; no seed, map or alias token is overridden.
+ * - Official default and dark theme algorithms. Only the approved colours, three motion lengths and the touch size are set.
  * - Light, Dark or System appearance (the only appearance choice), following the OS live for System.
  * - Ant Design motion, switched off when the person asks for reduced motion.
  * - British English locale for built-in component text.
@@ -17,29 +17,28 @@ import { LIGHT_ANTD_BADGE_TOKENS, LIGHT_ANTD_BUTTON_TOKENS, LIGHT_ANTD_COLOR_TOK
  * Application layout CSS reads a few CSS variables; they are filled from the resolved official tokens
  * (see antdTokenBridge), so every surface follows the same Ant Design values in both modes.
  */
+const MOTION_TOKENS = { motionDurationFast: '0.12s', motionDurationMid: '0.18s', motionDurationSlow: '0.24s' };
+
 export function buildThemeConfig(options: { isDark: boolean; reducedMotion: boolean; coarsePointer?: boolean }): ThemeConfig {
-  const token = options.isDark
-    ? options.reducedMotion
-      ? { motion: false }
-      : undefined
-    : {
-        ...LIGHT_ANTD_COLOR_TOKENS,
-        ...(options.reducedMotion ? { motion: false } : {})
-      };
+  const token: ThemeConfig['token'] = {
+    ...(options.isDark ? {} : LIGHT_ANTD_COLOR_TOKENS),
+    ...MOTION_TOKENS,
+    ...(options.reducedMotion ? { motion: false } : {}),
+    // 32 px with a mouse, 44 px for fingers.
+    ...(options.coarsePointer ? { controlHeight: 44 } : {})
+  };
 
   const components: ThemeConfig['components'] = {};
   if (!options.isDark) {
     components.Button = LIGHT_ANTD_BUTTON_TOKENS;
     components.Badge = LIGHT_ANTD_BADGE_TOKENS;
   }
-  if (options.coarsePointer) {
-    components.Menu = { itemHeight: 44 };
-  }
+  components.Menu = { itemHeight: options.coarsePointer ? 44 : 32 };
 
   return {
     algorithm: options.isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token,
-    components: Object.keys(components).length > 0 ? components : undefined
+    components
   };
 }
 

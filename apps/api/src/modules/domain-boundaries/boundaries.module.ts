@@ -135,8 +135,9 @@ export class MyWorkBoundaryService {
         project_id: string | null;
         label: string;
         disconnected_at: string | null;
+        private_to: string | null;
       }>(
-        `SELECT si.project_id,
+        `SELECT si.project_id, CASE WHEN si.section_scope = 'personal_workspace' THEN (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = si.connection_id) END AS private_to,
                 COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label,
                 si.disconnected_at::text
            FROM source_inclusions si
@@ -145,7 +146,7 @@ export class MyWorkBoundaryService {
         [input.targetId, actor.orgId]
       );
       const inc = incRes.rows[0];
-      if (!inc) {
+      if (!inc || (inc.private_to && inc.private_to !== actor.accountId)) {
         throw new DomainError('NOT_FOUND', 'Source inclusion not found');
       }
       if (inc.disconnected_at !== null) {
@@ -230,8 +231,9 @@ export class MyWorkBoundaryService {
         project_id: string | null;
         label: string;
         disconnected_at: string | null;
+        private_to: string | null;
       }>(
-        `SELECT si.project_id,
+        `SELECT si.project_id, CASE WHEN si.section_scope = 'personal_workspace' THEN (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = si.connection_id) END AS private_to,
                 COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label,
                 si.disconnected_at::text
            FROM source_inclusions si
@@ -240,7 +242,7 @@ export class MyWorkBoundaryService {
         [input.targetId, actor.orgId]
       );
       const inc = incRes.rows[0];
-      if (!inc) {
+      if (!inc || (inc.private_to && inc.private_to !== actor.accountId)) {
         throw new DomainError('NOT_FOUND', 'Source inclusion not found');
       }
       if (inc.disconnected_at !== null) {

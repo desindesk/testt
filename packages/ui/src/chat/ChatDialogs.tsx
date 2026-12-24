@@ -72,7 +72,7 @@ export const NewConversationDialog: React.FC<{
   };
   return (
     <Dialog open title="New conversation" onClose={onClose}>
-      <SegmentedControl mode="group" size="sm" ariaLabel="Conversation type" value={kind}
+      <SegmentedControl mode="group" ariaLabel="Conversation type" value={kind}
         onChange={(next) => { setKind(next); setSelected([]); setTarget(''); setError(''); }}
         options={[{ id: 'direct', label: 'Direct' }, { id: 'group', label: 'Group' }, { id: 'project', label: 'Project' }, ...(teams.length ? [{ id: 'team' as const, label: 'Team' }] : [])]} />
       <form onSubmit={(e) => { e.preventDefault(); if (ready && !busy) void submit(); }} className="cw-chat-form">
@@ -221,7 +221,7 @@ export const ConversationDetailsDialog: React.FC<{
             <p className="cw-menu-note">People you add see messages sent from now on.</p>
           </details>
           <div className="cw-dialog-actions">
-            <Button variant="primary" type="submit" size="sm" disabled={busy || !title.trim() || (title.trim() === conversation.title && adding.length === 0)}>Save</Button>
+            <Button variant="primary" type="submit" disabled={busy || !title.trim() || (title.trim() === conversation.title && adding.length === 0)}>Save</Button>
           </div>
         </form>
       ) : null}
@@ -229,14 +229,14 @@ export const ConversationDetailsDialog: React.FC<{
         {participants.map((p) => (
           <li key={p.accountId}><Avatar name={p.displayName} size={28} /><span>{p.displayName}{p.accountId === currentAccountId ? ' (you)' : ''}{p.isOwner ? <small>Group owner</small> : null}</span>
             {conversation.canManage && p.accountId !== currentAccountId
-              ? <Button size="sm" variant="ghost" disabled={busy} aria-label={`Remove ${p.displayName}`} onClick={() => void run({ removeAccountIds: [p.accountId] }, onChanged)}>Remove</Button> : null}
+              ? <Button variant="ghost" disabled={busy} aria-label={`Remove ${p.displayName}`} onClick={() => void run({ removeAccountIds: [p.accountId] }, onChanged)}>Remove</Button> : null}
           </li>
         ))}
       </ul>
       {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
       <div className="cw-dialog-actions">
         {isGroup ? leaving
-          ? <Button variant="danger" disabled={busy} onClick={() => void run({ removeAccountIds: [currentAccountId] }, onLeft)}>Leave this group</Button>
+          ? <Button variant="primary" disabled={busy} onClick={() => void run({ removeAccountIds: [currentAccountId] }, onLeft)}>Leave this group</Button>
           : <Button variant="ghost" onClick={() => setLeaving(true)}>Leave group…</Button> : null}
         <Button variant="secondary" onClick={onClose}>Close</Button>
       </div>
@@ -277,13 +277,13 @@ export const SummariseDialog: React.FC<{
   return (
     <Dialog open title="Use AI on selected messages" onClose={onClose}
       description={`The text of ${messageIds.length} selected ${messageIds.length === 1 ? 'message' : 'messages'}, with sender names, will be sent to OpenAI. Nothing else in this conversation is sent.`}>
-      <SegmentedControl mode="group" size="sm" ariaLabel="What to do" value={mode} onChange={(next) => { setMode(next); setAnswer(''); }}
+      <SegmentedControl mode="group" ariaLabel="What to do" value={mode} onChange={(next) => { setMode(next); setAnswer(''); }}
         options={[{ id: 'summary', label: 'Summarise' }, { id: 'tasks', label: 'Find tasks' }]} />
       {busy ? <LoadingRows label="Preparing your response" rowHeight={16} /> : null}
       {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
       {tasks.length ? (
         <ul className="cw-chat-people">{tasks.map((task, i) => (
-          <li key={i}><span>{task}</span><Button size="sm" onClick={() => onCreateTask(task)}>Review as Task</Button></li>
+          <li key={i}><span>{task}</span><Button onClick={() => onCreateTask(task)}>Review as Task</Button></li>
         ))}</ul>
       ) : answer ? <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{answer}</p> : null}
       <div className="cw-dialog-actions">

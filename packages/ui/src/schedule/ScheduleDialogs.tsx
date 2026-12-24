@@ -121,11 +121,11 @@ export const RecentlyDeletedDialog: React.FC<{ open: boolean; kind?: ScheduleIte
   useEffect(() => { if (open) { setItems(null); setError(null); void load(); } }, [open, load]);
   const shown = items?.filter((item) => !kind || item.itemKind === kind);
   return (
-    <Dialog open={open} title="Recently deleted" description="Items stay here for 30 days. Restoring sends nothing." onClose={onClose}>
+    <Dialog open={open} title="Trash" description="Items stay here for 30 days. Restoring sends nothing." onClose={onClose}>
       <div data-testid="schedule-recently-deleted" style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
         {error ? <SemanticBanner tone="error" announce title={error} /> : null}
         {!shown && !error ? <span role="status">Loading…</span> : null}
-        {shown?.length === 0 ? <span>Nothing was deleted in the last 30 days.</span> : null}
+        {shown?.length === 0 ? <span>Trash is empty. Nothing was deleted in the last 30 days.</span> : null}
         <ul style={list}>
           {shown?.map((item) => (
             <li key={item.id} style={row}>
@@ -133,7 +133,7 @@ export const RecentlyDeletedDialog: React.FC<{ open: boolean; kind?: ScheduleIte
                 <strong>{item.title}</strong>{item.occurrenceCount > 1 ? ` · ${item.occurrenceCount} dates` : ''}
                 <br /><span style={quiet}>{item.isAllDay ? formatDate(item.allDayStartDate ?? item.startsAt) : formatDateTime(item.startsAt)}{item.projectName ? ` · ${item.projectName}` : ''} · Removed on {formatDate(item.removesAt)}</span>
               </span>
-              <Button size="sm" variant="secondary" disabled={busyId !== null} aria-label={`Restore ${item.title}`} onClick={() => {
+              <Button variant="secondary" disabled={busyId !== null} aria-label={`Restore ${item.title}`} onClick={() => {
                 setBusyId(item.id);
                 setError(null);
                 actions.restore(item.id).then(load).catch((cause: unknown) => setError(messageOf(cause, 'It could not be restored.'))).finally(() => setBusyId(null));
@@ -177,7 +177,7 @@ export const ReferencePickerDialog: React.FC<{
           {found?.map((target) => (
             <li key={`${target.targetKind}:${target.targetId}`} style={row}>
               <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><strong>{target.label}</strong><br /><span style={quiet}>{target.detail}</span></span>
-              <Button size="sm" variant="secondary" disabled={busy} aria-label={`Add ${target.label}`} onClick={() => {
+              <Button variant="secondary" disabled={busy} aria-label={`Add ${target.label}`} onClick={() => {
                 setBusy(true);
                 onPick(target).then(onClose, (cause: unknown) => setError(messageOf(cause, 'It could not be added.'))).finally(() => setBusy(false));
               }}>Add</Button>
