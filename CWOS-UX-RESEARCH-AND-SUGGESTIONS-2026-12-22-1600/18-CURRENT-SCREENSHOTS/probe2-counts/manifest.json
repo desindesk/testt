@@ -1,0 +1,135 @@
+{
+ "manifest": [
+  {
+   "set": "probe2-counts",
+   "file": "01-stage-open.png",
+   "name": "stage-open",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Concept .cw-stage-option",
+     "button:button Schematic Design .cw-stage-option",
+     "button:button Design Development .cw-stage-option",
+     "button:button Tender .cw-stage-option",
+     "button:button Construction .cw-stage-option",
+     "button:button Clear (Not set) .cw-stage-option cw-stage-option--muted"
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 16,
+     "13/600": 2,
+     "12/400": 64,
+     "12/600": 31,
+     "14/400": 100,
+     "13.5/400": 6,
+     "13/400": 12,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 161,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe2-counts",
+   "file": "02-copy-to-work-space.png",
+   "name": "copy-to-work-space",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<input id=\"_r_l_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"list",
+     "<input id=\"_r_n_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"list"
+    ],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H2 18/600 Library"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 3,
+     "12/600": 7,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 7,
+     "18/600": 1,
+     "14/700": 3,
+     "14/500": 5,
+     "16/600": 1
+    },
+    "controls": 49,
+    "primary": [
+     "Create Physical Copy rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "bad": [
+  "403 GET /v1/sources/connections?scope=organisation"
+ ]
+}

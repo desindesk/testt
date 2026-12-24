@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { sanitizeRichTextHtml, validateSafeRichTextUrl } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { Input } from 'antd';
 
 export interface RichTextViewProps {
   html: string;
@@ -233,41 +234,27 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: '8px',
-            padding: '8px',
+            gap: 'var(--cw-space-2)',
+            padding: 'var(--cw-space-2)',
             borderBottom: '1px solid var(--cw-border-subtle)',
             background: 'var(--cw-bg-canvas)'
           }}
         >
-          <input
+          <Input
             type="url"
             placeholder="https://example.com"
             aria-label="Link URL"
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
-            style={{
-              flex: '1 1 180px',
-              padding: '4px 8px',
-              border: '1px solid var(--cw-border-strong)',
-              borderRadius: 'var(--cw-radius-sm)',
-              font: 'inherit',
-              fontSize: '13px'
-            }}
+            style={{ flex: '1 1 180px', fontSize: '13px' }}
           />
-          <input
+          <Input
             type="text"
             placeholder="Link text (optional)"
             aria-label="Link text"
             value={linkLabel}
             onChange={(e) => setLinkLabel(e.target.value)}
-            style={{
-              flex: '1 1 140px',
-              padding: '4px 8px',
-              border: '1px solid var(--cw-border-strong)',
-              borderRadius: 'var(--cw-radius-sm)',
-              font: 'inherit',
-              fontSize: '13px'
-            }}
+            style={{ flex: '1 1 140px', fontSize: '13px' }}
           />
           <Button size="sm" variant="primary" type="button" onClick={handleInsertLink}>
             Insert

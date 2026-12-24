@@ -11,8 +11,11 @@ import {
   Res,
   UseGuards
 } from '@nestjs/common';
+import { DomainError } from '@cwos/domain';
 import { Request, Response } from 'express';
 import {
+  AcceptTermsRequest,
+  AcceptTermsRequestSchema,
   ConfirmEmailChangeRequest,
   ConfirmEmailChangeSchema,
   EmailLoginRequest,
@@ -31,6 +34,10 @@ import {
   PkceCallbackRequestSchema,
   PkceStartRequest,
   PkceStartRequestSchema,
+  ChangePasswordRequest,
+  ChangePasswordRequestSchema,
+  ReauthenticateRequest,
+  ReauthenticateRequestSchema,
   RequestEmailChangeRequest,
   RequestEmailChangeSchema,
   ResendVerificationRequest,
@@ -111,22 +118,26 @@ export class IdentityController {
   @Post('pkce/callback')
   @HttpCode(HttpStatus.OK)
   async pkceCallback(
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Body(new ZodValidationPipe(PkceCallbackRequestSchema)) body: PkceCallbackRequest
   ): Promise<AuthSessionEstablishmentResult> {
     const established = await this.identityService.completePkceCallback(body);
     applySessionCookie(res, established.sessionToken);
+    await this.identityService.labelSession(established.sessionToken, req.headers['user-agent']);
     return established;
   }
 
   @Post('session/establish')
   @HttpCode(HttpStatus.OK)
   async establishSession(
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Body(new ZodValidationPipe(EstablishSessionRequestSchema)) body: EstablishSessionRequest
   ): Promise<AuthSessionEstablishmentResult> {
     const established = await this.identityService.establishFromVerifiedToken(body);
     applySessionCookie(res, established.sessionToken);
+    await this.identityService.labelSession(established.sessionToken, req.headers['user-agent']);
     return established;
   }
 
@@ -138,6 +149,7 @@ export class IdentityController {
   ): Promise<AuthSessionEstablishmentResult> {
     const established = await this.identityService.signupWithEmail(body, callerRateKey(req));
     applySessionCookie(res, established.sessionToken);
+    await this.identityService.labelSession(established.sessionToken, req.headers['user-agent']);
     return established;
   }
 
@@ -150,6 +162,7 @@ export class IdentityController {
   ): Promise<AuthSessionEstablishmentResult> {
     const established = await this.identityService.loginWithEmail(body, callerRateKey(req));
     applySessionCookie(res, established.sessionToken);
+    await this.identityService.labelSession(established.sessionToken, req.headers['user-agent']);
     return established;
   }
 
@@ -198,6 +211,44 @@ export class IdentityController {
     @Query('deepLink') deepLink?: string
   ) {
     return this.identityService.getBootstrapState(auth, deepLink);
+  }
+
+  @Post('accept-terms')
+  @UseGuards(AuthContextGuard)
+  @HttpCode(HttpStatus.OK)
+  acceptTerms(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Body(new ZodValidationPipe(AcceptTermsRequestSchema)) body: AcceptTermsRequest
+  ) {
+    return this.identityService.acceptTerms(auth, body);
+  }
+
+  @Post('reauthenticate')
+  @UseGuards(AuthContextGuard)
+  @HttpCode(HttpStatus.OK)
+  reauthenticate(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Body(new ZodValidationPipe(ReauthenticateRequestSchema)) body: ReauthenticateRequest
+  ) {
+    return this.identityService.reauthenticate(auth, body);
+  }
+
+  /** Lets an app ask for confirmation before it sends the person to a provider, instead of after they return. */
+  @Get('reauthenticate')
+  @UseGuards(AuthContextGuard)
+  requireReauthentication(@CurrentAuth() auth: AuthenticatedRequestContext) {
+    if (!auth.recentlyReauthenticated) throw new DomainError('REAUTH_REQUIRED', 'Confirm it is you to continue');
+    return { reauthenticated: true as const };
+  }
+
+  @Post('change-password')
+  @UseGuards(AuthContextGuard)
+  @HttpCode(HttpStatus.OK)
+  changePassword(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Body(new ZodValidationPipe(ChangePasswordRequestSchema)) body: ChangePasswordRequest
+  ) {
+    return this.identityService.changePassword(auth, body);
   }
 
   @Post('link-method')

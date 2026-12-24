@@ -1,0 +1,11 @@
+Category,Component,Status,Notes
+Foundation,ConfigProvider,Used through wrapper,DesignSystemProvider.tsx (defaultAlgorithm / darkAlgorithm)
+Foundation,App,Used through wrapper,DesignSystemProvider.tsx
+General,Button,Used directly,Throughout shell & workspaces
+General,Typography,Used directly,Headings & text
+General,Icons (@ant-design/icons 6.3.4),Used through wrapper,packages/ui/src/components/Icons.tsx
+Layout,Layout / Divider / Space / Flex,Used directly,Shell and workspaces
+Navigation,Menu / Dropdown / Tabs / Segmented,Used directly,Header, sidebar, profile, settings
+Data Entry,Input / Select / Checkbox / Switch / DatePicker / Form,Used directly,Composer, forms, filters
+Data Display,Table / Tree / Card / Avatar / Badge / Tag / Empty / Tooltip / Popover,Used directly,Workspaces and lists
+Feedback,Alert / Modal / Drawer / Spin / Message / Notification,Used directly,Banners, dialogs, loading

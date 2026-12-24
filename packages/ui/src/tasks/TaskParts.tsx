@@ -7,7 +7,8 @@ import {
   TaskStatus,
   TaskSummaryRecord
 } from '@cwos/domain';
-import { Button } from '../components/Button';
+import dayjs from 'dayjs';
+import { DatePicker, Input, Select, Checkbox, Alert } from 'antd';
 
 export interface TaskReminderItem {
   id: string;
@@ -71,23 +72,6 @@ export interface TaskFieldPatch {
 export const TASK_STATUS_ORDER: TaskStatus[] = ['open', 'in_progress', 'completed', 'cancelled'];
 export const TASK_PRIORITY_ORDER: TaskPriority[] = ['none', 'low', 'medium', 'high'];
 
-const tone = (name: string): React.CSSProperties => ({
-  background: `var(--cw-status-${name}-bg)`,
-  color: `var(--cw-status-${name}-text)`,
-  border: `1px solid var(--cw-status-${name}-border)`
-});
-
-const STATUS_STYLE: Record<TaskStatus, React.CSSProperties> = {
-  open: tone('neutral'),
-  in_progress: {
-    background: 'var(--cw-bg-active-soft)',
-    color: 'var(--cw-accent-text)',
-    border: '1px solid var(--cw-accent-primary)'
-  },
-  completed: tone('success'),
-  cancelled: { ...tone('neutral'), textDecoration: 'line-through' }
-};
-
 export const PRIORITY_STYLE: Record<TaskPriority, React.CSSProperties> = {
   none: { color: 'var(--cw-text-muted)' },
   low: { color: 'var(--cw-text-secondary)' },
@@ -95,17 +79,8 @@ export const PRIORITY_STYLE: Record<TaskPriority, React.CSSProperties> = {
   high: { color: 'var(--cw-status-danger-text)', fontWeight: 600 }
 };
 
-export const fieldStyle: React.CSSProperties = {
-  width: '100%',
-  boxSizing: 'border-box',
-  padding: '7px 9px',
-  borderRadius: 'var(--cw-radius-md)',
-  border: '1px solid var(--cw-border-strong)',
-  background: 'var(--cw-bg-surface)',
-  color: 'var(--cw-text-primary)',
-  font: 'inherit',
-  fontSize: '13px'
-};
+/** Fields fill their column; their look is Ant Design's own. */
+export const fieldStyle: React.CSSProperties = { width: '100%' };
 
 export const errorText = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
@@ -122,26 +97,13 @@ export const Notice: React.FC<{
   children: React.ReactNode;
   onDismiss?: () => void;
 }> = ({ kind, children, onDismiss }) => (
-  <div
+  <Alert
     role={kind === 'error' ? 'alert' : 'status'}
-    style={{
-      ...tone(kind === 'error' ? 'danger' : 'neutral'),
-      padding: '8px 12px',
-      borderRadius: 'var(--cw-radius-md)',
-      fontSize: '13px',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: '8px'
-    }}
-  >
-    <div style={{ minWidth: 0 }}>{children}</div>
-    {onDismiss ? (
-      <Button variant="ghost" size="sm" aria-label="Dismiss message" onClick={onDismiss}>
-        ×
-      </Button>
-    ) : null}
-  </div>
+    type={kind}
+    showIcon
+    title={children}
+    closable={onDismiss ? { 'aria-label': 'Dismiss message', onClose: onDismiss } : false}
+  />
 );
 
 /** Explicit labelled Status control offering only the values this person may choose. */
@@ -151,25 +113,19 @@ export const StatusControl: React.FC<{
   disabled?: boolean;
   onChange: (next: TaskStatus) => void;
 }> = ({ task, label, disabled, onChange }) => (
-  <select
+  <Select
     aria-label={label}
     disabled={disabled || !task.permissions.canProgressStatus}
     value={task.status}
-    onChange={(e) => onChange(e.target.value as TaskStatus)}
-    style={{
-      ...STATUS_STYLE[task.status],
-      borderRadius: 'var(--cw-radius-sm)',
-      padding: '3px 6px',
-      font: 'inherit',
-      fontSize: '12px'
-    }}
+    onChange={(value: string) => onChange(value as TaskStatus)}
+    style={{ minWidth: 120 }}
   >
     {TASK_STATUS_ORDER.filter((s) => s === task.status || task.permissions.allowedStatuses.includes(s)).map((s) => (
-      <option key={s} value={s} style={{ color: 'var(--cw-text-primary)', background: 'var(--cw-bg-surface)' }}>
+      <Select.Option key={s} value={s} style={{ color: 'var(--cw-text-primary)', background: 'var(--cw-bg-surface)' }}>
         {TASK_STATUS_LABELS[s]}
-      </option>
+      </Select.Option>
     ))}
-  </select>
+  </Select>
 );
 
 export const PrioritySelect: React.FC<{
@@ -177,18 +133,18 @@ export const PrioritySelect: React.FC<{
   disabled?: boolean;
   onChange: (next: TaskPriority) => void;
 }> = ({ value, disabled, onChange }) => (
-  <select
+  <Select
     value={value}
     disabled={disabled}
-    onChange={(e) => onChange(e.target.value as TaskPriority)}
+    onChange={(value: string) => onChange(value as TaskPriority)}
     style={fieldStyle}
   >
     {TASK_PRIORITY_ORDER.map((p) => (
-      <option key={p} value={p}>
+      <Select.Option key={p} value={p}>
         {TASK_PRIORITY_LABELS[p]}
-      </option>
+      </Select.Option>
     ))}
-  </select>
+  </Select>
 );
 
 export function assigneeSummary(task: TaskSummaryRecord): string {
@@ -260,9 +216,9 @@ export const InlineText: React.FC<{
     }
   };
   return multiline ? (
-    <textarea rows={4} {...common} style={{ ...fieldStyle, resize: 'vertical', ...style }} />
+    <Input.TextArea rows={4} {...common} style={{ ...fieldStyle, resize: 'vertical', ...style }} />
   ) : (
-    <input {...common} style={{ ...fieldStyle, ...style }} />
+    <Input {...common} style={{ ...fieldStyle, ...style }} />
   );
 };
 
@@ -277,16 +233,16 @@ export const DateField: React.FC<{
   useEffect(() => setDraft(value ?? ''), [value]);
   return (
     <Field label={label}>
-      <input
-        type="date"
-        value={draft}
+      <DatePicker
+        value={draft ? dayjs(draft) : null}
         disabled={disabled}
-        onChange={(e) => {
-          const next = e.target.value;
+        onChange={(_date, dateString) => {
+          const next = typeof dateString === 'string' ? dateString : '';
           setDraft(next);
-          if (next === '' || next >= '1900-01-01') onCommit(next || null);
+          onCommit(next || null);
         }}
-        style={fieldStyle}
+        style={{ ...fieldStyle, width: '100%' }}
+        placeholder="Select Date"
       />
     </Field>
   );
@@ -304,10 +260,7 @@ export const AssigneePicker: React.FC<{
   const toggle = (list: string[], id: string) =>
     list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
   const option = (key: string, name: string, checked: boolean, onToggle: () => void) => (
-    <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 2px' }}>
-      <input type="checkbox" checked={checked} onChange={onToggle} />
-      <span style={{ overflowWrap: 'anywhere' }}>{name}</span>
-    </label>
+    <Checkbox checked={checked} onChange={onToggle} key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 2px' }}><span style={{ overflowWrap: 'anywhere' }}>{name}</span></Checkbox>
   );
   const heading = (text: string) => (
     <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-text-muted)', marginTop: '4px' }}>{text}</div>
@@ -326,7 +279,7 @@ export const AssigneePicker: React.FC<{
       }}
     >
       {members.length + teams.length > 8 ? (
-        <input
+        <Input
           aria-label="Find a Member or Team"
           placeholder="Find a Member or Team"
           value={query}

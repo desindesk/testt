@@ -1,0 +1,285 @@
+{
+ "manifest": [
+  {
+   "set": "roles-none",
+   "file": "01-home.png",
+   "name": "home",
+   "note": "",
+   "persona": "none",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "DM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 29/600 Good morning, Deepak Malhotra."
+    ],
+    "btnH": [
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 12,
+    "primary": []
+   }
+  },
+  {
+   "set": "roles-none",
+   "file": "02-projects.png",
+   "name": "projects",
+   "note": "",
+   "persona": "none",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22"
+    ],
+    "contrast": [
+     {
+      "t": "Projects",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "DM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "Active",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 7,
+     "13.5/400": 6,
+     "20/600": 1,
+     "14/600": 1
+    },
+    "controls": 20,
+    "primary": [
+     "+ New Project rgb(24, 33, 55)",
+     "+ New Project rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "roles-none",
+   "file": "03-tasks.png",
+   "name": "tasks",
+   "note": "",
+   "persona": "none",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "DM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 20/600 Tasks"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 4,
+     "13.5/400": 6,
+     "20/600": 1,
+     "14/600": 1
+    },
+    "controls": 17,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "roles-none",
+   "file": "04-people.png",
+   "name": "people",
+   "note": "",
+   "persona": "none",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button AM\nAarav Menon .",
+     "button:button AS\nAnanya Sharma .",
+     "button:button AV\nArjun Verma .",
+     "button:button DM\nDeepak Malhotra .",
+     "button:button DK\nDivya Krishnan .",
+     "button:button KS\nKarthik Subramanian .",
+     "button:button KR\nKavya Reddy .",
+     "button:button LS\nLakshmi Sundaram .",
+     "button:button MI\nMeera Iyer .",
+     "button:button NK\nNeha Kulkarni .",
+     "button:button NJ\nNikhil Joshi .",
+     "button:button PN\nPriya Nair .",
+     "button:button RK\nRohan Kapoor .",
+     "button:button SP\nSanjay Pillai .",
+     "button:button SB\nShruti Bose .",
+     "button:button SR\nSiddharth Rao .",
+     "button:button TB\nTara Bhatia .",
+     "button:button VD\nVikram Desai ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [
+     {
+      "t": "DM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "Members",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36,
+     51
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 19,
+     "13/600": 1,
+     "14/400": 3,
+     "13.5/400": 6,
+     "20/700": 1,
+     "13/400": 1,
+     "14/500": 18
+    },
+    "controls": 36,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

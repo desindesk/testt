@@ -1,0 +1,43 @@
+[
+ {
+  "id": "J01",
+  "title": "First-time owner creates an account and Organisation",
+  "persona": "signed out",
+  "clicks": 5,
+  "fields": 3,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "first screen: Harbour Studio Test FI first.owner.1797918311554@example.test Good morning. Ask anything or search your workspace... My Work Projects Library People Contacts Organisation Settings",
+  "ms": 5355,
+  "errors": [
+   "401 GET /v1/auth/bootstrap"
+  ]
+ },
+ {
+  "id": "J03",
+  "title": "Returning employee reaches today’s work",
+  "persona": "lead",
+  "clicks": 2,
+  "fields": 0,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "",
+  "ms": 578,
+  "errors": []
+ },
+ {
+  "id": "J04",
+  "title": "Owner creates a Project",
+  "persona": "owner",
+  "clicks": 3,
+  "fields": 1,
+  "keys": 0,
+  "dialogs": 1,
+  "result": "BLOCKED",
+  "note": "Create Project stays disabled until storage is connected; storage connection leaves the dialog.",
+  "ms": 2488,
+  "errors": []
+ }
+]

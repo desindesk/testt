@@ -1,3 +1,7 @@
+import { useItemDrag } from '../components/useItemDrag';
+import { anchorPanelEnd } from '../components/anchorPanel';
+import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
+import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   EMPTY_TASK_FILTERS,
@@ -19,7 +23,9 @@ import {
   viewerCalendarDate
 } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
+import { LoadingRows } from '../components/Loading';
+import { DeleteIcon } from '../components/Icons';
+import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor } from '../components/Overlays';
 import { ContextualState, ToastUndoBanner } from '../components/StructureAndForms';
 import { TaskDetailActions, TaskDetailPanel } from './TaskDetailPanel';
 import {
@@ -40,6 +46,8 @@ import {
   errorText,
   fieldStyle
 } from './TaskParts';
+import dayjs from 'dayjs';
+import { DatePicker, Input, Select, Checkbox } from 'antd';
 
 export interface TaskCreateInput {
   /** Also becomes the Task's id, so an offline save and an online retry are one Task. */
@@ -128,6 +136,12 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
   const [deleting, setDeleting] = useState<TaskSummaryRecord | null>(null);
   const [undo, setUndo] = useState<{ task: TaskSummaryRecord; previous: TaskStatus } | null>(null);
 
+  const [deleted, setDeleted] = useState<TaskSummaryRecord | null>(null);
+  useEffect(() => {
+    if (!deleted) return;
+    const timer = setTimeout(() => setDeleted(null), UNDO_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [deleted]);
   useEffect(() => {
     if (!undo) return;
     const timer = setTimeout(() => setUndo(null), UNDO_VISIBLE_MS);
@@ -153,6 +167,23 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
     [tasks, scope, prefs, todayIso]
   );
   const orientation = computeProjectTasksOrientation(tasks, todayIso).summaryText;
+  const drag = useItemDrag<TaskSummaryRecord>();
+  // While a Task is held, show every group it could go to, including empty ones.
+  const groupKeys: ReadonlyArray<readonly [string, string]> = !drag.active ? []
+    : prefs.groupBy === 'status' ? TASK_STATUS_ORDER.map((s) => [s, TASK_STATUS_LABELS[s]] as const)
+      : prefs.groupBy === 'priority' ? (['high', 'medium', 'low', 'none'] as const).map((p) => [p, TASK_PRIORITY_LABELS[p]] as const) : [];
+  const shownGroups = [...groups, ...groupKeys.filter(([key]) => !groups.some((g) => g.key === key)).map(([key, label]) => ({ key, label, tasks: [] as TaskSummaryRecord[] }))];
+  /** What dropping a Task on a group changes. Null when the group has no single field or the person may not change it. */
+  const groupPatch = (task: TaskSummaryRecord | undefined, key: string): TaskFieldPatch | null => {
+    if (!task || isOffline) return null;
+    if (prefs.groupBy === 'status') return task.status !== key && task.permissions.allowedStatuses.includes(key as TaskStatus) ? { status: key as TaskStatus } : null;
+    if (prefs.groupBy === 'priority') return task.priority !== key && task.permissions.canEditCoreFields ? { priority: key as TaskPriority } : null;
+    if (prefs.groupBy === 'project') {
+      const projectId = key === '__standalone__' ? null : key;
+      return task.projectId !== projectId && task.permissions.canEditProject && (projectId === null || projects.some((p) => p.projectId === projectId && p.canEdit)) ? { projectId } : null;
+    }
+    return null;
+  };
 
   const run = async (action: () => Promise<void>, fallback: string): Promise<boolean> => {
     setError(null);
@@ -193,6 +224,8 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
     setCreating(true);
   };
 
+  useWorkspaceShortcut('createTask', props.canCreateTask && !recovering && !creating && !details, openCreate);
+
   const filtersActive =
     prefs.filters.assigneeIds.length > 0 ||
     (scope === 'my_work' && prefs.filters.projectIds.length > 0) ||
@@ -208,9 +241,9 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
   return (
     <section
       data-testid="tasks-workspace"
-      style={{ display: 'flex', flexDirection: 'column', gap: '12px', color: 'var(--cw-text-primary)' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', color: 'var(--cw-text-primary)' }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
             {scope === 'project' ? 'Project Tasks' : 'Tasks'}
@@ -224,9 +257,9 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
             </p>
           ) : null}
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start' }}>
           {props.canCreateTask && !recovering ? (
-            <Button variant="primary" size="sm" onClick={openCreate}>
+            <Button variant="primary" size="sm" data-testid="new-task-btn" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
               + New Task
             </Button>
           ) : null}
@@ -266,7 +299,7 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
         />
       ))}
       {filtersActive && !recovering ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', fontSize: '13px' }}>
           <span style={{ color: 'var(--cw-text-secondary)' }}>Filters are on</span>
           <Button size="sm" variant="ghost" onClick={clearFilters}>
             Clear filters
@@ -274,7 +307,7 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', gap: 'var(--cw-space-4)', alignItems: 'flex-start' }}>
         {/* Stays mounted behind a narrow takeover so list state and scroll survive closing the panel. */}
         <div style={{ flex: 1, minWidth: 0, display: narrow && panelOpen ? 'none' : 'block' }}>
           {recovering ? (
@@ -285,7 +318,7 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
               onRestore={(id) => void run(() => props.onRestoreTask(id), 'The Task could not be restored')}
             />
           ) : props.loadState === 'loading' && tasks.length === 0 ? (
-            <ContextualState kind="loading" title="Loading Tasks" message="" />
+            <LoadingRows label="Loading Tasks" rowHeight={36} />
           ) : props.loadState === 'error' && tasks.length === 0 ? (
             <ContextualState
               kind="error"
@@ -314,9 +347,17 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
             )
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              {groups.map((group) => (
+              {shownGroups.map((group) => (
                 <TaskGroup
                   key={group.key}
+                  drop={drag.target(group.key, ([task]) => (groupPatch(task, group.key) ? 'move' : null), ([task]) => {
+                    const patch = groupPatch(task, group.key);
+                    if (!task || !patch) return;
+                    if (patch.status) void changeStatus(task, patch.status);
+                    else void patchTask(task, patch);
+                  })}
+                  dragTask={(task) => drag.source(!isOffline && ['status', 'priority', 'project'].includes(prefs.groupBy) &&
+                    (task.permissions.canEditCoreFields || task.permissions.canProgressStatus || task.permissions.canEditProject), () => [task])}
                   label={group.label}
                   showLabel={prefs.groupBy !== 'none'}
                   tasks={group.tasks}
@@ -329,9 +370,6 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
                   onOpen={openTask}
                   onStatusChange={(t, s) => void changeStatus(t, s)}
                   onDelete={setDeleting}
-                  onToggleFollow={(t) =>
-                    void run(() => props.onToggleFollow(t.id, !t.isFollowing), 'Following could not be changed')
-                  }
                 />
               ))}
             </div>
@@ -381,10 +419,20 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
         onConfirm={() => {
           const target = deleting;
           setDeleting(null);
-          if (target) void run(() => props.onTrashTask(target.id), 'The Task could not be deleted');
+          if (target) void run(async () => {
+            await props.onTrashTask(target.id);
+            setUndo(null);
+            setDeleted(target);
+          }, 'The Task could not be deleted');
         }}
       />
-      {undo ? (
+      {deleted ? (
+        <ToastUndoBanner message="Task deleted" onDismiss={() => setDeleted(null)} onUndo={() => {
+          setDeleted(null);
+          void run(() => props.onRestoreTask(deleted.id), 'The Task could not be restored. It is in Recently deleted');
+        }} />
+      ) : null}
+      {undo && !deleted ? (
         <ToastUndoBanner
           message="Task completed"
           onUndo={() => {
@@ -400,6 +448,8 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
 };
 
 const TaskGroup: React.FC<{
+  drop: object;
+  dragTask: (task: TaskSummaryRecord) => object;
   label: string;
   showLabel: boolean;
   tasks: TaskSummaryRecord[];
@@ -412,9 +462,20 @@ const TaskGroup: React.FC<{
   onOpen: (taskId: string) => void;
   onStatusChange: (task: TaskSummaryRecord, next: TaskStatus) => void;
   onDelete: (task: TaskSummaryRecord) => void;
-  onToggleFollow: (task: TaskSummaryRecord) => void;
 }> = (p) => {
-  const cell: React.CSSProperties = { padding: '8px', textAlign: 'left', verticalAlign: 'middle' };
+  const [contextMenu, setContextMenu] = useState<{ task: TaskSummaryRecord; x: number; y: number } | null>(null);
+  const menuTask = contextMenu ? p.tasks.find((task) => task.id === contextMenu.task.id) : undefined;
+  const touchTimerRef = useRef<number | null>(null);
+  const longPressOpened = useRef(false);
+  const clearTouchTimer = () => {
+    if (touchTimerRef.current !== null) {
+      window.clearTimeout(touchTimerRef.current);
+      touchTimerRef.current = null;
+    }
+  };
+  useEffect(() => () => clearTouchTimer(), []);
+
+  const cell: React.CSSProperties = { padding: 'var(--cw-space-2)', textAlign: 'left', verticalAlign: 'middle' };
   const due = (t: TaskSummaryRecord) => {
     if (!t.dueDate) return null;
     const overdue = isTaskOverdue(t, p.todayIso);
@@ -425,28 +486,6 @@ const TaskGroup: React.FC<{
       </span>
     );
   };
-  const menu = (t: TaskSummaryRecord) => (
-    <PopoverMenu
-      triggerLabel="⋯"
-      ariaLabel={`Actions for ${t.title}`}
-      items={[
-        { id: 'open', label: 'Open', onSelect: () => p.onOpen(t.id) },
-        ...(t.permissions.canFollow
-          ? [
-              {
-                id: 'follow',
-                label: t.isFollowing ? 'Unfollow' : 'Follow',
-                disabled: p.isOffline,
-                onSelect: () => p.onToggleFollow(t)
-              }
-            ]
-          : []),
-        ...(t.permissions.canDelete
-          ? [{ id: 'delete', label: 'Delete Task', danger: true, disabled: p.isOffline, onSelect: () => p.onDelete(t) }]
-          : [])
-      ]}
-    />
-  );
   const title = (t: TaskSummaryRecord) => (
     <>
       <span style={{ overflowWrap: 'anywhere' }}>{t.title}</span>
@@ -460,23 +499,75 @@ const TaskGroup: React.FC<{
   );
   const rowProps = (t: TaskSummaryRecord) => ({
     'data-testid': 'task-row',
+    'data-task-id': t.id,
+    'data-selected': p.selectedId === t.id ? 'true' : 'false',
+    'data-can-delete': t.permissions.canDelete ? 'true' : 'false',
+    className: 'cw-task-row',
+    ...p.dragTask(t),
     tabIndex: 0,
     'aria-label': t.title,
-    onClick: () => p.onOpen(t.id),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(t.id);
+    onClick: () => {
+      if (t.permissions.canView) p.onOpen(t.id);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.target !== e.currentTarget) return;
+      if ((e.key === 'Enter' || e.key === ' ') && t.permissions.canView) {
+        e.preventDefault();
+        p.onOpen(t.id);
+        return;
+      }
+      // Delete asks first: it opens the same confirmation as the Delete Task menu action.
+      if (e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && t.permissions.canDelete && !p.isOffline) {
+        e.preventDefault();
+        p.onDelete(t);
+        return;
+      }
+      if (t.permissions.canDelete) {
+        const anchor = contextMenuKeyboardAnchor(e);
+        if (anchor) setContextMenu({ task: t, ...anchor });
+      }
+    },
+    onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+      if (!t.permissions.canDelete) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setContextMenu({ task: t, x: e.clientX, y: e.clientY });
+    },
+    onTouchStart: (e: React.TouchEvent<HTMLElement>) => {
+      clearTouchTimer();
+      longPressOpened.current = false;
+      if (!t.permissions.canDelete || e.touches.length !== 1 ||
+        (e.target instanceof Element && e.target.closest('button, input, select, textarea, a'))) return;
+      const touch = e.touches[0]!;
+      const x = touch.clientX;
+      const y = touch.clientY;
+      touchTimerRef.current = window.setTimeout(() => {
+        touchTimerRef.current = null;
+        longPressOpened.current = true;
+        setContextMenu({ task: t, x, y });
+      }, 500);
+    },
+    onTouchMove: clearTouchTimer,
+    onTouchEnd: (event: React.TouchEvent<HTMLElement>) => {
+      clearTouchTimer();
+      if (longPressOpened.current && event.cancelable) event.preventDefault();
+      longPressOpened.current = false;
+    },
+    onTouchCancel: () => {
+      clearTouchTimer();
+      longPressOpened.current = false;
     }
   });
   const keepClick = (e: React.SyntheticEvent) => e.stopPropagation();
 
   return (
-    <section aria-label={p.label} data-testid="task-group">
+    <section aria-label={p.label} data-testid="task-group" {...p.drop}>
       {p.showLabel ? (
         <h2 style={{ margin: '0 0 6px', fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-secondary)' }}>
           {p.label} <span style={{ color: 'var(--cw-text-muted)', fontWeight: 400 }}>{p.tasks.length}</span>
         </h2>
       ) : null}
-      {p.stacked ? (
+      {p.tasks.length === 0 ? <p className="cw-menu-note">Drop here</p> : p.stacked ? (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {p.tasks.map((t) => (
             <li
@@ -485,7 +576,7 @@ const TaskGroup: React.FC<{
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
-                gap: '8px',
+                gap: 'var(--cw-space-2)',
                 padding: '10px 4px',
                 borderBottom: '1px solid var(--cw-border-subtle)',
                 fontSize: '13px',
@@ -496,7 +587,11 @@ const TaskGroup: React.FC<{
               <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div style={{ fontWeight: 500, fontSize: '14px' }}>{title(t)}</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', alignItems: 'center' }}>
-                  {p.columns.status ? <span onClick={keepClick}>{status(t)}</span> : null}
+                  {p.columns.status ? (
+                    <span onClick={keepClick} onMouseDown={keepClick} onContextMenu={keepClick} onKeyDown={keepClick}>
+                      {status(t)}
+                    </span>
+                  ) : null}
                   {p.columns.project && t.projectName ? <span>{t.projectName}</span> : null}
                   {p.columns.assignee ? <span>{assigneeSummary(t)}</span> : null}
                   {p.columns.due ? due(t) : null}
@@ -505,7 +600,6 @@ const TaskGroup: React.FC<{
                   ) : null}
                 </div>
               </div>
-              <div onClick={keepClick}>{menu(t)}</div>
             </li>
           ))}
         </ul>
@@ -519,7 +613,6 @@ const TaskGroup: React.FC<{
               {p.columns.assignee ? <th style={{ ...cell, width: '18%' }}>Assignee</th> : null}
               {p.columns.due ? <th style={{ ...cell, width: '120px' }}>Due</th> : null}
               {p.columns.priority ? <th style={{ ...cell, width: '84px' }}>Priority</th> : null}
-              <th style={{ ...cell, width: '44px' }} aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
@@ -536,7 +629,9 @@ const TaskGroup: React.FC<{
                 <td style={{ ...cell, fontWeight: 500 }}>{title(t)}</td>
                 {p.columns.status ? (
                   <td style={cell}>
-                    <span onClick={keepClick}>{status(t)}</span>
+                    <span onClick={keepClick} onMouseDown={keepClick} onContextMenu={keepClick} onKeyDown={keepClick}>
+                      {status(t)}
+                    </span>
                   </td>
                 ) : null}
                 {p.columns.project ? <td style={cell}>{t.projectName}</td> : null}
@@ -545,14 +640,34 @@ const TaskGroup: React.FC<{
                 {p.columns.priority ? (
                   <td style={{ ...cell, ...PRIORITY_STYLE[t.priority] }}>{TASK_PRIORITY_LABELS[t.priority]}</td>
                 ) : null}
-                <td style={cell}>
-                  <span onClick={keepClick}>{menu(t)}</span>
-                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      <ContextMenu
+        open={Boolean(menuTask?.permissions.canDelete)}
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        ariaLabel={menuTask ? `Task context actions for ${menuTask.title}` : 'Task context menu'}
+        onClose={() => setContextMenu(null)}
+        items={
+          menuTask?.permissions.canDelete
+            ? [
+                {
+                  id: 'delete',
+                  label: 'Delete Task',
+                  deleteShortcut: true,
+                  icon: <DeleteIcon size={16} />,
+                  danger: true,
+                  disabled: p.isOffline,
+                  testId: `task-context-delete-${menuTask.id}`,
+                  onSelect: () => p.onDelete(menuTask)
+                }
+              ]
+            : []
+        }
+      />
     </section>
   );
 };
@@ -570,23 +685,13 @@ const ViewMenu: React.FC<{
 }> = ({ scope, prefs, members, teams, projects, recovering, isOffline, onChange, onToggleRecovery }) => {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!container.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+  useTemporaryOverlay(open, {
+    contains: (path) => container.current !== null && path.includes(container.current),
+    dismiss: (reason) => {
+      if (reason === 'escape') container.current?.querySelector('button')?.focus();
       setOpen(false);
-      container.current?.querySelector('button')?.focus();
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+    }
+  });
 
   const f = prefs.filters;
   const setFilter = (patch: Partial<TaskSavedFilters>) => onChange({ filters: { ...f, ...patch } });
@@ -598,13 +703,13 @@ const ViewMenu: React.FC<{
     options: ReadonlyArray<readonly [string, string]>
   ) => (
     <Field label={label}>
-      <select value={value} onChange={(e) => onSelect(e.target.value)} style={fieldStyle}>
+      <Select value={value} onChange={(value: string) => onSelect(value)} style={fieldStyle}>
         {options.map(([id, text]) => (
-          <option key={id} value={id}>
+          <Select.Option key={id} value={id}>
             {text}
-          </option>
+          </Select.Option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
   const heading = (text: string) => (
@@ -626,6 +731,7 @@ const ViewMenu: React.FC<{
       </Button>
       {open ? (
         <div
+          ref={anchorPanelEnd}
           role="dialog"
           aria-label="Task view"
           style={{
@@ -641,7 +747,7 @@ const ViewMenu: React.FC<{
             border: '1px solid var(--cw-border-strong)',
             borderRadius: 'var(--cw-radius-lg)',
             boxShadow: 'var(--cw-shadow-md)',
-            padding: '12px',
+            padding: 'var(--cw-space-3)',
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -663,14 +769,7 @@ const ViewMenu: React.FC<{
                 ['updated_at', 'Recently updated'],
                 ['title', 'Title']
               ])}
-              <label style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <input
-                  type="checkbox"
-                  checked={prefs.showCompleted}
-                  onChange={(e) => onChange({ showCompleted: e.target.checked })}
-                />
-                Show completed
-              </label>
+              <Checkbox checked={prefs.showCompleted} onChange={(e) => onChange({ showCompleted: e.target.checked })} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center' }}>Show completed</Checkbox>
               {heading('Filters')}
               {select('Assignee', f.assigneeIds[0] ?? '', (v) => setFilter({ assigneeIds: single(v) }), [
                 ['', 'Anyone'],
@@ -696,6 +795,7 @@ const ViewMenu: React.FC<{
                 ['overdue', 'Overdue'],
                 ['due_today', 'Due today'],
                 ['upcoming', 'Upcoming'],
+                ['due_this_week', 'Due this week'],
                 ['no_due', 'No Due date']
               ])}
               {select('Status', f.statuses[0] ?? '', (v) => setFilter({ statuses: single(v) as TaskStatus[] }), [
@@ -704,14 +804,7 @@ const ViewMenu: React.FC<{
               ])}
               {heading('Columns')}
               {columns.map((c) => (
-                <label key={c} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <input
-                    type="checkbox"
-                    checked={prefs.visibleColumns[c]}
-                    onChange={(e) => onChange({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })}
-                  />
-                  {columnLabel[c]}
-                </label>
+                <Checkbox checked={prefs.visibleColumns[c]} onChange={(e) => onChange({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })} key={c} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center' }}>{columnLabel[c]}</Checkbox>
               ))}
             </>
           )}
@@ -750,7 +843,7 @@ const RecentlyDeleted: React.FC<{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '8px',
+              gap: 'var(--cw-space-2)',
               padding: '10px 4px',
               borderBottom: '1px solid var(--cw-border-subtle)',
               fontSize: '13px'
@@ -813,7 +906,7 @@ const ConflictNotice: React.FC<{
             </li>
           ))}
         </ul>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
           <Button size="sm" disabled={disabled} onClick={() => onResolve('local')}>
             Use mine
           </Button>
@@ -826,7 +919,8 @@ const ConflictNotice: React.FC<{
   );
 };
 
-const CreatePanel: React.FC<{
+/** Also used by Chat, so a Task made from a message goes through the same review form. */
+export const CreatePanel: React.FC<{
   scope: 'my_work' | 'project';
   narrow: boolean;
   projectId?: string;
@@ -836,7 +930,8 @@ const CreatePanel: React.FC<{
   projects: TaskProjectOption[];
   onCancel: () => void;
   onCreate: (input: TaskCreateInput) => Promise<void>;
-}> = ({ scope, narrow, projectId, projectName, members, teams, projects, onCancel, onCreate }) => {
+  initial?: Partial<Pick<TaskCreateInput, 'title' | 'description' | 'projectId'>>;
+}> = ({ scope, narrow, projectId, projectName, members, teams, projects, onCancel, onCreate, initial }) => {
   const [form, setForm] = useState<TaskCreateInput>(() => ({
     idempotencyKey: crypto.randomUUID(),
     title: '',
@@ -847,7 +942,8 @@ const CreatePanel: React.FC<{
     assigneeTeamIds: [],
     startDate: null,
     dueDate: null,
-    description: ''
+    description: '',
+    ...initial
   }));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -886,6 +982,13 @@ const CreatePanel: React.FC<{
   return (
     <aside
       aria-label="New Task"
+      onKeyDown={(e) => {
+        // An open picker or list takes Escape first.
+        if (e.key !== 'Escape' || confirmDiscard || document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-picker-dropdown:not(.ant-picker-dropdown-hidden)')) return;
+        e.stopPropagation();
+        if (dirty) setConfirmDiscard(true);
+        else onCancel();
+      }}
       style={{
         flex: narrow ? '1 1 100%' : '0 0 400px',
         boxSizing: 'border-box',
@@ -893,7 +996,7 @@ const CreatePanel: React.FC<{
         border: '1px solid var(--cw-border-subtle)',
         borderRadius: 'var(--cw-radius-lg)',
         background: 'var(--cw-bg-surface)',
-        padding: '16px'
+        padding: 'var(--cw-space-4)'
       }}
     >
       <form
@@ -902,12 +1005,12 @@ const CreatePanel: React.FC<{
           void submit();
         }}
         noValidate
-        style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
       >
         <h2 style={{ margin: 0, fontSize: '16px' }}>New Task</h2>
         {error ? <Notice kind="error">{error}</Notice> : null}
         <Field label="Title *">
-          <input
+          <Input
             autoFocus
             required
             maxLength={300}
@@ -918,17 +1021,17 @@ const CreatePanel: React.FC<{
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
           <Field label="Status">
-            <select
+            <Select
               value={form.status}
-              onChange={(e) => set({ status: e.target.value as TaskStatus })}
+              onChange={(value: string) => set({ status: value as TaskStatus })}
               style={fieldStyle}
             >
               {TASK_STATUS_ORDER.map((s) => (
-                <option key={s} value={s}>
+                <Select.Option key={s} value={s}>
                   {TASK_STATUS_LABELS[s]}
-                </option>
+                </Select.Option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Priority">
             <PrioritySelect value={form.priority} onChange={(priority) => set({ priority })} />
@@ -946,44 +1049,44 @@ const CreatePanel: React.FC<{
         </div>
         <Field label="Project">
           {scope === 'project' ? (
-            <input readOnly value={projectName ?? ''} style={fieldStyle} />
+            <Input readOnly value={projectName ?? ''} style={fieldStyle} />
           ) : (
-            <select
+            <Select
               value={form.projectId ?? ''}
-              onChange={(e) => set({ projectId: e.target.value || null })}
+              onChange={(value: string) => set({ projectId: value || null })}
               style={fieldStyle}
             >
-              <option value="">No Project</option>
+              <Select.Option value="">No Project</Select.Option>
               {projects
                 .filter((p) => p.canEdit)
                 .map((p) => (
-                  <option key={p.projectId} value={p.projectId}>
+                  <Select.Option key={p.projectId} value={p.projectId}>
                     {p.name}
-                  </option>
+                  </Select.Option>
                 ))}
-            </select>
+            </Select>
           )}
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
           <Field label="Start">
-            <input
-              type="date"
-              value={form.startDate ?? ''}
-              onChange={(e) => set({ startDate: e.target.value || null })}
-              style={fieldStyle}
+            <DatePicker
+              value={form.startDate ? dayjs(form.startDate) : null}
+              onChange={(_date, dateString) => set({ startDate: typeof dateString === 'string' && dateString ? dateString : null })}
+              style={{ ...fieldStyle, width: '100%' }}
+              placeholder="Select Date"
             />
           </Field>
           <Field label="Due">
-            <input
-              type="date"
-              value={form.dueDate ?? ''}
-              onChange={(e) => set({ dueDate: e.target.value || null })}
-              style={fieldStyle}
+            <DatePicker
+              value={form.dueDate ? dayjs(form.dueDate) : null}
+              onChange={(_date, dateString) => set({ dueDate: typeof dateString === 'string' && dateString ? dateString : null })}
+              style={{ ...fieldStyle, width: '100%' }}
+              placeholder="Select Date"
             />
           </Field>
         </div>
         <Field label="Description">
-          <textarea
+          <Input.TextArea
             rows={4}
             maxLength={10000}
             value={form.description}
@@ -991,7 +1094,7 @@ const CreatePanel: React.FC<{
             style={{ ...fieldStyle, resize: 'vertical' }}
           />
         </Field>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+        <div className="cw-panel-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
           <Button variant="ghost" onClick={() => (dirty ? setConfirmDiscard(true) : onCancel())}>
             Cancel
           </Button>

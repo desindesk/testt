@@ -1,0 +1,235 @@
+{
+ "manifest": [
+  {
+   "set": "journeys/J05",
+   "file": "01-end.png",
+   "name": "end",
+   "note": "completed",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "Projects",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Work Space",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "Concept",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Concept",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Concept",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Design Development",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Design Development",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Nearly Complete",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "Tender",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "In Progress",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Design Development",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Complete",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     }
+    ],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 74,
+     "12/600": 25,
+     "14/400": 115,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 173,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

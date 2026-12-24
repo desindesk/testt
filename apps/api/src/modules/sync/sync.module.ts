@@ -1975,6 +1975,9 @@ export class SyncService {
       }
     }
 
+    if (typeof op.payload.stage === 'string' && op.payload.stage.trim()) {
+      await tx.query('SELECT id FROM organisations WHERE id = $1 FOR SHARE', [actor.orgId]);
+    }
     const curRes = await tx.query<{
       description: string | null;
       stage: string | null;
@@ -2010,10 +2013,10 @@ export class SyncService {
       patch.description = op.payload.description === null ? null : String(op.payload.description);
     }
     if (op.payload.stage !== undefined) {
-      const cleanStage = op.payload.stage === null ? null : String(op.payload.stage).trim() || null;
+      let cleanStage = op.payload.stage === null ? null : String(op.payload.stage).trim() || null;
       if (cleanStage) {
-        const validStage = await tx.query<{ id: string }>(
-          `SELECT id FROM org_work_space_stages WHERE org_id = $1 AND label = $2 AND is_active = true`,
+        const validStage = await tx.query<{ label: string }>(
+          `SELECT label FROM org_work_space_stages WHERE org_id = $1 AND is_active = true AND (label = $2 OR $2 = ANY(previous_labels))`,
           [actor.orgId, cleanStage]
         );
         if (validStage.rows.length === 0) {
@@ -2025,6 +2028,7 @@ export class SyncService {
             requiresQuarantine: false
           };
         }
+        cleanStage = validStage.rows[0]!.label;
       }
       patch.stage = cleanStage;
     }
@@ -2251,6 +2255,7 @@ export class SyncService {
         });
         continue;
       }
+      let payload = row.delta_payload;
       if (row.change_kind !== 'redaction_directive') {
         const targetProjectId =
           row.record_kind === 'project' || row.record_kind === 'project_about'
@@ -2279,6 +2284,10 @@ export class SyncService {
             });
             continue;
           }
+          // Access differs per reader, so it is added here and never stored in the shared log entry.
+          if (row.record_kind === 'project' && row.change_kind === 'upsert' && (payload?.lifecycle ?? 'active') === 'active') {
+            payload = { ...payload, effectiveAccess: effective.level, provenance: effective.provenance };
+          }
         }
       }
 
@@ -2289,7 +2298,7 @@ export class SyncService {
         recordId: row.record_id,
         rowRevision: Number(row.row_revision),
         changeKind: row.change_kind,
-        payload: row.delta_payload,
+        payload,
         ...(row.redaction_reason ? { redactionReason: row.redaction_reason } : {}),
         occurredAt: toIsoStringSafe(row.created_at, Date.now())
       });

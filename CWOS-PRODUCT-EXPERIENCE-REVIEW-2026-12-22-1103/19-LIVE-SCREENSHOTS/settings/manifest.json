@@ -1,0 +1,969 @@
+{
+ "manifest": [
+  {
+   "set": "settings",
+   "file": "01-organisation-settings.png",
+   "name": "organisation-settings",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "General 48x22",
+     "Connections 77x22",
+     "Subscription & Billing 133x22",
+     "Organisation Management 166x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "General",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 Organisation Settings",
+     "H3 15/600 General — Basic Organisation Information (Optional",
+     "H2 15/600 General — Studio Work Space Stages (Optional)",
+     "H2 14/700 Chat"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 10,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 25,
+     "13.5/400": 6,
+     "12/400": 3,
+     "13/400": 11,
+     "20/700": 1,
+     "11/400": 3,
+     "18/600": 1,
+     "15/600": 2,
+     "13/700": 4,
+     "14/700": 2
+    },
+    "controls": 48,
+    "primary": [
+     "Save Stages rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "settings",
+   "file": "02-org-settings-connections.png",
+   "name": "org-settings-connections",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "General 48x22",
+     "Connections 77x22",
+     "Subscription & Billing 133x22",
+     "Organisation Management 166x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Connections",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Connected",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Connected",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Connected",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Connected",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     }
+    ],
+    "h": [
+     "H1 20/700 Organisation Settings"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 10,
+     "13.5/400": 6,
+     "12/400": 9,
+     "13/400": 8,
+     "20/700": 1,
+     "14/700": 4
+    },
+    "controls": 30,
+    "primary": []
+   }
+  },
+  {
+   "set": "settings",
+   "file": "03-org-settings-subscription-billing.png",
+   "name": "org-settings-subscription-billing",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "General 48x22",
+     "Connections 77x22",
+     "Subscription & Billing 133x22",
+     "Organisation Management 166x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Subscription & Billing",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "30-Day Full Trial / Active",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     }
+    ],
+    "h": [
+     "H1 20/700 Organisation Settings",
+     "H2 15/700 1. Subscription",
+     "H2 15/700 2. Members & Seats",
+     "H3 15/600 3. Billing Details",
+     "H2 15/700 4. Payment & Invoices"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 9,
+     "13.5/400": 6,
+     "12/400": 3,
+     "13/400": 13,
+     "20/700": 1,
+     "15/700": 3,
+     "13/700": 9,
+     "15/600": 1
+    },
+    "controls": 29,
+    "primary": [
+     "Manage Subscription rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "settings",
+   "file": "04-org-settings-organisation-management.png",
+   "name": "org-settings-organisation-management",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "General 48x22",
+     "Connections 77x22",
+     "Subscription & Billing 133x22",
+     "Organisation Management 166x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Organisation Management",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 Organisation Settings",
+     "H2 15/700 Primary Ownership Governance",
+     "H2 15/700 Delete Organisation"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 7,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 6,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 6,
+     "20/700": 1,
+     "15/700": 2,
+     "13/700": 2
+    },
+    "controls": 30,
+    "primary": [
+     "Delete Organisation rgb(240, 241, 244)"
+    ]
+   }
+  },
+  {
+   "set": "settings",
+   "file": "05-account-my-profile.png",
+   "name": "account-my-profile",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Profile Information 116x22",
+     "Account & Security 119x22",
+     "Preferences 72x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Profile Information",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 Profile",
+     "H3 15/600 Profile Information"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 17,
+     "13.5/400": 6,
+     "12/400": 2,
+     "13/400": 3,
+     "20/700": 1,
+     "15/700": 2,
+     "11/400": 1,
+     "15/600": 1,
+     "14/700": 7
+    },
+    "controls": 27,
+    "primary": []
+   }
+  },
+  {
+   "set": "settings",
+   "file": "06-account-my-profile-account-security.png",
+   "name": "account-my-profile-account-security",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Profile Information 116x22",
+     "Account & Security 119x22",
+     "Preferences 72x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Account & Security",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Verified",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Leave Meridian Architecture Studio",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/700 Profile",
+     "H2 15/700 1. Email Address & Verification",
+     "H2 15/700 2. Password & Sign-in",
+     "H2 15/700 3. Active Sessions",
+     "H2 15/700 4. Connected Services (Personal)",
+     "H2 15/700 5. Export My Data",
+     "H2 15/700 6. Account Management"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 7,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 14,
+     "13.5/400": 6,
+     "12/400": 3,
+     "13/400": 15,
+     "20/700": 1,
+     "15/700": 6,
+     "13/700": 9
+    },
+    "controls": 33,
+    "primary": [
+     "Leave Meridian Architecture Studio rgb(217, 85, 103)"
+    ]
+   }
+  },
+  {
+   "set": "settings",
+   "file": "07-account-my-profile-preferences.png",
+   "name": "account-my-profile-preferences",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Profile Information 116x22",
+     "Account & Security 119x22",
+     "Preferences 72x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Preferences",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 Profile",
+     "H2 14/700 Keyboard shortcuts",
+     "H3 13/700 Fixed keys",
+     "H2 15/700 Notification Preferences",
+     "H2 14/700 Chat"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 23,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 90,
+     "13.5/400": 6,
+     "12/400": 34,
+     "13/400": 41,
+     "20/700": 1,
+     "14/700": 4,
+     "13/700": 3,
+     "15/700": 1,
+     "16/400": 1
+    },
+    "controls": 63,
+    "primary": [
+     "01 Current Home rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "settings",
+   "file": "08-account-settings.png",
+   "name": "account-settings",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Profile Information 116x22",
+     "Account & Security 119x22",
+     "Preferences 72x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Preferences",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 Profile",
+     "H2 14/700 Keyboard shortcuts",
+     "H3 13/700 Fixed keys",
+     "H2 15/700 Notification Preferences",
+     "H2 14/700 Chat"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 23,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 90,
+     "13.5/400": 6,
+     "12/400": 34,
+     "13/400": 41,
+     "20/700": 1,
+     "14/700": 4,
+     "13/700": 3,
+     "15/700": 1,
+     "16/400": 1
+    },
+    "controls": 63,
+    "primary": [
+     "01 Current Home rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "settings",
+   "file": "09-account-settings-account-security.png",
+   "name": "account-settings-account-security",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Profile Information 116x22",
+     "Account & Security 119x22",
+     "Preferences 72x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Account & Security",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Verified",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Leave Meridian Architecture Studio",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/700 Profile",
+     "H2 15/700 1. Email Address & Verification",
+     "H2 15/700 2. Password & Sign-in",
+     "H2 15/700 3. Active Sessions",
+     "H2 15/700 4. Connected Services (Personal)",
+     "H2 15/700 5. Export My Data",
+     "H2 15/700 6. Account Management"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 7,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 14,
+     "13.5/400": 6,
+     "12/400": 3,
+     "13/400": 15,
+     "20/700": 1,
+     "15/700": 6,
+     "13/700": 9
+    },
+    "controls": 33,
+    "primary": [
+     "Leave Meridian Architecture Studio rgb(217, 85, 103)"
+    ]
+   }
+  },
+  {
+   "set": "settings",
+   "file": "10-account-settings-preferences.png",
+   "name": "account-settings-preferences",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Profile Information 116x22",
+     "Account & Security 119x22",
+     "Preferences 72x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Preferences",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 Profile",
+     "H2 14/700 Keyboard shortcuts",
+     "H3 13/700 Fixed keys",
+     "H2 15/700 Notification Preferences",
+     "H2 14/700 Chat"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 23,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 90,
+     "13.5/400": 6,
+     "12/400": 34,
+     "13/400": 41,
+     "20/700": 1,
+     "14/700": 4,
+     "13/700": 3,
+     "15/700": 1,
+     "16/400": 1
+    },
+    "controls": 63,
+    "primary": [
+     "01 Current Home rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "settings",
+   "file": "11-account-help-guide.png",
+   "name": "account-help-guide",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/700 Help & Guides"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 7,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 93,
+     "20/700": 1,
+     "11/600": 89,
+     "15/700": 89
+    },
+    "controls": 28,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

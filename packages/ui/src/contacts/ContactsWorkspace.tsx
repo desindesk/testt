@@ -1,3 +1,4 @@
+import { DuplicateControls, DuplicateReports, type ContactDuplicateActions } from './ContactDuplicates';
 import React, { useMemo, useState } from 'react';
 import {
   CompanyContactSummary,
@@ -11,8 +12,11 @@ import {
   findPersonDuplicateSuggestions
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { Input, Button as AntButton } from 'antd';
 
 export interface ContactDirectProjectLink {
   associationId: string;
@@ -35,6 +39,8 @@ export interface CompanyDetailsData {
 }
 
 export interface ContactsWorkspaceProps {
+  loadState?: ListLoadState;
+  onReload?: () => void;
   orgRole: OrganisationRole;
   orgLifecycle: OrganisationLifecycle;
   people: PersonContactSummary[];
@@ -99,6 +105,7 @@ export interface ContactsWorkspaceProps {
   onRestoreCompany: (companyId: string) => Promise<void>;
   onDeleteCompany: (companyId: string) => Promise<void>;
   onOpenProjectContacts: (projectId: string) => void;
+  duplicates: ContactDuplicateActions;
 }
 
 /**
@@ -106,6 +113,8 @@ export interface ContactsWorkspaceProps {
  * Authority: Product §§7.1–7.4; UX §37.1, §37.2, §37.4.
  */
 export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
+  loadState = 'ready',
+  onReload,
   orgRole,
   orgLifecycle,
   people,
@@ -127,7 +136,8 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
   onArchiveCompany,
   onRestoreCompany,
   onDeleteCompany,
-  onOpenProjectContacts
+  onOpenProjectContacts,
+  duplicates
 }) => {
   const canMutate = orgLifecycle === 'active';
   const [activeTab, setActiveTab] = useState<'people' | 'companies'>('people');
@@ -272,40 +282,35 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
     <div data-testid="org-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       {/* Header & Tabs: People (default) · Companies */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
           <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Contacts</h1>
-          <div role="tablist" aria-label="Contacts directory tabs" style={{ display: 'flex', gap: '4px' }}>
-            <Button
-              size="sm"
-              variant={activeTab === 'people' ? 'primary' : 'ghost'}
-              onClick={() => {
-                setActiveTab('people');
-                onClearSelection();
-              }}
-            >
-              People
-            </Button>
-            <Button
-              size="sm"
-              variant={activeTab === 'companies' ? 'primary' : 'ghost'}
-              onClick={() => {
-                setActiveTab('companies');
-                onClearSelection();
-              }}
-            >
-              Companies
-            </Button>
-          </div>
+          <SegmentedControl
+            ariaLabel="Contacts directory tabs"
+            size="sm"
+            value={activeTab}
+            onChange={(nextTab) => {
+              setActiveTab(nextTab);
+              onClearSelection();
+            }}
+            options={[
+              { id: 'people', label: 'People' },
+              { id: 'companies', label: 'Companies' }
+            ]}
+          />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Button
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
+          <SegmentedControl
+            mode="group"
             size="sm"
-            variant={viewLifecycle === 'archived' ? 'secondary' : 'ghost'}
-            onClick={() => setViewLifecycle((v) => (v === 'active' ? 'archived' : 'active'))}
-          >
-            {viewLifecycle === 'archived' ? 'Showing Archived' : 'Archived Contacts'}
-          </Button>
+            ariaLabel="Contacts lifecycle filter"
+            value={viewLifecycle}
+            onChange={setViewLifecycle}
+            options={[
+              { id: 'active', label: 'Active' },
+              { id: 'archived', label: 'Archived' }
+            ]}
+          />
           {canMutate ? (
             activeTab === 'people' ? (
               <Button size="sm" variant="primary" data-testid="add-person-contact-btn" onClick={() => openAddPerson()}>
@@ -321,24 +326,20 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
       </div>
 
       {/* Search */}
-      <input
+      <Input
         type="search"
         aria-label="Search Contacts"
         placeholder={activeTab === 'people' ? 'Search People by name, designation, company…' : 'Search Companies…'}
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        style={{
-          maxWidth: '420px',
-          padding: '6px 10px',
-          borderRadius: 'var(--cw-radius-md)',
-          border: '1px solid var(--cw-border-strong)',
-          background: 'var(--cw-bg-surface)',
-          font: 'inherit',
-          fontSize: '13px'
-        }}
+        style={{ maxWidth: '420px', fontSize: '13px' }}
       />
 
       {/* Person Details View */}
+      {canMutate && !selectedPersonDetails && !selectedCompanyDetails && (orgRole === 'owner' || orgRole === 'admin') ? (
+        <DuplicateReports actions={duplicates} onMerged={onClearSelection}
+          nameOf={(kind, id) => (kind === 'person' ? [...people, ...archivedPeople] : [...companies, ...archivedCompanies]).find((c) => c.id === id)?.name ?? null} />
+      ) : null}
       {selectedPersonDetails ? (
         <div
           data-testid="person-contact-details"
@@ -352,8 +353,8 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
             gap: 'var(--cw-space-4)'
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <Button size="sm" variant="ghost" onClick={onClearSelection}>
                 ← Back
               </Button>
@@ -367,6 +368,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 <Button size="sm" variant="secondary" onClick={() => openEditPerson(selectedPersonDetails.person)}>
                   Edit
                 </Button>
+                <DuplicateControls kind="person" contact={selectedPersonDetails.person} others={people} role={orgRole} actions={duplicates} onMerged={() => void onSelectPerson(selectedPersonDetails.person.id)} />
                 {selectedPersonDetails.person.lifecycle === 'archived' ? (
                   <Button size="sm" variant="secondary" onClick={() => void onRestorePerson(selectedPersonDetails.person.id)}>
                     Restore
@@ -410,13 +412,9 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
             <dd style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
               {selectedPersonDetails.person.companyId ? (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => void onSelectCompany(selectedPersonDetails.person.companyId!)}
-                    style={{ border: 'none', background: 'transparent', padding: 0, color: 'var(--cw-accent-text)', cursor: 'pointer', font: 'inherit' }}
-                  >
+                  <AntButton type="text" onClick={() => void onSelectCompany(selectedPersonDetails.person.companyId!)}>
                     {selectedPersonDetails.person.companyName}
-                  </button>
+                  </AntButton>
                   {selectedPersonDetails.person.companyLifecycle === 'archived' ? (
                     <StatusPill tone="neutral">Archived</StatusPill>
                   ) : null}
@@ -476,8 +474,8 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
             gap: 'var(--cw-space-4)'
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <Button size="sm" variant="ghost" onClick={onClearSelection}>
                 ← Back
               </Button>
@@ -500,6 +498,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 <Button size="sm" variant="secondary" onClick={() => openEditCompany(selectedCompanyDetails.company)}>
                   Edit
                 </Button>
+                <DuplicateControls kind="company" contact={selectedCompanyDetails.company} others={companies} role={orgRole} actions={duplicates} onMerged={() => void onSelectCompany(selectedCompanyDetails.company.id)} />
                 {selectedCompanyDetails.company.lifecycle === 'archived' ? (
                   <Button size="sm" variant="secondary" onClick={() => void onRestoreCompany(selectedCompanyDetails.company.id)}>
                     Restore
@@ -629,8 +628,10 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
             gap: '4px'
           }}
         >
-          {visiblePeople.length === 0 ? (
-            <p style={{ margin: '12px', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+          {visiblePeople.length === 0 && loadState !== 'ready' ? (
+            <ListStatus state={loadState} label="Contacts" rowHeight={44} onRetry={onReload} />
+          ) : visiblePeople.length === 0 ? (
+            <p style={{ margin: 'var(--cw-space-3)', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               No {viewLifecycle} Person Contacts found.
             </p>
           ) : (
@@ -640,6 +641,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 <button
                   key={person.id}
                   type="button"
+                  className="cw-virtual-row"
                   onClick={() => void onSelectPerson(person.id)}
                   style={{
                     display: 'flex',
@@ -679,32 +681,18 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
             gap: '4px'
           }}
         >
-          {visibleCompanies.length === 0 ? (
-            <p style={{ margin: '12px', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+          {visibleCompanies.length === 0 && loadState !== 'ready' ? (
+            <ListStatus state={loadState} label="Contacts" rowHeight={44} onRetry={onReload} />
+          ) : visibleCompanies.length === 0 ? (
+            <p style={{ margin: 'var(--cw-space-3)', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               No {viewLifecycle} Company Contacts found.
             </p>
           ) : (
             visibleCompanies.map((comp) => (
-              <button
-                key={comp.id}
-                type="button"
-                onClick={() => void onSelectCompany(comp.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '10px 12px',
-                  borderRadius: 'var(--cw-radius-sm)',
-                  border: '1px solid transparent',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  font: 'inherit'
-                }}
-              >
+              <AntButton type="text" key={comp.id} onClick={() => void onSelectCompany(comp.id)} style={{ textAlign: 'start', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: '14px', fontWeight: 500 }}>{comp.name}</span>
                 {comp.lifecycle === 'archived' ? <StatusPill tone="neutral">Archived</StatusPill> : null}
-              </button>
+              </AntButton>
             ))
           )}
         </div>
@@ -720,7 +708,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
           setCreatingProvisionalComp(false);
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
             Changes here update the shared Organisation Contacts directory.
           </p>
@@ -728,35 +716,35 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
           {creatingProvisionalComp ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px', background: 'var(--cw-bg-subtle)', borderRadius: 'var(--cw-radius-md)' }}>
               <strong style={{ fontSize: '13px' }}>Create New Company (provisional until Person is saved)</strong>
-              <input
+              <Input
                 type="text"
                 placeholder="Company Name *"
                 value={provName}
                 onChange={(e) => setProvName(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                
               />
-              <input
+              <Input
                 type="text"
                 placeholder="Website (optional)"
                 value={provWebsite}
                 onChange={(e) => setProvWebsite(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                
               />
-              <input
+              <Input
                 type="email"
                 placeholder="General email (optional)"
                 value={provEmail}
                 onChange={(e) => setProvEmail(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                
               />
-              <input
+              <Input
                 type="text"
                 placeholder="Phone (optional)"
                 value={provPhone}
                 onChange={(e) => setProvPhone(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                
               />
-              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <div style={{ display: 'flex', gap: 'var(--cw-space-2)', justifyContent: 'flex-end' }}>
                 <Button size="sm" variant="ghost" onClick={() => setCreatingProvisionalComp(false)}>
                   Back
                 </Button>
@@ -784,26 +772,26 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
             </div>
           ) : (
             <>
-              <input
+              <Input
                 type="text"
                 aria-label="Person Name"
                 placeholder="Name *"
                 value={pName}
                 onChange={(e) => setPName(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                
               />
-              <input
+              <Input
                 type="text"
                 aria-label="Designation"
                 placeholder="Designation (optional)"
                 value={pDesignation}
                 onChange={(e) => setPDesignation(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                
               />
 
               {/* Searchable Company autocomplete picker */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <input
+                <Input
                   type="text"
                   aria-label="Company picker"
                   placeholder="Search shared Company (optional)…"
@@ -813,7 +801,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                     setPCompanyId(null);
                     setProvisionalCompany(null);
                   }}
-                  style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                  
                 />
                 {provisionalCompany ? (
                   <div style={{ fontSize: '12px', color: 'var(--cw-accent-text)' }}>
@@ -873,19 +861,19 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 </div>
               ) : null}
 
-              <input
+              <Input
                 type="text"
                 placeholder="Email(s), comma-separated (optional)"
                 value={pEmailsText}
                 onChange={(e) => setPEmailsText(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                
               />
-              <input
+              <Input
                 type="text"
                 placeholder="Phone(s), comma-separated (optional)"
                 value={pPhonesText}
                 onChange={(e) => setPPhonesText(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+                
               />
 
               {/* Unobtrusive duplicate suggestions (never blocks creation) */}
@@ -923,7 +911,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 </div>
               ) : null}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -988,58 +976,58 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
           <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
             Changes here update the shared Organisation Contacts directory.
           </p>
-          <input
+          <Input
             type="text"
             aria-label="Company Name"
             placeholder="Company Name *"
             value={cName}
             onChange={(e) => setCName(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
-          <input
+          <Input
             type="text"
             placeholder="Description (optional)"
             value={cDesc}
             onChange={(e) => setCDesc(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
-          <input
+          <Input
             type="text"
             placeholder="Website / domain (optional)"
             value={cWebsite}
             onChange={(e) => setCWebsite(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
-          <input
+          <Input
             type="email"
             placeholder="General email (optional)"
             value={cEmail}
             onChange={(e) => setCEmail(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
-          <input
+          <Input
             type="text"
             placeholder="Phone (optional)"
             value={cPhone}
             onChange={(e) => setCPhone(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
-          <input
+          <Input
             type="text"
             placeholder="Address (optional)"
             value={cAddress}
             onChange={(e) => setCAddress(e.target.value)}
-            style={{ padding: '6px 8px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-strong)' }}
+            
           />
 
           {companyDuplicates.length > 0 ? (
-            <div style={{ padding: '8px', borderRadius: 'var(--cw-radius-sm)', background: 'var(--cw-bg-subtle)', fontSize: '12px' }}>
+            <div style={{ padding: 'var(--cw-space-2)', borderRadius: 'var(--cw-radius-sm)', background: 'var(--cw-bg-subtle)', fontSize: '12px' }}>
               <strong>Possible existing Company:</strong>{' '}
               {companyDuplicates.map((d) => d.candidate.name).join(', ')}
             </div>
           ) : null}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button size="sm" variant="ghost" onClick={() => setCompanyModalOpen(false)}>
               Cancel
             </Button>

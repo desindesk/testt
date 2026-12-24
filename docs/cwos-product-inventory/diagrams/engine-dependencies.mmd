@@ -1,0 +1,13 @@
+flowchart TD
+    E01["ENG-01 Universal Storage"] --> E02["ENG-02 File Identity"]
+    E03["ENG-03 Project Engine"] --> E01
+    E03 --> E06["ENG-06 Policy Engine"]
+    E05["ENG-05 Sync Engine"] --> E04["ENG-04 Local Persistence"]
+    E05 --> E06
+    E08["ENG-08 Search Engine"] --> E07["ENG-07 Indexing"]
+    E08 --> E06
+    E10["ENG-10 AI Intelligence"] --> E08
+    E10 --> E19["ENG-19 AI Credits (Unwired)"]
+    E12["ENG-12 Scheduling"] --> E13["ENG-13 Notifications"]
+    E13 --> E14["ENG-14 Background Worker"]
+    E21["ENG-21 Control Center (UI Only)"] -.-> E23["ENG-23 Telemetry (Missing)"]

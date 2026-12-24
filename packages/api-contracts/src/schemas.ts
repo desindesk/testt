@@ -50,6 +50,8 @@ export const SessionInfoResponseSchema = z.object({
       orgName: z.string(),
       authorizationEpoch: z.number().int().optional(),
       orgLogoUrl: z.string().nullable().optional(),
+    entitlementVerifiedThrough: z.string().nullable().optional(),
+    trialEndsAt: z.string().nullable().optional(),
       orgLifecycle: z.enum(['active', 'restricted', 'pending_deletion', 'deleted']),
       role: z.enum(['member', 'admin', 'owner']),
       isPrimaryOwner: z.boolean(),
@@ -61,6 +63,7 @@ export type SessionInfoResponse = z.infer<typeof SessionInfoResponseSchema>;
 
 export const PreHomeRouteDestinationSchema = z.enum([
   'entry',
+  'terms_required',
   'verification_required',
   'no_active_org',
   'workspace_home',
@@ -71,6 +74,16 @@ export const PreHomeRouteDestinationSchema = z.enum([
   'deep_link_unavailable'
 ]);
 export type PreHomeRouteDestinationDto = z.infer<typeof PreHomeRouteDestinationSchema>;
+
+export const TermsDocumentSchema = z.object({
+  version: z.string(),
+  termsUrl: z.string().nullable(),
+  privacyUrl: z.string().nullable()
+});
+export type TermsDocument = z.infer<typeof TermsDocumentSchema>;
+
+export const AcceptTermsRequestSchema = z.object({ termsVersion: z.string().trim().min(1).max(64) });
+export type AcceptTermsRequest = z.infer<typeof AcceptTermsRequestSchema>;
 
 export const PostAuthBootstrapResponseSchema = z.object({
   account: z.object({
@@ -85,6 +98,8 @@ export const PostAuthBootstrapResponseSchema = z.object({
   activeMembership: SessionInfoResponseSchema.shape.activeMembership,
   pendingInvitations: z.array(PendingInvitationSummarySchema),
   nextDestination: PreHomeRouteDestinationSchema,
+  /** Present only when the person must still accept these terms. */
+  terms: TermsDocumentSchema.nullable().optional(),
   sanitizedDeepLink: z.string().nullable(),
   deepLinkUnavailableReason: z.string().nullable().optional(),
   trialInfo: z
@@ -121,8 +136,6 @@ export const PkceCallbackRequestSchema = z.object({
   mode: z.enum(['signin', 'signup']).default('signin'),
   deviceId: z.string().uuid().optional(),
   deepLinkPath: z.string().max(500).optional(),
-  termsAccepted: z.boolean().optional(),
-  privacyAcknowledged: z.boolean().optional(),
   marketingOptIn: z.boolean().optional()
 });
 export type PkceCallbackRequest = z.infer<typeof PkceCallbackRequestSchema>;
@@ -133,8 +146,6 @@ export const EstablishSessionRequestSchema = z.object({
   providerKind: AuthProviderKindSchema.optional(),
   deviceId: z.string().uuid().optional(),
   deepLinkPath: z.string().max(500).optional(),
-  termsAccepted: z.boolean().optional(),
-  privacyAcknowledged: z.boolean().optional(),
   marketingOptIn: z.boolean().optional()
 });
 export type EstablishSessionRequest = z.infer<typeof EstablishSessionRequestSchema>;
@@ -142,11 +153,12 @@ export type EstablishSessionRequest = z.infer<typeof EstablishSessionRequestSche
 export const EmailSignupRequestSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
   password: z.string().min(8, 'Password must satisfy identity provider security requirements').max(256),
+  displayName: z.string().trim().max(120).optional(),
   termsAccepted: z.literal(true, {
-    errorMap: () => ({ message: 'Accept the Terms of Service and acknowledge the Privacy Policy to continue' })
+    errorMap: () => ({ message: 'Accept the Terms and Conditions and acknowledge the Privacy Policy to continue' })
   }),
   privacyAcknowledged: z.literal(true, {
-    errorMap: () => ({ message: 'Accept the Terms of Service and acknowledge the Privacy Policy to continue' })
+    errorMap: () => ({ message: 'Accept the Terms and Conditions and acknowledge the Privacy Policy to continue' })
   }),
   marketingOptIn: z.boolean().default(false),
   deviceId: z.string().uuid().optional(),
@@ -183,11 +195,29 @@ export const ResetPasswordRequestSchema = z.object({
 });
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
 
+export const ChangePasswordRequestSchema = ResetPasswordRequestSchema.pick({ newPassword: true });
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
+const PkceProofSchema = z.object({
+  code: z.string().min(1).max(2048),
+  codeVerifier: z.string().min(20).max(256),
+  redirectUri: z.string().url()
+});
+
+/** Proof that the signed-in person is present: their password, or a fresh provider sign-in. */
+export const ReauthenticateRequestSchema = z.union([
+  z.object({ password: z.string().min(1).max(256) }).strict(),
+  PkceProofSchema.strict()
+]);
+export type ReauthenticateRequest = z.infer<typeof ReauthenticateRequestSchema>;
+
+/** The new method is always proven to the server. A bare issuer or subject is never accepted. */
 export const LinkAuthMethodRequestSchema = z.object({
-  issuer: z.string().min(1).optional(),
-  providerSubject: z.string().min(1).optional(),
   providerKind: AuthProviderKindSchema.optional(),
   newProviderToken: z.string().min(10).optional(),
+  newProviderCode: PkceProofSchema.optional(),
+  /** Adds email and password sign-in for the account's own verified Email. */
+  newPassword: z.string().min(8, 'Use at least 8 characters').max(256).optional(),
   reauthAssertion: z.string().min(1),
   explicitUserConfirmation: z.literal(true)
 });
@@ -374,6 +404,12 @@ export const CreateSourceInclusionRequestSchema = z.object({
 });
 export type CreateSourceInclusionRequest = z.infer<typeof CreateSourceInclusionRequestSchema>;
 
+export const RenameOrgWorkSpaceStageRequestSchema = z.object({
+  expectedLabel: z.string().trim().min(1).max(80),
+  label: z.string().trim().min(1).max(80)
+});
+export type RenameOrgWorkSpaceStageRequest = z.infer<typeof RenameOrgWorkSpaceStageRequestSchema>;
+
 export const UpdateOrgWorkSpaceStagesRequestSchema = z.object({
   stages: z
     .array(
@@ -510,11 +546,21 @@ export const BillingStatusResponseSchema = z.object({
   pendingInvitationsCount: z.number().int().nonnegative(),
   band: z.enum(['band_1', 'band_5', 'band_10', 'band_20', 'band_21_50', 'contact_us_51_plus']),
   requiresContactUs: z.boolean(),
-  entitlementVerifiedThrough: z.string().datetime().nullable()
+  entitlementVerifiedThrough: z.string().datetime().nullable(),
+  subscriptionStatus: z.string().nullable(),
+  cancelAtPeriodEnd: z.boolean(),
+  /** Plan, card and invoices open at the payment provider. False until this installation and this Organisation have one. */
+  onlinePaymentReady: z.boolean(),
+  aiUse: z.object({
+    questionsThisMonth: z.number().int().nonnegative(),
+    /** First day of the counted month, in UTC. */
+    monthStart: z.string(),
+    renewsAt: z.string().nullable()
+  })
 });
 export type BillingStatusResponse = z.infer<typeof BillingStatusResponseSchema>;
 
-// Native Export Manifest (Tech Spec §27.2)
+// Native Export Manifest (Tech Spec Â§27.2)
 export const RequestExportSchema = z.object({
   scope: z.enum(['project', 'organisation', 'personal']),
   projectId: z.string().uuid().optional()
@@ -596,7 +642,19 @@ export const UpdateMemberProfileRequestSchema = z.object({
   displayName: z.string().trim().max(120).nullable().optional(),
   designation: z.string().trim().max(120).nullable().optional(),
   phone: z.string().trim().max(40).nullable().optional(),
-  avatarUrl: z.string().trim().max(2048).nullable().optional(),
+  avatarUrl: z
+    .string()
+    .trim()
+    .max(2_800_000)
+    .refine(
+      (val) =>
+        val === '' ||
+        /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(val) ||
+        /^https?:\/\/[^\s]+$/.test(val),
+      'Profile photo must be a valid PNG, JPEG, or WebP image'
+    )
+    .nullable()
+    .optional(),
   extension: z.string().trim().max(24).nullable().optional(),
   employeeId: z.string().trim().max(64).nullable().optional(),
   canonicalEmail: z.never({ message: 'Canonical Email can only be changed in Profile -> Account & Security' }).optional(),
@@ -763,7 +821,7 @@ export const AuthorizeSourceConnectionRequestSchema = z.object({
 });
 export type AuthorizeSourceConnectionRequest = z.infer<typeof AuthorizeSourceConnectionRequestSchema>;
 
-// Phase 08 — Overview, About, Project Notes, Categories, Attachments & Personal Preferences
+// Phase 08 â€” Overview, About, Project Notes, Categories, Attachments & Personal Preferences
 export const CreateNoteCategoryRequestSchema = z.object({
   name: z.string().trim().min(1, 'Category name is required').max(120)
 });
@@ -816,13 +874,19 @@ export const UpdateNoteAttachmentDefaultRequestSchema = z.object({
 export type UpdateNoteAttachmentDefaultRequest = z.infer<typeof UpdateNoteAttachmentDefaultRequestSchema>;
 
 export const UpdateNotesViewPreferencesRequestSchema = z.object({
-  sortBy: z.enum(['last_edited_desc', 'name_asc', 'category_asc']).optional(),
+  sortBy: z.enum(['last_edited_desc', 'name_asc', 'category_asc', 'manual']).optional(),
   showCategory: z.boolean().optional(),
   showLastEdited: z.boolean().optional()
 });
 export type UpdateNotesViewPreferencesRequest = z.infer<typeof UpdateNotesViewPreferencesRequestSchema>;
 
-// Phase 09 — Project Documents personal Sort & folder expansion preferences
+/** A person's own order of one Project's Notes. Personal only; it changes nothing for anyone else. */
+export const UpdateNotesOrderRequestSchema = z.object({
+  noteIds: z.array(z.string().uuid()).max(5000)
+});
+export type UpdateNotesOrderRequest = z.infer<typeof UpdateNotesOrderRequestSchema>;
+
+// Phase 09 â€” Project Documents personal Sort & folder expansion preferences
 export const UpdateProjectDocumentsPreferencesRequestSchema = z.object({
   sortBy: z.enum(['name_asc', 'name_za', 'last_modified_desc']).optional(),
   expandedFolderKeys: z.array(z.string().max(500)).max(2000).optional()
@@ -831,7 +895,7 @@ export type UpdateProjectDocumentsPreferencesRequest = z.infer<
   typeof UpdateProjectDocumentsPreferencesRequestSchema
 >;
 
-// Phase 10 — Organisation Library & Project Library personal view preferences & copy-first metadata
+// Phase 10 â€” Organisation Library & Project Library personal view preferences & copy-first metadata
 export const UpdateLibraryPreferencesRequestSchema = z.object({
   layout: z.enum(['list', 'gallery']).optional(),
   sortBy: z.enum(['name_asc', 'name_za', 'date_modified', 'file_type']).optional(),
@@ -852,7 +916,7 @@ export const CopyLibraryToProjectRequestSchema = z.object({
 });
 export type CopyLibraryToProjectRequest = z.infer<typeof CopyLibraryToProjectRequestSchema>;
 
-// Phase 11 — Organisation Contacts & Project Contacts
+// Phase 11 â€” Organisation Contacts & Project Contacts
 export const CreateCompanyContactRequestSchema = z.object({
   name: z.string().trim().min(1, 'Company Name is required').max(200),
   description: z.string().max(4000).default(''),
@@ -947,7 +1011,7 @@ export const MergeContactsRequestSchema = z.object({
 export type MergeContactsRequest = z.infer<typeof MergeContactsRequestSchema>;
 
 // ============================================================================
-// Phase 12 — Tasks (Single Task Identity, Comments, Following, Reminders, Prefs)
+// Phase 12 â€” Tasks (Single Task Identity, Comments, Following, Reminders, Prefs)
 // ============================================================================
 
 export const TaskStatusSchema = z.enum(['open', 'in_progress', 'completed', 'cancelled']);
@@ -1051,9 +1115,576 @@ export const UpdateTaskViewPreferencesSchema = z.object({
       assigneeIds: z.array(z.string().max(80)).max(50),
       projectIds: z.array(z.string().max(80)).max(50),
       priorities: z.array(z.enum(['none', 'low', 'medium', 'high'])),
-      due: z.enum(['all', 'overdue', 'due_today', 'upcoming', 'no_due']),
+      due: z.enum(['all', 'overdue', 'due_today', 'due_this_week', 'upcoming', 'no_due']),
       statuses: z.array(TaskStatusSchema)
     })
     .optional()
 });
 export type UpdateTaskViewPreferencesRequest = z.infer<typeof UpdateTaskViewPreferencesSchema>;
+
+// ============================================================================
+// Phase 13 â€” Schedule, Calendar, Events & Invitation Infrastructure
+// ============================================================================
+
+export const RecurrenceRuleSchema = z.object({
+  frequency: z.enum(['never', 'daily', 'weekly', 'monthly', 'yearly', 'custom']),
+  interval: z.number().int().min(1).max(365).default(1),
+  byWeekday: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+  endKind: z.enum(['never', 'until', 'count']).default('never'),
+  untilDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  count: z.number().int().min(1).max(500).nullable().optional()
+});
+
+export const ScheduleParticipantInputSchema = z.object({
+  kind: z.enum(['member', 'team', 'external']),
+  membershipId: z.string().uuid().optional(),
+  teamId: z.string().uuid().optional(),
+  contactPersonId: z.string().uuid().nullable().optional(),
+  email: z.string().trim().email().max(320).optional(),
+  displayName: z.string().trim().max(200).optional(),
+  role: z.enum(['required', 'optional']).default('required')
+});
+
+export const CreateScheduleItemRequestSchema = z.object({
+  itemKind: z.enum(['event', 'meeting']).default('event'),
+  title: z.string().trim().min(1, 'Title is required').max(300),
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime(),
+  isAllDay: z.boolean().default(false),
+  allDayStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  allDayEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  timezone: z.string().trim().min(1).max(100).default('UTC'),
+  description: z.string().max(10000).default(''),
+  location: z.string().max(500).default(''),
+  linkUrl: z.string().max(2000).default(''),
+  projectId: z.string().uuid().nullable().optional(),
+  isOrgWide: z.boolean().default(false),
+  recurrenceRule: RecurrenceRuleSchema.nullable().optional(),
+  participants: z.array(ScheduleParticipantInputSchema).max(100).default([])
+});
+export type CreateScheduleItemRequest = z.infer<typeof CreateScheduleItemRequestSchema>;
+
+export const UpdateScheduleItemRequestSchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  startsAt: z.string().datetime().optional(),
+  endsAt: z.string().datetime().optional(),
+  isAllDay: z.boolean().optional(),
+  allDayStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  allDayEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  timezone: z.string().trim().min(1).max(100).optional(),
+  description: z.string().max(10000).optional(),
+  location: z.string().max(500).optional(),
+  linkUrl: z.string().max(2000).optional(),
+  projectId: z.string().uuid().nullable().optional(),
+  recurrenceRule: RecurrenceRuleSchema.nullable().optional(),
+  participants: z.array(ScheduleParticipantInputSchema).max(100).optional(),
+  /** One occurrence unless the person chose more, so a missing choice can never change a whole series. */
+  recurrenceScope: z.enum(['this', 'this_and_future', 'entire_series']).default('this'),
+  occurrenceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  expectedRevision: z.number().int().positive()
+});
+export type UpdateScheduleItemRequest = z.infer<typeof UpdateScheduleItemRequestSchema>;
+
+/** Which occurrences of a repeating item an action covers. Items that do not repeat ignore it. */
+const RecurrenceScopeSchema = z.enum(['this', 'this_and_future', 'entire_series']);
+export const ScheduleScopeRequestSchema = z.object({ recurrenceScope: RecurrenceScopeSchema.optional() });
+export type ScheduleScopeRequest = z.infer<typeof ScheduleScopeRequestSchema>;
+
+export const ScheduleConflictsRequestSchema = z.object({
+  membershipIds: z.array(z.string().uuid()).max(100),
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime(),
+  excludeItemId: z.string().uuid().optional()
+});
+export type ScheduleConflictsRequest = z.infer<typeof ScheduleConflictsRequestSchema>;
+
+export const SendScheduleInvitationsRequestSchema = z.object({
+  operationId: z.string().trim().min(1).max(120).optional(),
+  recurrenceScope: RecurrenceScopeSchema.optional()
+});
+export type SendScheduleInvitationsRequest = z.infer<typeof SendScheduleInvitationsRequestSchema>;
+
+export const UpdateScheduleRsvpRequestSchema = z.object({
+  rsvpStatus: z.enum(['accepted', 'tentative', 'declined', 'no_response']),
+  recurrenceScope: RecurrenceScopeSchema.optional()
+});
+export type UpdateScheduleRsvpRequest = z.infer<typeof UpdateScheduleRsvpRequestSchema>;
+
+export const ExternalScheduleRsvpRequestSchema = z.object({
+  token: z.string().trim().min(16).max(256),
+  rsvpStatus: z.enum(['accepted', 'tentative', 'declined'])
+});
+export type ExternalScheduleRsvpRequest = z.infer<typeof ExternalScheduleRsvpRequestSchema>;
+
+export const CreateScheduleReminderRequestSchema = z.object({
+  reminderKind: z.enum(['fixed', 'relative']),
+  remindAt: z.string().datetime().optional(),
+  relativeOffsetMinutes: z.number().int().min(-43200).max(43200).optional()
+});
+export type CreateScheduleReminderRequest = z.infer<typeof CreateScheduleReminderRequestSchema>;
+
+export const UpdateScheduleViewPreferencesSchema = z.object({
+  scope: z.enum(['my_work', 'project']),
+  calendarView: z.enum(['month', 'week', 'agenda']).optional(),
+  showCancelled: z.boolean().optional(),
+  hideDeclined: z.boolean().optional()
+});
+export type UpdateScheduleViewPreferencesRequest = z.infer<typeof UpdateScheduleViewPreferencesSchema>;
+
+// ============================================================================
+// Phase 14 â€” Meetings, Agenda, Minutes & Related Tasks
+// ============================================================================
+
+export const UpdateMeetingContentRequestSchema = z.object({
+  docKind: z.enum(['agenda', 'minutes']),
+  contentHtml: z.string().max(250_000),
+  expectedRevision: z.number().int().positive(),
+  mentionMembershipIds: z.array(z.string().uuid()).max(30).default([])
+});
+export type UpdateMeetingContentRequest = z.infer<typeof UpdateMeetingContentRequestSchema>;
+
+export const LinkMeetingTaskRequestSchema = z.object({
+  taskId: z.string().uuid()
+});
+export type LinkMeetingTaskRequest = z.infer<typeof LinkMeetingTaskRequestSchema>;
+
+export const AddMeetingRelatedItemRequestSchema = z.object({
+  targetKind: z.enum([
+    'work_space_file',
+    'project_library_item',
+    'organisation_library_item',
+    'project_document',
+    'schedule_event'
+  ]),
+  targetId: z.string().uuid()
+});
+export type AddMeetingRelatedItemRequest = z.infer<typeof AddMeetingRelatedItemRequestSchema>;
+
+export const AddMeetingAttachmentRequestSchema = z.object({
+  /** A file already registered in a Project or the Library. A name on its own is not a file. */
+  inclusionId: z.string().uuid()
+});
+export type AddMeetingAttachmentRequest = z.infer<typeof AddMeetingAttachmentRequestSchema>;
+
+// ============================================================================
+// Phase 15 — Reminders, Recurrence & Time-Triggered Attention
+// ============================================================================
+
+export const CreateReminderRequestSchema = z.object({
+  description: z.string().trim().min(1, 'Description is required').max(500),
+  sourceKind: z.enum(['standalone', 'task', 'event', 'meeting', 'project']).default('standalone'),
+  sourceId: z.string().uuid().nullable().optional(),
+  projectId: z.string().uuid().nullable().optional(),
+  timingKind: z.enum(['fixed', 'relative']).default('fixed'),
+  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  localTime: z.string().regex(/^\d{2}:\d{2}$/),
+  timezone: z.string().trim().min(1).max(100),
+  dstResolution: z.enum(['shift_forward', 'earlier', 'later']).default('shift_forward'),
+  relativeField: z.enum(['start_date', 'due_date', 'starts_at']).nullable().optional(),
+  relativeOffsetMinutes: z.number().int().min(-43200).max(43200).nullable().optional(),
+  recurrenceRule: RecurrenceRuleSchema.nullable().optional(),
+  recipientMembershipIds: z.array(z.string().uuid()).max(50).optional(),
+  recipientTeamIds: z.array(z.string().uuid()).max(20).optional()
+});
+export type CreateReminderRequest = z.infer<typeof CreateReminderRequestSchema>;
+
+export const UpdateReminderRequestSchema = z.object({
+  description: z.string().trim().min(1).max(500).optional(),
+  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  localTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  timezone: z.string().trim().min(1).max(100).optional(),
+  dstResolution: z.enum(['shift_forward', 'earlier', 'later']).optional(),
+  recurrenceRule: RecurrenceRuleSchema.nullable().optional(),
+  recipientMembershipIds: z.array(z.string().uuid()).max(50).optional(),
+  recipientTeamIds: z.array(z.string().uuid()).max(20).optional(),
+  expectedRevision: z.number().int().positive()
+});
+export type UpdateReminderRequest = z.infer<typeof UpdateReminderRequestSchema>;
+
+export const ConfirmAskReminderRequestSchema = CreateReminderRequestSchema.extend({
+  confirmed: z.boolean()
+});
+export type ConfirmAskReminderRequest = z.infer<typeof ConfirmAskReminderRequestSchema>;
+
+// ============================================================================
+// Phase 16 — Personal Boards & Pinned
+// ============================================================================
+
+export const CreatePersonalBoardRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Board name is required').max(200),
+  description: z.string().max(2000).default(''),
+  layout: z.enum(['stacked', 'grid']).default('stacked')
+});
+export type CreatePersonalBoardRequest = z.infer<typeof CreatePersonalBoardRequestSchema>;
+
+export const UpdatePersonalBoardRequestSchema = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(2000).optional(),
+  layout: z.enum(['stacked', 'grid']).optional(),
+  expectedRevision: z.number().int().positive()
+});
+export type UpdatePersonalBoardRequest = z.infer<typeof UpdatePersonalBoardRequestSchema>;
+
+export const CreateBoardSectionRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Section name is required').max(160)
+});
+export type CreateBoardSectionRequest = z.infer<typeof CreateBoardSectionRequestSchema>;
+
+export const UpdateBoardSectionRequestSchema = z.object({
+  name: z.string().trim().min(1).max(160).optional(),
+  isCollapsed: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).optional()
+});
+export type UpdateBoardSectionRequest = z.infer<typeof UpdateBoardSectionRequestSchema>;
+
+export const AddBoardPlacementRequestSchema = z.object({
+  sectionId: z.string().uuid().nullable().default(null),
+  targetKind: z.enum([
+    'project',
+    'work_space_file',
+    'work_space_folder',
+    'project_document',
+    'project_note',
+    'task',
+    'schedule_event',
+    'meeting',
+    'project_library_item',
+    'organisation_library_item',
+    'member',
+    'team',
+    'contact_person',
+    'contact_company'
+  ]),
+  targetId: z.string().uuid(),
+  projectId: z.string().uuid().nullable().optional(),
+  labelSnapshot: z.string().trim().min(1).max(300)
+});
+export type AddBoardPlacementRequest = z.infer<typeof AddBoardPlacementRequestSchema>;
+
+export const MoveBoardPlacementRequestSchema = z.object({
+  targetSectionId: z.string().uuid().nullable(),
+  sortOrder: z.number().int().min(0).default(0)
+});
+export type MoveBoardPlacementRequest = z.infer<typeof MoveBoardPlacementRequestSchema>;
+
+export const CreatePersonalPinRequestSchema = z.object({
+  targetKind: z.enum([
+    'project',
+    'work_space_file',
+    'work_space_folder',
+    'project_library_item',
+    'organisation_library_item',
+    'project_document'
+  ]),
+  targetId: z.string().uuid(),
+  projectId: z.string().uuid().nullable().optional(),
+  labelSnapshot: z.string().trim().min(1).max(300)
+});
+export type CreatePersonalPinRequest = z.infer<typeof CreatePersonalPinRequestSchema>;
+
+export const ReorderPersonalPinsRequestSchema = z.object({
+  pinIds: z.array(z.string().uuid())
+});
+export type ReorderPersonalPinsRequest = z.infer<typeof ReorderPersonalPinsRequestSchema>;
+
+// ============================================================================
+// Visual Boards (Milanote-style Infinite Canvas) Contracts
+// ============================================================================
+
+export const BoardCanvasItemKindSchema = z.enum([
+  'note',
+  'sticky_note',
+  'text',
+  'link',
+  'todo_list',
+  'nested_board',
+  'board_shortcut',
+  'column',
+  'image',
+  'file_ref',
+  'folder_ref',
+  'shape',
+  'drawing',
+  'swatch',
+  'table',
+  'document',
+  'video',
+  'audio',
+  'map',
+  'comment_pin',
+  'cwos_record'
+]);
+
+export const CreateCanvasItemRequestSchema = z.object({
+  kind: BoardCanvasItemKindSchema,
+  x: z.number().default(120),
+  y: z.number().default(120),
+  width: z.number().min(80).max(4000).default(260),
+  height: z.number().min(40).max(4000).nullable().optional(),
+  zIndex: z.number().int().optional(),
+  rotation: z.number().optional().default(0),
+  locked: z.boolean().optional().default(false),
+  groupId: z.string().uuid().nullable().optional(),
+  parentColumnId: z.string().uuid().nullable().optional(),
+  columnSortOrder: z.number().int().min(0).optional().default(0),
+  inUnsorted: z.boolean().optional().default(false),
+  syncedNoteGroupId: z.string().uuid().nullable().optional(),
+  linkedBoardId: z.string().uuid().nullable().optional(),
+  sourceTargetKind: z.string().max(80).nullable().optional(),
+  sourceTargetId: z.string().uuid().nullable().optional(),
+  sourceProjectId: z.string().uuid().nullable().optional(),
+  payload: z.record(z.unknown()).default({})
+});
+export type CreateCanvasItemRequest = z.infer<typeof CreateCanvasItemRequestSchema>;
+
+export const UpdateCanvasItemRequestSchema = z.object({
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().min(80).max(4000).optional(),
+  height: z.number().min(40).max(4000).nullable().optional(),
+  zIndex: z.number().int().optional(),
+  rotation: z.number().optional(),
+  locked: z.boolean().optional(),
+  groupId: z.string().uuid().nullable().optional(),
+  parentColumnId: z.string().uuid().nullable().optional(),
+  columnSortOrder: z.number().int().min(0).optional(),
+  inUnsorted: z.boolean().optional(),
+  syncedNoteGroupId: z.string().uuid().nullable().optional(),
+  payload: z.record(z.unknown()).optional(),
+  expectedRevision: z.number().int().positive().optional()
+});
+export type UpdateCanvasItemRequest = z.infer<typeof UpdateCanvasItemRequestSchema>;
+
+export const BatchUpdateCanvasItemsRequestSchema = z.object({
+  updates: z.array(
+    z.object({
+      id: z.string().uuid(),
+      x: z.number().optional(),
+      y: z.number().optional(),
+      width: z.number().min(80).max(4000).optional(),
+      height: z.number().min(40).max(4000).nullable().optional(),
+      zIndex: z.number().int().optional(),
+      locked: z.boolean().optional(),
+      groupId: z.string().uuid().nullable().optional(),
+      parentColumnId: z.string().uuid().nullable().optional(),
+      columnSortOrder: z.number().int().min(0).optional(),
+      inUnsorted: z.boolean().optional()
+    })
+  )
+});
+export type BatchUpdateCanvasItemsRequest = z.infer<typeof BatchUpdateCanvasItemsRequestSchema>;
+
+export const CreateBoardConnectorRequestSchema = z.object({
+  sourceItemId: z.string().uuid().nullable().optional(),
+  targetItemId: z.string().uuid().nullable().optional(),
+  sourceAnchor: z.string().max(32).optional().default('auto'),
+  targetAnchor: z.string().max(32).optional().default('auto'),
+  x1: z.number().default(0),
+  y1: z.number().default(0),
+  x2: z.number().default(180),
+  y2: z.number().default(80),
+  curveType: z.enum(['straight', 'curved', 'elbow']).optional().default('curved'),
+  strokeColor: z.string().max(32).optional().default('#182137'),
+  strokeWidth: z.number().min(1).max(12).optional().default(2),
+  lineStyle: z.enum(['solid', 'dashed', 'dotted']).optional().default('solid'),
+  startHead: z.enum(['none', 'arrow', 'dot']).optional().default('none'),
+  endHead: z.enum(['none', 'arrow', 'dot']).optional().default('arrow'),
+  label: z.string().max(120).optional().default('')
+});
+export type CreateBoardConnectorRequest = z.infer<typeof CreateBoardConnectorRequestSchema>;
+
+export const UpdateBoardConnectorRequestSchema = CreateBoardConnectorRequestSchema.partial();
+export type UpdateBoardConnectorRequest = z.infer<typeof UpdateBoardConnectorRequestSchema>;
+
+export const UpsertBoardShareRequestSchema = z.object({
+  accountId: z.string().uuid(),
+  accessLevel: z.enum(['view', 'comment', 'edit'])
+});
+export type UpsertBoardShareRequest = z.infer<typeof UpsertBoardShareRequestSchema>;
+
+export const CreateBoardCommentRequestSchema = z.object({
+  itemId: z.string().uuid().nullable().optional(),
+  parentCommentId: z.string().uuid().nullable().optional(),
+  body: z.string().trim().min(1).max(4000)
+});
+export type CreateBoardCommentRequest = z.infer<typeof CreateBoardCommentRequestSchema>;
+
+export const ToggleBoardCommentReactionRequestSchema = z.object({
+  emoji: z.string().trim().min(1).max(16)
+});
+export type ToggleBoardCommentReactionRequest = z.infer<typeof ToggleBoardCommentReactionRequestSchema>;
+
+export const InstantiateBoardTemplateRequestSchema = z.object({
+  templateId: z.string().min(1).max(120),
+  name: z.string().trim().min(1).max(160).optional(),
+  parentBoardId: z.string().uuid().nullable().optional()
+});
+export type InstantiateBoardTemplateRequest = z.infer<typeof InstantiateBoardTemplateRequestSchema>;
+
+export const SaveBoardAsTemplateRequestSchema = z.object({
+  name: z.string().trim().min(1).max(160),
+  category: z.string().trim().min(1).max(80).optional().default('Studio'),
+  description: z.string().max(500).optional().default('')
+});
+export type SaveBoardAsTemplateRequest = z.infer<typeof SaveBoardAsTemplateRequestSchema>;
+
+// ============================================================================
+// Phase 18 — Organisation Settings & Ownership Governance
+// ============================================================================
+
+export const UpdateOrgGeneralSettingsSchema = z.object({
+  displayName: z.string().trim().min(1, 'Organisation Name is required').max(200),
+  website: z.string().trim().max(500).default(''),
+  contactEmail: z.string().trim().max(320).default(''),
+  phoneNumber: z.string().trim().max(80).default(''),
+  address: z.string().trim().max(1000).default(''),
+  logoUrl: z
+    .string()
+    .trim()
+    .max(2_800_000)
+    .refine(
+      (val) =>
+        val === '' ||
+        /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(val) ||
+        /^https?:\/\/[^\s]+$/.test(val),
+      'Organisation logo must be a valid PNG, JPEG, or WebP image'
+    )
+    .nullable()
+    .optional()
+});
+export type UpdateOrgGeneralSettingsRequest = z.infer<typeof UpdateOrgGeneralSettingsSchema>;
+
+export const UpdateOrgBillingDetailsSchema = z.object({
+  billingName: z.string().trim().max(200).default(''),
+  billingAddress: z.string().trim().max(1000).default(''),
+  billingTaxId: z.string().trim().max(100).default(''),
+  billingInvoiceEmail: z.string().trim().max(320).default('')
+});
+export type UpdateOrgBillingDetailsRequest = z.infer<typeof UpdateOrgBillingDetailsSchema>;
+
+export const DeleteOrganisationRequestSchema = z.object({
+  confirmOrganisationName: z.string().trim().min(1, 'Type the exact Organisation Name to confirm')
+});
+export type DeleteOrganisationRequest = z.infer<typeof DeleteOrganisationRequestSchema>;
+
+// ============================================================================
+// Phase 19 — Profile & Account Settings
+// ============================================================================
+
+export const OnboardingStateSchema = z.object({
+  enabled: z.boolean(),
+  guide: z.enum(['new', 'active', 'skipped', 'done']),
+  step: z.number().int().min(0).max(20),
+  tipsSeen: z.array(z.string().max(40)).max(40)
+});
+export type OnboardingStateDto = z.infer<typeof OnboardingStateSchema>;
+
+export const UpdateAccountPreferencesSchema = z.object({
+  onboarding: OnboardingStateSchema.partial().optional(),
+  appearanceMode: z.enum(['light', 'dark', 'system']).optional(),
+  notificationInApp: z
+    .object({
+      tasks: z.boolean().optional(),
+      comments: z.boolean().optional(),
+      mentions: z.boolean().optional(),
+      schedule: z.boolean().optional(),
+      reminders: z.boolean().optional()
+    })
+    .optional(),
+  notificationEmail: z
+    .object({
+      tasks: z.boolean().optional(),
+      comments: z.boolean().optional(),
+      mentions: z.boolean().optional(),
+      schedule: z.boolean().optional(),
+      reminders: z.boolean().optional()
+    })
+    .optional()
+});
+export type UpdateAccountPreferencesRequest = z.infer<typeof UpdateAccountPreferencesSchema>;
+
+export const DeletePersonalAccountSchema = z.object({
+  confirmDelete: z.literal(true)
+});
+export type DeletePersonalAccountRequest = z.infer<typeof DeletePersonalAccountSchema>;
+
+// Integrated Chat
+const ChatIdSchema = z.string().uuid();
+export const CreateChatConversationRequestSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('direct'), accountId: ChatIdSchema }),
+  z.object({ kind: z.literal('group'), title: z.string().trim().min(1).max(120), accountIds: z.array(ChatIdSchema).min(1).max(249) }),
+  z.object({ kind: z.literal('project'), projectId: ChatIdSchema }),
+  z.object({ kind: z.literal('team'), teamId: ChatIdSchema })
+]);
+export type CreateChatConversationRequest = z.infer<typeof CreateChatConversationRequestSchema>;
+
+export const SendChatMessageRequestSchema = z.object({
+  id: ChatIdSchema,
+  body: z.string().max(8000).default(''),
+  replyToId: ChatIdSchema.nullish(),
+  forwardMessageId: ChatIdSchema.nullish(),
+  mentions: z.array(ChatIdSchema).max(50).default([]),
+  attachmentIds: z.array(ChatIdSchema).max(10).default([]),
+  references: z.array(z.object({
+    kind: z.enum(['project', 'task', 'meeting', 'note', 'project_file', 'library_document']),
+    id: ChatIdSchema
+  })).max(10).default([])
+});
+export type SendChatMessageRequest = z.infer<typeof SendChatMessageRequestSchema>;
+
+export const EditChatMessageRequestSchema = z.object({
+  body: z.string().trim().min(1).max(8000),
+  mentions: z.array(ChatIdSchema).max(50).default([])
+});
+export type EditChatMessageRequest = z.infer<typeof EditChatMessageRequestSchema>;
+
+export const ChatReactionRequestSchema = z.object({ emoji: z.string().min(1).max(32), active: z.boolean() });
+export type ChatReactionRequest = z.infer<typeof ChatReactionRequestSchema>;
+
+export const ChatReceiptRequestSchema = z.object({
+  deliveredSeq: z.number().int().nonnegative().optional(),
+  readSeq: z.number().int().nonnegative().optional()
+});
+export type ChatReceiptRequest = z.infer<typeof ChatReceiptRequestSchema>;
+
+export const ChatPersonalStateRequestSchema = z.object({
+  muted: z.boolean().optional(), pinned: z.boolean().optional(), archived: z.boolean().optional()
+});
+export type ChatPersonalStateRequest = z.infer<typeof ChatPersonalStateRequestSchema>;
+
+export const ChatGroupUpdateRequestSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  addAccountIds: z.array(ChatIdSchema).max(249).default([]),
+  removeAccountIds: z.array(ChatIdSchema).max(249).default([])
+});
+export type ChatGroupUpdateRequest = z.infer<typeof ChatGroupUpdateRequestSchema>;
+
+export const ChatSettingsRequestSchema = z.object({
+  shareReadReceipts: z.boolean().optional(),
+  notify: z.enum(['all', 'mentions', 'none']).optional()
+});
+export type ChatSettingsRequest = z.infer<typeof ChatSettingsRequestSchema>;
+
+export const ChatOrgSettingsRequestSchema = z.object({
+  uploadsEnabled: z.boolean().optional(),
+  retentionDays: z.number().int().min(30).max(3650).nullable().optional()
+});
+export type ChatOrgSettingsRequest = z.infer<typeof ChatOrgSettingsRequestSchema>;
+
+export const ChatSummariseRequestSchema = z.object({
+  messageIds: z.array(ChatIdSchema).min(1).max(100),
+  mode: z.enum(['summary', 'tasks']),
+  requestId: ChatIdSchema.optional()
+});
+export type ChatSummariseRequest = z.infer<typeof ChatSummariseRequestSchema>;
+
+// Personal layouts
+const PanelIdsSchema = z.array(z.string().regex(/^[a-z0-9_]{1,40}$/)).max(40);
+const PanelIdKeySchema = z.string().regex(/^[a-z0-9_]{1,40}$/);
+export const PanelLayoutSchema = z.object({
+  order: PanelIdsSchema, hidden: PanelIdsSchema, collapsed: PanelIdsSchema, half: PanelIdsSchema,
+  spans: z.record(PanelIdKeySchema, z.union([z.literal(4), z.literal(6), z.literal(8), z.literal(12)])).optional()
+    .refine((v) => !v || Object.keys(v).length <= 40, 'Too many panels'),
+  heights: z.record(PanelIdKeySchema, z.number().int().min(120).max(1600)).optional()
+    .refine((v) => !v || Object.keys(v).length <= 40, 'Too many panels')
+});

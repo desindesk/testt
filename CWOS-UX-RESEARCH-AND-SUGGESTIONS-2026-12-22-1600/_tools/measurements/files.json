@@ -1,0 +1,43 @@
+{
+ "Click selects one file": {
+  "selected": 1,
+  "focus": "Massing studies.skp"
+ },
+ "Down arrow moves to the next file": {
+  "focus": "Massing studies.skp",
+  "selected": 1
+ },
+ "Shift-click selects a range": {
+  "selected": 4
+ },
+ "Ctrl-click adds a file": {
+  "selected": 2,
+  "barText": "no count shown"
+ },
+ "Space previews": {
+  "opened": 0
+ },
+ "Move to": {
+  "w": 480,
+  "h": 273,
+  "focusInside": true,
+  "text": "Move to…\nDestination folder root\n587fc789-6fc6-493a-bb7a-56791ccca977\nCourtyard House (local_fs)\nIf filename already exists\nKeep Both (default)\nApprove copy-verify-delete if moving across storage providers\nCancel\nMove",
+  "escapeCloses": true
+ },
+ "Copy to": {
+  "w": 480,
+  "h": 241,
+  "focusInside": true,
+  "text": "Copy to…\nDestination folder root\n587fc789-6fc6-493a-bb7a-56791ccca977\nCourtyard House (local_fs)\nIf filename already exists\nKeep Both (default)\nCancel\nCopy",
+  "escapeCloses": true
+ },
+ "Delete from Storage": {
+  "w": 480,
+  "h": 186,
+  "focusInside": true,
+  "text": "Delete Massing studies.skp from Storage?\nThis will delete the physical file from customer storage (preferring OS Trash where supported) and make any independent references in Project Documents or Libraries unavailable.\nCancel\nDelete from Storage",
+  "escapeCloses": true
+ },
+ "Hide": "NOT MEASURED: locator.boundingBox: Timeout 5000ms exceeded. Call log: \u001b[2m - waiting for getByRole('dialog').visible().last()\u001b[22m ",
+ "Rename": "NOT MEASURED: locator.click: Timeout 5000ms exceeded. Call log: \u001b[2m - waiting for locator('[data-testid^=ws-file-row-]').filter({ hasText: 'Massing studies.skp' }).first().getByText('Massing studies.skp').first()\u001b[22m "
+}

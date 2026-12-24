@@ -1,0 +1,32 @@
+{
+ "Hide from Work Space": {
+  "rowGone": true,
+  "undoShown": false,
+  "message": "none"
+ },
+ "Move dialog": {
+  "destinations": [
+   "Courtyard House (local_fs)"
+  ]
+ },
+ "Rename": {
+  "field": "INPUT",
+  "inDialog": true,
+  "value": "Courtyard model.rvt"
+ },
+ "New Reminder pattern": {
+  "dialog": 0,
+  "text": "\nDoes not repeat\nCancel\nSave Reminder\nOVERDUE (1)\nCheck insurance certificate\n20 Dec 2026, 10:00\nDismiss\nDelete\nUPCOMING (2)\nCall the stone supplier\n22 Dec 2026, 17:00\nDismiss\nDelete\nSend tender list to QS\n23 Dec 2026, 0"
+ },
+ "Floating button covers": [
+  "Unpin Urban Grove Office",
+  "More actions for Urban Grove Office"
+ ],
+ "Task detail Escape": {
+  "stillOpen": true
+ },
+ "Dashboard header": {
+  "tabsVisible": false,
+  "h1": "Courtyard House"
+ }
+}

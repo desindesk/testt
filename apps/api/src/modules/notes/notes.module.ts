@@ -24,6 +24,8 @@ import {
   RenameNoteCategoryRequestSchema,
   UpdateNoteAttachmentDefaultRequest,
   UpdateNoteAttachmentDefaultRequestSchema,
+  UpdateNotesOrderRequest,
+  UpdateNotesOrderRequestSchema,
   UpdateNotesViewPreferencesRequest,
   UpdateNotesViewPreferencesRequestSchema,
   UpdateProjectNoteRequest,
@@ -34,6 +36,8 @@ import {
 import {
   DEFAULT_NOTES_VIEW_PREFERENCES,
   DomainError,
+  MAX_PERSONAL_NOTES_ORDER,
+  NOTES_SORT_OPTIONS,
   NotesViewPreferences,
   StorageProviderKind,
   evaluateAttachmentCollaboratorWarning,
@@ -118,10 +122,7 @@ export class NotesService {
     );
     const raw = res.rows[0]?.preferences_json?.notesView as Partial<NotesViewPreferences> | undefined;
     return {
-      sortBy:
-        raw?.sortBy === 'name_asc' || raw?.sortBy === 'category_asc' || raw?.sortBy === 'last_edited_desc'
-          ? raw.sortBy
-          : DEFAULT_NOTES_VIEW_PREFERENCES.sortBy,
+      sortBy: raw?.sortBy && NOTES_SORT_OPTIONS.includes(raw.sortBy) ? raw.sortBy : DEFAULT_NOTES_VIEW_PREFERENCES.sortBy,
       showCategory: typeof raw?.showCategory === 'boolean' ? raw.showCategory : DEFAULT_NOTES_VIEW_PREFERENCES.showCategory,
       showLastEdited:
         typeof raw?.showLastEdited === 'boolean' ? raw.showLastEdited : DEFAULT_NOTES_VIEW_PREFERENCES.showLastEdited
@@ -155,6 +156,47 @@ export class NotesService {
     );
 
     return next;
+  }
+
+  /** The person's own order of this Project's Notes. Needs only View access, because it changes nothing shared. */
+  async getNotesOrder(auth: AuthenticatedRequestContext, projectId: string): Promise<{ noteIds: string[] }> {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'view_project');
+    const res = await this.db.query<{ ids: unknown }>(
+      `SELECT preferences_json -> 'notesOrder' -> $3::text AS ids
+         FROM user_workspace_preferences WHERE account_id = $1 AND org_id = $2`,
+      [actor.accountId, actor.orgId, projectId]
+    );
+    const ids = res.rows[0]?.ids;
+    return { noteIds: Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [] };
+  }
+
+  async updateNotesOrder(
+    auth: AuthenticatedRequestContext,
+    projectId: string,
+    input: UpdateNotesOrderRequest
+  ): Promise<{ noteIds: string[] }> {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'view_project');
+    // Keep only this Project's Notes, so the stored order names nothing from elsewhere.
+    const known = await this.db.query<{ id: string }>(
+      `SELECT id FROM project_notes WHERE org_id = $1 AND project_id = $2 AND id = ANY($3::uuid[])`,
+      [actor.orgId, projectId, input.noteIds]
+    );
+    const allowed = new Set(known.rows.map((r) => r.id));
+    const noteIds = [...new Set(input.noteIds)].filter((id) => allowed.has(id)).slice(0, MAX_PERSONAL_NOTES_ORDER);
+    await this.db.query(
+      `INSERT INTO user_workspace_preferences (account_id, org_id, preferences_json, updated_at)
+       VALUES ($1, $2, jsonb_build_object('notesOrder', jsonb_build_object($3::text, $4::jsonb)), now())
+       ON CONFLICT (account_id, org_id) DO UPDATE
+         SET preferences_json = coalesce(user_workspace_preferences.preferences_json, '{}'::jsonb)
+               || jsonb_build_object('notesOrder',
+                    coalesce(user_workspace_preferences.preferences_json -> 'notesOrder', '{}'::jsonb)
+                      || jsonb_build_object($3::text, $4::jsonb)),
+             updated_at = now()`,
+      [actor.accountId, actor.orgId, projectId, JSON.stringify(noteIds)]
+    );
+    return { noteIds };
   }
 
   async getProjectOverview(auth: AuthenticatedRequestContext, projectId: string) {
@@ -1543,6 +1585,20 @@ export class NotesController {
     body: UpdateNotesViewPreferencesRequest
   ) {
     return this.notesService.updateNotesViewPreferences(auth, body);
+  }
+
+  @Get('projects/:projectId/notes-order')
+  getNotesOrder(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('projectId') projectId: string) {
+    return this.notesService.getNotesOrder(auth, projectId);
+  }
+
+  @Put('projects/:projectId/notes-order')
+  updateNotesOrder(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Body(new ZodValidationPipe(UpdateNotesOrderRequestSchema)) body: UpdateNotesOrderRequest
+  ) {
+    return this.notesService.updateNotesOrder(auth, projectId, body);
   }
 
   @Get('projects/:projectId/overview')

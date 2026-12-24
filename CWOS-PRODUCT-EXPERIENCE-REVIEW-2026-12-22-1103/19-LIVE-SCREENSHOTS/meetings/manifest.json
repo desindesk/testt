@@ -1,0 +1,173 @@
+{
+ "manifest": [
+  {
+   "set": "meetings",
+   "file": "01-meetings-list.png",
+   "name": "meetings-list",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/600 Meetings",
+     "H2 13/700 UPCOMING (4)",
+     "H2 13/700 PAST (2)"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 15,
+     "12/600": 1,
+     "14/400": 8,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "13/700": 8
+    },
+    "controls": 39,
+    "primary": [
+     "+ New Meeting rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "meetings",
+   "file": "02-new-meeting.png",
+   "name": "new-meeting",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<input class=\"ant-input css-13xtzji ant-input-outlined css-var-_r_0_ ant-input-css-var\" type=\"datetime-local\" value=\"2026-12-22T05:40\" style",
+     "<input class=\"ant-input css-13xtzji ant-input-outlined css-var-_r_0_ ant-input-css-var\" type=\"datetime-local\" value=\"2026-12-22T06:40\" style",
+     "<input id=\"_r_b_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"list"
+    ],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H1 20/700 New Meeting"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 9,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/700": 1
+    },
+    "controls": 39,
+    "primary": [
+     "Create Meeting rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

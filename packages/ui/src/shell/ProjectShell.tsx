@@ -1,8 +1,11 @@
+import { OverflowMenu, type MenuAction } from '../components/OverflowMenu';
 import React from 'react';
 import { Button } from '../components/Button';
+import { useTabOrder } from '../components/CustomPanels';
 import { PopoverMenu } from '../components/Overlays';
 import { WorkSpaceDashboardSummaryView, WorkSpaceProgressValue } from '../projects/WorkSpaceTypes';
 import { AskSearchComposer } from './AskSearchComposer';
+import { Button as AntButton } from 'antd';
 
 export type ProjectDestination =
   | 'work_space'
@@ -18,6 +21,8 @@ export interface ProjectShellProps {
   projectName: string;
   activeDestination: ProjectDestination;
   dashboardOpen: boolean;
+  /** Less frequent actions on the Project itself. */
+  actions?: MenuAction[];
   onOpenDashboard: () => void;
   onCloseDashboard: () => void;
   onSelectDestination: (dest: ProjectDestination) => void;
@@ -50,6 +55,7 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
   projectName,
   activeDestination,
   dashboardOpen,
+  actions = [],
   onOpenDashboard,
   onCloseDashboard,
   onSelectDestination,
@@ -58,10 +64,31 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
   onDrillDownWorkSpaceFilter,
   dashboardContent,
   children
-}) => (
+}) => {
+  // Work Space is the Project's Files area: it always stays first and cannot be moved or hidden.
+  const tabs = useTabOrder('project_tabs', PRIMARY_PROJECT_TABS, ['work_space']);
+  // Alt+Page Down / Alt+Page Up (Option on a Mac) move to the next or previous Project section, in this person's tab order.
+  const sectionKeys = React.useRef({ order: tabs.order, active: activeDestination, select: onSelectDestination, dashboardOpen });
+  sectionKeys.current = { order: tabs.order, active: activeDestination, select: onSelectDestination, dashboardOpen };
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const step = event.key === 'PageDown' ? 1 : event.key === 'PageUp' ? -1 : 0;
+      const { order, active, select, dashboardOpen: onDashboard } = sectionKeys.current;
+      if (!step || onDashboard) return;
+      const index = order.indexOf(active);
+      const next = order[(index < 0 ? 0 : index + step + order.length) % order.length];
+      if (!next) return;
+      event.preventDefault();
+      select(next as ProjectDestination);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-3)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
         <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>{projectName}</h1>
         {!dashboardOpen ? (
           <Button variant="secondary" size="sm" data-testid="project-dashboard-button" onClick={onOpenDashboard}>
@@ -72,17 +99,21 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
             ← Back to Project
           </Button>
         )}
+        {actions.length ? <OverflowMenu label={`Actions for ${projectName}`} actions={actions} /> : null}
       </div>
     </div>
 
     {dashboardOpen ? (
+      dashboardContent ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
+          {dashboardContent}
+        </div>
+      ) : (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
         <AskSearchComposer
           variant="dashboard"
-          placeholder="Ask or search this Project…"
           onSubmitQuery={onSubmitProjectAskSearch}
         />
-        {dashboardContent}
         <section
           aria-label="Project Dashboard resting overview"
           data-testid="project-dashboard-resting-sections"
@@ -92,80 +123,40 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
             gap: 'var(--cw-space-4)'
           }}
         >
-          <div
-            style={{
-              padding: 'var(--cw-space-4)',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-subtle)',
-              background: 'var(--cw-bg-surface)'
-            }}
-          >
+          <div className="cw-dash-section">
             <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Up Next</h2>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               No upcoming Project Schedule items or Meetings recorded yet.
             </p>
           </div>
-          <div
-            style={{
-              padding: 'var(--cw-space-4)',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-subtle)',
-              background: 'var(--cw-bg-surface)'
-            }}
-          >
+          <div className="cw-dash-section">
             <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Work Space</h2>
             {workSpaceSummary && workSpaceSummary.totalVisibleFiles > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '12px' }}>
                 <div style={{ color: 'var(--cw-text-secondary)' }}>
                   {workSpaceSummary.totalVisibleFiles} visible{' '}
                   {workSpaceSummary.totalVisibleFiles === 1 ? 'file' : 'files'}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {workSpaceSummary.byProgress.map((item) => (
-                    <button
-                      key={`prog-${item.label}`}
-                      type="button"
-                      onClick={() =>
+                    <AntButton key={`prog-${item.label}`} onClick={() =>
                         onDrillDownWorkSpaceFilter?.({
                           progress: item.label === 'Not set' ? '__UNSET__' : item.label
                         })
-                      }
-                      style={{
-                        border: '1px solid var(--cw-border-subtle)',
-                        borderRadius: 'var(--cw-radius-pill)',
-                        background: 'var(--cw-bg-subtle)',
-                        color: 'var(--cw-text-primary)',
-                        padding: '2px 8px',
-                        fontSize: '11px',
-                        cursor: 'pointer'
-                      }}
-                    >
+                      }>
                       {item.label}: {item.count}
-                    </button>
+                    </AntButton>
                   ))}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {workSpaceSummary.byStage.map((item) => (
-                    <button
-                      key={`stage-${item.label}`}
-                      type="button"
-                      onClick={() =>
+                    <AntButton key={`stage-${item.label}`} onClick={() =>
                         onDrillDownWorkSpaceFilter?.({
                           stage: item.label === 'Not set' ? '__UNSET__' : item.label
                         })
-                      }
-                      style={{
-                        border: '1px solid var(--cw-border-subtle)',
-                        borderRadius: 'var(--cw-radius-pill)',
-                        background: 'transparent',
-                        color: 'var(--cw-text-secondary)',
-                        padding: '2px 8px',
-                        fontSize: '11px',
-                        cursor: 'pointer'
-                      }}
-                    >
+                      }>
                       Stage {item.label}: {item.count}
-                    </button>
+                    </AntButton>
                   ))}
                 </div>
               </div>
@@ -175,14 +166,7 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
               </p>
             )}
           </div>
-          <div
-            style={{
-              padding: 'var(--cw-space-4)',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-subtle)',
-              background: 'var(--cw-bg-surface)'
-            }}
-          >
+          <div className="cw-dash-section">
             <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Tasks + Responsibility</h2>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               No active Project Tasks assigned yet.
@@ -190,6 +174,7 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
           </div>
         </section>
       </div>
+      )
     ) : (
       <>
         <nav
@@ -202,20 +187,23 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
             borderBottom: '1px solid var(--cw-border-subtle)'
           }}
         >
-          {PRIMARY_PROJECT_TABS.map((tab) => {
+          {tabs.order.map((id) => {
+            const tab = PRIMARY_PROJECT_TABS.find((t) => t.id === id)!;
             const active = activeDestination === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
+                title={tabs.isFixed(tab.id) ? undefined : 'Drag to reorder, or press Ctrl+Shift with an arrow key'}
+                {...tabs.tabProps(tab.id)}
                 onClick={() => onSelectDestination(tab.id)}
                 style={{
                   padding: '8px 12px',
                   border: 'none',
-                  borderBottom: `2px solid ${active ? 'var(--cw-accent-primary)' : 'transparent'}`,
+                  borderBottom: `2px solid ${active ? 'var(--cw-selection)' : 'transparent'}`,
                   background: 'transparent',
-                  color: active ? 'var(--cw-accent-text)' : 'var(--cw-text-secondary)',
+                  color: active ? 'var(--cw-selection-text)' : 'var(--cw-text-secondary)',
                   font: 'inherit',
                   fontWeight: active ? 600 : 500,
                   cursor: 'pointer'
@@ -230,7 +218,8 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
             ariaLabel="More Project destinations"
             items={[
               { id: 'team', label: 'Team', onSelect: () => onSelectDestination('team') },
-              { id: 'contacts', label: 'Contacts', onSelect: () => onSelectDestination('contacts') }
+              { id: 'contacts', label: 'Contacts', onSelect: () => onSelectDestination('contacts') },
+              ...(tabs.customised ? [{ id: 'reset-tabs', label: 'Restore tab order', onSelect: tabs.reset }] : [])
             ]}
           />
         </nav>
@@ -238,4 +227,5 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
       </>
     )}
   </div>
-);
+  );
+};

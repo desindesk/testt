@@ -1,0 +1,8 @@
+Format / Extension,MIME Type,Metadata,Text Extraction,Preview,OCR / Media AI,Permission-Checked AI Read,Impl Status
+".txt, .md, .csv, .json","text/*, application/json",Yes,Yes (UTF-8),Yes,N/A,Yes (file-drop-and-attachments.test.ts),COMPLETE
+.pdf,application/pdf,Yes,Metadata / Basic,Browser/OS,OCR MISSING,Metadata Only,PARTIAL
+".png, .jpg, .webp, .svg",image/*,Yes,N/A,Yes,Vision Model MISSING,No,PARTIAL
+".docx, .xlsx, .pptx",application/vnd.openxmlformats-*,Yes,MISSING,OS Open,MISSING,Metadata Only,METADATA ONLY
+".mp3, .wav, .m4a",audio/*,Yes,MISSING,OS Open,Transcription MISSING,No,METADATA ONLY
+".mp4, .mov, .webm",video/*,Yes,MISSING,OS Open,Video AI MISSING,No,METADATA ONLY
+".dwg, .rvt, .psd, .ai, .fig, .skp",Creative/CAD proprietary,Yes (Detected App),Deferred (Spec Appendix A),OS Native Open,Deferred,Metadata Only,METADATA ONLY (BY DESIGN)

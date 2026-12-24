@@ -68,6 +68,25 @@ export interface BoundConnectionRecord {
   lastCheckpoint?: string;
   state: DesktopSourceStatus['state'];
   diagnosticMessage?: string;
+  /** Set for Project folders the server should know about. Holds how far that got. */
+  publication?: SourcePublication;
+}
+
+export interface SourcePublication {
+  done: boolean;
+  serverConnectionId?: string;
+  serverIdentityId?: string;
+}
+
+/** Everything needed to bring a connection back after a restart with the same identities and metadata. */
+export interface SourceConnectionSnapshot {
+  connection: Omit<BoundConnectionRecord, 'entriesByIdentityId'>;
+  entries: Array<{
+    identity: PhysicalIdentityRecord;
+    entry: BoundConnectionEntry;
+    inclusion: BoundInclusionState;
+    metadata?: SectionMetadataEntry;
+  }>;
 }
 
 export interface PhysicalIdentityRecord {
@@ -132,6 +151,9 @@ export class SourceCapabilityRegistry {
   private readonly sectionMetadata = new Map<string, SectionMetadataEntry>();
   private readonly derivedIndexCache = new Map<string, LocalFileMetadataSummary>();
   private readonly identityToConnections = new Map<string, Set<string>>();
+
+  /** Called after a connection, its files or their metadata changed, so the owner can save it. */
+  onConnectionChanged?: (connectionId: string) => void;
 
   constructor(
     private readonly utilityWorker?: UtilityWorkerCoordinator,
@@ -250,16 +272,42 @@ export class SourceCapabilityRegistry {
     scopeOwnership?: 'personal' | 'organisation';
   }): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
     const ticket = this.consumeValidTicket(params.selectionToken, params.contextId);
-
-    const connectionId = crypto.randomUUID();
-    const record: BoundConnectionRecord = {
-      connectionId,
+    return this.connectPath({
       contextId: params.contextId,
       rootPath: ticket.resolvedPath,
       providerKind: ticket.providerKind,
       sectionScope: params.sectionScope,
       scopeOwnership: params.scopeOwnership ?? 'organisation',
-      isFolderRoot: ticket.selectionKind === 'folder',
+      isFolderRoot: ticket.selectionKind === 'folder'
+    });
+  }
+
+  /** Main-process only: registers a folder this process has already validated. */
+  connectFolder(params: {
+    contextId: string;
+    folderPath: string;
+    providerKind: 'local_fs' | 'nas_smb';
+    sectionScope: BoundConnectionRecord['sectionScope'];
+    needsPublishing?: boolean;
+  }): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
+    return this.connectPath({
+      contextId: params.contextId,
+      rootPath: params.folderPath,
+      providerKind: params.providerKind,
+      sectionScope: params.sectionScope,
+      scopeOwnership: 'organisation',
+      isFolderRoot: true,
+      ...(params.needsPublishing ? { publication: { done: false } } : {})
+    });
+  }
+
+  private async connectPath(
+    base: Pick<BoundConnectionRecord, 'contextId' | 'rootPath' | 'providerKind' | 'sectionScope' | 'scopeOwnership' | 'isFolderRoot' | 'publication'>
+  ): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
+    const connectionId = crypto.randomUUID();
+    const record: BoundConnectionRecord = {
+      ...base,
+      connectionId,
       entriesByIdentityId: new Map(),
       lastCheckedAt: new Date().toISOString(),
       state: 'connected'
@@ -271,6 +319,74 @@ export class SourceCapabilityRegistry {
     const firstInclusionId =
       Array.from(record.entriesByIdentityId.values())[0]?.inclusionId ?? crypto.randomUUID();
     return Object.assign(record, { rootInclusionId: firstInclusionId });
+  }
+
+  snapshotConnection(connectionId: string): SourceConnectionSnapshot | null {
+    const conn = this.connections.get(connectionId);
+    // A single file that was taken out of its section leaves nothing worth bringing back.
+    if (!conn || (!conn.isFolderRoot && conn.entriesByIdentityId.size === 0)) return null;
+    const { entriesByIdentityId, ...connection } = conn;
+    return {
+      connection,
+      entries: Array.from(entriesByIdentityId).flatMap(([identityId, entry]) => {
+        const identity = this.physicalIdentities.get(identityId);
+        const inclusion = this.inclusions.get(entry.inclusionId);
+        const metadata = this.sectionMetadata.get(entry.inclusionId);
+        return identity && inclusion ? [{ identity, entry, inclusion, ...(metadata ? { metadata } : {}) }] : [];
+      })
+    };
+  }
+
+  restoreConnection({ connection, entries }: SourceConnectionSnapshot): void {
+    this.connections.set(connection.connectionId, {
+      ...connection,
+      entriesByIdentityId: new Map(entries.map(({ identity, entry }) => [identity.physicalIdentityId, entry]))
+    });
+    for (const { identity, inclusion, metadata } of entries) {
+      this.physicalIdentities.set(identity.physicalIdentityId, identity);
+      this.inclusions.set(inclusion.inclusionId, inclusion);
+      if (metadata) this.sectionMetadata.set(inclusion.inclusionId, metadata);
+      this.linkIdentityToConnection(identity.physicalIdentityId, connection.connectionId);
+    }
+  }
+
+  forgetConnection(connectionId: string): void {
+    const conn = this.connections.get(connectionId);
+    if (!conn) return;
+    for (const [identityId, entry] of conn.entriesByIdentityId) {
+      this.inclusions.delete(entry.inclusionId);
+      this.sectionMetadata.delete(entry.inclusionId);
+      this.derivedIndexCache.delete(identityId);
+      this.identityToConnections.get(identityId)?.delete(connectionId);
+    }
+    this.connections.delete(connectionId);
+    this.onConnectionChanged?.(connectionId);
+  }
+
+  /** Nothing one account registered stays in memory for the next. */
+  clear(): void {
+    for (const map of [this.selectionTickets, this.connections, this.physicalIdentities, this.inclusions,
+      this.sectionMetadata, this.derivedIndexCache, this.identityToConnections]) map.clear();
+  }
+
+  listFolderRoots(sectionScope: BoundConnectionRecord['sectionScope']): string[] {
+    return Array.from(this.connections.values())
+      .filter((conn) => conn.isFolderRoot && conn.sectionScope === sectionScope && conn.state !== 'disconnected' && !this.isCloudKind(conn.providerKind))
+      .map((conn) => conn.rootPath);
+  }
+
+  listUnpublished(): Array<{ connectionId: string; contextId: string; displayName: string; providerKind: StorageProviderKind; publication: SourcePublication }> {
+    return Array.from(this.connections.values()).flatMap((conn) =>
+      conn.publication && !conn.publication.done && conn.state !== 'disconnected'
+        ? [{ connectionId: conn.connectionId, contextId: conn.contextId, displayName: path.basename(conn.rootPath), providerKind: conn.providerKind, publication: conn.publication }]
+        : []);
+  }
+
+  setPublication(connectionId: string, publication: SourcePublication): void {
+    const conn = this.connections.get(connectionId);
+    if (!conn) return;
+    conn.publication = publication;
+    this.onConnectionChanged?.(connectionId);
   }
 
   getConnection(connectionId: string): BoundConnectionRecord {
@@ -508,6 +624,11 @@ export class SourceCapabilityRegistry {
       unavailableCode = scan.unavailableCode;
     }
 
+    // The person signed out or removed the folder while it was being read.
+    if (this.connections.get(connectionId) !== conn) {
+      return { entryCount: 0, ambiguousCount: 0, state: 'disconnected' };
+    }
+
     conn.lastCheckedAt = new Date().toISOString();
 
     if (unavailableReason) {
@@ -547,6 +668,7 @@ export class SourceCapabilityRegistry {
           this.derivedIndexCache.delete(id);
         }
       }
+      this.onConnectionChanged?.(connectionId);
       return { entryCount: conn.entriesByIdentityId.size, ambiguousCount: 0, state: conn.state };
     }
 
@@ -635,6 +757,7 @@ export class SourceCapabilityRegistry {
     conn.entriesByIdentityId = nextEntries;
     conn.diagnosticMessage = undefined;
     conn.state = ambiguousCount > 0 ? 'identity_ambiguous' : 'connected';
+    this.onConnectionChanged?.(connectionId);
     return { entryCount: conn.entriesByIdentityId.size, ambiguousCount, state: conn.state };
   }
 
@@ -666,6 +789,7 @@ export class SourceCapabilityRegistry {
         this.derivedIndexCache.delete(identityId);
       }
     }
+    this.onConnectionChanged?.(connectionId);
     return { disconnected: true };
   }
 
@@ -739,6 +863,7 @@ export class SourceCapabilityRegistry {
     if (surviving.length === 0) {
       this.derivedIndexCache.delete(inc.physicalIdentityId);
     }
+    this.onConnectionChanged?.(inc.connectionId);
     return { removed: true, survivingInclusionCount: surviving.length };
   }
 
@@ -755,6 +880,7 @@ export class SourceCapabilityRegistry {
     if (hiddenFromSection) {
       this.derivedIndexCache.delete(inc.physicalIdentityId);
     }
+    this.onConnectionChanged?.(inc.connectionId);
     return { updated: true, hiddenFromSection };
   }
 
@@ -802,6 +928,7 @@ export class SourceCapabilityRegistry {
           inc.availability = 'available';
         }
       }
+      this.onConnectionChanged?.(cid);
     }
 
     return {
@@ -874,6 +1001,7 @@ export class SourceCapabilityRegistry {
         updatedAt: new Date().toISOString()
       };
       this.sectionMetadata.set(inclusionId, next);
+      this.onConnectionChanged?.(inc.connectionId);
       return next;
     }
 
@@ -900,6 +1028,7 @@ export class SourceCapabilityRegistry {
       updatedAt: new Date().toISOString()
     };
     this.sectionMetadata.set(inclusionId, next);
+    this.onConnectionChanged?.(inc.connectionId);
     return next;
   }
 
@@ -942,6 +1071,7 @@ export class SourceCapabilityRegistry {
     }
     const existed = this.sectionMetadata.delete(inclusionId);
     this.derivedIndexCache.delete(inc.physicalIdentityId);
+    this.onConnectionChanged?.(inc.connectionId);
     return { discarded: existed };
   }
 

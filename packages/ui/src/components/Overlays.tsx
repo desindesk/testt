@@ -1,115 +1,320 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { anchorPanelEnd, anchorPanelStart } from './anchorPanel';
+import { useMenuDismissal, useTemporaryOverlay } from './useTemporaryOverlay';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Input, Menu as AntMenu, Modal, Typography, type MenuProps } from 'antd';
 import { Button } from './Button';
 
 export interface MenuItem {
   id: string;
   label: string;
+  icon?: React.ReactNode;
   danger?: boolean;
   disabled?: boolean;
+  clipboardShortcut?: 'C' | 'X' | 'V';
+  /** The Delete key runs this item. Use it only for a removal that is safe or that asks before acting. */
+  deleteShortcut?: boolean;
+  testId?: string;
   onSelect: () => void;
 }
 
+const ITEM_SELECTOR = 'li[role="menuitem"]:not([aria-disabled="true"])';
+/** Every focusable entry of a menu surface, Ant Design items and inline controls (reactions, Theme) alike. */
+const ENTRY_SELECTOR =
+  '[role="menuitem"]:not([aria-disabled="true"]):not(:disabled), [role="menuitemradio"]:not([aria-disabled="true"]):not(:disabled)';
+
+/** Arrow, Home and End move through every entry of the menu surface in reading order. */
+function moveMenuFocus(event: React.KeyboardEvent<HTMLElement>) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const entries = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(ENTRY_SELECTOR));
+  if (entries.length === 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const current = entries.findIndex((entry) => entry === document.activeElement || entry.contains(document.activeElement));
+  const last = entries.length - 1;
+  let next = 0;
+  if (event.key === 'End') next = last;
+  if (event.key === 'ArrowDown') next = (current + 1) % entries.length;
+  if (event.key === 'ArrowUp') next = current <= 0 ? last : current - 1;
+  entries[next]?.focus();
+}
+
+function shortcutHint(item: MenuItem): string | null {
+  if (item.disabled) return null;
+  if (item.id === 'rename') return 'F2';
+  if (item.deleteShortcut) return 'Del';
+  if (item.clipboardShortcut) return `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+${item.clipboardShortcut}`;
+  return null;
+}
+
+/** Converts shared menu items to official Ant Design Menu items (danger, disabled, icon and shortcut extra). */
+function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: React.ReactNode }): MenuProps['items'] {
+  const result: NonNullable<MenuProps['items']> = [];
+  for (const item of items) {
+    const hint = shortcutHint(item);
+    result.push({
+      key: item.id,
+      label: item.label,
+      icon: item.icon,
+      danger: item.danger,
+      disabled: item.disabled,
+      extra: hint ? <kbd aria-hidden="true" className="cw-menu-kbd">{hint}</kbd> : undefined,
+      ...(item.testId ? { 'data-testid': item.testId } : {})
+    } as NonNullable<MenuProps['items']>[number]);
+    if (inlineAfter?.id === item.id) {
+      result.push({ type: 'group', key: `${item.id}-inline`, label: inlineAfter.content });
+    }
+  }
+  return result;
+}
+
+/** The official Ant Design Menu used inside every shared menu surface. */
+const SharedMenu: React.FC<{
+  ariaLabel?: string;
+  /** `group` when the menu sits inside a larger role="menu" surface that also holds other entries. */
+  role?: 'menu' | 'group';
+  items: MenuItem[];
+  inlineAfter?: { id: string; content: React.ReactNode };
+  onChoose: (item: MenuItem) => void;
+}> = ({ ariaLabel, role = 'menu', items, inlineAfter, onChoose }) => (
+  <AntMenu
+    role={role}
+    aria-label={ariaLabel}
+    mode="vertical"
+    selectable={false}
+    className="cw-shared-menu"
+    style={{ borderInlineEnd: 0, background: 'transparent' }}
+    items={toAntItems(items, inlineAfter)}
+    onClick={({ key }) => {
+      const item = items.find((candidate) => candidate.id === key);
+      if (item && !item.disabled) onChoose(item);
+    }}
+  />
+);
+
 export const PopoverMenu: React.FC<{
-  triggerLabel: React.ReactNode;
+  triggerLabel: React.ReactNode | ((open: boolean) => React.ReactNode);
+  triggerClassName?: string;
+  triggerTitle?: string;
+  triggerVariant?: 'primary' | 'ghost';
+  triggerTestId?: string;
+  disabled?: boolean;
+  align?: 'start' | 'end';
+  menuWidth?: number;
+  inlineAfter?: { id: string; content: React.ReactNode };
   ariaLabel: string;
   header?: React.ReactNode;
   items: MenuItem[];
-}> = ({ triggerLabel, ariaLabel, header, items }) => {
+}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, disabled, align = 'end', menuWidth = 240, inlineAfter, ariaLabel, header, items }) => {
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useMenuDismissal(open, () => setOpen(false));
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        const triggerBtn = containerRef.current?.querySelector('button');
-        setOpen(false);
-        triggerBtn?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
+  useLayoutEffect(() => {
+    if (open) menuRef.current?.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus({ preventScroll: true });
   }, [open]);
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', display: 'inline-block' }}>
+    <div
+      ref={containerRef}
+      style={{ position: 'relative', display: 'inline-block' }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <Button
-        variant="ghost"
+        className={triggerClassName}
+        variant={triggerVariant}
+        disabled={disabled}
+        data-testid={triggerTestId}
         size="sm"
         aria-label={ariaLabel}
+        title={triggerTitle}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
       >
-        {triggerLabel}
+        {typeof triggerLabel === 'function' ? triggerLabel(open) : triggerLabel}
       </Button>
       {open ? (
-        <div
-          role="menu"
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 'calc(100% + 4px)',
-            minWidth: '216px',
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-strong)',
-            borderRadius: 'var(--cw-radius-md)',
-            boxShadow: 'var(--cw-shadow-md)',
-            padding: '4px',
-            zIndex: 30
-          }}
-        >
-          {header ? (
-            <div
-              style={{
-                padding: '8px 10px',
-                borderBottom: '1px solid var(--cw-border-subtle)',
-                marginBottom: '4px'
-              }}
-            >
-              {header}
-            </div>
-          ) : null}
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              className="cw-menu-item"
-              disabled={item.disabled}
-              onClick={() => {
+        <div ref={align === 'start' ? anchorPanelStart : anchorPanelEnd} className="cw-menu-panel" style={{ position: 'absolute', width: menuWidth }}>
+          {header ? <div className="cw-menu-panel-header">{header}</div> : null}
+          <div ref={menuRef} onKeyDownCapture={moveMenuFocus}>
+            <SharedMenu
+              ariaLabel={ariaLabel}
+              items={items}
+              inlineAfter={inlineAfter}
+              onChoose={(item) => {
                 setOpen(false);
                 item.onSelect();
               }}
-              style={{
-                display: 'block',
-                width: '100%',
-                textAlign: 'left',
-                padding: '7px 10px',
-                border: 'none',
-                borderRadius: 'var(--cw-radius-sm)',
-                background: 'transparent',
-                color: item.danger ? 'var(--cw-status-danger-text)' : 'var(--cw-text-primary)',
-                font: 'inherit',
-                fontSize: '13px',
-                cursor: item.disabled ? 'not-allowed' : 'pointer',
-                opacity: item.disabled ? 0.5 : 1
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
+            />
+          </div>
         </div>
       ) : null}
+    </div>
+  );
+};
+
+export function contextMenuKeyboardAnchor(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.target !== event.currentTarget || event.repeat ||
+    !((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu')) return null;
+  event.preventDefault();
+  const bounds = event.currentTarget.getBoundingClientRect();
+  return { x: bounds.left + Math.min(bounds.width / 2, 160), y: bounds.top + bounds.height / 2 };
+}
+
+export function runSelectionShortcut(
+  event: React.KeyboardEvent<HTMLElement>,
+  selectVisible: () => void,
+  clear: () => void
+): boolean {
+  if (event.target !== event.currentTarget || event.nativeEvent.isComposing || event.defaultPrevented) return false;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    clear();
+    return true;
+  }
+  const modifier = /Mac/.test(navigator.platform) ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+  if (!modifier || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'a' || window.getSelection()?.toString()) return false;
+  event.preventDefault();
+  selectVisible();
+  return true;
+}
+
+export function runContextActionShortcut(
+  event: React.KeyboardEvent<HTMLElement>,
+  getItems: () => MenuItem[],
+  clipboardAvailable = true
+): boolean {
+  if (event.target !== event.currentTarget || event.repeat || event.nativeEvent.isComposing ||
+    event.altKey || event.shiftKey) return false;
+  const mac = /Mac/.test(navigator.platform);
+  const rename = event.key === 'F2' && !event.ctrlKey && !event.metaKey;
+  const remove = event.key === 'Delete' && !event.ctrlKey && !event.metaKey;
+  const key = event.key.toUpperCase();
+  const clipboard = clipboardAvailable && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+    (key === 'C' || key === 'X' || key === 'V');
+  if (!rename && !remove && !clipboard) return false;
+  if (clipboard && window.getSelection()?.toString()) return false;
+  const action = getItems().find((item) => !item.disabled &&
+    (rename ? item.id === 'rename' : remove ? item.deleteShortcut === true : item.clipboardShortcut === key));
+  if (!action) return false;
+  event.preventDefault();
+  action.onSelect();
+  return true;
+}
+
+export interface ContextMenuProps {
+  open: boolean;
+  x: number;
+  y: number;
+  ariaLabel: string;
+  items: MenuItem[];
+  header?: React.ReactNode;
+  onClose: () => void;
+}
+
+/**
+ * Shared floating context menu positioned at pointer or keyboard anchor coordinates.
+ * Renders above app surfaces using Design System surface, border, radius, and destructive tokens.
+ */
+export const ContextMenu: React.FC<ContextMenuProps> = ({ open, x, y, ariaLabel, items, header, onClose }) => {
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const visible = open && items.length > 0;
+  const closeRef = useRef(onClose);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  useTemporaryOverlay(visible, {
+    contains: (path) => menuRef.current !== null && path.includes(menuRef.current),
+    dismiss: (reason) => {
+      if (reason === 'escape') returnFocusRef.current?.focus({ preventScroll: true });
+      onClose();
+    }
+  });
+
+  useEffect(() => {
+    if (!visible) return;
+    const onScrollOrResize = (event: Event) => {
+      if (!menuRef.current || !event.composedPath().includes(menuRef.current)) closeRef.current();
+    };
+    // Only a person's own scrolling closes the menu. Content that moves by itself, such as a new message, does not.
+    const scrolling = { capture: true, passive: true };
+    window.addEventListener('resize', onScrollOrResize);
+    window.addEventListener('wheel', onScrollOrResize, scrolling);
+    window.addEventListener('touchmove', onScrollOrResize, scrolling);
+    return () => {
+      window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('wheel', onScrollOrResize, scrolling);
+      window.removeEventListener('touchmove', onScrollOrResize, scrolling);
+    };
+  }, [visible]);
+
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const active = document.activeElement;
+    returnFocusRef.current = active instanceof HTMLElement ? active : null;
+    return () => { returnFocusRef.current = null; };
+  }, [visible]);
+
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!visible || !menu) return;
+    const { width, height } = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - height - 8))}px`;
+    if (!menu.contains(document.activeElement)) {
+      const firstItem = menu.querySelector<HTMLElement>(ITEM_SELECTOR) ?? menu.querySelector<HTMLElement>(ENTRY_SELECTOR);
+      (firstItem ?? menu).focus({ preventScroll: true });
+    }
+  }, [visible, x, y, items]);
+
+  if (!visible) return null;
+
+  const onMenuKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Tab') {
+      returnFocusRef.current?.focus({ preventScroll: true });
+      onClose();
+      return;
+    }
+    moveMenuFocus(event);
+  };
+
+  return (
+    <div
+      ref={menuRef}
+      className="cw-context-menu cw-menu-panel"
+      tabIndex={-1}
+      // With a header (such as quick reactions) the whole surface is the menu and the item list is a group in it.
+      role={header ? 'menu' : undefined}
+      aria-label={header ? ariaLabel : undefined}
+      onKeyDownCapture={onMenuKey}
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      style={{
+        position: 'fixed',
+        maxWidth: 'calc(100vw - 16px)',
+        maxHeight: 'calc(100dvh - 16px)',
+        minWidth: 'min(200px, calc(100vw - 16px))',
+        overflow: 'auto'
+      }}
+    >
+      {header}
+      <SharedMenu
+        role={header ? 'group' : 'menu'}
+        ariaLabel={header ? undefined : ariaLabel}
+        items={items}
+        onChoose={(item) => {
+          onClose();
+          item.onSelect();
+        }}
+      />
     </div>
   );
 };
@@ -118,65 +323,58 @@ export interface DialogProps {
   open: boolean;
   title: string;
   description?: string;
+  dismissOnOutsidePointer?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }
 
-export const Dialog: React.FC<DialogProps> = ({ open, title, description, onClose, children }) => {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+const FIRST_FIELD = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])';
 
-  if (!open) return null;
+/**
+ * Official Ant Design Modal. Blocking dialogs keep antd's mask, focus trap and Escape handling and are not closed by
+ * an outside click, so typed input survives. `dismissOnOutsidePointer` gives a modeless panel without a mask that an
+ * outside pointer press or Escape closes.
+ */
+export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismissOnOutsidePointer = false, onClose, children }) => {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useTemporaryOverlay(open && dismissOnOutsidePointer, {
+    contains: (eventPath) => Boolean(panelRef.current && eventPath.includes(panelRef.current)),
+    dismiss: () => onCloseRef.current()
+  });
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="cw-dialog-title"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(15, 23, 42, 0.48)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 'var(--cw-space-4)',
-        zIndex: 50
+    <Modal
+      open={open}
+      title={title}
+      footer={null}
+      width={480}
+      centered
+      destroyOnHidden
+      mask={dismissOnOutsidePointer ? false : { closable: false }}
+      keyboard={!dismissOnOutsidePointer}
+      onCancel={() => onCloseRef.current()}
+      wrapClassName={dismissOnOutsidePointer ? 'cw-modeless-dialog' : undefined}
+      modalRender={(node) => <div ref={panelRef}>{node}</div>}
+      afterOpenChange={(visible) => {
+        // Start in the first field, as before, unless the person has already moved into one.
+        const panel = panelRef.current;
+        const active = document.activeElement;
+        if (!visible || !panel || (active && panel.contains(active) && active.matches(FIRST_FIELD))) return;
+        panel.querySelector<HTMLElement>(FIRST_FIELD)?.focus({ preventScroll: true });
       }}
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '480px',
-          background: 'var(--cw-bg-surface)',
-          border: '1px solid var(--cw-border-subtle)',
-          borderRadius: 'var(--cw-radius-lg)',
-          boxShadow: 'var(--cw-shadow-lg)',
-          padding: 'var(--cw-space-6)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 'var(--cw-space-4)'
-        }}
-      >
-        <div>
-          <h2 id="cw-dialog-title" style={{ margin: 0, fontSize: '17px', fontWeight: 600 }}>
-            {title}
-          </h2>
-          {description ? (
-            <p style={{ margin: '6px 0 0', color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
-              {description}
-            </p>
-          ) : null}
-        </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+        {description ? (
+          <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
+            {description}
+          </Typography.Paragraph>
+        ) : null}
         {children}
       </div>
-    </div>
+    </Modal>
   );
 };
 
@@ -204,23 +402,14 @@ export const ConfirmDialog: React.FC<{
           <label htmlFor="cw-confirm-typed" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>
             Type <strong>{requiredTypedMatch}</strong> to confirm:
           </label>
-          <input
+          <Input
             id="cw-confirm-typed"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '8px 10px',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-strong)',
-              background: 'var(--cw-bg-surface)',
-              color: 'var(--cw-text-primary)',
-              font: 'inherit'
-            }}
           />
         </div>
       ) : null}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>

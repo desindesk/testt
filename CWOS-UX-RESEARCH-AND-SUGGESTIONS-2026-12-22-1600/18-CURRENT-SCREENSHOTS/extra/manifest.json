@@ -1,0 +1,515 @@
+{
+ "manifest": [
+  {
+   "set": "extra",
+   "file": "01-project-more-menu.png",
+   "name": "project-more-menu",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [
+     "Close tip 14x14"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/600": 37,
+     "14/400": 115,
+     "13.5/400": 6,
+     "12/400": 73,
+     "13/400": 3,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 167,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "extra",
+   "file": "02-project-contacts.png",
+   "name": "project-contacts",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 16/600 People",
+     "H2 16/600 Companies"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 7,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 15,
+     "13.5/400": 6,
+     "12/400": 2,
+     "13/400": 3,
+     "20/600": 1,
+     "14/500": 6,
+     "16/600": 2
+    },
+    "controls": 42,
+    "primary": []
+   }
+  },
+  {
+   "set": "extra",
+   "file": "03-project-team.png",
+   "name": "project-team",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Interiors\n3 members\nEdit ."
+    ],
+    "small": [
+     "Interiors\n3 members\nEdit 205x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 17/600 Project Team",
+     "H3 15/600 Members",
+     "H3 15/600 Teams"
+    ],
+    "btnH": [
+     22,
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 13,
+     "13.5/400": 6,
+     "12/400": 13,
+     "13/400": 4,
+     "20/600": 1,
+     "14/500": 6,
+     "17/600": 1,
+     "15/600": 2,
+     "14/700": 4
+    },
+    "controls": 40,
+    "primary": [
+     "+ Add Members rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "extra",
+   "file": "04-link-team-dialog.png",
+   "name": "link-team-dialog",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Interiors\n3 members\nEdit ."
+    ],
+    "small": [
+     "Interiors\n3 members\nEdit 205x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H2 17/600 Project Team",
+     "H3 15/600 Members",
+     "H3 15/600 Teams"
+    ],
+    "btnH": [
+     22,
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "12/400": 13,
+     "13/400": 4,
+     "20/600": 1,
+     "14/500": 6,
+     "17/600": 1,
+     "15/600": 2,
+     "14/700": 4,
+     "16/600": 1
+    },
+    "controls": 45,
+    "primary": [
+     "+ Add Members rgb(24, 33, 55)",
+     "Add Team rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "extra",
+   "file": "05-work-space-more-menu.png",
+   "name": "work-space-more-menu",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/600": 37,
+     "14/400": 115,
+     "13.5/400": 6,
+     "12/400": 73,
+     "13/400": 3,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 167,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "extra",
+   "file": "06-work-space-column-tools.png",
+   "name": "work-space-column-tools",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/600": 37,
+     "14/400": 112,
+     "13.5/400": 6,
+     "12/400": 73,
+     "13/400": 3,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 164,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "extra",
+   "file": "07-project-archived-no-message.png",
+   "name": "project-archived-no-message",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Active 38x22",
+     "Archived 54x22",
+     "Trash 32x22",
+     "Move section Residential up 23x24",
+     "Move section Residential down 23x24",
+     "Move section Cultural & Civic up 23x24",
+     "Move section Cultural & Civic down 23x24",
+     "Move section Commercial up 23x24",
+     "Move section Commercial down 23x24"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Projects"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/600": 1,
+     "14/400": 38,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 3,
+     "20/600": 1,
+     "14/500": 14,
+     "16/600": 1
+    },
+    "controls": 78,
+    "primary": [
+     "+ New Project rgb(24, 33, 55)",
+     "Archive Project rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "extra",
+   "file": "08-connections-storage.png",
+   "name": "connections-storage",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "General 48x22",
+     "Connections 77x22",
+     "Subscription & Billing 133x22",
+     "Organisation Management 166x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 Organisation Settings"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 5,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 10,
+     "13.5/400": 6,
+     "12/400": 9,
+     "13/400": 8,
+     "20/700": 1,
+     "14/700": 4
+    },
+    "controls": 30,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

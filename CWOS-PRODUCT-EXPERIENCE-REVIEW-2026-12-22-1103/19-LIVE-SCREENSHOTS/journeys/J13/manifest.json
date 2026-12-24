@@ -1,0 +1,140 @@
+{
+ "manifest": [
+  {
+   "set": "journeys/J13",
+   "file": "01-panel.png",
+   "name": "panel",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H2 14/700 NOTIFICATIONS",
+     "H1 29/600 Good morning, Karthik Subramanian."
+    ],
+    "btnH": [
+     24,
+     32,
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/400": 1,
+     "12/600": 2,
+     "13/500": 1,
+     "14/700": 1,
+     "14/400": 7,
+     "11/600": 1,
+     "11/400": 1,
+     "13/400": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 16,
+    "primary": []
+   }
+  },
+  {
+   "set": "journeys/J13",
+   "file": "02-end.png",
+   "name": "end",
+   "note": "completed",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H2 14/700 NOTIFICATIONS",
+     "H1 29/600 Good morning, Karthik Subramanian."
+    ],
+    "btnH": [
+     24,
+     32,
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/400": 1,
+     "12/600": 2,
+     "13/500": 1,
+     "14/700": 1,
+     "14/400": 7,
+     "11/600": 1,
+     "11/400": 1,
+     "13/400": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 16,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

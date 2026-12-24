@@ -1,0 +1,119 @@
+{
+ "manifest": [
+  {
+   "set": "probe2-tasks",
+   "file": "01-group-by-open.png",
+   "name": "group-by-open",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Recently deleted 254x21"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Tasks",
+     "H2 13/600 In Progress 3",
+     "H2 13/600 Not Started 6"
+    ],
+    "btnH": [
+     21,
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 13,
+     "13/600": 7,
+     "12/400": 9,
+     "12/600": 3,
+     "14/400": 34,
+     "13.5/400": 6,
+     "13/400": 37,
+     "20/600": 1,
+     "12/700": 12,
+     "14/600": 1
+    },
+    "controls": 50,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe2-tasks",
+   "file": "02-status-dropdown.png",
+   "name": "status-dropdown",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Tasks",
+     "H2 13/600 In Progress 3",
+     "H2 13/600 Not Started 6"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 13,
+     "13/600": 7,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 19,
+     "13.5/400": 6,
+     "13/400": 37,
+     "20/600": 1,
+     "12/700": 12,
+     "14/600": 1
+    },
+    "controls": 42,
+    "primary": [
+     "+ New Task rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

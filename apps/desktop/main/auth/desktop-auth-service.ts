@@ -4,6 +4,8 @@ import http from 'node:http';
 import path from 'node:path';
 import {
   DesktopAuthStateSummary,
+  ProveDesktopIdentityInput,
+  ProveDesktopIdentityResult,
   StartDesktopAuthInput
 } from '@cwos/desktop-contracts';
 import { DomainError, sanitizeProtectedDeepLinkPath } from '@cwos/domain';
@@ -44,6 +46,15 @@ export interface DesktopAuthBackendClient {
       activeMembership?: DesktopEstablishedMembership | null;
     };
   }>;
+  /** Sends proof for the current session. It returns nothing the renderer could use. */
+  proveIdentity(input: {
+    purpose: 'reauthenticate' | 'link';
+    provider: 'google' | 'microsoft';
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+    sessionToken: string;
+  }): Promise<ProveDesktopIdentityResult>;
   signOut(sessionToken: string): Promise<void>;
 }
 
@@ -89,6 +100,8 @@ interface PendingPkceAttempt {
   pendingInviteToken: string | null;
   expiresAtMs: number;
   consumed: boolean;
+  /** Set when the browser visit confirms the current session instead of opening a new one. */
+  proof?: { input: ProveDesktopIdentityInput; sessionToken: string; settle: (result: ProveDesktopIdentityResult) => void };
 }
 
 /**
@@ -261,7 +274,10 @@ export class DesktopAuthService {
     if (this.callbackServer) {
       const srv = this.callbackServer;
       this.callbackServer = null;
-      await new Promise<void>((resolve) => srv.close(() => resolve()));
+      // Called from inside the callback request: awaiting close() would wait on that same open connection
+      // and the browser would never receive its response. Stop accepting; the in-flight reply still completes.
+      srv.close();
+      srv.closeIdleConnections();
     }
   }
 
@@ -306,6 +322,7 @@ export class DesktopAuthService {
   }
 
   async cancelAuth(): Promise<DesktopAuthStateSummary> {
+    this.pendingAttempt?.proof?.settle({ proven: false, message: 'Confirmation was cancelled.' });
     this.pendingAttempt = null;
     this.status = this.activeSession ? 'authenticated' : 'cancelled';
     this.errorMessage = this.activeSession ? null : 'Sign-in was cancelled.';
@@ -353,6 +370,19 @@ export class DesktopAuthService {
     // Consume immediately before async token exchange to neutralize concurrent/duplicate callbacks!
     attempt.consumed = true;
 
+    if (attempt.proof) {
+      this.pendingAttempt = null;
+      const { input, sessionToken, settle } = attempt.proof;
+      const code = parsed.searchParams.get('code');
+      const result: ProveDesktopIdentityResult = code
+        ? await this.options.backendClient.proveIdentity({ ...input, code, codeVerifier: attempt.codeVerifier, redirectUri: attempt.redirectUri, sessionToken })
+            .catch(() => ({ proven: false as const, message: 'The service could not be reached. Try again.' }))
+        : { proven: false, message: 'Confirmation was cancelled in the browser.' };
+      settle(result);
+      await this.closeCallbackServer();
+      return this.getSanitizedAuthState();
+    }
+
     const oauthError = parsed.searchParams.get('error');
     if (oauthError) {
       this.pendingAttempt = null;
@@ -387,6 +417,30 @@ export class DesktopAuthService {
     await this.acceptBackendSession(established, deviceId);
     await this.closeCallbackServer();
     return this.getSanitizedAuthState();
+  }
+
+  /** Opens the provider in the system browser and waits for the answer, for up to the attempt's lifetime. */
+  async proveIdentity(input: ProveDesktopIdentityInput): Promise<ProveDesktopIdentityResult> {
+    const session = this.getActiveSessionForMainProcess();
+    if (!session) return { proven: false, message: 'Sign in again to continue.' };
+    this.pendingAttempt?.proof?.settle({ proven: false, message: 'Confirmation was replaced by a newer request.' });
+    const redirectUri = await this.ensureLoopbackCallbackServer();
+    const challenge = await this.options.backendClient.startPkce({ provider: input.provider, mode: 'signin', redirectUri, promptLogin: true });
+    const ttlMs = this.options.authAttemptTtlMs ?? 5 * 60 * 1000;
+    const outcome = new Promise<ProveDesktopIdentityResult>((resolve) => {
+      const timer = setTimeout(() => {
+        this.pendingAttempt = null;
+        void this.closeCallbackServer();
+        resolve({ proven: false, message: 'Confirmation expired. Try again.' });
+      }, ttlMs);
+      this.pendingAttempt = {
+        state: challenge.state, nonce: challenge.nonce, codeVerifier: challenge.codeVerifier, redirectUri, mode: 'signin',
+        pendingDeepLinkPath: null, pendingInviteToken: null, expiresAtMs: this.getNowMs() + ttlMs, consumed: false,
+        proof: { input, sessionToken: session.sessionToken, settle: (result) => { clearTimeout(timer); resolve(result); } }
+      };
+    });
+    await this.options.openExternalUrl(challenge.authorizationUrl);
+    return outcome;
   }
 
   async refreshBackendMembership(

@@ -68,8 +68,11 @@ describe('File Connection Engine Native Validation Harness (FILE-NAS-01)', () =>
     expect(certainMatch.status).toBe('certain');
 
     // Replace with brand-new file under the OLD name => different inode => MUST return ambiguous, never certain!
+    // The new file exists before the old one goes, because Linux gives a freed inode to the next file at once.
+    const replacement = path.join(root, 'incoming.tmp');
+    await fs.writeFile(replacement, 'COMPLETELY-DIFFERENT-FILE');
     await fs.unlink(renamed);
-    await fs.writeFile(fileA, 'COMPLETELY-DIFFERENT-FILE');
+    await fs.rename(replacement, fileA);
     const afterSwap = await monitor.reconcileSource('conn-1', root, 'nas_smb');
     expect(afterSwap.availability).toBe('identity_ambiguous');
     expect(afterSwap.ambiguousNames).toContain('Section-A.pdf');

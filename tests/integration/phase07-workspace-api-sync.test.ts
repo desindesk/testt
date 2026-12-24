@@ -134,6 +134,20 @@ describe('Phase 07 Integration — Work Space, Approved Stages, Preferences, Pin
       })
     });
     expect(setStages.status).toBe(201);
+    const configured = (await setStages.json()) as { stages: Array<{ id: string; label: string }> };
+    const reordered = await req('/v1/sources/orgs/stages', {
+      method: 'POST',
+      headers: owner.headers,
+      body: JSON.stringify({ stages: [
+        { label: 'Technical Design', sortOrder: 0, isActive: true },
+        { label: 'Concept', sortOrder: 1, isActive: true }
+      ] })
+    });
+    expect(reordered.status).toBe(201);
+    const updated = (await reordered.json()) as { stages: Array<{ id: string; label: string }> };
+    expect(updated.stages.find((stage) => stage.label === 'Concept')?.id)
+      .toBe(configured.stages.find((stage) => stage.label === 'Concept')?.id);
+
 
     // Editor creates Project (gets Full Access) & grants View to Viewer
     const pRes = await req('/v1/projects', {
@@ -260,6 +274,24 @@ describe('Phase 07 Integration — Work Space, Approved Stages, Preferences, Pin
       })
     });
 
+    const conceptId = configured.stages.find((stage) => stage.label === 'Concept')!.id;
+    const renamePath = `/v1/sources/orgs/stages/${conceptId}`;
+    const renameBody = JSON.stringify({ expectedLabel: 'Concept', label: 'Schematic' });
+    expect((await req(renamePath, { method: 'PATCH', headers: editor.headers, body: renameBody })).status).toBe(403);
+    const renamed = await req(renamePath, { method: 'PATCH', headers: owner.headers, body: renameBody });
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toMatchObject({
+      stageAliases: { Concept: 'Schematic' },
+      stages: expect.arrayContaining([expect.objectContaining({ id: conceptId, label: 'Schematic' })])
+    });
+    expect((await req(renamePath, { method: 'PATCH', headers: owner.headers, body: renameBody })).status).toBe(409);
+    const historicLabel = await req(`/v1/sources/inclusions/${incBrief}/metadata`, {
+      method: 'PATCH',
+      headers: editor.headers,
+      body: JSON.stringify({ stage: 'Concept' })
+    });
+    expect(historicLabel.status).toBe(200);
+
     // View-only member blocked from editing Work Space metadata
     const viewEditDenied = await req(`/v1/sources/inclusions/${incPlan}/metadata`, {
       method: 'PATCH',
@@ -279,6 +311,7 @@ describe('Phase 07 Integration — Work Space, Approved Stages, Preferences, Pin
       };
     };
     expect(wsJson.dashboardSummary.totalVisibleFiles).toBe(2);
+    expect(wsJson.dashboardSummary.byStage).toContainEqual({ label: 'Schematic', count: 2 });
     expect(wsJson.dashboardSummary.byProgress).toContainEqual({ label: 'Not set', count: 1 });
     expect(wsJson.dashboardSummary.byProgress).toContainEqual({ label: 'In Progress', count: 1 });
     expect(wsJson.dashboardSummary.byProgress.find((b) => b.label === 'Not Started')).toBeUndefined();

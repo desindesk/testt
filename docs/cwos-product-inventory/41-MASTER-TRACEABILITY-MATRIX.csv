@@ -1,0 +1,47 @@
+Trace ID,Requirement ID,Source Spec,Section,Pages,Implementation,Enforcement Boundary,Test Reference,Impl Status,Req Status
+TRACE-001,RULE-PROD-001,Product Spec v5,§1-§2,PAGE-WS-001;PAGE-LIB-001,apps/api/src/modules/sources/,API + Desktop IPC,phase06-file-connection-engine.test.ts,COMPLETE,LOCKED
+TRACE-002,RULE-PROD-002,Product Spec v5,"§2, §4.2",PAGE-HOME-001,apps/api/src/modules/organisations/,API + UI,phase04-home-and-shell.test.ts,COMPLETE,LOCKED
+TRACE-003,RULE-PROD-003,Product Spec v5,§1-§2,All,apps/api/src/modules/,Database + API,phase05-projects-team-access.test.ts,COMPLETE,LOCKED
+TRACE-004,RULE-PROD-004,Product Spec v5,§3A.1,PAGE-AUTH-001;PAGE-PROF-001,apps/api/src/modules/identity/identity.service.ts,API + DB Unique,phase01-auth-identity-prehome.test.ts,COMPLETE,LOCKED
+TRACE-005,RULE-PROD-005,Product Spec v5,§3A.1,PAGE-AUTH-001,apps/api/src/modules/identity/,OAuth Scope,phase01-auth-identity-prehome.test.ts,COMPLETE,LOCKED
+TRACE-006,RULE-PROD-006,Product Spec v5,§3A.2,PAGE-AUTH-004;PAGE-ORG-001,database/migrations/0001_phase00_foundation.sql,DB Trigger + API,identity-and-governance.test.ts,COMPLETE,LOCKED
+TRACE-007,RULE-PROD-007,Product Spec v5,§3A.4-§3A.5,PAGE-ORG-001;SYS-ERR-001,packages/domain/src/billing/billing.ts,Policy + API,domain-policy-and-billing.test.ts,COMPLETE,LOCKED
+TRACE-008,RULE-PROD-008,Decision Register (PROD-BILL-50),§3,PAGE-ORG-001,packages/domain/src/billing/billing.ts,Domain + API,domain-policy-and-billing.test.ts,COMPLETE,APPROVED AMENDMENT
+TRACE-009,RULE-PROD-009,Product Spec v5,"§6.2, §8.2, §22",PAGE-PTM-001;All Project Pages,packages/domain/src/policy/policy-engine.ts,Policy Engine + API + IPC,domain-policy-and-billing.test.ts,COMPLETE,LOCKED
+TRACE-010,RULE-PROD-010,Product Spec v5,"§5.2, §16, §20.2, §21, §22",PAGE-BRD-001;PAGE-TASK-001;PAGE-AI-001,apps/api/src/modules/boards-pins/; tasks/; reminders/,API + Policy,phase16-boards-pins-api.test.ts,COMPLETE,LOCKED
+TRACE-011,RULE-PROD-011,Master Directive CHG-03,§§8-10,PAGE-PROJ-001;DLG-PROJ-001,apps/api/src/modules/sources/sources.module.ts; apps/web/src/App.tsx,API + UI,storage-first-local-disk.test.ts,COMPLETE,APPROVED AMENDMENT
+TRACE-012,RULE-PROD-012,Product Spec v5,§10-§15,PAGE-WS-001;PAGE-DOCS-001;PAGE-LIB-001,apps/desktop/main/operations/file-operations-broker.ts,Desktop Broker + API,phase06-file-connection-engine.test.ts,COMPLETE,LOCKED
+TRACE-013,RULE-PROD-013,Product Spec v5,"§10-§15, §22",PAGE-WS-001;DLG-WS-002,apps/desktop/main/operations/file-operations-broker.ts,Desktop Main + LocalSqliteStore,phase09-documents-permission-and-fs.test.ts,COMPLETE,LOCKED
+TRACE-014,RULE-PROD-014,Product Spec v5,§14,PAGE-LIB-001;PAGE-LIB-002,apps/desktop/main/operations/file-operations-broker.ts,Desktop Broker + Policy,phase10-library-master-protection-fs.test.ts,COMPLETE,LOCKED
+TRACE-015,RULE-PROD-015,Product Spec v5 + Pin Amendment,§5.1,PAGE-MYWK-001 (Sidebar),packages/ui/src/shell/NonHomeShell.tsx,UI + API,phase16-boards-pins-api.test.ts,PARTIAL,APPROVED AMENDMENT
+TRACE-016,RULE-PROD-016,Approved Amendment CHG-04,§5.2,PAGE-BRD-001,apps/api/src/modules/boards-pins/boards-pins.module.ts,API + Policy,boards-live-progress.test.tsx,COMPLETE,APPROVED AMENDMENT
+TRACE-017,RULE-PROD-017,Approved Amendment 2026-12-16 (CHG-02),AGENTS.md,PAGE-CHAT-001,apps/api/src/modules/chat/; packages/ui/src/chat/,API + Policy + UI,chat-layout-drag.test.tsx,COMPLETE,APPROVED AMENDMENT
+TRACE-018,RULE-PROD-018,Product Spec v5,§17-§18,PAGE-SCH-001;PAGE-MTG-001,apps/api/src/modules/schedule/; meetings/,API + Worker,phase13-schedule-api.test.ts,COMPLETE,LOCKED
+TRACE-019,RULE-PROD-019,Product Spec v5,§21.1,PAGE-AI-001,apps/api/src/modules/search-ai/search-ai.module.ts,API + FTS,phase22-search-runtime.test.ts,PARTIAL,LOCKED
+TRACE-020,RULE-PROD-020,Product Spec v5 + Tech §36,§23,SYS-ERR-002;DLG-SYNC-001,packages/domain/src/offline/lease.ts; sqlite-store.ts,HMAC Lease + Local Store,phase03-offline-security-and-sqlite.test.ts,COMPLETE,LOCKED
+TRACE-021,RULE-PROD-021,AGENTS.md Adaptive Refinement,Stages,PAGE-WS-001;DLG-WS-001,packages/ui/src/projects/InlineStageEditor.tsx; apps/api/src/modules/organisations/,API + UI,adaptive-stage-editor.test.tsx,COMPLETE,APPROVED AMENDMENT
+TRACE-022,RULE-PROD-022,Master Directive CHG-05,§§40-44,PAGE-ORG-001;PAGE-AI-001,packages/domain/src/billing/ (domain only),NOT ENFORCED AT API,wp05-to-wp10-platform-engines.test.tsx,PARTIAL,APPROVED AMENDMENT
+TRACE-023,RULE-PROD-023,Master Directive CHG-06,§§45-51,PAGE-ADMIN-001,packages/ui/src/control-center/ControlCenterWorkspace.tsx,UI Only (No Backend),wp05-to-wp10-platform-engines.test.tsx,UI ONLY,APPROVED AMENDMENT
+TRACE-024,RULE-PROD-024,Master Directive WP05,AI Spec,PAGE-AI-001,packages/domain/src/ai-intelligence/hybrid-router.ts,Domain Router Only,wp05-to-wp10-platform-engines.test.tsx,PARTIAL,APPROVED AMENDMENT
+TRACE-025,RULE-UX-001,DESIGN-SYSTEM-RULES.md,§0-§11,All Pages,packages/ui/src/design-system/,Unit Test,design-system.test.tsx,BROKEN,APPROVED AMENDMENT
+TRACE-026,RULE-UX-002,DESIGN-SYSTEM-RULES.md,§10,All Pages,packages/ui/src/tokens/tokens.css,Unit Test (FAILING),design-system.test.tsx:226,BROKEN,APPROVED AMENDMENT
+TRACE-027,RULE-UX-003,AGENTS.md,Adaptive Refinement,All Pages,packages/ui/src/tokens/tokens.css,Unit Test,design-system.test.tsx,COMPLETE,APPROVED AMENDMENT
+TRACE-028,RULE-UX-004,AGENTS.md,Adaptive Refinement,DLG-HDR-001,packages/ui/src/shell/GlobalHeader.tsx,UI + E2E,adaptive-ui-responsive.spec.ts,COMPLETE,APPROVED AMENDMENT
+TRACE-029,RULE-UX-005,AGENTS.md + Storage-First,2026-12-17,PAGE-HOME-001,packages/ui/src/shell/HomeHub.tsx; AdaptiveHome.tsx,UI + Unit,adaptive-home-option03.test.tsx,COMPLETE,APPROVED AMENDMENT
+TRACE-030,RULE-UX-006,AGENTS.md,2026-12-17,PAGE-CHAT-001,packages/ui/src/shell/NonHomeShell.tsx; GlobalHeader.tsx,UI + Unit,product-functionality-update.test.tsx,COMPLETE,APPROVED AMENDMENT
+TRACE-031,RULE-UX-007,AGENTS.md + Storage-First,2026-12-17,PAGE-WS-001,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,UI + Unit,storage-first-and-floating-ui.test.tsx,COMPLETE,APPROVED AMENDMENT
+TRACE-032,RULE-UX-008,UX Spec v5 + AGENTS.md,UX §14,All Forms/Editors,packages/ui/src/components/StructureAndForms.tsx,UI,phase08-overview-notes-domain-and-ui.test.ts,COMPLETE,LOCKED
+TRACE-033,RULE-UX-009,AGENTS.md,Loading,All Lists,packages/ui/src/components/Loading.tsx,UI,adaptive-ui-responsive.spec.ts,COMPLETE,APPROVED AMENDMENT
+TRACE-034,RULE-UX-010,AGENTS.md,Menus & Pickers,All Menus,packages/ui/src/components/anchorPanel.ts; useTemporaryOverlay.ts,UI,workspace-interactions.test.tsx,COMPLETE,APPROVED AMENDMENT
+TRACE-035,RULE-UX-011,UX Spec v5,§21.7-§21.11,PAGE-DASH-001,packages/ui/src/projects/ProjectDashboardView.tsx,UI (PARTIAL — AUD-21/22),phase17-project-dashboard-domain.test.ts,PARTIAL,LOCKED
+TRACE-036,RULE-UX-012,Storage-First Report,Floating AI,DLG-AI-001,packages/ui/src/shell/FloatingAISearch.tsx,UI + Unit,storage-first-and-floating-ui.test.tsx,COMPLETE,APPROVED AMENDMENT
+TRACE-037,RULE-TECH-001,Technical Spec Draft v4,§40,All Desktop,apps/desktop/main/index.ts; ipc-broker.ts,Main Process,ipc-and-renderer-security.test.ts,COMPLETE,LOCKED
+TRACE-038,RULE-TECH-002,Technical Spec Draft v4,"§6, §36, §40",Offline/Sync,apps/desktop/main/local-data/sqlite-store.ts,Main Process,phase03-offline-security-and-sqlite.test.ts,COMPLETE,LOCKED
+TRACE-039,RULE-TECH-003,Technical Spec Draft v4,§35,Sync,apps/api/src/modules/sync/sync.module.ts,API + DB,phase03-sync-engine.test.ts,COMPLETE,LOCKED
+TRACE-040,RULE-TECH-004,Technical Spec Draft v4,§33,Database,database/migrate.ts,DB Startup,database-migrations.test.ts,COMPLETE,LOCKED
+TRACE-041,RULE-TECH-005,Technical Spec Draft v4,"§30, §40",PAGE-WS-001,apps/desktop/main/operations/file-operations-broker.ts,Main Process,phase09-documents-permission-and-fs.test.ts,COMPLETE,LOCKED
+TRACE-042,RULE-TECH-006,Audit AUD-04,§40,All Desktop,apps/desktop/main/index.ts,Main Process,ipc-and-renderer-security.test.ts,COMPLETE,LOCKED
+TRACE-043,RULE-TECH-007,Master Directive WP05,Package Budget,Distribution,packages/domain/src/ai-intelligence/hybrid-router.ts,Domain Validator,wp05-to-wp10-platform-engines.test.tsx,PARTIAL,APPROVED AMENDMENT
+TRACE-044,RULE-TECH-008,Technical Spec Draft v4,§40.6,Distribution,apps/desktop/packaging/electron-builder.yml,Build/CI (MISSING),None,MISSING,LOCKED
+TRACE-045,RULE-TECH-009,Technical Spec Draft v4,"§2, §14, §36",Mobile,apps/mobile/src/,TS Library Only (No Native Projects),mobile-auth-and-sqlite.test.ts,PARTIAL,LOCKED
+TRACE-046,RULE-TECH-010,Master Directive WP10,Capacity,Infrastructure,packages/domain/src/platform/remote-config-and-release.ts,Math Model Only,wp05-to-wp10-platform-engines.test.tsx,MISSING,APPROVED AMENDMENT

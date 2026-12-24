@@ -1,0 +1,39 @@
+{
+ "J20": {
+  "title": "Open the New Reminder form",
+  "clicks": 4
+ },
+ "J15": {
+  "title": "Open the New Event form",
+  "clicks": 3
+ },
+ "J16": {
+  "title": "Open the New Meeting form",
+  "clicks": 3
+ },
+ "J24": {
+  "title": "Pin a Project",
+  "clicks": 2
+ },
+ "J13": {
+  "title": "Reach a new Note inside a Project",
+  "clicks": 4
+ },
+ "J08": {
+  "title": "Change a file Stage",
+  "clicks": 3
+ },
+ "J29": {
+  "title": "Copy a Library file to a Project",
+  "clicks": 2
+ },
+ "preferencesScroll": 2028,
+ "J38": {
+  "title": "Reach notification settings",
+  "clicks": 2
+ },
+ "PEOPLE": {
+  "title": "From Tasks to a colleague in People",
+  "clicks": 3
+ }
+}

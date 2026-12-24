@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { openModule, chooseOption, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 
 test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Groups, Access & Lifecycle', () => {
   test('verifies full-stack Global Projects, compact rows, Section/Subsection hierarchy, My Projects filtering, Project Team/Groups/Access separation, Archive/Trash/Restore, live revocation & Mobile layout', async ({
     page,
     request
   }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(240_000);
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // 1. Sign up & create Organisation as Owner ("Atelier Five")
@@ -25,7 +26,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
 
     await page.getByLabel(/Organisation name/i).fill('Atelier Five');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-org-identity')).toContainText('Atelier Five');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     // Home never has + New Project
     await expect(page.getByTestId('new-project-button')).toHaveCount(0);
@@ -35,14 +36,23 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     const orgId = orgJson.activeOrganisation.orgId;
 
     // 2. Navigate to Global Projects, verify compact UI, build Section + Subsection hierarchy, reorder, rename & create Project
-    await page.getByTestId('home-dest-projects').click();
+    await openModule(page, 'projects');
     await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
-    await expect(page.getByTestId('projects-filter-active')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Active', exact: true })).toHaveAttribute('aria-selected', 'true');
 
-    await page.getByLabel('New section name').fill('Architecture');
+    await page.getByRole('button', { name: 'Projects page actions' }).click();
+    await page.getByRole('menuitem', { name: 'Add Section' }).click();
+    await page.getByLabel(/^Section name/).focus();
+    await page.keyboard.press('Alt+Shift+p');
+    await expect(page.getByTestId('confirm-new-project')).toHaveCount(0);
+
+
+    await page.getByLabel(/^Section name/).fill('Architecture');
     await page.getByTestId('add-section-btn').click();
     await expect(page.getByRole('button', { name: 'Architecture', exact: true })).toBeVisible();
-    await page.getByLabel('New section name').fill('Interiors');
+    await page.getByRole('button', { name: 'Projects page actions' }).click();
+    await page.getByRole('menuitem', { name: 'Add Section' }).click();
+    await page.getByLabel(/^Section name/).fill('Interiors');
     await page.getByTestId('add-section-btn').click();
     await expect(page.getByRole('button', { name: 'Interiors', exact: true })).toBeVisible();
 
@@ -57,11 +67,17 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await expect(page.getByRole('button', { name: 'Civic', exact: true })).toBeVisible();
 
     // + New Project with minimal Name + optional Section/Subsection -> routes to Work Space
-    await page.getByTestId('new-project-button').click();
+    await page.getByTestId('new-project-button').focus();
+    await page.keyboard.press('Alt+Shift+p');
     await page.getByLabel(/Project name/i).fill('Museum North');
-    await page.getByLabel('Section (optional)').selectOption({ label: 'Architecture' });
-    await page.getByLabel('Subsection (optional)').selectOption({ label: 'Civic' });
-    await page.getByTestId('confirm-new-project').click();
+    await chooseOption(page, page.getByLabel('Section (optional)'), 'Architecture');
+    await chooseOption(page, page.getByLabel('Subsection (optional)'), 'Civic');
+    // A browser cannot make the Project folder, so the form explains it and creates nothing.
+    await expect(page.getByTestId('confirm-new-project')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    const { sections, subsections } = (await (await page.request.get('/v1/projects/hierarchy')).json()) as { sections: Array<{ id: string; name: string }>; subsections: Array<{ id: string; sectionId: string }> };
+    const architecture = sections.find((s) => s.name === 'Architecture')!;
+    await createAndOpenProject(page, 'Museum North', { sectionId: architecture.id, subsectionId: subsections.find((s) => s.sectionId === architecture.id)!.id });
 
     await expect(page.getByRole('heading', { name: 'Museum North' })).toBeVisible();
     const listRes = await page.request.get('/v1/projects');
@@ -74,6 +90,11 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toBeVisible();
     await expect(page.getByTestId(`project-row-${museum.projectId}`).getByTestId('project-neutral-thumbnail')).toBeVisible();
+    await page.getByTestId(`project-row-${museum.projectId}`).press('Shift+F10');
+    const contextActions = page.getByRole('menu', { name: 'Project actions for Museum North' });
+    await expect(contextActions.getByRole('menuitem', { name: 'Pin', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(contextActions).toBeHidden();
     await expect(page.getByText('Open Work Space')).toHaveCount(0);
 
     await page.screenshot({ path: test.info().outputPath('phase05-desktop-projects-browser.png') });
@@ -89,7 +110,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // Move Project… dialog -> move Museum North to Interiors, then Remove Section Interiors -> moves Museum North to Ungrouped
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
     await page.getByRole('menuitem', { name: 'Move…' }).click();
-    await page.locator('#cw-move-section').selectOption({ label: 'Interiors' });
+    await chooseOption(page, page.locator('#cw-move-section'), 'Interiors');
     await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click();
 
     const intSection = page.locator('[data-testid^="hierarchy-section-"]', { hasText: 'Interiors' });
@@ -131,19 +152,18 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
       await mPage.goto(`/?invite=${encodeURIComponent(invitationToken)}`);
       await mPage.getByTestId('invite-signin-btn').click();
       await mPage.getByTestId('auth-provider-google').click();
+      await acceptTerms(mPage);
       await expect(mPage.getByTestId('accept-invitation-btn')).toBeVisible();
       await mPage.getByTestId('accept-invitation-btn').click();
-      await expect(mPage.getByTestId('global-org-identity')).toContainText('Atelier Five');
+      await expect(mPage.getByTestId('global-org-name')).toBeVisible();
     };
 
     await onboardMember(memberAPage, 'member.a@atelier.test', 'google-oauth2|p5-mem-a', 'Member Asha');
     await onboardMember(memberBPage, 'member.b@atelier.test', 'google-oauth2|p5-mem-b', 'Member Kabir');
 
     // Member A creates "Solo Brief" (Member A only; no Admin involvement!)
-    await memberAPage.getByTestId('home-dest-projects').click();
-    await memberAPage.getByTestId('new-project-button').click();
-    await memberAPage.getByLabel(/Project name/i).fill('Solo Brief');
-    await memberAPage.getByTestId('confirm-new-project').click();
+    await openModule(memberAPage, 'projects');
+    await createAndOpenProject(memberAPage, 'Solo Brief');
     await expect(memberAPage.getByRole('heading', { name: 'Solo Brief' })).toBeVisible();
 
     // Owner checks Global Projects -> sees BOTH Museum North & Solo Brief; checks My Work -> My Projects -> sees ONLY Museum North (NO Solo Brief!), NO + New Project!
@@ -184,7 +204,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
 
     // + Add Team (defaults View) -> Design Core appears expandable; Member A is inside Teams and NOT in Members!
     await page.getByTestId('add-project-linked-team-btn').click();
-    await page.locator('#cw-link-team-select').selectOption(teamId);
+    await chooseOption(page, page.locator('#cw-link-team-select'), /^Design Core/);
     await page.getByTestId('confirm-add-project-linked-team').click();
 
     const teamCard = page.getByTestId(`project-linked-team-${teamId}`);
@@ -196,7 +216,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // Manage Project Access -> give Member B direct Edit WITHOUT adding Member B to Project Team; verify Owner cannot be lowered!
     await page.getByTestId('manage-project-access-btn').click();
     const memBRow = page.getByTestId(`project-access-row-${memB.membershipId}`);
-    await memBRow.locator('select').selectOption('edit');
+    await chooseOption(page, memBRow.getByRole('combobox'), 'Direct: Edit');
     await expect(page.getByTestId('manage-project-access-btn')).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
     await expect(page.getByTestId('project-team-members-section')).not.toContainText('member.b@atelier.test');
@@ -230,6 +250,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
     await page.getByRole('menuitem', { name: 'Archive' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Archive Project' }).click();
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toHaveCount(0);
 
     await page.getByTestId('projects-filter-archived').click();

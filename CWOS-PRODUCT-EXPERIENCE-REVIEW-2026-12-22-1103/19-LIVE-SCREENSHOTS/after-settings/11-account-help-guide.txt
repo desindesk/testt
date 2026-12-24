@@ -1,0 +1,494 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+AM
+Aarav Menon
+My Work
+Hide My Work sidebar
+My Projects
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+2
+Pin
+Courtyard House
+Hillside Retreat
+Contemporary Dental Clinic
+Help & Guides
+
+Optional, reopenable guidance for MVP workflows in Creative Work OS. Guide topics never block workspace entry or change permissions.
+
+Search Help & Guides
+PROFILE & PREFERENCES
+Use the Profile menu
+
+Click your name or picture at the top right to open My Profile, Settings, Theme, Help & Guide and Sign Out. On narrow screens only your picture or initials show. Use the arrow keys to move through the menu. Click elsewhere or press Escape to close it.
+
+PROFILE & PREFERENCES
+Change Theme: Light, Dark or System
+
+Open the Profile menu and choose Light, Dark or System beside Theme. The change applies at once and the menu stays open. System follows your device. Your choice is remembered on this device for your account and does not change your other devices.
+
+PROJECTS & WORK SPACE
+Add a Stage from Work Space
+
+Open the Stage control on a Work Space file and choose Add Stage. Type a name and press Enter. Press Escape or Cancel to go back without adding it. The new Stage is available across every Project in your Organisation. Names must be unique.
+
+PROJECTS & WORK SPACE
+Rename, reorder or deactivate Stages
+
+Open the Stage control on a Work Space file and choose Configure Stages. Drag a Stage, or use its up and down arrows, to reorder. Choose the pencil to rename: files that use the Stage show the new name. Deactivate stops offering a Stage, and files that already use it keep it. Choose Save to apply reordering and deactivation.
+
+PROJECTS & WORK SPACE
+Who can change Stages
+
+Organisation Owners and Admins can add and configure Stages while online in an active workspace. Choosing a Stage for a file is separate and needs Edit or Full Access to the Project. If you can open the Stage list but do not see Add Stage, you can assign Stages but not configure them.
+
+SEARCH & AI
+Search suggestions
+
+While the search bar is empty it shows examples of what you can find, such as drawings, tasks, meetings and notes. They pause as soon as you click into it. Search looks for your words in names, notes and agendas, so type part of a file name or title.
+
+SEARCH & AI
+Wait for, cancel or repeat a search
+
+A short message shows whether the app is searching or preparing a response. Choose Cancel to stop waiting. If a search is stopped or fails, choose Search again or Try again.
+
+OFFLINE & SYNC
+Loading, offline and saving messages
+
+Grey placeholder rows mean a list is still loading, not empty. If a list cannot load you will see Try again where it is available. Offline appears at the top when there is no connection. Work marked as saved locally or pending has not reached the server yet, and syncs after you reconnect.
+
+NAVIGATION
+Use a small window, tablet or phone
+
+On narrow screens the main navigation moves below the header and scrolls sideways. Choose Menu to open My Projects, Boards, Tasks, Schedule and Meetings. Tap outside the drawer or press Escape to close it. Wide tables and Boards scroll inside their own area.
+
+NAVIGATION
+Collapse the sidebar
+
+Use the panel button on the sidebar to hide it and the button that remains to bring it back. Your choice is remembered on this device.
+
+NAVIGATION
+Close menus and find right-click actions
+
+Click outside a menu or press Escape to close it. Unsaved Stage changes stay open until you choose Save or Cancel. Right-click a Task, file, folder or Project for its actions, or focus it and press Shift+F10. On touch devices use the visible actions button.
+
+NAVIGATION
+Desktop app and web differences
+
+Opening, renaming and moving files on your computer or NAS needs the Desktop app, and so does choosing Project or Library files for AI & Search. The web app shows the same Projects, Stages, Tasks, Chat and notes. Shortcuts use Alt on Windows and Option on a Mac (Ctrl or Cmd for copy, paste and search). In the Desktop app, Alt+Left and Alt+Right (Cmd+[ and Cmd+] on a Mac) go back and forward; browsers already do this. On phones and tablets, tap Menu for the workspace sidebar, press and hold a message or row for its actions, and use the move handles to rearrange panels.
+
+KEYBOARD SHORTCUTS
+Open a Task or find its right-click menu
+
+Click a Task row to open it, or focus the row and press Enter. To find Delete Task when you have permission, right-click the row or focus it and press Shift+F10. Use the arrow keys to move through menu actions and Enter to choose one. Click elsewhere or press Escape to dismiss the menu. Deleting a Task requires confirmation.
+
+NAVIGATION
+Home and moving between areas
+
+Home is your starting page: a greeting, AI & Search, and buttons for My Work, Projects, Library, People and Contacts, plus Organisation Settings for Admins and Owners. Choose one to open it. Inside the workspace, the top bar and the My Work sidebar (My Projects, Boards, Tasks, Schedule, Meetings, Chat and Pin) take you anywhere else.
+
+NAVIGATION
+Return to Home
+
+Choose Home in the top bar or your Organisation's name and logo at the top left, or press Alt+Shift+1 (Option+Shift+1 on a Mac) from any screen.
+
+NAVIGATION
+Times and dates
+
+Schedule, Meetings, Tasks and Notifications show times in the time zone of your device. If a Reminder was set in another time zone, that zone is shown in brackets.
+
+PROJECTS & WORK SPACE
+Archive a Project and bring it back
+
+Archive makes a Project read-only for everyone and moves it to Archived. Choose Undo in the message that follows, or open Projects, Archived and restore it later. Files in your storage are not changed.
+
+PROJECTS & WORK SPACE
+Move or resize Work Space columns
+
+Point at a column heading, or focus it with the Tab key, to show the controls that move and resize the column. The change is only for you.
+
+NAVIGATION
+Close New Task without saving
+
+Press Escape to close New Task. If you have typed something, you are asked before it is discarded.
+
+PROJECTS & WORK SPACE
+The Files area stays in place
+
+Work Space is each Project's Files area. It is always the first Project section and cannot be moved or hidden by customising the layout, so your files are always in the same place. You can still create, rename, move and organise files and folders in it as usual. Press Alt+Shift+W in a Project to go straight to it.
+
+KEYBOARD SHORTCUTS
+See, search and change shortcuts
+
+Press ? (outside a text field) or Alt+Shift+G to open the shortcut list in My Profile, Preferences. Search it, choose a different key for a shortcut, or choose Disabled to turn it off. A key another command already uses shows that command's name and cannot be chosen, so two shortcuts never clash. Reset shortcuts to defaults restores the original keys. Shortcuts never fire while you type in a text field. Buttons and menus show their shortcut in their tooltip or beside the action.
+
+CHAT
+Send messages in Chat
+
+Open Chat from the workspace sidebar, below Meetings, or press Alt+Shift+0 from any screen. Choose New to message one person, start a group, or open the conversation for a Project or Team you belong to. Press Enter to send and Shift+Enter for a new line. The count beside Chat shows messages you have not read. Chat is not shown on Home.
+
+Open Chat
+CHAT
+Reply, edit, delete or link a message
+
+Right-click a message, or focus it and press Shift+F10, to reply, react, pin, copy a link, create a Task or delete it. You can edit your own messages for 24 hours. In an empty message box, press the Up arrow to edit your last message. A copied link opens the message only for people who can see that conversation.
+
+CHAT
+Messages sent without a connection
+
+A message written while you are offline shows as waiting. Waiting messages stay on this device, even after a reload, and are sent in order once you reconnect. A message shows as sent only after the server accepts it. If you lose access to the conversation first, the message is marked Not sent.
+
+CHAT
+Who can see Chat and shared items
+
+Only people in a conversation can read it. Project and Team conversations follow current Project access and Team membership, so someone who loses access stops seeing new messages. When you share a Project, Task or file, people without access to it see only that an item is unavailable, not its name.
+
+CHAT
+Send files in Chat
+
+Choose Add attachment, then Upload a file or Share from Creative Work OS. Uploads are off until an Organisation Admin or Owner turns on Allow file uploads in Chat in Organisation Settings. Unsupported file types are listed before you send, and you can remove them.
+
+CHAT
+Chat notifications and read receipts
+
+In My Profile → Preferences, choose whether Chat notifies you about all messages, mentions only or nothing, and whether others can see when you have read their messages. Notifications never include message text. To silence one conversation, right-click it in the list and choose Mute; you can also pin or archive it there.
+
+CHAT
+Direct, group, Project and Team conversations
+
+Direct messages are between two people. Groups are for anyone you add, and only their members can read them. A Project conversation includes everyone with access to that Project, and a Team conversation includes the Team's current members. Being in a conversation never gives you access to a Project.
+
+CHAT
+Chat settings for your Organisation
+
+In Organisation Settings, Admins and Owners choose whether Chat accepts file uploads and how long messages are kept. Other Members cannot change these settings.
+
+DRAG AND DROP
+Move items by dragging
+
+Drag Projects, Tasks, Schedule items and files onto a valid destination. Select several items first to move them together; the preview shows how many. Places that cannot accept the items are marked, and lists scroll when you drag near their edge. Press Escape to cancel a drag. To copy a file into another folder instead of moving it, hold Ctrl or Alt as you drop. Moving files to another folder asks you to confirm first.
+
+DRAG AND DROP
+Arrange Notes and Boards in your own order
+
+In a Project's Notes list, open View and choose My order, then drag a Note by its handle, or focus the handle and use the arrow keys. New Notes appear at the top until you move them. In Boards, drag your own Boards the same way. Your order is personal, follows you to other devices and does not change anyone else's view. Boards shared with you keep their owner's order.
+
+DRAG AND DROP
+Drop files from your computer
+
+Drop files from your computer onto an open Chat conversation or onto AI & Search. Only the files you drop are used. If they cannot be accepted, nothing is sent and a message explains why.
+
+PROJECTS & WORK SPACE
+Customise a Project layout
+
+In a Project, its Dashboard or Overview, choose Customise layout. Drag a panel by its handle, or focus the handle and use the arrow keys, to change its place; panels sit side by side when their widths allow. Drag the handle on a panel's right edge to make it a third, half, two thirds or full width, and the handle on its bottom edge to set its height; with the keyboard, focus a resize handle and use the arrow keys, or Home to fit the content again. Collapse panels you use less, hide optional ones, and choose Reset layout to go back to the default. Your layout follows your account to your other devices and does not change anyone else's. On narrow screens panels stack at full width.
+
+PROFILE & PREFERENCES
+Resize the sidebar
+
+Drag the edge of the My Work sidebar to make it wider or narrower, or focus the edge and use the Left and Right arrow keys.
+
+SEARCH & AI
+Attach files to AI & Search
+
+Choose the paperclip in AI & Search, on Home, in a Project or in a conversation. Attach File and Attach Image add files from your device; in the Desktop app, Select from Project Files and Select from Library add files already in Creative Work OS that you may open. You can also drop files on the search bar or paste a screenshot. Each file shows its type, size and whether it is ready; remove any you do not want before sending. Types and sizes the AI service cannot take are listed with the reason and are not sent. Attached files are used only for that question and are not saved, and the bar names the AI provider that will receive them.
+
+KEYBOARD SHORTCUTS
+Rename
+
+Windows and Linux: F2. Mac: F2. Works in a file or folder.
+
+KEYBOARD SHORTCUTS
+Copy, cut or paste a file
+
+Windows and Linux: Ctrl+C, Ctrl+X, Ctrl+V. Mac: Cmd+C, Cmd+X, Cmd+V. Works in a file or folder in the Desktop app.
+
+KEYBOARD SHORTCUTS
+Select all, or clear the selection
+
+Windows and Linux: Ctrl+A, Escape. Mac: Cmd+A, Escape. Works in a file list.
+
+KEYBOARD SHORTCUTS
+Open the context menu
+
+Windows and Linux: Shift+F10. Mac: Shift+F10. Works in a focused row, message or file.
+
+KEYBOARD SHORTCUTS
+Open the focused item
+
+Windows and Linux: Enter. Mac: Enter. Works in a list.
+
+KEYBOARD SHORTCUTS
+Undo or redo
+
+Windows and Linux: Ctrl+Z, Ctrl+Y. Mac: Cmd+Z, Shift+Cmd+Z. Works in a text field or an open Board.
+
+KEYBOARD SHORTCUTS
+Send a message, or add a line
+
+Windows and Linux: Enter, Shift+Enter. Mac: Enter, Shift+Enter. Works in Chat.
+
+KEYBOARD SHORTCUTS
+Edit your last message
+
+Windows and Linux: Up arrow. Mac: Up arrow. Works in an empty message box in Chat.
+
+KEYBOARD SHORTCUTS
+Close a menu, dialog or reply
+
+Windows and Linux: Escape. Mac: Escape. Works in anywhere.
+
+KEYBOARD SHORTCUTS
+Search with AI & Search
+
+Windows and Linux: Ctrl+K. Mac: Cmd+K. Works in any screen with a search bar (in a Project, it searches that Project).
+
+KEYBOARD SHORTCUTS
+Show the keyboard shortcuts list
+
+Windows and Linux: ?. Mac: ?. Works in anywhere outside a text field.
+
+KEYBOARD SHORTCUTS
+Remove the focused item
+
+Windows and Linux: Delete. Mac: Delete. Works in a focused Work Space file (removes it from Work Space; the file stays in storage), Task or Project; asks first where required.
+
+KEYBOARD SHORTCUTS
+Reply to, or edit, the focused message
+
+Windows and Linux: R, E. Mac: R, E. Works in a focused message in Chat.
+
+KEYBOARD SHORTCUTS
+Next or previous Project section
+
+Windows and Linux: Alt+Page Down, Alt+Page Up. Mac: Option+Page Down, Option+Page Up. Works in a Project.
+
+KEYBOARD SHORTCUTS
+Back or forward
+
+Windows and Linux: Alt+Left, Alt+Right. Mac: Cmd+[, Cmd+]. Works in anywhere (the browser provides this on the web).
+
+KEYBOARD SHORTCUTS
+Move a panel, tab or Stage
+
+Windows and Linux: Arrow keys on its handle; Ctrl+Shift+Left or Right on a Project tab. Mac: Arrow keys on its handle; Ctrl+Shift+Left or Right on a Project tab. Works in Customise layout, Configure Stages or Project tabs.
+
+KEYBOARD SHORTCUTS
+Resize a panel
+
+Windows and Linux: Arrow keys on its resize handle; Home fits the content. Mac: Arrow keys on its resize handle; Home fits the content. Works in Customise layout.
+
+QUICK START (OPTIONAL)
+Studio Admin / Owner Setup Overview
+
+Create Projects in Projects -> New Project, invite Members in People -> Manage Members, and configure Organisation policies in Organisation Settings.
+
+Open Organisation Settings
+QUICK START (OPTIONAL)
+Getting Oriented in Your Workspace
+
+Use My Work to track Projects you are involved in, Boards, Tasks, Schedule, Meetings, and pinned shortcuts in the sidebar. Completing guides is always optional.
+
+Open My Work
+PROJECTS & WORK SPACE
+Creating Projects and Managing Views
+
+Projects require only a Project Name to create under Home -> Projects. Entering a Project opens Work Space first unless a direct deep link targets another view.
+
+Open Projects
+TASKS, SCHEDULE & REMINDERS
+Personal Schedule, Meetings, and Reminders
+
+Schedule holds Calendar and personal Reminders tabs inside Schedule. Tasks and Meetings stay scoped to your personal involvement or the active Project.
+
+PEOPLE, TEAMS & PERMISSIONS
+Organisation Role vs Project Access
+
+Organisation Role (Member, Admin, Owner) is managed in People -> Manage Members and governs studio administration, while Project access controls per-Project visibility.
+
+Open People
+FILES, LIBRARIES & STORAGE
+Rename a file or open its context menu
+
+Focus the file or folder row and press F2 when Rename is available, or press Shift+F10 for contextual actions. Click elsewhere or press Escape to dismiss a menu. Use the visible Actions button on touch devices. File operations depend on your access to the storage location and on the platform.
+
+TASKS, SCHEDULE & REMINDERS
+Create a Meeting, Event or Reminder
+
+In Meetings, choose New Meeting. In Schedule, use New Event under Calendar or New Reminder under Reminders. Confirm the Project shown in the form before saving a Project item.
+
+FILES, LIBRARIES & STORAGE
+Customer-Controlled Storage & Physical Rights
+
+Creative Work OS connects to existing customer-controlled storage (Google Drive, OneDrive/SharePoint, NAS) without duplicating authoritative creative files or bypassing provider permissions.
+
+SEARCH & AI
+Ask / Search Evidence & Privacy Boundaries
+
+Ask / Search is private to your account, respects Project and provider permissions, covers supported accessible Creative Work OS records only (never external Gmail or Outlook mailboxes), and discloses incomplete coverage honestly.
+
+KEYBOARD SHORTCUTS
+Create Task
+
+Press Alt+Shift+T in any screen when this action is available. On touch devices, use the New button on the same page.
+
+KEYBOARD SHORTCUTS
+Create Meeting
+
+Press Alt+Shift+M in any screen when this action is available. On touch devices, use the New button on the same page.
+
+KEYBOARD SHORTCUTS
+Create Schedule Event
+
+Press Alt+Shift+E in any screen when this action is available. On touch devices, use the New button on the same page.
+
+KEYBOARD SHORTCUTS
+Create Reminder
+
+Press Alt+Shift+R in any screen when this action is available. On touch devices, use the New button on the same page.
+
+KEYBOARD SHORTCUTS
+Create Note
+
+Press Alt+Shift+N in a Project (Notes belong to a Project) when this action is available. On touch devices, use the New button on the same page.
+
+KEYBOARD SHORTCUTS
+Create Project
+
+Press Alt+Shift+P in any screen when this action is available. On touch devices, use the New button on the same page.
+
+KEYBOARD SHORTCUTS
+Create Board
+
+Press Alt+Shift+B in any screen when this action is available. On touch devices, use the New button on the same page.
+
+KEYBOARD SHORTCUTS
+Go to Home
+
+Press Alt+Shift+1 in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to My Work and My Projects
+
+Press Alt+Shift+2 in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Tasks
+
+Press Alt+Shift+3 in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Boards
+
+Press Alt+Shift+4 in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Schedule
+
+Press Alt+Shift+5 in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Meetings
+
+Press Alt+Shift+6 in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Library
+
+Press Alt+Shift+7 in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Help & Guides
+
+Press Alt+Shift+8 in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Focus AI & Search
+
+Press Alt+Shift+9 in any screen with a search bar when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Chat
+
+Press Alt+Shift+0 in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Projects
+
+Press Alt+Shift+K in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to People
+
+Press Alt+Shift+H in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Contacts
+
+Press Alt+Shift+C in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Settings
+
+Press Alt+Shift+S in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Start a conversation
+
+Press Alt+Shift+J in Chat when this action is available.
+
+KEYBOARD SHORTCUTS
+Search conversations
+
+Press Alt+Shift+Q in Chat when this action is available.
+
+KEYBOARD SHORTCUTS
+Attach a file
+
+Press Alt+Shift+U in Chat or AI & Search when this action is available.
+
+KEYBOARD SHORTCUTS
+Show or hide the sidebar
+
+Press Alt+Shift+Y in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Customise layout
+
+Press Alt+Shift+L in Project Dashboard, Project Overview or a Project when this action is available.
+
+KEYBOARD SHORTCUTS
+Go to Files (Work Space)
+
+Press Alt+Shift+W in a Project when this action is available.
+
+KEYBOARD SHORTCUTS
+Open Notifications
+
+Press Alt+Shift+O in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Open My Profile
+
+Press Alt+Shift+V in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Open the keyboard shortcuts list
+
+Press Alt+Shift+G in any screen when this action is available.
+
+KEYBOARD SHORTCUTS
+Pin or unpin the focused item
+
+Press Alt+Shift+D in a focused file, folder or Project row when this action is available.
+
+KEYBOARD SHORTCUTS
+Expand or collapse the focused panel
+
+Press Alt+Shift+Z in Project Dashboard or Project Overview when this action is available.

@@ -1,3 +1,4 @@
+import { clearChatOnSignOut } from '../chat/chatStorage';
 import type { TaskScalarPatch, TaskSummaryRecord } from '@cwos/domain';
 import {
   SyncBootstrapResponse,
@@ -62,9 +63,20 @@ export interface BrowserPendingOperation {
   envelope?: SyncOperationEnvelope;
   seq?: number;
   createdAt: string;
+  /** The page that queued it; only that page, or a page loaded later, may replace or follow it. */
+  tabId?: string;
+  /** Set once it has been pushed; a sent operation is never replaced, since the server may have applied it. */
+  sentAt?: string;
+  /** A sent, still unanswered save of the same record that this one waits behind. */
+  followsOpId?: string;
+  acceptedRevision?: number;
 }
 
 let pendingOpSeqCounter = 0;
+const TAB_ID = crypto.randomUUID();
+const TAB_STARTED_AT = new Date().toISOString();
+const inFlightOpIds = new Set<string>();
+const isOpen = (o: BrowserPendingOperation) => o.state === 'pending_local' || o.state === 'retryable_failure';
 
 export interface BrowserConflictRecord {
   conflictId: string;
@@ -222,7 +234,7 @@ export async function probeBrowserPersistenceDiagnostics(): Promise<BrowserPersi
     quotaBytes,
     usageBytes,
     limitationNote:
-      'Browser IndexedDB is subject to browser quota eviction and private-mode limits (MOBILE-01 validation gate); Desktop Electron SQLite and installed Capacitor native SQLite provide durable offline guarantees.'
+      'Offline work is kept in this browser, which may clear it when space runs low or in a private window. The desktop and installed mobile apps keep it more reliably.'
   };
 }
 
@@ -331,13 +343,47 @@ export async function saveBrowserDraftAndEnqueueOp(params: {
     state: 'pending_local',
     envelope,
     seq: Date.now() * 1000 + (++pendingOpSeqCounter % 1000),
-    createdAt: nowIso
+    createdAt: nowIso,
+    tabId: TAB_ID
   };
 
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction([STORE_RECORDS, STORE_PENDING_OPS], 'readwrite');
-    tx.objectStore(STORE_RECORDS).put(record);
-    tx.objectStore(STORE_PENDING_OPS).put(op);
+    const opStore = tx.objectStore(STORE_PENDING_OPS);
+    const commit = () => {
+      tx.objectStore(STORE_RECORDS).put(record);
+      opStore.put(op);
+    };
+    if (recordKind !== 'project_note' && recordKind !== 'project_about') {
+      commit();
+    } else {
+      // Autosave queues many full-state saves; chain them so they never conflict with each other.
+      // shortcut: two tabs editing one record offline still queue separate saves (and may conflict), upgrade if tabs must merge.
+      const req = opStore.getAll();
+      req.onsuccess = () => {
+        const mine = (req.result as BrowserPendingOperation[]).filter(
+          (o) =>
+            o.key === key &&
+            (o.tabId === TAB_ID || o.createdAt < TAB_STARTED_AT) &&
+            o.envelope?.recordKind === recordKind
+        );
+        let base = envelope.baseRevision;
+        const acceptedFrom = (b: number) =>
+          mine.find((o) => o.state === 'server_accepted' && o.envelope!.baseRevision === b && (o.acceptedRevision ?? 0) > b);
+        for (let acc = acceptedFrom(base); acc; acc = acceptedFrom(base)) base = acc.acceptedRevision!;
+        for (const o of mine) {
+          if (!isOpen(o)) continue;
+          if (!o.sentAt) opStore.delete(o.opId);
+          else if (o.envelope!.baseRevision === base) op.followsOpId = o.opId;
+        }
+        envelope.baseRevision = base;
+        if (recordKind === 'project_note') {
+          envelope.operationType = base === 0 ? 'project_note_create' : 'project_note_update';
+        }
+        record.rowRevision = base;
+        commit();
+      };
+    }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
     tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
@@ -421,7 +467,23 @@ export async function applyBrowserSyncPushResults(params: {
 
         op.state = res.status;
         op.lastError = res.rejectionReason;
+        if (res.status === 'server_accepted') op.acceptedRevision = res.serverRevision;
         opStore.put(op);
+        if (res.status !== 'retryable_failure') {
+          // A save waiting behind this one moves onto the accepted revision, or is sent as is to surface its own outcome.
+          const followersReq = opStore.getAll();
+          followersReq.onsuccess = () => {
+            for (const f of followersReq.result as BrowserPendingOperation[]) {
+              if (f.followsOpId !== op.opId || !f.envelope) continue;
+              delete f.followsOpId;
+              if (res.status === 'server_accepted' && res.serverRevision !== undefined) {
+                f.envelope.baseRevision = res.serverRevision;
+                if (f.envelope.operationType === 'project_note_create') f.envelope.operationType = 'project_note_update';
+              }
+              opStore.put(f);
+            }
+          };
+        }
 
         const getRecReq = recStore.get(op.key);
         getRecReq.onsuccess = () => {
@@ -497,6 +559,46 @@ export async function applyBrowserSyncPushResults(params: {
   });
 
   db.close();
+}
+
+/** Marks the queued operations this page may push now and returns them in queue order. */
+export async function claimBrowserPendingOps(): Promise<SyncOperationEnvelope[]> {
+  const scope = requireScope();
+  const db = await openBrowserDb();
+  const nowIso = new Date().toISOString();
+  try {
+    return await new Promise<SyncOperationEnvelope[]>((resolve, reject) => {
+      const tx = db.transaction([STORE_PENDING_OPS], 'readwrite');
+      const store = tx.objectStore(STORE_PENDING_OPS);
+      const claimed: BrowserPendingOperation[] = [];
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const all = (req.result as BrowserPendingOperation[]).filter(
+          (o) => o.accountId === scope.accountId && o.orgId === scope.orgId
+        );
+        const openIds = new Set(all.filter(isOpen).map((o) => o.opId));
+        for (const o of all) {
+          const waiting = o.followsOpId !== undefined && openIds.has(o.followsOpId);
+          if (!o.envelope || !isOpen(o) || waiting || inFlightOpIds.has(o.opId)) continue;
+          o.sentAt = nowIso;
+          store.put(o);
+          claimed.push(o);
+        }
+      };
+      tx.oncomplete = () => {
+        claimed.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0) || a.createdAt.localeCompare(b.createdAt));
+        for (const o of claimed) inFlightOpIds.add(o.opId);
+        resolve(claimed.map((o) => o.envelope!));
+      };
+      tx.onerror = () => reject(tx.error ?? new Error('Pending operations could not be read'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export function releaseBrowserClaimedOps(opIds: readonly string[]): void {
+  for (const id of opIds) inFlightOpIds.delete(id);
 }
 
 export async function markBrowserConflictResolved(conflictId: string): Promise<void> {
@@ -1057,6 +1159,7 @@ export async function removeBrowserTask(taskId: string): Promise<void> {
 }
 
 export async function clearBrowserOfflineDataOnSignOut(): Promise<void> {
+  clearChatOnSignOut();
   const db = await openBrowserDb();
   const stores = [
     STORE_RECORDS,

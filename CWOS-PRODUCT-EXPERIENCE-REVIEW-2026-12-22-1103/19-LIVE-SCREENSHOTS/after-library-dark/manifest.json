@@ -1,0 +1,326 @@
+{
+ "manifest": [
+  {
+   "set": "after-library-dark",
+   "file": "01-org-library.png",
+   "name": "org-library",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H2 18/600 Library"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 7,
+     "14/400": 14,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 8,
+     "18/600": 1,
+     "14/700": 3,
+     "14/500": 5
+    },
+    "controls": 39,
+    "primary": [
+     "Add files or a folder rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-library-dark",
+   "file": "02-library-view-menu.png",
+   "name": "library-view-menu",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H2 18/600 Library"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 7,
+     "14/400": 20,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 9,
+     "18/600": 1,
+     "11/600": 2,
+     "14/700": 3,
+     "14/500": 5
+    },
+    "controls": 42,
+    "primary": [
+     "Add files or a folder rgb(22, 104, 220)"
+    ]
+   }
+  },
+  {
+   "set": "after-library-dark",
+   "file": "03-library-add-menu.png",
+   "name": "library-add-menu",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "+ Add ▾",
+      "r": 3.54,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H2 18/600 Library"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 7,
+     "14/400": 16,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 8,
+     "18/600": 1,
+     "14/700": 3,
+     "14/500": 5
+    },
+    "controls": 40,
+    "primary": [
+     "Add files or a folder rgb(60, 137, 232)"
+    ]
+   }
+  },
+  {
+   "set": "after-library-dark",
+   "file": "04-library-search.png",
+   "name": "library-search",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "+ Add ▾",
+      "r": 3.54,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H2 18/600 Library"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 1,
+     "14/400": 7,
+     "13.5/400": 6,
+     "12/400": 2,
+     "13/400": 3,
+     "18/600": 1,
+     "14/500": 1,
+     "11/400": 1
+    },
+    "controls": 28,
+    "primary": [
+     "Add files or a folder rgb(60, 137, 232)"
+    ]
+   }
+  },
+  {
+   "set": "after-library-dark",
+   "file": "05-library-context-menu.png",
+   "name": "library-context-menu",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "dark",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "2",
+      "r": 4.24,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     }
+    ],
+    "h": [
+     "H2 18/600 Library"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/600": 7,
+     "14/400": 27,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 8,
+     "18/600": 1,
+     "14/700": 3,
+     "14/500": 5
+    },
+    "controls": 49,
+    "primary": [
+     "Add files or a folder rgb(22, 104, 220)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

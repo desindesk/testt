@@ -1,0 +1,6 @@
+Provider,Adapter Location,Auth Method,Platforms,Browse/Read,Create/Rename/Move/Delete,Offline,Verification Status
+Local OS Filesystem,apps/api/src/modules/sources/sources.module.ts; apps/desktop/main/operations/,OS User Permissions,"Win,macOS,Web(local API)",COMPLETE,COMPLETE (Verified on disk),Yes,VERIFIED NATIVE
+NAS / SMB Share,apps/desktop/main/source-registry/; apps/api/src/modules/sources/,OS Mounted Share (No Credential Proxy),"Win,macOS",PARTIAL,PARTIAL (Path alias tested),Cached metadata only,BLOCKED (No live NAS hardware)
+Google Drive (v3),apps/desktop/main/providers/,OAuth 2.0 PKCE Vault,"Win,Web",PARTIAL,PARTIAL (HTTP mock tested),Metadata only,BLOCKED (No live OAuth creds)
+Microsoft OneDrive (Graph v1.0),apps/desktop/main/providers/,OAuth 2.0 PKCE Vault,"Win,Web",PARTIAL,PARTIAL (HTTP mock tested),Metadata only,BLOCKED (No live OAuth creds)
+Dropbox (v2),apps/desktop/main/providers/,OAuth 2.0 PKCE Vault,"Win,Web",PARTIAL,PARTIAL (HTTP mock tested),Metadata only,BLOCKED (No live OAuth creds)

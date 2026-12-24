@@ -1,0 +1,10 @@
+Operation,Mutates Physical File,Mutates Physical Folder,Mutates CWOS Record,Required Project Access,Required OS/Provider Perm,Confirmation,Desktop,Web,Mobile,Impl Status
+Open File / Open Folder,No,No,No,View+,Read,No,Yes,Cloud Only,Cloud Only,COMPLETE
+Edit Inline Metadata (Stage/Progress/Desc/Ref),No,No,Yes,Edit+,None,No,Yes,Yes,Yes,COMPLETE
+Add Files / Add Folder (Connect Inclusion),No,No,Yes,Edit+,Read,No,Yes,Local API/Cloud,No,COMPLETE
+New Folder (Physical),No,Yes,Yes,Edit+,Write,No,Yes,Local API/Cloud,No,COMPLETE
+Rename File / Folder,Yes,Yes,Yes,Edit+,Write,No,Yes,Cloud Only,No,COMPLETE
+Move File / Folder,Yes,Yes,Yes,Edit+,Write,Yes (Folder move),Yes,Cloud Only,No,COMPLETE
+Copy File (incl. Library Copy-First),Yes (New Copy),No,Yes,Edit+,Read src + Write dst,No,Yes,Cloud Only,No,COMPLETE
+Hide / Remove Reference / Disconnect Source,NO,NO,Yes,Edit+,None,Optional,Yes,Yes,No,COMPLETE
+Delete from Storage,YES (Trash/Delete),YES,Yes,FULL ACCESS ONLY,Delete,MANDATORY,Yes,Cloud Only,No,COMPLETE

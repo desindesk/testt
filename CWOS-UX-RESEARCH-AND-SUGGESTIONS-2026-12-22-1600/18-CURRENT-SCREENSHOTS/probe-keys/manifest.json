@@ -1,0 +1,318 @@
+{
+ "manifest": [
+  {
+   "set": "probe-keys",
+   "file": "01-shift-select.png",
+   "name": "shift-select",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Not Started .",
+     "button:button In Progress .",
+     "button:button Nearly Complete .",
+     "button:button Complete .",
+     "button:button Clear (Not set) ."
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House"
+    ],
+    "btnH": [
+     24,
+     26,
+     27,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 17,
+     "13/600": 2,
+     "12/400": 79,
+     "12/600": 37,
+     "14/400": 115,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "14/600": 1,
+     "14/500": 5,
+     "14/700": 7
+    },
+    "controls": 177,
+    "primary": [
+     "Add storage files or folders rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe-keys",
+   "file": "02-click-empty-hour.png",
+   "name": "click-empty-hour",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button 10:00 Planning pre-application .cw-cal-block",
+     "button:button 14:00 Consultant kick-off .cw-cal-block",
+     "button:button 09:00 Site visit: Courtyard House .cw-cal-block",
+     "button:button 16:00 Design review: courtyard elevation .cw-cal-block",
+     "button:button 11:00 Structural coordination .cw-cal-block",
+     "button:button 11:00 Client meeting: material selection .cw-cal-block",
+     "button:button 17:00 Tender issue deadline .cw-cal-block",
+     "button:button 10:00 Weekly studio crit .cw-cal-block",
+     "button:button 15:00 Material library visit .cw-cal-block",
+     "button:button Studio closed: year end .cw-cal-block",
+     "button:button Studio closed: year end .cw-cal-block"
+    ],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24",
+     "10:00 Planning pre-application 101x18",
+     "14:00 Consultant kick-off 100x18",
+     "09:00 Site visit: Courtyard House 100x18",
+     "16:00 Design review: courtyard elevation 100x18",
+     "11:00 Structural coordination 100x18",
+     "11:00 Client meeting: material selection 100x18",
+     "17:00 Tender issue deadline 100x18",
+     "10:00 Weekly studio crit 100x18",
+     "15:00 Material library visit 100x18",
+     "Studio closed: year end 100x18",
+     "Studio closed: year end 100x18"
+    ],
+    "contrast": [
+     {
+      "t": "30",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     },
+     {
+      "t": "22",
+      "r": 3.72,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     },
+     {
+      "t": "2",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     },
+     {
+      "t": "3",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule"
+    ],
+    "btnH": [
+     18,
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 4,
+     "12/600": 1,
+     "14/400": 20,
+     "13.5/400": 6,
+     "13/400": 8,
+     "20/600": 1,
+     "11/600": 7,
+     "12/500": 34,
+     "11/400": 11,
+     "12/700": 1,
+     "13/700": 1
+    },
+    "controls": 52,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe-keys",
+   "file": "03-event-details.png",
+   "name": "event-details",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button 10:00 Planning pre-application .cw-cal-block",
+     "button:button 14:00 Consultant kick-off .cw-cal-block",
+     "button:button 09:00 Site visit: Courtyard House .cw-cal-block",
+     "button:button 16:00 Design review: courtyard elevation .cw-cal-block",
+     "button:button 11:00 Structural coordination .cw-cal-block",
+     "button:button 11:00 Client meeting: material selection .cw-cal-block",
+     "button:button 17:00 Tender issue deadline .cw-cal-block",
+     "button:button 10:00 Weekly studio crit .cw-cal-block",
+     "button:button 15:00 Material library visit .cw-cal-block",
+     "button:button Studio closed: year end .cw-cal-block",
+     "button:button Studio closed: year end .cw-cal-block"
+    ],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24",
+     "10:00 Planning pre-application 101x18",
+     "14:00 Consultant kick-off 100x18",
+     "09:00 Site visit: Courtyard House 100x18",
+     "16:00 Design review: courtyard elevation 100x18",
+     "11:00 Structural coordination 100x18",
+     "11:00 Client meeting: material selection 100x18",
+     "17:00 Tender issue deadline 100x18",
+     "10:00 Weekly studio crit 100x18",
+     "15:00 Material library visit 100x18",
+     "Studio closed: year end 100x18",
+     "Studio closed: year end 100x18"
+    ],
+    "contrast": [
+     {
+      "t": "30",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     },
+     {
+      "t": "22",
+      "r": 3.72,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     },
+     {
+      "t": "2",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     },
+     {
+      "t": "3",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule"
+    ],
+    "btnH": [
+     18,
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 4,
+     "12/600": 1,
+     "14/400": 21,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "11/600": 7,
+     "12/500": 34,
+     "11/400": 11,
+     "12/700": 1,
+     "13/700": 1
+    },
+    "controls": 53,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)",
+     "Send invitations / updates… rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

@@ -1,0 +1,13 @@
+Feature / Requirement,Classification,Codebase File Hits,Sample Files,Compliance Assessment
+Chat,APPROVED AMENDMENT (2026-12-16) — conflict with legacy spec & prompt §38,31,apps/web/src/App.tsx; apps/web/src/ask/WorkspaceFilePicker.tsx; apps/web/src/chat/chatClient.ts; apps/web/src/chat/ChatDestination.tsx,APPROVED BY AMENDMENT (CHG-02)
+Gantt chart,PROHIBITED,0,,COMPLIANT (ABSENT)
+Timesheets,PROHIBITED,0,,COMPLIANT (ABSENT)
+Accounting / ERP,PROHIBITED,0,,COMPLIANT (ABSENT)
+CRM pipeline,PROHIBITED,0,,COMPLIANT (ABSENT)
+Email inbox,PROHIBITED,0,,COMPLIANT (ABSENT)
+Client portal,PROHIBITED,0,,COMPLIANT (ABSENT)
+BIM coordination,PROHIBITED,0,,COMPLIANT (ABSENT)
+Unrestricted Whiteboard,PROHIBITED (VisualBoardStudio exists — check scope!),0,,DECISION REQUIRED (VisualBoardStudio)
+Employee ranking,PROHIBITED,0,,COMPLIANT (ABSENT)
+Dedicated Pinned page,SUPERSEDED / CHECK LEGACY,3,packages/ui/src/chat/ChatWorkspace.tsx; packages/ui/src/components/Icons.tsx; packages/ui/src/shell/NonHomeShell.tsx,CONFLICT / ACTION NEEDED
+Quick Access label,PROHIBITED LABEL under Pin amendment,2,packages/ui/src/components/PinToggle.tsx; apps/api/src/modules/boards-pins/boards-pins.module.ts,CONFLICT / ACTION NEEDED

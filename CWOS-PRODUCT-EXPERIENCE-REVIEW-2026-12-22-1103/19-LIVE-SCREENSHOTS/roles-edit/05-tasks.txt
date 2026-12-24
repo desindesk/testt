@@ -1,0 +1,38 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+3
+AS
+Ananya Sharma
+My Work
+Hide My Work sidebar
+My Projects
+Residential
+Private Houses
+Courtyard House
+Cultural & Civic
+Riverfront Cultural Centre
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+Pinned
+Hillside Retreat
+Contemporary Dental Clinic
+Courtyard House
+Tasks
++ New Task
+View ▾
+In Progress 1
+Task title	Status	Project	Assignee	Due	Priority
+Prepare client material board	
+In Progress
+	Courtyard House	Ananya Sharma, Karthik Subramanian	26 Dec	No Priority
+Not Started 1
+Task title	Status	Project	Assignee	Due	Priority
+Update roof plan drainage falls	
+Not Started
+	Courtyard House	Ananya Sharma	24 Dec	High

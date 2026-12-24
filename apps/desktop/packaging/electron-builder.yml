@@ -1,18 +1,35 @@
-# Electron Packaging Draft Configuration (T-DESK-01 / §40.6)
-# Production release requires valid Windows Authenticode and Apple Developer ID code signing + notarization.
+# Electron packaging (T-DESK-01 / §40.6). Run via `npm run package:desktop` (scripts/package-desktop.mjs),
+# which stages the bundled app in apps/desktop/.package/app.
+# Production release still requires Windows Authenticode and Apple Developer ID signing + notarization.
 appId: com.creativeworkos.desktop
 productName: Creative Work OS
 directories:
+  app: .package/app
   output: release
   buildResources: packaging/resources
+# main/preload/utility are self-contained esbuild bundles; never pull workspace-root node_modules (server deps).
+npmRebuild: false
 files:
   - dist/**/*
-  - ../web/dist/**/*
   - package.json
+  - '!**/node_modules/**/*'
+# main resolves the renderer at <resources>/web/dist (path.resolve(__dirname, '../../../web/dist')).
+extraResources:
+  - from: ../web/dist
+    to: web/dist
 win:
   target:
-    - nsis
+    - target: nsis
+      arch: [x64]
   signAndEditExecutable: true
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  # Uninstall never touches customer-controlled files; app data is kept unless the user removes it.
+  deleteAppDataOnUninstall: false
 mac:
   target:
     - dmg

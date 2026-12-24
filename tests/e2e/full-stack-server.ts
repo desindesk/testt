@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { AddressInfo } from 'node:net';
 import { createServer as createViteServer } from 'vite';
@@ -52,8 +53,10 @@ async function main() {
   const db = new DatabaseService();
   await db.init();
 
-  const oidcServer = http.createServer(async (req, res) => {
-    const reqUrl = new URL(req.url ?? '/', oidcBaseUrl || 'http://127.0.0.1');
+  const oidcServer = http.createServer((req, res) => {
+    void (async () => {
+      try {
+        const reqUrl = new URL(req.url ?? '/', oidcBaseUrl || 'http://127.0.0.1');
 
     if (req.method === 'GET' && reqUrl.pathname === '/__test/outbox-latest') {
       const topic = reqUrl.searchParams.get('topic') ?? '';
@@ -109,6 +112,13 @@ async function main() {
 
     if (req.method === 'POST' && reqUrl.pathname === '/__test/set-oauth-persona') {
       nextOAuthPersona = { ...nextOAuthPersona, ...(body as Partial<typeof nextOAuthPersona>) };
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (req.method === 'POST' && reqUrl.pathname === '/__test/expire-reauthentication') {
+      await db.query(`UPDATE auth_sessions SET reauthenticated_at = now() - interval '1 hour'`);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));
       return;
@@ -209,8 +219,23 @@ async function main() {
       return;
     }
 
+    if (req.method === 'PATCH' && reqUrl.pathname.startsWith('/api/v2/users/')) {
+      const userId = decodeURIComponent(reqUrl.pathname.slice('/api/v2/users/'.length));
+      const entry = [...usersByEmail].find(([, user]) => user.userId === userId);
+      if (entry) {
+        usersByEmail.delete(entry[0]);
+        usersByEmail.set(body.email ?? entry[0], { userId, password: body.password ?? entry[1].password });
+      }
+      res.writeHead(entry ? 200 : 404, { 'Content-Type': 'application/json' }).end('{}');
+      return;
+    }
+
     if (req.method === 'POST' && reqUrl.pathname === '/oauth/token') {
       const nowSec = Math.floor(Date.now() / 1000);
+      if (body.grant_type === 'client_credentials') {
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ access_token: 'e2e-management' }));
+        return;
+      }
       if (body.grant_type === 'authorization_code') {
         const stored = codesByCode.get(body.code ?? '');
         codesByCode.delete(body.code ?? '');
@@ -282,6 +307,13 @@ async function main() {
     }
 
     res.writeHead(404).end();
+      } catch (err) {
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'Test harness error' }));
+        }
+      }
+    })();
   });
 
   await new Promise<void>((resolve) => oidcServer.listen(0, '127.0.0.1', () => resolve()));
@@ -289,6 +321,10 @@ async function main() {
   oidcBaseUrl = `http://127.0.0.1:${oidcAddr.port}`;
   const nestApp = await createConfiguredNestApp({
     databaseService: db,
+    chatOptions: {
+      storageDir: path.join(os.tmpdir(), `cwos-e2e-chat-${process.pid}`),
+      encryptionKey: crypto.randomBytes(32).toString('base64')
+    },
     auth0Options: {
       domain: `127.0.0.1:${oidcAddr.port}`,
       clientId: auth0ClientId,
@@ -298,7 +334,10 @@ async function main() {
       authorizeEndpoint: `${oidcBaseUrl}/authorize`,
       tokenEndpoint: `${oidcBaseUrl}/oauth/token`,
       signupEndpoint: `${oidcBaseUrl}/dbconnections/signup`,
-      changePasswordEndpoint: `${oidcBaseUrl}/dbconnections/change_password`
+      changePasswordEndpoint: `${oidcBaseUrl}/dbconnections/change_password`,
+      managementClientId: 'e2e-api',
+      managementClientSecret: 'e2e-secret',
+      managementApiUrl: `${oidcBaseUrl}/api/v2`
     }
   });
   await nestApp.listen(0, '127.0.0.1');

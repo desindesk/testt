@@ -1,0 +1,90 @@
+
+
+[3/6] tests\e2e\boards-improvement-screenshots.spec.ts:11:1 › captures Boards improvement screenshots across desktop, dark theme, and mobile
+[4/6] tests\e2e\equilibrium-enhanced-verification.spec.ts:100:3 › Equilibrium Enhanced v1.0 — Full Product Visual & Functional Verification › verifies Light/Dark/Responsive/Portals/Pin/Modules and captures studio evidence
+  2) tests\e2e\equilibrium-enhanced-verification.spec.ts:100:3 › Equilibrium Enhanced v1.0 — Full Product Visual & Functional Verification › verifies Light/Dark/Responsive/Portals/Pin/Modules and captures studio evidence 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "equilibrium-enhanced"
+    Received: undefined
+
+      129 |     });
+      130 |
+    > 131 |     expect(rootLock.theme).toBe('equilibrium-enhanced');
+          |                            ^
+      132 |     expect(rootLock.hasEnhancedClass).toBe(true);
+      133 |     expect(rootLock.hasLightClass).toBe(true);
+      134 |     expect(rootLock.primaryAction.toUpperCase()).toBe('#182137');
+        at C:\Users\ADMIN\AppData\Local\Temp\claude\s\376233993955\scratchpad\base\tests\e2e\equilibrium-enhanced-verification.spec.ts:131:28
+
+    Error Context: ..\pwb-1\equilibrium-enhanced-verif-31e9e-nd-captures-studio-evidence\error-context.md
+
+
+[5/6] tests\e2e\final-home-verification.spec.ts:11:18 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies exact Home reference geometry, states, Pin conditional visibility, Ask/Search, Light/Dark, and captures all 10 screenshots
+  3) tests\e2e\final-home-verification.spec.ts:11:18 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies exact Home reference geometry, states, Pin conditional visibility, Ask/Search, Light/Dark, and captures all 10 screenshots 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator: getByRole('navigation', { name: 'Primary' }).getByRole('button')
+    Timeout: 5000ms
+    - Expected  - 3
+    + Received  + 0
+
+      Array [
+        "Home",
+        "My Work",
+        "Projects",
+        "Library",
+    -   "People",
+    -   "Contacts",
+    -   "Organisation Settings",
+      ]
+
+    Call log:
+      - Expect "toHaveText" getByRole('navigation', { name: 'Primary' }).getByRole('button') with timeout 5000ms
+      - waiting for getByRole('navigation', { name: 'Primary' }).getByRole('button')
+        14 × locator resolved to 4 elements
+
+
+      84 |     // Inside the workspace: header navigation order & active Indigo treatment, sidebar order with Chat, Pin absent initially
+      85 |     await page.getByTestId('home-dest-my_work').click();
+    > 86 |     await expect(navButtons).toHaveText(['Home', 'My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings']);
+         |                              ^
+      87 |     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
+      88 |     await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText([
+      89 |       'My Projects',
+        at C:\Users\ADMIN\AppData\Local\Temp\claude\s\376233993955\scratchpad\base\tests\e2e\final-home-verification.spec.ts:86:30
+
+    Error Context: ..\pwb-1\final-home-verification-Fi-79f26-captures-all-10-screenshots\error-context.md
+
+
+[6/6] tests\e2e\final-home-verification.spec.ts:539:18 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies Quick Access Pin/Pinned interactions, Task click & right-click Delete Task ACLs, and Light/Dark screenshots
+  4) tests\e2e\final-home-verification.spec.ts:539:18 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies Quick Access Pin/Pinned interactions, Task click & right-click Delete Task ACLs, and Light/Dark screenshots 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "rgb(169, 46, 67)"
+    Received: "rgb(217, 85, 103)"
+
+      619 |       .getByRole('menuitem', { name: 'Delete Task' })
+      620 |       .evaluate((el) => getComputedStyle(el).color);
+    > 621 |     expect(deleteColor).toBe('rgb(169, 46, 67)');
+          |                         ^
+      622 |     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '19-tasks-authorised-right-click-delete.png') });
+      623 |     await page.keyboard.press('Escape');
+      624 |
+        at C:\Users\ADMIN\AppData\Local\Temp\claude\s\376233993955\scratchpad\base\tests\e2e\final-home-verification.spec.ts:621:25
+
+    Error Context: ..\pwb-1\final-home-verification-Fi-3847e--and-Light-Dark-screenshots\error-context.md
+
+
+  Slow test file: tests\e2e\adaptive-ui-responsive.spec.ts (8.1m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  4 failed
+    tests\e2e\adaptive-ui-responsive.spec.ts:10:1 › Every destination fits every target width ──────
+    tests\e2e\equilibrium-enhanced-verification.spec.ts:100:3 › Equilibrium Enhanced v1.0 — Full Product Visual & Functional Verification › verifies Light/Dark/Responsive/Portals/Pin/Modules and captures studio evidence 
+    tests\e2e\final-home-verification.spec.ts:11:18 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies exact Home reference geometry, states, Pin conditional visibility, Ask/Search, Light/Dark, and captures all 10 screenshots 
+    tests\e2e\final-home-verification.spec.ts:539:18 › Final Approved Home Screen — Visual, Functional & Accessibility Verification › verifies Quick Access Pin/Pinned interactions, Task click & right-click Delete Task ACLs, and Light/Dark screenshots 
+  1 skipped
+  1 passed (9.6m)

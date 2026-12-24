@@ -19,7 +19,8 @@ export type DomainErrorCode =
   | 'EMAIL_COLLISION_REQUIRES_EXPLICIT_LINK'
   | 'CURSOR_REBOOTSTRAP_REQUIRED'
   | 'UNCERTAIN_FILE_IDENTITY'
-  | 'RATE_LIMITED';
+  | 'RATE_LIMITED'
+  | 'TERMS_REQUIRED';
 
 export class DomainError extends Error {
   public readonly code: DomainErrorCode;
@@ -59,6 +60,7 @@ export function defaultStatusCodeForError(code: DomainErrorCode): number {
     case 'STORAGE_PERMISSION_DENIED':
     case 'CROSS_ORG_ISOLATION_VIOLATION':
     case 'PRIMARY_OWNER_REQUIRED':
+    case 'TERMS_REQUIRED':
       return 403;
     case 'NOT_FOUND':
       return 404;

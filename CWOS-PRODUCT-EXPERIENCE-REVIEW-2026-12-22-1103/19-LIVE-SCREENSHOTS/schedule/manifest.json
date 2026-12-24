@@ -1,0 +1,665 @@
+{
+ "manifest": [
+  {
+   "set": "schedule",
+   "file": "01-schedule-week.png",
+   "name": "schedule-week",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "Calendar",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Tue",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 3,
+     "12/600": 8,
+     "14/400": 21,
+     "13.5/400": 6,
+     "13/400": 3,
+     "20/600": 1,
+     "11/400": 12,
+     "10/400": 1
+    },
+    "controls": 38,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "schedule",
+   "file": "02-schedule-month.png",
+   "name": "schedule-month",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Calendar",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "30",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     },
+     {
+      "t": "22",
+      "r": 1.83,
+      "px": 12,
+      "color": "rgb(36, 88, 174)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     },
+     {
+      "t": "2",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     },
+     {
+      "t": "3",
+      "r": 2.26,
+      "px": 12,
+      "color": "rgb(162, 169, 184)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 4,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "11/600": 7,
+     "12/500": 34,
+     "12/700": 1
+    },
+    "controls": 40,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "schedule",
+   "file": "03-schedule-agenda.png",
+   "name": "schedule-agenda",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Calendar",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Conflict",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Conflict",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 13/600 2026-12-13",
+     "H2 13/600 2026-12-18",
+     "H2 13/600 2026-12-22",
+     "H2 13/600 2026-12-23",
+     "H2 13/600 2026-12-24",
+     "H2 13/600 2026-12-25",
+     "H2 13/600 2026-12-26",
+     "H2 13/600 2026-12-31"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 11,
+     "12/400": 20,
+     "12/600": 1,
+     "14/400": 18,
+     "13.5/400": 6,
+     "13/400": 17,
+     "20/600": 1,
+     "13/700": 10
+    },
+    "controls": 50,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "schedule",
+   "file": "04-schedule-new-menu-or-form.png",
+   "name": "schedule-new-menu-or-form",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Calendar",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Conflict",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Conflict",
+      "r": 2.07,
+      "px": 12,
+      "color": "rgb(239, 150, 90)",
+      "cls": "ant-tag ant-tag-filled ant-tag-warning css-13xtzji css-var-_"
+     },
+     {
+      "t": "Meeting",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 13/600 2026-12-13",
+     "H2 13/600 2026-12-18",
+     "H2 13/600 2026-12-22",
+     "H2 13/600 2026-12-23",
+     "H2 13/600 2026-12-24",
+     "H2 13/600 2026-12-25",
+     "H2 13/600 2026-12-26",
+     "H2 13/600 2026-12-31"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 11,
+     "12/400": 20,
+     "12/600": 1,
+     "14/400": 24,
+     "13.5/400": 6,
+     "13/400": 17,
+     "20/600": 1,
+     "13/700": 11
+    },
+    "controls": 59,
+    "primary": [
+     "+ New Event rgb(66, 73, 86)",
+     "Save rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "schedule",
+   "file": "05-reminders.png",
+   "name": "reminders",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22"
+    ],
+    "contrast": [
+     {
+      "t": "My Work",
+      "r": 3.38,
+      "px": 13,
+      "color": "rgb(67, 133, 222)",
+      "cls": ""
+     },
+     {
+      "t": "1",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "KS",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "3",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Reminders",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Delete",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Delete",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Delete",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/600 Schedule",
+     "H2 15/700 Reminders",
+     "H3 12/700 OVERDUE (1)",
+     "H3 12/700 UPCOMING (2)",
+     "H3 12/700 PAST (0)"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 7,
+     "13/600": 2,
+     "12/400": 6,
+     "12/600": 1,
+     "14/400": 14,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "15/700": 1,
+     "12/700": 3
+    },
+    "controls": 39,
+    "primary": [
+     "+ New Reminder rgb(24, 33, 55)",
+     "Delete rgb(217, 85, 103)",
+     "Delete rgb(217, 85, 103)",
+     "Delete rgb(217, 85, 103)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

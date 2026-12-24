@@ -1,0 +1,328 @@
+{
+ "Projects": {
+  "h1": "Projects | 20px/600",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [],
+  "dangerButtons": 0,
+  "inputs": [],
+  "visibleControls": 61,
+  "pageHeight": 1176,
+  "closeControls": [],
+  "radii": [
+   "57× 4px",
+   "32× 6px"
+  ]
+ },
+ "My Projects": {
+  "h1": "My Projects | 20px/600",
+  "primaryButtons": 0,
+  "primaryStyles": [],
+  "secondaryStyles": [],
+  "dangerButtons": 0,
+  "inputs": [],
+  "visibleControls": 0,
+  "pageHeight": 900,
+  "closeControls": [],
+  "radii": []
+ },
+ "Tasks": {
+  "h1": "Tasks | 20px/600",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [],
+  "visibleControls": 2,
+  "pageHeight": 900,
+  "closeControls": [],
+  "radii": [
+   "2× 4px"
+  ]
+ },
+ "Schedule": {
+  "h1": "Schedule | 20px/600",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [
+   "4× 24px high, 14px/400, radius 4px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [
+   "3× 32px",
+   "3× 22px"
+  ],
+  "visibleControls": 17,
+  "pageHeight": 900,
+  "closeControls": [],
+  "radii": [
+   "11× 6px",
+   "8× 4px",
+   "3× 2px"
+  ]
+ },
+ "Meetings": {
+  "h1": "Meetings | 20px/600",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [],
+  "dangerButtons": 0,
+  "inputs": [
+   "2× 32px",
+   "2× 22px"
+  ],
+  "visibleControls": 4,
+  "pageHeight": 900,
+  "closeControls": [],
+  "radii": [
+   "2× 6px",
+   "2× 4px",
+   "2× 8px"
+  ]
+ },
+ "Boards": {
+  "h1": "Boards | 20px/600",
+  "primaryButtons": 3,
+  "primaryStyles": [
+   "3× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [
+   "1× 30px"
+  ],
+  "visibleControls": 14,
+  "pageHeight": 900,
+  "closeControls": [],
+  "radii": [
+   "11× 4px",
+   "3× 6px",
+   "2× 10px",
+   "2× 50%"
+  ]
+ },
+ "Chat": {
+  "h1": "Chat | 18px/600",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [],
+  "dangerButtons": 0,
+  "inputs": [
+   "1× 36px"
+  ],
+  "visibleControls": 3,
+  "pageHeight": 900,
+  "closeControls": [],
+  "radii": [
+   "4× 2px",
+   "3× 4px",
+   "1× 6px"
+  ]
+ },
+ "Library": {
+  "h1": "none",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [
+   "2× 24px high, 14px/400, radius 4px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [
+   "1× 30px"
+  ],
+  "visibleControls": 24,
+  "pageHeight": 900,
+  "closeControls": [],
+  "radii": [
+   "33× 4px",
+   "4× 6px",
+   "1× 8px"
+  ]
+ },
+ "People": {
+  "h1": "People | 20px/700",
+  "primaryButtons": 0,
+  "primaryStyles": [],
+  "secondaryStyles": [
+   "1× 32px high, 14px/400, radius 6px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [
+   "1× 32px"
+  ],
+  "visibleControls": 20,
+  "pageHeight": 1315,
+  "closeControls": [],
+  "radii": [
+   "18× 9999px",
+   "2× 6px",
+   "1× 8px"
+  ]
+ },
+ "Contacts": {
+  "h1": "Contacts | 20px/600",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [],
+  "dangerButtons": 0,
+  "inputs": [
+   "1× 30px"
+  ],
+  "visibleControls": 94,
+  "pageHeight": 6564,
+  "closeControls": [],
+  "radii": [
+   "94× 4px",
+   "2× 2px",
+   "1× 6px",
+   "1× 8px"
+  ]
+ },
+ "Organisation Settings": {
+  "h1": "Organisation Settings | 20px/700",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 32px high, 14px/400, radius 6px"
+  ],
+  "secondaryStyles": [
+   "16× 32px high, 14px/400, radius 6px",
+   "3× 24px high, 14px/400, radius 4px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [
+   "1× 30px",
+   "1× 32px",
+   "1× 22px"
+  ],
+  "visibleControls": 23,
+  "pageHeight": 1427,
+  "closeControls": [],
+  "radii": [
+   "24× 6px",
+   "6× 8px",
+   "4× 4px",
+   "1× 10px"
+  ]
+ },
+ "Preferences": {
+  "h1": "Profile | 20px/700",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [
+   "3× 24px high, 14px/400, radius 4px",
+   "1× 32px high, 14px/400, radius 6px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [
+   "33× 32px",
+   "33× 22px",
+   "1× 35px"
+  ],
+  "visibleControls": 49,
+  "pageHeight": 3101,
+  "closeControls": [],
+  "radii": [
+   "36× 6px",
+   "20× 4px",
+   "4× 8px",
+   "2× 100px"
+  ]
+ },
+ "Help & Guides": {
+  "h1": "Help & Guides | 20px/700",
+  "primaryButtons": 0,
+  "primaryStyles": [],
+  "secondaryStyles": [
+   "6× 24px high, 14px/400, radius 4px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [
+   "1× 32px"
+  ],
+  "visibleControls": 7,
+  "pageHeight": 12728,
+  "closeControls": [],
+  "radii": [
+   "98× 8px",
+   "6× 4px",
+   "1× 6px"
+  ]
+ },
+ "Work Space": {
+  "h1": "Courtyard House | 20px/600",
+  "primaryButtons": 1,
+  "primaryStyles": [
+   "1× 24px high, 14px/400, radius 4px"
+  ],
+  "secondaryStyles": [
+   "2× 24px high, 14px/400, radius 4px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [],
+  "visibleControls": 161,
+  "pageHeight": 1460,
+  "closeControls": [],
+  "radii": [
+   "148× 4px",
+   "33× 6px",
+   "1× 8px"
+  ]
+ },
+ "Dashboard": {
+  "h1": "Courtyard House | 20px/600",
+  "primaryButtons": 0,
+  "primaryStyles": [],
+  "secondaryStyles": [
+   "2× 24px high, 14px/400, radius 4px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [],
+  "visibleControls": 29,
+  "pageHeight": 1311,
+  "closeControls": [],
+  "radii": [
+   "25× 4px",
+   "10× 8px",
+   "9× 6px",
+   "9× 2px"
+  ]
+ },
+ "Project Overview": {
+  "h1": "Courtyard House | 20px/600",
+  "primaryButtons": 0,
+  "primaryStyles": [],
+  "secondaryStyles": [
+   "3× 24px high, 14px/400, radius 4px"
+  ],
+  "dangerButtons": 0,
+  "inputs": [],
+  "visibleControls": 25,
+  "pageHeight": 1291,
+  "closeControls": [],
+  "radii": [
+   "19× 4px",
+   "9× 6px",
+   "6× 8px"
+  ]
+ }
+}

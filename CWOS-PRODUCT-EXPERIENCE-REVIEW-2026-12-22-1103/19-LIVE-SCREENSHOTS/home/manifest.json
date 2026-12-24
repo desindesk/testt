@@ -1,0 +1,326 @@
+{
+ "manifest": [
+  {
+   "set": "home",
+   "file": "01-home-owner.png",
+   "name": "home-owner",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 29/600 Good morning, Aarav Menon."
+    ],
+    "btnH": [
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 11,
+    "primary": []
+   }
+  },
+  {
+   "set": "home",
+   "file": "02-profile-menu-open.png",
+   "name": "profile-menu-open",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Light .cw-profile-theme-button",
+     "button:button Dark .cw-profile-theme-button",
+     "button:button System .cw-profile-theme-button"
+    ],
+    "small": [],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 29/600 Good morning, Aarav Menon."
+    ],
+    "btnH": [
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "13/600": 1,
+     "12/400": 1,
+     "14/400": 4,
+     "13/400": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 19,
+    "primary": []
+   }
+  },
+  {
+   "set": "home",
+   "file": "03-notifications-panel.png",
+   "name": "notifications-panel",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H2 14/700 NOTIFICATIONS",
+     "H1 29/600 Good morning, Aarav Menon."
+    ],
+    "btnH": [
+     24,
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "14/700": 1,
+     "14/400": 4,
+     "13/400": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 13,
+    "primary": []
+   }
+  },
+  {
+   "set": "home",
+   "file": "04-home-ai-companion-open.png",
+   "name": "home-ai-companion-open",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 29/600 Good morning, Aarav Menon."
+    ],
+    "btnH": [
+     24,
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6,
+     "14/600": 1,
+     "14/400": 3,
+     "13/400": 1
+    },
+    "controls": 17,
+    "primary": []
+   }
+  },
+  {
+   "set": "home",
+   "file": "05-ctrl-k.png",
+   "name": "ctrl-k",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 29/600 Good morning, Aarav Menon."
+    ],
+    "btnH": [
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "13.5/500": 6
+    },
+    "controls": 12,
+    "primary": []
+   }
+  },
+  {
+   "set": "home",
+   "file": "06-shortcut-help.png",
+   "name": "shortcut-help",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     }
+    ],
+    "h": [
+     "H1 29/600 Good morning, Aarav Menon."
+    ],
+    "btnH": [
+     36,
+     92
+    ],
+    "radii": [
+     "6px",
+     "9999px",
+     "4px",
+     "8px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "12/600": 1,
+     "13/500": 1,
+     "29/600": 1,
+     "14.5/400": 1,
+     "13.5/500": 6
+    },
+    "controls": 12,
+    "primary": []
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

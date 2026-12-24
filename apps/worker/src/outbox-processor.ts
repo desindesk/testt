@@ -271,6 +271,7 @@ export class OutboxWorkerProcessor {
       options?.webOrigin ?? process.env.WEB_ORIGIN?.split(',')[0]?.trim() ?? 'http://localhost:5173';
     this.webOrigin = configuredOrigin.replace(/\/+$/, '');
 
+    this.registerInvitationAndNoticeHandlers();
     // Default Phase 00 permission-aware handlers
     this.registerHandler('index_project_note_fts', async (_job, ctx) => {
       if (ctx.orgLifecycle && ctx.orgLifecycle !== 'active') {
@@ -279,8 +280,7 @@ export class OutboxWorkerProcessor {
       return 'completed';
     });
 
-    // The in-app notification row is already the delivery. Email and push join here in Phase 20, which must
-    // re-read the row and re-check the recipient's Task authority before composing anything.
+    // The in-app row is the delivery. An email, when the person wants one, is queued as send_notification_email.
     this.registerHandler('task_notification', async (_job, ctx) => {
       if (ctx.orgLifecycle === 'pending_deletion' || ctx.orgLifecycle === 'deleted') {
         return 'skipped_revoked';
@@ -427,10 +427,70 @@ export class OutboxWorkerProcessor {
     }
   }
 
+  private readonly text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+  private registerInvitationAndNoticeHandlers() {
+    const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    for (const topic of ['schedule.itip.request', 'schedule.itip.cancel'] as const) {
+      this.registerHandler(topic, async (job, ctx) => {
+        const { text } = this;
+        const cancel = topic === 'schedule.itip.cancel';
+        // An Organisation being deleted sends nothing more, except to tell people that something will not happen.
+        if (!cancel && ctx.orgLifecycle !== 'active') return 'skipped_revoked';
+        const title = text(job.payload.title);
+        const from = text(job.payload.organiser);
+        const lead = cancel ? `${from} cancelled this, or removed you from it.` : job.payload.isUpdate ? `${from} changed this invitation.` : `${from} invited you.`;
+        const when = [text(job.payload.seriesText), text(job.payload.when)].filter(Boolean).join(', first ');
+        const token = text(job.payload.rsvpToken);
+        const link = token ? `${this.webOrigin}/v1/public/rsvp/${encodeURIComponent(token)}` : '';
+        const participants = Array.isArray(job.payload.participantIds) ? job.payload.participantIds : [];
+        try {
+          await this.sendOutboxEmail(ctx.db, job, {
+            to: text(job.payload.recipientEmail),
+            subject: `${cancel ? 'Cancelled: ' : job.payload.isUpdate ? 'Updated: ' : 'Invitation: '}${title}`.replace(/[\r\n]+/g, ' '),
+            text: `${lead}\n\n${title}\n${when}${link ? `\n\nAnswer here, without an account: ${link}` : ''}`,
+            html: `<p>${escape(lead)}</p><p><strong>${escape(title)}</strong><br>${escape(when)}</p>${link ? `<p><a href="${link}">Accept, Maybe or Decline</a></p>` : ''}`,
+            templateName: cancel ? 'schedule_cancellation' : 'schedule_invitation',
+            attachments: [{ filename: 'invite.ics', contentType: `text/calendar; charset=utf-8; method=${cancel ? 'CANCEL' : 'REQUEST'}`, content: text(job.payload.ics) }]
+          });
+        } catch (error) {
+          await ctx.db.query(`UPDATE schedule_external_participants SET delivery_status = 'failed', updated_at = now() WHERE id = ANY($1::uuid[])`, [participants]);
+          throw error;
+        }
+        await ctx.db.query(`UPDATE schedule_external_participants SET delivery_status = 'sent', updated_at = now() WHERE id = ANY($1::uuid[])`, [participants]);
+        return 'completed';
+      });
+    }
+
+    const KINDS: Record<string, string> = {
+      task_assignment: 'A Task assignment changed', task_activity: 'A Task you follow changed', task_mention: 'Someone mentioned you', task_reassignment_request: 'Someone asked to hand over a Task',
+      schedule_invitation: 'You have a new invitation', schedule_update: 'An invitation changed', schedule_cancellation: 'Something you were invited to was cancelled', reminder_due: 'You have a reminder',
+      project_access: 'Your access to a Project changed'
+    };
+    this.registerHandler('send_notification_email', async (job, ctx) => {
+      const { text } = this;
+      // The person may have left, or changed their address, since this was queued.
+      const person = (await ctx.db.query<{ email: string }>(
+        `SELECT a.canonical_email::text AS email FROM memberships m JOIN accounts a ON a.id = m.account_id
+          WHERE m.id = $1 AND m.account_id = $2 AND m.state = 'active' AND a.account_status = 'active' AND a.email_verified_at IS NOT NULL`,
+        [job.payload.membershipId, job.payload.accountId])).rows[0];
+      if (!person || ctx.orgLifecycle === 'deleted') return 'skipped_revoked';
+      const category = text(job.payload.category);
+      const subject = text(job.payload.title) || KINDS[category] || 'You have a notification';
+      const body = text(job.payload.body) || 'Open Creative Work OS to see it. This email leaves out the details to protect your Organisation’s work.';
+      await this.sendOutboxEmail(ctx.db, job, {
+        to: person.email, subject: subject.replace(/[\r\n]+/g, ' '),
+        text: `${body}\n\n${this.webOrigin}/\n\nYou can choose which emails you get in My Profile, Preferences.`,
+        templateName: `notification_${category}`
+      });
+      return 'completed';
+    });
+  }
+
   private async sendOutboxEmail(
     db: DatabaseService,
     job: OutboxJobRow,
-    params: { to: string; subject: string; text: string; html?: string; templateName: string }
+    params: Omit<TransactionalEmailMessage, 'idempotencyKey'>
   ): Promise<void> {
     const delivery = await this.emailAdapter.send({
       idempotencyKey: job.idempotency_key,
@@ -438,7 +498,8 @@ export class OutboxWorkerProcessor {
       subject: params.subject,
       text: params.text,
       html: params.html,
-      templateName: params.templateName
+      templateName: params.templateName,
+      attachments: params.attachments
     });
 
     await db.query(

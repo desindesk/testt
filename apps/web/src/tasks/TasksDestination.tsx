@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_TASK_VIEW_PREFERENCES,
+  EMPTY_TASK_FILTERS,
   OrganisationLifecycle,
+  TaskSavedFilters,
   TaskScalarPatch,
   TaskSummaryRecord,
   TaskViewPreferences,
@@ -37,6 +39,12 @@ export interface TasksDestinationProps {
   /** A Task to open on arrival, from a link, notification or search result. */
   openTaskId: string | null;
   onOpenTaskHandled: () => void;
+  /** Goes up when access may have changed, so the list is read again. */
+  accessVersion: number;
+  /** The Dashboard number the person chose. */
+  drillDown?: { metric?: string; assigneeId?: string } | null;
+  onDrillDownEnd?: () => void;
+  onAddToBoard?: (task: { id: string; title: string; projectId: string | null }) => void;
 }
 
 /** The service could not be reached, as opposed to the service refusing the request. */
@@ -62,8 +70,22 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
   store,
   onSync,
   openTaskId,
-  onOpenTaskHandled
+  onOpenTaskHandled,
+  accessVersion,
+  drillDown = null,
+  onDrillDownEnd,
+  onAddToBoard
 }) => {
+  // Arriving from a Dashboard number shows exactly those Tasks. The person's own saved filters stay as they are.
+  const drillFilters = useMemo<TaskSavedFilters | null>(() => {
+    if (!drillDown) return null;
+    const active: TaskSavedFilters = { ...EMPTY_TASK_FILTERS, statuses: ['open', 'in_progress'] };
+    if (drillDown.assigneeId) return { ...active, assigneeIds: [drillDown.assigneeId] };
+    if (drillDown.metric === 'overdue' || drillDown.metric === 'due_this_week') return { ...active, due: drillDown.metric };
+    if (drillDown.metric === 'unassigned') return { ...active, assigneeIds: ['__unassigned__'] };
+    if (drillDown.metric === 'high_priority') return { ...active, priorities: ['high'] };
+    return active;
+  }, [drillDown]);
   const projectId = scope === 'project' ? project!.id : null;
   const { accountId, membershipId, orgId } = viewer;
   const prefsKey = `cwos_task_view_v1:${accountId}:${orgId}:${scope}`;
@@ -198,7 +220,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
     const onFocus = () => void refreshOpen();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [refreshOpen]);
+  }, [refreshOpen, accessVersion]);
 
   useEffect(() => {
     if (isOffline) return;
@@ -370,7 +392,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         pendingTaskIds={pending}
         conflicts={conflicts}
         details={details}
-        preferences={prefs}
+        preferences={drillFilters ? { ...prefs, filters: drillFilters } : prefs}
         members={members}
         teams={teams}
         projects={projects}
@@ -378,6 +400,8 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         onCreateTask={createTask}
         onUpdateTask={updateTask}
         onTrashTask={async (taskId) => {
+          const target = tasks.find((t) => t.id === taskId) ?? (details?.task.id === taskId ? details.task : null);
+          if (target && !target.permissions.canDelete) return;
           await webApiClient.trashTask(taskId);
           if (selectedId.current === taskId) await select(null);
           await store.remove(taskId).catch(() => undefined);
@@ -407,7 +431,13 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
           await onSync();
           await refreshOpen();
         }}
+        onAddToBoard={onAddToBoard}
         onUpdatePreferences={async (patch) => {
+          if (drillFilters && patch.filters) {
+            onDrillDownEnd?.();
+            // Clearing returns to the person's own view instead of erasing it.
+            if (JSON.stringify(patch.filters) === JSON.stringify(EMPTY_TASK_FILTERS)) return;
+          }
           const next = { ...prefs, ...patch };
           setPrefs(next);
           try {

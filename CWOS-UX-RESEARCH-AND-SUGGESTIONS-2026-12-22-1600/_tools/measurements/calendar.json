@@ -1,0 +1,31 @@
+{
+ "Click an empty hour": {
+  "forms": 1,
+  "values": [
+   "on",
+   "2026-12-24 13:00",
+   "2026-12-24 14:00"
+  ]
+ },
+ "Double-click an empty hour": {
+  "forms": 1
+ },
+ "Subtitle time against calendar time": {
+  "subtitle": "Next: Client meeting: material selection 2026-12-23 05:30 · 3 items this week",
+  "calendar": "Client meeting: material selection\n11:00–12:30 · Meeting"
+ },
+ "Overlapping items": [
+  [
+   "Structural coordination",
+   631,
+   458,
+   136
+  ],
+  [
+   "Client meeting: material selection",
+   631,
+   504,
+   136
+  ]
+ ]
+}

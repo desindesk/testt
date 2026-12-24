@@ -1,0 +1,573 @@
+{
+ "manifest": [
+  {
+   "set": "people",
+   "file": "01-people-members.png",
+   "name": "people-members",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button AM\nAarav Menon .",
+     "button:button AS\nAnanya Sharma .",
+     "button:button AV\nArjun Verma .",
+     "button:button DM\nDeepak Malhotra .",
+     "button:button DK\nDivya Krishnan .",
+     "button:button KS\nKarthik Subramanian .",
+     "button:button KR\nKavya Reddy .",
+     "button:button LS\nLakshmi Sundaram .",
+     "button:button MI\nMeera Iyer .",
+     "button:button NK\nNeha Kulkarni .",
+     "button:button NJ\nNikhil Joshi .",
+     "button:button PN\nPriya Nair .",
+     "button:button RK\nRohan Kapoor .",
+     "button:button SP\nSanjay Pillai .",
+     "button:button SB\nShruti Bose .",
+     "button:button SR\nSiddharth Rao .",
+     "button:button TB\nTara Bhatia .",
+     "button:button VD\nVikram Desai ."
+    ],
+    "small": [
+     "Close tip 14x14",
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36,
+     51
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 19,
+     "13/600": 1,
+     "14/400": 6,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 18
+    },
+    "controls": 45,
+    "primary": []
+   }
+  },
+  {
+   "set": "people",
+   "file": "02-member-details.png",
+   "name": "member-details",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button AM\nAarav Menon .",
+     "button:button AS\nAnanya Sharma .",
+     "button:button AV\nArjun Verma .",
+     "button:button DM\nDeepak Malhotra .",
+     "button:button DK\nDivya Krishnan .",
+     "button:button KS\nKarthik Subramanian .",
+     "button:button KR\nKavya Reddy .",
+     "button:button LS\nLakshmi Sundaram .",
+     "button:button MI\nMeera Iyer .",
+     "button:button NK\nNeha Kulkarni .",
+     "button:button NJ\nNikhil Joshi .",
+     "button:button PN\nPriya Nair .",
+     "button:button RK\nRohan Kapoor .",
+     "button:button SP\nSanjay Pillai .",
+     "button:button SB\nShruti Bose .",
+     "button:button SR\nSiddharth Rao .",
+     "button:button TB\nTara Bhatia .",
+     "button:button VD\nVikram Desai ."
+    ],
+    "small": [
+     "Close tip 14x14",
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People",
+     "H3 15/600 Member Details"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     51
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 19,
+     "13/600": 1,
+     "14/400": 10,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 18,
+     "15/600": 1,
+     "16/700": 1,
+     "14/700": 2
+    },
+    "controls": 47,
+    "primary": []
+   }
+  },
+  {
+   "set": "people",
+   "file": "03-teams.png",
+   "name": "teams",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Architecture\n3 Members .",
+     "button:button BIM & Documentation\n2 Members .",
+     "button:button Interiors\n3 Members ."
+    ],
+    "small": [
+     "Close tip 14x14",
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 9,
+     "13.5/400": 6,
+     "12/400": 4,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 3
+    },
+    "controls": 31,
+    "primary": [
+     "+ New Team rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "04-team-details.png",
+   "name": "team-details",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Architecture\n3 Members .",
+     "button:button BIM & Documentation\n2 Members .",
+     "button:button Interiors\n3 Members ."
+    ],
+    "small": [
+     "Close tip 14x14",
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People",
+     "H2 16/700 Architecture"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 16,
+     "13.5/400": 6,
+     "12/400": 4,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 3,
+     "16/700": 1,
+     "13/700": 4
+    },
+    "controls": 38,
+    "primary": [
+     "+ New Team rgb(24, 33, 55)",
+     "+ Add Members rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "05-new-team-dialog.png",
+   "name": "new-team-dialog",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Architecture\n3 Members .",
+     "button:button BIM & Documentation\n2 Members .",
+     "button:button Interiors\n3 Members ."
+    ],
+    "small": [
+     "Close tip 14x14",
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 8,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 12,
+     "13.5/400": 6,
+     "12/400": 4,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 3,
+     "16/600": 1
+    },
+    "controls": 35,
+    "primary": [
+     "+ New Team rgb(24, 33, 55)",
+     "Create Team rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "06-manage-members.png",
+   "name": "manage-members",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Close tip 14x14",
+     "Members 58x22",
+     "Invitations 64x22",
+     "Former Members 106x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 40,
+     "13.5/400": 6,
+     "12/400": 39,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 18
+    },
+    "controls": 61,
+    "primary": [
+     "Invite Member rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "07-invite-member-dialog.png",
+   "name": "invite-member-dialog",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Close tip 14x14",
+     "Members 58x22",
+     "Invitations 64x22",
+     "Former Members 106x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 8,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 43,
+     "13.5/400": 6,
+     "12/400": 39,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 18,
+     "16/600": 1
+    },
+    "controls": 65,
+    "primary": [
+     "Invite Member rgb(24, 33, 55)",
+     "Send Invitation rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "08-invitations.png",
+   "name": "invitations",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Close tip 14x14",
+     "Members 58x22",
+     "Invitations 64x22",
+     "Former Members 106x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 10,
+     "13.5/400": 6,
+     "12/400": 4,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 1
+    },
+    "controls": 31,
+    "primary": [
+     "Invite Member rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "09-former-members.png",
+   "name": "former-members",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Close tip 14x14",
+     "Members 58x22",
+     "Invitations 64x22",
+     "Former Members 106x22"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 9,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 4,
+     "20/700": 1,
+     "14/600": 1
+    },
+    "controls": 29,
+    "primary": [
+     "Invite Member rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

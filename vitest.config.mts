@@ -21,7 +21,8 @@ export default defineConfig({
         resolve: { alias: aliases },
         test: {
           name: 'unit',
-          include: ['tests/unit/**/*.test.ts'],
+          include: ['tests/unit/**/*.test.{ts,tsx}'],
+          setupFiles: ['tests/unit/setup-dom.ts'],
           environment: 'node'
         }
       },
@@ -30,6 +31,7 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['tests/integration/**/*.test.ts'],
+          setupFiles: ['tests/integration/setup-accepted-terms.ts'],
           environment: 'node',
           testTimeout: 30_000,
           hookTimeout: 30_000
@@ -49,6 +51,7 @@ export default defineConfig({
         test: {
           name: 'native',
           include: ['tests/native/**/*.test.ts'],
+          globalSetup: ['tests/native/electron-binary.setup.ts'],
           environment: 'node',
           testTimeout: 30_000
         }

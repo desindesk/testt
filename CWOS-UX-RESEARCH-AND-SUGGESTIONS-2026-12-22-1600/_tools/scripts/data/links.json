@@ -1,0 +1,507 @@
+{
+ "T06": {
+  "status": 200,
+  "title": "Moving Items in Things - Things Support",
+  "final": "https://culturedcode.com/things/support/articles/9651894/"
+ },
+ "T05": {
+  "status": 403,
+  "title": "Just a moment...",
+  "final": "https://help.clickup.com/hc/en-us/articles/6309768265495-Manage-tasks-with-the-Bulk-Action-Toolbar"
+ },
+ "T03": {
+  "status": 200,
+  "title": "Complete a task with a recurring date",
+  "final": "https://www.todoist.com/help/todoist/features/complete-a-task-with-a-recurring-date-dmI6SVqdP"
+ },
+ "T02": {
+  "status": 200,
+  "title": "Use keyboard shortcuts in Todoist",
+  "final": "https://www.todoist.com/help/todoist/features/use-keyboard-shortcuts-in-todoist-Wyovn2"
+ },
+ "T01": {
+  "status": 200,
+  "title": "Issues – Linear Docs",
+  "final": "https://linear.app/docs/creating-issues"
+ },
+ "T04": {
+  "status": 200,
+  "title": "Asana Help Center",
+  "final": "https://help.asana.com/s/article/save-time-in-asana?language=en_US"
+ },
+ "F02": {
+  "status": 200,
+  "title": "File Explorer in Windows | Microsoft Support",
+  "final": "https://support.microsoft.com/en-us/windows/experience/fileexplorer/file-explorer-in-windows"
+ },
+ "T08": {
+  "status": 200,
+  "title": "My Day and suggestions | Microsoft Support",
+  "final": "https://support.microsoft.com/en-us/todo/my-day-and-suggestions"
+ },
+ "F07": {
+  "status": 200,
+  "title": "Synology Drive Client - Synology Knowledge Center",
+  "final": "https://kb.synology.com/en-global/DSM/help/SynologyDriveClient/synologydriveclient?version=7"
+ },
+ "F08": {
+  "status": 200,
+  "title": "Tracking User Activity on Files &ndash; Box Support",
+  "final": "https://support.box.com/hc/en-us/articles/360043696594-Tracking-User-Activity-on-Files"
+ },
+ "F03": {
+  "status": 200,
+  "title": "Check activity &amp; file versions - Computer - Google Drive Help",
+  "final": "https://support.google.com/drive/answer/2409045?hl=en&co=GENIE.Platform%3DDesktop"
+ },
+ "F10": {
+  "status": 200,
+  "title": "Search and Filter Files",
+  "final": "https://help.autodesk.com/cloudhelp/ENU/Docs-Files/files/Search_Files.html"
+ },
+ "F09": {
+  "status": 200,
+  "title": "Save disk space with OneDrive Files On-Demand for Windows | Microsoft Support",
+  "final": "https://support.microsoft.com/en-us/onedrive/save-disk-space-with-onedrive-files-on-demand-for-windows"
+ },
+ "F11": {
+  "status": 200,
+  "title": "View Files on Web",
+  "final": "https://help.autodesk.com/cloudhelp/ENU/Docs-Files/files/View_Files.html"
+ },
+ "F12": {
+  "status": 200,
+  "title": "Do more with Windows Search | Microsoft Support",
+  "final": "https://support.microsoft.com/en-us/windows/experience/do-more-with-windows-search"
+ },
+ "T07": {
+  "status": 200,
+  "title": "🕐 Smart Recognition",
+  "final": "https://help.ticktick.com/articles/7081924556310446080"
+ },
+ "F04": {
+  "status": 200,
+  "title": "How to use Google Drive - Computer - Google Drive Help",
+  "final": "https://support.google.com/drive/answer/2424384?hl=en"
+ },
+ "C03": {
+  "status": 200,
+  "title": "Manage calendars &amp; events in Notion Calendar | Notion Help",
+  "final": "https://www.notion.com/help/manage-your-calendars-and-events"
+ },
+ "F05": {
+  "status": 200,
+  "title": "Dropbox sync icons in the Windows desktop app - Dropbox Help - Dropbox Help",
+  "final": "https://help.dropbox.com/sync/sync-icons-windows"
+ },
+ "C06": {
+  "status": 200,
+  "title": "Manage time zone settings in Outlook | Microsoft Support",
+  "final": "https://support.microsoft.com/en-us/outlook/getstarted/manage-time-zone-settings-in-outlook"
+ },
+ "C01": {
+  "status": 200,
+  "title": "Create an event in Google Calendar - Computer - Google Calendar Help",
+  "final": "https://support.google.com/calendar/answer/72143"
+ },
+ "C05": {
+  "status": 200,
+  "title": "Track responses to your event - Computer - Google Calendar Help",
+  "final": "https://support.google.com/calendar/answer/16713792?hl=en&co=GENIE.Platform%3DDesktop"
+ },
+ "B03": {
+  "status": 403,
+  "title": "Just a moment...",
+  "final": "https://help.miro.com/hc/en-us/articles/360017730553-Toolbars"
+ },
+ "F06": {
+  "status": 200,
+  "title": "How to recover deleted files or folders - Dropbox Help",
+  "final": "https://help.dropbox.com/delete-restore/recover-deleted-files-folders"
+ },
+ "B01": {
+  "status": 200,
+  "title": "Creating your first project | Milanote Help Center",
+  "final": "https://help.milanote.com/en/articles/112349-creating-your-first-project"
+ },
+ "B07": {
+  "status": 200,
+  "title": "Gallery view databases in Notion | Notion Help",
+  "final": "https://www.notion.com/help/galleries"
+ },
+ "C04": {
+  "status": 200,
+  "title": "Flexibits | Fantastical for Mac Help | Adding Events and Tasks",
+  "final": "https://flexibits.com/fantastical/help/adding-events-and-tasks"
+ },
+ "B06": {
+  "status": 200,
+  "title": "Channels | help.are.na",
+  "final": "https://help.are.na/docs/getting-started/channels"
+ },
+ "B02": {
+  "status": 200,
+  "title": "Navigation | Handbook | PureRef",
+  "final": "https://www.pureref.com/handbook/navigation/"
+ },
+ "N01": {
+  "status": 200,
+  "title": "Use Notes on your iPhone, iPad, and iPod touch - Apple Support (GE)",
+  "final": "https://support.apple.com/en-ge/118442"
+ },
+ "B08": {
+  "status": 200,
+  "title": "4. Browsing images | Support | Eagle",
+  "final": "https://en.eagle.cool/support/article/4-browsing-images"
+ },
+ "F01": {
+  "status": 200,
+  "title": "View and edit files with Quick Look on Mac - Apple Support (IN)",
+  "final": "https://support.apple.com/en-in/guide/mac-help/mh14119/mac"
+ },
+ "N03": {
+  "status": 200,
+  "title": "Database views, filters, sorts &amp; groups | Notion Help",
+  "final": "https://www.notion.com/help/views-filters-and-sorts"
+ },
+ "B04": {
+  "status": 200,
+  "title": "Reorder Pins and sections | Pinterest help",
+  "final": "https://help.pinterest.com/en/article/organize-pins-and-sections"
+ },
+ "N02": {
+  "status": 200,
+  "title": "Create Quick Notes | Microsoft Support",
+  "final": "https://support.microsoft.com/en-au/onenote/onenote-help-and-learning/create-quick-notes"
+ },
+ "M03": {
+  "status": 403,
+  "title": "Just a moment...",
+  "final": "https://help.otter.ai/hc/en-us/articles/5093228433687-Conversation-Page-Overview"
+ },
+ "M01": {
+  "status": 200,
+  "title": "Take meeting notes in Microsoft Teams | Microsoft Support",
+  "final": "https://support.microsoft.com/en-us/teams/meetings/take-meeting-notes-in-microsoft-teams"
+ },
+ "M05": {
+  "status": 200,
+  "title": "Take meeting notes in Notion | Notion Help",
+  "final": "https://www.notion.com/help/how-to-use-notion-notetaker"
+ },
+ "C02": {
+  "status": 200,
+  "title": "Add, modify or delete events in Calendar on Mac - Apple Support (IN)",
+  "final": "https://support.apple.com/en-in/guide/calendar/icalwr13-events/mac"
+ },
+ "N04": {
+  "status": 200,
+  "title": "How to search notes in Bear",
+  "final": "https://bear.app/faq/how-to-search-notes-in-bear/"
+ },
+ "S02": {
+  "status": 200,
+  "title": "Action Panel | Raycast Manual",
+  "final": "https://manual.raycast.com/action-panel"
+ },
+ "B05": {
+  "status": 200,
+  "title": "Move Pins to another board | Pinterest help",
+  "final": "https://help.pinterest.com/en/article/move-pins-to-another-board"
+ },
+ "S04": {
+  "status": 200,
+  "title": "Citations",
+  "final": "https://docs.glean.com/user-guide/assistant/glean-chat/glean-chat-citations/glean-citations"
+ },
+ "S05": {
+  "status": 200,
+  "title": "Control and review sources of Microsoft Copilot Chat&#x27;s responses | Microsoft Support",
+  "final": "https://support.microsoft.com/en-us/microsoft-365-copilot/control-review-sources-copilot-chat"
+ },
+ "N05": {
+  "status": 200,
+  "title": "Core plugins - Obsidian Help",
+  "final": "https://obsidian.md/help/plugins"
+ },
+ "S03": {
+  "status": 200,
+  "title": "Aggregate Search Overview - Newforma Konekt Help",
+  "final": "https://konekt.help.newforma.com/general/aggregate-search-overview/"
+ },
+ "N06": {
+  "status": 200,
+  "title": "A project manager creates tasks within meeting notes, assigning action items to team membe",
+  "final": "https://evernote.com/user-stories/a-project-manager-creates-tasks-within-meeting-notes"
+ },
+ "S07": {
+  "status": 200,
+  "title": "Search for pages &amp; content in Notion | Notion Help",
+  "final": "https://www.notion.com/help/search"
+ },
+ "M04": {
+  "status": 200,
+  "title": "Learn about the Fireflies Notepad | Fireflies Knowledge Base",
+  "final": "https://guide.fireflies.ai/articles/6653885315-learn-about-the-fireflies-notepad"
+ },
+ "P01": {
+  "status": 200,
+  "title": "Manage members, admins &amp; guests in Notion | Notion Help",
+  "final": "https://www.notion.com/help/add-members-admins-guests-and-groups"
+ },
+ "O01": {
+  "status": 200,
+  "title": "Inbox – Linear Docs",
+  "final": "https://linear.app/docs/inbox"
+ },
+ "O02": {
+  "status": 200,
+  "title": "Set a reminder | Slack",
+  "final": "https://slack.com/intl/en-in/help/articles/208423427-Set-a-reminder"
+ },
+ "S06": {
+  "status": 200,
+  "title": "Uploading files, audio, and videos to ChatGPT | OpenAI Help Center",
+  "final": "https://help.openai.com/en/articles/8555545-uploading-files-audio-and-videos-to-chatgpt"
+ },
+ "M02": {
+  "status": 200,
+  "title": "Carry Incomplete Items Forward | Fellow Help Center",
+  "final": "https://help.fellow.ai/en/articles/3945044-carry-incomplete-items-forward"
+ },
+ "P03": {
+  "status": 200,
+  "title": "Create and edit user groups | Slack",
+  "final": "https://slack.com/intl/en-gb/help/articles/212906697-Create-and-edit-user-groups"
+ },
+ "P02": {
+  "status": 200,
+  "title": "Delete or remove a user from your organization &nbsp;|&nbsp; User management &nbsp;|&nbsp;",
+  "final": "https://knowledge.workspace.google.com/admin/users/delete-or-remove-a-user-from-your-organization?hl=en&visit_id=639335389963785453-1717645770&rd=1"
+ },
+ "P05": {
+  "status": 200,
+  "title": "Merge duplicate contacts - Computer - Contacts Help",
+  "final": "https://support.google.com/contacts/answer/7078226"
+ },
+ "A03": {
+  "status": 200,
+  "title": "Deleting an organization account - GitHub Docs",
+  "final": "https://docs.github.com/en/organizations/managing-organization-settings/deleting-an-organization-account"
+ },
+ "O03": {
+  "status": 200,
+  "title": "Manage your notifications in Todoist",
+  "final": "https://www.todoist.com/help/todoist/features/manage-your-notifications-in-todoist-QxQGXkMu"
+ },
+ "A01": {
+  "status": 200,
+  "title": "Security &amp; Access – Linear Docs",
+  "final": "https://linear.app/docs/security-and-access"
+ },
+ "W01": {
+  "status": 200,
+  "title": "Coaching: Set folder structures and permissions in Forma Data Management | Autodesk",
+  "final": "https://www.autodesk.com/learn/ondemand/module/set-folder-structures-and-permissions-in-autodesk-docs"
+ },
+ "W04": {
+  "status": 200,
+  "title": "Project Management Software for A&amp;E Firms | Monograph",
+  "final": "https://monograph.com/features/project-management"
+ },
+ "W02": {
+  "status": 200,
+  "title": "Projects - Speckle Docs",
+  "final": "https://docs.speckle.systems/workspaces/projects"
+ },
+ "S01": {
+  "status": 200,
+  "title": "Spotlight keyboard shortcuts on Mac - Apple Support (IN)",
+  "final": "https://support.apple.com/en-in/guide/mac-help/mh26783/mac"
+ },
+ "A02": {
+  "status": 200,
+  "title": "Provide a customer portal to your customers | Stripe Documentation",
+  "final": "https://docs.stripe.com/customer-management"
+ },
+ "A04": {
+  "status": 200,
+  "title": "Microsoft 365 admin center - Overview | Microsoft Learn",
+  "final": "https://learn.microsoft.com/en-us/microsoft-365/admin-center/admin-center-overview?view=o365-worldwide"
+ },
+ "O04": {
+  "status": 200,
+  "title": "Asana Help Center",
+  "final": "https://help.asana.com/s/article/inbox?language=en_US"
+ },
+ "P04": {
+  "status": 200,
+  "title": "Merge contact cards in Contacts on Mac - Apple Support (IN)",
+  "final": "https://support.apple.com/en-in/guide/contacts/adrbk1456/mac"
+ },
+ "W03": {
+  "status": 200,
+  "title": "Morpholio Board - Best App for Interior Design",
+  "final": "https://morpholioapps.com/board/"
+ },
+ "U08": {
+  "status": 200,
+  "title": "Field Label UX: Place Labels Above the Field – Baymard",
+  "final": "https://baymard.com/research-articles/mobile-form-usability-label-position"
+ },
+ "U01": {
+  "status": 200,
+  "title": "Confirmation Dialogs Can Prevent User Errors - NN/G",
+  "final": "https://www.nngroup.com/articles/confirmation-dialog/"
+ },
+ "U04": {
+  "status": 200,
+  "title": "Icon Usability - NN/G",
+  "final": "https://www.nngroup.com/articles/icon-usability/"
+ },
+ "U02": {
+  "status": 200,
+  "title": "Skeleton Screens 101 - NN/G",
+  "final": "https://www.nngroup.com/articles/skeleton-screens/"
+ },
+ "U03": {
+  "status": 200,
+  "title": "Response Time Limits: Article by Jakob Nielsen - NN/G",
+  "final": "https://www.nngroup.com/articles/response-times-3-important-limits/"
+ },
+ "U12": {
+  "status": 200,
+  "title": "Motion in Windows - Windows apps | Microsoft Learn",
+  "final": "https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/motion"
+ },
+ "U10": {
+  "status": 200,
+  "title": "Alerts | Apple Developer Documentation",
+  "final": "https://developer.apple.com/design/human-interface-guidelines/alerts"
+ },
+ "U06": {
+  "status": 200,
+  "title": "Modal &amp; Nonmodal Dialogs: When (&amp; When Not) to Use Them - NN/G",
+  "final": "https://www.nngroup.com/articles/modal-nonmodal-dialog/"
+ },
+ "U05": {
+  "status": 200,
+  "title": "Placeholders in Form Fields Are Harmful - NN/G",
+  "final": "https://www.nngroup.com/articles/form-design-placeholders/"
+ },
+ "U14": {
+  "status": 200,
+  "title": "Feedback - Ant Design",
+  "final": "https://ant.design/docs/spec/feedback/"
+ },
+ "U07": {
+  "status": 200,
+  "title": "Progressive Disclosure - NN/G",
+  "final": "https://www.nngroup.com/articles/progressive-disclosure/"
+ },
+ "U16": {
+  "status": 403,
+  "title": "Just a moment...",
+  "final": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html"
+ },
+ "U15": {
+  "status": 200,
+  "title": "Modal - Ant Design",
+  "final": "https://ant.design/components/modal/"
+ },
+ "U18": {
+  "status": 403,
+  "title": "Just a moment...",
+  "final": "https://www.w3.org/TR/2021/NOTE-wai-aria-practices-1.2-20211129/"
+ },
+ "U17": {
+  "status": 403,
+  "title": "Just a moment...",
+  "final": "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html"
+ },
+ "U09": {
+  "status": 200,
+  "title": "Popovers | Apple Developer Documentation",
+  "final": "https://developer.apple.com/design/human-interface-guidelines/popovers"
+ },
+ "U13": {
+  "status": 200,
+  "title": "Easing and duration – Material Design 3",
+  "final": "https://m3.material.io/styles/motion/easing-and-duration/tokens-specs"
+ },
+ "T11": {
+  "status": 200,
+  "title": "Introduction to tasks",
+  "final": "https://www.todoist.com/help/todoist/features/introduction-to-tasks-080OAXric"
+ },
+ "V03": {
+  "status": 200,
+  "title": "Navigate Notion with the sidebar | Notion Help",
+  "final": "https://www.notion.com/help/navigate-with-the-sidebar"
+ },
+ "V02": {
+  "status": 200,
+  "title": "Notion keyboard shortcuts | Notion Help",
+  "final": "https://www.notion.com/help/keyboard-shortcuts"
+ },
+ "V01": {
+  "status": 200,
+  "title": "Custom Views – Linear Docs",
+  "final": "https://linear.app/docs/custom-views"
+ },
+ "T12": {
+  "status": 200,
+  "title": "Create, edit, delete, and restore tasks | Microsoft Support",
+  "final": "https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks"
+ },
+ "U19": {
+  "status": 200,
+  "title": "User Control and Freedom (Usability Heuristic #3) - NN/G",
+  "final": "https://www.nngroup.com/articles/user-control-and-freedom/"
+ },
+ "T10": {
+  "status": 200,
+  "title": "Delete and archive issues – Linear Docs",
+  "final": "https://linear.app/docs/delete-archive-issues"
+ },
+ "T09": {
+  "status": 200,
+  "title": "Asana Help Center",
+  "final": "https://help.asana.com/s/article/recover-deleted-tasks-projects-and-more?language=en_US"
+ },
+ "V07": {
+  "status": 200,
+  "title": "Use a tab in a channel or chat in Microsoft Teams | Microsoft Support",
+  "final": "https://support.microsoft.com/en-us/teams/teams-channels/use-a-tab-in-a-channel-or-chat-in-microsoft-teams"
+ },
+ "U11": {
+  "status": 200,
+  "title": "Motion - Fluent 2 Design System",
+  "final": "https://fluent2.microsoft.design/motion"
+ },
+ "U20": {
+  "status": 200,
+  "title": "Indicators, Validations, and Notifications: Pick the Correct Communication Option - NN/G",
+  "final": "https://www.nngroup.com/articles/indicators-validations-notifications/"
+ },
+ "U21": {
+  "status": 200,
+  "title": "Progress Indicators Make a Slow System Less Insufferable - NN/G",
+  "final": "https://www.nngroup.com/articles/progress-indicators/"
+ },
+ "V04": {
+  "status": 200,
+  "title": "Customize your sidebar | Notion Help",
+  "final": "https://www.notion.com/en-gb/help/customize-your-sidebar"
+ },
+ "V05": {
+  "status": 200,
+  "title": "Asana Help Center",
+  "final": "https://help.asana.com/s/article/project-customization-and-views?language=en_US"
+ },
+ "V06": {
+  "status": 200,
+  "title": "Manage and customize the space navigation | Jira Cloud | Atlassian Support",
+  "final": "https://support.atlassian.com/jira-software-cloud/docs/manage-and-customize-the-project-navigation/"
+ }
+}

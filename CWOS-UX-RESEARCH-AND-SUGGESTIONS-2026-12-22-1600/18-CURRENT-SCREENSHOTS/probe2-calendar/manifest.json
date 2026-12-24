@@ -1,0 +1,156 @@
+{
+ "manifest": [
+  {
+   "set": "probe2-calendar",
+   "file": "01-empty-hour.png",
+   "name": "empty-hour",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Site visit: Courtyard House\n09:00–10:30 .cw-cal-block",
+     "button:button Weekly studio crit\n10:00–11:00 · Meeting .cw-cal-block",
+     "button:button Structural coordination\n11:00–12:00 · Me .cw-cal-block",
+     "button:button Client meeting: material selection\n11:00 .cw-cal-block",
+     "button:button Material library visit\n15:00–16:30 .cw-cal-block",
+     "button:button Design review: courtyard elevations\n16:0 .cw-cal-block",
+     "button:button Tender issue deadline\n17:00–18:30 .cw-cal-block"
+    ],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Schedule"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     45,
+     56,
+     57,
+     68
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 4,
+     "12/600": 8,
+     "14/400": 31,
+     "13.5/400": 6,
+     "13/400": 6,
+     "20/600": 1,
+     "11/400": 12,
+     "10/400": 8,
+     "11/600": 7,
+     "13/700": 1
+    },
+    "controls": 62,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)",
+     "Save rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "probe2-calendar",
+   "file": "02-project-schedule-next.png",
+   "name": "project-schedule-next",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Work Space .",
+     "button:button Overview .",
+     "button:button Project Tasks .",
+     "button:button Project Schedule .",
+     "button:button Project Meetings .",
+     "button:button Project Library .",
+     "button:button Site visit: Courtyard House\n09:00–10:30 .cw-cal-block",
+     "button:button Client meeting: material selection\n11:00 .cw-cal-block",
+     "button:button Material library visit\n15:00–16:30 .cw-cal-block",
+     "button:button Design review: courtyard elevations\n16:0 .cw-cal-block",
+     "button:button Tender issue deadline\n17:00–18:30 .cw-cal-block"
+    ],
+    "small": [
+     "Calendar 55x22",
+     "Reminders 65x22",
+     "Previous 20x24",
+     "Next 20x24"
+    ],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Courtyard House",
+     "H1 20/600 Project Schedule"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     33,
+     36,
+     39,
+     45
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 3,
+     "12/400": 4,
+     "12/600": 8,
+     "14/400": 26,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 2,
+     "14/500": 5,
+     "14/600": 1,
+     "11/400": 12,
+     "10/400": 6,
+     "11/600": 5
+    },
+    "controls": 58,
+    "primary": [
+     "+ New Event rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

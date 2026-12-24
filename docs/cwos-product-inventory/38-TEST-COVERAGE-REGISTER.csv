@@ -1,0 +1,117 @@
+Test File,Category,Estimated Cases,Lines,Executed in 2026-12-21 Run
+tests/e2e/adaptive-ui-benchmark.spec.ts,e2e,1,90,Not Run (E2E)
+tests/e2e/adaptive-ui-helpers.ts,e2e,1,181,Not Run (E2E)
+tests/e2e/adaptive-ui-responsive.spec.ts,e2e,1,81,Not Run (E2E)
+tests/e2e/adaptive-ui-verification.spec.ts,e2e,5,363,Not Run (E2E)
+tests/e2e/boards-improvement-screenshots.spec.ts,e2e,1,42,Not Run (E2E)
+tests/e2e/chat.spec.ts,e2e,1,195,Not Run (E2E)
+tests/e2e/equilibrium-enhanced-verification.spec.ts,e2e,1,848,Not Run (E2E)
+tests/e2e/final-home-verification.spec.ts,e2e,2,655,Not Run (E2E)
+tests/e2e/flexible-workspace.spec.ts,e2e,1,76,Not Run (E2E)
+tests/e2e/full-stack-server.ts,e2e,0,355,Not Run (E2E)
+tests/e2e/personal-ordering.spec.ts,e2e,1,65,Not Run (E2E)
+tests/e2e/phase02-people.spec.ts,e2e,1,180,Not Run (E2E)
+tests/e2e/phase03-local-first-sync.spec.ts,e2e,2,338,Not Run (E2E)
+tests/e2e/phase04-home-and-shell.spec.ts,e2e,1,351,Not Run (E2E)
+tests/e2e/phase05-projects-team-access.spec.ts,e2e,1,281,Not Run (E2E)
+tests/e2e/phase07-work-space.spec.ts,e2e,1,301,Not Run (E2E)
+tests/e2e/phase12-tasks.spec.ts,e2e,1,338,Not Run (E2E)
+tests/e2e/project-notes.ts,e2e,0,28,Not Run (E2E)
+tests/e2e/storage-first-verification.spec.ts,e2e,1,57,Not Run (E2E)
+tests/e2e/universal-shortcuts.spec.ts,e2e,1,82,Not Run (E2E)
+tests/e2e/web-shell.spec.ts,e2e,1,237,Not Run (E2E)
+tests/integration/adapter-protocols.test.ts,integration,4,638,Yes
+tests/integration/chat-api.test.ts,integration,14,413,Yes
+tests/integration/database-migrations.test.ts,integration,1,37,Yes
+tests/integration/http-harness.ts,integration,0,126,Yes
+tests/integration/identity-and-governance.test.ts,integration,3,383,Yes
+tests/integration/local-demo-server.test.ts,integration,2,141,Yes
+tests/integration/notes-personal-order.test.ts,integration,1,178,Yes
+tests/integration/phase01-auth-identity-prehome.test.ts,integration,4,828,Yes
+tests/integration/phase02-people-teams-governance.test.ts,integration,5,866,Yes
+tests/integration/phase03-browser-offline.test.ts,integration,5,287,Yes
+tests/integration/phase03-sync-engine.test.ts,integration,10,916,Yes
+tests/integration/phase03-sync-hierarchy-conflicts.test.ts,integration,1,723,Yes
+tests/integration/phase04-notifications-and-search.test.ts,integration,2,379,Yes
+tests/integration/phase05-projects-team-access.test.ts,integration,4,711,Yes
+tests/integration/phase06-sources-and-nas.test.ts,integration,1,440,Yes
+tests/integration/phase07-workspace-api-sync.test.ts,integration,1,423,Yes
+tests/integration/phase08-overview-notes-api-sync.test.ts,integration,4,559,Yes
+tests/integration/phase09-project-documents-api.test.ts,integration,2,354,Yes
+tests/integration/phase10-library-api.test.ts,integration,1,357,Yes
+tests/integration/phase11-contacts-api.test.ts,integration,2,507,Yes
+tests/integration/phase12-tasks-api.test.ts,integration,13,905,Yes
+tests/integration/phase13-schedule-api.test.ts,integration,1,255,Yes
+tests/integration/phase14-meetings-api.test.ts,integration,1,232,Yes
+tests/integration/phase15-reminders-api.test.ts,integration,1,212,Yes
+tests/integration/phase16-boards-pins-api.test.ts,integration,3,390,Yes
+tests/integration/phase17-project-dashboard-api.test.ts,integration,2,199,Yes
+tests/integration/phase18-org-settings-and-governance.test.ts,integration,1,186,Yes
+tests/integration/phase19-profile-and-account-settings.test.ts,integration,1,176,Yes
+tests/integration/phase20-notifications-delivery-api.test.ts,integration,1,183,Yes
+tests/integration/phase22-search-runtime.test.ts,integration,1,245,Yes
+tests/integration/studio-populate-seed.test.ts,integration,1,49,Yes
+tests/integration/sync-vertical-slice.test.ts,integration,1,333,Yes
+tests/integration/visual-boards-api.test.ts,integration,1,244,Yes
+tests/native/cloud-storage-providers.test.ts,native,2,942,Yes
+tests/native/cwos-data-dir.test.ts,native,1,39,Yes
+tests/native/electron-binary.setup.ts,native,0,11,Yes
+tests/native/electron-shell.test.ts,native,1,342,Yes
+tests/native/file-connection-engine.test.ts,native,4,198,Yes
+tests/native/file-drop-and-attachments.test.ts,native,3,92,Yes
+tests/native/phase06-file-connection-engine.test.ts,native,4,843,Yes
+tests/native/phase07-workspace-ipc-and-fs.test.ts,native,2,260,Yes
+tests/native/phase08-note-attachments-fs.test.ts,native,1,177,Yes
+tests/native/phase09-documents-permission-and-fs.test.ts,native,1,313,Yes
+tests/native/phase10-library-master-protection-fs.test.ts,native,1,241,Yes
+tests/native/phase12-tasks-local-store.test.ts,native,4,261,Yes
+tests/native/storage-first-local-disk.test.ts,native,1,95,Yes
+tests/security/desktop-auth-pkce.test.ts,security,1,234,Yes
+tests/security/ipc-and-renderer-security.test.ts,security,5,330,Yes
+tests/security/local-demo-edition.test.ts,security,4,78,Yes
+tests/security/mobile-auth-and-sqlite.test.ts,security,2,154,Yes
+tests/security/offline-lease-and-quarantine.test.ts,security,2,186,Yes
+tests/security/phase03-offline-security-and-sqlite.test.ts,security,3,443,Yes
+tests/unit/adaptive-composer.test.tsx,unit,2,60,Yes
+tests/unit/adaptive-home-option03.test.tsx,unit,6,157,Yes
+tests/unit/adaptive-stage-editor.test.tsx,unit,2,42,Yes
+tests/unit/ai-attachments-composer.test.tsx,unit,5,80,Yes
+tests/unit/ai-search-window.test.tsx,unit,1,86,Yes
+tests/unit/boards-live-progress.test.tsx,unit,1,131,Yes
+tests/unit/chat-layout-drag.test.tsx,unit,8,103,Yes
+tests/unit/design-system.test.tsx,unit,8,311,Yes
+tests/unit/domain-policy-and-billing.test.ts,unit,8,455,Yes
+tests/unit/flexible-workspace-layout.test.tsx,unit,8,109,Yes
+tests/unit/native-polish-and-personalisation.test.ts,unit,11,299,Yes
+tests/unit/notes-manual-order.test.ts,unit,3,22,Yes
+tests/unit/ops-and-email-adapters.test.ts,unit,4,167,Yes
+tests/unit/persistent-ai-companion.test.tsx,unit,5,110,Yes
+tests/unit/phase02-people-teams-governance.test.ts,unit,4,274,Yes
+tests/unit/phase04-home-and-shell.test.ts,unit,3,459,Yes
+tests/unit/phase05-projects-domain.test.ts,unit,5,233,Yes
+tests/unit/phase06-file-engine-domain.test.ts,unit,4,89,Yes
+tests/unit/phase07-workspace-domain-and-ui.test.ts,unit,6,432,Yes
+tests/unit/phase08-overview-notes-domain-and-ui.test.ts,unit,13,411,Yes
+tests/unit/phase09-project-documents-domain.test.ts,unit,4,218,Yes
+tests/unit/phase10-library-domain.test.ts,unit,3,183,Yes
+tests/unit/phase11-contacts-domain.test.ts,unit,6,292,Yes
+tests/unit/phase12-tasks-domain.test.ts,unit,11,298,Yes
+tests/unit/phase13-schedule-domain.test.ts,unit,7,242,Yes
+tests/unit/phase14-meetings-domain.test.ts,unit,4,56,Yes
+tests/unit/phase15-reminders-domain.test.ts,unit,5,70,Yes
+tests/unit/phase16-boards-pins-domain.test.ts,unit,5,80,Yes
+tests/unit/phase17-project-dashboard-domain.test.ts,unit,5,78,Yes
+tests/unit/phase20-notifications-domain.test.ts,unit,3,48,Yes
+tests/unit/phase21-billing-domain.test.ts,unit,4,77,Yes
+tests/unit/phase22-search-indexing-domain.test.ts,unit,5,148,Yes
+tests/unit/phase23-ai-intelligence-domain.test.ts,unit,5,230,Yes
+tests/unit/phase24-lifecycle-recovery-domain.test.ts,unit,6,127,Yes
+tests/unit/phase25-portability-links-help-domain.test.ts,unit,5,172,Yes
+tests/unit/phase26-cross-platform-domain.test.ts,unit,3,69,Yes
+tests/unit/prehome-and-trial.test.ts,unit,3,88,Yes
+tests/unit/product-functionality-update.test.tsx,unit,3,126,Yes
+tests/unit/setup-dom.ts,unit,0,9,Yes
+tests/unit/storage-first-and-floating-ui.test.tsx,unit,3,87,Yes
+tests/unit/visual-boards-domain.test.ts,unit,5,152,Yes
+tests/unit/workspace-interactions.test.tsx,unit,2,89,Yes
+tests/unit/wp05-to-wp10-platform-engines.test.tsx,unit,3,197,Yes

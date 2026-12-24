@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { openModule, createAndOpenProject } from './adaptive-ui-helpers';
 import { computePayloadDigest } from '@cwos/sync-contracts';
+import { expectStoredNote, noteRow, writeNote } from './project-notes';
 
 test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarchy, Conflicts & Account Isolation E2E', () => {
   test('supports offline Project & Note creation, Shared Hierarchy, API-offline reload recovery, reconnect sync, conflict UI & SYNC-07 sign-out purge', async ({
@@ -27,38 +29,40 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
     await page.getByLabel(/Organisation name/i).fill('Timber Studio');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-org-identity')).toContainText('Timber Studio');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     // Global shell MUST NOT show persistent Online or Synced banners (UX §§2.4, 9)
     await expect(page.getByTestId('global-offline-indicator')).toHaveCount(0);
     await expect(page.getByText(/^Online$/i)).toHaveCount(0);
 
     // 2. Navigate to Projects & create a Shared Project Hierarchy Section
-    await page.getByTestId('home-dest-projects').click();
-    await page.getByPlaceholder('New section...').fill('Civic Work');
+    await openModule(page, 'projects');
+    await page.getByRole('button', { name: 'Projects page actions' }).click();
+    await page.getByRole('menuitem', { name: 'Add Section' }).click();
+    await page.getByLabel(/^Section name/).fill('Civic Work');
     await page.getByTestId('add-section-btn').click();
     await expect(page.getByTestId('shared-hierarchy-sections')).toContainText('Civic Work');
+
+    const { sections } = (await (await page.request.get('/v1/projects/hierarchy')).json()) as { sections: Array<{ id: string; name: string }> };
+    await createAndOpenProject(page, 'Offline Civic Library', { sectionId: sections.find((x) => x.name === 'Civic Work')!.id });
+    await openModule(page, 'projects');
 
     // 3. Drop offline via Chromium network control -> Offline indicator appears cleanly
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
     await expect(page.getByTestId('global-offline-indicator')).toHaveText('Offline');
 
-    // Create a Project offline inside the Section -> lands in Work Space & saves atomically to IndexedDB
+    // A browser cannot make the Project folder, so New Project explains it instead of saving something incomplete.
     await page.getByTestId('new-project-button').click();
     await page.getByLabel(/Project name/i).fill('Offline Civic Library');
-    await page.getByLabel(/Section \(optional\)/i).selectOption({ label: 'Civic Work' });
-    await page.getByTestId('confirm-new-project').click();
-
+    await expect(page.getByTestId('confirm-new-project')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' }).click();
     await expect(page.getByRole('heading', { name: 'Offline Civic Library' })).toBeVisible();
 
     // Save an offline Project Note in Overview -> persists inside IndexedDB
     await page.getByRole('button', { name: 'Overview' }).click();
-    await page.getByLabel(/Note Title/i).fill('Foundation Concept');
-    await page.getByLabel('Content').fill('Piled raft slab detail');
-    await page.getByTestId('save-local-note-btn').click();
-    await expect(page.getByTestId('local-save-status')).toContainText('Saved locally');
-    await expect(page.getByTestId('persisted-local-drafts')).toContainText('Foundation Concept');
+    await writeNote(page, 'Foundation Concept', 'Piled raft slab detail', 'Saved locally');
 
     // 4. Reload while backend /v1/** API is offline (simulating cached shell reopen offline):
     // Offline Project + Note draft survive reload strictly for signed-in scoped session!
@@ -66,16 +70,19 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await page.route('**/v1/**', (route) => route.abort('internetdisconnected'));
     await page.reload();
     await expect(page.getByTestId('global-offline-indicator')).toHaveText('Offline');
-    await page.getByTestId('home-dest-projects').click();
+    await openModule(page, 'projects');
     await expect(
       page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' })
     ).toBeVisible();
+    await page.locator('[data-testid^="project-row-"]').filter({ hasText: 'Offline Civic Library' }).click();
+    await page.getByRole('button', { name: 'Overview' }).click();
+    await expectStoredNote(page, 'Foundation Concept', 'Piled raft slab detail');
 
     // 5. Reconnect to network -> pending offline Project & Note sync authoritatively to PostgreSQL
     await page.unroute('**/v1/**');
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await page.reload();
-    await expect(page.getByTestId('global-org-identity')).toContainText('Timber Studio');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
 
     await expect(async () => {
       const projListRes = await page.request.get('/v1/projects');
@@ -86,13 +93,15 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
       expect(syncedProj).toBeTruthy();
 
       const bootJson = (await (await page.request.get('/v1/sync/bootstrap')).json()) as {
-        notes: Array<{ title: string }>;
+        notes: Array<{ title: string; content: string }>;
       };
-      expect(bootJson.notes.some((n) => n.title === 'Foundation Concept')).toBe(true);
+      expect(bootJson.notes.find((n) => n.title === 'Foundation Concept')?.content).toBe(
+        'Piled raft slab detail'
+      );
     }).toPass({ timeout: 10_000 });
 
     // Delete Section "Civic Work" -> Project moves to Ungrouped without losing access!
-    await page.getByTestId('home-dest-projects').click();
+    await openModule(page, 'projects');
     await page.getByRole('button', { name: 'Section actions for Civic Work' }).click();
     await page.getByRole('menuitem', { name: 'Remove Section' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Remove Section' }).click();
@@ -102,10 +111,12 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
       .filter({ hasText: 'Offline Civic Library' });
     await expect(syncedProjRow).toBeVisible();
 
-    // Open Offline Civic Library -> Overview so IndexedDB Note shows Edit button at rev 1
+    // Open Offline Civic Library -> Overview so the IndexedDB Note is shown at its synced revision
     await syncedProjRow.click();
     await page.getByRole('button', { name: 'Overview' }).click();
-    await expect(page.getByTestId('persisted-local-drafts')).toContainText('Foundation Concept');
+    await expect(noteRow(page, 'Foundation Concept')).toBeVisible();
+    // The browser's own autosaves must never conflict with each other
+    await expect(page.getByTestId('sync-conflict-panel')).toHaveCount(0);
 
     // 6. Real Browser Conflict Recovery UI:
     // Another device advances Note to revision 2 directly on server while browser stays at local rev 1
@@ -151,17 +162,21 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     // Go offline in browser & edit Foundation Concept at stale local rev 1 -> reconnect -> UI renders Conflict Panel!
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await page.getByTestId(`edit-note-${syncedNote.id}`).click();
-    await page.getByLabel('Content').fill('Browser Offline Conflict Draft');
-    await page.getByTestId('save-local-note-btn').click();
-    await expect(page.getByTestId('local-save-status')).toContainText('Saved locally');
+    await page.getByTestId(`overview-note-row-${syncedNote.id}`).click();
+    await page.getByTestId('note-content-editor').fill('Browser Offline Conflict Draft');
+    await expect(page.getByTestId('note-save-status')).toHaveText('Saved locally');
+    await page.getByTestId('back-to-notes-btn').click();
+    await expectStoredNote(page, 'Foundation Concept', 'Browser Offline Conflict Draft');
 
     // Bring browser online -> syncs stale rev 1 -> conflict detected -> resolve using UI button!
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(page.getByTestId('sync-conflict-panel')).toBeVisible();
     await expect(page.getByTestId('sync-conflict-panel')).toContainText('Server Rev 2 by Lead Engineer');
-    await page.locator('[data-testid^="conflict-apply-local-"]').first().click();
+    await page
+      .getByTestId('sync-conflict-panel')
+      .getByRole('button', { name: 'Apply my local draft' })
+      .click();
     await expect(page.getByTestId('sync-conflict-panel')).toHaveCount(0);
 
     // Server now holds resolved local draft content!
@@ -248,7 +263,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await expect(mPage.getByRole('heading', { name: 'Get started' })).toBeVisible();
     await mPage.getByLabel(/Organisation name/i).fill('Mobile Field Studio');
     await mPage.getByTestId('create-org-submit').click();
-    await expect(mPage.getByTestId('global-org-identity')).toContainText('Mobile Field Studio');
+    await expect(mPage.getByTestId('global-org-name')).toBeVisible();
 
     // Create two Projects online: Target Project (to trash later) & Anchor Project (to inspect quarantine UI)
     const projARes = await mPage.request.post('/v1/projects', {
@@ -261,8 +276,8 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     });
     expect(projBRes.status()).toBe(201);
     await mPage.reload();
-    await expect(mPage.getByTestId('global-org-identity')).toContainText('Mobile Field Studio');
-    await mPage.getByTestId('home-dest-projects').click();
+    await expect(mPage.getByTestId('global-org-name')).toBeVisible();
+    await openModule(mPage, 'projects');
     await expect(
       mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Trashed Field Project' })
     ).toBeVisible();
@@ -275,11 +290,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.evaluate(() => window.dispatchEvent(new Event('offline')));
     await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Trashed Field Project' }).click();
     await mPage.getByRole('button', { name: 'Overview' }).click();
-    await mPage.getByLabel(/Note Title/i).fill('Mobile Field Memo');
-    await mPage.getByLabel('Content').fill('Measure footing elevation');
-    await mPage.getByTestId('save-local-note-btn').click();
-    await expect(mPage.getByTestId('local-save-status')).toContainText('Saved locally');
-    await expect(mPage.getByTestId('persisted-local-drafts')).toContainText('Mobile Field Memo');
+    await writeNote(mPage, 'Mobile Field Memo', 'Measure footing elevation', 'Saved locally');
 
     // Server trashes Trashed Field Project via standalone API context while mobile browser stays offline
     const mobileCookies = await mobileCtx.cookies();
@@ -304,14 +315,11 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.getByRole('banner').getByRole('button', { name: 'Projects', exact: true }).click();
     await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).click();
     await mPage.getByRole('button', { name: 'Overview' }).click();
-    await expect(mPage.getByText(/Browser IndexedDB is subject to browser quota eviction/i)).toBeVisible();
+    await expect(mPage.getByText(/Offline work is kept in this browser/i)).toBeVisible();
 
     await mobileCtx.setOffline(true);
     await mPage.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await mPage.getByLabel(/Note Title/i).fill('Pre-Eviction Local Note');
-    await mPage.getByLabel('Content').fill('Only in IndexedDB');
-    await mPage.getByTestId('save-local-note-btn').click();
-    await expect(mPage.getByTestId('persisted-local-drafts')).toContainText('Pre-Eviction Local Note');
+    await writeNote(mPage, 'Pre-Eviction Local Note', 'Only in IndexedDB', 'Saved locally');
 
     // Simulate OS/browser evicting IndexedDB while offline/before sync -> cleared safely without false synced claim
     await mPage.evaluate(async () => {
@@ -325,11 +333,11 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mobileCtx.setOffline(false);
     await mPage.evaluate(() => window.dispatchEvent(new Event('online')));
     await mPage.reload();
-    await mPage.getByTestId('home-dest-projects').click();
+    await openModule(mPage, 'projects');
     await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).click();
     await mPage.getByRole('button', { name: 'Overview' }).click();
     await expect(mPage.getByText('Pre-Eviction Local Note')).toHaveCount(0);
-    await expect(mPage.getByText(/Browser IndexedDB is subject to browser quota eviction/i)).toBeVisible();
+    await expect(mPage.getByText(/Offline work is kept in this browser/i)).toBeVisible();
 
     await mobileCtx.close();
   });

@@ -1,0 +1,278 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+1
+KS
+Karthik Subramanian
+My Work
+Hide My Work sidebar
+My Projects
+Residential
+Private Houses
+Courtyard House
+Lakeview Apartments
+Cultural & Civic
+Riverfront Cultural Centre
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+2
+Pin
+Urban Grove Office
+Botanical Landscape Park
+Harbour Mixed-Use Tower
+Courtyard House
+Project Dashboard
+Work Space
+Overview
+Project Tasks
+Project Schedule
+Project Meetings
+Project Library
+More ▾
++ Add ▾
++ New Folder
+View ▾
+⋯
+▾
+Courtyard House
+0 files · 5 subfolders
+▾
+01 Brief
+2 files · 0 subfolders
+⋯
+Name
+Description
+→
+↔
+Stage
+←
+→
+↔
+Progress
+←
+→
+↔
+Reference No.
+←
+→
+↔
+Application
+←
+↔
+Client brief.pdf
+Signed brief and accommodation schedule
+Concept
+Concept
+Schematic Design
+Design Development
+Tender
+Construction
+Clear (Not set)
+Complete
+CH-001
+Acrobat
+⋯
+Site survey 2026.dwg
+Topographic survey
+Concept
+Complete
+CH-002
+AutoCAD
+⋯
+▾
+03 Concept
+1 file · 0 subfolders
+⋯
+Name
+Description
+→
+↔
+Stage
+←
+→
+↔
+Progress
+←
+→
+↔
+Reference No.
+←
+→
+↔
+Application
+←
+↔
+Massing studies.skp
+Add description…
+Concept
+Complete
+CH-010
+SketchUp
+⋯
+▾
+04 Design Development
+2 files · 0 subfolders
+⋯
+Name
+Description
+→
+↔
+Stage
+←
+→
+↔
+Progress
+←
+→
+↔
+Reference No.
+←
+→
+↔
+Application
+←
+↔
+Courtyard model.rvt
+Central model
+Design Development
+In Progress
+CH-100
+Revit
+⋯
+Material board.psd
+Add description…
+Design Development
+In Progress
+—
+Photoshop
+⋯
+▾
+05 Working Drawings
+4 files · 1 subfolder
+⋯
+Name
+Description
+→
+↔
+Stage
+←
+→
+↔
+Progress
+←
+→
+↔
+Reference No.
+←
+→
+↔
+Application
+←
+↔
+A-101 Ground floor plan.dwg
+Ground floor general arrangement
+Tender
+In Progress
+A-101
+AutoCAD
+⋯
+A-102 Roof plan.dwg
+Add description…
+Tender
+Not Started
+A-102
+AutoCAD
+⋯
+A-201 Elevations.dwg
+North and courtyard elevations
+Tender
+Nearly Complete
+A-201
+AutoCAD
+⋯
+A-301 Sections.dwg
+Add description…
+Not set
+Not set
+A-301
+AutoCAD
+⋯
+▾
+Details
+2 files · 0 subfolders
+⋯
+Name
+Description
+→
+↔
+Stage
+←
+→
+↔
+Progress
+←
+→
+↔
+Reference No.
+←
+→
+↔
+Application
+←
+↔
+D-01 Louvre fixing.dwg
+Oak louvre head and sill
+Tender
+In Progress
+D-01
+AutoCAD
+⋯
+D-02 Pool edge.dwg
+Add description…
+Not set
+Not set
+—
+AutoCAD
+⋯
+▾
+07 Renders
+2 files · 0 subfolders
+⋯
+Name
+Description
+→
+↔
+Stage
+←
+→
+↔
+Progress
+←
+→
+↔
+Reference No.
+←
+→
+↔
+Application
+←
+↔
+Courtyard dusk.png
+Client presentation image
+Design Development
+Complete
+—
+Photos
+⋯
+Living room.png
+Add description…
+Not set
+Not set
+—
+Photos
+⋯

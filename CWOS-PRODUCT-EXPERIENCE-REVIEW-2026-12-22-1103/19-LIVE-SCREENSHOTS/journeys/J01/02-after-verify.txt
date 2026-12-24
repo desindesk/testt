@@ -1,0 +1,14 @@
+Creative Work OS
+Verify your email address
+
+Account creation requires a verified canonical email before you can create or join an Organisation. Current email: first.owner.1797918311554@example.test
+
+Local dev preview (no external email provider configured)
+cwos_verify_R81DKBqttqtHDDwHb570XkKNjHqPQig7
+Verify now (local dev)
+Email verified. You can now create or join an Organisation.
+Verification token
+Verify email
+Resend verification email
+I've verified — continue
+Sign out

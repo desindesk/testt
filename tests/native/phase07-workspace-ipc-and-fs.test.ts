@@ -29,6 +29,32 @@ describe('Phase 07 Native — Work Space IPC Metadata, Nested Folder Creation, C
     }
   });
 
+  it('isolates native Project pins by account and protects writes in a restricted workspace', () => {
+    const store = new LocalSqliteStore(':memory:', new EphemeralTestKeyProvider());
+    const session = {
+      accountId: 'account-a', orgId: 'org-a', deviceId: 'device-a',
+      activationGeneration: 1, orgLifecycle: 'active' as const, knownRevoked: false
+    };
+    try {
+      store.unlockSession(session);
+      store.setNativeProjectPin('file-a', 'project-a');
+      store.setNativeProjectPin('file-a', 'project-a');
+      expect(store.listNativeProjectPins()).toMatchObject([{ targetId: 'file-a', projectId: 'project-a' }]);
+      store.unlockSession({ ...session, accountId: 'account-b' });
+      expect(store.listNativeProjectPins()).toEqual([]);
+      store.unlockSession({ ...session, orgId: 'org-b' });
+      expect(store.listNativeProjectPins()).toEqual([]);
+      store.unlockSession({ ...session, orgLifecycle: 'restricted' });
+      expect(() => store.setNativeProjectPin('file-a', null)).toThrow('Cannot change pins');
+      expect(store.listNativeProjectPins()).toHaveLength(1);
+      store.unlockSession(session);
+      store.setNativeProjectPin('file-a', null);
+      expect(store.listNativeProjectPins()).toEqual([]);
+    } finally {
+      store.close();
+    }
+  });
+
   it('creates child folders in real subfolders, persists Work Space metadata offline without touching files, detects conflicts, and gates Show in Folder', async () => {
     const wsRoot = await makeTempDir('cwos-p7-ws-');
     const subDir = path.join(wsRoot, '01 Drawings');

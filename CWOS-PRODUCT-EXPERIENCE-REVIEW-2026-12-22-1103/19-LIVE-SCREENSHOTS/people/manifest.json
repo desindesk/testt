@@ -1,0 +1,1090 @@
+{
+ "manifest": [
+  {
+   "set": "people",
+   "file": "01-people-members.png",
+   "name": "people-members",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button AM\nAarav Menon .",
+     "button:button AS\nAnanya Sharma .",
+     "button:button AV\nArjun Verma .",
+     "button:button DM\nDeepak Malhotra .",
+     "button:button DK\nDivya Krishnan .",
+     "button:button KS\nKarthik Subramanian .",
+     "button:button KR\nKavya Reddy .",
+     "button:button LS\nLakshmi Sundaram .",
+     "button:button MI\nMeera Iyer .",
+     "button:button NK\nNeha Kulkarni .",
+     "button:button NJ\nNikhil Joshi .",
+     "button:button PN\nPriya Nair .",
+     "button:button RK\nRohan Kapoor .",
+     "button:button SP\nSanjay Pillai .",
+     "button:button SB\nShruti Bose .",
+     "button:button SR\nSiddharth Rao .",
+     "button:button TB\nTara Bhatia .",
+     "button:button VD\nVikram Desai ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Members",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36,
+     51
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 19,
+     "13/600": 1,
+     "14/400": 5,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 18
+    },
+    "controls": 44,
+    "primary": []
+   }
+  },
+  {
+   "set": "people",
+   "file": "02-member-details.png",
+   "name": "member-details",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button AM\nAarav Menon .",
+     "button:button AS\nAnanya Sharma .",
+     "button:button AV\nArjun Verma .",
+     "button:button DM\nDeepak Malhotra .",
+     "button:button DK\nDivya Krishnan .",
+     "button:button KS\nKarthik Subramanian .",
+     "button:button KR\nKavya Reddy .",
+     "button:button LS\nLakshmi Sundaram .",
+     "button:button MI\nMeera Iyer .",
+     "button:button NK\nNeha Kulkarni .",
+     "button:button NJ\nNikhil Joshi .",
+     "button:button PN\nPriya Nair .",
+     "button:button RK\nRohan Kapoor .",
+     "button:button SP\nSanjay Pillai .",
+     "button:button SB\nShruti Bose .",
+     "button:button SR\nSiddharth Rao .",
+     "button:button TB\nTara Bhatia .",
+     "button:button VD\nVikram Desai ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Members",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 People",
+     "H3 15/600 Member Details"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     51
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 19,
+     "13/600": 1,
+     "14/400": 9,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 18,
+     "15/600": 1,
+     "16/700": 1,
+     "14/700": 2
+    },
+    "controls": 46,
+    "primary": []
+   }
+  },
+  {
+   "set": "people",
+   "file": "03-teams.png",
+   "name": "teams",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Architecture\n3 Members .",
+     "button:button BIM & Documentation\n2 Members .",
+     "button:button Interiors\n3 Members ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Teams",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 8,
+     "13.5/400": 6,
+     "12/400": 4,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 3
+    },
+    "controls": 30,
+    "primary": [
+     "+ New Team rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "04-team-details.png",
+   "name": "team-details",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Architecture\n3 Members .",
+     "button:button BIM & Documentation\n2 Members .",
+     "button:button Interiors\n3 Members ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Teams",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Archive Team",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/700 People",
+     "H2 16/700 Architecture"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 15,
+     "13.5/400": 6,
+     "12/400": 4,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 3,
+     "16/700": 1,
+     "13/700": 4
+    },
+    "controls": 37,
+    "primary": [
+     "+ New Team rgb(24, 33, 55)",
+     "+ Add Members rgb(24, 33, 55)",
+     "Archive Team rgb(217, 85, 103)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "05-new-team-dialog.png",
+   "name": "new-team-dialog",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Architecture\n3 Members .",
+     "button:button BIM & Documentation\n2 Members .",
+     "button:button Interiors\n3 Members ."
+    ],
+    "small": [
+     "Members 58x22",
+     "Teams 38x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Teams",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36,
+     39
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 8,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 11,
+     "13.5/400": 6,
+     "12/400": 4,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 3,
+     "16/600": 1
+    },
+    "controls": 34,
+    "primary": [
+     "+ New Team rgb(24, 33, 55)",
+     "Create Team rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "06-manage-members.png",
+   "name": "manage-members",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Members 58x22",
+     "Invitations 64x22",
+     "Former Members 106x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Members",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Primary Owner",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Owner",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Admin",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Admin",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 39,
+     "13.5/400": 6,
+     "12/400": 39,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 18
+    },
+    "controls": 60,
+    "primary": [
+     "Invite Member rgb(24, 33, 55)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "07-invite-member-dialog.png",
+   "name": "invite-member-dialog",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Members 58x22",
+     "Invitations 64x22",
+     "Former Members 106x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Members",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Primary Owner",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Owner",
+      "r": 3.38,
+      "px": 12,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tag ant-tag-filled ant-tag-processing css-13xtzji css-va"
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Admin",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Admin",
+      "r": 2.69,
+      "px": 12,
+      "color": "rgb(57, 169, 130)",
+      "cls": "ant-tag ant-tag-filled ant-tag-success css-13xtzji css-var-_"
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     },
+     {
+      "t": "Remove from Organisation",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 8,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 42,
+     "13.5/400": 6,
+     "12/400": 39,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 18,
+     "16/600": 1
+    },
+    "controls": 64,
+    "primary": [
+     "Invite Member rgb(24, 33, 55)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Remove from Organisation rgb(217, 85, 103)",
+     "Send Invitation rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "08-invitations.png",
+   "name": "invitations",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Members 58x22",
+     "Invitations 64x22",
+     "Former Members 106x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Invitations",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     },
+     {
+      "t": "Cancel",
+      "r": 3.86,
+      "px": 14,
+      "color": "rgb(255, 255, 255)",
+      "cls": ""
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 9,
+     "13.5/400": 6,
+     "12/400": 4,
+     "13/400": 4,
+     "20/700": 1,
+     "14/500": 1
+    },
+    "controls": 30,
+    "primary": [
+     "Invite Member rgb(24, 33, 55)",
+     "Cancel rgb(217, 85, 103)"
+    ]
+   }
+  },
+  {
+   "set": "people",
+   "file": "09-former-members.png",
+   "name": "former-members",
+   "note": "",
+   "persona": "owner",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [
+     "Members 58x22",
+     "Invitations 64x22",
+     "Former Members 106x22"
+    ],
+    "contrast": [
+     {
+      "t": "AM",
+      "r": 3.03,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-avatar-string"
+     },
+     {
+      "t": "2",
+      "r": 3.86,
+      "px": 12,
+      "color": "rgb(255, 255, 255)",
+      "cls": "ant-scroll-number-only-unit current"
+     },
+     {
+      "t": "Former Members",
+      "r": 3.57,
+      "px": 14,
+      "color": "rgb(67, 133, 222)",
+      "cls": "ant-tabs-tab-btn"
+     }
+    ],
+    "h": [
+     "H1 20/700 People"
+    ],
+    "btnH": [
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 6,
+     "12/600": 1,
+     "13/600": 1,
+     "14/400": 8,
+     "13.5/400": 6,
+     "12/400": 1,
+     "13/400": 4,
+     "20/700": 1,
+     "14/600": 1
+    },
+    "controls": 28,
+    "primary": [
+     "Invite Member rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

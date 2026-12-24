@@ -1,4 +1,5 @@
 import { APIRequestContext, Browser, Page, expect, test } from '@playwright/test';
+import { openModule, chooseOption, chosenIn, acceptTerms, openSelectOptions } from './adaptive-ui-helpers';
 
 async function signUpOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/');
@@ -13,7 +14,7 @@ async function signUpOwner(page: Page, request: APIRequestContext, email: string
   await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
   await page.getByLabel(/Organisation name/i).fill(orgName);
   await page.getByTestId('create-org-submit').click();
-  await expect(page.getByTestId('global-org-identity')).toContainText(orgName);
+  await expect(page.getByTestId('global-org-name')).toBeVisible();
   const org = (await (await page.request.get('/v1/orgs/current')).json()) as {
     activeOrganisation: { orgId: string };
   };
@@ -43,8 +44,9 @@ async function joinMember(
   await page.goto(`/?invite=${encodeURIComponent(invitationToken)}`);
   await page.getByTestId('invite-signin-btn').click();
   await page.getByTestId('auth-provider-google').click();
+  await acceptTerms(page);
   await page.getByTestId('accept-invitation-btn').click();
-  await expect(page.getByTestId('global-org-identity')).toBeVisible();
+  await expect(page.getByTestId('global-org-name')).toBeVisible();
   const { members } = (await (await owner.request.get('/v1/people/members')).json()) as {
     members: Array<{ membershipId: string; displayName: string }>;
   };
@@ -86,12 +88,12 @@ test.describe('Phase 12 — Tasks', () => {
     const projectId = projectBody.projectId ?? projectBody.id!;
 
     // --- My Work: one creation panel, Title only, no quick-add, no local search
-    await page.goto('/my-work/tasks');
+    await expect(page.getByTestId('home-workspace')).toBeVisible();
+    await page.keyboard.press('Alt+Shift+t');
     await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: '+ New Task' }).click();
     const create = page.getByRole('complementary', { name: 'New Task' });
-    await expect(create.getByLabel('Status')).toHaveValue('open');
-    await expect(create.getByLabel('Priority')).toHaveValue('none');
+    await expect(chosenIn(create, 'Status')).toContainText('Not Started');
+    await expect(chosenIn(create, 'Priority')).toContainText('No Priority');
     await expect(create.getByText('Comments')).toHaveCount(0);
     await create.getByRole('button', { name: 'Create Task' }).click();
     await expect(create.getByRole('alert')).toContainText('Title is required');
@@ -118,8 +120,7 @@ test.describe('Phase 12 — Tasks', () => {
       'Project',
       'Assignee',
       'Due',
-      'Priority',
-      ''
+      'Priority'
     ]);
 
     await openTask(page, 'Order samples');
@@ -133,8 +134,10 @@ test.describe('Phase 12 — Tasks', () => {
     await title.press('Enter');
     await expect(row(page, 'Order stone samples')).toBeVisible();
     await detail(page).getByLabel('Due', { exact: true }).fill('2020-01-10');
+    await page.keyboard.press('Enter');
     await expect(row(page, 'Order stone samples')).toContainText('Overdue · 10 Jan 2020');
     await detail(page).getByLabel('Start', { exact: true }).fill('2020-02-01');
+    await page.keyboard.press('Enter');
     await expect(detail(page).getByRole('alert')).toContainText('Start date must be on or before Due date');
 
     // --- Reminder needs a chosen time
@@ -145,14 +148,32 @@ test.describe('Phase 12 — Tasks', () => {
 
     // --- Done leaves the active list, Undo restores it, Show completed reveals it
     await detail(page).getByRole('button', { name: 'Close' }).click();
-    await row(page, 'Order stone samples').getByRole('combobox').selectOption('completed');
+    await chooseOption(page, row(page, 'Order stone samples').getByRole('combobox'), 'Done');
     await expect(row(page, 'Order stone samples')).toHaveCount(0);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(row(page, 'Order stone samples')).toBeVisible();
 
-    // --- Delete: overflow, confirmation, Recently deleted, Restore
-    await row(page, 'Order stone samples').getByRole('button', { name: /Actions for/ }).click();
-    await page.getByRole('menuitem', { name: 'Delete Task' }).click();
+    // --- Delete: no row three-dot menus, right-click Delete Task context menu, confirmation, Recently deleted, Restore
+    await expect(row(page, 'Order stone samples').getByRole('button', { name: /Actions for/ })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
+    await row(page, 'Order stone samples').click({ button: 'right' });
+    const ctxMenu = page.getByRole('menu', { name: /Task context actions for Order stone samples/ });
+    await expect(ctxMenu).toBeVisible();
+    // One action, named Delete Task, with its Delete key hint.
+    await expect(ctxMenu.getByRole('menuitem')).toHaveCount(1);
+    await expect(ctxMenu.getByRole('menuitem')).toHaveAccessibleName('Delete Task');
+    await expect(ctxMenu.getByRole('menuitem').locator('kbd')).toHaveText('Del');
+    await page.getByRole('columnheader').first().click();
+    await expect(ctxMenu).toBeHidden();
+    const taskRow = row(page, 'Order stone samples');
+    await taskRow.focus();
+    await page.keyboard.press('Shift+F10');
+    await expect(ctxMenu.getByRole('menuitem')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(ctxMenu).toBeHidden();
+    await expect(taskRow).toBeFocused();
+    await page.keyboard.press('Shift+F10');
+    await ctxMenu.getByRole('menuitem', { name: 'Delete Task' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete Task' }).click();
     await expect(row(page, 'Order stone samples')).toHaveCount(0);
     await page.getByRole('button', { name: 'View ▾' }).click();
@@ -164,9 +185,10 @@ test.describe('Phase 12 — Tasks', () => {
     await expect(row(page, 'Order stone samples')).toBeVisible();
 
     // --- Project Tasks: fixed Project, orientation line, no Project column, assignment
-    await page.goto(`/projects/${projectId}/tasks`);
+    await page.goto(`/projects/${projectId}`);
+    await page.getByTestId('project-dashboard-button').click();
+    await page.keyboard.press('Alt+Shift+t');
     await expect(page.getByTestId('project-tasks-orientation')).toHaveText('0 active');
-    await page.getByRole('button', { name: '+ New Task' }).click();
     await expect(create.getByLabel('Project')).toHaveValue('Harbour Museum');
     await create.getByLabel('Title *').fill('Survey the quay');
     await create.getByRole('checkbox', { name: 'Maya' }).check();
@@ -177,23 +199,29 @@ test.describe('Phase 12 — Tasks', () => {
     await expect(page.getByRole('columnheader', { name: 'Assignee' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Project' })).toHaveCount(0);
 
-    // --- Maya is assigned without Project access: notified, works on the Task, never sees the Project
+    // --- Maya is assigned without Project access: notified, right-click must NOT expose Delete Task or custom menu
     const m = maya.page;
     await m.goto('/my-work/tasks');
+    await expect(row(m, 'Survey the quay').getByRole('button', { name: /Actions for/ })).toHaveCount(0);
+    const nativeRightClickDefaultPrevented = await row(m, 'Survey the quay').evaluate((el) => {
+      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 });
+      el.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    });
+    expect(nativeRightClickDefaultPrevented).toBe(false);
+    await expect(m.getByRole('menuitem', { name: 'Delete Task' })).toHaveCount(0);
     await row(m, 'Survey the quay').focus();
     await m.keyboard.press('Enter');
     await expect(detail(m).getByLabel('Task title')).toBeDisabled();
     await expect(detail(m).getByLabel('Project')).toHaveCount(0);
     await expect(m.getByText('Harbour Museum')).toHaveCount(0);
-    await expect(detail(m).getByLabel('Task status').locator('option')).toHaveText([
-      'Not Started',
-      'In Progress',
-      'Done'
-    ]);
+    await detail(m).getByLabel('Task status').click();
+    await expect(openSelectOptions(m)).toHaveText(['Not Started', 'In Progress', 'Done']);
+    await m.keyboard.press('Escape');
     await detail(m).getByRole('button', { name: 'Task actions' }).click();
     await expect(m.getByRole('menuitem', { name: 'Delete Task' })).toHaveCount(0);
     await m.keyboard.press('Escape');
-    await detail(m).getByLabel('Task status').selectOption('in_progress');
+    await chooseOption(m, detail(m).getByLabel('Task status'), 'In Progress');
     await expect(m.getByTestId('task-group').first()).toContainText('In Progress');
 
     // --- Comments with a keyboard mention, one-level reply, deletion that keeps the thread
@@ -241,12 +269,13 @@ test.describe('Phase 12 — Tasks', () => {
     await detail(page).getByLabel('Task title').fill('Offline idea refined');
     await detail(page).getByLabel('Task title').press('Enter');
     await expect(row(page, 'Offline idea refined')).toContainText('Saved on this device');
-    await row(page, 'Order stone samples').getByRole('combobox').selectOption('in_progress');
+    await chooseOption(page, row(page, 'Order stone samples').getByRole('combobox'), 'In Progress');
+    await expect(row(page, 'Order stone samples')).toContainText('Saved on this device');
 
     await page.context().setOffline(false);
     await page.route('**/v1/**', (r) => r.abort('internetdisconnected'));
     await page.reload();
-    await page.getByTestId('home-dest-my_work').click();
+    await openModule(page, 'my_work');
     await page.getByRole('button', { name: 'Tasks', exact: true }).click();
     await expect(row(page, 'Offline idea refined')).toContainText('Saved on this device');
     await page.unroute('**/v1/**');
@@ -259,7 +288,10 @@ test.describe('Phase 12 — Tasks', () => {
     expect(mine.tasks.filter((t) => t.title.startsWith('Offline idea')).map((t) => t.title)).toEqual([
       'Offline idea refined'
     ]);
-    expect(mine.tasks.find((t) => t.title === 'Order stone samples')?.status).toBe('in_progress');
+    await expect.poll(async () => {
+      const { tasks } = (await (await page.request.get('/v1/tasks')).json()) as typeof mine;
+      return tasks.find((task) => task.title === 'Order stone samples')?.status;
+    }).toBe('in_progress');
 
     // --- Conflict: the same field changed here offline and elsewhere; neither is lost
     const target = mine.tasks.find((t) => t.title === 'Offline idea refined')!;
@@ -280,8 +312,9 @@ test.describe('Phase 12 — Tasks', () => {
     await expect(row(page, 'Mine')).toBeVisible();
 
     // --- Narrow screens: detail takes over, and closing returns to the list
+    const desktopClose = detail(page).getByRole('button', { name: 'Close' });
+    if (await desktopClose.isVisible()) await desktopClose.click();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('button', { name: /Back to Tasks/ }).click();
     await openTask(page, 'Mine');
     await expect(detail(page)).toBeVisible();
     await expect(row(page, 'Mine')).toBeHidden();

@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { AuthEntryIntent, AuthEntryMethod, LIFECYCLE_CONSTANTS } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { StatusPill, TextField } from '../components/InputsAndPills';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState } from '../components/StructureAndForms';
+import { Checkbox, Input, Button as AntButton } from 'antd';
 
 export interface PreHomePendingInviteItem {
   invitationId: string;
@@ -49,7 +51,7 @@ export const PreHomeShell: React.FC<PreHomeShellProps> = ({ isOffline, children 
         gap: 'var(--cw-space-4)'
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
         <span style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-0.01em' }}>
           Creative Work OS
         </span>
@@ -74,6 +76,7 @@ export interface AuthEntryViewProps {
   onSubmitEmailSignUp: (params: {
     email: string;
     password: string;
+    displayName?: string;
     termsAccepted: boolean;
     privacyAcknowledged: boolean;
     marketingOptIn: boolean;
@@ -86,7 +89,86 @@ export interface AuthEntryViewProps {
   hasPreservedInvite?: boolean;
   hasPreservedDeepLink?: boolean;
   errorMessage?: string | null;
+  terms?: TermsDocumentLinks | null;
 }
+
+export interface TermsDocumentLinks {
+  termsUrl: string | null;
+  privacyUrl: string | null;
+}
+
+const TermsStatement: React.FC<{ terms?: TermsDocumentLinks | null }> = ({ terms }) => {
+  const document = (label: string, url?: string | null) =>
+    url ? <a href={url} target="_blank" rel="noopener noreferrer">{label}</a> : label;
+  return (
+    <>
+      I accept the {document('Terms and Conditions', terms?.termsUrl)} and acknowledge the{' '}
+      {document('Privacy Policy', terms?.privacyUrl)}.
+    </>
+  );
+};
+
+/** Asked once per terms version, before anything in the workspace opens. */
+export const TermsAcceptanceView: React.FC<{
+  canonicalEmail: string;
+  terms?: TermsDocumentLinks | null;
+  submitting?: boolean;
+  isOffline?: boolean;
+  errorMessage?: string | null;
+  onAccept: () => Promise<void>;
+  onDecline: () => Promise<void>;
+}> = ({ canonicalEmail, terms, submitting = false, isOffline = false, errorMessage = null, onAccept, onDecline }) => {
+  const [accepted, setAccepted] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const error = missing ? 'Tick the box to accept, or choose Decline and sign out.' : errorMessage;
+  return (
+    <form
+      noValidate
+      data-testid="terms-acceptance-view"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!accepted) setMissing(true);
+        else void onAccept();
+      }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
+    >
+      <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Terms and Conditions</h1>
+      <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+        Signed in as {canonicalEmail}. Please read and accept these before your workspace opens. You are asked once for each version.
+      </p>
+      {terms?.termsUrl && terms.privacyUrl ? null : (
+        <p data-testid="terms-not-published" style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
+          The full text is not published in this version of the app.
+        </p>
+      )}
+      <Checkbox
+        data-testid="terms-acceptance-checkbox"
+        checked={accepted}
+        disabled={submitting || isOffline}
+        aria-invalid={missing}
+        aria-describedby={error ? 'cw-terms-error' : undefined}
+        onChange={(e) => {
+          setAccepted(e.target.checked);
+          setMissing(false);
+        }}
+      >
+        <TermsStatement terms={terms} />
+      </Checkbox>
+      {isOffline ? <p role="status" style={{ margin: 0, fontSize: '13px' }}>Connect to the internet to accept.</p> : null}
+      {error ? (
+        <div id="cw-terms-error" role="alert" style={{ fontSize: '13px', color: 'var(--cw-status-danger-text)' }}>{error}</div>
+      ) : null}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+        <Button type="submit" variant="primary" disabled={submitting || isOffline} data-testid="terms-accept-btn">
+          {submitting ? 'Saving...' : 'Accept and continue'}
+        </Button>
+        <Button variant="secondary" disabled={submitting} data-testid="terms-decline-btn" onClick={() => void onDecline()}>
+          Decline and sign out
+        </Button>
+      </div>
+    </form>
+  );
+};
 
 export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
   mode,
@@ -103,9 +185,11 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
   isOffline = false,
   hasPreservedInvite = false,
   hasPreservedDeepLink = false,
-  errorMessage = null
+  errorMessage = null,
+  terms = null
 }) => {
   const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [termsPrivacyAccepted, setTermsPrivacyAccepted] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
@@ -130,7 +214,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
         return;
       }
       if (!termsPrivacyAccepted) {
-        setValidationError('Accept the Terms of Service and acknowledge the Privacy Policy to continue.');
+        setValidationError('Accept the Terms and Conditions and acknowledge the Privacy Policy to continue.');
         return;
       }
     }
@@ -142,6 +226,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
       await onSubmitEmailSignUp({
         email: trimmedEmail,
         password,
+        displayName: displayName.trim() || undefined,
         termsAccepted: termsPrivacyAccepted,
         privacyAcknowledged: termsPrivacyAccepted,
         marketingOptIn
@@ -153,34 +238,23 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 'var(--cw-space-2)' }}>
         <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
           {mode === 'signin' ? 'Sign in' : 'Create your account'}
         </h1>
-        <div role="tablist" aria-label="Authentication mode" style={{ display: 'flex', gap: '4px' }}>
-          <Button
-            size="sm"
-            variant={mode === 'signin' ? 'primary' : 'ghost'}
-            data-testid="entry-tab-signin"
-            onClick={() => {
-              setValidationError(null);
-              onSwitchMode('signin');
-            }}
-          >
-            Sign in
-          </Button>
-          <Button
-            size="sm"
-            variant={mode === 'signup' ? 'primary' : 'ghost'}
-            data-testid="entry-tab-signup"
-            onClick={() => {
-              setValidationError(null);
-              onSwitchMode('signup');
-            }}
-          >
-            Sign up
-          </Button>
-        </div>
+        <SegmentedControl
+          ariaLabel="Authentication mode"
+          size="sm"
+          value={mode}
+          onChange={(nextMode) => {
+            setValidationError(null);
+            onSwitchMode(nextMode);
+          }}
+          options={[
+            { id: 'signin', label: 'Sign in', testId: 'entry-tab-signin' },
+            { id: 'signup', label: 'Sign up', testId: 'entry-tab-signup' }
+          ]}
+        />
       </div>
 
       {hasPreservedInvite ? (
@@ -223,13 +297,13 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
         <div
           data-testid="awaiting-browser-auth"
           style={{
-            padding: '12px',
+            padding: 'var(--cw-space-3)',
             borderRadius: 'var(--cw-radius-md)',
             border: '1px solid var(--cw-border-subtle)',
             background: 'var(--cw-bg-subtle)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px'
+            gap: 'var(--cw-space-2)'
           }}
         >
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
@@ -245,7 +319,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
         <Button
           variant="secondary"
           disabled={submitting || isOffline}
@@ -268,13 +342,24 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
         Signing in verifies your identity only and never authorises Gmail, Outlook, Drive, OneDrive, or Calendars.
       </p>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--cw-text-muted)', fontSize: '12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', color: 'var(--cw-text-muted)', fontSize: '12px' }}>
         <hr style={{ flex: 1, border: 0, borderTop: '1px solid var(--cw-border-subtle)' }} />
         <span>or use email</span>
         <hr style={{ flex: 1, border: 0, borderTop: '1px solid var(--cw-border-subtle)' }} />
       </div>
 
-      <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} noValidate>
+      <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }} noValidate>
+        {mode === 'signup' ? (
+          <TextField
+            label="Your name"
+            autoComplete="name"
+            maxLength={120}
+            value={displayName}
+            disabled={submitting || isOffline}
+            onChange={(e) => setDisplayName(e.target.value)}
+          />
+        ) : null}
+
         <TextField
           label="Email"
           type="email"
@@ -290,23 +375,11 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
             <label htmlFor="cw-auth-password" style={{ fontSize: '13px', fontWeight: 500 }}>
               Password *
             </label>
-            <button
-              type="button"
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword((prev) => !prev)}
-              style={{
-                background: 'none',
-                border: 0,
-                color: 'var(--cw-text-secondary)',
-                fontSize: '12px',
-                cursor: 'pointer',
-                padding: 0
-              }}
-            >
+            <AntButton type="text" aria-pressed={showPassword} onClick={() => setShowPassword((prev) => !prev)}>
               {showPassword ? 'Hide' : 'Show'}
-            </button>
+            </AntButton>
           </div>
-          <input
+          <Input
             id="cw-auth-password"
             type={showPassword ? 'text' : 'password'}
             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
@@ -314,43 +387,17 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
             value={password}
             disabled={submitting || isOffline}
             onChange={(e) => setPassword(e.target.value)}
-            style={{
-              padding: '8px 10px',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-strong)',
-              background: 'var(--cw-bg-surface)',
-              color: 'var(--cw-text-primary)',
-              font: 'inherit'
-            }}
           />
         </div>
 
         {mode === 'signup' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
-            <label style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', color: 'var(--cw-text-primary)' }}>
-              <input
-                type="checkbox"
-                data-testid="signup-terms-checkbox"
-                checked={termsPrivacyAccepted}
-                disabled={submitting || isOffline}
-                onChange={(e) => setTermsPrivacyAccepted(e.target.checked)}
-              />
-              <span>
-                I accept the Terms of Service and acknowledge the Privacy Policy.
-              </span>
-            </label>
-            <label style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', color: 'var(--cw-text-secondary)' }}>
-              <input
-                type="checkbox"
-                data-testid="signup-marketing-checkbox"
-                checked={marketingOptIn}
-                disabled={submitting || isOffline}
-                onChange={(e) => setMarketingOptIn(e.target.checked)}
-              />
-              <span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '12px' }}>
+            <Checkbox data-testid="signup-terms-checkbox" checked={termsPrivacyAccepted} disabled={submitting || isOffline} onChange={(e) => setTermsPrivacyAccepted(e.target.checked)} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start', color: 'var(--cw-text-primary)' }}><span>
+                <TermsStatement terms={terms} />
+              </span></Checkbox>
+            <Checkbox data-testid="signup-marketing-checkbox" checked={marketingOptIn} disabled={submitting || isOffline} onChange={(e) => setMarketingOptIn(e.target.checked)} style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start', color: 'var(--cw-text-secondary)' }}><span>
                 Send optional product announcements and updates.
-              </span>
-            </label>
+              </span></Checkbox>
           </div>
         ) : null}
 
@@ -501,7 +548,7 @@ export const EmailVerificationView: React.FC<{
             e.preventDefault();
             if (tokenInput.trim()) void onSubmitToken(tokenInput.trim());
           }}
-          style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}
         >
           <TextField
             label="Verification token"
@@ -515,7 +562,7 @@ export const EmailVerificationView: React.FC<{
         </form>
       ) : null}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
         <Button
           variant="primary"
           disabled={submitting || isOffline}
@@ -596,7 +643,7 @@ export const PasswordRecoveryView: React.FC<{
                 e.preventDefault();
                 if (!isOffline && !submitting) void onRequestReset(email.trim());
               }}
-              style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
             >
               <TextField
                 label="Email"
@@ -628,7 +675,7 @@ export const PasswordRecoveryView: React.FC<{
             e.preventDefault();
             if (!isOffline && !submitting) void onSubmitNewPassword(newPassword);
           }}
-          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
         >
           <TextField
             label="New password"
@@ -696,7 +743,7 @@ export const CreateOrganisationView: React.FC<{
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
         <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Get started</h1>
         <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{canonicalEmail}</span>
       </div>
@@ -715,8 +762,8 @@ export const CreateOrganisationView: React.FC<{
           style={{
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px',
-            padding: '12px',
+            gap: 'var(--cw-space-2)',
+            padding: 'var(--cw-space-3)',
             borderRadius: 'var(--cw-radius-md)',
             border: '1px solid var(--cw-border-subtle)',
             background: 'var(--cw-bg-subtle)'
@@ -727,7 +774,7 @@ export const CreateOrganisationView: React.FC<{
             <div
               key={inv.invitationId}
               data-testid={`pending-invite-${inv.invitationId}`}
-              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-3)' }}
             >
               <div>
                 <div style={{ fontSize: '14px', fontWeight: 500 }}>{inv.orgName}</div>
@@ -749,7 +796,7 @@ export const CreateOrganisationView: React.FC<{
         </section>
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} noValidate>
+      <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }} noValidate>
         <TextField
           label="Organisation name"
           required
@@ -870,7 +917,7 @@ export const InvitationAcceptanceView: React.FC<{
       </div>
     ) : null}
 
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
       {status === 'requires_auth' ? (
         <>
           {onSignIn ? (

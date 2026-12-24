@@ -14,6 +14,7 @@ export async function createConfiguredNestApp(options?: AppModuleOptions): Promi
     rawBody: true
   });
 
+  app.useBodyParser('json', { limit: '4mb' });
   app.useGlobalFilters(new DomainExceptionFilter());
   app.enableCors({
     origin: process.env.WEB_ORIGIN ? process.env.WEB_ORIGIN.split(',') : false,

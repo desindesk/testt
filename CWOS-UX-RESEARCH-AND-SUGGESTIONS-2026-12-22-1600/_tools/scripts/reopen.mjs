@@ -1,0 +1,2 @@
+// Restores the sample data the context probe changed: reopens the closed folder.
+import { open } from './lib.mjs'; const s = await open({ persona: 'lead', set: 'probe2-files' }); await s.openProject(1); for (const b of await s.page.locator('main button[aria-expanded=false]').all()) { await b.click().catch(() => {}); await s.settle(200); } console.log(await s.page.locator('[data-testid^=ws-file-row-]').count()); await s.ctx.close(); process.exit(0);

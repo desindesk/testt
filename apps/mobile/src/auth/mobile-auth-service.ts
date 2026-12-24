@@ -54,8 +54,6 @@ export interface MobileBackendAuthGateway {
     redirectUri: string;
     mode: AuthEntryIntent;
     deepLinkPath?: string;
-    termsAccepted?: boolean;
-    privacyAcknowledged?: boolean;
   }): Promise<{
     sessionToken: string;
     expiresAt: string;
@@ -319,9 +317,7 @@ export class MobileAuthService {
         codeVerifier: attempt.codeVerifier,
         redirectUri: attempt.redirectUri,
         mode: attempt.mode,
-        deepLinkPath: attempt.deepLinkPath ?? undefined,
-        termsAccepted: attempt.mode === 'signup' ? true : undefined,
-        privacyAcknowledged: attempt.mode === 'signup' ? true : undefined
+        deepLinkPath: attempt.deepLinkPath ?? undefined
       });
 
       await this.vault.setItem(MOBILE_VAULT_SESSION_KEY, result.sessionToken);

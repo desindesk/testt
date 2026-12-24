@@ -1,0 +1,41 @@
+[
+ {
+  "id": "J17",
+  "title": "Invite a Member",
+  "persona": "owner",
+  "clicks": 4,
+  "fields": 1,
+  "keys": 0,
+  "dialogs": 1,
+  "result": "completed",
+  "note": "",
+  "ms": 1420,
+  "errors": []
+ },
+ {
+  "id": "J18",
+  "title": "Review subscription and AI usage",
+  "persona": "owner",
+  "clicks": 2,
+  "fields": 0,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "AI credits visible: false",
+  "ms": 1359,
+  "errors": []
+ },
+ {
+  "id": "J16",
+  "title": "Complete a Task on a phone",
+  "persona": "lead",
+  "clicks": 4,
+  "fields": 0,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "",
+  "ms": 1177,
+  "errors": []
+ }
+]

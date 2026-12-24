@@ -1,0 +1,22 @@
+{
+ "Grouping kept": {
+  "before": "In Progress | Not Started",
+  "changedTo": "In Progress | Not Started",
+  "afterReturn": "In Progress | Not Started"
+ },
+ "Clicks to complete a Task from the list": {
+  "clicks": 2,
+  "options": [
+   "Not Started",
+   "In Progress",
+   "Done",
+   "Cancelled"
+  ]
+ },
+ "New Task fields and height": {
+  "panelHeight": 762,
+  "createButtonTop": 843,
+  "windowHeight": 900,
+  "focus": "Title *"
+ }
+}

@@ -1,0 +1,59 @@
+Meridian Architecture Studio
+Home
+My Work
+Projects
+Library
+1
+KS
+Karthik Subramanian
+My Work
+Hide My Work sidebar
+My Projects
+Residential
+Private Houses
+The Brick Residence
+Courtyard House
+Lakeview Apartments
+Cultural & Civic
+Riverfront Cultural Centre
+Boards
+Tasks
+Schedule
+Meetings
+Chat
+3
+Pinned
+Urban Grove Office
+Botanical Landscape Park
+Harbour Mixed-Use Tower
+Tasks
++ New Task
+View ▾
+In Progress 3
+Task title	Status	Project	Assignee	Due	Priority
+Issue A-101 for tender review	
+In Progress
+	Courtyard House	Karthik Subramanian	Overdue · 19 Dec	High
+Prepare client material board	
+In Progress
+	Courtyard House	Ananya Sharma, Karthik Subramanian	26 Dec	No Priority
+Review acoustic consultant report	
+In Progress
+	Riverfront Cultural Centre	Karthik Subramanian	28 Dec	Medium
+Not Started 5
+Task title	Status	Project	Assignee	Due	Priority
+Confirm louvre fixing with fabricator	
+Not Started
+	Courtyard House	Karthik Subramanian	22 Dec	Medium
+Coordinate structural openings	
+Not Started
+	Riverfront Cultural Centre	Karthik Subramanian	23 Dec	High
+Book site visit with engineer	
+Not Started
+	Lakeview Apartments	Karthik Subramanian	31 Dec	Medium
+Renew professional indemnity cover	
+Not Started
+		Unassigned	3 Jan 2027	Medium
+Photograph site progress	
+Not Started
+	The Brick Residence	Karthik Subramanian		Low

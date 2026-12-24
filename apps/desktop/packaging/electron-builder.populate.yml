@@ -1,0 +1,33 @@
+# Populated Studio QA Edition packaging: `npm run build && npm run package:desktop -- --edition=populate`.
+# Produces `creative os populate Setup 0.1.0.exe` and `win-unpacked/creative os populate.exe`.
+appId: com.creativeworkos.desktop.populate
+productName: creative os populate
+directories:
+  app: .package/app
+  output: release-populate
+  buildResources: packaging/resources
+npmRebuild: false
+files:
+  - dist/**/*
+  - package.json
+  - '!node_modules/**/*'
+asarUnpack:
+  - dist/demo-server/node_modules/**
+extraResources:
+  - from: ../web/dist
+    to: web/dist
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  signAndEditExecutable: true
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: creative os populate
+  deleteAppDataOnUninstall: false
+artifactName: creative os populate Setup ${version}.${ext}
+publish: null

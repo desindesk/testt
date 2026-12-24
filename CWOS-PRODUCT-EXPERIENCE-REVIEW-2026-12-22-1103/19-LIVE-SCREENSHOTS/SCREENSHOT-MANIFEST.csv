@@ -1,0 +1,475 @@
+﻿ID,Set,Area,State,Persona,Theme,Size,Page overflows,Low-contrast texts,File
+SHOT-0001,After,approved,home,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-approved/01-home.png
+SHOT-0002,After,approved,settings from menu,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-approved/02-settings-from-menu.png
+SHOT-0003,After,approved,projects,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-approved/03-projects.png
+SHOT-0004,After,approved,add section,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-approved/04-add-section.png
+SHOT-0005,After,approved,archive question,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-approved/05-archive-question.png
+SHOT-0006,After,approved,archive undo,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-approved/06-archive-undo.png
+SHOT-0007,After,approved,billing ai,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-approved/07-billing-ai.png
+SHOT-0008,After,approved,people,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-approved/08-people.png
+SHOT-0009,After,approved-dark,home,owner,dark,1440x900,No,0,19-LIVE-SCREENSHOTS/after-approved-dark/01-home.png
+SHOT-0010,After,approved-dark,settings from menu,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-approved-dark/02-settings-from-menu.png
+SHOT-0011,After,approved-dark,projects,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-approved-dark/03-projects.png
+SHOT-0012,After,approved-dark,add section,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-approved-dark/04-add-section.png
+SHOT-0013,After,approved-dark,archive question,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-approved-dark/05-archive-question.png
+SHOT-0014,After,approved-dark,archive undo,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-approved-dark/06-archive-undo.png
+SHOT-0015,After,approved-dark,billing ai,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-approved-dark/07-billing-ai.png
+SHOT-0016,After,approved-dark,people,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-approved-dark/08-people.png
+SHOT-0017,After,auth,entry,,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-auth/01-entry.png
+SHOT-0018,After,auth,sign up,,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-auth/02-sign-up.png
+SHOT-0019,After,auth,forgot password,,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-auth/03-forgot-password.png
+SHOT-0020,After,auth,sign in error,,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-auth/04-sign-in-error.png
+SHOT-0021,After,boards,boards empty,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-boards/01-boards-empty.png
+SHOT-0022,After,boards,board templates,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-boards/02-board-templates.png
+SHOT-0023,After,boards,new board,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-boards/03-new-board.png
+SHOT-0024,After,boards,board open,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-boards/04-board-open.png
+SHOT-0025,After,boards,board item picker,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-boards/05-board-item-picker.png
+SHOT-0026,After,boards,board share,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-boards/06-board-share.png
+SHOT-0027,After,boards-dark,boards empty,lead,dark,1440x900,No,12,19-LIVE-SCREENSHOTS/after-boards-dark/01-boards-empty.png
+SHOT-0028,After,boards-dark,board templates,lead,dark,1440x900,No,13,19-LIVE-SCREENSHOTS/after-boards-dark/02-board-templates.png
+SHOT-0029,After,boards-dark,new board,lead,dark,1440x900,No,12,19-LIVE-SCREENSHOTS/after-boards-dark/03-new-board.png
+SHOT-0030,After,boards-dark,board open,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-boards-dark/04-board-open.png
+SHOT-0031,After,boards-dark,board item picker,lead,dark,1440x900,No,17,19-LIVE-SCREENSHOTS/after-boards-dark/05-board-item-picker.png
+SHOT-0032,After,boards-dark,board share,lead,dark,1440x900,No,4,19-LIVE-SCREENSHOTS/after-boards-dark/06-board-share.png
+SHOT-0033,After,chat,chat,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-chat/01-chat.png
+SHOT-0034,After,chat,chat conversation,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-chat/02-chat-conversation.png
+SHOT-0035,After,chat,chat new,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-chat/03-chat-new.png
+SHOT-0036,After,chat-dark,chat,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-chat-dark/01-chat.png
+SHOT-0037,After,chat-dark,chat conversation,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-chat-dark/02-chat-conversation.png
+SHOT-0038,After,chat-dark,chat new,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-chat-dark/03-chat-new.png
+SHOT-0039,After,contacts,contacts people,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-contacts/01-contacts-people.png
+SHOT-0040,After,contacts,contacts companies,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-contacts/02-contacts-companies.png
+SHOT-0041,After,contacts,add person contact,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-contacts/03-add-person-contact.png
+SHOT-0042,After,contacts-dark,contacts people,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-contacts-dark/01-contacts-people.png
+SHOT-0043,After,contacts-dark,contacts companies,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-contacts-dark/02-contacts-companies.png
+SHOT-0044,After,contacts-dark,add person contact,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-contacts-dark/03-add-person-contact.png
+SHOT-0045,After,desktop-windows,start,,light,,,,19-LIVE-SCREENSHOTS/after-desktop-windows/01-start.png
+SHOT-0046,After,desktop-windows,terms,,light,,,,19-LIVE-SCREENSHOTS/after-desktop-windows/02-terms.png
+SHOT-0047,After,desktop-windows,home,,light,,,,19-LIVE-SCREENSHOTS/after-desktop-windows/03-home.png
+SHOT-0048,After,desktop-windows,projects,,light,,,,19-LIVE-SCREENSHOTS/after-desktop-windows/04-projects.png
+SHOT-0049,After,desktop-windows,work space,,light,,,,19-LIVE-SCREENSHOTS/after-desktop-windows/05-work-space.png
+SHOT-0050,After,desktop-windows,tasks,,light,,,,19-LIVE-SCREENSHOTS/after-desktop-windows/06-tasks.png
+SHOT-0051,After,extra,project more menu,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-extra/01-project-more-menu.png
+SHOT-0052,After,extra,project contacts,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-extra/02-project-contacts.png
+SHOT-0053,After,extra,project team,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-extra/03-project-team.png
+SHOT-0054,After,extra,link team dialog,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-extra/04-link-team-dialog.png
+SHOT-0055,After,extra,work space more menu,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-extra/05-work-space-more-menu.png
+SHOT-0056,After,extra,work space column tools,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-extra/06-work-space-column-tools.png
+SHOT-0057,After,extra,project archived no message,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-extra/07-project-archived-no-message.png
+SHOT-0058,After,extra,connections storage,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-extra/08-connections-storage.png
+SHOT-0059,After,home,home owner,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home/01-home-owner.png
+SHOT-0060,After,home,profile menu open,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home/02-profile-menu-open.png
+SHOT-0061,After,home,notifications panel,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home/03-notifications-panel.png
+SHOT-0062,After,home,home search typed,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home/04-home-search-typed.png
+SHOT-0063,After,home,home search result,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home/05-home-search-result.png
+SHOT-0064,After,home,ctrl k,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home/06-ctrl-k.png
+SHOT-0065,After,home,shortcut help,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home/07-shortcut-help.png
+SHOT-0066,After,home-dark,home owner,owner,dark,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home-dark/01-home-owner.png
+SHOT-0067,After,home-dark,profile menu open,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-home-dark/02-profile-menu-open.png
+SHOT-0068,After,home-dark,notifications panel,owner,dark,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home-dark/03-notifications-panel.png
+SHOT-0069,After,home-dark,home search typed,owner,dark,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home-dark/04-home-search-typed.png
+SHOT-0070,After,home-dark,home search result,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-home-dark/05-home-search-result.png
+SHOT-0071,After,home-dark,ctrl k,owner,dark,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home-dark/06-ctrl-k.png
+SHOT-0072,After,home-dark,shortcut help,owner,dark,1440x900,No,0,19-LIVE-SCREENSHOTS/after-home-dark/07-shortcut-help.png
+SHOT-0073,After,library,org library,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-library/01-org-library.png
+SHOT-0074,After,library,library view menu,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-library/02-library-view-menu.png
+SHOT-0075,After,library,library add menu,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-library/03-library-add-menu.png
+SHOT-0076,After,library,library search,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-library/04-library-search.png
+SHOT-0077,After,library,library context menu,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-library/05-library-context-menu.png
+SHOT-0078,After,library-dark,org library,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-library-dark/01-org-library.png
+SHOT-0079,After,library-dark,library view menu,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-library-dark/02-library-view-menu.png
+SHOT-0080,After,library-dark,library add menu,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-library-dark/03-library-add-menu.png
+SHOT-0081,After,library-dark,library search,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-library-dark/04-library-search.png
+SHOT-0082,After,library-dark,library context menu,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-library-dark/05-library-context-menu.png
+SHOT-0083,After,meetings,meetings list,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-meetings/01-meetings-list.png
+SHOT-0084,After,meetings,meeting detail,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-meetings/02-meeting-detail.png
+SHOT-0085,After,meetings,meeting minutes,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-meetings/03-meeting-minutes.png
+SHOT-0086,After,meetings,meeting related tasks,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-meetings/04-meeting-related-tasks.png
+SHOT-0087,After,meetings,new meeting,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-meetings/05-new-meeting.png
+SHOT-0088,After,meetings-dark,meetings list,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-meetings-dark/01-meetings-list.png
+SHOT-0089,After,meetings-dark,meeting detail,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-meetings-dark/02-meeting-detail.png
+SHOT-0090,After,meetings-dark,meeting minutes,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-meetings-dark/03-meeting-minutes.png
+SHOT-0091,After,meetings-dark,meeting related tasks,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-meetings-dark/04-meeting-related-tasks.png
+SHOT-0092,After,meetings-dark,new meeting,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-meetings-dark/05-new-meeting.png
+SHOT-0093,After,offline,work space offline,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-offline/01-work-space-offline.png
+SHOT-0094,After,offline,tasks offline,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-offline/02-tasks-offline.png
+SHOT-0095,After,offline,new task offline,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-offline/03-new-task-offline.png
+SHOT-0096,After,offline,schedule offline,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-offline/04-schedule-offline.png
+SHOT-0097,After,offline,back online,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-offline/05-back-online.png
+SHOT-0098,After,owner-changes,terms,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes/01-terms.png
+SHOT-0099,After,owner-changes,home guide offer,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes/02-home-guide-offer.png
+SHOT-0100,After,owner-changes,guide step 1,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes/03-guide-step-1.png
+SHOT-0101,After,owner-changes,guide step 2,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes/04-guide-step-2.png
+SHOT-0102,After,owner-changes,page tip,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes/05-page-tip.png
+SHOT-0103,After,owner-changes,preferences guide,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes/06-preferences-guide.png
+SHOT-0104,After,owner-changes,projects member,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes/07-projects-member.png
+SHOT-0105,After,owner-changes,chat with tip,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes/08-chat-with-tip.png
+SHOT-0106,After,owner-changes-dark,terms,admin,dark,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes-dark/01-terms.png
+SHOT-0107,After,owner-changes-dark,home guide offer,admin,dark,1440x900,No,0,19-LIVE-SCREENSHOTS/after-owner-changes-dark/02-home-guide-offer.png
+SHOT-0108,After,owner-changes-dark,guide step 1,admin,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-owner-changes-dark/03-guide-step-1.png
+SHOT-0109,After,owner-changes-dark,guide step 2,admin,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-owner-changes-dark/04-guide-step-2.png
+SHOT-0110,After,owner-changes-dark,page tip,admin,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-owner-changes-dark/05-page-tip.png
+SHOT-0111,After,owner-changes-dark,preferences guide,admin,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-owner-changes-dark/06-preferences-guide.png
+SHOT-0112,After,owner-changes-dark,projects page menu,admin,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-owner-changes-dark/07-projects-page-menu.png
+SHOT-0113,After,owner-changes-dark,add section,admin,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-owner-changes-dark/08-add-section.png
+SHOT-0114,After,owner-changes-dark,billing ai use,admin,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-owner-changes-dark/09-billing-ai-use.png
+SHOT-0115,After,owner-changes-dark,chat with tip,admin,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-owner-changes-dark/10-chat-with-tip.png
+SHOT-0116,After,people,people members,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-people/01-people-members.png
+SHOT-0117,After,people,member details,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-people/02-member-details.png
+SHOT-0118,After,people,teams,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-people/03-teams.png
+SHOT-0119,After,people,team details,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-people/04-team-details.png
+SHOT-0120,After,people,new team dialog,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-people/05-new-team-dialog.png
+SHOT-0121,After,people,manage members,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-people/06-manage-members.png
+SHOT-0122,After,people,invite member dialog,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-people/07-invite-member-dialog.png
+SHOT-0123,After,people,invitations,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-people/08-invitations.png
+SHOT-0124,After,people,former members,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-people/09-former-members.png
+SHOT-0125,After,people-dark,people members,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-people-dark/01-people-members.png
+SHOT-0126,After,people-dark,member details,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-people-dark/02-member-details.png
+SHOT-0127,After,people-dark,teams,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-people-dark/03-teams.png
+SHOT-0128,After,people-dark,team details,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-people-dark/04-team-details.png
+SHOT-0129,After,people-dark,new team dialog,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-people-dark/05-new-team-dialog.png
+SHOT-0130,After,people-dark,manage members,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-people-dark/06-manage-members.png
+SHOT-0131,After,people-dark,invite member dialog,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-people-dark/07-invite-member-dialog.png
+SHOT-0132,After,people-dark,invitations,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-people-dark/08-invitations.png
+SHOT-0133,After,people-dark,former members,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-people-dark/09-former-members.png
+SHOT-0134,After,probe-1,meeting single click,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/01-meeting-single-click.png
+SHOT-0135,After,probe-1,meeting minutes,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/02-meeting-minutes.png
+SHOT-0136,After,probe-1,meeting related tasks,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/03-meeting-related-tasks.png
+SHOT-0137,After,probe-1,note editor,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/04-note-editor.png
+SHOT-0138,After,probe-1,project more menu,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/05-project-more-menu.png
+SHOT-0139,After,probe-1,project contacts,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/06-project-contacts.png
+SHOT-0140,After,probe-1,file double click,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/07-file-double-click.png
+SHOT-0141,After,probe-1,search Courtyard House,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/08-search-Courtyard-House.png
+SHOT-0142,After,probe-1,search A 101,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/09-search-A-101.png
+SHOT-0143,After,probe-1,search What is due today ,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-probe-1/10-search-What-is-due-today-.png
+SHOT-0144,After,project,work space,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/01-work-space.png
+SHOT-0145,After,project,work space add menu,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/02-work-space-add-menu.png
+SHOT-0146,After,project,work space view menu,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/03-work-space-view-menu.png
+SHOT-0147,After,project,work space file context menu,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/04-work-space-file-context-menu.png
+SHOT-0148,After,project,work space stage picker,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/05-work-space-stage-picker.png
+SHOT-0149,After,project,work space progress picker,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/06-work-space-progress-picker.png
+SHOT-0150,After,project,project dashboard,lead,light,1440x900,No,1,19-LIVE-SCREENSHOTS/after-project/07-project-dashboard.png
+SHOT-0151,After,project,project overview,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/08-project-overview.png
+SHOT-0152,After,project,project library,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/09-project-library.png
+SHOT-0153,After,project,project tasks,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/10-project-tasks.png
+SHOT-0154,After,project,project schedule,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/11-project-schedule.png
+SHOT-0155,After,project,project meetings,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/12-project-meetings.png
+SHOT-0156,After,project,notes list,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/13-notes-list.png
+SHOT-0157,After,project,note editor,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/14-note-editor.png
+SHOT-0158,After,project,documents browser,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-project/15-documents-browser.png
+SHOT-0159,After,project-dark,work space,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/01-work-space.png
+SHOT-0160,After,project-dark,work space add menu,lead,dark,1440x900,No,3,19-LIVE-SCREENSHOTS/after-project-dark/02-work-space-add-menu.png
+SHOT-0161,After,project-dark,work space view menu,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/03-work-space-view-menu.png
+SHOT-0162,After,project-dark,work space file context menu,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/04-work-space-file-context-menu.png
+SHOT-0163,After,project-dark,work space stage picker,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/05-work-space-stage-picker.png
+SHOT-0164,After,project-dark,work space progress picker,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/06-work-space-progress-picker.png
+SHOT-0165,After,project-dark,project dashboard,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/07-project-dashboard.png
+SHOT-0166,After,project-dark,project overview,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/08-project-overview.png
+SHOT-0167,After,project-dark,project library,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/09-project-library.png
+SHOT-0168,After,project-dark,project tasks,lead,dark,1440x900,No,17,19-LIVE-SCREENSHOTS/after-project-dark/10-project-tasks.png
+SHOT-0169,After,project-dark,project schedule,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/11-project-schedule.png
+SHOT-0170,After,project-dark,project meetings,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/12-project-meetings.png
+SHOT-0171,After,project-dark,notes list,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/13-notes-list.png
+SHOT-0172,After,project-dark,note editor,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/14-note-editor.png
+SHOT-0173,After,project-dark,documents browser,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-project-dark/15-documents-browser.png
+SHOT-0174,After,projects,projects active,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-projects/01-projects-active.png
+SHOT-0175,After,projects,project context menu,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-projects/02-project-context-menu.png
+SHOT-0176,After,projects,new project,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-projects/03-new-project.png
+SHOT-0177,After,projects,new project filled,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-projects/04-new-project-filled.png
+SHOT-0178,After,projects,projects archived,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-projects/05-projects-archived.png
+SHOT-0179,After,projects,projects trashed,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-projects/06-projects-trashed.png
+SHOT-0180,After,projects-dark,projects active,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-projects-dark/01-projects-active.png
+SHOT-0181,After,projects-dark,project context menu,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-projects-dark/02-project-context-menu.png
+SHOT-0182,After,projects-dark,new project,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-projects-dark/03-new-project.png
+SHOT-0183,After,projects-dark,new project filled,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-projects-dark/04-new-project-filled.png
+SHOT-0184,After,projects-dark,projects archived,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-projects-dark/05-projects-archived.png
+SHOT-0185,After,projects-dark,projects trashed,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-projects-dark/06-projects-trashed.png
+SHOT-0186,After,responsive-1024,home,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/01-home.png
+SHOT-0187,After,responsive-1024,projects,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/02-projects.png
+SHOT-0188,After,responsive-1024,work space,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/03-work-space.png
+SHOT-0189,After,responsive-1024,dashboard,lead,light,1024x768,No,1,19-LIVE-SCREENSHOTS/after-responsive-1024/04-dashboard.png
+SHOT-0190,After,responsive-1024,tasks,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/05-tasks.png
+SHOT-0191,After,responsive-1024,schedule,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/06-schedule.png
+SHOT-0192,After,responsive-1024,meetings,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/07-meetings.png
+SHOT-0193,After,responsive-1024,boards,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/08-boards.png
+SHOT-0194,After,responsive-1024,chat,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/09-chat.png
+SHOT-0195,After,responsive-1024,task detail,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/10-task-detail.png
+SHOT-0196,After,responsive-1024,library,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/11-library.png
+SHOT-0197,After,responsive-1024,people,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/12-people.png
+SHOT-0198,After,responsive-1024,contacts,lead,light,1024x768,No,0,19-LIVE-SCREENSHOTS/after-responsive-1024/13-contacts.png
+SHOT-0199,After,responsive-390,home,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/01-home.png
+SHOT-0200,After,responsive-390,projects,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/02-projects.png
+SHOT-0201,After,responsive-390,work space,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/03-work-space.png
+SHOT-0202,After,responsive-390,dashboard,lead,light,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-390/04-dashboard.png
+SHOT-0203,After,responsive-390,tasks,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/05-tasks.png
+SHOT-0204,After,responsive-390,schedule,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/06-schedule.png
+SHOT-0205,After,responsive-390,meetings,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/07-meetings.png
+SHOT-0206,After,responsive-390,boards,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/08-boards.png
+SHOT-0207,After,responsive-390,chat,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/09-chat.png
+SHOT-0208,After,responsive-390,task detail,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/10-task-detail.png
+SHOT-0209,After,responsive-390,library,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/11-library.png
+SHOT-0210,After,responsive-390,people,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/12-people.png
+SHOT-0211,After,responsive-390,contacts,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/13-contacts.png
+SHOT-0212,After,responsive-390,nav drawer,lead,light,390x844,No,0,19-LIVE-SCREENSHOTS/after-responsive-390/14-nav-drawer.png
+SHOT-0213,After,responsive-768,home,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/01-home.png
+SHOT-0214,After,responsive-768,projects,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/02-projects.png
+SHOT-0215,After,responsive-768,work space,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/03-work-space.png
+SHOT-0216,After,responsive-768,dashboard,lead,light,768x1024,No,1,19-LIVE-SCREENSHOTS/after-responsive-768/04-dashboard.png
+SHOT-0217,After,responsive-768,tasks,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/05-tasks.png
+SHOT-0218,After,responsive-768,schedule,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/06-schedule.png
+SHOT-0219,After,responsive-768,meetings,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/07-meetings.png
+SHOT-0220,After,responsive-768,boards,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/08-boards.png
+SHOT-0221,After,responsive-768,chat,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/09-chat.png
+SHOT-0222,After,responsive-768,task detail,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/10-task-detail.png
+SHOT-0223,After,responsive-768,library,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/11-library.png
+SHOT-0224,After,responsive-768,people,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/12-people.png
+SHOT-0225,After,responsive-768,contacts,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/13-contacts.png
+SHOT-0226,After,responsive-768,nav drawer,lead,light,768x1024,No,0,19-LIVE-SCREENSHOTS/after-responsive-768/14-nav-drawer.png
+SHOT-0227,After,responsive-dark-390,home,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/01-home.png
+SHOT-0228,After,responsive-dark-390,projects,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/02-projects.png
+SHOT-0229,After,responsive-dark-390,work space,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/03-work-space.png
+SHOT-0230,After,responsive-dark-390,dashboard,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/04-dashboard.png
+SHOT-0231,After,responsive-dark-390,tasks,lead,dark,390x844,No,3,19-LIVE-SCREENSHOTS/after-responsive-dark-390/05-tasks.png
+SHOT-0232,After,responsive-dark-390,schedule,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/06-schedule.png
+SHOT-0233,After,responsive-dark-390,meetings,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/07-meetings.png
+SHOT-0234,After,responsive-dark-390,boards,lead,dark,390x844,No,12,19-LIVE-SCREENSHOTS/after-responsive-dark-390/08-boards.png
+SHOT-0235,After,responsive-dark-390,chat,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/09-chat.png
+SHOT-0236,After,responsive-dark-390,task detail,lead,dark,390x844,No,4,19-LIVE-SCREENSHOTS/after-responsive-dark-390/10-task-detail.png
+SHOT-0237,After,responsive-dark-390,library,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/11-library.png
+SHOT-0238,After,responsive-dark-390,people,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/12-people.png
+SHOT-0239,After,responsive-dark-390,contacts,lead,dark,390x844,No,1,19-LIVE-SCREENSHOTS/after-responsive-dark-390/13-contacts.png
+SHOT-0240,After,responsive-dark-390,nav drawer,lead,dark,390x844,No,2,19-LIVE-SCREENSHOTS/after-responsive-dark-390/14-nav-drawer.png
+SHOT-0241,After,roles-admin,home,admin,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-admin/01-home.png
+SHOT-0242,After,roles-admin,projects,admin,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-admin/02-projects.png
+SHOT-0243,After,roles-admin,work space,admin,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-admin/03-work-space.png
+SHOT-0244,After,roles-admin,file menu,admin,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-admin/04-file-menu.png
+SHOT-0245,After,roles-admin,tasks,admin,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-admin/05-tasks.png
+SHOT-0246,After,roles-admin,people,admin,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-admin/06-people.png
+SHOT-0247,After,roles-edit,home,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-edit/01-home.png
+SHOT-0248,After,roles-edit,projects,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-edit/02-projects.png
+SHOT-0249,After,roles-edit,work space,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-edit/03-work-space.png
+SHOT-0250,After,roles-edit,file menu,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-edit/04-file-menu.png
+SHOT-0251,After,roles-edit,tasks,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-edit/05-tasks.png
+SHOT-0252,After,roles-edit,people,edit,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-edit/06-people.png
+SHOT-0253,After,roles-none,home,none,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-none/01-home.png
+SHOT-0254,After,roles-none,projects,none,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-none/02-projects.png
+SHOT-0255,After,roles-none,tasks,none,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-none/03-tasks.png
+SHOT-0256,After,roles-none,people,none,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-none/04-people.png
+SHOT-0257,After,roles-view,home,view,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-view/01-home.png
+SHOT-0258,After,roles-view,projects,view,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-view/02-projects.png
+SHOT-0259,After,roles-view,work space,view,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-view/03-work-space.png
+SHOT-0260,After,roles-view,file menu,view,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-view/04-file-menu.png
+SHOT-0261,After,roles-view,tasks,view,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-view/05-tasks.png
+SHOT-0262,After,roles-view,people,view,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-roles-view/06-people.png
+SHOT-0263,After,schedule,schedule week,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-schedule/01-schedule-week.png
+SHOT-0264,After,schedule,schedule month,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/after-schedule/02-schedule-month.png
+SHOT-0265,After,schedule,schedule agenda,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-schedule/03-schedule-agenda.png
+SHOT-0266,After,schedule,schedule new menu or form,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-schedule/04-schedule-new-menu-or-form.png
+SHOT-0267,After,schedule,reminders,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-schedule/05-reminders.png
+SHOT-0268,After,schedule-dark,schedule week,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-schedule-dark/01-schedule-week.png
+SHOT-0269,After,schedule-dark,schedule month,lead,dark,1440x900,No,6,19-LIVE-SCREENSHOTS/after-schedule-dark/02-schedule-month.png
+SHOT-0270,After,schedule-dark,schedule agenda,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-schedule-dark/03-schedule-agenda.png
+SHOT-0271,After,schedule-dark,schedule new menu or form,lead,dark,1440x900,No,4,19-LIVE-SCREENSHOTS/after-schedule-dark/04-schedule-new-menu-or-form.png
+SHOT-0272,After,schedule-dark,reminders,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-schedule-dark/05-reminders.png
+SHOT-0273,After,settings,organisation settings,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/01-organisation-settings.png
+SHOT-0274,After,settings,org settings connections,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/02-org-settings-connections.png
+SHOT-0275,After,settings,org settings subscription billing,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/03-org-settings-subscription-billing.png
+SHOT-0276,After,settings,org settings organisation management,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/04-org-settings-organisation-management.png
+SHOT-0277,After,settings,account my profile,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/05-account-my-profile.png
+SHOT-0278,After,settings,account my profile account security,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/06-account-my-profile-account-security.png
+SHOT-0279,After,settings,account my profile preferences,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/07-account-my-profile-preferences.png
+SHOT-0280,After,settings,account settings,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/08-account-settings.png
+SHOT-0281,After,settings,account settings account security,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/09-account-settings-account-security.png
+SHOT-0282,After,settings,account settings preferences,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/10-account-settings-preferences.png
+SHOT-0283,After,settings,account help guide,owner,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-settings/11-account-help-guide.png
+SHOT-0284,After,settings-dark,organisation settings,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-settings-dark/01-organisation-settings.png
+SHOT-0285,After,settings-dark,org settings connections,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-settings-dark/02-org-settings-connections.png
+SHOT-0286,After,settings-dark,org settings subscription billing,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-settings-dark/03-org-settings-subscription-billing.png
+SHOT-0287,After,settings-dark,org settings organisation management,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-settings-dark/04-org-settings-organisation-management.png
+SHOT-0288,After,settings-dark,account my profile,owner,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-settings-dark/05-account-my-profile.png
+SHOT-0289,After,settings-dark,account my profile account security,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-settings-dark/06-account-my-profile-account-security.png
+SHOT-0290,After,settings-dark,account my profile preferences,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-settings-dark/07-account-my-profile-preferences.png
+SHOT-0291,After,settings-dark,account settings,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-settings-dark/08-account-settings.png
+SHOT-0292,After,settings-dark,account settings account security,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-settings-dark/09-account-settings-account-security.png
+SHOT-0293,After,settings-dark,account settings preferences,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-settings-dark/10-account-settings-preferences.png
+SHOT-0294,After,settings-dark,account help guide,owner,dark,1440x900,No,1,19-LIVE-SCREENSHOTS/after-settings-dark/11-account-help-guide.png
+SHOT-0295,After,tasks,my work landing,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-tasks/01-my-work-landing.png
+SHOT-0296,After,tasks,tasks list,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-tasks/02-tasks-list.png
+SHOT-0297,After,tasks,new task panel,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-tasks/03-new-task-panel.png
+SHOT-0298,After,tasks,new task after escape,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-tasks/04-new-task-after-escape.png
+SHOT-0299,After,tasks,task detail,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-tasks/05-task-detail.png
+SHOT-0300,After,tasks,task context menu,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-tasks/06-task-context-menu.png
+SHOT-0301,After,tasks,task view menu,lead,light,1440x900,No,0,19-LIVE-SCREENSHOTS/after-tasks/07-task-view-menu.png
+SHOT-0302,After,tasks-dark,my work landing,lead,dark,1440x900,No,2,19-LIVE-SCREENSHOTS/after-tasks-dark/01-my-work-landing.png
+SHOT-0303,After,tasks-dark,tasks list,lead,dark,1440x900,No,19,19-LIVE-SCREENSHOTS/after-tasks-dark/02-tasks-list.png
+SHOT-0304,After,tasks-dark,new task panel,lead,dark,1440x900,No,5,19-LIVE-SCREENSHOTS/after-tasks-dark/03-new-task-panel.png
+SHOT-0305,After,tasks-dark,new task after escape,lead,dark,1440x900,No,20,19-LIVE-SCREENSHOTS/after-tasks-dark/04-new-task-after-escape.png
+SHOT-0306,After,tasks-dark,task detail,lead,dark,1440x900,No,9,19-LIVE-SCREENSHOTS/after-tasks-dark/05-task-detail.png
+SHOT-0307,After,tasks-dark,task context menu,lead,dark,1440x900,No,9,19-LIVE-SCREENSHOTS/after-tasks-dark/06-task-context-menu.png
+SHOT-0308,After,tasks-dark,task view menu,lead,dark,1440x900,No,9,19-LIVE-SCREENSHOTS/after-tasks-dark/07-task-view-menu.png
+SHOT-0309,Before,auth,entry,,light,1440x900,No,1,19-LIVE-SCREENSHOTS/auth/01-entry.png
+SHOT-0310,Before,auth,sign up,,light,1440x900,No,1,19-LIVE-SCREENSHOTS/auth/02-sign-up.png
+SHOT-0311,Before,auth,forgot password,,light,1440x900,No,0,19-LIVE-SCREENSHOTS/auth/03-forgot-password.png
+SHOT-0312,Before,auth,sign in error,,light,1440x900,No,1,19-LIVE-SCREENSHOTS/auth/04-sign-in-error.png
+SHOT-0313,Before,boards,boards empty,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/boards/01-boards-empty.png
+SHOT-0314,Before,boards,board templates,lead,light,1440x900,No,16,19-LIVE-SCREENSHOTS/boards/02-board-templates.png
+SHOT-0315,Before,boards,new board,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/boards/03-new-board.png
+SHOT-0316,Before,boards,board open,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/boards/04-board-open.png
+SHOT-0317,Before,boards,board item picker,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/boards/05-board-item-picker.png
+SHOT-0318,Before,boards,board share,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/boards/06-board-share.png
+SHOT-0319,Before,chat,chat,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/chat/01-chat.png
+SHOT-0320,Before,chat,chat conversation,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/chat/02-chat-conversation.png
+SHOT-0321,Before,chat,chat new,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/chat/03-chat-new.png
+SHOT-0322,Before,contacts,contacts people,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/contacts/01-contacts-people.png
+SHOT-0323,Before,contacts,contact details,owner,light,1440x900,No,4,19-LIVE-SCREENSHOTS/contacts/02-contact-details.png
+SHOT-0324,Before,contacts,contacts companies,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/contacts/03-contacts-companies.png
+SHOT-0325,Before,contacts,add person contact,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/contacts/04-add-person-contact.png
+SHOT-0326,Before,desktop-windows,work space,,light,,,,19-LIVE-SCREENSHOTS/desktop-windows/04-work-space.png
+SHOT-0327,Before,home,home owner,owner,light,1440x900,No,1,19-LIVE-SCREENSHOTS/home/01-home-owner.png
+SHOT-0328,Before,home,profile menu open,owner,light,1440x900,No,1,19-LIVE-SCREENSHOTS/home/02-profile-menu-open.png
+SHOT-0329,Before,home,notifications panel,owner,light,1440x900,No,1,19-LIVE-SCREENSHOTS/home/03-notifications-panel.png
+SHOT-0330,Before,home,home ai companion open,owner,light,1440x900,No,1,19-LIVE-SCREENSHOTS/home/04-home-ai-companion-open.png
+SHOT-0331,Before,home,ctrl k,owner,light,1440x900,No,1,19-LIVE-SCREENSHOTS/home/05-ctrl-k.png
+SHOT-0332,Before,home,shortcut help,owner,light,1440x900,No,1,19-LIVE-SCREENSHOTS/home/06-shortcut-help.png
+SHOT-0333,Before,library,org library,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/library/01-org-library.png
+SHOT-0334,Before,library,library view menu,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/library/02-library-view-menu.png
+SHOT-0335,Before,library,library add menu,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/library/03-library-add-menu.png
+SHOT-0336,Before,library,library search,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/library/04-library-search.png
+SHOT-0337,Before,library,library context menu,owner,light,1440x900,No,4,19-LIVE-SCREENSHOTS/library/05-library-context-menu.png
+SHOT-0338,Before,meetings,meetings list,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/meetings/01-meetings-list.png
+SHOT-0339,Before,meetings,new meeting,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/meetings/02-new-meeting.png
+SHOT-0340,Before,offline,work space offline,lead,light,1440x900,No,23,19-LIVE-SCREENSHOTS/offline/01-work-space-offline.png
+SHOT-0341,Before,offline,tasks offline,lead,light,1440x900,No,3,19-LIVE-SCREENSHOTS/offline/02-tasks-offline.png
+SHOT-0342,Before,offline,new task offline,lead,light,1440x900,No,3,19-LIVE-SCREENSHOTS/offline/03-new-task-offline.png
+SHOT-0343,Before,offline,schedule offline,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/offline/04-schedule-offline.png
+SHOT-0344,Before,offline,back online,lead,light,1440x900,No,13,19-LIVE-SCREENSHOTS/offline/05-back-online.png
+SHOT-0345,Before,people,people members,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/people/01-people-members.png
+SHOT-0346,Before,people,member details,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/people/02-member-details.png
+SHOT-0347,Before,people,teams,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/people/03-teams.png
+SHOT-0348,Before,people,team details,owner,light,1440x900,No,4,19-LIVE-SCREENSHOTS/people/04-team-details.png
+SHOT-0349,Before,people,new team dialog,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/people/05-new-team-dialog.png
+SHOT-0350,Before,people,manage members,owner,light,1440x900,No,23,19-LIVE-SCREENSHOTS/people/06-manage-members.png
+SHOT-0351,Before,people,invite member dialog,owner,light,1440x900,No,23,19-LIVE-SCREENSHOTS/people/07-invite-member-dialog.png
+SHOT-0352,Before,people,invitations,owner,light,1440x900,No,4,19-LIVE-SCREENSHOTS/people/08-invitations.png
+SHOT-0353,Before,people,former members,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/people/09-former-members.png
+SHOT-0354,Before,probe-1,meeting single click,lead,light,1440x900,No,6,19-LIVE-SCREENSHOTS/probe-1/01-meeting-single-click.png
+SHOT-0355,Before,probe-1,meeting minutes,lead,light,1440x900,No,6,19-LIVE-SCREENSHOTS/probe-1/02-meeting-minutes.png
+SHOT-0356,Before,probe-1,meeting related tasks,lead,light,1440x900,No,6,19-LIVE-SCREENSHOTS/probe-1/03-meeting-related-tasks.png
+SHOT-0357,Before,probe-1,note editor,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/probe-1/04-note-editor.png
+SHOT-0358,Before,probe-1,project more menu,lead,light,1440x900,No,24,19-LIVE-SCREENSHOTS/probe-1/05-project-more-menu.png
+SHOT-0359,Before,probe-1,project contacts,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/probe-1/06-project-contacts.png
+SHOT-0360,Before,probe-1,file double click,lead,light,1440x900,No,24,19-LIVE-SCREENSHOTS/probe-1/07-file-double-click.png
+SHOT-0361,Before,probe-1,search Courtyard House,lead,light,1440x900,No,2,19-LIVE-SCREENSHOTS/probe-1/08-search-Courtyard-House.png
+SHOT-0362,Before,probe-1,search A 101,lead,light,1440x900,No,2,19-LIVE-SCREENSHOTS/probe-1/09-search-A-101.png
+SHOT-0363,Before,probe-1,search What is due today ,lead,light,1440x900,No,2,19-LIVE-SCREENSHOTS/probe-1/10-search-What-is-due-today-.png
+SHOT-0364,Before,probe-2,schedule week settled,lead,light,1440x900,No,13,19-LIVE-SCREENSHOTS/probe-2/01-schedule-week-settled.png
+SHOT-0365,Before,project,work space,lead,light,1440x900,No,24,19-LIVE-SCREENSHOTS/project/01-work-space.png
+SHOT-0366,Before,project,work space add menu,lead,light,1440x900,No,24,19-LIVE-SCREENSHOTS/project/02-work-space-add-menu.png
+SHOT-0367,Before,project,work space file context menu,lead,light,1440x900,No,25,19-LIVE-SCREENSHOTS/project/03-work-space-file-context-menu.png
+SHOT-0368,Before,project,work space stage picker,lead,light,1440x900,No,25,19-LIVE-SCREENSHOTS/project/04-work-space-stage-picker.png
+SHOT-0369,Before,project,work space progress picker,lead,light,1440x900,No,24,19-LIVE-SCREENSHOTS/project/05-work-space-progress-picker.png
+SHOT-0370,Before,project,project dashboard,lead,light,1440x900,No,7,19-LIVE-SCREENSHOTS/project/06-project-dashboard.png
+SHOT-0371,Before,project,project overview,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/project/07-project-overview.png
+SHOT-0372,Before,project,project library,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/project/08-project-library.png
+SHOT-0373,Before,project,project tasks,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/project/09-project-tasks.png
+SHOT-0374,Before,project,project schedule,lead,light,1440x900,No,7,19-LIVE-SCREENSHOTS/project/10-project-schedule.png
+SHOT-0375,Before,project,project meetings,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/project/11-project-meetings.png
+SHOT-0376,Before,project,notes list,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/project/12-notes-list.png
+SHOT-0377,Before,project,note editor,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/project/13-note-editor.png
+SHOT-0378,Before,project,documents browser,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/project/14-documents-browser.png
+SHOT-0379,Before,projects,projects active,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/projects/01-projects-active.png
+SHOT-0380,Before,projects,project context menu,owner,light,1440x900,No,5,19-LIVE-SCREENSHOTS/projects/02-project-context-menu.png
+SHOT-0381,Before,projects,new project,owner,light,1440x900,No,4,19-LIVE-SCREENSHOTS/projects/03-new-project.png
+SHOT-0382,Before,projects,new project filled,owner,light,1440x900,No,4,19-LIVE-SCREENSHOTS/projects/04-new-project-filled.png
+SHOT-0383,Before,projects,projects archived,owner,light,1440x900,No,4,19-LIVE-SCREENSHOTS/projects/05-projects-archived.png
+SHOT-0384,Before,projects,projects trashed,owner,light,1440x900,No,4,19-LIVE-SCREENSHOTS/projects/06-projects-trashed.png
+SHOT-0385,Before,responsive-1024,home,lead,light,1024x768,No,2,19-LIVE-SCREENSHOTS/responsive-1024/01-home.png
+SHOT-0386,Before,responsive-1024,projects,lead,light,1024x768,No,5,19-LIVE-SCREENSHOTS/responsive-1024/02-projects.png
+SHOT-0387,Before,responsive-1024,work space,lead,light,1024x768,No,24,19-LIVE-SCREENSHOTS/responsive-1024/03-work-space.png
+SHOT-0388,Before,responsive-1024,dashboard,lead,light,1024x768,No,7,19-LIVE-SCREENSHOTS/responsive-1024/04-dashboard.png
+SHOT-0389,Before,responsive-1024,tasks,lead,light,1024x768,No,4,19-LIVE-SCREENSHOTS/responsive-1024/05-tasks.png
+SHOT-0390,Before,responsive-1024,schedule,lead,light,1024x768,No,13,19-LIVE-SCREENSHOTS/responsive-1024/06-schedule.png
+SHOT-0391,Before,responsive-1024,meetings,lead,light,1024x768,No,4,19-LIVE-SCREENSHOTS/responsive-1024/07-meetings.png
+SHOT-0392,Before,responsive-1024,boards,lead,light,1024x768,No,4,19-LIVE-SCREENSHOTS/responsive-1024/08-boards.png
+SHOT-0393,Before,responsive-1024,chat,lead,light,1024x768,No,4,19-LIVE-SCREENSHOTS/responsive-1024/09-chat.png
+SHOT-0394,Before,responsive-1024,task detail,lead,light,1024x768,No,4,19-LIVE-SCREENSHOTS/responsive-1024/10-task-detail.png
+SHOT-0395,Before,responsive-1024,library,lead,light,1024x768,No,4,19-LIVE-SCREENSHOTS/responsive-1024/11-library.png
+SHOT-0396,Before,responsive-1024,people,lead,light,1024x768,No,4,19-LIVE-SCREENSHOTS/responsive-1024/12-people.png
+SHOT-0397,Before,responsive-1024,contacts,lead,light,1024x768,No,4,19-LIVE-SCREENSHOTS/responsive-1024/13-contacts.png
+SHOT-0398,Before,responsive-390,home,lead,light,390x844,No,2,19-LIVE-SCREENSHOTS/responsive-390/01-home.png
+SHOT-0399,Before,responsive-390,projects,lead,light,390x844,No,4,19-LIVE-SCREENSHOTS/responsive-390/02-projects.png
+SHOT-0400,Before,responsive-390,work space,lead,light,390x844,No,23,19-LIVE-SCREENSHOTS/responsive-390/03-work-space.png
+SHOT-0401,Before,responsive-390,dashboard,lead,light,390x844,No,6,19-LIVE-SCREENSHOTS/responsive-390/04-dashboard.png
+SHOT-0402,Before,responsive-390,tasks,lead,light,390x844,No,3,19-LIVE-SCREENSHOTS/responsive-390/05-tasks.png
+SHOT-0403,Before,responsive-390,schedule,lead,light,390x844,No,12,19-LIVE-SCREENSHOTS/responsive-390/06-schedule.png
+SHOT-0404,Before,responsive-390,meetings,lead,light,390x844,No,3,19-LIVE-SCREENSHOTS/responsive-390/07-meetings.png
+SHOT-0405,Before,responsive-390,boards,lead,light,390x844,No,3,19-LIVE-SCREENSHOTS/responsive-390/08-boards.png
+SHOT-0406,Before,responsive-390,chat,lead,light,390x844,No,3,19-LIVE-SCREENSHOTS/responsive-390/09-chat.png
+SHOT-0407,Before,responsive-390,task detail,lead,light,390x844,No,3,19-LIVE-SCREENSHOTS/responsive-390/10-task-detail.png
+SHOT-0408,Before,responsive-390,library,lead,light,390x844,No,3,19-LIVE-SCREENSHOTS/responsive-390/11-library.png
+SHOT-0409,Before,responsive-390,people,lead,light,390x844,No,3,19-LIVE-SCREENSHOTS/responsive-390/12-people.png
+SHOT-0410,Before,responsive-390,contacts,lead,light,390x844,No,3,19-LIVE-SCREENSHOTS/responsive-390/13-contacts.png
+SHOT-0411,Before,responsive-390,nav drawer,lead,light,390x844,No,4,19-LIVE-SCREENSHOTS/responsive-390/14-nav-drawer.png
+SHOT-0412,Before,responsive-768,home,lead,light,768x1024,No,2,19-LIVE-SCREENSHOTS/responsive-768/01-home.png
+SHOT-0413,Before,responsive-768,projects,lead,light,768x1024,No,4,19-LIVE-SCREENSHOTS/responsive-768/02-projects.png
+SHOT-0414,Before,responsive-768,work space,lead,light,768x1024,No,23,19-LIVE-SCREENSHOTS/responsive-768/03-work-space.png
+SHOT-0415,Before,responsive-768,dashboard,lead,light,768x1024,No,6,19-LIVE-SCREENSHOTS/responsive-768/04-dashboard.png
+SHOT-0416,Before,responsive-768,tasks,lead,light,768x1024,No,3,19-LIVE-SCREENSHOTS/responsive-768/05-tasks.png
+SHOT-0417,Before,responsive-768,schedule,lead,light,768x1024,No,12,19-LIVE-SCREENSHOTS/responsive-768/06-schedule.png
+SHOT-0418,Before,responsive-768,meetings,lead,light,768x1024,No,3,19-LIVE-SCREENSHOTS/responsive-768/07-meetings.png
+SHOT-0419,Before,responsive-768,boards,lead,light,768x1024,No,3,19-LIVE-SCREENSHOTS/responsive-768/08-boards.png
+SHOT-0420,Before,responsive-768,chat,lead,light,768x1024,No,3,19-LIVE-SCREENSHOTS/responsive-768/09-chat.png
+SHOT-0421,Before,responsive-768,task detail,lead,light,768x1024,No,3,19-LIVE-SCREENSHOTS/responsive-768/10-task-detail.png
+SHOT-0422,Before,responsive-768,library,lead,light,768x1024,No,3,19-LIVE-SCREENSHOTS/responsive-768/11-library.png
+SHOT-0423,Before,responsive-768,people,lead,light,768x1024,No,3,19-LIVE-SCREENSHOTS/responsive-768/12-people.png
+SHOT-0424,Before,responsive-768,contacts,lead,light,768x1024,No,3,19-LIVE-SCREENSHOTS/responsive-768/13-contacts.png
+SHOT-0425,Before,responsive-768,nav drawer,lead,light,768x1024,No,4,19-LIVE-SCREENSHOTS/responsive-768/14-nav-drawer.png
+SHOT-0426,Before,roles-admin,home,admin,light,1440x900,No,1,19-LIVE-SCREENSHOTS/roles-admin/01-home.png
+SHOT-0427,Before,roles-admin,projects,admin,light,1440x900,No,4,19-LIVE-SCREENSHOTS/roles-admin/02-projects.png
+SHOT-0428,Before,roles-admin,work space,admin,light,1440x900,No,23,19-LIVE-SCREENSHOTS/roles-admin/03-work-space.png
+SHOT-0429,Before,roles-admin,file menu,admin,light,1440x900,No,24,19-LIVE-SCREENSHOTS/roles-admin/04-file-menu.png
+SHOT-0430,Before,roles-admin,tasks,admin,light,1440x900,No,3,19-LIVE-SCREENSHOTS/roles-admin/05-tasks.png
+SHOT-0431,Before,roles-admin,people,admin,light,1440x900,No,3,19-LIVE-SCREENSHOTS/roles-admin/06-people.png
+SHOT-0432,Before,roles-edit,home,edit,light,1440x900,No,2,19-LIVE-SCREENSHOTS/roles-edit/01-home.png
+SHOT-0433,Before,roles-edit,projects,edit,light,1440x900,No,4,19-LIVE-SCREENSHOTS/roles-edit/02-projects.png
+SHOT-0434,Before,roles-edit,work space,edit,light,1440x900,No,23,19-LIVE-SCREENSHOTS/roles-edit/03-work-space.png
+SHOT-0435,Before,roles-edit,file menu,edit,light,1440x900,No,23,19-LIVE-SCREENSHOTS/roles-edit/04-file-menu.png
+SHOT-0436,Before,roles-edit,tasks,edit,light,1440x900,No,3,19-LIVE-SCREENSHOTS/roles-edit/05-tasks.png
+SHOT-0437,Before,roles-edit,people,edit,light,1440x900,No,3,19-LIVE-SCREENSHOTS/roles-edit/06-people.png
+SHOT-0438,Before,roles-none,home,none,light,1440x900,No,1,19-LIVE-SCREENSHOTS/roles-none/01-home.png
+SHOT-0439,Before,roles-none,projects,none,light,1440x900,No,3,19-LIVE-SCREENSHOTS/roles-none/02-projects.png
+SHOT-0440,Before,roles-none,tasks,none,light,1440x900,No,2,19-LIVE-SCREENSHOTS/roles-none/03-tasks.png
+SHOT-0441,Before,roles-none,people,none,light,1440x900,No,2,19-LIVE-SCREENSHOTS/roles-none/04-people.png
+SHOT-0442,Before,roles-view,home,view,light,1440x900,No,1,19-LIVE-SCREENSHOTS/roles-view/01-home.png
+SHOT-0443,Before,roles-view,projects,view,light,1440x900,No,4,19-LIVE-SCREENSHOTS/roles-view/02-projects.png
+SHOT-0444,Before,roles-view,work space,view,light,1440x900,No,4,19-LIVE-SCREENSHOTS/roles-view/03-work-space.png
+SHOT-0445,Before,roles-view,file menu,view,light,1440x900,No,4,19-LIVE-SCREENSHOTS/roles-view/04-file-menu.png
+SHOT-0446,Before,roles-view,tasks,view,light,1440x900,No,3,19-LIVE-SCREENSHOTS/roles-view/05-tasks.png
+SHOT-0447,Before,roles-view,people,view,light,1440x900,No,3,19-LIVE-SCREENSHOTS/roles-view/06-people.png
+SHOT-0448,Before,schedule,schedule week,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/schedule/01-schedule-week.png
+SHOT-0449,Before,schedule,schedule month,lead,light,1440x900,No,10,19-LIVE-SCREENSHOTS/schedule/02-schedule-month.png
+SHOT-0450,Before,schedule,schedule agenda,lead,light,1440x900,No,13,19-LIVE-SCREENSHOTS/schedule/03-schedule-agenda.png
+SHOT-0451,Before,schedule,schedule new menu or form,lead,light,1440x900,No,13,19-LIVE-SCREENSHOTS/schedule/04-schedule-new-menu-or-form.png
+SHOT-0452,Before,schedule,reminders,lead,light,1440x900,No,8,19-LIVE-SCREENSHOTS/schedule/05-reminders.png
+SHOT-0453,Before,settings,organisation settings,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/settings/01-organisation-settings.png
+SHOT-0454,Before,settings,org settings connections,owner,light,1440x900,No,7,19-LIVE-SCREENSHOTS/settings/02-org-settings-connections.png
+SHOT-0455,Before,settings,org settings subscription billing,owner,light,1440x900,No,4,19-LIVE-SCREENSHOTS/settings/03-org-settings-subscription-billing.png
+SHOT-0456,Before,settings,org settings organisation management,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/settings/04-org-settings-organisation-management.png
+SHOT-0457,Before,settings,account my profile,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/settings/05-account-my-profile.png
+SHOT-0458,Before,settings,account my profile account security,owner,light,1440x900,No,5,19-LIVE-SCREENSHOTS/settings/06-account-my-profile-account-security.png
+SHOT-0459,Before,settings,account my profile preferences,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/settings/07-account-my-profile-preferences.png
+SHOT-0460,Before,settings,account settings,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/settings/08-account-settings.png
+SHOT-0461,Before,settings,account settings account security,owner,light,1440x900,No,5,19-LIVE-SCREENSHOTS/settings/09-account-settings-account-security.png
+SHOT-0462,Before,settings,account settings preferences,owner,light,1440x900,No,3,19-LIVE-SCREENSHOTS/settings/10-account-settings-preferences.png
+SHOT-0463,Before,settings,account help guide,owner,light,1440x900,No,2,19-LIVE-SCREENSHOTS/settings/11-account-help-guide.png
+SHOT-0464,Before,smoke,home,lead,light,1440x900,No,2,19-LIVE-SCREENSHOTS/smoke/01-home.png
+SHOT-0465,Before,smoke,my work,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/smoke/02-my-work.png
+SHOT-0466,Before,smoke,projects,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/smoke/03-projects.png
+SHOT-0467,Before,smoke,work space,lead,light,1440x900,No,24,19-LIVE-SCREENSHOTS/smoke/04-work-space.png
+SHOT-0468,Before,tasks,my work landing,lead,light,1440x900,No,3,19-LIVE-SCREENSHOTS/tasks/01-my-work-landing.png
+SHOT-0469,Before,tasks,tasks list,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/tasks/02-tasks-list.png
+SHOT-0470,Before,tasks,new task panel,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/tasks/03-new-task-panel.png
+SHOT-0471,Before,tasks,new task after escape,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/tasks/04-new-task-after-escape.png
+SHOT-0472,Before,tasks,task detail,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/tasks/05-task-detail.png
+SHOT-0473,Before,tasks,task context menu,lead,light,1440x900,No,5,19-LIVE-SCREENSHOTS/tasks/06-task-context-menu.png
+SHOT-0474,Before,tasks,task view menu,lead,light,1440x900,No,4,19-LIVE-SCREENSHOTS/tasks/07-task-view-menu.png

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Button } from '@cwos/ui';
+import { Button, SegmentedControl, SemanticBanner, formatDate, formatDateTime } from '@cwos/ui';
 import { webApiClient } from './api/client';
+import { Button as AntButton } from 'antd';
 
 export type ConsolidatedNotice = Awaited<
   ReturnType<typeof webApiClient.listConsolidatedNotifications>
@@ -17,7 +18,7 @@ function formatRelativeTime(isoDate: string): string {
   if (diffHr < 24) return `${diffHr} ${diffHr === 1 ? 'hr' : 'hrs'} ago`;
   const diffDays = Math.floor(diffHr / 24);
   if (diffDays < 7) return `${diffDays} ${diffDays === 1 ? 'day' : 'days'} ago`;
-  return new Date(timestamp).toLocaleDateString();
+  return formatDate(timestamp);
 }
 
 export function Notifications({
@@ -49,17 +50,17 @@ export function Notifications({
   return (
     <section
       aria-label="Notification Centre"
-      style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <h2 style={{ margin: 0, fontSize: onViewAll ? '14px' : '20px', letterSpacing: onViewAll ? '0.03em' : undefined }}>
-            {onViewAll ? 'NOTIFICATIONS' : 'Notifications'}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
+          <h2 style={{ margin: 0, fontSize: onViewAll ? '14px' : '20px', fontWeight: 600 }}>
+            Notifications
           </h2>
           {unreadCount > 0 ? (
             <span
               data-testid="notifications-unread-summary"
-              style={{ fontSize: '12px', fontWeight: 600, color: 'var(--cw-accent-text)' }}
+              style={{ fontSize: '12px', fontWeight: 600, color: 'var(--cw-link)' }}
             >
               {unreadCount} unread
             </span>
@@ -105,14 +106,17 @@ export function Notifications({
         ) : null}
       </div>
 
-      <div style={{ display: 'flex', gap: '6px' }}>
-        <Button variant={!unreadOnly ? 'secondary' : 'ghost'} size="sm" aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>
-          All
-        </Button>
-        <Button variant={unreadOnly ? 'secondary' : 'ghost'} size="sm" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>
-          Unread
-        </Button>
-      </div>
+      <SegmentedControl
+        mode="group"
+        size="sm"
+        ariaLabel="Notification filter"
+        value={unreadOnly ? 'unread' : 'all'}
+        onChange={(next) => setUnreadOnly(next === 'unread')}
+        options={[
+          { id: 'all', label: 'All' },
+          { id: 'unread', label: 'Unread' }
+        ]}
+      />
 
       {!visible ? (
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
@@ -123,7 +127,7 @@ export function Notifications({
           {unreadOnly ? 'No unread notifications.' : 'No notifications.'}
         </p>
       ) : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <ul className="cw-notification-feed" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
           {visible.map((n) => {
             const isUnread = !n.readAt;
             return (
@@ -133,40 +137,26 @@ export function Notifications({
                 style={{
                   padding: '10px 12px',
                   borderRadius: 'var(--cw-radius-md)',
-                  border: `1px solid ${isUnread ? 'var(--cw-accent-primary)' : 'var(--cw-border-subtle)'}`,
-                  background: isUnread ? 'var(--cw-bg-active-soft)' : 'var(--cw-bg-surface)',
+                  border: `1px solid ${isUnread ? 'var(--cw-link-border)' : 'var(--cw-border-subtle)'}`,
+                  background: isUnread ? 'var(--cw-link-bg)' : 'var(--cw-bg-surface)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '6px'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 'var(--cw-space-2)' }}>
+                  <AntButton type="text" onClick={() => {
                       setError('');
                       if (isUnread && !offline) {
                         void onRead(n.id).catch(() => undefined);
                       }
                       onOpenTarget?.(n);
-                    }}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      padding: 0,
-                      margin: 0,
-                      textAlign: 'left',
-                      color: 'var(--cw-text-primary)',
-                      font: 'inherit',
-                      fontWeight: isUnread ? 600 : 500,
-                      cursor: onOpenTarget ? 'pointer' : 'default'
-                    }}
-                  >
+                    }} style={{ justifyContent: 'flex-start', textAlign: 'start', margin: 0, padding: 0, height: 'auto', minWidth: 0, whiteSpace: 'normal', fontWeight: isUnread ? 600 : 400 }}>
                     {n.title}
-                  </button>
+                  </AntButton>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                     {isUnread ? (
-                      <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-accent-text)' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-link)' }}>
                         Unread
                       </span>
                     ) : (
@@ -174,7 +164,7 @@ export function Notifications({
                     )}
                     <time
                       dateTime={n.createdAt}
-                      title={new Date(n.createdAt).toLocaleString()}
+                      title={formatDateTime(n.createdAt)}
                       style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}
                     >
                       {formatRelativeTime(n.createdAt)}
@@ -206,9 +196,7 @@ export function Notifications({
       )}
 
       {error ? (
-        <p role="status" style={{ margin: 0, fontSize: '12px', color: 'var(--cw-status-danger-text)' }}>
-          {error}
-        </p>
+        <SemanticBanner tone="error" announce title={error} />
       ) : null}
 
       {onViewAll ? (

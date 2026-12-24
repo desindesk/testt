@@ -1,19 +1,32 @@
+import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
+import type { AppearanceMode } from '../design-system/appearance';
 import React from 'react';
 import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
-import { BellIcon } from '../components/Icons';
+import { BellIcon, ChevronDown, ChevronUp, HelpIcon, MonitorIcon, MoonIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
 import { PopoverMenu } from '../components/Overlays';
 import { StatusPill } from '../components/InputsAndPills';
+import { Avatar, Badge, Button, Tooltip } from 'antd';
 
-export type TopNavDestination = 'home' | 'my_work' | 'projects' | 'library';
+export type TopNavDestination =
+  | 'home'
+  | 'my_work'
+  | 'projects'
+  | 'chat'
+  | 'library'
+  | 'people'
+  | 'contacts'
+  | 'org_settings';
 
 export interface GlobalHeaderProps {
-  orgName: string;
+  orgName?: string;
   orgLogoUrl?: string | null;
-  showPersistentTopNav: boolean;
+  showPersistentTopNav?: boolean;
   activeTopNav?: TopNavDestination;
   onNavigateTopNav?: (dest: TopNavDestination) => void;
   isOffline: boolean;
   unreadNotificationsCount: number;
+  /** No longer shown here: Chat lives in the workspace sidebar. Kept so older callers still compile. */
+  unreadChatCount?: number;
   notificationsOpen?: boolean;
   onOpenNotifications: () => void;
   userAvatarUrl?: string | null;
@@ -23,8 +36,12 @@ export interface GlobalHeaderProps {
   userRole: OrganisationRole;
   orgLifecycle: OrganisationLifecycle;
   onOpenProfile: () => void;
+  onOpenSettings?: () => void;
+  appearance?: AppearanceMode;
+  onChangeAppearance?: (mode: AppearanceMode) => void;
   onOpenHelp: () => void;
   onSignOut: () => void;
+  sidebarOpen?: boolean;
   onToggleMobileSidebar?: () => void;
 }
 
@@ -42,12 +59,6 @@ function resolveUserIdentityLabel(displayName: string, providerIdentity: string 
   return trimmedEmail;
 }
 
-function formatRoleLabel(role: OrganisationRole): string {
-  if (role === 'owner') return 'Owner';
-  if (role === 'admin') return 'Admin';
-  return 'Member';
-}
-
 function initialsFrom(label: string, email: string): string {
   const raw = label.trim() || email.trim();
   const providerInner = /^(?:Google|Microsoft)\s*\((.+)\)$/i.exec(raw)?.[1]?.trim();
@@ -60,7 +71,11 @@ function initialsFrom(label: string, email: string): string {
   return alnum.slice(0, 2).toUpperCase() || 'CW';
 }
 
-const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string }> = [
+const TOP_NAV_COMMANDS: Partial<Record<TopNavDestination, WorkspaceShortcut>> = {
+  home: 'goHome', my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
+};
+
+const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string; adminOnly?: boolean }> = [
   { id: 'home', label: 'Home' },
   { id: 'my_work', label: 'My Work' },
   { id: 'projects', label: 'Projects' },
@@ -70,7 +85,7 @@ const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string }> = [
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   orgName,
   orgLogoUrl,
-  showPersistentTopNav,
+  showPersistentTopNav = true,
   activeTopNav,
   onNavigateTopNav,
   isOffline,
@@ -82,89 +97,59 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   userProviderIdentity,
   userEmail,
   userRole,
-  onOpenProfile,
+  onOpenProfile, onOpenSettings, appearance, onChangeAppearance,
   onOpenHelp,
   onSignOut,
+  sidebarOpen = false,
   onToggleMobileSidebar
 }) => {
+  useShortcutHints();
+  // A logo that cannot load is left out rather than shown broken.
+  const [logoFailed, setLogoFailed] = React.useState(false);
+  React.useEffect(() => setLogoFailed(false), [orgLogoUrl]);
   const badgeText = unreadNotificationsCount > 99 ? '99+' : String(unreadNotificationsCount);
   const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
-  const roleLabel = formatRoleLabel(userRole);
+  const canSeeOrgSettings = userRole === 'admin' || userRole === 'owner';
+  const visibleNavItems = TOP_NAV_ITEMS.filter((item) => !item.adminOnly || canSeeOrgSettings);
 
   return (
-    <header className="cw-shell-header">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+    <header className="cw-shell-header" data-sidebar-open={showPersistentTopNav && sidebarOpen ? 'true' : 'false'}>
+      <div className="cw-header-left">
         {showPersistentTopNav && onToggleMobileSidebar ? (
-          <button
-            type="button"
-            className="cw-mobile-sidebar-toggle"
-            aria-label="Toggle workspace navigation"
-            onClick={onToggleMobileSidebar}
-            style={{
-              border: '1px solid var(--cw-border-strong)',
-              borderRadius: 'var(--cw-radius-sm)',
-              background: 'var(--cw-bg-surface)',
-              color: 'var(--cw-text-primary)',
-              padding: '4px 8px',
-              cursor: 'pointer'
-            }}
-          >
+          <Button className="cw-mobile-sidebar-toggle" aria-label="Toggle workspace navigation" onClick={onToggleMobileSidebar} style={{ flexShrink: 0 }}>
             Menu
-          </button>
+          </Button>
         ) : null}
 
-        {/* Organisation identity: non-interactive in MVP, never replaced by CWOS branding, no logo placeholder */}
-        <div
-          data-testid="global-org-identity"
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}
-        >
-          {orgLogoUrl ? (
-            <img
-              src={orgLogoUrl}
-              alt=""
-              width={24}
-              height={24}
-              style={{ borderRadius: '4px', objectFit: 'cover' }}
-            />
-          ) : null}
-          <span
-            style={{
-              fontWeight: 600,
-              fontSize: '15px',
-              color: 'var(--cw-text-primary)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            {orgName}
-          </span>
-        </div>
+        {/* Organisation identity: its logo (when one is set) beside its name. Inside the workspace it also returns Home. */}
+        {(() => {
+          const name = (orgName ?? '').trim() || 'Creative Work OS';
+          const content = (
+            <>
+              {orgLogoUrl && !logoFailed ? (
+                <img src={orgLogoUrl} alt="" data-testid="global-org-logo" className="cw-org-logo" onError={() => setLogoFailed(true)} />
+              ) : null}
+              <span data-testid="global-org-name" className="cw-org-name" title={name}>{name}</span>
+            </>
+          );
+          return showPersistentTopNav && onNavigateTopNav ? (
+            <Button type="text" data-testid="global-org-identity" className="cw-org-identity cw-org-identity--link" aria-label={`${name}, Home`} title={withShortcutHint('Home', 'goHome')} onClick={() => onNavigateTopNav('home')}>
+              {content}
+            </Button>
+          ) : (
+            <div data-testid="global-org-identity" className="cw-org-identity">{content}</div>
+          );
+        })()}
 
-        {/* Non-Home persistent navigation: text-only without destination icons (UX §18.1) */}
+        {/* Persistent global navigation: text-only, role-based visibility, Indigo pill selection */}
         {showPersistentTopNav ? (
-          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '16px' }}>
-            {TOP_NAV_ITEMS.map((item) => {
+          <nav aria-label="Primary" className="cw-header-nav">
+            {visibleNavItems.map((item) => {
               const isActive = activeTopNav === item.id;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => onNavigateTopNav?.(item.id)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    borderBottom: `2px solid ${isActive ? 'var(--cw-accent-primary)' : 'transparent'}`,
-                    padding: '6px 10px',
-                    color: isActive ? 'var(--cw-accent-text)' : 'var(--cw-text-secondary)',
-                    font: 'inherit',
-                    fontWeight: isActive ? 600 : 500,
-                    cursor: 'pointer'
-                  }}
-                >
+                <Button type="text" key={item.id} className="cw-header-nav-btn" data-testid={`global-nav-${item.id}`} title={TOP_NAV_COMMANDS[item.id] ? withShortcutHint(item.label, TOP_NAV_COMMANDS[item.id]!) : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => onNavigateTopNav?.(item.id)}>
                   {item.label}
-                </button>
+                </Button>
               );
             })}
           </nav>
@@ -172,95 +157,70 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
       </div>
 
       {/* Right shell: conditional Offline -> Notifications -> User Identity */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+      <div className="cw-header-right">
         {isOffline ? (
           <div data-testid="global-offline-indicator">
             <StatusPill tone="warning">Offline</StatusPill>
           </div>
         ) : null}
 
-        <button
-          type="button"
-          data-testid="global-notifications-button"
-          aria-haspopup="dialog"
-          aria-expanded={notificationsOpen}
-          aria-label={
-            unreadNotificationsCount > 0
-              ? `Notifications (${badgeText} unread)`
-              : 'Notifications'
-          }
-          onClick={onOpenNotifications}
-          style={{
-            position: 'relative',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 8px',
-            border: '1px solid transparent',
-            borderRadius: 'var(--cw-radius-md)',
-            background: 'transparent',
-            color: 'var(--cw-text-primary)',
-            cursor: 'pointer'
-          }}
-        >
-          <BellIcon size={18} />
-          {unreadNotificationsCount > 0 ? (
-            <span
-              data-testid="global-notifications-badge"
-              style={{
-                minWidth: '18px',
-                height: '18px',
-                padding: '0 5px',
-                borderRadius: 'var(--cw-radius-pill)',
-                background: 'var(--cw-accent-primary)',
-                color: 'var(--cw-text-on-accent)',
-                fontSize: '11px',
-                fontWeight: 600,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              {badgeText}
-            </span>
-          ) : null}
-        </button>
+        <Tooltip title={notificationsOpen ? null : withShortcutHint('Notifications', 'openNotifications')}>
+          <Button type="text" data-testid="global-notifications-button" aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-label={
+              unreadNotificationsCount > 0
+                ? `Notifications (${badgeText} unread)`
+                : 'Notifications'
+            } onClick={onOpenNotifications} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '34px' }}>
+            <Badge count={unreadNotificationsCount} overflowCount={99} size="small" data-testid={unreadNotificationsCount > 0 ? 'global-notifications-badge' : undefined}>
+              <BellIcon size={18} />
+            </Badge>
+          </Button>
+        </Tooltip>
 
         <PopoverMenu
           ariaLabel={`Account menu for ${label}`}
+          triggerClassName="cw-profile-trigger"
+          triggerTitle={label}
+          menuWidth={272}
+          inlineAfter={onChangeAppearance ? {
+            id: onOpenSettings ? 'settings' : 'profile',
+            content: (
+              <div className="cw-profile-theme" role="group" aria-label="Theme">
+                <span>Theme</span>
+                {([
+                  ['light', 'Light', SunIcon], ['dark', 'Dark', MoonIcon], ['system', 'System', MonitorIcon]
+                ] as const).map(([mode, title, Icon]) => (
+                  <button className="cw-profile-theme-button" key={mode} type="button" role="menuitemradio" aria-label={title}
+                    aria-checked={appearance === mode} title={title} onClick={() => onChangeAppearance(mode)}>
+                    <Icon />
+                  </button>
+                ))}
+              </div>
+            )
+          } : undefined}
           header={
             <div data-testid="account-menu-identity" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>{label}</span>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-primary)', overflowWrap: 'anywhere' }}>{label}</span>
               {userEmail && userEmail !== label ? (
                 <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', wordBreak: 'break-word' }}>
                   {userEmail}
                 </span>
               ) : null}
-              <span style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>
-                Role: {roleLabel}
-              </span>
             </div>
           }
-          triggerLabel={
+          triggerLabel={(open) => (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-              <span
-                aria-hidden="true"
+              <Avatar
+                size={28}
+                src={userAvatarUrl || undefined}
                 style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: 'var(--cw-radius-pill)',
-                  background: 'var(--cw-bg-subtle)',
-                  border: '1px solid var(--cw-border-strong)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  backgroundColor: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)',
                   fontSize: '12px',
                   fontWeight: 600,
-                  color: 'var(--cw-text-primary)'
+                  flexShrink: 0
                 }}
               >
-                {userAvatarUrl ? <img src={userAvatarUrl} alt="" width={28} height={28} style={{ borderRadius: '50%', objectFit: 'cover' }} /> : initialsFrom(label, userEmail)}
-              </span>
+                {!userAvatarUrl ? initialsFrom(label, userEmail) : null}
+              </Avatar>
               <span
                 className="cw-user-name-label"
                 style={{
@@ -274,12 +234,14 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               >
                 {label}
               </span>
+              {open ? <ChevronUp /> : <ChevronDown />}
             </span>
-          }
+          )}
           items={[
-            { id: 'profile', label: 'Profile', onSelect: onOpenProfile },
-            { id: 'help', label: 'Help & Guides', onSelect: onOpenHelp },
-            { id: 'sign_out', label: 'Sign out', onSelect: onSignOut }
+            { id: 'profile', label: 'My Profile', icon: <ProfileIcon />, onSelect: onOpenProfile },
+            ...(onOpenSettings ? [{ id: 'settings', label: 'Settings', icon: <ProfileSettingsIcon />, onSelect: onOpenSettings }] : []),
+            { id: 'help', label: 'Help & Guide', icon: <HelpIcon />, onSelect: onOpenHelp },
+            { id: 'sign_out', label: 'Sign Out', icon: <SignOutIcon />, onSelect: onSignOut }
           ]}
         />
       </div>

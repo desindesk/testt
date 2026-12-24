@@ -1,0 +1,37 @@
+# Local Demo Edition packaging: `npm run build && npm run package:desktop -- --edition=local-demo`.
+# Embeds the API, a saved local database (PGlite) and built-in local sign-in. Single computer; NOT for production
+# or real client data. Separate app id, product name and output folder so it never shares data with the standard app.
+appId: com.creativeworkos.desktop.localdemo
+productName: Creative Work OS Local Demo
+directories:
+  app: .package/app
+  output: release-local-demo
+  buildResources: packaging/resources
+npmRebuild: false
+files:
+  - dist/**/*
+  - package.json
+  # Never collect workspace-root node_modules; the embedded server ships only PGlite beside its bundle.
+  - '!node_modules/**/*'
+asarUnpack:
+  # PGlite reads its WebAssembly, data and extension archives from real files.
+  - dist/demo-server/node_modules/**
+extraResources:
+  - from: ../web/dist
+    to: web/dist
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  signAndEditExecutable: true
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Creative Work OS Local Demo
+  # Demo data stays on uninstall unless the user deletes it.
+  deleteAppDataOnUninstall: false
+artifactName: Creative Work OS Local Demo Setup ${version}.${ext}
+publish: null

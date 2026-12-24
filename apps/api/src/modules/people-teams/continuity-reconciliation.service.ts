@@ -1,5 +1,4 @@
 import { Global, Injectable, Module } from '@nestjs/common';
-import crypto from 'node:crypto';
 import {
   DomainError,
   OrganisationId,
@@ -13,6 +12,7 @@ import {
 import { AuthenticatedRequestContext } from '../../common/auth/auth-context.guard';
 import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
+import { NotifyModule, NotifyService } from '../notifications/notify.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
 import { TaskCoreModule, TaskCoreService, TaskNotificationCategory } from '../tasks/task-core.service';
 
@@ -51,7 +51,8 @@ export class ContinuityReconciliationService {
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
     private readonly auditJobs: AuditJobsService,
-    private readonly taskCore: TaskCoreService
+    private readonly taskCore: TaskCoreService,
+    private readonly personalNotify: NotifyService
   ) {}
 
   /**
@@ -656,23 +657,12 @@ export class ContinuityReconciliationService {
     const actionVerb = reason === 'self_left' ? 'left the Organisation' : 'was removed from the Organisation';
     const noticeBody = `${targetDisplay} ${actionVerb}. ${impact.affectedProjectCount} Project path(s) updated, ${unassignedTaskCount} Task(s) unassigned, ${flaggedFutureScheduleCount} future Schedule item(s) flagged for review.`;
     for (const admin of adminsRes.rows) {
-      await tx.query(
-        `INSERT INTO in_app_notifications (
-           id, org_id, recipient_membership_id, recipient_account_id, category, dedupe_key, title, body, target_kind, target_id, metadata
-         ) VALUES ($1, $2, $3, $4, 'member_offboarded', $5, $6, $7, 'membership', $8, $9::jsonb)
-         ON CONFLICT (org_id, recipient_membership_id, dedupe_key) DO NOTHING`,
-        [
-          crypto.randomUUID(),
-          orgId,
-          admin.id,
-          admin.account_id,
-          `member_offboarded:${targetMembershipId}:${nextGeneration}`,
-          `${targetDisplay} ${reason === 'self_left' ? 'left Organisation' : 'removed from Organisation'}`,
-          noticeBody,
-          targetMembershipId,
-          JSON.stringify(impact)
-        ]
-      );
+      await this.personalNotify.send(tx, {
+        orgId, membershipId: admin.id, accountId: admin.account_id, category: 'member_offboarded',
+        dedupeKey: `member_offboarded:${targetMembershipId}:${nextGeneration}`,
+        title: `${targetDisplay} ${reason === 'self_left' ? 'left Organisation' : 'removed from Organisation'}`,
+        body: noticeBody, targetKind: 'membership', targetId: targetMembershipId, metadata: { ...impact }
+      });
     }
 
     await this.auditJobs.appendAudit(tx, {
@@ -703,7 +693,7 @@ export class ContinuityReconciliationService {
     tx: SqlExecutor,
     params: {
       orgId: string;
-      category: 'team_impact' | 'ownership_governance' | 'mandatory_security';
+      category: 'team_impact' | 'ownership_governance' | 'mandatory_security' | 'billing_expiry';
       recipientScope: 'admins_and_owners' | 'owners_only';
       dedupeKey: string;
       title: string;
@@ -723,26 +713,7 @@ export class ContinuityReconciliationService {
     );
 
     for (const r of recipients.rows) {
-      await tx.query(
-        `INSERT INTO in_app_notifications (
-           id, org_id, recipient_membership_id, recipient_account_id, category, dedupe_key, title, body, target_kind, target_id, project_id, metadata
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)
-         ON CONFLICT (org_id, recipient_membership_id, dedupe_key) DO NOTHING`,
-        [
-          crypto.randomUUID(),
-          params.orgId,
-          r.id,
-          r.account_id,
-          params.category,
-          params.dedupeKey,
-          params.title,
-          params.body,
-          params.targetKind ?? null,
-          params.targetId ?? null,
-          params.projectId ?? null,
-          JSON.stringify(params.metadata ?? {})
-        ]
-      );
+      await this.personalNotify.send(tx, { ...params, membershipId: r.id, accountId: r.account_id });
     }
   }
 
@@ -892,7 +863,7 @@ export class ContinuityReconciliationService {
 
 @Global()
 @Module({
-  imports: [PolicyModule, AuditJobsModule, TaskCoreModule],
+  imports: [PolicyModule, AuditJobsModule, TaskCoreModule, NotifyModule],
   providers: [ContinuityReconciliationService],
   exports: [ContinuityReconciliationService]
 })

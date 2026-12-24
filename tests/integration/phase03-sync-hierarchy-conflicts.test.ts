@@ -720,4 +720,48 @@ describe('Phase 03 Local-First Sync, Hierarchy, Conflicts & Invalidation (SYNC-0
     store1.close();
     store2.close();
   });
+
+  it('gives a newly signed-in device the access it holds, including Projects created later by others', async () => {
+    const auth = (token: string) => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
+    const device = crypto.randomUUID();
+    const owner = await seedAccount('p3-new-owner@studio.test', 'auth0|p3-new-owner', 'New Owner', device);
+    const { orgId } = (await (
+      await request('/v1/orgs', { method: 'POST', headers: auth(owner.token), body: JSON.stringify({ displayName: 'New Device Studio' }) })
+    ).json()) as { orgId: string };
+    const createProject = async (name: string) => {
+      const made = await (
+        await request('/v1/projects', { method: 'POST', headers: auth(owner.token), body: JSON.stringify({ name, idempotencyKey: crypto.randomUUID() }) })
+      ).json();
+      return (made.projectId ?? made.id) as string;
+    };
+    const first = await createProject('Courtyard House');
+
+    // Created on the web, so this device has no local record of it.
+    const store = new LocalSqliteStore(':memory:', new EphemeralTestKeyProvider());
+    store.unlockSession({ accountId: owner.accountId, orgId, deviceId: device, activationGeneration: 1, orgLifecycle: 'active', knownRevoked: false, role: 'owner' });
+    const sync = new DesktopSyncClient(store, createHttpTransport(owner.token));
+    await sync.syncNow();
+    expect(store.resolveEffectiveProjectAccess(first, 'work_space')).toBe('full');
+
+    const second = await createProject('Lakeview Apartments');
+    await sync.syncNow();
+    expect(store.resolveEffectiveProjectAccess(second, 'work_space')).toBe('full');
+
+    // A Project this person holds no access to never gains a local access row.
+    const outsider = await seedAccount('p3-new-member@studio.test', 'auth0|p3-new-member', 'New Member', crypto.randomUUID());
+    const { invitationId } = (await (
+      await request(`/v1/orgs/${orgId}/invite`, { method: 'POST', headers: auth(owner.token), body: JSON.stringify({ email: 'p3-new-member@studio.test' }) })
+    ).json()) as { invitationId: string };
+    await request(`/v1/orgs/${orgId}/invitations/${invitationId}/accept`, { method: 'POST', headers: auth(outsider.token) });
+    const memberStore = new LocalSqliteStore(':memory:', new EphemeralTestKeyProvider());
+    memberStore.unlockSession({ accountId: outsider.accountId, orgId, deviceId: crypto.randomUUID(), activationGeneration: 1, orgLifecycle: 'active', knownRevoked: false, role: 'member' });
+    const memberSync = new DesktopSyncClient(memberStore, createHttpTransport(outsider.token));
+    await memberSync.syncNow();
+    const third = await createProject('Hillside Retreat');
+    await memberSync.syncNow();
+    for (const id of [first, second, third]) expect(memberStore.resolveEffectiveProjectAccess(id, 'work_space')).toBe('none');
+
+    store.close();
+    memberStore.close();
+  });
 });

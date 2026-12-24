@@ -1,0 +1,161 @@
+Function ID,Function Name,Domain Module,Parameters,Source File,Line,Status
+FN-DOM-001,routeAiRequest,ai-intelligence,input: HybridRouteInput,packages/domain/src/ai-intelligence/hybrid-router.ts,26,COMPLETE
+FN-DOM-002,evaluateDesktopPackageBudget,ai-intelligence,components: Array<{ name: string; bytes: number }>,packages/domain/src/ai-intelligence/hybrid-router.ts,66,COMPLETE
+FN-DOM-003,validateContentElements,ai-intelligence,elements: unknown,packages/domain/src/ai-intelligence/hybrid-router.ts,111,COMPLETE
+FN-DOM-004,sanitizeProtectedDeepLinkPath,auth,raw: string | null | undefined,packages/domain/src/auth/prehome-routing.ts,35,COMPLETE
+FN-DOM-005,extractProjectIdFromDeepLink,auth,sanitizedPath: string,packages/domain/src/auth/prehome-routing.ts,80,COMPLETE
+FN-DOM-006,resolveAuthoritativeWorkspaceDestination,auth,params: { emailVerified: boolean; activeMembership: { orgLifecycle: OrganisationLifecycle; role: Org,packages/domain/src/auth/prehome-routing.ts,90,COMPLETE
+FN-DOM-007,computeCreditBalance,billing,entries: readonly CreditLedgerEntry[],packages/domain/src/billing/ai-credits.ts,60,COMPLETE
+FN-DOM-008,calculateOperationCost,billing,"policy: CreditPricingPolicy, operation: AiOperationClass, units = 1",packages/domain/src/billing/ai-credits.ts,64,COMPLETE
+FN-DOM-009,canReserveCredits,billing,"entries: readonly CreditLedgerEntry[], requiredCredits: number",packages/domain/src/billing/ai-credits.ts,73,COMPLETE
+FN-DOM-010,validateOfflineAllowance,billing,"allowance: OfflineCreditAllowance, context: { accountId: string; orgId: string; deviceId: string; no",packages/domain/src/billing/ai-credits.ts,97,COMPLETE
+FN-DOM-011,evaluateBillingBand,billing,activeMemberCount: number,packages/domain/src/billing/billing.ts,16,COMPLETE
+FN-DOM-012,evaluateEntitlementLifecycle,billing,params: { currentLifecycle: OrganisationLifecycle; entitlementVerifiedThroughIso: string | null; now,packages/domain/src/billing/billing.ts,77,COMPLETE
+FN-DOM-013,computePaidTermEffectiveStart,billing,"nowIso: string, trialEndsAtIso: string | null",packages/domain/src/billing/billing.ts,103,COMPLETE
+FN-DOM-014,computeEarlyRenewalEffectiveStart,billing,"nowIso: string, currentPeriodEndIso: string | null",packages/domain/src/billing/billing.ts,115,COMPLETE
+FN-DOM-015,evaluateDownwardSeatEffectiveDate,billing,"billingCycle: 'monthly' | 'annual', currentPeriodEndIso: string",packages/domain/src/billing/billing.ts,127,COMPLETE
+FN-DOM-016,computeOfflineEntitlementLeaseCap,billing,"lastOnlineVerifiedIso: string, entitlementVerifiedThroughIso: string | null",packages/domain/src/billing/billing.ts,143,COMPLETE
+FN-DOM-017,computeTrialNoticeSchedule,billing,trialEndsAtIso: string,packages/domain/src/billing/billing.ts,164,COMPLETE
+FN-DOM-018,evaluateOwnerExpiryReminder,billing,params: { role: 'owner' | 'admin' | 'member'; orgId: string; accountId: string; orgLifecycle: Organi,packages/domain/src/billing/billing.ts,194,COMPLETE
+FN-DOM-019,isEligiblePinKind,boards-pins,kind: string,packages/domain/src/boards-pins/boards-pins.ts,39,COMPLETE
+FN-DOM-020,isEligibleProgressTargetKind,boards-pins,kind: string,packages/domain/src/boards-pins/boards-pins.ts,79,COMPLETE
+FN-DOM-021,sortBoards,boards-pins,"boards: readonly BoardSummaryItem[], sortBy: BoardListSort = 'name_asc'",packages/domain/src/boards-pins/boards-pins.ts,113,COMPLETE
+FN-DOM-022,computeDuplicateBoardName,boards-pins,"baseName: string, existingNames: readonly string[]",packages/domain/src/boards-pins/boards-pins.ts,130,COMPLETE
+FN-DOM-023,validatePlacementMove,boards-pins,"existingPlacements: readonly Pick<BoardPlacementItem, 'id' | 'sectionId' | 'targetKind' | 'targetId'",packages/domain/src/boards-pins/boards-pins.ts,145,COMPLETE
+FN-DOM-024,evaluateBoardTableFormula,boards-pins,"rawValue: string, rows: readonly (readonly string[]",packages/domain/src/boards-pins/visual-boards.ts,285,COMPLETE
+FN-DOM-025,normalizeHexColor,boards-pins,input: string,packages/domain/src/boards-pins/visual-boards.ts,379,COMPLETE
+FN-DOM-026,hexToRgbString,boards-pins,hex: string,packages/domain/src/boards-pins/visual-boards.ts,394,COMPLETE
+FN-DOM-027,wouldCreateBoardCycle,boards-pins,"boardId: string, proposedParentBoardId: string | null, parentLookup: ReadonlyMap<string, string | nu",packages/domain/src/boards-pins/visual-boards.ts,404,COMPLETE
+FN-DOM-028,computeAlignedPositions,boards-pins,"rects: readonly CanvasRect[], alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'",packages/domain/src/boards-pins/visual-boards.ts,431,COMPLETE
+FN-DOM-029,computeDistributedPositions,boards-pins,"rects: readonly CanvasRect[], axis: 'horizontal' | 'vertical'",packages/domain/src/boards-pins/visual-boards.ts,461,COMPLETE
+FN-DOM-030,exportBoardToMarkdown,boards-pins,workspace: VisualBoardWorkspacePayload,packages/domain/src/boards-pins/visual-boards.ts,502,COMPLETE
+FN-DOM-031,exportBoardToPlainText,boards-pins,workspace: VisualBoardWorkspacePayload,packages/domain/src/boards-pins/visual-boards.ts,553,COMPLETE
+FN-DOM-032,exportBoardToWordHtml,boards-pins,workspace: VisualBoardWorkspacePayload,packages/domain/src/boards-pins/visual-boards.ts,560,COMPLETE
+FN-DOM-033,chatDeliveryState,chat,"seq: number, others: Pick<ChatParticipant, 'deliveredSeq' | 'readSeq'>[]",packages/domain/src/chat/chat.ts,97,COMPLETE
+FN-DOM-034,chatExcerpt,chat,"body: string, attachments = 0",packages/domain/src/chat/chat.ts,104,COMPLETE
+FN-DOM-035,mergeChatMessages,chat,"current: ChatMessage[], incoming: ChatMessage[]",packages/domain/src/chat/chat.ts,117,COMPLETE
+FN-DOM-036,extractDomainFromUrlOrEmail,contacts,raw: string,packages/domain/src/contacts/contacts.ts,61,COMPLETE
+FN-DOM-037,findPersonDuplicateSuggestions,contacts,"input: { name: string; emails?: readonly string[] }, existingPeople: readonly PersonContactSummary[]",packages/domain/src/contacts/contacts.ts,82,COMPLETE
+FN-DOM-038,findCompanyDuplicateSuggestions,contacts,"input: { name: string; website?: string }, existingCompanies: readonly CompanyContactSummary[]",packages/domain/src/contacts/contacts.ts,117,COMPLETE
+FN-DOM-039,evaluateContactArchiveEligibility,contacts,params: { actorRole: OrganisationRole; contactKind: ContactKind; directProjectLinkCount: number; lin,packages/domain/src/contacts/contacts.ts,153,COMPLETE
+FN-DOM-040,evaluateContactPermanentDeleteEligibility,contacts,params: { actorRole: OrganisationRole; contactKind: ContactKind; directProjectLinkCount: number; lin,packages/domain/src/contacts/contacts.ts,186,COMPLETE
+FN-DOM-041,evaluatePersonMergeEligibility,contacts,"params: { actorRole: OrganisationRole; primary: Pick<PersonContactSummary, 'id' | 'companyId'>; dupl",packages/domain/src/contacts/contacts.ts,213,COMPLETE
+FN-DOM-042,filterAndSortProjectContacts,contacts,"items: readonly ProjectContactItem[], params: { query?: string; selectedRoles?: readonly string[]; s",packages/domain/src/contacts/contacts.ts,245,COMPLETE
+FN-DOM-043,resolveDashboardChartType,dashboard,stageBucketCount: number,packages/domain/src/dashboard/project-dashboard.ts,56,COMPLETE
+FN-DOM-044,computeDashboardUpNext,dashboard,"items: readonly Pick< ScheduleItemSummary, 'id' | 'itemKind' | 'title' | 'startsAt' | 'endsAt' | 'is",packages/domain/src/dashboard/project-dashboard.ts,65,COMPLETE
+FN-DOM-045,computeDashboardTasksSummary,dashboard,"tasks: readonly Pick< TaskSummaryRecord, 'status' | 'priority' | 'dueDate' | 'lifecycle' | 'directAs",packages/domain/src/dashboard/project-dashboard.ts,108,COMPLETE
+FN-DOM-046,computeDashboardResponsibility,dashboard,"tasks: readonly Pick< TaskSummaryRecord, 'status' | 'lifecycle' | 'directAssignees' | 'assignedTeams",packages/domain/src/dashboard/project-dashboard.ts,157,COMPLETE
+FN-DOM-047,computeDashboardNeedsAttention,dashboard,"scheduleItems: readonly Pick< ScheduleItemSummary, 'id' | 'title' | 'status' | 'lifecycle' | 'hasPen",packages/domain/src/dashboard/project-dashboard.ts,217,COMPLETE
+FN-DOM-048,defaultStatusCodeForError,src,code: DomainErrorCode,packages/domain/src/errors.ts,48,COMPLETE
+FN-DOM-049,evaluatePhysicalIdentityConfidence,file-engine,"previous: PhysicalIdentityEvidence, observed: PhysicalIdentityEvidence",packages/domain/src/file-engine/file-engine.ts,62,COMPLETE
+FN-DOM-050,deduplicateSectionInclusions,file-engine,"inclusions: readonly SourceInclusionRecord[], sectionScope: SectionScopeKind",packages/domain/src/file-engine/file-engine.ts,98,COMPLETE
+FN-DOM-051,isLibraryTransferAllowed,file-engine,params: { sourceSection: SectionScopeKind; destinationSection: SectionScopeKind; sourceProjectId?: s,packages/domain/src/file-engine/file-engine.ts,136,COMPLETE
+FN-DOM-052,assessProviderCapabilities,file-engine,providerKind: StorageProviderKind,packages/domain/src/file-engine/file-engine.ts,190,COMPLETE
+FN-DOM-053,transitionPhysicalOpState,file-engine,"current: PhysicalOperationState, next: PhysicalOperationState",packages/domain/src/file-engine/file-engine.ts,245,COMPLETE
+FN-DOM-054,shouldInvalidateDerivedArtifacts,file-engine,params: { availability: SourceAvailabilityState; hiddenFromSection?: boolean; disconnected?: boolean,packages/domain/src/file-engine/file-engine.ts,260,COMPLETE
+FN-DOM-055,evaluateLibraryOperationPolicy,file-engine,params: { actorRole: OrganisationRole; sourceSection: SectionScopeKind; destinationSection: SectionS,packages/domain/src/file-engine/file-engine.ts,281,COMPLETE
+FN-DOM-056,detectApplicationFromFileName,file-engine,fileName: string,packages/domain/src/file-engine/file-engine.ts,377,COMPLETE
+FN-DOM-057,computeProjectWorkSpaceDashboardSummary,file-engine,visibleNonDirectoryFiles: ReadonlyArray<{ stage?: string | null; progress?: WorkSpaceProgress | null,packages/domain/src/file-engine/file-engine.ts,473,COMPLETE
+FN-DOM-058,isValidUuid,src,value: string,packages/domain/src/identities.ts,43,COMPLETE
+FN-DOM-059,normalizeCanonicalEmail,src,email: string,packages/domain/src/identities.ts,51,COMPLETE
+FN-DOM-060,snapPanelSpan,layout,columns: number,packages/domain/src/layout/layout.ts,20,COMPLETE
+FN-DOM-061,snapPanelHeight,layout,pixels: number,packages/domain/src/layout/layout.ts,25,COMPLETE
+FN-DOM-062,panelSpan,layout,"layout: PanelLayout, id: string",packages/domain/src/layout/layout.ts,31,COMPLETE
+FN-DOM-063,resolvePanelLayout,layout,"panels: PanelDefinition[], saved: PanelLayout | null | undefined",packages/domain/src/layout/layout.ts,51,COMPLETE
+FN-DOM-064,buildLibraryTree,library,"entries: readonly LibraryEntry[], sortBy: LibrarySortOption = 'name_asc', includeHidden = false",packages/domain/src/library/library.ts,194,COMPLETE
+FN-DOM-065,searchLibraryEntries,library,"entries: readonly LibraryEntry[], query: string",packages/domain/src/library/library.ts,263,COMPLETE
+FN-DOM-066,computeLibraryNeedsAttention,library,"entries: readonly LibraryEntry[], connections: readonly LibraryConnectionSummary[]",packages/domain/src/library/library.ts,293,COMPLETE
+FN-DOM-067,resolveLibraryAllowedActions,library,"params: { scope: LibraryScopeKind; entry: Pick< LibraryEntry, 'isDirectory' | 'isFolderRoot' | 'pare",packages/domain/src/library/library.ts,362,COMPLETE
+FN-DOM-068,isAllowedMeetingRelatedKind,meetings,kind: string,packages/domain/src/meetings/meetings.ts,23,COMPLETE
+FN-DOM-069,resolveDefaultMeetingTab,meetings,"startsAtIso: string, nowIso: string, deepLinkTab?: MeetingContentTab | null",packages/domain/src/meetings/meetings.ts,34,COMPLETE
+FN-DOM-070,computeProjectMeetingsOrientation,meetings,"meetings: readonly Pick<ScheduleItemSummary, 'title' | 'startsAt' | 'status' | 'lifecycle'>[], nowIs",packages/domain/src/meetings/meetings.ts,76,COMPLETE
+FN-DOM-071,isMandatoryNotificationCategory,notifications,category: string,packages/domain/src/notifications/notifications.ts,25,COMPLETE
+FN-DOM-072,mapCategoryToPreferenceBucket,notifications,category: string,packages/domain/src/notifications/notifications.ts,29,COMPLETE
+FN-DOM-073,evaluateNotificationDeliveryChannels,notifications,"params: { category: string; inAppPrefs: Record<string, boolean>; emailPrefs: Record<string, boolean>",packages/domain/src/notifications/notifications.ts,50,COMPLETE
+FN-DOM-074,computeOfflineLeaseExpiryIso,offline,"issuedAtMs: number, entitlementExpiresAtIso: string",packages/domain/src/offline/lease.ts,48,COMPLETE
+FN-DOM-075,evaluateOfflineLease,offline,input: OfflineLeaseEvaluationInput,packages/domain/src/offline/lease.ts,62,COMPLETE
+FN-DOM-076,validateSafeRichTextUrl,overview-notes,rawUrl: string,packages/domain/src/overview-notes/overview-notes.ts,93,COMPLETE
+FN-DOM-077,sanitizeRichTextHtml,overview-notes,input: string,packages/domain/src/overview-notes/overview-notes.ts,130,COMPLETE
+FN-DOM-078,stripRichTextToPlainText,overview-notes,htmlOrText: string,packages/domain/src/overview-notes/overview-notes.ts,170,COMPLETE
+FN-DOM-079,shouldCollapseAboutContent,overview-notes,content: string,packages/domain/src/overview-notes/overview-notes.ts,191,COMPLETE
+FN-DOM-080,evaluateNoteDraftState,overview-notes,params: { isExistingNote: boolean; title: string; content: string; hasPendingAttachmentSelection?: b,packages/domain/src/overview-notes/overview-notes.ts,224,COMPLETE
+FN-DOM-081,selectOverviewDocumentsPreview,overview-notes,"entries: readonly OverviewDocumentEntryInput[], limit = LIFECYCLE_CONSTANTS.OVERVIEW_DOCUMENTS_PREVI",packages/domain/src/overview-notes/overview-notes.ts,375,COMPLETE
+FN-DOM-082,evaluateAttachmentCollaboratorWarning,overview-notes,params: { providerKind: StorageProviderKind; scopeOwnership?: 'personal' | 'organisation'; },packages/domain/src/overview-notes/overview-notes.ts,427,COMPLETE
+FN-DOM-083,moveNoteInOrder,overview-notes,"orderedIds: readonly string[], noteId: string, targetId: string",packages/domain/src/overview-notes/overview-notes.ts,441,COMPLETE
+FN-DOM-084,resolveProfileEditCapability,people-teams,params: { actor: PolicyActorContext; targetMembershipId: MembershipId; targetState: 'active' | 'form,packages/domain/src/people-teams/people-governance.ts,33,COMPLETE
+FN-DOM-085,canChangeMemberRole,people-teams,params: { actor: PolicyActorContext; targetOrgId: OrganisationId; targetMembershipId: MembershipId; ,packages/domain/src/people-teams/people-governance.ts,87,COMPLETE
+FN-DOM-086,computeTeamMembershipChangeImpact,people-teams,params: { orgId: OrganisationId; orgLifecycle: OrganisationLifecycle; teamId: OrgTeamId; teamName: s,packages/domain/src/people-teams/people-governance.ts,200,COMPLETE
+FN-DOM-087,getPlatformCapabilityProfile,platform,platform: RuntimePlatformKind,packages/domain/src/platform/platform-capabilities.ts,84,COMPLETE
+FN-DOM-088,evaluatePlatformCapability,platform,"platform: RuntimePlatformKind, capability: PlatformCapabilityKey",packages/domain/src/platform/platform-capabilities.ts,90,COMPLETE
+FN-DOM-089,evaluateClientProtocolCompatibility,platform,params: { clientProtocolVersion: number; minSupportedProtocolVersion: number; maxSupportedProtocolVe,packages/domain/src/platform/platform-capabilities.ts,107,COMPLETE
+FN-DOM-090,validateRemoteConfigSnapshot,platform,"snapshot: RemoteConfigPolicySnapshot, nowIso: string, verifySignature: (payload: string, signature: ",packages/domain/src/platform/remote-config-and-release.ts,16,COMPLETE
+FN-DOM-091,computeCapacityModel,platform,input: CapacityModelInput,packages/domain/src/platform/remote-config-and-release.ts,51,COMPLETE
+FN-DOM-092,computeMeaningfulProjectInvolvement,policy,input: MeaningfulProjectInvolvementInput,packages/domain/src/policy/policy-engine.ts,84,COMPLETE
+FN-DOM-093,evaluateEffectiveProjectAccess,policy,params: { actor: PolicyActorContext; orgLifecycle: OrganisationLifecycle; projectId: ProjectId; proj,packages/domain/src/policy/policy-engine.ts,194,COMPLETE
+FN-DOM-094,canAccessPrivateRecord,policy,params: { actorAccountId: string; actorOrgId: string; recordOwnerAccountId: string; recordOrgId?: st,packages/domain/src/policy/policy-engine.ts,333,COMPLETE
+FN-DOM-095,canPerformOrgAction,policy,params: { actor: PolicyActorContext; targetOrgId: OrganisationId; orgLifecycle: OrganisationLifecycl,packages/domain/src/policy/policy-engine.ts,388,COMPLETE
+FN-DOM-096,canPerformProjectAction,policy,params: { effectiveAccess: ProjectAccessLevel | 'none'; orgLifecycle: OrganisationLifecycle; project,packages/domain/src/policy/policy-engine.ts,526,COMPLETE
+FN-DOM-097,canPerformPhysicalStorageAction,policy,params: { effectiveProjectAccess: ProjectAccessLevel | 'none'; orgLifecycle: OrganisationLifecycle; ,packages/domain/src/policy/policy-engine.ts,638,COMPLETE
+FN-DOM-098,canAccessExport,policy,params: { actor: PolicyActorContext; orgLifecycle: OrganisationLifecycle; scope: ExportScopeKind; ta,packages/domain/src/policy/policy-engine.ts,724,COMPLETE
+FN-DOM-099,evaluateExportRequestAuthority,portability,params: { scope: ExportScopeKind; actorAccountId: string; targetAccountId?: string; orgLifecycle: Or,packages/domain/src/portability/portability-links-help.ts,22,COMPLETE
+FN-DOM-100,buildExportManifest,portability,params: { scope: ExportScopeKind; principalAccountId: string; createdAtIso: string; counts: Record<s,packages/domain/src/portability/portability-links-help.ts,102,COMPLETE
+FN-DOM-101,evaluateExportDownloadAuthorization,portability,params: { requestingAccountId: string; packageOwnerAccountId: string; packageStatus: ExportJobStatus,packages/domain/src/portability/portability-links-help.ts,133,COMPLETE
+FN-DOM-102,buildStableProductDeepLink,portability,params: { orgId: string; targetKind: DeepLinkTargetKind; recordId: string; projectId?: string; },packages/domain/src/portability/portability-links-help.ts,171,COMPLETE
+FN-DOM-103,parseAndValidateProductDeepLink,portability,rawUrl: string,packages/domain/src/portability/portability-links-help.ts,202,COMPLETE
+FN-DOM-104,evaluateDeepLinkAccess,portability,params: { authenticated: boolean; targetExists: boolean; targetTrashed: boolean; actorHasTargetAcces,packages/domain/src/portability/portability-links-help.ts,238,COMPLETE
+FN-DOM-105,searchHelpGuides,portability,"query: string, options?: { publicOnly?: boolean }",packages/domain/src/portability/portability-links-help.ts,347,COMPLETE
+FN-DOM-106,inferDocumentFileType,project-documents,"displayName: string, isDirectory: boolean",packages/domain/src/project-documents/project-documents.ts,78,COMPLETE
+FN-DOM-107,buildProjectDocumentsTree,project-documents,"entries: readonly ProjectDocumentEntry[], sortBy: ProjectDocumentsSortOption = 'name_asc', includeHi",packages/domain/src/project-documents/project-documents.ts,166,COMPLETE
+FN-DOM-108,resolveProjectDocumentAllowedActions,project-documents,input: DocumentActionPolicyInput,packages/domain/src/project-documents/project-documents.ts,246,COMPLETE
+FN-DOM-109,isValidDocumentPhysicalDestination,project-documents,params: { destinationConnectionId: string | null | undefined; isDisconnected?: boolean; },packages/domain/src/project-documents/project-documents.ts,323,COMPLETE
+FN-DOM-110,computeScheduledRemovalIso,recovery,"clockStartedAtIso: string, kind: RetentionClockKind",packages/domain/src/recovery/lifecycle-recovery.ts,16,COMPLETE
+FN-DOM-111,buildProjectRestorePlan,recovery,params: { projectId: string; orgLifecycle: OrganisationLifecycle; projectLifecycle: 'active' | 'arch,packages/domain/src/recovery/lifecycle-recovery.ts,59,COMPLETE
+FN-DOM-112,evaluateChildRestoreEligibility,recovery,params: { orgLifecycle: OrganisationLifecycle; parentProjectLifecycle: 'active' | 'archived' | 'tras,packages/domain/src/recovery/lifecycle-recovery.ts,146,COMPLETE
+FN-DOM-113,evaluateOfflineMutationAgainstLifecycle,recovery,params: { targetLifecycle: 'active' | 'archived' | 'trashed'; parentLifecycle?: 'active' | 'archived,packages/domain/src/recovery/lifecycle-recovery.ts,193,COMPLETE
+FN-DOM-114,evaluatePurgeEligibility,recovery,params: { currentLifecycle: 'active' | 'archived' | 'trashed' | 'pending_deletion'; scheduledPurgeAt,packages/domain/src/recovery/lifecycle-recovery.ts,218,COMPLETE
+FN-DOM-115,resolveZonedLocalDateTimeToUtc,reminders,"localDate: string, localTime: string, timeZone: string, dstResolution: DstResolutionMode = 'shift_fo",packages/domain/src/reminders/reminders.ts,71,COMPLETE
+FN-DOM-116,classifyReminderOccurrence,reminders,"occ: Pick<ReminderOccurrenceView, 'scheduledAt' | 'dismissedAt' | 'cancelledAt'>, nowIso: string",packages/domain/src/reminders/reminders.ts,122,COMPLETE
+FN-DOM-117,validateAskReminderConfirmation,reminders,input: { description?: string; localDate?: string; localTime?: string; timezone?: string; confirmed?,packages/domain/src/reminders/reminders.ts,156,COMPLETE
+FN-DOM-118,validateScheduleWhen,schedule,params: { isAllDay: boolean; startsAt: string; endsAt: string; allDayStartDate?: string | null; allD,packages/domain/src/schedule/schedule.ts,102,COMPLETE
+FN-DOM-119,preserveDurationOnStartChange,schedule,"oldStartIso: string, oldEndIso: string, newStartIso: string",packages/domain/src/schedule/schedule.ts,142,COMPLETE
+FN-DOM-120,expandRecurrenceOccurrences,schedule,"item: Pick< ScheduleItemSummary, 'id' | 'startsAt' | 'endsAt' | 'isAllDay' | 'allDayStartDate' | 'al",packages/domain/src/schedule/schedule.ts,167,COMPLETE
+FN-DOM-121,detectPersonScheduleConflicts,schedule,"items: readonly Pick< ScheduleItemSummary, 'id' | 'title' | 'startsAt' | 'endsAt' | 'isAllDay' | 'st",packages/domain/src/schedule/schedule.ts,247,COMPLETE
+FN-DOM-122,computeProjectScheduleOrientation,schedule,"items: readonly Pick<ScheduleItemSummary, 'title' | 'startsAt' | 'status' | 'lifecycle'>[], nowIso: ",packages/domain/src/schedule/schedule.ts,288,COMPLETE
+FN-DOM-123,evaluateScheduleItemPermissions,schedule,params: { orgLifecycle: OrganisationLifecycle; actorRole: OrganisationRole; actorMembershipId: strin,packages/domain/src/schedule/schedule.ts,314,COMPLETE
+FN-DOM-124,buildCalendarMonthGrid,schedule,"year: number, monthIndex: number, todayIso: string, weekStartsOn: 0 | 1 = 1",packages/domain/src/schedule/schedule.ts,485,COMPLETE
+FN-DOM-125,navigateCalendarCursor,schedule,"cursorDate: Date, viewMode: ScheduleViewMode, direction: 'prev' | 'next' | 'today', nowDate: Date = ",packages/domain/src/schedule/schedule.ts,538,COMPLETE
+FN-DOM-126,formatCalendarRangeLabel,schedule,"cursorDate: Date, viewMode: ScheduleViewMode, weekDays: readonly string[]",packages/domain/src/schedule/schedule.ts,561,COMPLETE
+FN-DOM-127,scheduleItemSpansDate,schedule,"item: Pick<ScheduleItemSummary, 'isAllDay' | 'allDayStartDate' | 'allDayEndDate' | 'startsAt' | 'end",packages/domain/src/schedule/schedule.ts,585,COMPLETE
+FN-DOM-128,evaluateAiSourceEligibility,search-ai,params: { orgLifecycle: OrganisationLifecycle; projectAccess: ProjectAccessLevel | 'none'; providerK,packages/domain/src/search-ai/ai-boundary.ts,61,COMPLETE
+FN-DOM-129,isSupportedContentExtractionExtension,search-ai,filename: string,packages/domain/src/search-ai/ai-boundary.ts,155,COMPLETE
+FN-DOM-130,evaluateIndexFreshness,search-ai,params: { indexedSourceVersion: string; currentSourceVersion: string; indexedAt: string; sourceUpdat,packages/domain/src/search-ai/ai-boundary.ts,167,COMPLETE
+FN-DOM-131,rankSearchEvidence,search-ai,"query: string, records: SearchEvidenceRecord[]",packages/domain/src/search-ai/ai-boundary.ts,196,COMPLETE
+FN-DOM-132,evaluateSearchCoverageLimitations,search-ai,params: { offline: boolean; orgLifecycle: OrganisationLifecycle; records: SearchEvidenceRecord[]; un,packages/domain/src/search-ai/ai-boundary.ts,229,COMPLETE
+FN-DOM-133,computeDeterministicAttention,search-ai,params: { viewerAccountId: string; scope: 'my_work' | 'project'; todayLocalDate: string; canAssignIn,packages/domain/src/search-ai/ai-boundary.ts,294,COMPLETE
+FN-DOM-134,computeDeterministicBriefing,search-ai,params: { viewerAccountId: string; todayLocalDate: string; viewerTimezone: string; tasks: Determinis,packages/domain/src/search-ai/ai-boundary.ts,376,COMPLETE
+FN-DOM-135,redactRevokedSourcesFromAnswer,search-ai,params: { answerProse: string; citations: SearchEvidenceRecord[]; revokedRecordIds: Set<string>; },packages/domain/src/search-ai/ai-boundary.ts,441,COMPLETE
+FN-DOM-136,validateMvpAiActionProposal,search-ai,proposal: { kind: string; requiresExplicitUserConfirmation: boolean; },packages/domain/src/search-ai/ai-boundary.ts,479,COMPLETE
+FN-DOM-137,detectDeferredAiCapability,search-ai,query: string,packages/domain/src/search-ai/ai-boundary.ts,502,COMPLETE
+FN-DOM-138,isOnlineOnlySyncOperation,sync,operationType: string,packages/domain/src/sync/sync-rules.ts,21,COMPLETE
+FN-DOM-139,evaluateTaskScalarFieldMerge,sync,"params: { current: TaskScalarState; patch: Partial<Omit<TaskScalarState, 'fieldRevisions'>>; baseFie",packages/domain/src/sync/sync-rules.ts,62,COMPLETE
+FN-DOM-140,computeProjectRestoreHierarchyTarget,sync,params: { previousSectionId: string | null; previousSubsectionId: string | null; survivingSections: ,packages/domain/src/sync/sync-rules.ts,121,COMPLETE
+FN-DOM-141,canPlaceOnBoardSection,sync,params: { existingPlacements: readonly BoardPlacementInvariantEntry[]; sectionName: string; targetKi,packages/domain/src/sync/sync-rules.ts,156,COMPLETE
+FN-DOM-142,evaluateWorkSpaceMetadataFieldMerge,sync,"params: { current: WorkSpaceMetadataScalarState; patch: Partial<Omit<WorkSpaceMetadataScalarState, '",packages/domain/src/sync/sync-rules.ts,216,COMPLETE
+FN-DOM-143,normalizeTaskPriority,tasks,raw: string | null | undefined,packages/domain/src/tasks/tasks.ts,39,COMPLETE
+FN-DOM-144,viewerCalendarDate,tasks,now: Date = new Date(,packages/domain/src/tasks/tasks.ts,179,COMPLETE
+FN-DOM-145,formatTaskDate,tasks,"dateIso: string, todayIso: string",packages/domain/src/tasks/tasks.ts,185,COMPLETE
+FN-DOM-146,isValidTimeZone,tasks,timeZone: string,packages/domain/src/tasks/tasks.ts,215,COMPLETE
+FN-DOM-147,resolveTaskReminderInstant,tasks,params: { baseDate: string | null; offsetDays: number; wallTime: string; timeZone: string; },packages/domain/src/tasks/tasks.ts,229,COMPLETE
+FN-DOM-148,validateTaskDates,tasks,"startDate: string | null | undefined, dueDate: string | null | undefined",packages/domain/src/tasks/tasks.ts,253,COMPLETE
+FN-DOM-149,isTaskOverdue,tasks,"task: Pick<TaskSummaryRecord, 'status' | 'dueDate' | 'lifecycle'>, todayIso: string",packages/domain/src/tasks/tasks.ts,275,COMPLETE
+FN-DOM-150,isTaskDueToday,tasks,"task: Pick<TaskSummaryRecord, 'status' | 'dueDate' | 'lifecycle'>, todayIso: string",packages/domain/src/tasks/tasks.ts,285,COMPLETE
+FN-DOM-151,computeProjectTasksOrientation,tasks,"tasks: readonly Pick<TaskSummaryRecord, 'status' | 'dueDate' | 'lifecycle'>[], todayIso: string",packages/domain/src/tasks/tasks.ts,299,COMPLETE
+FN-DOM-152,resolveEffectiveAssignees,tasks,params: { directMembers: readonly { membershipId: string; accountId: string; displayName: string }[],packages/domain/src/tasks/tasks.ts,330,COMPLETE
+FN-DOM-153,evaluateTaskPermissions,tasks,params: TaskPermissionInput,packages/domain/src/tasks/tasks.ts,382,COMPLETE
+FN-DOM-154,groupAndSortTasks,tasks,"tasks: readonly TaskSummaryRecord[], params: { scope: 'my_work' | 'project'; groupBy?: TaskGroupBy; ",packages/domain/src/tasks/tasks.ts,554,COMPLETE
+FN-DOM-155,isTaskUnassigned,tasks,"task: Pick<TaskSummaryRecord, 'assignedTeams' | 'directAssignees'>",packages/domain/src/tasks/tasks.ts,704,COMPLETE
+FN-DOM-156,isMyWorkTask,tasks,"task: Pick<TaskSummaryRecord, 'projectId' | 'ownerAccountId' | 'effectiveAssignees'>, viewer: { acco",packages/domain/src/tasks/tasks.ts,711,COMPLETE
+FN-DOM-157,changedTaskScalarFields,tasks,"current: Required<TaskScalarPatch>, patch: TaskScalarPatch",packages/domain/src/tasks/tasks.ts,739,COMPLETE
+FN-DOM-158,applyLocalTaskPatch,tasks,"task: TaskSummaryRecord, patch: TaskScalarPatch, nowIso: string",packages/domain/src/tasks/tasks.ts,750,COMPLETE
+FN-DOM-159,buildOneLevelCommentThreads,tasks,comments: readonly TaskCommentRecord[],packages/domain/src/tasks/tasks.ts,774,COMPLETE
+FN-DOM-160,computeTaskNotificationRecipients,tasks,params: { actorAccountId: string; eventKind: 'activity' | 'assignment' | 'mention'; followerAccountI,packages/domain/src/tasks/tasks.ts,814,COMPLETE

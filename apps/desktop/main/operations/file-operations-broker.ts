@@ -27,6 +27,9 @@ import { SourceCapabilityRegistry } from '../source-registry/capability-registry
 import { SafeFileOperationOutcome } from '../../utility/file-operations/executor';
 import { UtilityWorkerCoordinator } from '../utility/utility-runner';
 
+const ATTACHMENT_EXTENSIONS = new Set(['.pdf', '.docx', '.xlsx', '.pptx', '.txt', '.md', '.csv', '.json', '.png', '.jpg', '.jpeg', '.webp', '.gif']);
+const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
+
 interface PendingPreparedAction {
   preparedActionId: string;
   confirmationId: string;
@@ -200,6 +203,24 @@ export class FileOperationsBroker {
     if (access !== 'full') {
       throw new DomainError('FORBIDDEN', 'Discarding preserved source metadata requires Project Full Access');
     }
+  }
+
+  /**
+   * Returns the content of one file a person explicitly chose to attach to an AI question. It passes the same checks
+   * as opening the file. Network storage stays metadata-only for AI unless the Organisation says otherwise (AI-DATA-01).
+   */
+  async readForAttachment(input: { sourceIdentityId: string; contextId: string }): Promise<{ name: string; bytes: Uint8Array }> {
+    const verifiedPath = await this.authorizeAndVerifyOpen(input);
+    const { connection, entry } = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
+    if (entry.isDirectory) throw new DomainError('VALIDATION_ERROR', 'Choose a file, not a folder.');
+    if (connection.providerKind !== 'local_fs') {
+      throw new DomainError('FORBIDDEN', 'Files in this storage location are not approved for AI.');
+    }
+    const name = path.basename(verifiedPath);
+    if (!ATTACHMENT_EXTENSIONS.has(path.extname(name).toLowerCase())) throw new DomainError('VALIDATION_ERROR', `${name} cannot be read by the AI service.`);
+    const { size } = await fs.stat(verifiedPath);
+    if (size > ATTACHMENT_MAX_BYTES) throw new DomainError('VALIDATION_ERROR', `${name} is too large to attach.`);
+    return { name, bytes: new Uint8Array(await fs.readFile(verifiedPath)) };
   }
 
   async authorizeAndVerifyOpen(input: {
@@ -426,6 +447,22 @@ export class FileOperationsBroker {
       throw new DomainError('FORBIDDEN', destDecision.reason);
     }
 
+    // Dropping onto a folder must put the file in that folder, never silently in the connection's top folder.
+    let destinationFolder = destConn.rootPath;
+    if (input.destinationFolderIdentityId && (input.operation === 'move' || input.operation === 'copy')) {
+      const folder = this.registry.resolveVerifiedSourcePath(input.destinationFolderIdentityId, destConn.contextId);
+      if (!folder.entry.isDirectory || folder.connection.connectionId !== destConn.connectionId) {
+        throw new DomainError('PRECONDITION_FAILED', 'The destination folder is no longer available.');
+      }
+      destinationFolder = folder.fullPath;
+      if (!this.isCloudKind(destConn.providerKind)) {
+        const from = path.resolve(sourceFullPath);
+        const to = path.resolve(destinationFolder);
+        if (to === from || to.startsWith(from + path.sep)) throw new DomainError('PRECONDITION_FAILED', 'A folder cannot go inside itself.');
+        if (input.operation === 'move' && path.dirname(from) === to) throw new DomainError('PRECONDITION_FAILED', 'This item is already in that folder.');
+      }
+    }
+
     const destBaseDir =
       input.operation === 'rename'
         ? this.isCloudKind(destConn.providerKind)
@@ -433,7 +470,7 @@ export class FileOperationsBroker {
           : path.dirname(sourceFullPath)
         : input.operation === 'create_folder'
           ? sourceFullPath
-          : destConn.rootPath;
+          : destinationFolder;
     let collisionDetected = false;
     if (this.isCloudKind(destConn.providerKind)) {
       if (destAdapter.listChildren && destBaseDir) {
@@ -481,7 +518,7 @@ export class FileOperationsBroker {
       sourceConnectionId,
       sourceContextId,
       sourceSectionScope,
-      destinationRootPath: input.operation === 'create_folder' ? sourceFullPath : destConn.rootPath,
+      destinationRootPath: input.operation === 'create_folder' ? sourceFullPath : destinationFolder,
       destinationContextId: destConn.contextId,
       destinationSectionScope: destConn.sectionScope,
       isCrossProvider,

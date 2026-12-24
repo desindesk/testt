@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { TaskCommentRecord, TaskStatus, formatTaskDate, isTaskOverdue, validateTaskDates } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { formatDateTime } from '../components/dateTime';
 import { PopoverMenu } from '../components/Overlays';
 import {
   AssigneePicker,
@@ -21,6 +22,7 @@ import {
   errorText,
   fieldStyle
 } from './TaskParts';
+import { Input, Select } from 'antd';
 
 export interface TaskCommentInput {
   idempotencyKey: string;
@@ -49,6 +51,7 @@ export interface TaskDetailActions {
   onDismissReminder: (taskId: string, reminderId: string) => Promise<void>;
   onLoadMentionable: (taskId: string) => Promise<TaskMentionable>;
   onCopyLink?: (taskId: string) => Promise<void>;
+  onAddToBoard?: (task: { id: string; title: string; projectId: string | null }) => void;
 }
 
 interface TaskDetailPanelProps extends TaskDetailActions {
@@ -70,17 +73,14 @@ interface TaskDetailPanelProps extends TaskDetailActions {
 
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const formatInstant = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
 function reminderSummary(r: TaskReminderItem): string {
-  if (r.reminderKind === 'fixed') return r.remindAt ? formatInstant(r.remindAt) : 'Reminder';
+  if (r.reminderKind === 'fixed') return r.remindAt ? formatDateTime(r.remindAt) : 'Reminder';
   const days = -(r.relativeOffsetDays ?? 0);
   const field = r.relativeField === 'start_date' ? 'Start' : 'Due';
   const when = days <= 0 ? `On the ${field} date` : `${days} ${days === 1 ? 'day' : 'days'} before ${field}`;
   const zone = r.timeZone && r.timeZone !== deviceZone() ? ` (${r.timeZone})` : '';
   return r.remindAt
-    ? `${when}, ${r.wallTime}${zone} · ${formatInstant(r.remindAt)}`
+    ? `${when}, ${r.wallTime}${zone} · ${formatDateTime(r.remindAt)}`
     : `${when}, ${r.wallTime}${zone} · waiting for a ${field} date`;
 }
 
@@ -144,7 +144,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
         borderRadius: 'var(--cw-radius-lg)',
         background: 'var(--cw-bg-surface)',
         color: 'var(--cw-text-primary)',
-        padding: '16px',
+        padding: 'var(--cw-space-4)',
         display: 'flex',
         flexDirection: 'column',
         gap: '14px',
@@ -172,6 +172,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
                   }
                 ]
               : []),
+            ...(props.onAddToBoard && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => props.onAddToBoard!(task) }] : []),
             ...(perms.canDelete
               ? [{ id: 'delete', label: 'Delete Task', danger: true, disabled: isOffline, onSelect: props.onDelete }]
               : [])
@@ -235,7 +236,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             </div>
           </>
         ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
             <span data-testid="task-assignees" style={{ overflowWrap: 'anywhere' }}>
               {assigneeSummary(task)}
             </span>
@@ -280,7 +281,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             }}
             style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
           >
-            <input
+            <Input
               aria-label="Note for reassignment request"
               placeholder="Optional note"
               maxLength={1000}
@@ -309,24 +310,24 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
 
       {showProject ? (
         <Field label="Project">
-          <select
+          <Select
             disabled={!perms.canEditProject || isOffline}
             value={task.projectId ?? ''}
-            onChange={(e) => void onPatch({ projectId: e.target.value || null })}
+            onChange={(value: string) => void onPatch({ projectId: value || null })}
             style={fieldStyle}
           >
-            <option value="">No Project</option>
+            <Select.Option value="">No Project</Select.Option>
             {task.projectId && !projects.some((p) => p.projectId === task.projectId) ? (
-              <option value={task.projectId}>{task.projectName}</option>
+              <Select.Option value={task.projectId}>{task.projectName}</Select.Option>
             ) : null}
             {projects
               .filter((p) => p.canEdit || p.projectId === task.projectId)
               .map((p) => (
-                <option key={p.projectId} value={p.projectId}>
+                <Select.Option key={p.projectId} value={p.projectId}>
                   {p.name}
-                </option>
+                </Select.Option>
               ))}
-          </select>
+          </Select>
         </Field>
       ) : null}
 
@@ -352,7 +353,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
 
       <div data-testid="task-reminders" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         {reminders.map((r) => (
-          <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+          <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
             <span>Reminder: {reminderSummary(r)}</span>
             <Button
               size="sm"
@@ -452,18 +453,18 @@ const ReminderForm: React.FC<{
               }
         );
       }}
-      style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}
     >
       <Field label="Remind me">
-        <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} style={fieldStyle}>
-          {hasDue ? <option value="due_date">Relative to Due</option> : null}
-          {hasStart ? <option value="start_date">Relative to Start</option> : null}
-          <option value="fixed">At a fixed date and time</option>
-        </select>
+        <Select value={kind} onChange={(value: string) => setKind(value as typeof kind)} style={fieldStyle}>
+          {hasDue ? <Select.Option value="due_date">Relative to Due</Select.Option> : null}
+          {hasStart ? <Select.Option value="start_date">Relative to Start</Select.Option> : null}
+          <Select.Option value="fixed">At a fixed date and time</Select.Option>
+        </Select>
       </Field>
       {kind === 'fixed' ? (
         <Field label={`Date and time (${timeZone})`}>
-          <input
+          <Input
             type="datetime-local"
             required
             value={fixedAt}
@@ -472,17 +473,17 @@ const ReminderForm: React.FC<{
           />
         </Field>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--cw-space-2)' }}>
           <Field label="When">
-            <select value={daysBefore} onChange={(e) => setDaysBefore(Number(e.target.value))} style={fieldStyle}>
-              <option value={0}>On the day</option>
-              <option value={1}>1 day before</option>
-              <option value={2}>2 days before</option>
-              <option value={7}>1 week before</option>
-            </select>
+            <Select value={daysBefore} onChange={(value: number) => setDaysBefore(value)} style={fieldStyle}>
+              <Select.Option value={0}>On the day</Select.Option>
+              <Select.Option value={1}>1 day before</Select.Option>
+              <Select.Option value={2}>2 days before</Select.Option>
+              <Select.Option value={7}>1 week before</Select.Option>
+            </Select>
           </Field>
           <Field label={`Time (${timeZone})`}>
-            <input
+            <Input
               type="time"
               required
               value={wallTime}
@@ -595,11 +596,11 @@ const Comments: React.FC<{
         background: 'var(--cw-bg-subtle)'
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
         <span style={{ fontSize: '12px' }}>
           {c.deletedAt ? null : <strong>{c.authorDisplayName} </strong>}
           <span style={{ color: 'var(--cw-text-muted)' }}>
-            {formatInstant(c.createdAt)}
+            {formatDateTime(c.createdAt)}
             {!c.deletedAt && c.updatedAt !== c.createdAt ? ' · edited' : ''}
           </span>
         </span>
@@ -632,7 +633,7 @@ const Comments: React.FC<{
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
         >
-          <textarea
+          <Input.TextArea
             aria-label="Edit comment"
             rows={2}
             maxLength={5000}
@@ -684,7 +685,7 @@ const Comments: React.FC<{
         paddingTop: '12px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '8px'
+        gap: 'var(--cw-space-2)'
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -775,8 +776,8 @@ const Comments: React.FC<{
               ))}
             </ul>
           ) : null}
-          <textarea
-            ref={textarea}
+          <Input.TextArea
+            ref={(field) => { textarea.current = field?.resizableTextArea?.textArea ?? null; }}
             rows={2}
             maxLength={5000}
             aria-label="Write a comment"

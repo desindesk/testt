@@ -1,0 +1,40 @@
+{
+ "Schedule: month kept after visiting Tasks": {
+  "before": "January 2027",
+  "after": "December 2026"
+ },
+ "Work Space: closed folder kept after visiting Overview": {
+  "rowsOpen": 13,
+  "rowsClosed": 11,
+  "rowsAfterReturn": 11
+ },
+ "Work Space: scroll kept after visiting Overview": {
+  "before": 400,
+  "after": 0
+ },
+ "Tasks: grouping kept after opening a Project": {
+  "before": "In Progress",
+  "after": "In Progress"
+ },
+ "Search: results kept after opening one and going back": {
+  "resultsBefore": 15,
+  "resultsAfterBack": 0,
+  "url": "http://127.0.0.1:47321/"
+ },
+ "Meetings: Back returns to the list position": {
+  "heading": "My Projects",
+  "url": "http://127.0.0.1:47321/"
+ },
+ "Task details: browser Back closes the panel": {
+  "heading": "My Projects"
+ },
+ "Address changes with the page (deep link)": {
+  "tasks": "/",
+  "schedule": "/",
+  "meetings": "/",
+  "project": "/"
+ },
+ "Reload keeps the page": {
+  "after": "Good afternoon, Karthik Subramanian."
+ }
+}

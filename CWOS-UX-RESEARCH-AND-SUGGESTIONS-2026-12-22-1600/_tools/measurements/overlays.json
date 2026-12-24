@@ -1,0 +1,206 @@
+{
+ "New Project": {
+  "w": 480,
+  "h": 416,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Connect Storage",
+   "Cancel",
+   "Create Project"
+  ],
+  "escapeCloses": true
+ },
+ "Add Section": {
+  "w": 480,
+  "h": 172,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Cancel",
+   "Add Section"
+  ],
+  "escapeCloses": true
+ },
+ "Move Project": {
+  "w": 480,
+  "h": 279,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Cancel",
+   "Move"
+  ],
+  "escapeCloses": true
+ },
+ "Archive Project": {
+  "w": 480,
+  "h": 164,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Cancel",
+   "Archive Project"
+  ],
+  "escapeCloses": true
+ },
+ "Delete Project": {
+  "w": 480,
+  "h": 186,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Cancel",
+   "Move to Trash"
+  ],
+  "escapeCloses": true
+ },
+ "File Details": {
+  "w": 432,
+  "h": 259,
+  "modal": null,
+  "role": null,
+  "focusInside": false,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Open File"
+  ],
+  "escapeCloses": false
+ },
+ "Move file": "NOT MEASURED: locator.click: Timeout 6000ms exceeded.",
+ "Delete from Storage": "NOT MEASURED: locator.click: Timeout 6000ms exceeded.",
+ "Rename file": "NOT MEASURED: locator.click: Timeout 6000ms exceeded.",
+ "New Event": {
+  "w": 330,
+  "h": 250,
+  "modal": null,
+  "role": null,
+  "focusInside": false,
+  "scrolls": false,
+  "buttons": [
+   "Clear",
+   "Clear",
+   "More options",
+   "Cancel",
+   "Save"
+  ],
+  "escapeCloses": false
+ },
+ "New Board": {
+  "w": 480,
+  "h": 202,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Cancel",
+   "Create Board"
+  ],
+  "escapeCloses": true
+ },
+ "Board templates": {
+  "w": 480,
+  "h": 576,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": true,
+  "buttons": [
+   "Close",
+   "All",
+   "Architecture",
+   "Interiors",
+   "Strategy",
+   "Collaboration",
+   "Personal",
+   "Use Template"
+  ],
+  "escapeCloses": true
+ },
+ "Invite Member": {
+  "w": 480,
+  "h": 232,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Cancel",
+   "Send Invitation"
+  ],
+  "escapeCloses": true
+ },
+ "Remove member": {
+  "w": 480,
+  "h": 254,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Cancel",
+   "Remove from Organisation"
+  ],
+  "escapeCloses": true
+ },
+ "Add Person": {
+  "w": 480,
+  "h": 347,
+  "modal": "true",
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Close",
+   "Cancel",
+   "Create Person"
+  ],
+  "escapeCloses": true
+ },
+ "Notifications": {
+  "w": 360,
+  "h": 168,
+  "modal": null,
+  "role": "dialog",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "View All Notifications"
+  ],
+  "escapeCloses": true
+ },
+ "Account menu": {
+  "w": 264,
+  "h": 243,
+  "modal": null,
+  "role": "menu",
+  "focusInside": true,
+  "scrolls": false,
+  "buttons": [
+   "Light",
+   "Dark",
+   "System"
+  ],
+  "escapeCloses": true
+ }
+}

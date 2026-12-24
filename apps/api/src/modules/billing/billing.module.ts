@@ -25,6 +25,8 @@ import { PolicyModule, PolicyService } from '../policy/policy.module';
 
 export interface BillingProviderOptions {
   webhookSecret?: string;
+  secretKey?: string;
+  fetchImpl?: typeof fetch;
   toleranceSeconds?: number;
 }
 
@@ -63,6 +65,34 @@ export class StripeBillingAdapter implements BillingProviderPort {
   constructor(
     @Optional() @Inject(BILLING_PROVIDER_OPTIONS) private readonly options?: BillingProviderOptions
   ) {}
+
+  get configured(): boolean {
+    return Boolean(this.options?.secretKey ?? process.env.STRIPE_SECRET_KEY?.trim());
+  }
+
+  private async post<T>(path: string, form: Record<string, string>, idempotencyKey: string): Promise<T> {
+    const key = this.options?.secretKey ?? process.env.STRIPE_SECRET_KEY?.trim();
+    if (!key) throw new DomainError('PRECONDITION_FAILED', 'Online payment is not set up for this installation.');
+    const refused = () => new DomainError('PRECONDITION_FAILED', 'The payment provider did not accept this. Nothing was changed. Try again.');
+    const res = await (this.options?.fetchImpl ?? fetch)(`https://api.stripe.com/v1/${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': idempotencyKey },
+      body: new URLSearchParams(form).toString(),
+      signal: AbortSignal.timeout(10_000)
+    }).catch(() => { throw refused(); });
+    if (!res.ok) throw refused();
+    return (await res.json()) as T;
+  }
+
+  /** Stops the renewal at the provider. Without this the customer would still be charged. */
+  async cancelAtPeriodEnd(subscriptionId: string): Promise<void> {
+    await this.post(`subscriptions/${encodeURIComponent(subscriptionId)}`, { cancel_at_period_end: 'true' }, `cancel:${subscriptionId}:${new Date().toISOString().slice(0, 13)}`);
+  }
+
+  /** The provider's own page for the card, plan and invoices. Card details never reach Creative Work OS. */
+  async createPortalSession(customerId: string, returnUrl: string): Promise<string> {
+    return (await this.post<{ url: string }>('billing_portal/sessions', { customer: customerId, return_url: returnUrl }, crypto.randomUUID())).url;
+  }
 
   verifyWebhookSignature(rawBody: Buffer, signatureHeader: string): boolean {
     const secret = this.options?.webhookSecret ?? process.env.STRIPE_WEBHOOK_SECRET;
@@ -161,6 +191,24 @@ export class BillingService {
       [actor.orgId]
     );
 
+    const aiRes = await this.db.query<{ questions: string; month_start: string; renews_at: string | null }>(
+      `SELECT COUNT(u.request_key)::text AS questions,
+              to_char(m.start, 'YYYY-MM-DD') AS month_start,
+              (SELECT to_char(current_period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM org_billing_subscriptions
+                WHERE org_id = $1 AND subscription_status = 'active' AND NOT cancel_at_period_end) AS renews_at
+         FROM (SELECT date_trunc('month', now() AT TIME ZONE 'UTC') AS start) m
+         LEFT JOIN ai_usage_events u ON u.org_id = $1 AND u.created_at >= m.start AT TIME ZONE 'UTC'
+        GROUP BY m.start`,
+      [actor.orgId]
+    );
+    const ai = aiRes.rows[0]!;
+
+    const sub = (await this.db.query<{ subscription_status: string | null; cancel_at_period_end: boolean; external_customer_id: string | null }>(
+      `SELECT b.subscription_status, COALESCE(b.cancel_at_period_end, false) OR o.subscription_cancel_at_period_end AS cancel_at_period_end, b.external_customer_id
+         FROM organisations o LEFT JOIN org_billing_subscriptions b ON b.org_id = o.id WHERE o.id = $1`,
+      [actor.orgId]
+    )).rows[0];
+
     const activeCount = Number(activeRes.rows[0]?.cnt ?? 0);
     const pendingCount = Number(pendingRes.rows[0]?.cnt ?? 0);
     const evalBand = evaluateBillingBand(activeCount);
@@ -172,8 +220,21 @@ export class BillingService {
       pendingInvitationsCount: pendingCount,
       band: evalBand.band,
       requiresContactUs: evalBand.requiresContactUs,
-      entitlementVerifiedThrough: auth.activeMembership!.entitlementVerifiedThrough
+      entitlementVerifiedThrough: auth.activeMembership!.entitlementVerifiedThrough,
+      subscriptionStatus: sub?.subscription_status ?? null,
+      cancelAtPeriodEnd: Boolean(sub?.cancel_at_period_end),
+      onlinePaymentReady: this.stripeAdapter.configured && Boolean(sub?.external_customer_id),
+      aiUse: { questionsThisMonth: Number(ai.questions), monthStart: ai.month_start, renewsAt: ai.renews_at }
     };
+  }
+
+  async openPortal(auth: AuthenticatedRequestContext, returnUrl: string): Promise<{ url: string }> {
+    const actor = this.policy.toActorContext(auth);
+    this.policy.assertOrgAction(auth, actor.orgId, 'manage_billing');
+    const row = (await this.db.query<{ external_customer_id: string | null }>(
+      `SELECT external_customer_id FROM org_billing_subscriptions WHERE org_id = $1`, [actor.orgId])).rows[0];
+    if (!row?.external_customer_id) throw new DomainError('CONFLICT', 'There is no paid subscription to manage yet.');
+    return { url: await this.stripeAdapter.createPortalSession(row.external_customer_id, returnUrl) };
   }
 
   /**
@@ -333,6 +394,13 @@ export class BillingController {
   @UseGuards(AuthContextGuard)
   getStatus(@CurrentAuth() auth: AuthenticatedRequestContext) {
     return this.billingService.getBillingStatus(auth);
+  }
+
+  @Post('portal')
+  @UseGuards(AuthContextGuard)
+  portal(@CurrentAuth() auth: AuthenticatedRequestContext) {
+    const origin = (process.env.WEB_ORIGIN?.split(',')[0]?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
+    return this.billingService.openPortal(auth, `${origin}/`);
   }
 
   /**

@@ -1,0 +1,13 @@
+Defect ID,Severity,Area,Status,Observed / Evidence,Source
+DEF-DS-001,P2,Design System Tokens,OPEN (NEW 2026-12-21),"Hardcoded `rgba(0, 0, 0, 0.1)` in `tokens.css` fails `design-system.test.tsx:226`",packages/ui/src/tokens/tokens.css
+DEF-PIN-001,P2,Pin Sidebar Label,OPEN (NEW 2026-12-21),Sidebar renders `Pinned` instead of `Pin` (`NonHomeShell.tsx:328`),packages/ui/src/shell/NonHomeShell.tsx
+AUD-01..12,P1-P2,2026-12-11 Audit Fixes,FIXED AND VERIFIED,All 12 audit defects verified fixed in `docs/audit/01-FINDINGS-AND-FIXES.md`,Multiple
+AUD-20,P1,Unified Search Coverage,OPEN,"Search misses Project names, Meetings, Members, and Task Comments",apps/api/src/modules/search-ai/
+AUD-21,P2,Dashboard -> Tasks Drill-down,OPEN,Task metric/assignee drill-downs open Project Tasks unfiltered,ProjectDashboardView.tsx; App.tsx
+AUD-22,P3,Dashboard Chart Collapse,OPEN,"Chart collapse state is in-memory only, not persisted per user",ProjectDashboardView.tsx
+AUD-23,P3,Provider Sign-up Consent,DECISION REQUIRED,Google/Microsoft sign-up sends implied Terms/Privacy consent,PreHomeFlow.tsx
+AUD-24,P3,Desktop Email Sign-in,DECISION REQUIRED,Renderer form proxied by main vs system-browser PKCE,desktop-auth-service.ts
+AUD-25,P1,Release Config & Signing,BLOCKED,"Default 127.0.0.1 API, placeholder update feed, no icon, unsigned",electron-builder.yml
+AUD-26,P3,Desktop Pre-Auth Log,OPEN,Logs stack trace for expected pre-auth `get-offline-lease` UNAUTHENTICATED,ipc-broker.ts
+AUD-28,P3,Dashboard Unavailable Sources,OPEN,Counts inclusions instead of distinct storage connections,dashboard.module.ts
+AUD-29,P3,Profile Account & Security UI,OPEN,Numbered headings and unconditional Link Google / Change Password buttons,MvpSettingsAndExportPanels.tsx

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Lets the Windows installers be built on demand from the Actions tab.
+  workflow_dispatch:
 
 jobs:
   verify:
@@ -47,6 +49,13 @@ jobs:
       - run: npm run test:sandbox
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: test-results
+          retention-days: 7
+          if-no-files-found: ignore
 
   desktop-platform-matrix:
     name: Electron, SafeStorage & Native C++ Toolchain Matrix (Windows / macOS)
@@ -79,3 +88,45 @@ jobs:
             clang++ --version
           fi
           npx tsx scripts/doctor.ts
+
+  windows-installers:
+    # Builds the unsigned Windows installers on Windows and attaches them to the run as downloadable artifacts.
+    # Test builds only: production releases still need Authenticode signing (see packaging/electron-builder.yml).
+    name: Windows installers (standard and Local Demo)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Electron downloads its binary on first use, not during npm ci; packaging needs it present.
+      - name: Download the Windows Electron binary
+        run: node -e "console.log(require('electron'))"
+      - name: Build the standard installer
+        run: npm run package:desktop
+      - name: Build the Local Demo installer
+        run: npm run package:desktop -- --edition=local-demo
+      - name: Record installer checksums
+        shell: pwsh
+        run: |
+          Get-FileHash -Algorithm SHA256 "apps/desktop/release/*.exe", "apps/desktop/release-local-demo/*.exe" |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Tee-Object -FilePath installers.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: creative-work-os-local-demo-installer
+          path: |
+            apps/desktop/release-local-demo/*Setup*.exe
+            installers.sha256
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: creative-work-os-installer
+          path: |
+            apps/desktop/release/*Setup*.exe
+            installers.sha256
+          retention-days: 30
+          if-no-files-found: error

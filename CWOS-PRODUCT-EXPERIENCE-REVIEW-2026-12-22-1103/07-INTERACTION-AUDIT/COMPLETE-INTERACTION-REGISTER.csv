@@ -1,0 +1,1056 @@
+﻿ID,Module,Control,Visible label,Accessible label,Test ID,Variant or type,Handlers,Kind,Source file,Line
+CTL-0001,boards,Button,← Back to Boards,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,364
+CTL-0002,boards,Input,Untitled Board,Board name,new-board-name-input,,onChange onKeyDown onBlur,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,372
+CTL-0003,boards,Input.TextArea,Optional description…,Board description,,,onChange,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,392
+CTL-0004,boards,Select,,`Progress for ${p.label}`,`board-card-progress-select-${p.id}`,,onChange,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,626
+CTL-0005,boards,Button,⋯,`Card actions for ${p.label}`,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,663
+CTL-0006,boards,Button,Move to…,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,695
+CTL-0007,boards,Button,Board (Unsectioned),,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,713
+CTL-0008,boards,Button,,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,722
+CTL-0009,boards,Button,Remove from Board,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,734
+CTL-0010,boards,Button,← Back to Boards,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,753
+CTL-0011,boards,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,757
+CTL-0012,boards,Button,'+ Add Items,,board-add-items-btn,primary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,772
+CTL-0013,boards,Button,'+ Add Section,,board-add-section-btn,secondary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,780
+CTL-0014,boards,Input,,Board name,active-board-name-input,borderless,onChange onBlur onKeyDown,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,795
+CTL-0015,boards,Input,Add an optional description…,Board description,,borderless,onChange onBlur,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,814
+CTL-0016,boards,Button,Undo,,,primary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,851
+CTL-0017,boards,Button,Dismiss,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,854
+CTL-0018,boards,Input,Section name,New section name,new-section-name-input,,onChange onBlur,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,915
+CTL-0019,boards,Button,Add,,,primary,,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,927
+CTL-0020,boards,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,930
+CTL-0021,boards,Input,,Rename section,,,onChange,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,995
+CTL-0022,boards,Button,Save,,,primary,,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1002
+CTL-0023,boards,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1003
+CTL-0024,boards,Button,'+ Add Items,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1013
+CTL-0025,boards,Button,⋯,`Section actions for ${sec.name}`,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1016
+CTL-0026,boards,Button,Rename,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1044
+CTL-0027,boards,Button,Move Up,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1056
+CTL-0028,boards,Button,Move Down,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1068
+CTL-0029,boards,Button,Remove Section,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1079
+CTL-0030,boards,Input,Search Creative Work OS...,Search Creative Work OS,picker-search-input,,onChange,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1115
+CTL-0031,boards,Button,,,"`picker-cat-${cat.toLowerCase().replace(/\s+/g, '-')}`",pickerCategory === cat ? 'primary' : 'secondary',onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1131
+CTL-0032,boards,Checkbox,,,,,onChange,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1192
+CTL-0033,boards,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1220
+CTL-0034,boards,Button,,,picker-confirm-add-btn,primary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1223
+CTL-0035,boards,Button,← Back to Boards,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1251
+CTL-0036,boards,Button,View ▾,,boards-view-menu-btn,secondary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1257
+CTL-0037,boards,button,,,,button,onClick,Native,packages/ui/src/boards/BoardsWorkspace.tsx,1302
+CTL-0038,boards,Checkbox,Description,,,,onChange,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1325
+CTL-0039,boards,Checkbox,Last edited,,,,onChange,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1326
+CTL-0040,boards,Button,⋯,Boards overflow actions,boards-list-overflow-btn,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1332
+CTL-0041,boards,Button,Recently deleted Boards,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1362
+CTL-0042,boards,Button,'+ New Board,,new-board-btn,primary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1381
+CTL-0043,boards,Button,Undo,,,primary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1413
+CTL-0044,boards,Button,Dismiss,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1416
+CTL-0045,boards,Button,Restore,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1453
+CTL-0046,boards,Input,,Rename board,,,onChange,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1525
+CTL-0047,boards,Button,Save,,,primary,,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1532
+CTL-0048,boards,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1533
+CTL-0049,boards,Button,⋯,`Board actions for ${b.name}`,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1561
+CTL-0050,boards,Button,Rename,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1589
+CTL-0051,boards,Button,Duplicate,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1600
+CTL-0052,boards,Button,Delete,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/BoardsWorkspace.tsx,1610
+CTL-0053,boards,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,81
+CTL-0054,boards,button,,`Ink ${c}`,,button,onClick,Native,packages/ui/src/boards/VisualBoardCardRenderer.tsx,86
+CTL-0055,boards,Button,Undo,,,,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,113
+CTL-0056,boards,Input.TextArea,Write a sticky note…,Sticky note text,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,239
+CTL-0057,boards,Input.TextArea,Type heading or label…,Text label,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,257
+CTL-0058,boards,Input,isDoc ? 'Document title…' : 'Note title…',isDoc ? 'Document title' : 'Note title',,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,277
+CTL-0059,boards,Button,Expand,,,,onPointerDown onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,303
+CTL-0060,boards,Input.TextArea,"isDoc ? 'Write long-form brief, specifications, or study notes…' : 'Write a note…'",isDoc ? 'Document body' : 'Note body',,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,308
+CTL-0061,boards,Input,,To-do list title,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,329
+CTL-0062,boards,Checkbox,,,,,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,349
+CTL-0063,boards,Input,,,,borderless,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,352
+CTL-0064,boards,Button,→ Task,,,,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,362
+CTL-0065,boards,Button,×,`Remove todo ${idx + 1}`,,text,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,369
+CTL-0066,boards,Input,'+ Add checklist item…,,,text,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,387
+CTL-0067,boards,Input,Colour name,,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,421
+CTL-0068,boards,Button,,,,,onPointerDown onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,432
+CTL-0069,boards,Input,Material / finish note…,,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,440
+CTL-0070,boards,Input,,,,borderless,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,466
+CTL-0071,boards,Button,'+ Row,,,,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,475
+CTL-0072,boards,Button,'+ Col,,,,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,478
+CTL-0073,boards,Input,,,,borderless,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,498
+CTL-0074,boards,Input,,,,borderless,onFocus onBlur onPaste onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,532
+CTL-0075,boards,Input,,,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,580
+CTL-0076,boards,input,,,,file,onPointerDown onChange,Native,packages/ui/src/boards/VisualBoardCardRenderer.tsx,625
+CTL-0077,boards,Input,Add caption…,,,borderless,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,662
+CTL-0078,boards,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,671
+CTL-0079,boards,Input,Website title…,,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,692
+CTL-0080,boards,Input,https://example.com,,,url,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,702
+CTL-0081,boards,a,Open ↗,,,,onPointerDown,Native,packages/ui/src/boards/VisualBoardCardRenderer.tsx,715
+CTL-0082,boards,Input,,,,borderless,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,734
+CTL-0083,boards,Input,`Paste ${item.kind} URL…`,,,url,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,749
+CTL-0084,boards,Input,,,,borderless,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,770
+CTL-0085,boards,Input,Site address or parcel…,,,text,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,778
+CTL-0086,boards,a,Open Map ↗,,,,,Native,packages/ui/src/boards/VisualBoardCardRenderer.tsx,789
+CTL-0087,boards,Input,Shape label,,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,815
+CTL-0088,boards,Input,,,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,852
+CTL-0089,boards,Button,Open Board →,,,,onPointerDown onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,866
+CTL-0090,boards,Input,Add file note / caption…,,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,928
+CTL-0091,boards,Button,,,,,onPointerDown onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,939
+CTL-0092,boards,Button,Reveal,,,,onPointerDown onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,944
+CTL-0093,boards,Button,Open original →,,,,onPointerDown onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,963
+CTL-0094,boards,Input,,,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1007
+CTL-0095,boards,Button,,collapsed ? 'Expand column' : 'Collapse column',,text,onPointerDown onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1016
+CTL-0096,boards,Button,'+ Note,,,,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1033
+CTL-0097,boards,Button,'+ Sticky,,,,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1036
+CTL-0098,boards,Button,'+ To-do,,,,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1039
+CTL-0099,boards,Input.TextArea,Leave visual feedback…,,,borderless,onPointerDown onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardCardRenderer.tsx,1054
+CTL-0100,boards,Input,Search boards & cards…,Search Boards and cards,,search,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,145
+CTL-0101,boards,Button,Templates ( ),,boards-templates-btn,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,155
+CTL-0102,boards,Button,'+ New Board,,boards-new-btn,primary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,158
+CTL-0103,boards,Button,Trash,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,164
+CTL-0104,boards,button,· — Open →,,,button,onClick,Native,packages/ui/src/boards/VisualBoardsHome.tsx,199
+CTL-0105,boards,Button,'+ New Blank Board,,,primary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,242
+CTL-0106,boards,Button,Browse Templates,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,245
+CTL-0107,boards,Button,Open,,,primary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,319
+CTL-0108,boards,Button,Duplicate,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,322
+CTL-0109,boards,Button,Trash,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,323
+CTL-0110,boards,Input,Board name (e.g. Harbor Pavilion Concept),,,text,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,350
+CTL-0111,boards,Input.TextArea,Optional description…,,,,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,359
+CTL-0112,boards,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,367
+CTL-0113,boards,Button,Create Board,,,primary,,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,368
+CTL-0114,boards,Button,,,,templateCat === cat ? 'primary' : 'secondary',onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,383
+CTL-0115,boards,Button,Use Template,,,primary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,408
+CTL-0116,boards,Button,Restore,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardsHome.tsx,434
+CTL-0117,boards,Button,← Boards,,board-back-home,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1113
+CTL-0118,boards,Button,Exit Presentation (Esc),,exit-presentation,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1117
+CTL-0119,boards,Input,,Board name,visual-board-title-input,borderless,onChange onBlur,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1133
+CTL-0120,boards,Input,Search board…,Search this board,,search,onChange onKeyDown,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1157
+CTL-0121,boards,Button,↶,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1168
+CTL-0122,boards,Button,↷,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1171
+CTL-0123,boards,Button,Unsorted ( ),,toggle-unsorted-btn,unsortedOpen ? 'primary' : 'secondary',onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1187
+CTL-0124,boards,Button,Comments ( ),,,commentsOpen ? 'primary' : 'secondary',onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1198
+CTL-0125,boards,Button,Share,,board-share-btn,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1208
+CTL-0126,boards,Button,Export,,board-export-btn,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1211
+CTL-0127,boards,Button,Present,,board-present-btn,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1214
+CTL-0128,boards,Button,Save Template,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1218
+CTL-0129,boards,Button,,,,selectedConnector.curveType === ct ? 'primary' : 'secondary',onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1247
+CTL-0130,boards,Button,,,,selectedConnector.lineStyle === ls ? 'primary' : 'secondary',onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1260
+CTL-0131,boards,Input,Arrow label…,,,text,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1272
+CTL-0132,boards,Button,Delete Arrow,,,danger,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1283
+CTL-0133,boards,button,,,,button,onClick,Native,packages/ui/src/boards/VisualBoardStudio.tsx,1293
+CTL-0134,boards,Button,B,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1312
+CTL-0135,boards,Button,I,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1315
+CTL-0136,boards,Button,Create Synced Copy,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1318
+CTL-0137,boards,Button,,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1336
+CTL-0138,boards,Button,Front,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1342
+CTL-0139,boards,Button,Back,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1343
+CTL-0140,boards,Button,,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1344
+CTL-0141,boards,Button,Duplicate,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1355
+CTL-0142,boards,Button,Send to Unsorted,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1356
+CTL-0143,boards,Button,Move to Board…,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1370
+CTL-0144,boards,Button,Remove,,,danger,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1372
+CTL-0145,boards,Button,Align Left,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1377
+CTL-0146,boards,Button,Center,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1378
+CTL-0147,boards,Button,Align Top,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1379
+CTL-0148,boards,Button,Distribute H,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1382
+CTL-0149,boards,Button,Distribute V,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1383
+CTL-0150,boards,Button,,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1386
+CTL-0151,boards,Button,Group into Column,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1398
+CTL-0152,boards,Button,Remove Selected,,,danger,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1399
+CTL-0153,boards,Button,Export PNG Image,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1749
+CTL-0154,boards,Button,Print / Save as PDF,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1752
+CTL-0155,boards,Button,Export Markdown (.md),,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1755
+CTL-0156,boards,Button,Export Plain Text (.txt),,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1766
+CTL-0157,boards,Button,Export Word (.doc),,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1777
+CTL-0158,boards,Button,✕,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1833
+CTL-0159,boards,Input,Quick capture note or URL…,,,text,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1850
+CTL-0160,boards,Button,Add,,,primary,,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1857
+CTL-0161,boards,Button,Place on Canvas,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1885
+CTL-0162,boards,Button,Remove,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1897
+CTL-0163,boards,Button,✕,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1934
+CTL-0164,boards,Input.TextArea,replyToId ? 'Write a reply…' : 'Add comment or @mention…',,,,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1952
+CTL-0165,boards,Button,Cancel reply,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1960
+CTL-0166,boards,Button,Post,,,primary,,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,1961
+CTL-0167,boards,Button,Duplicate,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2023
+CTL-0168,boards,Button,Bring to Front,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2024
+CTL-0169,boards,Button,Send to Back,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2025
+CTL-0170,boards,Button,Move to Board…,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2026
+CTL-0171,boards,Button,Remove from Board,,,danger,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2027
+CTL-0172,boards,Button,Add Note here,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2031
+CTL-0173,boards,Button,Add Sticky Note here,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2032
+CTL-0174,boards,Button,Add Column here,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2033
+CTL-0175,boards,Button,Add Sub-Board here,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2034
+CTL-0176,boards,Button,Fit Canvas to Content,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2035
+CTL-0177,boards,Select,Select organisation member…,,,,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2056
+CTL-0178,boards,Select,View Comment Edit,,,,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2066
+CTL-0179,boards,Button,Share,,,primary,,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2075
+CTL-0180,boards,Button,Revoke,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2089
+CTL-0181,boards,Button,,,,pickerCategory === cat ? 'primary' : 'secondary',onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2103
+CTL-0182,boards,Input,`Search ${pickerCategory}…`,,,search,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2108
+CTL-0183,boards,Button,Add,,,primary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2125
+CTL-0184,boards,Input,Template name,,,text,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2160
+CTL-0185,boards,Input,"Category (e.g. Architecture, Interiors)",,,text,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2161
+CTL-0186,boards,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2163
+CTL-0187,boards,Button,Save Template,,,primary,,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2164
+CTL-0188,boards,Button,,,,secondary,onClick,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2175
+CTL-0189,boards,Input,,,,text,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2199
+CTL-0190,boards,Input.TextArea,,,,,onChange,Ant Design or shared,packages/ui/src/boards/VisualBoardStudio.tsx,2206
+CTL-0191,chat,Button,,editing ? 'Cancel editing' : 'Cancel reply',,text,onClick,Ant Design or shared,packages/ui/src/chat/ChatComposer.tsx,193
+CTL-0192,chat,Button,,Add attachment,,text,onClick,Ant Design or shared,packages/ui/src/chat/ChatComposer.tsx,209
+CTL-0193,chat,button,Upload a file,,,button,onClick,Native,packages/ui/src/chat/ChatComposer.tsx,212
+CTL-0194,chat,button,Share from Creative Work OS,,,button,onClick,Native,packages/ui/src/chat/ChatComposer.tsx,214
+CTL-0195,chat,Button,,Add emoji,,text,onClick,Ant Design or shared,packages/ui/src/chat/ChatComposer.tsx,220
+CTL-0196,chat,Button,,emoji,,text,onClick,Ant Design or shared,packages/ui/src/chat/ChatComposer.tsx,223
+CTL-0197,chat,Input.TextArea,Write a message,Message,,borderless,onChange onBlur onPaste onKeyDown,Ant Design or shared,packages/ui/src/chat/ChatComposer.tsx,238
+CTL-0198,chat,Button,,editing ? 'Save message' : 'Send message',,text,,Ant Design or shared,packages/ui/src/chat/ChatComposer.tsx,275
+CTL-0199,chat,input,,,,file,onChange,Native,packages/ui/src/chat/ChatComposer.tsx,279
+CTL-0200,chat,Input,Find people,Find people,,search,onChange,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,26
+CTL-0201,chat,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,75
+CTL-0202,chat,Input,,,,,onChange,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,80
+CTL-0203,chat,Select,Choose…,,,,onChange,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,86
+CTL-0204,chat,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,95
+CTL-0205,chat,Button,,,,primary,,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,96
+CTL-0206,chat,Input,"kinds?.[0] === 'project' ? 'Project name' : 'Project, Task, Meeting, Note or file name'",Search,,search,onChange,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,130
+CTL-0207,chat,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,142
+CTL-0208,chat,Input,Find a conversation,Find a conversation,,search,onChange,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,164
+CTL-0209,chat,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,176
+CTL-0210,chat,Input,,,,,onChange,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,218
+CTL-0211,chat,Button,Save,,,primary,,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,224
+CTL-0212,chat,Button,Remove,`Remove ${p.displayName}`,,ghost,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,232
+CTL-0213,chat,Button,Leave this group,,,danger,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,239
+CTL-0214,chat,Button,Leave group…,,,ghost,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,240
+CTL-0215,chat,Button,Close,,,secondary,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,241
+CTL-0216,chat,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,280
+CTL-0217,chat,Button,Review as Task,,,,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,286
+CTL-0218,chat,Button,Close,,,secondary,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,290
+CTL-0219,chat,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/chat/ChatDialogs.tsx,291
+CTL-0220,chat,a,,,,,onClick,Native,packages/ui/src/chat/ChatParts.tsx,63
+CTL-0221,chat,Button,,,,text,onClick,Ant Design or shared,packages/ui/src/chat/ChatParts.tsx,92
+CTL-0222,chat,Button,,`Remove ${name}`,,text,onClick,Ant Design or shared,packages/ui/src/chat/ChatParts.tsx,98
+CTL-0223,chat,button,,"`${item.title}${item.unreadCount ? `, ${item.unreadCount} unread` : ''}${item.muted ? ', muted' : ''}`",chat-conversation,button,onClick onKeyDown,Native,packages/ui/src/chat/ChatWorkspace.tsx,169
+CTL-0224,chat,Button,New,,,primary,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,191
+CTL-0225,chat,Input,Search conversations and messages,Search conversations and messages,,search,onChange onKeyDown,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,195
+CTL-0226,chat,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,200
+CTL-0227,chat,Button,,,,ghost,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,202
+CTL-0228,chat,Button,Show more,,,ghost,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,228
+CTL-0229,chat,ContextMenu,,,,,onClose,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,236
+CTL-0230,chat,Button,Back to conversations,,,,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,364
+CTL-0231,chat,button,,,,button,onClick,Native,packages/ui/src/chat/ChatWorkspace.tsx,379
+CTL-0232,chat,Button,Open Project,,,,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,385
+CTL-0233,chat,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,386
+CTL-0234,chat,Button,Show earlier messages,,,ghost,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,406
+CTL-0235,chat,Checkbox,,Select message,,,onChange,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,432
+CTL-0236,chat,button,,,,button,onClick,Native,packages/ui/src/chat/ChatWorkspace.tsx,441
+CTL-0237,chat,a,,,,,,Native,packages/ui/src/chat/ChatWorkspace.tsx,448
+CTL-0238,chat,a,,,,,,Native,packages/ui/src/chat/ChatWorkspace.tsx,452
+CTL-0239,chat,Button,Go to newest messages,,,,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,481
+CTL-0240,chat,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,486
+CTL-0241,chat,Button,Use AI…,,,primary,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,487
+CTL-0242,chat,ContextMenu,,,,,onClose,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,501
+CTL-0243,chat,button,,`React ${emoji}`,,button,onClick,Native,packages/ui/src/chat/ChatWorkspace.tsx,505
+CTL-0244,chat,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,548
+CTL-0245,chat,Button,Try again,,,,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,587
+CTL-0246,chat,Button,Discard,,,ghost,onClick,Ant Design or shared,packages/ui/src/chat/ChatWorkspace.tsx,588
+CTL-0247,components,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/components/AppearanceSwitcher.tsx,19
+CTL-0248,components,button,,`Move ${label}`,,button,onKeyDown,Native,packages/ui/src/components/CustomPanels.tsx,49
+CTL-0249,components,Button,Reset layout,,,ghost,onClick,Ant Design or shared,packages/ui/src/components/CustomPanels.tsx,143
+CTL-0250,components,Button,,,,editing ? 'primary' : 'ghost',onClick,Ant Design or shared,packages/ui/src/components/CustomPanels.tsx,144
+CTL-0251,components,Button,Auto height,`Fit ${panel.label} to its content`,,ghost,onClick,Ant Design or shared,packages/ui/src/components/CustomPanels.tsx,168
+CTL-0252,components,Button,,`${hidden ? 'Show' : 'Hide'} ${panel.label}`,,ghost,onClick,Ant Design or shared,packages/ui/src/components/CustomPanels.tsx,170
+CTL-0253,components,button,,`Resize ${panel.label} width`,,button,onPointerDown onKeyDown,Native,packages/ui/src/components/CustomPanels.tsx,185
+CTL-0254,components,button,,`Resize ${panel.label} height`,,button,onPointerDown onKeyDown,Native,packages/ui/src/components/CustomPanels.tsx,196
+CTL-0255,components,input,,chooseLabel,`${testIdPrefix}-file-input`,file,onChange,Native,packages/ui/src/components/ImageAssetPicker.tsx,164
+CTL-0256,components,Button,,,`${testIdPrefix}-choose-btn`,secondary,onClick,Ant Design or shared,packages/ui/src/components/ImageAssetPicker.tsx,214
+CTL-0257,components,Button,,,`${testIdPrefix}-remove-btn`,ghost,onClick,Ant Design or shared,packages/ui/src/components/ImageAssetPicker.tsx,224
+CTL-0258,components,Button,Cancel,,`${testIdPrefix}-cancel-btn`,ghost,onClick,Ant Design or shared,packages/ui/src/components/ImageAssetPicker.tsx,262
+CTL-0259,components,Button,,,`${testIdPrefix}-save-btn`,primary,onClick,Ant Design or shared,packages/ui/src/components/ImageAssetPicker.tsx,271
+CTL-0260,components,Input,,,,,,Ant Design or shared,packages/ui/src/components/InputsAndPills.tsx,19
+CTL-0261,components,Button,Try again,,,,onClick,Ant Design or shared,packages/ui/src/components/Loading.tsx,70
+CTL-0262,components,Button,Retry,,,primary,onClick,Ant Design or shared,packages/ui/src/components/Loading.tsx,110
+CTL-0263,components,Button,,label,,text,onClick onKeyDown,Ant Design or shared,packages/ui/src/components/OverflowMenu.tsx,73
+CTL-0264,components,Button,,ariaLabel,triggerTestId,triggerVariant,onClick,Ant Design or shared,packages/ui/src/components/Overlays.tsx,124
+CTL-0265,components,Input,,,,,onChange,Ant Design or shared,packages/ui/src/components/Overlays.tsx,405
+CTL-0266,components,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/components/Overlays.tsx,413
+CTL-0267,components,Button,,,,destructive ? 'danger' : 'primary',onClick,Ant Design or shared,packages/ui/src/components/Overlays.tsx,416
+CTL-0268,components,Button,Dismiss,,owner-expiry-dismiss-btn,ghost,onClick,Ant Design or shared,packages/ui/src/components/OwnerExpiryReminderModal.tsx,72
+CTL-0269,components,Button,Manage Subscription,,owner-expiry-manage-btn,primary,onClick,Ant Design or shared,packages/ui/src/components/OwnerExpiryReminderModal.tsx,75
+CTL-0270,components,Button,,pinned ? `Unpin ${itemLabel}` : `Pin ${itemLabel}`,testId,text,onClick onDoubleClick onKeyDown,Ant Design or shared,packages/ui/src/components/PinToggle.tsx,43
+CTL-0271,components,Tabs,,,,,onSelect,Ant Design or shared,packages/ui/src/components/SegmentedControl.tsx,42
+CTL-0272,components,Segmented,,ariaLabel,testId,,onChange,Ant Design or shared,packages/ui/src/components/SegmentedControl.tsx,55
+CTL-0273,components,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/components/StructureAndForms.tsx,127
+CTL-0274,components,Button,Edit,,,secondary,onClick,Ant Design or shared,packages/ui/src/components/StructureAndForms.tsx,258
+CTL-0275,components,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/components/StructureAndForms.tsx,266
+CTL-0276,components,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/components/StructureAndForms.tsx,276
+CTL-0277,components,Button,Stay,,,secondary,onClick,Ant Design or shared,packages/ui/src/components/StructureAndForms.tsx,288
+CTL-0278,components,Button,Discard changes,,,danger,onClick,Ant Design or shared,packages/ui/src/components/StructureAndForms.tsx,291
+CTL-0279,contacts,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,284
+CTL-0280,contacts,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,300
+CTL-0281,contacts,Button,'+ Add Person,,add-person-contact-btn,primary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,313
+CTL-0282,contacts,Button,'+ Add Company,,add-company-contact-btn,primary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,317
+CTL-0283,contacts,Input,"activeTab === 'people' ? 'Search People by name, designation, company…' : 'Search Companies…'",Search Contacts,,search,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,326
+CTL-0284,contacts,Button,← Back,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,351
+CTL-0285,contacts,Button,Edit,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,361
+CTL-0286,contacts,Button,Restore,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,365
+CTL-0287,contacts,Button,Archive,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,373
+CTL-0288,contacts,Button,Delete Permanently,,,danger,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,382
+CTL-0289,contacts,button,,,,button,onClick,Native,packages/ui/src/contacts/ContactsWorkspace.tsx,431
+CTL-0290,contacts,Button,← Back,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,471
+CTL-0291,contacts,Button,'+ Add Person,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,482
+CTL-0292,contacts,Button,Edit,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,490
+CTL-0293,contacts,Button,Restore,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,494
+CTL-0294,contacts,Button,Archive,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,503
+CTL-0295,contacts,Button,Delete Permanently,,,danger,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,513
+CTL-0296,contacts,button,,,,button,onClick,Native,packages/ui/src/contacts/ContactsWorkspace.tsx,551
+CTL-0297,contacts,button,,,,button,onClick,Native,packages/ui/src/contacts/ContactsWorkspace.tsx,585
+CTL-0298,contacts,button,,,,button,onClick,Native,packages/ui/src/contacts/ContactsWorkspace.tsx,632
+CTL-0299,contacts,Input,Company Name *,,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,710
+CTL-0300,contacts,Input,Website (optional),,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,717
+CTL-0301,contacts,Input,General email (optional),,,email,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,724
+CTL-0302,contacts,Input,Phone (optional),,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,731
+CTL-0303,contacts,Button,Back,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,739
+CTL-0304,contacts,Button,Use Provisional Company,,,primary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,742
+CTL-0305,contacts,Input,Name *,Person Name,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,766
+CTL-0306,contacts,Input,Designation (optional),Designation,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,774
+CTL-0307,contacts,Input,Search shared Company (optional)…,Company picker,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,785
+CTL-0308,contacts,Button,,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,804
+CTL-0309,contacts,Button,Restore,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,819
+CTL-0310,contacts,Button,"'+ Create New Company "" """,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,832
+CTL-0311,contacts,Input,"Email(s), comma-separated (optional)",,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,855
+CTL-0312,contacts,Input,"Phone(s), comma-separated (optional)",,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,862
+CTL-0313,contacts,Button,Use Existing Contact,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,890
+CTL-0314,contacts,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,906
+CTL-0315,contacts,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,916
+CTL-0316,contacts,Input,Company Name *,Company Name,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,970
+CTL-0317,contacts,Input,Description (optional),,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,978
+CTL-0318,contacts,Input,Website / domain (optional),,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,985
+CTL-0319,contacts,Input,General email (optional),,,email,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,992
+CTL-0320,contacts,Input,Phone (optional),,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,999
+CTL-0321,contacts,Input,Address (optional),,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,1006
+CTL-0322,contacts,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,1022
+CTL-0323,contacts,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/contacts/ContactsWorkspace.tsx,1025
+CTL-0324,contacts,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,188
+CTL-0325,contacts,Input,"Search by Name, Company, Designation, or Project Role…",Search Project Contacts,,search,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,220
+CTL-0326,contacts,Select,All Roles,Filter by Project Role,,,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,228
+CTL-0327,contacts,Select,All Companies,Filter by Company,,,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,241
+CTL-0328,contacts,Select,Sort: Name Sort: Project Role,Sort Project Contacts,,,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,254
+CTL-0329,contacts,Button,Undo,,,primary,onClick,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,282
+CTL-0330,contacts,Button,Dismiss,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,296
+CTL-0331,contacts,Button,'+ Add Person,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,321
+CTL-0332,contacts,Button,'+ Add Company,,,secondary,onClick,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,358
+CTL-0333,contacts,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,384
+CTL-0334,contacts,Select,Select active Contact from directory…,,,,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,397
+CTL-0335,contacts,Input,addModalKind === 'person' ? 'Name *' : 'Company Name *',,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,417
+CTL-0336,contacts,Input,Designation (optional),,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,426
+CTL-0337,contacts,Select,No Company (optional),,,,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,433
+CTL-0338,contacts,Input,Email (optional),,,email,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,447
+CTL-0339,contacts,Input,Website (optional),,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,457
+CTL-0340,contacts,Input,General email (optional),,,email,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,464
+CTL-0341,contacts,Input,"Project Role (optional, e.g. Structural Consultant)",,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,476
+CTL-0342,contacts,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,491
+CTL-0343,contacts,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,494
+CTL-0344,contacts,Input,Project Role (optional),,,text,onChange,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,539
+CTL-0345,contacts,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,548
+CTL-0346,contacts,Button,Save,,,primary,onClick,Ant Design or shared,packages/ui/src/contacts/ProjectContactsWorkspace.tsx,551
+CTL-0347,meetings,Button,Back to Meetings,,,secondary,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,220
+CTL-0348,meetings,Input,Meeting title,,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,253
+CTL-0349,meetings,DatePicker,,,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,257
+CTL-0350,meetings,DatePicker,,,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,266
+CTL-0351,meetings,Input,,,,,,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,272
+CTL-0352,meetings,Select,No Project (Standalone),,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,274
+CTL-0353,meetings,Input,Location (optional),,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,287
+CTL-0354,meetings,Input,Link (optional),,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,290
+CTL-0355,meetings,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,293
+CTL-0356,meetings,Button,Create Meeting,,,primary,,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,296
+CTL-0357,meetings,Button,← Back to Meetings,,,ghost,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,330
+CTL-0358,meetings,Button,Send…,,,primary,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,335
+CTL-0359,meetings,Button,Open in Schedule,,,secondary,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,340
+CTL-0360,meetings,OverflowMenu,Meeting actions,,,,,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,344
+CTL-0361,meetings,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,370
+CTL-0362,meetings,Input.TextArea,MEETING_AGENDA_PLACEHOLDER,Agenda,,,onBlur,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,383
+CTL-0363,meetings,Input.TextArea,MEETING_MINUTES_PLACEHOLDER,Minutes,,,onBlur,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,400
+CTL-0364,meetings,Input,New Task title…,,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,427
+CTL-0365,meetings,Button,'+ Create Task,,,primary,,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,433
+CTL-0366,meetings,Button,Undo,,,ghost,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,442
+CTL-0367,meetings,Button,Remove from Related Tasks,,,ghost,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,482
+CTL-0368,meetings,Button,Completed ( ),,,ghost,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,502
+CTL-0369,meetings,Button,'+ Add attachment,,meeting-add-attachment-btn,secondary,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,535
+CTL-0370,meetings,Input,Search authorised project or library files…,Search files to attach,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,583
+CTL-0371,meetings,button,,,,button,onClick,Native,packages/ui/src/meetings/MeetingsWorkspace.tsx,606
+CTL-0372,meetings,input,,Choose file to upload,,file,onChange,Native,packages/ui/src/meetings/MeetingsWorkspace.tsx,649
+CTL-0373,meetings,Input,Filename (e.g. Facade-Details-Rev02.pdf),Attachment filename,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,658
+CTL-0374,meetings,Input,Authorised storage URL (optional),Authorised storage location URL (optional),,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,666
+CTL-0375,meetings,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,674
+CTL-0376,meetings,Button,Attach file,,meeting-attachment-submit,primary,,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,677
+CTL-0377,meetings,Button,Remove,`Remove attachment ${a.displayName}`,,ghost,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,705
+CTL-0378,meetings,Button,'+ Add,,meeting-add-related-btn,secondary,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,725
+CTL-0379,meetings,Input,"Search Projects, Notes, Contacts, Files, Meetings…",Search related records,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,764
+CTL-0380,meetings,button,,,meeting-related-candidate,button,onClick,Native,packages/ui/src/meetings/MeetingsWorkspace.tsx,787
+CTL-0381,meetings,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,819
+CTL-0382,meetings,Button,Remove,`Remove related ${r.displayLabel || r.targetId}`,,ghost,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,848
+CTL-0383,meetings,Select,Upcoming &amp; Past Upcoming Past,Filter by time,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,929
+CTL-0384,meetings,Select,All Projects,Filter by Project,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,935
+CTL-0385,meetings,Checkbox,Show cancelled,,,,onChange,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,944
+CTL-0386,meetings,Button,'+ New Meeting,,,primary,onClick,Ant Design or shared,packages/ui/src/meetings/MeetingsWorkspace.tsx,949
+CTL-0387,people,Button,← Back to People,,back-to-people-btn,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,453
+CTL-0388,people,Button,Manage Members,,manage-members-btn,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,461
+CTL-0389,people,Tabs,,,,,onSelect,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,525
+CTL-0390,people,TextField,Search Members,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,542
+CTL-0391,people,button,,,`member-row-${m.membershipId}`,button,onClick,Native,packages/ui/src/people/PeopleWorkspace.tsx,568
+CTL-0392,people,TextField,Name,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,663
+CTL-0393,people,TextField,Designation,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,668
+CTL-0394,people,TextField,Phone,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,673
+CTL-0395,people,TextField,Extension,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,685
+CTL-0396,people,TextField,Employee ID,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,690
+CTL-0397,people,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,702
+CTL-0398,people,Tabs,,,,,onSelect,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,752
+CTL-0399,people,Button,Invite Member,,open-invite-member-btn,primary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,762
+CTL-0400,people,TextField,Filter,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,775
+CTL-0401,people,Button,,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,822
+CTL-0402,people,Button,Remove from Organisation,,,danger,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,840
+CTL-0403,people,Button,Resend,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,898
+CTL-0404,people,Button,Cancel,,,danger,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,914
+CTL-0405,people,Button,Reinvite,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,971
+CTL-0406,people,TextField,Search Teams,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1004
+CTL-0407,people,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1011
+CTL-0408,people,Button,'+ New Team,,new-team-btn,primary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1027
+CTL-0409,people,button,Member,,,button,onClick,Native,packages/ui/src/people/PeopleWorkspace.tsx,1076
+CTL-0410,people,Button,Restore,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1096
+CTL-0411,people,Button,Rename,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1142
+CTL-0412,people,Button,'+ Add Members,,team-add-members-btn,primary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1153
+CTL-0413,people,Button,Archive Team,,archive-team-btn,danger,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1162
+CTL-0414,people,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1173
+CTL-0415,people,Button,Remove,,,ghost,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1204
+CTL-0416,people,TextField,Work or Studio Email,,,email,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1245
+CTL-0417,people,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1254
+CTL-0418,people,Button,Send Invitation,,confirm-send-invite,primary,,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1257
+CTL-0419,people,TextField,Team Name,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1298
+CTL-0420,people,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1306
+CTL-0421,people,Button,Create Team,,confirm-create-team,primary,,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1309
+CTL-0422,people,TextField,Team Name,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1324
+CTL-0423,people,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1331
+CTL-0424,people,Button,Save,,,primary,,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1334
+CTL-0425,people,Checkbox,,,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1355
+CTL-0426,people,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1375
+CTL-0427,people,Button,Add Selected ( ),,,primary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1378
+CTL-0428,people,Checkbox,Retain individually as Project Team Member (Full Access action),,,,onChange,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1413
+CTL-0429,people,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1426
+CTL-0430,people,Button,Confirm Remove,,,danger,onClick,Ant Design or shared,packages/ui/src/people/PeopleWorkspace.tsx,1429
+CTL-0431,pre-home,a,,,,,,Native,packages/ui/src/pre-home/PreHomeFlow.tsx,102
+CTL-0432,pre-home,Checkbox,,,terms-acceptance-checkbox,,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,144
+CTL-0433,pre-home,Button,,,terms-accept-btn,primary,,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,162
+CTL-0434,pre-home,Button,Decline and sign out,,terms-decline-btn,secondary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,165
+CTL-0435,pre-home,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,245
+CTL-0436,pre-home,Button,Cancel browser sign-in,,,secondary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,314
+CTL-0437,pre-home,Button,,,auth-provider-google,secondary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,323
+CTL-0438,pre-home,Button,,,auth-provider-microsoft,secondary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,331
+CTL-0439,pre-home,TextField,Your name,,,,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,353
+CTL-0440,pre-home,TextField,Email,,,email,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,363
+CTL-0441,pre-home,Input,,,,showPassword ? 'text' : 'password',onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,382
+CTL-0442,pre-home,Checkbox,,,signup-terms-checkbox,,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,395
+CTL-0443,pre-home,Checkbox,Send optional product announcements and updates.,,signup-marketing-checkbox,,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,398
+CTL-0444,pre-home,Button,,,auth-email-submit,primary,,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,421
+CTL-0445,pre-home,Button,Forgot password?,,forgot-password-link,ghost,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,438
+CTL-0446,pre-home,Button,Verify now (local dev),,dev-verify-now-btn,secondary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,515
+CTL-0447,pre-home,TextField,Verification token,,,,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,553
+CTL-0448,pre-home,Button,Verify email,,,primary,,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,559
+CTL-0449,pre-home,Button,Resend verification email,,resend-verification-btn,primary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,566
+CTL-0450,pre-home,Button,I&apos;ve verified — continue,,recheck-verification-btn,secondary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,574
+CTL-0451,pre-home,Button,Sign out,,,ghost,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,582
+CTL-0452,pre-home,TextField,Email,,,email,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,648
+CTL-0453,pre-home,Button,,,forgot-submit-btn,primary,,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,660
+CTL-0454,pre-home,TextField,New password,,,password,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,680
+CTL-0455,pre-home,Button,,,reset-password-submit,primary,,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,693
+CTL-0456,pre-home,Button,Back to Sign in,,,ghost,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,700
+CTL-0457,pre-home,Button,Accept Invitation,,`accept-pending-invite-${inv.invitationId}`,primary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,785
+CTL-0458,pre-home,TextField,Organisation name,,,,onChange,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,800
+CTL-0459,pre-home,Button,,,create-org-submit,primary,,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,826
+CTL-0460,pre-home,Button,Sign out,,,ghost,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,837
+CTL-0461,pre-home,Button,Sign in,,invite-signin-btn,primary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,924
+CTL-0462,pre-home,Button,Sign up,,invite-signup-btn,secondary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,929
+CTL-0463,pre-home,Button,,,accept-invitation-btn,primary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,937
+CTL-0464,pre-home,Button,Sign out / Switch account,,switch-account-btn,secondary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,948
+CTL-0465,pre-home,Button,Continue,,invite-continue-btn,primary,onClick,Ant Design or shared,packages/ui/src/pre-home/PreHomeFlow.tsx,960
+CTL-0466,projects,Input,,,,,onChange onPressEnter,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,138
+CTL-0467,projects,Button,Save,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,149
+CTL-0468,projects,Select,,`Color for ${stage.label}`,,,onChange,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,168
+CTL-0469,projects,Button,↑,`Move ${stage.label} up`,,text,onClick,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,179
+CTL-0470,projects,Button,↓,`Move ${stage.label} down`,,text,onClick,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,192
+CTL-0471,projects,Button,Rename,,,text,onClick,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,208
+CTL-0472,projects,Button,Remove,,,text,onClick,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,220
+CTL-0473,projects,Input,New stage name,,,,onChange,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,237
+CTL-0474,projects,Select,,New stage color,,,onChange,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,243
+CTL-0475,projects,Button,Add,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,251
+CTL-0476,projects,Button,⋮,`Reorder ${key} column`,`col-reorder-${key}`,text,,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,299
+CTL-0477,projects,Button,,,,text,onClick,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,314
+CTL-0478,projects,Button,,Configure Stages,inline-stages-trigger,text,,Ant Design or shared,packages/ui/src/projects/FlexibleWorkspaceTable.tsx,339
+CTL-0479,projects,Button,Try again,,,,onClick,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,132
+CTL-0480,projects,Button,,`Move ${stage.label} up`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,162
+CTL-0481,projects,Button,,`Move ${stage.label} down`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,163
+CTL-0482,projects,Button,,`Rename Stage ${stage.label}`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,165
+CTL-0483,projects,Button,,`${stage.isActive ? 'Deactivate' : 'Reactivate'} ${stage.label}`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,171
+CTL-0484,projects,Input,,New Stage name,,,onChange,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,183
+CTL-0485,projects,Button,,,,submit,,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,185
+CTL-0486,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,186
+CTL-0487,projects,Input,Stage name,Stage name,,,onChange,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,191
+CTL-0488,projects,Button,,,,mode === 'add' ? 'primary' : 'secondary',,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,193
+CTL-0489,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,196
+CTL-0490,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,200
+CTL-0491,projects,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/InlineStageEditor.tsx,202
+CTL-0492,projects,Input,,`Edit description for ${entry.displayName}`,`library-desc-input-${entry.inclusionId}`,text,onChange onBlur onKeyDown onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,479
+CTL-0493,projects,PinToggle,,,,,onToggle,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,634
+CTL-0494,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,643
+CTL-0495,projects,PinToggle,,,,,onToggle,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,756
+CTL-0496,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,764
+CTL-0497,projects,PinToggle,,,,,onToggle,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,866
+CTL-0498,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,874
+CTL-0499,projects,Input,Search Library…,Search Library,library-search-input,search,onChange,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,907
+CTL-0500,projects,Button,Clear,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,925
+CTL-0501,projects,Button,Needs Attention ( ),,library-needs-attention-btn,needsAttentionActive ? 'primary' : 'secondary',onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,933
+CTL-0502,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,949
+CTL-0503,projects,Button,'+ New Folder,,library-new-folder-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,962
+CTL-0504,projects,Button,View ▾,,library-view-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,984
+CTL-0505,projects,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1021
+CTL-0506,projects,Button,,,,preferences.sortBy === opt.id ? 'secondary' : 'ghost',onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1048
+CTL-0507,projects,Checkbox,Show file descriptions,,,,onChange,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1062
+CTL-0508,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1068
+CTL-0509,projects,Button,Back to Library,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1123
+CTL-0510,projects,Button,Reconnect Storage,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1147
+CTL-0511,projects,Button,,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1155
+CTL-0512,projects,Button,Open,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1229
+CTL-0513,projects,Button,Dismiss,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1270
+CTL-0514,projects,ContextMenu,,,,,onClose,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1288
+CTL-0515,projects,Input,Folder name,,,text,onChange,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1336
+CTL-0516,projects,Select,Select real storage destination…,,,,onChange,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1343
+CTL-0517,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1356
+CTL-0518,projects,Button,Create Folder,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1359
+CTL-0519,projects,Select,Select destination Project…,,,,onChange,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1395
+CTL-0520,projects,Select,Select real storage destination…,,,,onChange,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1407
+CTL-0521,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1420
+CTL-0522,projects,Button,Create Physical Copy,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1423
+CTL-0523,projects,Input,,,,text,onChange,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1448
+CTL-0524,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1455
+CTL-0525,projects,Button,Rename,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1458
+CTL-0526,projects,Button,Reconnect,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1529
+CTL-0527,projects,Button,Discard metadata,,,danger,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1533
+CTL-0528,projects,Button,Disconnect,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1543
+CTL-0529,projects,Checkbox,"Explicitly approve ""Use as Replacement"" if a different physical object is chosen",,,,onChange,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1576
+CTL-0530,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1578
+CTL-0531,projects,Button,Locate…,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/LibraryView.tsx,1581
+CTL-0532,projects,Button,Manage Subscription,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,93
+CTL-0533,projects,Button,Cancel Subscription (Owner),,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,106
+CTL-0534,projects,TextField,Billing Contact Email,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,166
+CTL-0535,projects,TextField,Legal Billing Address,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,172
+CTL-0536,projects,TextField,Transfer Primary Ownership to Owner Email,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,251
+CTL-0537,projects,Button,Initiate Transfer,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,258
+CTL-0538,projects,TextField,"`Type ""${orgName}"" to confirm`",,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,284
+CTL-0539,projects,Button,Delete Organisation,,,danger,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,291
+CTL-0540,projects,Button,Close,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,365
+CTL-0541,projects,Button,Prepare Export,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,368
+CTL-0542,projects,TextField,Proposed New Email,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,415
+CTL-0543,projects,Button,Request Email Change,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,422
+CTL-0544,projects,Button,Change Password,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,444
+CTL-0545,projects,Button,Link Google Sign-in,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,452
+CTL-0546,projects,Button,Link Microsoft Sign-in,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,460
+CTL-0547,projects,Button,Export My Data,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,503
+CTL-0548,projects,Button,Leave,,leave-organisation-btn,danger,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,515
+CTL-0549,projects,Button,Delete Account,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,519
+CTL-0550,projects,Checkbox,Task assignments &amp; updates,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,610
+CTL-0551,projects,Checkbox,Direct mentions &amp; replies,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,611
+CTL-0552,projects,Checkbox,Schedule invitations &amp; changes,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,612
+CTL-0553,projects,Checkbox,Due Reminders,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,613
+CTL-0554,projects,Checkbox,Task assignments &amp; updates,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,617
+CTL-0555,projects,Checkbox,Direct mentions &amp; replies,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,618
+CTL-0556,projects,Checkbox,Schedule invitations &amp; changes,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,619
+CTL-0557,projects,Checkbox,Due Reminders,,,,onChange,Ant Design or shared,packages/ui/src/projects/MvpSettingsAndExportPanels.tsx,620
+CTL-0558,projects,TextField,Website,,,,onChange,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,298
+CTL-0559,projects,TextField,Contact Email,,,,onChange,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,299
+CTL-0560,projects,TextField,Phone Number,,,,onChange,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,300
+CTL-0561,projects,TextField,Address,,,,onChange,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,301
+CTL-0562,projects,Button,Export Organisation Data,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,334
+CTL-0563,projects,Button,↑,`Move Stage ${st.label} up`,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,418
+CTL-0564,projects,Button,↓,`Move Stage ${st.label} down`,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,427
+CTL-0565,projects,Button,,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,436
+CTL-0566,projects,Input,Add Stage label (e.g. Concept Design)...,New Work Space Stage label,org-stage-new-input,text,onChange onKeyDown,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,458
+CTL-0567,projects,Button,'+ Add Stage,,org-stage-add-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,474
+CTL-0568,projects,Button,,,org-stage-save-btn,primary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,483
+CTL-0569,projects,Button,,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,611
+CTL-0570,projects,Button,Reconnect,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,624
+CTL-0571,projects,Button,Disconnect,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,643
+CTL-0572,projects,Input,,Provider account identifier,,text,onChange,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,669
+CTL-0573,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,677
+CTL-0574,projects,Button,Confirm Authorisation,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/OrgSettingsPanels.tsx,680
+CTL-0575,projects,Button,,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDashboardView.tsx,95
+CTL-0576,projects,button,,`${ariaPrefix}${b.label}: ${b.count}`,,button,onClick,Native,packages/ui/src/projects/ProjectDashboardView.tsx,114
+CTL-0577,projects,Button,Open,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDashboardView.tsx,254
+CTL-0578,projects,button,,,,button,onClick,Native,packages/ui/src/projects/ProjectDashboardView.tsx,339
+CTL-0579,projects,PinToggle,,,,,onToggle,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,679
+CTL-0580,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,688
+CTL-0581,projects,Button,← Overview,,documents-back-to-overview-btn,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,744
+CTL-0582,projects,Button,Show all folders,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,759
+CTL-0583,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,785
+CTL-0584,projects,Button,'+ New Folder,,documents-new-folder-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,798
+CTL-0585,projects,Button,Sort: ▾,,documents-sort-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,814
+CTL-0586,projects,Button,,,,preferences.sortBy === opt.id ? 'secondary' : 'ghost',onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,855
+CTL-0587,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,872
+CTL-0588,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,915
+CTL-0589,projects,Button,Undo,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,946
+CTL-0590,projects,Button,Dismiss,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,949
+CTL-0591,projects,Button,Add Files,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,998
+CTL-0592,projects,Button,Add Folder,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1001
+CTL-0593,projects,ContextMenu,,,,,onClose,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1013
+CTL-0594,projects,Input,e.g. Permits,,,text,onChange,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1078
+CTL-0595,projects,Select,Select real storage destination…,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1088
+CTL-0596,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1102
+CTL-0597,projects,Button,Create Folder,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1105
+CTL-0598,projects,Input,,New filename,,text,onChange,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1137
+CTL-0599,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1145
+CTL-0600,projects,Button,Rename,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1148
+CTL-0601,projects,Select,Choose destination…,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1177
+CTL-0602,projects,Input,,,,text,onChange,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1192
+CTL-0603,projects,Select,Keep Both (default) Skip Replace (overwrites existing file),,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1201
+CTL-0604,projects,Checkbox,Confirm overwriting an existing destination file,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1212
+CTL-0605,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1215
+CTL-0606,projects,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1218
+CTL-0607,projects,Button,Reconnect,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1302
+CTL-0608,projects,Button,Discard metadata,,,danger,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1310
+CTL-0609,projects,Button,Disconnect,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1322
+CTL-0610,projects,Checkbox,"Explicitly approve ""Use as Replacement"" if a different physical object is chosen",,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1364
+CTL-0611,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1366
+CTL-0612,projects,Button,Locate…,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectDocumentsBrowserView.tsx,1369
+CTL-0613,projects,Button,Keep server version,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,665
+CTL-0614,projects,Button,Apply my local draft,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,672
+CTL-0615,projects,Button,← Back to Notes,,back-to-notes-btn,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,720
+CTL-0616,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,735
+CTL-0617,projects,Input,Untitled Note,Note Title,note-title-input,text,onChange onBlur,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,784
+CTL-0618,projects,Select,None,,note-category-select,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,835
+CTL-0619,projects,Input,Category name,New Category name,,text,onChange onKeyDown,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,867
+CTL-0620,projects,Button,Add,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,879
+CTL-0621,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,882
+CTL-0622,projects,Button,'+ Add Attachment ▾,,add-attachment-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,946
+CTL-0623,projects,Button,Link Existing File,,link-existing-file-option,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,975
+CTL-0624,projects,Button,Upload New File,,upload-new-file-option,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,983
+CTL-0625,projects,Button,Open,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1047
+CTL-0626,projects,Button,Remove,`Remove ${att.displayName}`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1052
+CTL-0627,projects,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1083
+CTL-0628,projects,Button,Link,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1113
+CTL-0629,projects,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1146
+CTL-0630,projects,input,,Select files to upload,,file,onChange,Native,packages/ui/src/projects/ProjectOverviewView.tsx,1153
+CTL-0631,projects,Select,Choose storage destination…,Destination storage connection,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1166
+CTL-0632,projects,Input,e.g. Notes/Site Photos,,,text,onChange,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1183
+CTL-0633,projects,Checkbox,Remember as optional default destination for Project Notes,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1198
+CTL-0634,projects,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1201
+CTL-0635,projects,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1209
+CTL-0636,projects,Button,Add title,,untitled-prompt-add-title-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1231
+CTL-0637,projects,Button,Discard draft,,untitled-prompt-discard-btn,danger,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1242
+CTL-0638,projects,Button,← Overview,,back-to-overview-btn,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1290
+CTL-0639,projects,Button,'+ New Note,,notes-list-new-note-btn,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1308
+CTL-0640,projects,Button,Categories: ▾,,notes-categories-menu-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1334
+CTL-0641,projects,Button,All Notes,,,categoryFilter === 'all' ? 'secondary' : 'ghost',onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1367
+CTL-0642,projects,Button,Uncategorised,,,categoryFilter === 'uncategorised' ? 'secondary' : 'ghost',onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1377
+CTL-0643,projects,Input,,Rename Category,,text,onChange,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1399
+CTL-0644,projects,Button,Save,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1408
+CTL-0645,projects,Button,,,,categoryFilter === cat.id ? 'secondary' : 'ghost',onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1423
+CTL-0646,projects,Button,Rename,`Rename ${cat.name}`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1435
+CTL-0647,projects,Button,Delete,`Delete ${cat.name}`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1443
+CTL-0648,projects,Input,Category name,New Category name,,text,onChange onKeyDown,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1466
+CTL-0649,projects,Button,Add,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1478
+CTL-0650,projects,Button,'+ New Category,,new-category-menu-btn,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1487
+CTL-0651,projects,Button,View ▾,,notes-view-menu-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1505
+CTL-0652,projects,Button,,,,preferences.sortBy === opt.id ? 'secondary' : 'ghost',onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1549
+CTL-0653,projects,Checkbox,Category,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1566
+CTL-0654,projects,Checkbox,Last edited,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1567
+CTL-0655,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1572
+CTL-0656,projects,Button,← Back to All Notes,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1590
+CTL-0657,projects,Button,Restore,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1636
+CTL-0658,projects,Button,← Overview,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1775
+CTL-0659,projects,Button,Open,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1828
+CTL-0660,projects,Button,Edit,,about-edit-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1876
+CTL-0661,projects,Button,Done,,about-done-btn,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1889
+CTL-0662,projects,Button,,,about-toggle-expand-btn,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1938
+CTL-0663,projects,Button,'+ New Note,,overview-new-note-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1970
+CTL-0664,projects,Button,View all,,overview-notes-view-all-btn,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,1980
+CTL-0665,projects,Button,Resume draft,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,2006
+CTL-0666,projects,Button,View all,,overview-documents-view-all-btn,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectOverviewView.tsx,2074
+CTL-0667,projects,PinToggle,,,,,onToggle,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,224
+CTL-0668,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,233
+CTL-0669,projects,ContextMenu,,,,,onClose,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,240
+CTL-0670,projects,Button,'+ Subsection,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,527
+CTL-0671,projects,Button,↑,`Move section ${sec.name} up`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,540
+CTL-0672,projects,Button,↓,`Move section ${sec.name} down`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,549
+CTL-0673,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,560
+CTL-0674,projects,Button,↑,`Move subsection ${sub.name} up`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,647
+CTL-0675,projects,Button,↓,`Move subsection ${sub.name} down`,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,656
+CTL-0676,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,667
+CTL-0677,projects,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,859
+CTL-0678,projects,Button,'+ New Project,,new-project-button,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,875
+CTL-0679,projects,OverflowMenu,Projects page actions,,,,,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,885
+CTL-0680,projects,Button,'+ New Project,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,907
+CTL-0681,projects,Select,Ungrouped,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,941
+CTL-0682,projects,Select,Direct in Section,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,964
+CTL-0683,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,981
+CTL-0684,projects,Button,Move,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,984
+CTL-0685,projects,TextField,Section name,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1004
+CTL-0686,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1006
+CTL-0687,projects,Button,Add Section,,add-section-btn,primary,,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1009
+CTL-0688,projects,TextField,Subsection name,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1022
+CTL-0689,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1029
+CTL-0690,projects,Button,Create Subsection,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1032
+CTL-0691,projects,TextField,Section name,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1055
+CTL-0692,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1062
+CTL-0693,projects,Button,Save,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1065
+CTL-0694,projects,TextField,Subsection name,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1094
+CTL-0695,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1101
+CTL-0696,projects,Button,Save,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectsBrowserView.tsx,1104
+CTL-0697,projects,Button,'+ Add Members,,add-project-team-members-btn,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,159
+CTL-0698,projects,Button,'+ Add Team,,add-project-linked-team-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,171
+CTL-0699,projects,Button,'+ New Group,,new-project-group-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,187
+CTL-0700,projects,Button,Manage Project Access,,manage-project-access-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,202
+CTL-0701,projects,Button,Remove,,`remove-team-member-${member.membershipId}`,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,274
+CTL-0702,projects,button,,,,button,onClick,Native,packages/ui/src/projects/ProjectTeamWorkspace.tsx,334
+CTL-0703,projects,Select,View Edit,`Access level for team ${team.name}`,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,362
+CTL-0704,projects,Button,Remove,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,375
+CTL-0705,projects,Button,Rename,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,461
+CTL-0706,projects,Button,Delete,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,471
+CTL-0707,projects,Select,,`Add Project Team participant to ${grp.name}`,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,515
+CTL-0708,projects,Button,Add to Group,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,528
+CTL-0709,projects,Select,View Edit (default) Full Access,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,562
+CTL-0710,projects,Checkbox,,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,590
+CTL-0711,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,613
+CTL-0712,projects,Button,Add Members,,confirm-add-project-team-members,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,616
+CTL-0713,projects,Select,,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,653
+CTL-0714,projects,Select,View (default) Edit,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,671
+CTL-0715,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,685
+CTL-0716,projects,Button,Add Team,,confirm-add-project-linked-team,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,688
+CTL-0717,projects,Select,No direct grant (effective: ) Direct: View Direct: Edit Direct: Full Access,`Project access for ${row.displayName}`,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,756
+CTL-0718,projects,Button,Done,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,784
+CTL-0719,projects,TextField,Group name,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,797
+CTL-0720,projects,Checkbox,,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,821
+CTL-0721,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,834
+CTL-0722,projects,Button,Create Group,,confirm-create-project-group,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,837
+CTL-0723,projects,TextField,Group name,,,,onChange,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,861
+CTL-0724,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,868
+CTL-0725,projects,Button,Save,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/ProjectTeamWorkspace.tsx,871
+CTL-0726,projects,Button,H2,Heading 2,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,156
+CTL-0727,projects,Button,H3,Heading 3,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,166
+CTL-0728,projects,Button,B,Bold,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,176
+CTL-0729,projects,Button,I,Italic,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,186
+CTL-0730,projects,Button,• List,Bulleted list,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,196
+CTL-0731,projects,Button,1. List,Numbered list,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,206
+CTL-0732,projects,Button,Link,Insert link,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,216
+CTL-0733,projects,Input,https://example.com,Link URL,,url,onChange,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,243
+CTL-0734,projects,Input,Link text (optional),Link text,,text,onChange,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,251
+CTL-0735,projects,Button,Insert,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,259
+CTL-0736,projects,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/RichTextEditor.tsx,262
+CTL-0737,projects,Input,,`Description for ${entry.displayName}`,`ws-input-description-${entry.inclusionId}`,,onClick onDoubleClick onChange onBlur onKeyDown,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,735
+CTL-0738,projects,button,,,,button,onClick,Native,packages/ui/src/projects/WorkSpaceView.tsx,824
+CTL-0739,projects,button,Clear (Not set),,,button,onClick,Native,packages/ui/src/projects/WorkSpaceView.tsx,839
+CTL-0740,projects,button,,,,button,onClick,Native,packages/ui/src/projects/WorkSpaceView.tsx,902
+CTL-0741,projects,button,Clear (Not set),,,button,onClick,Native,packages/ui/src/projects/WorkSpaceView.tsx,926
+CTL-0742,projects,Input,,`Reference number for ${entry.displayName}`,`ws-input-ref-${entry.inclusionId}`,,onClick onDoubleClick onChange onBlur onKeyDown,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,960
+CTL-0743,projects,PinToggle,,,,,onToggle,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1132
+CTL-0744,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1140
+CTL-0745,projects,PinToggle,,,,,onToggle,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1217
+CTL-0746,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1227
+CTL-0747,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1283
+CTL-0748,projects,Button,'+ New Folder,,ws-new-folder-btn,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1293
+CTL-0749,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1309
+CTL-0750,projects,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1372
+CTL-0751,projects,Button,Clear filter,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1402
+CTL-0752,projects,Button,Dismiss,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1427
+CTL-0753,projects,Button,Keep server version,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1457
+CTL-0754,projects,Button,Apply my edit,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1464
+CTL-0755,projects,Button,Dismiss,,,ghost,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1477
+CTL-0756,projects,Button,Add Files,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1506
+CTL-0757,projects,Button,Add Folder,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1509
+CTL-0758,projects,Button,New Folder,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1512
+CTL-0759,projects,Button,Do this later,,ws-empty-later-btn,ghost,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1523
+CTL-0760,projects,ContextMenu,,,,,onClose,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1567
+CTL-0761,projects,Button,Close,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1596
+CTL-0762,projects,Button,Open File,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1599
+CTL-0763,projects,Button,Reconnect,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1650
+CTL-0764,projects,Button,Discard Metadata,,,danger,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1658
+CTL-0765,projects,Button,Disconnect,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1668
+CTL-0766,projects,Button,Done,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1682
+CTL-0767,projects,Input,Folder name,,,,onChange,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1736
+CTL-0768,projects,Select,Choose new standalone storage location…,,,,onChange,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1746
+CTL-0769,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1769
+CTL-0770,projects,Button,Create Folder,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1776
+CTL-0771,projects,Input,,,,,onChange,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1812
+CTL-0772,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1819
+CTL-0773,projects,Button,Save Name,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1822
+CTL-0774,projects,Select,,,,,onChange,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1848
+CTL-0775,projects,Select,Keep Both (default) Skip Replace (overwrite destination),,,,onChange,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1864
+CTL-0776,projects,Checkbox,Confirm replacing existing destination file,,,,onChange,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1879
+CTL-0777,projects,Checkbox,Approve copy-verify-delete if moving across storage providers,,,,onChange,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1885
+CTL-0778,projects,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1891
+CTL-0779,projects,Button,,,,primary,onClick,Ant Design or shared,packages/ui/src/projects/WorkSpaceView.tsx,1894
+CTL-0780,schedule,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,411
+CTL-0781,schedule,Button,'+ New Reminder,,,primary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,427
+CTL-0782,schedule,Input,Reminder description *,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,464
+CTL-0783,schedule,DatePicker,Select Date,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,471
+CTL-0784,schedule,TimePicker,Select Time,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,477
+CTL-0785,schedule,Input,IANA timezone (e.g. UTC),Timezone,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,486
+CTL-0786,schedule,Select,Does not repeat Daily Weekly Monthly,Repeat,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,492
+CTL-0787,schedule,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,504
+CTL-0788,schedule,Button,Save Reminder,,,primary,,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,507
+CTL-0789,schedule,Button,Dismiss,,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,563
+CTL-0790,schedule,Button,Delete,,,danger,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,568
+CTL-0791,schedule,Button,Today,,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,588
+CTL-0792,schedule,Button,‹,Previous,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,595
+CTL-0793,schedule,Button,›,Next,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,603
+CTL-0794,schedule,SegmentedControl,,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,617
+CTL-0795,schedule,Select,All types Events Meetings,Filter by Type,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,630
+CTL-0796,schedule,Select,All Projects Standalone,Filter by Project,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,641
+CTL-0797,schedule,Select,All Participants,Filter by Participant,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,657
+CTL-0798,schedule,Checkbox,Show cancelled,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,676
+CTL-0799,schedule,Checkbox,Hide declined,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,678
+CTL-0800,schedule,Button,'+ New Event,,,primary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,682
+CTL-0801,schedule,Button,'+ New Meeting,,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,685
+CTL-0802,schedule,button,,,,button,onClick,Native,packages/ui/src/schedule/ScheduleWorkspace.tsx,879
+CTL-0803,schedule,button,,,,button,onClick,Native,packages/ui/src/schedule/ScheduleWorkspace.tsx,1009
+CTL-0804,schedule,button,–,,,button,onClick,Native,packages/ui/src/schedule/ScheduleWorkspace.tsx,1084
+CTL-0805,schedule,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1147
+CTL-0806,schedule,Input,Title,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1153
+CTL-0807,schedule,Checkbox,All day,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1160
+CTL-0808,schedule,DatePicker,,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1163
+CTL-0809,schedule,DatePicker,,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1183
+CTL-0810,schedule,Input,Location (optional),,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1194
+CTL-0811,schedule,Select,Participants (Members),Participants (Members),,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1200
+CTL-0812,schedule,Button,,,,ghost,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1216
+CTL-0813,schedule,Select,Does not repeat Daily Weekly Monthly Yearly,Repeat,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1222
+CTL-0814,schedule,Select,Participants (Teams),Participants (Teams),,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1234
+CTL-0815,schedule,Input,External invitee email (optional),,,email,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1250
+CTL-0816,schedule,Input,Link (optional),,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1257
+CTL-0817,schedule,Input.TextArea,Description (optional),,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1264
+CTL-0818,schedule,Input,,,,,,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1273
+CTL-0819,schedule,Select,No Project (Standalone),,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1275
+CTL-0820,schedule,Checkbox,Organisation-wide Event,,,,onChange,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1288
+CTL-0821,schedule,Button,Cancel,,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1294
+CTL-0822,schedule,Button,Save,,,primary,,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1297
+CTL-0823,schedule,Button,Close,,,ghost,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1325
+CTL-0824,schedule,Button,,,,selectedItem.myRsvpStatus === st ? 'primary' : 'secondary',onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1346
+CTL-0825,schedule,Button,Send invitations / updates…,,,primary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1360
+CTL-0826,schedule,Button,,,,ghost,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1369
+CTL-0827,schedule,Button,Open in Meetings,,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1394
+CTL-0828,schedule,Button,Convert to meeting,,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1399
+CTL-0829,schedule,Button,Cancel item,,,secondary,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1404
+CTL-0830,schedule,Button,Delete,,,danger,onClick,Ant Design or shared,packages/ui/src/schedule/ScheduleWorkspace.tsx,1409
+CTL-0831,shell,Button,,,`home-dest-${dest.id}`,text,onClick,Ant Design or shared,packages/ui/src/shell/AdaptiveHome.tsx,258
+CTL-0832,shell,Button,Continue your conversation:,,home-resume-conversation-btn,text,onClick,Ant Design or shared,packages/ui/src/shell/AdaptiveHome.tsx,294
+CTL-0833,shell,Button,Review subscription →,,,text,onClick,Ant Design or shared,packages/ui/src/shell/AdaptiveHome.tsx,326
+CTL-0834,shell,Button,,Close conversation,adaptive-home-close,text,onClick,Ant Design or shared,packages/ui/src/shell/AdaptiveHome.tsx,384
+CTL-0835,shell,Button,,,`home-dest-${dest.id}`,text,onClick,Ant Design or shared,packages/ui/src/shell/AdaptiveHome.tsx,449
+CTL-0836,shell,Button,AI &amp; Search,,,primary,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,386
+CTL-0837,shell,Input,,,,,onClick onChange onPressEnter onBlur,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,441
+CTL-0838,shell,Button,,`Actions for ${conv.title}`,,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,499
+CTL-0839,shell,Button,,Toggle sidebar,,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,540
+CTL-0840,shell,Button,Home,,ai-header-home,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,554
+CTL-0841,shell,Button,My Work,,ai-header-my-work,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,563
+CTL-0842,shell,Button,,Minimize AI window,ai-window-minimize,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,579
+CTL-0843,shell,Button,,windowState === 'maximized' ? 'Restore AI window' : 'Maximize AI window',ai-window-maximize,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,589
+CTL-0844,shell,Button,,Close AI window,ai-window-close,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,599
+CTL-0845,shell,Button,,CWOS AI,,text,,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,629
+CTL-0846,shell,Button,,New Chat,ai-sidebar-new-chat,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,632
+CTL-0847,shell,Button,,Conversation History,ai-sidebar-history,sidebarPanel === 'history' ? 'primary' : 'text',onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,642
+CTL-0848,shell,Button,,Search Chats,ai-sidebar-search,sidebarPanel === 'search' ? 'primary' : 'text',onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,652
+CTL-0849,shell,Button,,Pin,ai-sidebar-pin,sidebarPanel === 'pin' ? 'primary' : 'text',onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,662
+CTL-0850,shell,Input,Search titles & messages...,,ai-search-chats-input,,onChange,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,695
+CTL-0851,shell,Button,,Copy response,,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,785
+CTL-0852,shell,Button,,activeConversation.pinned ? 'Unpin conversation' : 'Pin conversation',`ai-response-pin-${msg.id}`,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,794
+CTL-0853,shell,Button,,Retry response,`ai-response-retry-${msg.id}`,text,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,810
+CTL-0854,shell,input,,,,file,onChange,Native,packages/ui/src/shell/AiSearchWindow.tsx,835
+CTL-0855,shell,textarea,Ask anything,Ask anything,ai-composer-textarea,,onChange onKeyDown,Native,packages/ui/src/shell/AiSearchWindow.tsx,874
+CTL-0856,shell,Button,,Add attachments,ai-composer-plus,text,,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,934
+CTL-0857,shell,Button,,Stop generation,ai-composer-stop,primary,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,947
+CTL-0858,shell,Button,,Send message,ai-composer-send,primary,onClick,Ant Design or shared,packages/ui/src/shell/AiSearchWindow.tsx,960
+CTL-0859,shell,Input.TextArea,activePlaceholder,permanentInputLabel,,borderless,onChange onKeyDown onFocus onBlur onPaste,Ant Design or shared,packages/ui/src/shell/AskSearchComposer.tsx,262
+CTL-0860,shell,button,Attach File,,,button,onClick,Native,packages/ui/src/shell/AskSearchComposer.tsx,291
+CTL-0861,shell,button,Attach Image,,,button,onClick,Native,packages/ui/src/shell/AskSearchComposer.tsx,292
+CTL-0862,shell,button,Select from Project Files,,,button,onClick,Native,packages/ui/src/shell/AskSearchComposer.tsx,295
+CTL-0863,shell,button,Select from Library,,,button,onClick,Native,packages/ui/src/shell/AskSearchComposer.tsx,296
+CTL-0864,shell,input,,,composer-file-input,file,onChange,Native,packages/ui/src/shell/AskSearchComposer.tsx,301
+CTL-0865,shell,input,,,composer-image-input,file,onChange,Native,packages/ui/src/shell/AskSearchComposer.tsx,304
+CTL-0866,shell,Button,Resume conversation:,,home-resume-conversation-btn,ghost,onMouseDown onClick,Ant Design or shared,packages/ui/src/shell/AskSearchComposer.tsx,356
+CTL-0867,shell,Button,,,guide-start-btn,primary,onClick,Ant Design or shared,packages/ui/src/shell/FirstSignInGuide.tsx,83
+CTL-0868,shell,Button,Skip for now,,guide-skip-btn,text,onClick,Ant Design or shared,packages/ui/src/shell/FirstSignInGuide.tsx,86
+CTL-0869,shell,Button,Create your first Project,,home-first-project,link,onClick,Ant Design or shared,packages/ui/src/shell/FirstSignInGuide.tsx,92
+CTL-0870,shell,Button,,Close guide,,text,onClick,Ant Design or shared,packages/ui/src/shell/FirstSignInGuide.tsx,127
+CTL-0871,shell,Button,Skip guide,,guide-card-skip,text,onClick,Ant Design or shared,packages/ui/src/shell/FirstSignInGuide.tsx,132
+CTL-0872,shell,Button,Back,,,,onClick,Ant Design or shared,packages/ui/src/shell/FirstSignInGuide.tsx,134
+CTL-0873,shell,Button,,,guide-next-btn,primary,onClick,Ant Design or shared,packages/ui/src/shell/FirstSignInGuide.tsx,135
+CTL-0874,shell,Switch,,,guide-toggle,,onChange,Ant Design or shared,packages/ui/src/shell/FirstSignInGuide.tsx,161
+CTL-0875,shell,Button,Restart guide,,guide-restart-btn,,onClick,Ant Design or shared,packages/ui/src/shell/FirstSignInGuide.tsx,164
+CTL-0876,shell,FloatButton,,Open AI and Search,floating-ai-search-launcher,,onClick,Ant Design or shared,packages/ui/src/shell/FloatingAISearch.tsx,61
+CTL-0877,shell,Button,,Close AI and Search,floating-ai-search-close,text,onClick,Ant Design or shared,packages/ui/src/shell/FloatingAISearch.tsx,116
+CTL-0878,shell,Button,Menu,Toggle workspace navigation,,,onClick,Ant Design or shared,packages/ui/src/shell/GlobalHeader.tsx,119
+CTL-0879,shell,Button,,"`${name}, Home`",global-org-identity,text,onClick,Ant Design or shared,packages/ui/src/shell/GlobalHeader.tsx,136
+CTL-0880,shell,Button,,,`global-nav-${item.id}`,text,onClick,Ant Design or shared,packages/ui/src/shell/GlobalHeader.tsx,150
+CTL-0881,shell,Button,,"
+              unreadNotificationsCount > 0
+                ? `Notifications (${badgeText} unread)`
+                : 'Notifications'
+            ",global-notifications-button,text,onClick,Ant Design or shared,packages/ui/src/shell/GlobalHeader.tsx,168
+CTL-0882,shell,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/shell/GlobalHeader.tsx,179
+CTL-0883,shell,button,,title,,button,onClick,Native,packages/ui/src/shell/GlobalHeader.tsx,192
+CTL-0884,shell,Button,Review subscription →,,,text,onClick,Ant Design or shared,packages/ui/src/shell/HomeHub.tsx,188
+CTL-0885,shell,Button,,,`home-dest-${dest.id}`,text,onClick,Ant Design or shared,packages/ui/src/shell/HomeHub.tsx,214
+CTL-0886,shell,Button,,Close navigation,,text,onClick,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,259
+CTL-0887,shell,Button,Hide My Work sidebar,,sidebar-collapse-btn,text,onClick,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,264
+CTL-0888,shell,Button,,,`sidebar-${item.id}`,text,onClick,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,277
+CTL-0889,shell,Button,,expanded ? 'Collapse project hierarchy' : 'Expand project hierarchy',,text,onClick,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,285
+CTL-0890,shell,Button,Chat,"chatUnread ? `Chat, ${chatUnread > 99 ? '99+' : chatUnread} unread` : undefined",sidebar-chat,text,onClick,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,303
+CTL-0891,shell,Button,Pin,,pin-section-toggle,text,onClick,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,327
+CTL-0892,shell,Button,,,,text,onClick onKeyDown,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,383
+CTL-0893,shell,Button,,`More actions for ${pin.label}`,`quick-access-menu-btn-${pin.targetId}`,text,onClick,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,416
+CTL-0894,shell,PinToggle,,,,,onToggle,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,422
+CTL-0895,shell,button,Move up,,,button,onClick,Native,packages/ui/src/shell/NonHomeShell.tsx,454
+CTL-0896,shell,button,Move down,,,button,onClick,Native,packages/ui/src/shell/NonHomeShell.tsx,480
+CTL-0897,shell,button,Copy Link,,,button,onClick,Native,packages/ui/src/shell/NonHomeShell.tsx,506
+CTL-0898,shell,button,Unpin,,,button,onClick,Native,packages/ui/src/shell/NonHomeShell.tsx,531
+CTL-0899,shell,Button,Show My Work sidebar,,sidebar-expand-btn,text,onClick,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,665
+CTL-0900,shell,Button,Review subscription →,,,text,onClick,Ant Design or shared,packages/ui/src/shell/NonHomeShell.tsx,687
+CTL-0901,shell,Button,,isExpanded ? 'Restore companion width' : 'Expand companion width',ai-companion-expand-btn,text,onClick,Ant Design or shared,packages/ui/src/shell/PersistentAICompanion.tsx,85
+CTL-0902,shell,Button,—,Minimize AI companion,ai-companion-minimize-btn,text,onClick,Ant Design or shared,packages/ui/src/shell/PersistentAICompanion.tsx,96
+CTL-0903,shell,Button,,Close AI companion,ai-companion-close-btn,text,onClick,Ant Design or shared,packages/ui/src/shell/PersistentAICompanion.tsx,107
+CTL-0904,shell,button,AI &amp; Search,Reopen AI and Search conversation,ai-companion-floating-pill,button,onClick,Native,packages/ui/src/shell/PersistentAICompanion.tsx,154
+CTL-0905,shell,button,,Reopen AI and Search conversation,ai-companion-floating-icon,button,onClick,Native,packages/ui/src/shell/PersistentAICompanion.tsx,171
+CTL-0906,shell,Button,Project Dashboard,,project-dashboard-button,secondary,onClick,Ant Design or shared,packages/ui/src/shell/ProjectShell.tsx,90
+CTL-0907,shell,Button,← Back to Project,,project-dashboard-close,secondary,onClick,Ant Design or shared,packages/ui/src/shell/ProjectShell.tsx,94
+CTL-0908,shell,button,,,,button,onClick,Native,packages/ui/src/shell/ProjectShell.tsx,189
+CTL-0909,shell,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/shell/ProjectShell.tsx,211
+CTL-0910,storage,Button,Connect Storage,,connect-storage-btn,primary,onClick,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,169
+CTL-0911,storage,Button,Browse,,`browse-storage-${conn.id}`,,onClick,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,201
+CTL-0912,storage,Button,Reconnect,,,,onClick,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,210
+CTL-0913,storage,Button,Disconnect,,,,onClick,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,215
+CTL-0914,storage,Segmented,,,,,onChange,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,249
+CTL-0915,storage,Input,kind === 'local' ? 'e.g. Studio Projects Drive' : kind === 'nas' ? 'e.g. Studio NAS Share' : 'e.g. Studio Cloud Sync',,,,onChange,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,267
+CTL-0916,storage,Segmented,,,,,onChange,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,277
+CTL-0917,storage,Input,kind === 'nas' ? '\\\\NAS\\Studio\\Projects or /Volumes/Studio' : 'D:\\Studio\\Projects or /Users/Studio/Projects',,,,onChange,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,291
+CTL-0918,storage,Button,Browse,,,,onClick,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,297
+CTL-0919,storage,Button,Up,,,,onClick,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,317
+CTL-0920,storage,Button,Refresh,,,,onClick,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,325
+CTL-0921,storage,Button,,,,text,onClick,Ant Design or shared,packages/ui/src/storage/ConnectionsStorageWorkspace.tsx,364
+CTL-0922,tasks,Button,,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,154
+CTL-0923,tasks,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,157
+CTL-0924,tasks,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,218
+CTL-0925,tasks,Button,Save assignees,,,primary,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,221
+CTL-0926,tasks,Button,Change,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,242
+CTL-0927,tasks,Button,,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,256
+CTL-0928,tasks,Input,Optional note,Note for reassignment request,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,282
+CTL-0929,tasks,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,291
+CTL-0930,tasks,Button,Send request,,,primary,,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,294
+CTL-0931,tasks,Select,No Project,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,311
+CTL-0932,tasks,Button,Dismiss,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,356
+CTL-0933,tasks,Button,'+ Add reminder,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,382
+CTL-0934,tasks,Select,At a fixed date and time,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,457
+CTL-0935,tasks,Input,,,,datetime-local,onChange,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,465
+CTL-0936,tasks,Select,On the day 1 day before 2 days before 1 week before,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,476
+CTL-0937,tasks,Input,,,,time,onChange,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,484
+CTL-0938,tasks,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,495
+CTL-0939,tasks,Button,Save reminder,,,primary,,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,498
+CTL-0940,tasks,PopoverMenu,,,,,,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,606
+CTL-0941,tasks,Input.TextArea,,Edit comment,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,634
+CTL-0942,tasks,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,643
+CTL-0943,tasks,Button,Save,,,primary,,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,646
+CTL-0944,tasks,Button,Reply,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,663
+CTL-0945,tasks,Button,,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,692
+CTL-0946,tasks,Button,Cancel reply,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,729
+CTL-0947,tasks,Input.TextArea,Write a comment. Type @ to mention.,Write a comment,,,onChange onBlur onKeyDown,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,777
+CTL-0948,tasks,Button,Comment,,,primary,,Ant Design or shared,packages/ui/src/tasks/TaskDetailPanel.tsx,808
+CTL-0949,tasks,Select,,label,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskParts.tsx,116
+CTL-0950,tasks,Select,,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskParts.tsx,136
+CTL-0951,tasks,Input.TextArea,,,,,,Ant Design or shared,packages/ui/src/tasks/TaskParts.tsx,219
+CTL-0952,tasks,Input,,,,,,Ant Design or shared,packages/ui/src/tasks/TaskParts.tsx,221
+CTL-0953,tasks,DatePicker,Select Date,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskParts.tsx,236
+CTL-0954,tasks,Checkbox,,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskParts.tsx,263
+CTL-0955,tasks,Input,Find a Member or Team,Find a Member or Team,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskParts.tsx,282
+CTL-0956,tasks,Button,Review request,,review-reassignment-btn,primary,onClick,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,155
+CTL-0957,tasks,Button,Withdraw request,,withdraw-reassignment-btn,,onClick,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,168
+CTL-0958,tasks,Button,Request reassignment,,request-reassignment-btn,,onClick,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,181
+CTL-0959,tasks,Input.TextArea,Explain why this task needs reassignment...,Reason for requesting reassignment,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,209
+CTL-0960,tasks,Select,Select an eligible member,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,219
+CTL-0961,tasks,Button,Cancel,,,,onClick,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,237
+CTL-0962,tasks,Button,Decline request,,decline-reassignment-btn,,onClick,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,238
+CTL-0963,tasks,Button,Approve and reassign,,approve-reassignment-btn,primary,onClick,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,241
+CTL-0964,tasks,Select,Select an eligible member,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,255
+CTL-0965,tasks,Input.TextArea,Optional note for the requester...,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,266
+CTL-0966,tasks,Button,Add to Board,,add-task-to-board-btn,,onClick,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,331
+CTL-0967,tasks,Select,Select an authorised Board,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TaskReassignmentAndBoardControls.tsx,351
+CTL-0968,tasks,Button,'+ New Task,,new-task-btn,primary,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,256
+CTL-0969,tasks,Button,Clear filters,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,298
+CTL-0970,tasks,Button,Try again,,,,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,321
+CTL-0971,tasks,Button,Clear filters,,,,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,329
+CTL-0972,tasks,ContextMenu,,,,,onClose,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,632
+CTL-0973,tasks,Select,,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,690
+CTL-0974,tasks,Button,View ▾,,,,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,713
+CTL-0975,tasks,Checkbox,Show completed,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,756
+CTL-0976,tasks,Checkbox,,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,790
+CTL-0977,tasks,Button,,,,,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,794
+CTL-0978,tasks,Button,Restore Task,,,,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,845
+CTL-0979,tasks,Button,Use mine,,,,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,893
+CTL-0980,tasks,Button,Keep current,,,,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,896
+CTL-0981,tasks,Input,,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,996
+CTL-0982,tasks,Select,,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,1007
+CTL-0983,tasks,Input,,,,,,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,1035
+CTL-0984,tasks,Select,No Project,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,1037
+CTL-0985,tasks,DatePicker,Select Date,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,1055
+CTL-0986,tasks,DatePicker,Select Date,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,1063
+CTL-0987,tasks,Input.TextArea,,,,,onChange,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,1072
+CTL-0988,tasks,Button,Cancel,,,ghost,onClick,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,1081
+CTL-0989,tasks,Button,,,,primary,,Ant Design or shared,packages/ui/src/tasks/TasksWorkspace.tsx,1084
+CTL-0990,web-app,Button,Undo,,,ghost,onClick,Ant Design or shared,apps/web/src/App.tsx,2114
+CTL-0991,web-app,Button,Return to Sign in,,,primary,onClick,Ant Design or shared,apps/web/src/App.tsx,4475
+CTL-0992,web-app,Button,Sign out,,,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,4579
+CTL-0993,web-app,Button,Sign out,,,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,4590
+CTL-0994,web-app,Button,Go to Home,,deeplink-go-home-btn,primary,onClick,Ant Design or shared,apps/web/src/App.tsx,4600
+CTL-0995,web-app,Button,Retry if permitted,,`quarantine-retry-${q.opId}`,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,4848
+CTL-0996,web-app,Button,Discard,,`quarantine-discard-${q.opId}`,ghost,onClick,Ant Design or shared,apps/web/src/App.tsx,4856
+CTL-0997,web-app,Button,Back to Projects,,,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,4886
+CTL-0998,web-app,Button,Go to Home,,,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,4904
+CTL-0999,web-app,Tabs,,,,,onSelect,Ant Design or shared,apps/web/src/App.tsx,6767
+CTL-1000,web-app,Tabs,,,,,onSelect,Ant Design or shared,apps/web/src/App.tsx,6934
+CTL-1001,web-app,TextField,Name,,,,onChange,Ant Design or shared,apps/web/src/App.tsx,7051
+CTL-1002,web-app,TextField,Designation,,,,onChange,Ant Design or shared,apps/web/src/App.tsx,7057
+CTL-1003,web-app,TextField,Phone,,,,onChange,Ant Design or shared,apps/web/src/App.tsx,7062
+CTL-1004,web-app,Button,,,`home-layout-option-${opt.id}`,homeLayout === opt.id ? 'primary' : 'secondary',onClick,Ant Design or shared,apps/web/src/App.tsx,7130
+CTL-1005,web-app,Button,Populate 10+ Demo Items Across All Sections,,dev-seed-demo-btn,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,7148
+CTL-1006,web-app,Input,Search shortcuts,Search shortcuts,,search,onChange,Ant Design or shared,apps/web/src/App.tsx,7170
+CTL-1007,web-app,Select,Disabled,,,,onChange,Ant Design or shared,apps/web/src/App.tsx,7186
+CTL-1008,web-app,Button,Reset shortcuts to defaults,,,,onClick,Ant Design or shared,apps/web/src/App.tsx,7227
+CTL-1009,web-app,Button,Restart the guide,,help-restart-guide,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,7359
+CTL-1010,web-app,TextField,Search Help & Guides,,,,onChange,Ant Design or shared,apps/web/src/App.tsx,7364
+CTL-1011,web-app,Button,,,,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,7399
+CTL-1012,web-app,Button,Connect Storage,,open-connect-storage-from-project,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,8266
+CTL-1013,web-app,Button,Create New Folder,,new-project-mode-create,newProjectMode === 'create_new' ? 'primary' : 'secondary',onClick,Ant Design or shared,apps/web/src/App.tsx,8281
+CTL-1014,web-app,Button,Use Existing Folder,,new-project-mode-existing,newProjectMode === 'use_existing' ? 'primary' : 'secondary',onClick,Ant Design or shared,apps/web/src/App.tsx,8292
+CTL-1015,web-app,Select,,Storage destination,,,onChange,Ant Design or shared,apps/web/src/App.tsx,8317
+CTL-1016,web-app,Button,Up,,,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,8361
+CTL-1017,web-app,Button,,,,ghost,onClick,Ant Design or shared,apps/web/src/App.tsx,8394
+CTL-1018,web-app,TextField,Project name,,,,onChange,Ant Design or shared,apps/web/src/App.tsx,8425
+CTL-1019,web-app,Select,Ungrouped,Section (optional),,,onChange,Ant Design or shared,apps/web/src/App.tsx,8435
+CTL-1020,web-app,Select,Direct in Section,Subsection (optional),,,onChange,Ant Design or shared,apps/web/src/App.tsx,8456
+CTL-1021,web-app,Button,Cancel,,,secondary,onClick,Ant Design or shared,apps/web/src/App.tsx,8476
+CTL-1022,web-app,Button,,,confirm-new-project,primary,,Ant Design or shared,apps/web/src/App.tsx,8479
+CTL-1023,web-app,Select,Organisation Library,Project or Library,,,onChange,Ant Design or shared,apps/web/src/ask/WorkspaceFilePicker.tsx,77
+CTL-1024,web-app,Input,Filter files,Filter files,,search,onChange,Ant Design or shared,apps/web/src/ask/WorkspaceFilePicker.tsx,81
+CTL-1025,web-app,Checkbox,,,,,onChange,Ant Design or shared,apps/web/src/ask/WorkspaceFilePicker.tsx,84
+CTL-1026,web-app,Button,Cancel,,,secondary,onClick,Ant Design or shared,apps/web/src/ask/WorkspaceFilePicker.tsx,95
+CTL-1027,web-app,Button,,,,primary,onClick,Ant Design or shared,apps/web/src/ask/WorkspaceFilePicker.tsx,96
+CTL-1028,web-app,Select,All messages Mentions only Nothing,,,,onChange,Ant Design or shared,apps/web/src/chat/ChatSettingsPanels.tsx,47
+CTL-1029,web-app,Checkbox,Share read receipts,,,,onChange,Ant Design or shared,apps/web/src/chat/ChatSettingsPanels.tsx,54
+CTL-1030,web-app,Checkbox,Allow file uploads in Chat,,,,onChange,Ant Design or shared,apps/web/src/chat/ChatSettingsPanels.tsx,76
+CTL-1031,web-app,Select,,,,,onChange,Ant Design or shared,apps/web/src/chat/ChatSettingsPanels.tsx,83
+CTL-1032,web-app,Button,,,,pending === null ? 'primary' : 'danger',onClick,Ant Design or shared,apps/web/src/chat/ChatSettingsPanels.tsx,89
+CTL-1033,web-app,Button,Cancel,,,ghost,onClick,Ant Design or shared,apps/web/src/chat/ChatSettingsPanels.tsx,92
+CTL-1034,web-app,Button,Mark all as read,,notifications-mark-all-read,ghost,onClick,Ant Design or shared,apps/web/src/Notifications.tsx,72
+CTL-1035,web-app,Button,Clear read,,notifications-clear-read,ghost,onClick,Ant Design or shared,apps/web/src/Notifications.tsx,89
+CTL-1036,web-app,SegmentedControl,,,,,onChange,Ant Design or shared,apps/web/src/Notifications.tsx,109
+CTL-1037,web-app,Button,Mark as read,,,ghost,onClick,Ant Design or shared,apps/web/src/Notifications.tsx,177
+CTL-1038,web-app,Button,View All Notifications,,,ghost,onClick,Ant Design or shared,apps/web/src/Notifications.tsx,204
+CTL-1039,web-app,Button,,,,ghost,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,80
+CTL-1040,web-app,Button,New conversation,,,ghost,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,83
+CTL-1041,web-app,Button,Cancel,,,ghost,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,153
+CTL-1042,web-app,Button,Search again,,,,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,158
+CTL-1043,web-app,Button,Try again,,,,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,163
+CTL-1044,web-app,Button,Open Task,,,ghost,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,182
+CTL-1045,web-app,Button,Open Project,,,ghost,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,190
+CTL-1046,web-app,TextField,Conversation title,,,,onChange,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,262
+CTL-1047,web-app,Button,Save,,,primary,,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,267
+CTL-1048,web-app,Button,Cancel,,,ghost,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,270
+CTL-1049,web-app,Button,,,,ghost,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,276
+CTL-1050,web-app,Button,Rename,,,ghost,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,284
+CTL-1051,web-app,Button,Delete,,,ghost,onClick,Ant Design or shared,apps/web/src/WorkspaceConversation.tsx,294

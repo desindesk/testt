@@ -1,0 +1,409 @@
+{
+ "manifest": [
+  {
+   "set": "after-boards",
+   "file": "01-boards-empty.png",
+   "name": "boards-empty",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Stone references .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Pending Tasks 35 .cw-move-handle",
+     "button:button Move Pending Tasks 5 .cw-move-handle"
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Boards"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 44,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "10.5/600": 9,
+     "11.5/400": 9,
+     "12.5/400": 2
+    },
+    "controls": 78,
+    "primary": [
+     "+ New Board rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-boards",
+   "file": "02-board-templates.png",
+   "name": "board-templates",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Stone references .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Pending Tasks 35 .cw-move-handle",
+     "button:button Move Pending Tasks 5 .cw-move-handle"
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Boards"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 14,
+     "12/600": 1,
+     "14/400": 63,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "10.5/600": 21,
+     "11.5/400": 9,
+     "12.5/400": 2,
+     "16/600": 1,
+     "13.5/600": 12
+    },
+    "controls": 97,
+    "primary": [
+     "+ New Board rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "All rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)",
+     "Use Template rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-boards",
+   "file": "03-new-board.png",
+   "name": "new-board",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Stone references .cw-move-handle",
+     "button:button Move Courtyard material palette .cw-move-handle",
+     "button:button Move Pending Tasks 35 .cw-move-handle",
+     "button:button Move Pending Tasks 5 .cw-move-handle"
+    ],
+    "small": [],
+    "contrast": [],
+    "h": [
+     "H1 20/600 Boards"
+    ],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 46,
+     "13.5/400": 6,
+     "13/400": 7,
+     "20/600": 1,
+     "10.5/600": 9,
+     "11.5/400": 9,
+     "12.5/400": 2,
+     "16/600": 1
+    },
+    "controls": 83,
+    "primary": [
+     "+ New Board rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Open rgb(24, 33, 55)",
+     "Create Board rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-boards",
+   "file": "04-board-open.png",
+   "name": "board-open",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 40,
+     "13.5/400": 7,
+     "13/400": 6
+    },
+    "controls": 68,
+    "primary": [
+     "CWOS rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-boards",
+   "file": "05-board-item-picker.png",
+   "name": "board-item-picker",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 18,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 67,
+     "13.5/400": 7,
+     "13/400": 6,
+     "16/600": 1,
+     "11/400": 14
+    },
+    "controls": 96,
+    "primary": [
+     "CWOS rgb(24, 33, 55)",
+     "Projects rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)",
+     "Add rgb(24, 33, 55)"
+    ]
+   }
+  },
+  {
+   "set": "after-boards",
+   "file": "06-board-share.png",
+   "name": "board-share",
+   "note": "",
+   "persona": "lead",
+   "width": 1440,
+   "height": 900,
+   "theme": "light",
+   "mobile": false,
+   "url": "/",
+   "probe": {
+    "overflowX": 0,
+    "unnamed": [
+     "<input id=\"_r_j_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"list",
+     "<input id=\"_r_l_\" readonly=\"\" autocomplete=\"new-password\" class=\"ant-select-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"list"
+    ],
+    "native": [],
+    "small": [],
+    "contrast": [],
+    "h": [],
+    "btnH": [
+     24,
+     28,
+     31,
+     32,
+     36
+    ],
+    "radii": [
+     "0px",
+     "6px",
+     "9999px",
+     "4px",
+     "50%"
+    ],
+    "fonts": {
+     "20.88/700": 1,
+     "13/500": 4,
+     "13/600": 2,
+     "12/400": 2,
+     "12/600": 1,
+     "14/400": 44,
+     "13.5/400": 7,
+     "13/400": 6,
+     "16/600": 1,
+     "12.5/400": 1
+    },
+    "controls": 72,
+    "primary": [
+     "CWOS rgb(24, 33, 55)",
+     "Share rgb(24, 33, 55)"
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "bad": []
+}

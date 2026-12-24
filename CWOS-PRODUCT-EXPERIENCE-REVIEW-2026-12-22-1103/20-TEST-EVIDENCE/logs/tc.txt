@@ -1,0 +1,8 @@
+
+> creative-work-os@0.1.0 typecheck
+> tsc -b database packages/domain packages/api-contracts packages/sync-contracts packages/desktop-contracts packages/ui apps/api apps/worker apps/desktop apps/mobile && npm run typecheck --workspace=apps/web
+
+
+> @cwos/web@0.1.0 typecheck
+> tsc --noEmit
+

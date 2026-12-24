@@ -1,8 +1,14 @@
+import { useItemDrag } from '../components/useItemDrag';
 import React, { useMemo, useState } from 'react';
+import { moveItem } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { ListStatus, type ListLoadState } from '../components/Loading';
 import { ChevronIcon } from '../components/Icons';
 import { TextField } from '../components/InputsAndPills';
-import { ConfirmDialog, Dialog, MenuItem, PopoverMenu } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, Dialog, MenuItem, PopoverMenu } from '../components/Overlays';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { OverflowMenu } from '../components/OverflowMenu';
+import { PinToggle } from '../components/PinToggle';
 import { ContextualState } from '../components/StructureAndForms';
 import {
   ProjectBrowserItem,
@@ -10,6 +16,7 @@ import {
   ProjectSectionModel,
   ProjectSubsectionModel
 } from './ProjectsTypes';
+import { Select, Button as AntButton } from 'antd';
 
 const ProjectThumbnail: React.FC<{ name: string; thumbnailUrl?: string | null }> = ({
   name,
@@ -58,11 +65,18 @@ const ProjectThumbnail: React.FC<{ name: string; thumbnailUrl?: string | null }>
 };
 
 interface ProjectRowProps {
+  drag?: object;
   project: ProjectBrowserItem;
   readOnlyOrg: boolean;
+  isOffline?: boolean;
+  pinned?: boolean;
   onOpenProject: (projectId: string) => void;
+  onTogglePinProject?: (project: ProjectBrowserItem, currentlyPinned: boolean) => void;
   onOpenMove?: (project: ProjectBrowserItem) => void;
   onArchiveProject?: (project: ProjectBrowserItem) => void;
+  onExportProject?: (projectId: string, name: string) => void;
+  onCopyProjectLink?: (projectId: string) => void;
+  onAddProjectToBoard?: (projectId: string, name: string) => void;
   onRequestTrashProject?: (project: ProjectBrowserItem) => void;
   onRestoreProject?: (project: ProjectBrowserItem) => void;
 }
@@ -74,18 +88,40 @@ interface ProjectRowProps {
 const ProjectRowItem: React.FC<ProjectRowProps> = ({
   project,
   readOnlyOrg,
+  isOffline = false,
+  pinned = false,
   onOpenProject,
+  onTogglePinProject,
   onOpenMove,
   onArchiveProject,
+  onExportProject,
+  onCopyProjectLink,
+  onAddProjectToBoard,
   onRequestTrashProject,
-  onRestoreProject
+  onRestoreProject,
+  drag
 }) => {
+  const [contextAnchor, setContextAnchor] = useState<{ x: number; y: number } | null>(null);
   const lifecycle = project.lifecycle ?? 'active';
   const isFull = project.effectiveAccess === 'full' && !readOnlyOrg;
   const isPendingSync = Boolean(project.syncState && project.syncState !== 'server_accepted');
   const isTrashed = lifecycle === 'trashed';
 
+  const canPinProject = !readOnlyOrg && !isOffline && lifecycle !== 'trashed' && Boolean(onTogglePinProject);
   const menuItems: MenuItem[] = [];
+  if (canPinProject && onTogglePinProject) {
+    menuItems.push({
+      id: 'pin-toggle',
+      label: pinned ? 'Unpin' : 'Pin',
+      onSelect: () => onTogglePinProject(project, pinned)
+    });
+  }
+  if (onAddProjectToBoard && !isTrashed && !readOnlyOrg && !isOffline) menuItems.push({ id: 'board', label: 'Add to Board', onSelect: () => onAddProjectToBoard(project.id, project.name) });
+  if (onCopyProjectLink && !isTrashed) menuItems.push({ id: 'copy-link', label: 'Copy link', onSelect: () => onCopyProjectLink(project.id) });
+  // Reading out one's own work stays possible while the Organisation is read-only.
+  if (onExportProject && project.effectiveAccess === 'full' && !isTrashed && !isOffline) {
+    menuItems.push({ id: 'export', label: 'Export Project Data', onSelect: () => onExportProject(project.id, project.name) });
+  }
   if (isFull) {
     if (lifecycle === 'active') {
       if (onOpenMove) {
@@ -99,6 +135,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
           id: 'trash',
           label: 'Delete',
           danger: true,
+          deleteShortcut: true,
           onSelect: () => onRequestTrashProject(project)
         });
       }
@@ -115,6 +152,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
           id: 'trash',
           label: 'Delete',
           danger: true,
+          deleteShortcut: true,
           onSelect: () => onRequestTrashProject(project)
         });
       }
@@ -127,8 +165,17 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
     }
   }
 
+  const overflowItems = menuItems.filter((item) => item.id !== 'pin-toggle');
+
   return (
     <div
+      className="cw-pinnable-row cw-virtual-row"
+      {...drag}
+      onContextMenu={(event) => {
+        if (!menuItems.length) return;
+        event.preventDefault();
+        setContextAnchor({ x: event.clientX, y: event.clientY });
+      }}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -140,31 +187,20 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
         background: 'var(--cw-bg-surface)'
       }}
     >
-      <button
-        type="button"
-        data-testid={`project-row-${project.id}`}
-        disabled={isTrashed}
-        onClick={() => {
+      <AntButton type="text" data-testid={`project-row-${project.id}`} disabled={isTrashed} onKeyDown={(event) => {
+          if (!menuItems.length) return;
+          // Delete runs the row's Delete action, which asks for confirmation before moving the Project to Trash.
+          if (event.key === 'Delete' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+            const remove = menuItems.find((item) => item.deleteShortcut && !item.disabled);
+            if (remove) { event.preventDefault(); remove.onSelect(); return; }
+          }
+          const anchor = contextMenuKeyboardAnchor(event);
+          if (anchor) setContextAnchor(anchor);
+        }} onClick={() => {
           if (!isTrashed) {
             onOpenProject(project.id);
           }
-        }}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          padding: '4px',
-          border: 'none',
-          background: 'transparent',
-          color: 'var(--cw-text-primary)',
-          textAlign: 'left',
-          font: 'inherit',
-          cursor: isTrashed ? 'default' : 'pointer',
-          borderRadius: 'var(--cw-radius-sm)'
-        }}
-      >
+        }} style={{ justifyContent: 'flex-start', textAlign: 'start', flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
         <ProjectThumbnail name={project.name} thumbnailUrl={project.thumbnailUrl} />
         <span
           style={{
@@ -193,20 +229,41 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
             Awaiting sync
           </span>
         ) : null}
-      </button>
+      </AntButton>
 
-      {menuItems.length > 0 ? (
-        <PopoverMenu
-          triggerLabel="⋯"
-          ariaLabel={`More actions for ${project.name}`}
-          items={menuItems}
-        />
-      ) : null}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+        {canPinProject && onTogglePinProject ? (
+          <PinToggle
+            pinned={pinned}
+            itemLabel={project.name}
+            visibility="reveal"
+            testId={`project-pin-btn-${project.id}`}
+            onToggle={() => onTogglePinProject(project, pinned)}
+          />
+        ) : null}
+        {overflowItems.length > 0 ? (
+          <PopoverMenu
+            triggerLabel="⋯"
+            ariaLabel={`More actions for ${project.name}`}
+            items={overflowItems}
+          />
+        ) : null}
+      </div>
+      {contextAnchor ? <ContextMenu
+        open
+        x={contextAnchor.x}
+        y={contextAnchor.y}
+        ariaLabel={`Project actions for ${project.name}`}
+        items={menuItems}
+        onClose={() => setContextAnchor(null)}
+      /> : null}
     </div>
   );
 };
 
 export interface ProjectsBrowserViewProps {
+  loadState?: ListLoadState;
+  onReload?: () => void;
   mode: 'global' | 'my_projects';
   projects: ProjectBrowserItem[];
   sections: ProjectSectionModel[];
@@ -216,12 +273,15 @@ export interface ProjectsBrowserViewProps {
   canCreateProject: boolean;
   canManageHierarchy: boolean;
   readOnlyOrg: boolean;
+  isOffline?: boolean;
   expandedSections?: Record<string, boolean>;
   onToggleSection?: (sectionId: string) => void;
   expandedSubsections?: Record<string, boolean>;
   onToggleSubsection?: (subsectionId: string) => void;
   onOpenNewProject?: () => void;
   onOpenProject: (projectId: string) => void;
+  pinnedProjectIds?: ReadonlySet<string>;
+  onTogglePinProject?: (projectId: string, projectName: string, currentlyPinned: boolean) => Promise<void> | void;
   onCreateSection?: (name: string) => Promise<void> | void;
   onRenameSection?: (sectionId: string, name: string, expectedRevision: number) => Promise<void> | void;
   onDeleteSection?: (sectionId: string) => Promise<void> | void;
@@ -240,11 +300,16 @@ export interface ProjectsBrowserViewProps {
     expectedHierarchyRevision?: number
   ) => Promise<void> | void;
   onArchiveProject?: (projectId: string) => Promise<void> | void;
+  onExportProject?: (projectId: string, name: string) => void;
+  onCopyProjectLink?: (projectId: string) => void;
+  onAddProjectToBoard?: (projectId: string, name: string) => void;
   onTrashProject?: (projectId: string) => Promise<void> | void;
   onRestoreProject?: (projectId: string) => Promise<void> | void;
 }
 
 export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
+  loadState = 'ready',
+  onReload,
   mode,
   projects,
   sections,
@@ -254,12 +319,15 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   canCreateProject,
   canManageHierarchy,
   readOnlyOrg,
+  isOffline = false,
   expandedSections: controlledExpandedSections,
   onToggleSection,
   expandedSubsections: controlledExpandedSubsections,
   onToggleSubsection,
   onOpenNewProject,
   onOpenProject,
+  pinnedProjectIds,
+  onTogglePinProject,
   onCreateSection,
   onRenameSection,
   onDeleteSection,
@@ -269,6 +337,9 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   onReorderHierarchy,
   onMoveProject,
   onArchiveProject,
+  onExportProject,
+  onCopyProjectLink,
+  onAddProjectToBoard,
   onTrashProject,
   onRestoreProject
 }) => {
@@ -297,6 +368,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     }
   };
   const [newSectionName, setNewSectionName] = useState('');
+  const [addingSection, setAddingSection] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [moveTarget, setMoveTarget] = useState<ProjectBrowserItem | null>(null);
@@ -404,6 +476,26 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
   const hideEmptyBranches = mode === 'my_projects' || !canManageHierarchy;
 
+  // One drag carries either Projects, which change Section, or a Section, which changes position.
+  const drag = useItemDrag<{ project: ProjectBrowserItem } | { sectionId: string }>();
+  const canMove = (p: ProjectBrowserItem) => Boolean(onMoveProject) && p.effectiveAccess === 'full' && !readOnlyOrg && !isOffline && (p.lifecycle ?? 'active') === 'active';
+  const projectDrag = (p: ProjectBrowserItem) => drag.source(canMove(p), () => [{ project: p }]);
+  const placeTarget = (sectionId: string | null, subsectionId: string | null) => drag.target(`${sectionId}/${subsectionId}`,
+    ([item]) => {
+      if (!item) return null;
+      if ('sectionId' in item) return sectionId && !subsectionId && item.sectionId !== sectionId ? 'move' : null;
+      return (item.project.sectionId ?? null) !== sectionId || (item.project.subsectionId ?? null) !== subsectionId ? 'move' : null;
+    },
+    ([item]) => {
+      if (!item) return;
+      if ('project' in item) {
+        void onMoveProject?.(item.project.id, sectionId, subsectionId, item.project.hierarchyRevision);
+        return;
+      }
+      const ids = sortedSections.map((section) => section.id);
+      void onReorderHierarchy?.({ sectionIds: moveItem(ids, ids.indexOf(item.sectionId), ids.indexOf(sectionId!)) });
+    });
+
   const renderHierarchicalRows = () => {
     const renderedSections = sortedSections.map((sec, secIdx) => {
       const secSubs = sortedSubsections.filter((s) => s.sectionId === sec.id);
@@ -431,36 +523,21 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}
         >
           <div
+            {...drag.source(Boolean(showHierarchyControls && onReorderHierarchy && sortedSections.length > 1), () => [{ sectionId: sec.id }])}
+            {...placeTarget(sec.id, null)}
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '8px',
+              gap: 'var(--cw-space-2)',
               padding: '6px 4px',
               borderBottom: '1px solid var(--cw-border-subtle)'
             }}
           >
-            <button
-              type="button"
-              aria-expanded={isSecOpen}
-              onClick={() => toggleSection(sec.id)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--cw-text-secondary)',
-                font: 'inherit',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                padding: '2px 4px'
-              }}
-            >
+            <AntButton type="text" aria-expanded={isSecOpen} onClick={() => toggleSection(sec.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <ChevronIcon expanded={isSecOpen} />
               <span>{sec.name}</span>
-            </button>
+            </AntButton>
 
             {showHierarchyControls ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
@@ -537,8 +614,19 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                   key={p.id}
                   project={p}
                   readOnlyOrg={readOnlyOrg}
+                  isOffline={isOffline}
+                  pinned={Boolean(pinnedProjectIds?.has(p.id))}
                   onOpenProject={onOpenProject}
+                  onTogglePinProject={
+                    onTogglePinProject
+                      ? (proj, currentlyPinned) => void onTogglePinProject(proj.id, proj.name, currentlyPinned)
+                      : undefined
+                  }
+                  drag={projectDrag(p)}
                   onOpenMove={onMoveProject ? openMoveDialog : undefined}
+                  onExportProject={onExportProject}
+                  onCopyProjectLink={onCopyProjectLink}
+                  onAddProjectToBoard={onAddProjectToBoard}
                   onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
                   onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
                   onRestoreProject={onRestoreProject ? (proj) => void onRestoreProject(proj.id) : undefined}
@@ -556,6 +644,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                   <div
                     key={sub.id}
                     data-testid={`hierarchy-subsection-${sub.id}`}
+                    {...placeTarget(sec.id, sub.id)}
                     style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '4px' }}
                   >
                     <div
@@ -563,31 +652,14 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: '8px',
+                        gap: 'var(--cw-space-2)',
                         padding: '4px 4px'
                       }}
                     >
-                      <button
-                        type="button"
-                        aria-expanded={isSubOpen}
-                        onClick={() => toggleSubsection(sub.id)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          border: 'none',
-                          background: 'transparent',
-                          color: 'var(--cw-text-secondary)',
-                          font: 'inherit',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          padding: '2px 4px'
-                        }}
-                      >
+                      <AntButton type="text" aria-expanded={isSubOpen} onClick={() => toggleSubsection(sub.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                         <ChevronIcon expanded={isSubOpen} />
                         <span>{sub.name}</span>
-                      </button>
+                      </AntButton>
 
                       {showHierarchyControls ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -657,8 +729,19 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                               key={p.id}
                               project={p}
                               readOnlyOrg={readOnlyOrg}
+                              isOffline={isOffline}
+                              pinned={Boolean(pinnedProjectIds?.has(p.id))}
                               onOpenProject={onOpenProject}
+                              onTogglePinProject={
+                                onTogglePinProject
+                                  ? (proj, currentlyPinned) => void onTogglePinProject(proj.id, proj.name, currentlyPinned)
+                                  : undefined
+                              }
+                              drag={projectDrag(p)}
                               onOpenMove={onMoveProject ? openMoveDialog : undefined}
+                              onExportProject={onExportProject}
+                              onCopyProjectLink={onCopyProjectLink}
+                              onAddProjectToBoard={onAddProjectToBoard}
                               onArchiveProject={
                                 onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined
                               }
@@ -702,10 +785,11 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         ) : (
           renderedSections
         )}
-        {ungroupedProjects.length > 0 ? (
+        {ungroupedProjects.length > 0 || (drag.active && sortedSections.length > 0) ? (
           <section
             aria-label="Ungrouped Projects"
             data-testid="hierarchy-ungrouped"
+            {...placeTarget(null, null)}
             style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}
           >
             {hasAnyVisibleSections ? (
@@ -726,8 +810,19 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 key={p.id}
                 project={p}
                 readOnlyOrg={readOnlyOrg}
+                isOffline={isOffline}
+                pinned={Boolean(pinnedProjectIds?.has(p.id))}
                 onOpenProject={onOpenProject}
+                onTogglePinProject={
+                  onTogglePinProject
+                    ? (proj, currentlyPinned) => void onTogglePinProject(proj.id, proj.name, currentlyPinned)
+                    : undefined
+                }
+                drag={projectDrag(p)}
                 onOpenMove={onMoveProject ? openMoveDialog : undefined}
+                onExportProject={onExportProject}
+                onCopyProjectLink={onCopyProjectLink}
+                onAddProjectToBoard={onAddProjectToBoard}
                 onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
                 onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
                 onRestoreProject={onRestoreProject ? (proj) => void onRestoreProject(proj.id) : undefined}
@@ -751,8 +846,18 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           key={p.id}
           project={p}
           readOnlyOrg={readOnlyOrg}
+          isOffline={isOffline}
+          pinned={Boolean(pinnedProjectIds?.has(p.id))}
           onOpenProject={onOpenProject}
+          onTogglePinProject={
+            onTogglePinProject
+              ? (proj, currentlyPinned) => void onTogglePinProject(proj.id, proj.name, currentlyPinned)
+              : undefined
+          }
           onOpenMove={onMoveProject ? openMoveDialog : undefined}
+          onExportProject={onExportProject}
+          onCopyProjectLink={onCopyProjectLink}
+          onAddProjectToBoard={onAddProjectToBoard}
           onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
           onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
           onRestoreProject={onRestoreProject ? (proj) => void onRestoreProject(proj.id) : undefined}
@@ -773,111 +878,51 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '12px'
+          gap: 'var(--cw-space-3)'
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
           <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
             {mode === 'my_projects' ? 'My Projects' : 'Projects'}
           </h1>
           {mode === 'global' && onChangeLifecycleFilter ? (
-            <div
-              role="tablist"
-              aria-label="Project lifecycle filter"
-              style={{
-                display: 'inline-flex',
-                border: '1px solid var(--cw-border-subtle)',
-                borderRadius: 'var(--cw-radius-md)',
-                padding: '2px',
-                background: 'var(--cw-bg-subtle)',
-                gap: '2px'
-              }}
-            >
-              {(
-                [
-                  { id: 'active', label: 'Active' },
-                  { id: 'archived', label: 'Archived' },
-                  { id: 'trashed', label: 'Trash' }
-                ] as const
-              ).map((tab) => {
-                const selected = effectiveLifecycle === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    data-testid={`projects-filter-${tab.id}`}
-                    aria-selected={selected}
-                    onClick={() => onChangeLifecycleFilter(tab.id)}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      border: 'none',
-                      background: selected ? 'var(--cw-bg-surface)' : 'transparent',
-                      color: selected ? 'var(--cw-text-primary)' : 'var(--cw-text-secondary)',
-                      font: 'inherit',
-                      fontSize: '12px',
-                      fontWeight: selected ? 600 : 500,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              ariaLabel="Project lifecycle filter"
+              size="sm"
+              value={effectiveLifecycle}
+              onChange={onChangeLifecycleFilter}
+              options={[
+                { id: 'active', label: 'Active', testId: 'projects-filter-active' },
+                { id: 'archived', label: 'Archived', testId: 'projects-filter-archived' },
+                { id: 'trashed', label: 'Trash', testId: 'projects-filter-trashed' }
+              ]}
+            />
           ) : null}
         </div>
 
-        {mode === 'global' && canCreateProject && onOpenNewProject ? (
-          <Button
-            variant="primary"
-            size="sm"
-            data-testid="new-project-button"
-            onClick={onOpenNewProject}
-          >
-            + New Project
-          </Button>
-        ) : null}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
+          {mode === 'global' && canCreateProject && onOpenNewProject ? (
+            <Button
+              variant="primary"
+              size="sm"
+              data-testid="new-project-button"
+              onClick={onOpenNewProject}
+            >
+              + New Project
+            </Button>
+          ) : null}
+          {showHierarchyControls && onCreateSection ? (
+            <OverflowMenu
+              label="Projects page actions"
+              actions={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]}
+            />
+          ) : null}
+        </div>
       </div>
 
-      {showHierarchyControls && onCreateSection ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-          <input
-            aria-label="New section name"
-            value={newSectionName}
-            onChange={(e) => setNewSectionName(e.target.value)}
-            placeholder="New section..."
-            style={{
-              padding: '6px 10px',
-              borderRadius: 'var(--cw-radius-md)',
-              border: '1px solid var(--cw-border-strong)',
-              background: 'var(--cw-bg-surface)',
-              color: 'var(--cw-text-primary)',
-              font: 'inherit',
-              fontSize: '13px',
-              minWidth: '200px'
-            }}
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="add-section-btn"
-            disabled={busy || !newSectionName.trim()}
-            onClick={() => {
-              const trimmed = newSectionName.trim();
-              if (!trimmed) return;
-              setNewSectionName('');
-              setBusy(true);
-              Promise.resolve(onCreateSection(trimmed)).finally(() => setBusy(false));
-            }}
-          >
-            + Section
-          </Button>
-        </div>
-      ) : null}
-
-      {effectiveLifecycle === 'active' ? (
+      {projects.length === 0 && loadState !== 'ready' ? (
+        <ListStatus state={loadState} label="Projects" rowHeight={48} onRetry={onReload} />
+      ) : effectiveLifecycle === 'active' ? (
         visibleProjects.length === 0 && (hideEmptyBranches || sortedSections.length === 0) ? (
           <ContextualState
             kind="empty"
@@ -918,34 +963,27 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         description="A Project has one shared location in the Organisation hierarchy."
         onClose={() => setMoveTarget(null)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <label htmlFor="cw-move-section" style={{ fontSize: '13px', fontWeight: 500 }}>
               Section
             </label>
-            <select
+            <Select
               id="cw-move-section"
               value={moveSectionId}
-              onChange={(e) => {
-                setMoveSectionId(e.target.value);
+              onChange={(value: string) => {
+                setMoveSectionId(value);
                 setMoveSubsectionId('');
               }}
-              style={{
-                padding: '8px 10px',
-                borderRadius: 'var(--cw-radius-md)',
-                border: '1px solid var(--cw-border-strong)',
-                background: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                font: 'inherit'
-              }}
+              style={{ minWidth: 120 }}
             >
-              <option value="">Ungrouped</option>
+              <Select.Option value="">Ungrouped</Select.Option>
               {sortedSections.map((sec) => (
-                <option key={sec.id} value={sec.id}>
+                <Select.Option key={sec.id} value={sec.id}>
                   {sec.name}
-                </option>
+                </Select.Option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {moveSectionId && modalSubsections.length > 0 ? (
@@ -953,30 +991,23 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
               <label htmlFor="cw-move-subsection" style={{ fontSize: '13px', fontWeight: 500 }}>
                 Subsection (optional)
               </label>
-              <select
+              <Select
                 id="cw-move-subsection"
                 value={moveSubsectionId}
-                onChange={(e) => setMoveSubsectionId(e.target.value)}
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 'var(--cw-radius-md)',
-                  border: '1px solid var(--cw-border-strong)',
-                  background: 'var(--cw-bg-surface)',
-                  color: 'var(--cw-text-primary)',
-                  font: 'inherit'
-                }}
+                onChange={(value: string) => setMoveSubsectionId(value)}
+                style={{ minWidth: 120 }}
               >
-                <option value="">Direct in Section</option>
+                <Select.Option value="">Direct in Section</Select.Option>
                 {modalSubsections.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
+                  <Select.Option key={sub.id} value={sub.id}>
                     {sub.name}
-                  </option>
+                  </Select.Option>
                 ))}
-              </select>
+              </Select>
             </div>
           ) : null}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setMoveTarget(null)}>
               Cancel
             </Button>
@@ -987,19 +1018,44 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         </div>
       </Dialog>
 
+      <Dialog open={addingSection} title="Add Section" onClose={() => setAddingSection(false)}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = newSectionName.trim();
+            if (!trimmed || busy || !onCreateSection) return;
+            setBusy(true);
+            Promise.resolve(onCreateSection(trimmed))
+              .then(() => setAddingSection(false))
+              .finally(() => setBusy(false));
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
+        >
+          <TextField label="Section name" value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} required />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
+            <Button variant="secondary" onClick={() => setAddingSection(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" data-testid="add-section-btn" disabled={busy || !newSectionName.trim()}>
+              Add Section
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
       <Dialog
         open={Boolean(addSubTarget)}
         title={addSubTarget ? `Add Subsection in ${addSubTarget.name}` : 'Add Subsection'}
         onClose={() => setAddSubTarget(null)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Subsection name"
             value={addSubName}
             onChange={(e) => setAddSubName(e.target.value)}
             required
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setAddSubTarget(null)}>
               Cancel
             </Button>
@@ -1025,14 +1081,14 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         title="Rename Section"
         onClose={() => setRenameSectionTarget(null)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Section name"
             value={renameSectionValue}
             onChange={(e) => setRenameSectionValue(e.target.value)}
             required
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setRenameSectionTarget(null)}>
               Cancel
             </Button>
@@ -1064,14 +1120,14 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         title="Rename Subsection"
         onClose={() => setRenameSubTarget(null)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Subsection name"
             value={renameSubValue}
             onChange={(e) => setRenameSubValue(e.target.value)}
             required
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setRenameSubTarget(null)}>
               Cancel
             </Button>

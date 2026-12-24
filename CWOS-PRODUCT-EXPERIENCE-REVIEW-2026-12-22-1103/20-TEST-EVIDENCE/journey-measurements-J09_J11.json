@@ -1,0 +1,28 @@
+[
+ {
+  "id": "J09",
+  "title": "Create a references Board and add a Project file",
+  "persona": "lead",
+  "clicks": 7,
+  "fields": 1,
+  "keys": 0,
+  "dialogs": 2,
+  "result": "completed",
+  "note": "cards on canvas: 1",
+  "ms": 5086,
+  "errors": []
+ },
+ {
+  "id": "J11",
+  "title": "Work offline, then reconnect",
+  "persona": "lead",
+  "clicks": 5,
+  "fields": 1,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "completed",
+  "note": "offline shown: true; message: ",
+  "ms": 5182,
+  "errors": []
+ }
+]

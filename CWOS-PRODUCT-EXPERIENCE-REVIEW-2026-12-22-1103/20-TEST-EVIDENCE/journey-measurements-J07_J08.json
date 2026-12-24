@@ -1,0 +1,26 @@
+[
+ {
+  "id": "J07",
+  "title": "Create, assign and complete a Task",
+  "persona": "lead",
+  "clicks": 6,
+  "fields": 1,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "STOPPED",
+  "note": "visible in My Work after creation: 1 locator.click: Timeout 6000ms exceeded. Call log: \u001b[2m  - waiting for locator('.ant-select-item-option').filter({ hasText: 'Completed' }).last()\u001b[22m",
+  "errors": []
+ },
+ {
+  "id": "J08",
+  "title": "Prepare a Meeting and add a follow-up Task",
+  "persona": "lead",
+  "clicks": 4,
+  "fields": 0,
+  "keys": 0,
+  "dialogs": 0,
+  "result": "STOPPED",
+  "note": " locator.fill: Timeout 6000ms exceeded. Call log: \u001b[2m  - waiting for getByLabel('Minutes').first()\u001b[22m",
+  "errors": []
+ }
+]
