@@ -50,7 +50,7 @@ test('work', async ({ page, request }) => {
   await start(page, request);
   await page.goto('/my-work/tasks');
   await snap(page, 'UX-119-tasks', () => page.getByText('Issue tender drawings').first().waitFor());
-  await snap(page, 'UX-121-many-tasks', async () => { const rows = page.locator('[data-row]'); await rows.nth(0).click({ modifiers: ['Control'], position: { x: 300, y: 10 } }); await rows.nth(1).click({ modifiers: ['Control'], position: { x: 300, y: 10 } }); });
+  await snap(page, 'UX-121-many-tasks', async () => { const rows = page.locator('[data-row]'); await rows.nth(0).click({ modifiers: ['Control'], position: { x: 250, y: 10 } }); await rows.nth(1).click({ modifiers: ['Control'], position: { x: 250, y: 10 } }); });
   await page.reload();
   await snap(page, 'UX-120-new-task', () => page.getByRole('button', { name: /New Task/ }).first().click());
   await page.goto('/my-work/tasks');
@@ -74,6 +74,10 @@ test('places', async ({ page, request }) => {
   await snap(page, 'UX-133-members', () => page.getByRole('button', { name: /Manage Members/ }).click());
   await page.goto('/contacts'); await snap(page, 'UX-134-contacts');
   await snap(page, 'UX-134-add-person', () => page.getByRole('button', { name: /Add Person/ }).click());
+  const { boards } = (await (await page.request.get('/v1/visual-boards')).json()) as { boards: Array<{ id: string; name: string }> };
+  for (const [i, board] of boards.entries()) for (const [n, kind, color] of [[0, 'sticky_note', '#FFF4C4'], [1, 'image', null], [2, 'swatch', '#A184E3'], [3, 'note', null], [4, 'text', null]] as const) {
+    await page.request.post(`/v1/visual-boards/${board.id}/items`, { data: { kind, x: 40 + ((n * 2 + i) % 5) * 250, y: 40 + (n % 3) * 170, width: 220, height: 130, payload: { title: 'Study', text: 'Study', color, hex: color } } });
+  }
   await page.goto('/my-work/boards'); await snap(page, 'UX-130-boards', () => page.waitForTimeout(600));
   await snap(page, 'UX-132-templates', () => page.getByTestId('boards-templates-btn').click());
   await page.keyboard.press('Escape');
@@ -92,6 +96,8 @@ test('places', async ({ page, request }) => {
   await page.goto('/my-work/tasks'); await snap(page, 'UX-141-help-for-this-page', () => page.getByTestId('page-help').click());
   await page.goto('/org-settings/connections'); await snap(page, 'UX-101-connections');
   await page.goto('/org-settings/billing'); await snap(page, 'UX-142-billing');
+  const { activeMembership } = (await (await page.request.get('/v1/auth/bootstrap')).json()) as { activeMembership: { orgId: string } };
+  await request.post('/__test/seed-notification', { data: { orgId: activeMembership.orgId, recipientEmail: 'asha.rao@meridian.test', title: 'Task assigned: Issue tender drawings', body: 'Due tomorrow in Courtyard House.', category: 'task_assignment' } });
   await page.goto('/projects'); await snap(page, 'UX-138-notifications', async () => { await page.getByRole('button', { name: /^Notifications/ }).first().click(); await page.getByRole('region', { name: 'Notification Centre' }).getByRole('button', { name: /^Actions for/ }).first().click(); });
 });
 

@@ -45,7 +45,7 @@ const step = async (name, run) => { try { await run(); steps.push(`PASS  ${name}
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: 1440, height: 900 }).catch(() => undefined);
-    const shot = (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
+    const shot = async (name) => { await page.waitForTimeout(450); return page.screenshot({ path: path.join(out, `${name}.png`) }); };
     await electron.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, studio);
 
     await step('Sign up, verify and make an Organisation', async () => {

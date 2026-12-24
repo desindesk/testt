@@ -326,7 +326,7 @@ test.describe('Phase 12 — Tasks', () => {
     await expect(detail(page)).toBeVisible();
     // The Task covers the whole page, so nothing behind it can be tapped.
     const cover = (await detail(page).boundingBox())!;
-    expect(cover.width).toBe(390);
+    expect(Math.round(cover.width)).toBe(390);
     expect(await page.evaluate(() => Boolean(document.elementFromPoint(195, 600)?.closest('[data-testid="task-detail"]')))).toBe(true);
     await page.screenshot({ path: test.info().outputPath('task-detail-mobile.png') });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

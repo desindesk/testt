@@ -579,10 +579,15 @@ export interface SettingsMenuProps {
 }
 
 /** Settings, Profile and Help have their own menu instead of the My Work sidebar (UX-114). */
-const SettingsMenu: React.FC<SettingsMenuProps> = ({ title, backLabel, onBack, groups }) => (
+const SettingsMenu: React.FC<SettingsMenuProps> = ({ title, backLabel, onBack, groups }) => {
+  const nav = React.useRef<HTMLElement>(null);
+  const open = groups.flatMap((group) => group.items).find((item) => item.active)?.id;
+  // On a phone the menu is one row that scrolls sideways, so the open page is brought into view.
+  React.useEffect(() => { nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [open]);
+  return (
   <aside className="cw-sidebar cw-settings-menu" data-open="true" aria-label={`${title} menu`}>
     <Button type="text" className="cw-sidebar-nav-btn" data-testid="settings-back" onClick={onBack}><ArrowLeft size={14} /><span>{backLabel}</span></Button>
-    <nav aria-label={title}>
+    <nav ref={nav} aria-label={title}>
       {groups.map((group, index) => (
         <div key={group.label ?? index}>
           {group.label ? <h2 className="cw-sidebar-heading">{group.label}</h2> : null}
@@ -593,7 +598,8 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ title, backLabel, onBack, g
       ))}
     </nav>
   </aside>
-);
+  );
+};
 
 export interface NonHomeShellProps {
   /** Set on settings pages. The My Work sidebar is then not shown. */
