@@ -280,5 +280,6 @@ Branch `suggestions`. Reports, checklist and pictures: `audit-output/CWOS-EXPLOR
 - **Made:** new names, the Projects page without Stage, Progress and Owner, fixed Project tabs, Overview with Notes and Documents, one Explorer for Workspace and Project Work Space, List and Gallery, personal files (`personal_workspace`, migration 0027), Add to Projects and Add from Workspace, the contents of registered folders in a browser (migration 0028), Undo for every Remove, rename and cover of a Project, Pin for more records.
 - **Checked:** 284 unit, 128 integration, 17 security, 51 browser tests, 28 of 28 desktop steps in Electron on Linux, three of them with a separate browser on the same server. Native: 45 pass, 2 fail because of this computer.
 - **Built:** both Windows installers, not signed and never started on Windows.
+- **Board cards:** `PATCH /v1/boards/:id/placements/:id/progress` wrote to columns and a table that do not exist. It now goes through the services of files and Tasks. No screen of the app calls it at the moment. 129 integration tests pass.
 - **Evidence:** `audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/`, start with `01-IMPLEMENTATION-SUMMARY.md`.
 - **Next:** the owner sends the two pictures and `CWOS-Explorer.html`, and tries the Local Demo on Windows.

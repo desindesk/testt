@@ -52,6 +52,7 @@ import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { MeetingsModule, MeetingsService } from '../meetings/meetings.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { SourcesModule, SourcesService } from '../sources/sources.module';
 import { TasksModule, TasksService } from '../tasks/tasks.module';
 import { VisualBoardsController, VisualBoardsService } from './visual-boards.service';
 
@@ -78,6 +79,7 @@ export class BoardsPinsService {
     private readonly policy: PolicyService,
     private readonly visualBoards: VisualBoardsService,
     private readonly tasks: TasksService,
+    private readonly sources: SourcesService,
     private readonly meetings: MeetingsService
   ) {}
 
@@ -1291,88 +1293,19 @@ export class BoardsPinsService {
       );
     }
 
+    // The record's own service writes the value, so access, revisions and notices are the same as on its own page.
+    const saved = { placementId: placement.id, targetKind: placement.target_kind, targetId: placement.target_id, projectId: placement.project_id, progress: nextValue };
     if (placement.target_kind === 'work_space_file') {
-      if (!(BOARD_WORK_SPACE_PROGRESS_VALUES as readonly string[]).includes(nextValue)) {
-        throw new DomainError('VALIDATION_ERROR', `Invalid Work Space Progress value: ${nextValue}`);
-      }
-      if (!placement.project_id) {
-        throw new DomainError('FORBIDDEN', 'Source Project context could not be established');
-      }
-      const access = await this.policy.resolveEffectiveProjectAccess(
-        null,
-        auth,
-        placement.project_id
-      );
-      if (
-        access.projectLifecycle !== 'active' ||
-        (access.effective.level !== 'edit' && access.effective.level !== 'full')
-      ) {
-        throw new DomainError('FORBIDDEN', 'Edit or Full Access on the active source Project is required to update Progress');
-      }
-      // Update authoritative Work Space metadata without touching physical file bytes or Board updated_at
-      await this.db.query(
-        `UPDATE source_inclusions
-            SET progress = $1, updated_at = NOW(), row_revision = row_revision + 1
-          WHERE id = $2 AND org_id = $3 AND project_id = $4 AND section_scope = 'work_space'`,
-        [nextValue, placement.target_id, actor.orgId, placement.project_id]
-      );
-      return {
-        placementId: placement.id,
-        targetKind: placement.target_kind,
-        targetId: placement.target_id,
-        projectId: placement.project_id,
-        progress: nextValue
-      };
+      const progress = BOARD_WORK_SPACE_PROGRESS_VALUES.find((value) => value === nextValue);
+      if (!progress) throw new DomainError('VALIDATION_ERROR', `Invalid Work Space Progress value: ${nextValue}`);
+      await this.sources.updateSectionMetadata(auth, placement.target_id, { progress });
+      return saved;
     }
-
-    // target_kind === 'task'
-    if (!(BOARD_TASK_STATUS_VALUES as readonly string[]).includes(nextValue)) {
-      throw new DomainError('VALIDATION_ERROR', `Invalid Task status value: ${nextValue}`);
-    }
-    const taskRes = await this.db.query<{
-      id: string;
-      project_id: string | null;
-      created_by_account_id: string;
-      lifecycle: string;
-    }>(
-      `SELECT id, project_id, created_by_account_id, lifecycle
-         FROM tasks
-        WHERE id = $1 AND org_id = $2`,
-      [placement.target_id, actor.orgId]
-    );
-    const task = taskRes.rows[0];
-    if (!task || task.lifecycle !== 'active') {
-      throw new DomainError('NOT_FOUND', 'Active source Task not found');
-    }
-    if (task.project_id) {
-      const access = await this.policy.resolveEffectiveProjectAccess(
-        null,
-        auth,
-        task.project_id
-      );
-      if (
-        access.projectLifecycle !== 'active' ||
-        (access.effective.level !== 'edit' && access.effective.level !== 'full')
-      ) {
-        throw new DomainError('FORBIDDEN', 'Edit or Full Access on the active source Project is required to update Task status');
-      }
-    } else if (task.created_by_account_id !== actor.accountId) {
-      throw new DomainError('FORBIDDEN', 'Only the Task owner may update this personal Task');
-    }
-    // Update authoritative Task status without touching Board updated_at
-    await this.db.query(
-      `UPDATE tasks
-          SET status = $1, updated_at = NOW(), row_revision = row_revision + 1
-        WHERE id = $2 AND org_id = $3`,
-      [nextValue, task.id, actor.orgId]
-    );
-    return {
-      placementId: placement.id,
-      targetKind: placement.target_kind,
-      targetId: task.id,
-      projectId: task.project_id,
-      progress: nextValue
-    };
+    const status = BOARD_TASK_STATUS_VALUES.find((value) => value === nextValue);
+    if (!status) throw new DomainError('VALIDATION_ERROR', `Invalid Task status value: ${nextValue}`);
+    const { task } = await this.tasks.getTaskDetails(auth, placement.target_id);
+    await this.tasks.updateTask(auth, task.id, { status: status === 'to_do' ? 'open' : status, expectedRevision: task.rowRevision, baseFieldRevisions: task.fieldRevisions });
+    return { ...saved, projectId: task.projectId };
   }
 
   async removePinByTarget(auth: AuthenticatedRequestContext, targetKind: string, targetId: string) {
@@ -1602,7 +1535,7 @@ export class PinsController {
 }
 
 @Module({
-  imports: [PolicyModule, TasksModule, MeetingsModule],
+  imports: [PolicyModule, TasksModule, MeetingsModule, SourcesModule],
   controllers: [BoardsController, PinsController, VisualBoardsController],
   providers: [BoardsPinsService, VisualBoardsService],
   exports: [BoardsPinsService, VisualBoardsService]
