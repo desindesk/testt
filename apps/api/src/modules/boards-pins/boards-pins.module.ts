@@ -518,7 +518,7 @@ export class BoardsPinsService {
       }
     };
 
-    await loadSourceScope('Project Work Space', 'work_space', 'work_space_file', 'work_space_folder');
+    await loadSourceScope('Files', 'work_space', 'work_space_file', 'work_space_folder');
     await loadSourceScope('Project Documents', 'project_documents', 'project_document', 'project_document');
     await loadSourceScope('Project Library', 'project_library', 'project_library_item', 'project_library_item');
     await loadSourceScope('Library', 'organisation_library', 'organisation_library_item', 'organisation_library_item');

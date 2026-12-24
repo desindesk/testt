@@ -9,7 +9,7 @@ export type BoardListSort = 'name_asc' | 'name_desc' | 'last_edited_desc' | 'cus
 /** Exact 12 Browse labels for the Universal Add Items picker (UX §20A.5) */
 export const BOARD_BROWSE_CATEGORIES = [
   'Projects',
-  'Project Work Space',
+  'Files',
   'Project Documents',
   'Project Notes',
   'Tasks',

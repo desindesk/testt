@@ -59,7 +59,7 @@ const ChooseFilesDialog: React.FC<{ load: () => Promise<AttachableFile[]>; attac
       <Input autoFocus allowClear prefix={<SearchIcon size={14} />} aria-label="Search files" placeholder="Search files" value={search} onChange={(event) => setSearch(event.target.value)} />
       {failed ? <p role="alert" className="cw-error-text">{failed} <Button variant="ghost" onClick={() => setAttempt(attempt + 1)}>Try again</Button></p>
         : !files ? <LoadingRows label="Reading the files" rowHeight={36} />
-          : !found.length ? <p className="cw-note">{files.length ? 'No file has this name.' : 'This Project has no files yet. Add a folder in Project Work Space first.'}</p>
+          : !found.length ? <p className="cw-note">{files.length ? 'No file has this name.' : 'This Project has no files yet. Add a folder in Files first.'}</p>
             : (
               <div className="cw-project-choices" role="group" aria-label="Files">
                 {found.slice(0, 200).map((file) => (
@@ -118,7 +118,7 @@ export const NoteAttachments: React.FC<{
       { id: 'attach-computer-file', label: 'File on this computer…', onSelect: run(async (note) => { const picked = await here.pick(); if (picked?.length) settle(await here.link(note, picked), picked.length, note); }) },
       { id: 'attach-copy', label: 'Save a copy in the Project…', onSelect: run(async () => {
         const { places, last } = await here.loadPlaces();
-        if (!places.length) throw new Error('This Project has no folder that can be reached. Add one in Project Work Space first.');
+        if (!places.length) throw new Error('This Project has no folder that can be reached. Add one in Files first.');
         const files = await here.pick();
         if (files?.length) setSaving({ files, places, last });
       }) }

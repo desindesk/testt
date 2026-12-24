@@ -236,7 +236,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>Up Next</h2>
           {onOpenSchedule ? (
             <AntButton type="text" className="cw-text-link" onClick={onOpenSchedule}>
-              Project Schedule
+              Open Schedule
             </AntButton>
           ) : null}
         </div>
@@ -276,11 +276,11 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         )}
       </div>
           ) },
-          { id: 'work_space', label: 'Project Work Space', required: true, content: (
+          { id: 'work_space', label: 'Files', required: true, content: (
       <div className="cw-dash-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
-            Project Work Space ({data.workSpace.totalFiles === 1 ? '1 file' : `${data.workSpace.totalFiles} files`})
+            Files ({data.workSpace.totalFiles})
           </h2>
           {onOpenWorkSpace ? <AntButton type="text" className="cw-text-link" onClick={onOpenWorkSpace}>{data.workSpace.hasSources ? 'Open files' : 'Add files'}</AntButton> : null}
         </div>
@@ -296,7 +296,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         ) : null}
 
         {data.workSpace.totalFiles === 0 ? (
-          <div style={{ color: 'var(--cw-text-secondary)' }}>No files in Project Work Space yet.</div>
+          <div style={{ color: 'var(--cw-text-secondary)' }}>No files in this Project yet.</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 'var(--cw-space-4)' }}>
             <DistributionChart

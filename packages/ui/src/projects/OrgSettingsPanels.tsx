@@ -339,7 +339,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
             General — Studio Stages (Optional)
           </h2>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Approved Stages appear in Project Work Space Stage selectors and Dashboard summaries.
+            A Stage says how far a file is, for example Concept or Approved. People choose from this list in the Files of a Project.
             Leave empty if your studio does not require Stages.
           </p>
         </div>

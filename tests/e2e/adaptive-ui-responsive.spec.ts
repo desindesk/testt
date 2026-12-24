@@ -44,7 +44,7 @@ test('Every destination fits every target width', async ({ page, request }, info
     Boards: sidebar('boards'), Tasks: sidebar('tasks'), Schedule: sidebar('schedule'), Meetings: sidebar('meetings'),
     Chat: async () => { await openChat(page); },
     Projects: nav('projects'),
-    'Project Work Space': inProject(),
+    'Files of a Project': inProject(),
     'Project Overview': inProject(async () => { await openTab(page, 'about'); }),
     'Project Dashboard': inProject(async () => { await page.getByTestId('project-dashboard-button').click(); }),
     Library: nav('library'), People: nav('people'), Contacts: nav('contacts'), 'Organisation Settings': nav('org_settings'),

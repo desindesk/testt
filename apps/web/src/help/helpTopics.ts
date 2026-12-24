@@ -51,7 +51,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'details_tiles',
     category: 'Projects and files',
     title: 'List and Gallery',
-    summary: 'Open View to choose List or Gallery. In Workspace and Project Work Space one click chooses a file or folder, and a double click or Enter opens it. In List, folders unfold with the arrow beside them; choose a column name to sort, and drag the line beside it to change the width. Gallery shows one folder at a time, like Tiles in Windows. View also holds what is shown, Expand All, Collapse All and Reset View. Projects, Workspace and Project Work Space each remember your view.',
+    summary: 'Open View to choose List or Gallery. In Workspace and in the Files of a Project one click chooses a file or folder, and a double click or Enter opens it. In List, folders unfold with the arrow beside them; choose a column name to sort, and drag the line beside it to change the width. Gallery shows one folder at a time, like Tiles in Windows. View also holds what is shown, Expand All, Collapse All and Reset View. Projects, Workspace and Files each remember your view.',
     pages: ['projects', 'work_space', 'workspace']
   },
   {
@@ -99,7 +99,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'project_tabs',
     category: 'Projects and files',
     title: 'The tabs of a Project',
-    summary: 'Every Project has the same tabs in the same order: Project Work Space, Overview, Project Tasks, Project Meetings, Project Library and Project Schedule. Overview holds the description, Notes, Documents and key facts. More holds Team, Contacts and Export Project Data. In a narrow window the last tabs move under More. The Dashboard button beside the name shows the figures of the Project.',
+    summary: 'Every Project has the same tabs in the same order: Files, Overview, Tasks, Meetings, Library and Schedule. They show what belongs to this Project only. Overview holds the description, Notes, Documents and key facts. More holds Team, Contacts and Export Project Data. In a narrow window the last tabs move under More. The Dashboard button beside the name shows the figures of the Project.',
     pages: ['work_space', 'about', 'notes', 'documents']
   },
   {
@@ -162,7 +162,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'view_filter',
     category: 'Projects and files',
     title: 'Search, sort and filter a list',
-    summary: 'Sort and filters are under View. Search is above the list; in Project Work Space open it from the three dots or press Ctrl+F in the list. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
+    summary: 'Sort and filters are under View. Search is above the list; in the Files of a Project open it from the three dots or press Ctrl+F in the list. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
     pages: ['work_space', 'library', 'tasks']
   },
   {
@@ -312,7 +312,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'inline_studio_stages',
     pages: ['work_space'],
     category: 'Projects and files',
-    title: 'Add a Stage from Project Work Space',
+    title: 'Add a Stage from the Files of a Project',
     summary: 'Open the Stage control of a file and choose Add Stage. Type a name and press Enter. Press Escape or Cancel to go back without adding it. The new Stage is available across every Project in your Organisation. Names must be unique.'
   },
   {
@@ -405,7 +405,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Projects and files',
     title: 'The Files area stays in place',
     summary:
-      "Project Work Space is each Project's Files area. It is always the first Project section and cannot be moved or hidden, so your files are always in the same place. You can still create, rename, move and organise files and folders in it as usual. Press Alt+Shift+W in a Project to go straight to it."
+      "Files is always the first tab of a Project and cannot be moved or hidden, so your files are always in the same place. You can still create, rename, move and organise files and folders in it as usual. Press Alt+Shift+W in a Project to go straight to it."
   },
   {
     id: 'chat_basics',

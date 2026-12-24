@@ -4716,7 +4716,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const noteAttachmentActions = (projectId: string): NoteAttachmentActions => {
     const lists: FilesOnScreen[] = [{ id: projectId, scope: 'work_space' }, { id: projectId, scope: 'project_documents' }, { id: projectId, scope: 'project_library' }, ...(orgId ? [{ id: orgId, scope: 'organisation_library' as const }] : [])];
-    const TITLES: Record<FileScope, string> = { work_space: 'Project Work Space', project_documents: 'Documents', project_library: 'Project Library', organisation_library: 'Library', personal_workspace: 'Workspace' };
+    const TITLES: Record<FileScope, string> = { work_space: 'Files', project_documents: 'Documents', project_library: 'Library', organisation_library: 'Library', personal_workspace: 'Workspace' };
     const readAll = () => Promise.all(lists.map((place) => readSection(place.scope, place.id, false).then((read) => ({ place, ...read }))));
     const attach = async (noteId: string, inclusionId: string, copied = false) => {
       // The desktop app saves a Note on the computer first. The server needs it before anything can point from it.
@@ -5046,7 +5046,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onFilesChanged={() => refreshProjectWorkSpace(files.id).then(() => undefined)}
                 focusId={'item' in route ? route.item : undefined}
-                desktopApp={desktopBridge ? undefined : { link: `creativeworkos://open${pathOfRoute({ view: 'workspace' })}`, download: appDownload }}
+                desktopApp={desktopBridge ? undefined : { link: `creativeworkos://open${pathOfRoute(files.projectId ? { view: 'project', projectId: files.projectId, destination: 'work_space', dashboardOpen: false } : { view: 'workspace' })}`, download: appDownload }}
                 appLink={desktopBridge ? undefined : appLink(route)}
                 onUpdateMany={async (chosen, patch) => {
                   const failed = await eachFile(chosen, (entry) => actions.saveDetails(entry, patch));
@@ -6023,7 +6023,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 hasDesktopCompanion={Boolean(desktopBridge)}
                 loadState={listState(`library:${proj.id}`)}
                 projectId={proj.id}
-                title="Project Library"
+                title="Library"
                 focusId={route.item}
                 appLink={desktopBridge ? undefined : appLink(route)}
                 orgRole={role}
@@ -7061,7 +7061,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           onAdd={(items, projectIds) => addToProjects(items, projectIds, openFilesId.current!)} onCopy={(items, projectId, place, options) => copyToProject(items, projectId, place, options, openFilesId.current!)} />
       ) : null}
       {copyingFromLibrary ? (
-        <AddToProjectsDialog items={copyingFromLibrary.entries.map((entry) => ({ ...entry, sourceIdentityId: entry.physicalIdentityId }))} copyTo={copyingFromLibrary.destination === 'work_space' ? 'Project Work Space' : 'Project Library'}
+        <AddToProjectsDialog items={copyingFromLibrary.entries.map((entry) => ({ ...entry, sourceIdentityId: entry.physicalIdentityId }))} copyTo={copyingFromLibrary.destination === 'work_space' ? 'Files' : 'Library'}
           canCopy={Boolean(desktopBridge) && !isOffline} onClose={() => setCopyingFromLibrary(null)} projects={projectChoices(copyingFromLibrary.from.scope === 'project_library' ? (p) => p.id === copyingFromLibrary.from.id : undefined)}
           loadPlaces={async (projectId) => { const { files, connections } = await readSection(copyingFromLibrary.destination, projectId, false); return folderPlaces(files, connections, (file) => file.sourceIdentityId); }}
           onAdd={async () => []} onCopy={copyFromLibrary} />

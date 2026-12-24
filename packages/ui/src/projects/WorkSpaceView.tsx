@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button as AntButton, Input } from 'antd';
+import { Alert, Button as AntButton, Input, Select } from 'antd';
 import { detectApplicationFromFileName, fileTypeOf, filterWorkSpaceFiles, sortWorkSpaceFiles } from '@cwos/domain';
 import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
@@ -132,8 +132,9 @@ export interface WorkSpaceViewProps {
   desktopApp?: DesktopApp;
 }
 
-/** What people do with a file of their own nearly every time. The rest is behind More…. */
+/** What people do with a file nearly every time. In a Project that includes its Stage and Progress. The rest is behind More…. */
 const OFTEN = new Set(['open-file', 'open-folder', 'preview', 'details', 'add-to-projects', 'pin-toggle', 'copy-link', 'rename', 'locate-file', 'remove-ref', 'disconnect-folder', 'toggle-hide']);
+const OFTEN_IN_PROJECT = new Set([...[...OFTEN].filter((id) => id !== 'add-to-projects'), 'set-stage', 'set-progress']);
 const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
   'Not Started',
   'In Progress',
@@ -143,8 +144,8 @@ const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
 
 const COLUMNS: Array<ExplorerColumn<WorkSpaceMetadataColumn>> = [
   { id: 'description', label: 'Description', width: 170 },
-  { id: 'stage', label: 'Stage', width: 150, sort: 'stage' },
-  { id: 'progress', label: 'Progress', width: 148, sort: 'progress' },
+  { id: 'stage', label: 'Stage', width: 180, sort: 'stage' },
+  { id: 'progress', label: 'Progress', width: 156, sort: 'progress' },
   { id: 'storage', label: 'Storage', width: 110 }
 ];
 const NAME_WIDTH = 212;
@@ -248,7 +249,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   onDeleteFromStorage, onSetClipboard, onPasteIntoFolder, onTransferFile, onFilesChanged, onSetVisibility, onRemoveInclusion, onRestoreInclusion, onTogglePin, onDisconnectConnection, onReconnectConnection, onDiscardConnectionMetadata,
   onLocateEntry, onUpdateMetadata, onUpdateMany, onResolveMetadataConflict, stageConfiguration, folderElsewhere, desktopApp, focusId, appLink, folderId = null, onOpenFolder, notLoadedOffline, onReload, onReadFile, onCopyLink, onAddToBoard, onAddFromStorage, onAddFromWorkspace, onAddToProjects
 }) => {
-  const areaName = area === 'workspace' ? 'Workspace' : 'Project Work Space';
+  const areaName = area === 'workspace' ? 'Workspace' : 'Files';
   const canEditWorkSpace = (effectiveAccess === 'edit' || effectiveAccess === 'full') && orgLifecycle === 'active' && projectLifecycle === 'active';
   const canDeleteStorage = effectiveAccess === 'full' && orgLifecycle === 'active' && projectLifecycle === 'active';
   /** Real files can change only where the storage is, and only while the server can confirm access. */
@@ -603,12 +604,13 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     }
     if (canEditWorkSpace && !isOffline) {
       // A person's own list needs one way out only. What was hidden before can still come back.
-      if ((area === 'project' || entry.hiddenFromSection) && (!registeredFolder || !hasDesktopCompanion)) add('hide', 'toggle-hide', entry.hiddenFromSection ? 'Show again' : 'Hide', <HideIcon size={14} />, () => void setHidden([entry], !entry.hiddenFromSection));
+      if ((area === 'project' || entry.hiddenFromSection) && (!registeredFolder || !hasDesktopCompanion)) add('hide', 'toggle-hide', entry.hiddenFromSection ? 'Show again' : 'Hide for everyone', <HideIcon size={14} />, () => void setHidden([entry], !entry.hiddenFromSection));
       if (registeredFolder) add('hide', 'disconnect-folder', 'Disconnect folder…', <DisconnectIcon size={14} />, () => setManageSourcesOpen(true));
       else if (file) add('hide', 'remove-ref', area === 'workspace' ? 'Remove from Workspace' : 'Remove from Project', <DisconnectIcon size={14} />, () => void removeEntry(entry), { deleteShortcut: true });
     }
     if (canDeleteStorage && canChangeThis && !registeredFolder) add('delete', 'delete-storage', 'Delete from Storage…', <DeleteIcon size={14} />, () => setDeleting(entry), { danger: true });
-    return area === 'workspace' ? items.map((item) => (OFTEN.has(item.id) ? item : { ...item, seldom: true })) : items;
+    const often = area === 'workspace' ? OFTEN : OFTEN_IN_PROJECT;
+    return items.map((item) => (often.has(item.id) && (item.id !== 'toggle-hide' || entry.hiddenFromSection) ? item : { ...item, seldom: true }));
   };
   const copyPath = (path: string) => { navigator.clipboard.writeText(path).then(() => showToast('Path copied'), () => setProblem('The path could not be copied.')); };
   const removeEntry = async (entry: WorkSpaceEntryItem) => {
@@ -654,6 +656,12 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     );
   };
 
+  /** Stage or Progress in File Details, to be changed there as well. */
+  const choice = (entry: WorkSpaceEntryItem, field: 'stage' | 'progress', options: readonly string[]) => (!canEditWorkSpace ? entry[field] : (
+    <Select size="small" variant="borderless" className="cw-details-choice" aria-label={`${field === 'stage' ? 'Stage' : 'Progress'} for ${entry.displayName}`} value={entry[field] ?? ''} popupMatchSelectWidth={false}
+      getPopupContainer={(node) => node.parentElement!} options={[{ value: '', label: 'Not set' }, ...[...new Set([...options, ...(entry[field] ? [entry[field]!] : [])])].map((value) => ({ value, label: value }))]}
+      onChange={(value: string) => void onUpdateMetadata(entry, { [field]: value || null })} />
+  ));
   const pill = (field: 'stage' | 'progress', value: string | null) => value
     ? field === 'stage' ? <StatusPill tone="accent">{value}</StatusPill> : <ProgressMark value={value} />
     : <span className="cw-ws-unset">{tiles ? (field === 'stage' ? 'No Stage' : 'No progress') : canEditWorkSpace ? 'Not set' : ''}</span>;
@@ -920,7 +928,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const fitList = () => {
     const box = listBox.current;
     if (!box) return;
-    box.style.maxHeight = area === 'workspace' && !tiles && !phone ? `${Math.max(320, window.innerHeight - box.getBoundingClientRect().top - window.scrollY - 88)}px` : '';
+    box.style.maxHeight = !tiles && !phone ? `${Math.max(320, window.innerHeight - box.getBoundingClientRect().top - window.scrollY - 88)}px` : '';
   };
   const fit = useRef(fitList);
   fit.current = fitList;
@@ -936,7 +944,12 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <div data-testid="ws-toolbar" className="cw-page-toolbar" role="toolbar" aria-label={`${areaName} tools`}>
-        {canEditWorkSpace && area === 'workspace' && desktopApp ? <Button variant="primary" data-testid="ws-add-on-desktop" onClick={() => setAddingOnDesktop(true)}>Add files in the desktop app</Button>
+        {canEditWorkSpace && desktopApp ? onAddFromWorkspace ? (
+          <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="ws-add" align="start" menuWidth={290} ariaLabel="Add files or folders" items={[
+            { id: 'add-from-workspace', label: 'Add from Workspace…', icon: <PlusIcon size={14} />, disabled: isOffline, onSelect: onAddFromWorkspace },
+            { id: 'add-on-desktop', label: 'Add files in the desktop app…', icon: <ExternalSquare size={14} />, onSelect: () => setAddingOnDesktop(true) }
+          ]} />
+        ) : <Button variant="primary" data-testid="ws-add-on-desktop" onClick={() => setAddingOnDesktop(true)}>Add files in the desktop app</Button>
         : canEditWorkSpace ? (
           <>
             <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="ws-add" align="start" menuWidth={290} ariaLabel="Add files or folders" header={hasDesktopCompanion ? 'Your files stay where they are.' : 'Files on your computer are added in the desktop app.'} items={[
@@ -1113,7 +1126,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           ) : null}
           {chosen.every(canPinEntry) ? <Button onClick={() => void togglePins(chosen)}>{chosen.every((entry) => entry.pinned) ? 'Unpin' : 'Pin'}</Button> : null}
           {canEditWorkSpace && !isOffline && (area === 'project' || chosen.every((e) => e.hiddenFromSection)) ? <PopoverMenu triggerLabel="More" align="start" ariaLabel="More actions for the selected files" items={[
-            chosen.every((e) => e.hiddenFromSection) ? { id: 'show', label: 'Show again', onSelect: () => void setHidden(chosen, false) } : { id: 'hide', label: 'Hide', onSelect: () => void setHidden(chosen.filter((e) => !e.hiddenFromSection), true) }
+            chosen.every((e) => e.hiddenFromSection) ? { id: 'show', label: 'Show again', onSelect: () => void setHidden(chosen, false) } : { id: 'hide', label: 'Hide for everyone', onSelect: () => void setHidden(chosen.filter((e) => !e.hiddenFromSection), true) }
           ]} /> : null}
         </SelectionBar>
       ) : null}
@@ -1125,12 +1138,12 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           onStep={(by) => { const next = fileIds[fileIds.indexOf(details.inclusionId) + by]; if (next) { setDetailsId(next); setSelected([next]); setLastClickedId(next); if (!document.querySelector(`[data-row="${CSS.escape(next)}"]`)) list.reach(rowIds.indexOf(next)); } }}
           rows={[
             ...(details.isDirectory ? [] : [
-              ['Description', canEditWorkSpace ? textCell(details, 'description', true) : details.description], ['Stage', details.stage], ['Progress', details.progress],
+              ['Description', canEditWorkSpace ? textCell(details, 'description', true) : details.description], ['Stage', choice(details, 'stage', approvedStages.map((s) => s.label))], ['Progress', choice(details, 'progress', PROGRESS_OPTIONS)],
               ['Reference number', canEditWorkSpace ? textCell(details, 'referenceNumber', true) : details.referenceNumber]
             ] as Array<readonly [string, React.ReactNode]>),
-            ['File type', details.isDirectory ? 'Folder' : fileTypeOf(details.displayName) || 'Not known'], ...(details.isDirectory ? [] : [['File size', fileSizeText(details.fileSizeBytes)], ['Application', applicationOf(details)]] as Array<readonly [string, React.ReactNode]>),
+            ['File type', details.isDirectory ? 'Folder' : kindOf(details)], ...(details.isDirectory ? [] : [['File size', fileSizeText(details.fileSizeBytes)]] as Array<readonly [string, React.ReactNode]>),
             ['Modified date', details.lastModifiedAt ? formatDateTime(details.lastModifiedAt) : 'Not known'], ['Storage', STORAGE_NAMES[details.providerKind]],
-            ['Path', details.storageLocationLabel ?? 'You cannot open this place'], ['Availability', details.elsewhere ? ELSEWHERE : availabilityLabel(details.availability) ?? 'Available'], ['Your access', area === 'workspace' ? 'Yours. Nobody else sees it here.' : { full: 'Full', edit: 'Can edit', view: 'Can view' }[effectiveAccess]]
+            ['Path', details.storageLocationLabel ?? 'You cannot open this place'], ...(details.elsewhere || availabilityLabel(details.availability) ? [['Availability', details.elsewhere ? ELSEWHERE : availabilityLabel(details.availability)] as const] : []), ['Your access', area === 'workspace' ? 'Yours. Nobody else sees it here.' : { full: 'Full', edit: 'Can edit', view: 'Can view' }[effectiveAccess]]
           ]}
           preview={details.isDirectory ? undefined : <FilePreview key={details.inclusionId} name={details.displayName} read={onReadFile && isReachable(details) ? () => onReadFile(details) : undefined} />}
           actions={
@@ -1173,6 +1186,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   );
 };
 
+/** "PDF Document", or "DWG" when only the ending of the name is known. */
+const kindOf = (entry: WorkSpaceEntryItem) => { const app = applicationOf(entry); const type = fileTypeOf(entry.displayName); return app && app !== 'Other File' ? app : type || 'Not known'; };
 const applicationOf = (entry: WorkSpaceEntryItem) => entry.detectedApplication || detectApplicationFromFileName(entry.displayName).detectedApplication;
 
 function conflictText({ conflictingFields, authoritativeContent }: WorkSpaceConflictPrompt): string {

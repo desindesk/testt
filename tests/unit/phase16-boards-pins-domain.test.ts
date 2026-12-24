@@ -12,7 +12,7 @@ describe('Phase 16 Domain — Personal Boards & Pinned', () => {
   it('exposes the exact 12 Browse categories for Universal Add Items picker', () => {
     expect(BOARD_BROWSE_CATEGORIES).toEqual([
       'Projects',
-      'Project Work Space',
+      'Files',
       'Project Documents',
       'Project Notes',
       'Tasks',

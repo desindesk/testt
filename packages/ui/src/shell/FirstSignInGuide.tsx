@@ -22,8 +22,8 @@ export interface GuideStep {
 
 const WORK_SPACE_STEP: GuideStep = {
   destination: 'work_space',
-  title: 'Open Project Work Space',
-  text: 'Project Work Space is the first tab of every Project. It shows the Project files with their Stage and progress. If you see a list of Projects here, open one first.'
+  title: 'Open the Files of a Project',
+  text: 'Files is the first tab of every Project. It shows its files with their Stage and Progress. If you see a list of Projects here, open one first.'
 };
 
 const MANAGER_STEPS: GuideStep[] = [

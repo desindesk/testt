@@ -33,11 +33,11 @@ test('Universal shortcuts work from any screen and use the real actions', async 
   await openTab(page, 'notes');
   await blur();
   await page.keyboard.press('Alt+Shift+W');
-  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Project Work Space$/ })).toBeVisible();
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Files$/ })).toBeVisible();
   await page.keyboard.press('Alt+PageDown');
   await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Overview$/ })).toBeVisible();
   await page.keyboard.press('Alt+PageUp');
-  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Project Work Space$/ })).toBeVisible();
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Files$/ })).toBeVisible();
   await page.keyboard.press('Control+K');
   await expect(page.locator(':focus')).toHaveAttribute('placeholder', /Project/);
 
@@ -66,14 +66,14 @@ test('Universal shortcuts work from any screen and use the real actions', async 
   const list = page.getByTestId('shortcut-preferences');
   await expect(page.getByRole('searchbox', { name: 'Search shortcuts' })).toBeFocused();
   await page.getByRole('searchbox', { name: 'Search shortcuts' }).fill('files');
-  await expect(list.getByText('Go to Files (Project Work Space)')).toBeVisible();
+  await expect(list.getByText('Go to Files of the Project')).toBeVisible();
   await expect(list.getByText('Go to Chat', { exact: true })).toHaveCount(0);
   // The key list names the command that already uses a key.
-  await list.getByLabel('Go to Files (Project Work Space)').click();
+  await list.getByLabel('Go to Files of the Project').click();
   await expect(openSelectOptions(page).filter({ hasText: 'Alt+Shift+K (used by Go to Projects)' })).toHaveCount(1);
   await page.keyboard.press('Escape');
   // Turning a shortcut off stops it at once.
-  await chooseOption(page, list.getByLabel('Go to Files (Project Work Space)'), 'Disabled');
+  await chooseOption(page, list.getByLabel('Go to Files of the Project'), 'Disabled');
   await openProject(page, projectId);
   await openTab(page, 'notes');
   await blur();

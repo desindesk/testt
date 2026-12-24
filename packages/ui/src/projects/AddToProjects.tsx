@@ -115,7 +115,7 @@ export const AddToProjectsDialog = <T extends AddableItem>({ items, projects, ca
       </Radio.Group>}
       {mode === 'copy' && copyProject ? (
         places === 'loading' ? <LoadingRows label="Reading the folders of the Project" rowHeight={28} />
-          : Array.isArray(places) ? (places.length ? <FolderTree places={places} value={target} onChange={setTarget} /> : <p className="cw-note">This Project has no folder that can be reached. Open the Project, go to {copyTo ?? 'Project Work Space'} and choose Add Folder first.</p>)
+          : Array.isArray(places) ? (places.length ? <FolderTree places={places} value={target} onChange={setTarget} /> : <p className="cw-note">This Project has no folder that can be reached. Open the Project, go to {copyTo ?? 'Files'} and choose Add Folder first.</p>)
             : <p role="alert" className="cw-error-text">{places.failed}</p>
       ) : null}
       <p className="cw-note" data-testid="add-review">

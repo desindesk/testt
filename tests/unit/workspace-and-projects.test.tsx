@@ -19,7 +19,7 @@ const files = (props: Partial<WorkSpaceViewProps> = {}) => {
     connections: [{ connectionId: 'c1', providerKind: 'local_fs', displayName: 'References', state: 'connected', entryCount: 3, isFolderRoot: true, disconnectedAt: null }], entries: ['', 'Stone', 'Stone/Granite.pdf', 'Brief.txt'].map((path) => file(path)),
     temporaryDashboardFilter: null, includeHidden: false, clipboardItem: null, onUpdatePreferences: vi.fn(), onClearDashboardFilter: vi.fn(), onToggleIncludeHidden: vi.fn(), onAddFiles: vi.fn(), onAddFolder: vi.fn(), onCreateFolder: vi.fn(nothing), onOpenFile: vi.fn(nothing),
     onShowInFolder: vi.fn(nothing), onRenameEntry: nothing, onDeleteFromStorage: nothing, onSetClipboard: vi.fn(), onPasteIntoFolder: nothing, onTransferFile: nothing, onFilesChanged: nothing, onSetVisibility: nothing, onRemoveInclusion: nothing, onRestoreInclusion: nothing, onTogglePin: vi.fn(nothing),
-    onDisconnectConnection: nothing, onReconnectConnection: nothing, onLocateEntry: nothing, onUpdateMetadata: nothing, onUpdateMany: async () => [], onOpenFolder: vi.fn(), onAddToProjects: vi.fn(), onAddToBoard: vi.fn(), onCopyLink: vi.fn(), onReload: vi.fn(), ...props
+    onDisconnectConnection: nothing, onReconnectConnection: nothing, onLocateEntry: nothing, onUpdateMetadata: vi.fn(nothing), onUpdateMany: async () => [], onOpenFolder: vi.fn(), onAddToProjects: vi.fn(), onAddToBoard: vi.fn(), onCopyLink: vi.fn(), onReload: vi.fn(), ...props
   } as WorkSpaceViewProps;
   return { ...render(<WorkSpaceView {...all} />), all };
 };
@@ -55,6 +55,29 @@ describe('Files outside Projects', () => {
     files({ hasDesktopCompanion: false, desktopApp: { link: 'creativeworkos://open/workspace', download: 'https://studio.example/app' } });
     fireEvent.click(screen.getByTestId('ws-add-on-desktop'));
     expect(screen.getByRole('button', { name: 'Get the desktop app' })).toBeTruthy();
+  });
+
+  it('starts the menu of a Project file with Stage and Progress, and says whom Hide concerns', () => {
+    const { all } = files({ area: 'project', approvedStages: [{ id: 'c', label: 'Concept', sortOrder: 0, isActive: true }] as never });
+    expect(menuOf('id:Brief.txt', false)).toEqual(['Open', 'File Details', 'Pin', 'Copy Link', 'Rename', 'Set Stage…', 'Set Progress…', 'Remove from Project', 'More…']);
+    fireEvent.click(screen.getByText('More…'));
+    expect(screen.getByText('Hide for everyone')).toBeTruthy();
+    fireEvent.click(screen.getByText('File Details'));
+    fireEvent.mouseDown(within(screen.getByTestId('ws-details-popover')).getByLabelText('Stage for Brief.txt'));
+    fireEvent.click(screen.getByTitle('Concept'));
+    expect(all.onUpdateMetadata).toHaveBeenCalledWith(expect.objectContaining({ inclusionId: 'id:Brief.txt' }), { stage: 'Concept' });
+  });
+
+  it('gives a browser two ways to add a file to a Project, and both work', () => {
+    const add = vi.fn();
+    files({ area: 'project', hasDesktopCompanion: false, onAddFromWorkspace: add, desktopApp: { link: 'creativeworkos://open/projects', download: null } });
+    expect(screen.queryByTestId('ws-new-folder-btn')).toBeNull();
+    fireEvent.click(screen.getByTestId('ws-add'));
+    const choices = screen.getAllByRole('menuitem');
+    expect(choices).toHaveLength(2);
+    for (const item of choices) expect(item.getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(screen.getByText('Add from Workspace…'));
+    expect(add).toHaveBeenCalled();
   });
 
   it('starts without Stage and Progress, and shows the column when one is set', () => {
@@ -94,7 +117,9 @@ describe('Files outside Projects', () => {
     files();
     fireEvent.keyDown(document.querySelector('[data-row="id:Brief.txt"]')!, { key: ' ' });
     const details = screen.getByTestId('ws-details-popover').textContent;
-    for (const text of ['REF-7', '4.8 MB', '2026', 'C:\\Studio\\Brief.txt', 'Local Disk', 'Available']) expect(details).toContain(text);
+    for (const text of ['REF-7', '4.8 MB', '2026', 'C:\\Studio\\Brief.txt', 'Local Disk']) expect(details).toContain(text);
+    // What is as it should be is not worth a line, and nothing is said twice.
+    expect(details).not.toMatch(/Available|Application/);
   });
 
   it('marks the file of the address without closing a menu or taking the search field that is already in use', async () => {
@@ -232,7 +257,7 @@ describe('Project tabs', () => {
   it('stand in the one approved order, with Notes and Documents inside Overview', () => {
     const { unmount } = shell('notes');
     const tabs = [...document.querySelectorAll<HTMLElement>('[data-testid^="project-tab-"]')];
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Project Work Space', 'Overview', 'Project Tasks', 'Project Meetings', 'Project Library', 'Project Schedule']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Files', 'Overview', 'Tasks', 'Meetings', 'Library', 'Schedule']);
     expect(tabs.filter((tab) => tab.getAttribute('aria-current')).map((tab) => tab.textContent)).toEqual(['Overview']);
     fireEvent.click(screen.getByTestId('project-tabs-more'));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Team', 'Contacts', 'Export Project Data']);

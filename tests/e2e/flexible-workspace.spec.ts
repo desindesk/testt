@@ -12,7 +12,7 @@ test('Project workspace: Files stays first, other panels move and resize by poin
 
   // Every Project has the same tabs in the same order, and none can be dragged (owner decision 2026-12-24).
   const tabRow = page.locator('[data-testid^="project-tab-"]');
-  const tabNames = ['Project Work Space', 'Overview', 'Project Tasks', 'Project Meetings', 'Project Library', 'Project Schedule'];
+  const tabNames = ['Files', 'Overview', 'Tasks', 'Meetings', 'Library', 'Schedule'];
   await expect(tabRow).toHaveText(tabNames);
   await expect(page.locator('[data-testid^="project-tab-"][draggable="true"]')).toHaveCount(0);
   // A row that somebody arranged in an earlier version does not come back.
@@ -23,7 +23,7 @@ test('Project workspace: Files stays first, other panels move and resize by poin
   await expect(page.getByRole('menuitem')).toHaveText(['Team', 'Contacts', 'Export Project Data']);
   await page.keyboard.press('Escape');
   // In a narrow window the last ones move under More, in the same order, and the row stays one row.
-  await page.setViewportSize({ width: 900, height: 800 });
+  await page.setViewportSize({ width: 600, height: 800 });
   await expect.poll(async () => (await tabRow.allTextContents()).length).toBeLessThan(6);
   const shown = await tabRow.allTextContents();
   expect(shown).toEqual(tabNames.slice(0, shown.length));

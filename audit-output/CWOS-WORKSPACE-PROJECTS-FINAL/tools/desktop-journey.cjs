@@ -112,6 +112,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     });
     await step('Copy keeps both, New Folder inside the dialog, and Rename change the real files', async () => {
       await row('Brief.pdf').click({ ...spot, button: 'right' });
+      await page.getByRole('menuitem', { name: 'More…' }).click();
       await page.getByRole('menuitem', { name: 'Copy to…' }).click();
       const dialog = page.getByRole('dialog', { name: 'Copy “Brief.pdf”' });
       await dialog.getByText('04 Design Development').click();
@@ -133,7 +134,8 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     });
     await step('Hide leaves the real file, and Undo shows it again (UX-109)', async () => {
       await row('A-102.dwg').click({ ...spot, button: 'right' });
-      await page.getByRole('menuitem', { name: 'Hide', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'More…' }).click();
+      await page.getByRole('menuitem', { name: 'Hide for everyone' }).click();
       await page.getByTestId('toast').getByText('A-102.dwg is hidden').waitFor();
       assert.ok(fs.existsSync(path.join(project, '04 Design Development/A-102.dwg')));
       await shot('07-hidden-with-undo');
@@ -142,6 +144,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     });
     await step('Delete from Storage asks first, and Cancel changes nothing (UX-152)', async () => {
       await row('A-102.dwg').click({ ...spot, button: 'right' });
+      await page.getByRole('menuitem', { name: 'More…' }).click();
       await page.getByRole('menuitem', { name: 'Delete from Storage…' }).click();
       const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'from Storage?' });
       await shot('08-delete-asks');
@@ -464,7 +467,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await unfold('Masters');
       await text('Door detail.txt').click({ button: 'right' });
       await shot('42-library');
-      await page.getByRole('menuitem', { name: 'Copy to Project Work Space…' }).click();
+      await page.getByRole('menuitem', { name: 'Copy to the Files of a Project…' }).click();
       const dialog = page.getByRole('dialog', { name: /to a Project$/ });
       await dialog.getByRole('checkbox', { name: /Courtyard House/ }).check();
       await dialog.getByRole('tree').getByText('01 Brief', { exact: true }).click();
@@ -529,7 +532,8 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
         await page.keyboard.press('Escape');
       }
       const dialog = page.getByRole('dialog');
-      await menu('00 Old set', 'Copy to…');
+      await menu('00 Old set', 'More…');
+      await page.getByRole('menuitem', { name: 'Copy to…', exact: true }).click();
       await dialog.getByRole('tree').getByText('01 Brief', { exact: true }).click();
       await dialog.getByRole('button', { name: 'Copy to 01 Brief' }).click();
       await dialog.waitFor({ state: 'hidden' });

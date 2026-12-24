@@ -52,7 +52,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // Navigate freely to Overview & back to verify storage setup is never forced
     await openTab(page, 'notes');
     await expect(page.getByTestId('notes-list-new-note-btn')).toBeVisible();
-    await page.getByRole('button', { name: 'Project Work Space', exact: true }).click();
+    await page.getByRole('button', { name: 'Files', exact: true }).click();
 
     // Seed real Work Space folder hierarchy + empty leaf folder + standalone top-level file
     const bootstrapRes = await page.request.get('/v1/auth/bootstrap');
@@ -207,7 +207,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // Open Details from the keyboard context menu and check exact fields.
     await page.getByTestId(`ws-file-row-${incCadId}`).focus();
     await page.keyboard.press('Shift+F10');
-    await page.getByRole('menu', { name: 'Project Work Space item actions' }).getByRole('menuitem', { name: 'File Details' }).click();
+    await page.getByRole('menu', { name: 'Files item actions' }).getByRole('menuitem', { name: 'File Details' }).click();
     const detailsModal = page.getByTestId('ws-details-popover');
     await expect(detailsModal).toContainText('Acoustic shell geometry');
     await expect(detailsModal).toContainText('Schematic Design');

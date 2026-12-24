@@ -104,7 +104,8 @@ test('files: keys, Details, several at once, Hide with Undo, and opening from a 
   await expect(fileRow(page, 'Brief.pdf')).toBeVisible();
 
   await fileRow(page, 'Brief.pdf').click({ ...spot, button: 'right' });
-  await page.getByRole('menuitem', { name: 'Hide', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'More…' }).click();
+  await page.getByRole('menuitem', { name: 'Hide for everyone' }).click();
   await expect(toast(page)).toContainText('Brief.pdf is hidden. The file stays in your storage.');
   await expect(page.locator('[data-row]').filter({ hasText: 'Brief.pdf' })).toHaveCount(0);
   await toast(page).getByRole('button', { name: 'Undo' }).click();

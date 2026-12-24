@@ -138,7 +138,7 @@ test('Project Work Space: real folders, the same place in both views, and dates 
     await expect(ground.locator(`[data-col="${column}"]`)).toContainText(text!);
   }
   await expect(list).not.toContainText(/Modified|\b20\d\d\b|4\.2 MB|A-101|Available|Local Disk/);
-  await expect(page.getByTestId('ws-toolbar').getByRole('button')).toHaveText(['+ Add', '+ New Folder', 'View', '']);
+  await expect(page.getByTestId('ws-toolbar').getByRole('button')).toHaveText(['+ Add', 'View', '']);
 
   // Every column stays in line, whatever the length of a name.
   const lefts = await list.locator('[data-col="stage"]').evaluateAll((cells) => new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().left))).size);
@@ -177,7 +177,7 @@ test('Project Work Space: real folders, the same place in both views, and dates 
 
   // Into a folder, choose a file, change the view: the folder and the choice stay.
   await folder(page, 'Floor Plans').dblclick();
-  await expect(nav(page)).toContainText('Hill View Villa/Project Work Space/01 Drawings/Floor Plans');
+  await expect(nav(page)).toContainText('Hill View Villa/Files/01 Drawings/Floor Plans');
   await nameOf(ground).click();
   await setView(page, 'tiles');
   await expect(ground).toHaveAttribute('aria-selected', 'true');
@@ -220,7 +220,7 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   await expect(ground).toBeVisible();
 
   // Found files stand together, each with the place it is in. An empty folder says so.
-  await nav(page).getByRole('button', { name: 'Project Work Space' }).click();
+  await nav(page).getByRole('button', { name: 'Files' }).click();
   await page.getByTestId('ws-more').click();
   await page.getByRole('menuitem', { name: 'Search files and folders' }).click();
   await expect(page.getByTestId('ws-search')).toBeFocused();
@@ -235,7 +235,7 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   // An unknown folder does not show an empty list.
   await page.goto(`${home}?folder=${crypto.randomUUID()}`);
   await expect(page.getByText('This folder is not here any more')).toBeVisible();
-  await page.getByRole('button', { name: 'Go to Project Work Space' }).click();
+  await page.getByRole('button', { name: 'Go to Files' }).click();
   await expect(folder(page, '01 Drawings')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -276,7 +276,8 @@ test('Project Work Space: choosing several, menus, hiding with Undo, and folded 
   await expect(ground!).toContainText('Concept');
 
   await nameOf(ground!).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Hide', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'More…' }).click();
+  await page.getByRole('menuitem', { name: 'Hide for everyone' }).click();
   await expect(ground!).toHaveCount(0);
   await expect(page.getByTestId('toast')).toContainText('stays in your storage');
   await page.keyboard.press('ControlOrMeta+z');

@@ -171,9 +171,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       ? orgLifecycle === 'active' && isAdminOrOwner
       : orgLifecycle === 'active' && projectLifecycle === 'active' && projectAccess === 'full';
 
-  const heading = title ?? (scope === 'organisation_library' ? 'Library' : 'Project Library');
+  const heading = title ?? ('Library');
   const removeLabel =
-    scope === 'organisation_library' ? 'Remove from Library' : 'Remove from Project Library';
+    scope === 'organisation_library' ? 'Remove from Library' : 'Remove from this Project';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [needsAttentionActive, setNeedsAttentionActive] = useState(false);
@@ -354,14 +354,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     if (allowed.includes('copy_to_project_library') && onCopyToProject) {
       items.push({
         id: 'copy-proj-lib',
-        label: 'Copy to Project Library…',
+        label: 'Copy to the Library of a Project…',
         onSelect: () => void handleAction('copy_to_project_library', entry)
       });
     }
     if (allowed.includes('copy_to_work_space') && onCopyToProject) {
       items.push({
         id: 'copy-ws',
-        label: 'Copy to Project Work Space…',
+        label: 'Copy to the Files of a Project…',
         onSelect: () => void handleAction('copy_to_work_space', entry)
       });
     }
