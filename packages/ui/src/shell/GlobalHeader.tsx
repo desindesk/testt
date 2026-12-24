@@ -265,7 +265,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           items={[
             { id: 'profile', label: 'My Profile', icon: <ProfileIcon />, onSelect: onOpenProfile },
             ...(onOpenSettings ? [{ id: 'settings', label: 'Settings', icon: <ProfileSettingsIcon />, onSelect: onOpenSettings }] : []),
-            { id: 'help', label: 'Help & Guide', icon: <HelpIcon />, onSelect: onOpenHelp },
+            { id: 'help', label: 'Help & Guides', icon: <HelpIcon />, onSelect: onOpenHelp },
             { id: 'sign_out', label: 'Sign Out', icon: <SignOutIcon />, onSelect: onSignOut }
           ]}
         />

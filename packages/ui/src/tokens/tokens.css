@@ -200,6 +200,11 @@ body,
   animation: cw-home-enter var(--cw-motion-panel) var(--cw-ease) both;
 }
 
+.cw-home-day { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 8px; max-width: 100%; color: var(--cw-text-secondary); }
+.cw-home-day .ant-btn { padding: 0; gap: 0; height: 28px; max-width: 100%; color: var(--cw-text-secondary); }
+.cw-home-day .ant-btn:hover { color: var(--cw-text-primary); text-decoration: underline; }
+.cw-home-day-title { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .cw-home-org-logo-wrap {
   display: flex;
   align-items: center;

@@ -96,7 +96,8 @@ export interface WorkOverview {
   from: string;
   to: string;
   timeZone: string;
-  sections: Array<{ label: string; total: number; items: SearchEvidence[] }>;
+  /** `key` names the lists of Brief Me that Home reads. */
+  sections: Array<{ key?: string; label: string; total: number; items: SearchEvidence[] }>;
 }
 
 export interface SavedConversation {

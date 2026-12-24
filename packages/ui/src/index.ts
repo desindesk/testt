@@ -28,6 +28,7 @@ export * from './components/SegmentedControl';
 export * from './shell/GlobalHeader';
 export * from './shell/AskSearchComposer';
 export * from './shell/HomeHub';
+export * from './shell/HomeDayLine';
 export * from './shell/FloatingAISearch';
 export * from './storage/StorageConnectionsPanel';
 export * from './storage/ProjectLocationFields';

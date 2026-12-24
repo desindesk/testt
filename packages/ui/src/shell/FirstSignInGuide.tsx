@@ -88,7 +88,7 @@ export const HomeGuideSlot: React.FC<{
     );
   }
   return canCreateFirstProject ? (
-    <Button type="link" data-testid="home-first-project" onClick={onCreateFirstProject}>Create your first Project</Button>
+    <Button type="primary" size="large" data-testid="home-first-project" onClick={onCreateFirstProject}>Create your first Project</Button>
   ) : null;
 };
 

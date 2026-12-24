@@ -61,10 +61,15 @@ export function resolveGreetingDisplayName(options: {
   for (const raw of candidates) {
     const trimmed = (raw ?? '').trim();
     if (trimmed && !isEmailLikeOrInvalidGreetingName(trimmed, options.userEmail)) {
-      return trimmed;
+      return raw === options.preferredDisplayName ? trimmed : firstName(trimmed);
     }
   }
   return null;
+}
+
+/** The first word that is a name: not an initial, as in "S. Priya" or "K.S. Ravi", and not a title. The whole name when there is none. */
+function firstName(name: string): string {
+  return name.split(/\s+/).find((word) => !/^(\p{L}\p{M}*\.?)$|\.$|^(\p{L}\p{M}*\.)+\p{L}?$|^(mr|mrs|ms|miss|dr|prof|ar|er|sri|smt|thiru)$/iu.test(word)) ?? name;
 }
 
 /**
@@ -113,11 +118,17 @@ export function computeTimeOfDayGreeting(
       ? resolveGreetingDisplayName(displayNameOrOptions)
       : resolveGreetingDisplayName({ userDisplayName: displayNameOrOptions });
 
-  return resolved ? `${salutation}, ${resolved}.` : `${salutation}.`;
+  return resolved ? `${salutation}, ${resolved.replace(/\.$/, '')}.` : `${salutation}.`;
 }
 
 const DESTINATION_COMMANDS: Partial<Record<HomeDestination, WorkspaceShortcut>> = {
   my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', chat: 'goChat', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
+};
+
+/** What each place is for, shown when it is pointed at. */
+const ABOUT: Partial<Record<HomeDestination, string>> = {
+  my_work: 'Your own files, Tasks and Schedule', projects: 'The work of your studio, with its files and people', library: 'Files the whole studio uses again',
+  people: 'Who works here, and in which Team', contacts: 'Clients, consultants and suppliers', org_settings: 'Studio details, storage and subscription'
 };
 
 const CORE_HOME_DESTINATIONS: Array<{ id: HomeDestination; label: string }> = [
@@ -211,7 +222,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
         <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={destinations.length}>
           {destinations.map((dest) => (
-            <Button type="text" key={dest.id} className="cw-home-dest" data-testid={`home-dest-${dest.id}`} title={DESTINATION_COMMANDS[dest.id] ? withShortcutHint(dest.label, DESTINATION_COMMANDS[dest.id]!) : dest.label} onClick={() => onNavigate(dest.id)}>
+            <Button type="text" key={dest.id} className="cw-home-dest" data-testid={`home-dest-${dest.id}`} title={[ABOUT[dest.id], DESTINATION_COMMANDS[dest.id] ? withShortcutHint(dest.label, DESTINATION_COMMANDS[dest.id]!) : dest.label].filter(Boolean).join('\n')} onClick={() => onNavigate(dest.id)}>
               <span className="cw-home-tile-icon" aria-hidden="true">
                 <DestinationIcon kind={dest.id} size={22} />
               </span>

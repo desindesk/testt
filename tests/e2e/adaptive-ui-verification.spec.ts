@@ -35,7 +35,7 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
 
   await trigger.click();
   await expect(menu).toBeVisible();
-  await menu.getByRole('menuitem', { name: 'Help & Guide' }).hover();
+  await menu.getByRole('menuitem', { name: 'Help & Guides' }).hover();
   await expect(trigger).toHaveCSS('border-top-color', TEXT);
   await expect(trigger).toHaveCSS('background-color', SELECTED_BG);
   expect((await look(trigger)).box).toEqual(rest.box);
@@ -43,7 +43,7 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   await expect(page.getByTestId('account-menu-identity')).toContainText(LONG_NAME);
   await expect(page.getByTestId('account-menu-identity')).toContainText('profile.owner@adaptive.test');
   await expect(trigger).toHaveAttribute('title', LONG_NAME);
-  expect(await menu.getByRole('menuitem').allInnerTexts()).toEqual(['My Profile', 'Settings', 'Help & Guide', 'Sign Out']);
+  expect(await menu.getByRole('menuitem').allInnerTexts()).toEqual(['My Profile', 'Settings', 'Help & Guides', 'Sign Out']);
   await expect(menu.locator('.anticon')).toHaveCount(7);
   const width = (await page.getByTestId('account-menu-identity').locator('xpath=../..').boundingBox())!.width;
   expect(width).toBeGreaterThanOrEqual(260);
@@ -357,6 +357,7 @@ test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation
   await shot(page, info, 'touch-1-menu-dark');
   await page.touchscreen.tap(60, 700);
   await expect(menu).toHaveCount(0);
+  await page.getByTestId('home-dest-my_work').tap();
   await page.getByRole('button', { name: 'Toggle workspace navigation' }).tap();
   await expect(page.getByTestId('sidebar-tasks')).toBeVisible();
   await shot(page, info, 'touch-2-drawer');

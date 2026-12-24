@@ -48,7 +48,7 @@ test('Every destination fits every target width', async ({ page, request }, info
     'Project Overview': inProject(async () => { await openTab(page, 'about'); }),
     'Project Dashboard': inProject(async () => { await page.getByTestId('project-dashboard-button').click(); }),
     Library: nav('library'), People: nav('people'), Contacts: nav('contacts'), 'Organisation Settings': nav('org_settings'),
-    'Profile settings': account('Settings'), 'Help & Guide': account('Help & Guide'),
+    'Profile settings': account('Settings'), 'Help & Guides': account('Help & Guides'),
     'AI conversation': async () => {
       await nav('home')();
       await page.getByRole('textbox', { name: 'Ask or search workspace' }).fill('Maritime');

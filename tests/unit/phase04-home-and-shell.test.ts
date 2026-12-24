@@ -112,7 +112,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(activeHome).not.toContain('data-testid="home-org-logo"');
     expect(activeHome).not.toContain('data-testid="home-date"');
     expect(activeHome).toContain('data-testid="home-greeting"');
-    expect(activeHome).toContain('Good afternoon, Google E2E User.');
+    expect(activeHome).toContain('Good afternoon, Google.');
     expect(activeHome).toContain('data-testid="ask-search-composer-home"');
     // Greeting, then composer, then the module row.
     expect(activeHome.indexOf('home-greeting')).toBeLessThan(activeHome.indexOf('ask-search-composer-home'));

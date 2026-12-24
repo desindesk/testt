@@ -281,7 +281,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'profile_theme',
     category: 'Your account and settings',
     title: 'Use the Profile menu',
-    summary: 'Click your name or picture at the top right to open My Profile, Settings, Theme, Help & Guide and Sign Out. On narrow screens only your picture or initials show. Use the arrow keys to move through the menu. Click elsewhere or press Escape to close it.'
+    summary: 'Click your name or picture at the top right to open My Profile, Settings, Theme, Help & Guides and Sign Out. On narrow screens only your picture or initials show. Use the arrow keys to move through the menu. Click elsewhere or press Escape to close it.'
   },
   {
     id: 'terms_once',

@@ -59,6 +59,7 @@ import {
   SmileOutlined,
   LogoutOutlined,
   QuestionCircleOutlined,
+  LaptopOutlined,
   RobotOutlined,
   MoreOutlined,
   PlusOutlined,
@@ -233,7 +234,7 @@ export const DestinationIcon: FC<{
   const style: CSSProperties = { fontSize: size };
   switch (kind) {
     case 'my_work':
-      return <HomeOutlined style={style} aria-hidden="true" />;
+      return <LaptopOutlined style={style} aria-hidden="true" />;
     case 'projects':
       return <FolderOutlined style={style} aria-hidden="true" />;
     case 'library':

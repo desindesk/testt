@@ -259,7 +259,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
 
     // 8. Help & Guides searchable + Profile Preferences Appearance persistence across reload
     await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Help & Guide' }).click();
+    await page.getByRole('menuitem', { name: 'Help & Guides' }).click();
     await expect(page.getByRole('heading', { name: 'Help & Guides' })).toBeVisible();
     await page.getByLabel('Search Help').fill('storage');
     await expect(page.getByText('Where your Project files are kept')).toBeVisible();

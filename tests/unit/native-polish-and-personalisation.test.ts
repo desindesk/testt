@@ -9,6 +9,9 @@ import {
   GlobalHeader,
   HomeHub,
   computeTimeOfDayGreeting,
+  dayWords,
+  HomeDayLine,
+  type HomeDay,
   formatHomeCurrentDate
 } from '@cwos/ui';
 import {
@@ -55,6 +58,23 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
       ).toBe('Good morning.');
     });
 
+    it('greets people by their first name, past initials and titles', () => {
+      const at = new Date(2026, 11, 14, 9, 15);
+      for (const [name, first] of [['Asha Rao', 'Asha'], ['Udhayakumar R', 'Udhayakumar'], ['S. Priya', 'Priya'], ['K.S. Ravi Kumar', 'Ravi'], ['Dr. Leela Menon', 'Leela'], ['Dr Leela', 'Leela'], ['ஆ. மீரா', 'மீரா'], ['Jo Park', 'Jo'], ['R.', 'R']] as const)
+        expect(computeTimeOfDayGreeting({ userDisplayName: name }, at)).toBe(`Good morning, ${first}.`);
+    });
+
+    it('says what the day holds in one line, and nothing when it holds nothing', () => {
+      const now = new Date(2026, 11, 14, 9, 15); // a Monday
+      const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0).toISOString();
+      expect([dayWords(at(14, 11), now), dayWords(at(15, 11), now), dayWords(at(18, 9), now), dayWords('2026-12-15', now)]).toEqual(['today, 11:00', 'tomorrow, 11:00', 'on Friday, 09:00', 'tomorrow']);
+      const line = (day: HomeDay | null) => renderToStaticMarkup(React.createElement(HomeDayLine, { day, now, onTasks: () => undefined, onOpenNext: () => undefined }));
+      expect(line(null)).toBe('');
+      expect(line({ tasksToday: 0, tasksOverdue: 0, next: null })).toBe('');
+      const text = line({ tasksToday: 2, tasksOverdue: 1, next: { id: 'm', title: 'Client review', startsAt: at(15, 11), kind: 'meeting' } }).replace(/<[^>]+>/g, '').replace(/\u00a0|&nbsp;/g, ' ');
+      expect(text).toBe('2 Tasks due today·1 Task overdue·Client review tomorrow, 11:00');
+    });
+
     it('keeps Organisation identity out of the standalone Home page body (it belongs to the header)', () => {
       const home = renderToStaticMarkup(
         React.createElement(HomeHub, {
@@ -90,7 +110,7 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
         })
       );
       expect(html).not.toContain('Tuesday, 15 December');
-      expect(html).toContain('Good morning, Arun Menon.');
+      expect(html).toContain('Good morning, Arun.');
       expect(html).toContain('cw-home-stage');
       expect(html).toContain('cw-home-group');
       expect(html).toContain('Search Projects, files, notes and people');

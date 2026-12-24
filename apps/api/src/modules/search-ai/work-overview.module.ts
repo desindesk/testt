@@ -69,8 +69,8 @@ export class WorkOverviewService {
     });
     const overdue = computeDeterministicAttention({ viewerAccountId: actor.accountId, scope: 'my_work', todayLocalDate: today, canAssignInProject: false, tasks: taskInputs }).overdueAssigned;
     return this.answer(range, [
-      ['Today: Schedule', briefing.todaySchedule.map(showItem)], ['Today: Tasks due', briefing.todayTasks.map(showTask)], ['Overdue Tasks', overdue.map(showTask)],
-      ['Next 7 days: Schedule', briefing.nextSevenDaysSchedule.map(showItem)], ['Next 7 days: Tasks due', briefing.nextSevenDaysTasks.map(showTask)]
+      ['Today: Schedule', briefing.todaySchedule.map(showItem), 'today_schedule'], ['Today: Tasks due', briefing.todayTasks.map(showTask), 'today_tasks'], ['Overdue Tasks', overdue.map(showTask), 'overdue_tasks'],
+      ['Next 7 days: Schedule', briefing.nextSevenDaysSchedule.map(showItem), 'next_schedule'], ['Next 7 days: Tasks due', briefing.nextSevenDaysTasks.map(showTask)]
     ]);
   }
 
@@ -94,8 +94,8 @@ export class WorkOverviewService {
     };
   }
 
-  private answer(range: { from: string; to: string; timeZone: string }, groups: Array<[string, OverviewItem[]]>) {
-    return { ...range, sections: groups.filter(([, items]) => items.length).map(([label, items]) => ({ label, total: items.length, items: items.slice(0, 20) })) };
+  private answer(range: { from: string; to: string; timeZone: string }, groups: Array<[string, OverviewItem[], string?]>) {
+    return { ...range, sections: groups.filter(([, items]) => items.length).map(([label, items, key]) => ({ key, label, total: items.length, items: items.slice(0, 20) })) };
   }
 }
 

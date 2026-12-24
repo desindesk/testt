@@ -5,7 +5,7 @@ import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import { acceptedImageTypes, attachmentDetail, ComposerAttachmentsContext, type ComposerFile } from './composerAttachments';
 import { Button } from '../components/Button';
-import { AttachIcon, SendIcon, Sparkle } from '../components/Icons';
+import { AttachIcon, SearchIcon, SendIcon, Sparkle } from '../components/Icons';
 import { LoadingSpinner } from '../components/Loading';
 import { Input, Button as AntButton } from 'antd';
 
@@ -255,13 +255,8 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
       ) : null}
       {fileNotice ? <p role="alert" className="cw-composer-note">{fileNotice}</p> : null}
       <ComposerRow stacked={files.length > 0 || Boolean(fileNotice)}>
-      <Sparkle
-        size={20}
-        style={{
-          color: aiAvailable ? 'var(--cw-ai)' : 'var(--cw-text-secondary)',
-          flexShrink: 0
-        }}
-      />
+      {attachments?.enabled ? <Sparkle size={20} style={{ color: aiAvailable ? 'var(--cw-ai)' : 'var(--cw-text-secondary)', flexShrink: 0 }} />
+        : <SearchIcon size={20} style={{ color: 'var(--cw-text-secondary)', flexShrink: 0 }} />}
       <div className={`cw-composer-input-wrap${rotate ? ' cw-composer-input-wrap--suggesting' : ''}`}>
         {rotate ? <span key={activePlaceholder} aria-hidden="true" className="cw-composer-suggestion">{activePlaceholder}</span> : null}
         <Input.TextArea
@@ -286,9 +281,9 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
           aria-label={permanentInputLabel}
         />
       </div>
-      {attachments ? (
+      {attachments?.enabled ? (
         <div ref={attachMenu} style={{ position: 'relative', flexShrink: 0 }}>
-          <AntButton type="text" className="cw-icon-button" data-testid="composer-attach" aria-label="Attach files" disabled={submitting || !attachments.enabled} title={attachments.enabled ? `Attach files (${workspaceShortcutLabel('attachFile')})` : attachments.reason ?? undefined} aria-haspopup="menu" aria-expanded={attachOpen} onClick={() => setAttachOpen(!attachOpen)}>
+          <AntButton type="text" className="cw-icon-button" data-testid="composer-attach" aria-label="Attach files" disabled={submitting} title={`Attach files (${workspaceShortcutLabel('attachFile')})`} aria-haspopup="menu" aria-expanded={attachOpen} onClick={() => setAttachOpen(!attachOpen)}>
             <AttachIcon />
           </AntButton>
           {attachOpen ? (

@@ -80,6 +80,8 @@ import {
   EmailVerificationView,
   GlobalHeader,
   HomeHub,
+  HomeDayLine,
+  type HomeDay,
   ImageAssetPicker,
   InvitationAcceptanceView,
   LibraryView,
@@ -3947,6 +3949,22 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     onboarding.update({ guide });
     setGuideOpen(false);
   };
+  // Read again on every visit to Home. When it cannot be read, Home simply has no line.
+  const [homeDay, setHomeDay] = useState<HomeDay | null>(null);
+  useEffect(() => {
+    if (stage !== 'workspace' || route.view !== 'home' || isOffline) { setHomeDay(null); return; }
+    const reading = new AbortController();
+    webApiClient.getWorkOverview('brief', undefined, reading.signal).then(({ sections }) => {
+      const part = (key: string) => sections.find((section) => section.key === key);
+      const next = [...part('today_schedule')?.items ?? [], ...part('next_schedule')?.items ?? []]
+        .filter((item) => item.startsAt && (item.startsAt.length === 10 || Date.parse(item.startsAt) > Date.now())).sort((a, b) => a.startsAt!.localeCompare(b.startsAt!))[0];
+      setHomeDay({
+        tasksToday: part('today_tasks')?.total ?? 0, tasksOverdue: part('overdue_tasks')?.total ?? 0,
+        next: next ? { id: next.sourceRecordId, title: next.sourceTitle ?? 'Untitled', startsAt: next.startsAt!, kind: next.sourceType === 'meeting' ? 'meeting' : 'event' } : null
+      });
+    }, () => undefined);
+    return () => reading.abort();
+  }, [stage, route.view, isOffline]);
   const homeGuideSlot = (
     <HomeGuideSlot
       onboarding={onboarding.state}
@@ -6927,7 +6945,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               }}
               onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
               onSubmitAskSearch={submitQuery}
-              belowSearch={homeGuideSlot}
+              belowSearch={<>
+                <HomeDayLine day={homeDay}
+                  onTasks={(metric) => { setRoute({ view: 'my_work', section: 'tasks' }); setTaskDrillDown({ metric }); }}
+                  onOpenNext={(next) => setRoute({ view: 'my_work', section: next.kind === 'meeting' ? 'meetings' : 'schedule', item: next.id })} />
+                {homeGuideSlot}
+              </>}
             />
           )
       ) : (
