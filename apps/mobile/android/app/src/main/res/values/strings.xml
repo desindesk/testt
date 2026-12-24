@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Creative Work OS</string>
+    <string name="title_activity_main">Creative Work OS</string>
+    <string name="package_name">com.creativeworkos.app</string>
+    <string name="custom_url_scheme">com.creativeworkos.app</string>
+</resources>

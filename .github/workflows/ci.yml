@@ -89,6 +89,31 @@ jobs:
           fi
           npx tsx scripts/doctor.ts
 
+  android-app:
+    # A test build of the phone app. It shows the web address given in CWOS_WEB_ADDRESS, and is not signed for a store.
+    name: Android app (test build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run android --workspace=apps/mobile
+        env:
+          CWOS_WEB_ADDRESS: ${{ vars.CWOS_WEB_ADDRESS }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: creative-work-os-android-test
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
   windows-installers:
     # Builds the unsigned Windows installers on Windows and attaches them to the run as downloadable artifacts.
     # Test builds only: production releases still need Authenticode signing (see packaging/electron-builder.yml).
