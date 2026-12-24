@@ -308,7 +308,10 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
 
   // Project scope uses Project suggestions.
   await openProject(page, projectId);
-  await expect(page.getByRole('textbox', { name: 'Ask or search this Project' })).toBeVisible();
+  await page.keyboard.press('Control+K');
+  await expect(page.getByRole('textbox', { name: 'Ask or search this Project' })).toBeFocused();
+  // Suggestions rotate only while nobody is typing.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.mouse.move(700, 60);
   await expect(suggestion).toHaveText(/^Find a project drawing/, { timeout: 9000 });
 
@@ -358,6 +361,7 @@ test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation
   await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
   // A keyboard that shortens the viewport keeps the composer reachable.
   await page.setViewportSize({ width: 390, height: 420 });
+  await page.getByRole('button', { name: 'Reopen AI and Search conversation' }).tap();
   await page.getByRole('textbox', { name: 'Ask or search workspace' }).tap();
   await insideViewport(page, page.getByTestId('ask-search-composer-bottom'));
   await context.close();

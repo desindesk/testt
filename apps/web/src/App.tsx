@@ -88,6 +88,10 @@ import {
   ComposerAttachmentsContext,
   LayoutContext,
   type LayoutStore,
+  AddToBoardDialog,
+  type BoardRecord,
+  type DuplicateFlag,
+  type MergeSide,
   type RecordReference,
   type ReminderActions,
   type ReminderDraft,
@@ -1176,7 +1180,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     } else if (stage !== 'workspace') {
       history.replaceState({ workspace: historyScope.current, route: next }, '');
     }
-    setAskOpen(false); setDrawerOpen(false); setNotificationsOpen(false); setAccountNotice(null); updateRoute(next);
+    setAskOpen(false); setDrawerOpen(false); setNotificationsOpen(false); setAccountNotice(null); setTaskDrillDown(null); updateRoute(next);
   };
   useEffect(() => {
     if (stage !== 'workspace') return;
@@ -1674,7 +1678,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     return () => window.removeEventListener('keydown', onKey);
   }, [stage, desktopBridge, openShortcutList]);
   useWorkspaceShortcut('focusSearch', stage === 'workspace' && !isOffline, () => {
-    document.querySelector<HTMLElement>('[data-testid^="ask-search-composer-"] textarea')?.focus();
+    const find = () => document.querySelector<HTMLElement>('[data-testid^="ask-search-composer-"] textarea');
+    if (find()) return find()!.focus();
+    // The panel is closed on this page, so open it and then place the cursor.
+    setCompanionMode(lastCompanionWidthRef.current);
+    requestAnimationFrame(() => requestAnimationFrame(() => find()?.focus()));
   });
 
   const [pendingCapture, setPendingCapture] = useState<{ command: WorkspaceShortcut; destination: WorkspaceRoute } | null>(null);
@@ -1777,6 +1785,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   /** A Meeting to open as soon as Meetings is shown. */
   const openMeetingOnArrival = React.useRef<string | null>(null);
+  const [taskDrillDown, setTaskDrillDown] = useState<{ metric?: string; assigneeId?: string } | null>(null);
+  const [boardRecord, setBoardRecord] = useState<BoardRecord | null>(null);
+  const addScheduleItemToBoard = (item: ScheduleItemSummary) => setBoardRecord({ targetKind: item.itemKind === 'meeting' ? 'meeting' : 'schedule_event', targetId: item.id, label: item.title, projectId: item.projectId });
   const clearOpenTask = useCallback(() => setOpenTaskId(null), []);
   const taskStore = useMemo(() => createTaskLocalStore(desktopBridge), [desktopBridge]);
   const [overviewAttachDefaultByProj, setOverviewAttachDefaultByProj] = useState<
@@ -3559,6 +3570,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     [isOffline, markList]
   );
 
+  const [duplicateFlags, setDuplicateFlags] = useState<DuplicateFlag[]>([]);
   const refreshContactsDirectory = useCallback(async () => {
     if (isOffline) return;
     try {
@@ -3568,6 +3580,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         webApiClient.listContactCompanies('active'),
         webApiClient.listContactCompanies('archived')
       ]);
+      setDuplicateFlags(await webApiClient.listDuplicateFlags());
       setContactPeople(activeP.people);
       setArchivedContactPeople(archP.people);
       setContactCompanies(activeC.companies);
@@ -3664,6 +3677,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           onSync={syncWorkspaceState}
           openTaskId={openTaskId}
           onOpenTaskHandled={clearOpenTask}
+          drillDown={scope === 'project' ? taskDrillDown : null}
+          onDrillDownEnd={() => setTaskDrillDown(null)}
+          onAddToBoard={(task) => setBoardRecord({ targetKind: 'task', targetId: task.id, label: task.title, projectId: task.projectId })}
         />
         {quarantineNotice}
       </>
@@ -3836,6 +3852,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           // Keep optimistic local view preference if offline or API is temporarily unavailable
         }
       }}
+      onAddToBoard={addScheduleItemToBoard}
       onOpenInMeetings={(meetingId) => openMeeting(meetingId, proj?.id ?? null)}
       reminders={scheduleReminders}
       reminderActions={reminderActions}
@@ -3970,6 +3987,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         const found = new Map(lists.flatMap((list) => list.tasks).filter((task) => task.title.toLowerCase().includes(query.trim().toLowerCase())).map((task) => [task.id, task]));
         return [...found.values()].slice(0, 40).map((task) => ({ id: task.id, title: task.title, detail: task.projectName ?? 'No Project' }));
       }}
+      onAddToBoard={addScheduleItemToBoard}
       onCopyLink={(meetingId) => navigator.clipboard.writeText(`${window.location.origin}/my-work/meetings/${meetingId}`)}
       onOpenInSchedule={() => { if (activeMeetingWorkspace) openScheduleItem(activeMeetingWorkspace.meeting.id, proj?.id ?? null); }}
       onToggleShowCancelled={(show) => void refreshMeetings(show)}
@@ -4998,6 +5016,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               onArchiveProject={(projectId) => setArchiveTargetId(projectId)}
               onExportProject={(projectId, label) => setExportTarget({ scope: 'project', projectId, label })}
               onCopyProjectLink={copyProjectLink}
+              onAddProjectToBoard={(projectId, label) => setBoardRecord({ targetKind: 'project', targetId: projectId, label, projectId })}
               onTrashProject={(projectId) =>
                 webApiClient
                   .trashProject(projectId)
@@ -5151,26 +5170,18 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 openPersonalProject(targetId);
               } else if (kind === 'project_note' && projId) {
                 setRoute({ view: 'project', origin: 'my_work', projectId: projId, destination: 'overview', dashboardOpen: false });
-              } else if (kind === 'task') {
-                setRoute(projId ? { view: 'project', origin: 'my_work', projectId: projId, destination: 'project_tasks', dashboardOpen: false } : { view: 'my_work', section: 'tasks' });
-              } else if (kind === 'meeting') {
-                setRoute(projId ? { view: 'project', origin: 'my_work', projectId: projId, destination: 'project_meetings', dashboardOpen: false } : { view: 'my_work', section: 'meetings' });
-              } else if (kind === 'schedule_event') {
-                setRoute(projId ? { view: 'project', origin: 'my_work', projectId: projId, destination: 'project_schedule', dashboardOpen: false } : { view: 'my_work', section: 'schedule' });
+              } else if (kind === 'task' && targetId) {
+                openTask(targetId, projId);
+              } else if (kind === 'meeting' && targetId) {
+                openMeeting(targetId, projId);
+              } else if (kind === 'schedule_event' && targetId) {
+                openScheduleItem(targetId, projId);
               } else if (kind === 'member' || kind === 'team') {
                 setRoute({ view: 'people' });
               } else if (kind === 'contact_person' || kind === 'contact_company') {
                 setRoute({ view: 'contacts' });
-              } else if (kind === 'organisation_library_item') {
-                setRoute({ view: 'library' });
-              } else if (projId) {
-                const dest =
-                  kind === 'project_document'
-                    ? 'overview'
-                    : kind === 'project_library_item'
-                      ? 'project_library'
-                      : 'work_space';
-                setRoute({ view: 'project', origin: 'my_work', projectId: projId, destination: dest, dashboardOpen: false });
+              } else if (kind && targetId) {
+                void handleOpenQuickAccessItem({ id: '', targetKind: kind, targetId, projectId: projId, label: '' });
               }
             }}
           />
@@ -5354,6 +5365,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               onArchiveProject={(projectId) => setArchiveTargetId(projectId)}
               onExportProject={(projectId, label) => setExportTarget({ scope: 'project', projectId, label })}
               onCopyProjectLink={copyProjectLink}
+              onAddProjectToBoard={(projectId, label) => setBoardRecord({ targetKind: 'project', targetId: projectId, label, projectId })}
               onTrashProject={(projectId) =>
                 webApiClient
                   .trashProject(projectId)
@@ -5383,6 +5395,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             activeDestination={route.destination}
             dashboardOpen={route.dashboardOpen}
             actions={[
+              ...(orgLifecycle === 'active' && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => setBoardRecord({ targetKind: 'project', targetId: proj.id, label: proj.name, projectId: proj.id }) }] : []),
               { id: 'copy-link', label: 'Copy link', onSelect: () => copyProjectLink(proj.id) },
               ...(proj.effectiveAccess === 'full' && !isOffline ? [{ id: 'export', label: 'Export Project Data', onSelect: () => setExportTarget({ scope: 'project', projectId: proj.id, label: proj.name }) }] : [])
             ]}
@@ -5416,16 +5429,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   onOpenSchedule={() =>
                     setRoute({ ...route, dashboardOpen: false, destination: 'project_schedule' })
                   }
-                  onOpenMeeting={() =>
-                    setRoute({ ...route, dashboardOpen: false, destination: 'project_meetings' })
-                  }
+                  onOpenMeeting={(meetingId) => openMeeting(meetingId, proj.id)}
                   onDrillDownWorkSpace={(filter) => {
                     setTemporaryDashboardFilter(filter as { progress?: '__UNSET__' | 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete'; stage?: string }); // view maps Not set → '__UNSET__'
                     setRoute({ ...route, dashboardOpen: false, destination: 'work_space' });
                   }}
-                  onDrillDownTasks={() =>
-                    setRoute({ ...route, dashboardOpen: false, destination: 'project_tasks' })
-                  }
+                  chartsKey={`cwos_dashboard_hidden_charts:${accountIdState}`}
+                  onDrillDownTasks={(filter) => {
+                    setRoute({ ...route, dashboardOpen: false, destination: 'project_tasks' });
+                    setTaskDrillDown(filter);
+                  }}
                 />
               )
             }
@@ -7756,6 +7769,30 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             onOpenProjectContacts={(projectId) => {
               setRoute({ view: 'project', projectId, destination: 'contacts', dashboardOpen: false });
             }}
+            duplicates={{
+              flags: duplicateFlags,
+              onFlag: async (contactKind, primaryContactId, duplicateContactId, reason) => {
+                await webApiClient.flagDuplicateContact({ contactKind, primaryContactId, duplicateContactId, reason });
+                await refreshContactsDirectory();
+              },
+              onDismissFlag: async (flagId) => {
+                await webApiClient.dismissDuplicateFlag(flagId);
+                await refreshContactsDirectory();
+              },
+              onLoadSide: async (kind, id): Promise<MergeSide> => {
+                if (kind === 'person') {
+                  const { person, projectsAssociated } = await webApiClient.getPersonContactDetails(id);
+                  return { id, name: person.name, fields: { name: person.name, designation: person.designation }, projects: projectsAssociated };
+                }
+                const { company, projectsAssociated } = await webApiClient.getCompanyContactDetails(id);
+                const { name, description, website, generalEmail, phone, address } = company;
+                return { id, name, fields: { name, description, website, generalEmail, phone, address }, projects: projectsAssociated };
+              },
+              onMerge: async (contactKind, input) => {
+                await webApiClient.mergeContacts({ contactKind, ...input });
+                await refreshContactsDirectory();
+              }
+            }}
           />
         );
       }
@@ -8016,6 +8053,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         rightCompanion={
           companionMode === 'docked' || companionMode === 'expanded' ? (
             <PersistentAICompanionPanel
+          scope={route.view === 'project' ? 'project' : 'workspace'}
               mode={companionMode}
               threadTitle={activeThread?.title ?? null}
               aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
@@ -8253,6 +8291,23 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       {reminderDraft ? (
         <ReminderEditor reminder={null} draft={reminderDraft} people={schedulePeople} projects={taskProjects} fixedProjectId={null} actions={reminderActions} onClose={() => setReminderDraft(null)} />
       ) : null}
+      <AddToBoardDialog
+        record={boardRecord}
+        onClose={() => setBoardRecord(null)}
+        loadBoards={async () => (await webApiClient.listVisualBoards()).boards.filter((b) => b.lifecycle === 'active' && (b.accessLevel === 'owner' || b.accessLevel === 'edit'))}
+        onNewBoard={() => { setBoardRecord(null); setRoute({ view: 'my_work', section: 'boards' }); }}
+        onAdd={async (boardId, record) => {
+          const { items } = await webApiClient.getVisualBoardWorkspace(boardId);
+          if (items.some((item) => item.sourceTargetId === record.targetId)) return 'already_there';
+          // Below everything else, so it covers nothing.
+          const y = Math.max(0, ...items.filter((item) => !item.inUnsorted && !item.parentColumnId).map((item) => item.y + (item.height ?? 160))) + 40;
+          await webApiClient.createVisualBoardItem(boardId, {
+            kind: 'cwos_record', x: 80, y: Math.round(y), sourceTargetKind: record.targetKind, sourceTargetId: record.targetId, sourceProjectId: record.projectId,
+            payload: { label: record.label, targetKind: record.targetKind }
+          });
+          return 'added';
+        }}
+      />
       <ExportDialog target={exportTarget} onClose={() => setExportTarget(null)} />
 
       <OwnerExpiryReminderModal

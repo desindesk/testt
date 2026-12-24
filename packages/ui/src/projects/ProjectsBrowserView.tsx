@@ -76,6 +76,7 @@ interface ProjectRowProps {
   onArchiveProject?: (project: ProjectBrowserItem) => void;
   onExportProject?: (projectId: string, name: string) => void;
   onCopyProjectLink?: (projectId: string) => void;
+  onAddProjectToBoard?: (projectId: string, name: string) => void;
   onRequestTrashProject?: (project: ProjectBrowserItem) => void;
   onRestoreProject?: (project: ProjectBrowserItem) => void;
 }
@@ -95,6 +96,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
   onArchiveProject,
   onExportProject,
   onCopyProjectLink,
+  onAddProjectToBoard,
   onRequestTrashProject,
   onRestoreProject,
   drag
@@ -114,6 +116,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
       onSelect: () => onTogglePinProject(project, pinned)
     });
   }
+  if (onAddProjectToBoard && !isTrashed && !readOnlyOrg && !isOffline) menuItems.push({ id: 'board', label: 'Add to Board', onSelect: () => onAddProjectToBoard(project.id, project.name) });
   if (onCopyProjectLink && !isTrashed) menuItems.push({ id: 'copy-link', label: 'Copy link', onSelect: () => onCopyProjectLink(project.id) });
   // Reading out one's own work stays possible while the Organisation is read-only.
   if (onExportProject && project.effectiveAccess === 'full' && !isTrashed && !isOffline) {
@@ -299,6 +302,7 @@ export interface ProjectsBrowserViewProps {
   onArchiveProject?: (projectId: string) => Promise<void> | void;
   onExportProject?: (projectId: string, name: string) => void;
   onCopyProjectLink?: (projectId: string) => void;
+  onAddProjectToBoard?: (projectId: string, name: string) => void;
   onTrashProject?: (projectId: string) => Promise<void> | void;
   onRestoreProject?: (projectId: string) => Promise<void> | void;
 }
@@ -335,6 +339,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   onArchiveProject,
   onExportProject,
   onCopyProjectLink,
+  onAddProjectToBoard,
   onTrashProject,
   onRestoreProject
 }) => {
@@ -621,6 +626,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                   onOpenMove={onMoveProject ? openMoveDialog : undefined}
                   onExportProject={onExportProject}
                   onCopyProjectLink={onCopyProjectLink}
+                  onAddProjectToBoard={onAddProjectToBoard}
                   onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
                   onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
                   onRestoreProject={onRestoreProject ? (proj) => void onRestoreProject(proj.id) : undefined}
@@ -735,6 +741,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                               onOpenMove={onMoveProject ? openMoveDialog : undefined}
                               onExportProject={onExportProject}
                               onCopyProjectLink={onCopyProjectLink}
+                              onAddProjectToBoard={onAddProjectToBoard}
                               onArchiveProject={
                                 onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined
                               }
@@ -815,6 +822,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 onOpenMove={onMoveProject ? openMoveDialog : undefined}
                 onExportProject={onExportProject}
                 onCopyProjectLink={onCopyProjectLink}
+                onAddProjectToBoard={onAddProjectToBoard}
                 onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
                 onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
                 onRestoreProject={onRestoreProject ? (proj) => void onRestoreProject(proj.id) : undefined}
@@ -849,6 +857,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           onOpenMove={onMoveProject ? openMoveDialog : undefined}
           onExportProject={onExportProject}
           onCopyProjectLink={onCopyProjectLink}
+          onAddProjectToBoard={onAddProjectToBoard}
           onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
           onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
           onRestoreProject={onRestoreProject ? (proj) => void onRestoreProject(proj.id) : undefined}

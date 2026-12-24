@@ -41,6 +41,8 @@ export * from './tasks/TasksWorkspace';
 export * from './tasks/TaskReassignmentAndBoardControls';
 export * from './schedule/ScheduleWorkspace';
 export type * from './schedule/scheduleActions';
+export { AddToBoardDialog, type BoardRecord } from './boards/AddToBoardDialog';
+export type { DuplicateFlag, MergeSide } from './contacts/ContactDuplicates';
 export { ReminderEditor } from './schedule/RemindersPanel';
 export type { ReminderActions, ReminderDraft, ReminderInput } from './schedule/RemindersPanel';
 export * from './meetings/MeetingsWorkspace';

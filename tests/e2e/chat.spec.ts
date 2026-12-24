@@ -34,7 +34,7 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
 
   // Start a direct conversation. Nothing is claimed as delivered before the other side confirms it.
   await openChat(page);
-  await expect(page.getByText('No conversations yet. Choose New to start one.')).toBeVisible();
+  await expect(page.getByText('No conversations in this category yet. Choose New to start one.')).toBeVisible();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByRole('radio', { name: /Ben Member/ }).check();
   await page.getByRole('button', { name: 'Start', exact: true }).click();

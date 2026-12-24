@@ -864,6 +864,14 @@ export class ContactsService {
     if (input.primaryContactId === input.duplicateContactId) {
       throw new DomainError('VALIDATION_ERROR', 'Select two distinct Contacts to flag as duplicates');
     }
+    const table = input.contactKind === 'person' ? 'person_contacts' : 'company_contacts';
+    const known = await this.db.query(`SELECT id FROM ${table} WHERE org_id = $1 AND id IN ($2, $3)`, [actor.orgId, input.primaryContactId, input.duplicateContactId]);
+    if (known.rows.length !== 2) throw new DomainError('NOT_FOUND', 'One of these Contacts no longer exists');
+    const open = await this.db.query<{ id: string }>(
+      `SELECT id FROM contact_duplicate_flags WHERE org_id = $1 AND status = 'open' AND contact_kind = $4
+          AND ((primary_contact_id = $2 AND duplicate_contact_id = $3) OR (primary_contact_id = $3 AND duplicate_contact_id = $2))`,
+      [actor.orgId, input.primaryContactId, input.duplicateContactId, input.contactKind]);
+    if (open.rows[0]) return { id: open.rows[0].id, status: 'open' as const };
     const id = crypto.randomUUID();
     await this.db.query(
       `INSERT INTO contact_duplicate_flags (
@@ -893,6 +901,15 @@ export class ContactsService {
       [actor.orgId]
     );
     return { flags: res.rows };
+  }
+
+  async dismissDuplicateFlag(auth: AuthenticatedRequestContext, flagId: string) {
+    const actor = this.assertActiveOrgMember(auth);
+    if (actor.role !== 'owner' && actor.role !== 'admin') throw new DomainError('FORBIDDEN', 'Only an Owner or Admin can close this');
+    await this.db.query(
+      `UPDATE contact_duplicate_flags SET status = 'dismissed', resolved_by_account_id = $1, resolved_at = now() WHERE id = $2 AND org_id = $3 AND status = 'open'`,
+      [actor.accountId, flagId, actor.orgId]);
+    return { id: flagId, status: 'dismissed' as const };
   }
 
   async mergeContacts(auth: AuthenticatedRequestContext, input: MergeContactsRequest) {
@@ -980,6 +997,7 @@ export class ContactsService {
           }
         }
 
+        await tx.query(`UPDATE schedule_external_participants SET contact_person_id = $1 WHERE org_id = $2 AND contact_person_id = $3`, [primary.id, actor.orgId, dup.id]);
         await tx.query(`DELETE FROM person_contacts WHERE id = $1 AND org_id = $2`, [dup.id, actor.orgId]);
       } else {
         // Company merge: preserves all independently linked People (NEVER auto-merges People!)
@@ -1000,10 +1018,9 @@ export class ContactsService {
         const dup = rows.rows.find((r) => r.id === input.duplicateContactId);
         if (!primary || !dup) throw new DomainError('NOT_FOUND', 'One or both Company Contacts not found');
 
-        const mergedName =
-          typeof input.resolvedFields.name === 'string' && input.resolvedFields.name.trim()
-            ? input.resolvedFields.name.trim()
-            : primary.name;
+        const chosen = (field: string, fallback: string) =>
+          typeof input.resolvedFields[field] === 'string' ? (input.resolvedFields[field] as string).trim() : fallback;
+        const mergedName = chosen('name', primary.name) || primary.name;
         await tx.query(
           `UPDATE company_contacts
               SET name = $1,
@@ -1018,11 +1035,11 @@ export class ContactsService {
             WHERE id = $8 AND org_id = $9`,
           [
             mergedName,
-            primary.description || dup.description,
-            primary.website || dup.website,
-            primary.general_email || dup.general_email,
-            primary.phone || dup.phone,
-            primary.address || dup.address,
+            chosen('description', primary.description || dup.description),
+            chosen('website', primary.website || dup.website),
+            chosen('generalEmail', primary.general_email || dup.general_email),
+            chosen('phone', primary.phone || dup.phone),
+            chosen('address', primary.address || dup.address),
             actor.accountId,
             primary.id,
             actor.orgId
@@ -1378,6 +1395,11 @@ export class ContactsController {
     @Body(new ZodValidationPipe(FlagDuplicateContactRequestSchema)) body: FlagDuplicateContactRequest
   ) {
     return this.contactsService.flagDuplicate(auth, body);
+  }
+
+  @Post('duplicate-flags/:flagId/dismiss')
+  dismissDuplicateFlag(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('flagId') flagId: string) {
+    return this.contactsService.dismissDuplicateFlag(auth, flagId);
   }
 
   @Post('merge')

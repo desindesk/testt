@@ -79,9 +79,10 @@ export const ScheduleItemDetails: React.FC<{
   onEdit: () => void;
   onAsk: (action: PendingAction) => void;
   onConverted: () => void;
+  onAddToBoard: () => void;
   onOpenInMeetings?: () => void;
   onClose: () => void;
-}> = ({ item, conflict, isRestricted, actions, onEdit, onAsk, onConverted, onOpenInMeetings, onClose }) => {
+}> = ({ item, conflict, isRestricted, actions, onEdit, onAsk, onConverted, onAddToBoard, onOpenInMeetings, onClose }) => {
   const [expanded, setExpanded] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +126,7 @@ export const ScheduleItemDetails: React.FC<{
           <ItemSupport itemId={item.id} startsAt={item.startsAt} canEdit={may.canEdit} readOnly={isRestricted} show={{ reminders: item.status !== 'cancelled', attachments: item.itemKind === 'event' }} actions={actions} />
           {isRestricted ? null : (
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <Button variant="secondary" size="sm" onClick={onAddToBoard}>Add to Board</Button>
               {may.canTakeOverOrganiser ? <Button variant="secondary" size="sm" onClick={() => void actions.takeOver(item.id).catch(fail('You could not become the organiser.'))}>Become organiser</Button> : null}
               {may.canConvertToMeeting && item.status !== 'cancelled' ? <Button variant="secondary" size="sm" onClick={() => void actions.convertToMeeting(item.id).then(onConverted, fail('It could not be converted.'))}>Convert to meeting</Button> : null}
               {may.canCancel && item.status !== 'cancelled' ? <Button variant="secondary" size="sm" onClick={() => onAsk(removal.cancel)}>Cancel {item.itemKind}</Button> : null}

@@ -1,3 +1,4 @@
+import { getEndOfCurrentWeekIso } from '../dashboard/project-dashboard';
 import { OrganisationLifecycle, ProjectAccessLevel } from '../types';
 
 export type TaskProjectAccess = ProjectAccessLevel | 'none';
@@ -13,7 +14,7 @@ export type TaskLifecycle = 'active' | 'archived' | 'trashed';
 
 export type TaskGroupBy = 'status' | 'project' | 'assignee' | 'priority' | 'none';
 export type TaskSortBy = 'due_date' | 'priority' | 'updated_at' | 'title';
-export type TaskDueFilter = 'all' | 'overdue' | 'due_today' | 'upcoming' | 'no_due';
+export type TaskDueFilter = 'all' | 'overdue' | 'due_today' | 'due_this_week' | 'upcoming' | 'no_due';
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   open: 'Not Started',
@@ -600,6 +601,7 @@ export function groupAndSortTasks(
     if (f.dueFilter && f.dueFilter !== 'all') {
       if (f.dueFilter === 'overdue' && !isTaskOverdue(t, params.todayIso)) return false;
       if (f.dueFilter === 'due_today' && !isTaskDueToday(t, params.todayIso)) return false;
+      if (f.dueFilter === 'due_this_week' && (!t.dueDate || t.dueDate < params.todayIso || t.dueDate > getEndOfCurrentWeekIso(params.todayIso))) return false;
       if (f.dueFilter === 'no_due' && t.dueDate !== null) return false;
       if (f.dueFilter === 'upcoming' && (!t.dueDate || t.dueDate <= params.todayIso)) return false;
     }

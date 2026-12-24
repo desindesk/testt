@@ -35,6 +35,8 @@ export interface ProjectDashboardViewProps {
   projectName: string;
   data: ProjectDashboardPayload;
   isOffline?: boolean;
+  /** Where this account's hidden charts are remembered. */
+  chartsKey: string;
   onSubmitAskQuery?: (query: string) => void;
   onOpenSchedule?: () => void;
   onOpenMeeting?: (meetingId: string) => void;
@@ -182,14 +184,22 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
   projectName,
   data,
   isOffline,
+  chartsKey,
   onSubmitAskQuery,
   onOpenSchedule,
   onOpenMeeting,
   onDrillDownWorkSpace,
   onDrillDownTasks
 }) => {
-  const [progressChartCollapsed, setProgressChartCollapsed] = useState(false);
-  const [stageChartCollapsed, setStageChartCollapsed] = useState(false);
+  // Each person's own choice, kept for every Project Dashboard they open on this device.
+  const [hiddenCharts, setHiddenCharts] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(chartsKey) ?? '[]') as string[]; } catch { return []; }
+  });
+  const toggleChart = (chart: string) => {
+    const next = hiddenCharts.includes(chart) ? hiddenCharts.filter((c) => c !== chart) : [...hiddenCharts, chart];
+    setHiddenCharts(next);
+    try { localStorage.setItem(chartsKey, JSON.stringify(next)); } catch { /* Still applied for this visit. */ }
+  };
 
   return (
     <section
@@ -288,8 +298,8 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
               title="Progress"
               buckets={data.workSpace.progressBuckets}
               chartType={data.workSpace.chartType}
-              collapsed={progressChartCollapsed}
-              onToggle={() => setProgressChartCollapsed((v) => !v)}
+              collapsed={hiddenCharts.includes('progress')}
+              onToggle={() => toggleChart('progress')}
               onSelect={(label) => onDrillDownWorkSpace?.({ progress: toFilterValue(label) })}
             />
             <DistributionChart
@@ -297,8 +307,8 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
               ariaPrefix="Stage "
               buckets={data.workSpace.stageBuckets}
               chartType={data.workSpace.chartType}
-              collapsed={stageChartCollapsed}
-              onToggle={() => setStageChartCollapsed((v) => !v)}
+              collapsed={hiddenCharts.includes('stage')}
+              onToggle={() => toggleChart('stage')}
               onSelect={(label) => onDrillDownWorkSpace?.({ stage: toFilterValue(label) })}
             />
           </div>

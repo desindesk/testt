@@ -51,6 +51,7 @@ export interface TaskDetailActions {
   onDismissReminder: (taskId: string, reminderId: string) => Promise<void>;
   onLoadMentionable: (taskId: string) => Promise<TaskMentionable>;
   onCopyLink?: (taskId: string) => Promise<void>;
+  onAddToBoard?: (task: { id: string; title: string; projectId: string | null }) => void;
 }
 
 interface TaskDetailPanelProps extends TaskDetailActions {
@@ -171,6 +172,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
                   }
                 ]
               : []),
+            ...(props.onAddToBoard && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => props.onAddToBoard!(task) }] : []),
             ...(perms.canDelete
               ? [{ id: 'delete', label: 'Delete Task', danger: true, disabled: isOffline, onSelect: props.onDelete }]
               : [])

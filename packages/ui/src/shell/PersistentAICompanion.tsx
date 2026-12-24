@@ -6,6 +6,8 @@ import { type AICompanionMode } from './adaptiveHomeMotion';
 
 export interface PersistentAICompanionProps {
   mode: AICompanionMode;
+  /** What a question covers from this page. */
+  scope?: 'workspace' | 'project';
   threadTitle?: string | null;
   aiAvailable?: boolean;
   isSubmittingQuery?: boolean;
@@ -28,6 +30,7 @@ export interface PersistentAICompanionProps {
  */
 export const PersistentAICompanionPanel: React.FC<PersistentAICompanionProps> = ({
   mode,
+  scope = 'workspace',
   threadTitle,
   aiAvailable = true,
   isSubmittingQuery = false,
@@ -128,6 +131,7 @@ export const PersistentAICompanionPanel: React.FC<PersistentAICompanionProps> = 
 
       <div className="cw-ai-companion-composer">
         <AskSearchComposer
+          scope={scope}
           variant="bottom"
           aiAvailable={aiAvailable}
           isSubmitting={isSubmittingQuery}

@@ -133,7 +133,8 @@ export function homeDestinationsFor(role: OrganisationRole): Array<{ id: HomeDes
   if (role === 'owner' || role === 'admin') {
     return [...CORE_HOME_DESTINATIONS, { id: 'org_settings', label: 'Organisation Settings' }];
   }
-  return [...CORE_HOME_DESTINATIONS, { id: 'settings', label: 'Settings' }];
+  // A Member's own settings are in the account menu (UX §4).
+  return [...CORE_HOME_DESTINATIONS];
 }
 
 /**

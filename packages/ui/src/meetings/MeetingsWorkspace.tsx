@@ -79,6 +79,7 @@ export interface MeetingsWorkspaceProps {
   /** Tasks the person may link, by name. */
   onFindTasks: (query: string) => Promise<Array<{ id: string; title: string; detail: string }>>;
   onCopyLink: (meetingId: string) => Promise<void>;
+  onAddToBoard: (item: ScheduleItemSummary) => void;
   onOpenInSchedule?: () => void;
   onToggleShowCancelled?: (show: boolean) => void;
   onAddRelatedItem: (meetingId: string, input: { targetKind: string; targetId: string }) => Promise<void>;
@@ -163,6 +164,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   onRelinkRelatedTask,
   onFindTasks,
   onCopyLink,
+  onAddToBoard,
   onOpenInSchedule,
   onToggleShowCancelled,
   onAddRelatedItem,
@@ -235,6 +237,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     const removal = removalActions(meeting, actions, (action) => { if (action === 'trash') void onSelectMeeting(null); });
     const meetingActions = [
       { id: 'copy-link', label: 'Copy link', onSelect: () => void onCopyLink(meeting.id).then(() => setNotice('Link copied. It opens only for people who can already see this Meeting.'), () => setErrorBanner('The link could not be copied.')) },
+      ...(!isRestricted ? [{ id: 'board', label: 'Add to Board', onSelect: () => onAddToBoard(meeting) }] : []),
       ...(!isRestricted && meeting.permissions.canTakeOverOrganiser ? [{ id: 'take-over', label: 'Become organiser', onSelect: () => attempt(actions.takeOver(meeting.id), 'You could not become the organiser.') }] : []),
       ...(!isRestricted && meeting.permissions.canCancel && meeting.status !== 'cancelled' ? [{ id: 'cancel', label: 'Cancel Meeting', onSelect: () => setPendingAction(removal.cancel) }] : []),
       ...(!isRestricted && meeting.permissions.canDelete ? [{ id: 'delete', label: 'Delete', destructive: true, onSelect: () => setPendingAction(removal.trash) }] : [])

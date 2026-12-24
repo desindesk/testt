@@ -51,6 +51,7 @@ export interface ScheduleWorkspaceProps {
   actions: ScheduleItemActions;
   onUpdatePreferences: (patch: Partial<ScheduleViewPreferences>) => Promise<void>;
   onOpenInMeetings?: (meetingId: string) => void;
+  onAddToBoard: (item: ScheduleItemSummary) => void;
   reminders: { overdue: ReminderOccurrenceView[]; upcoming: ReminderOccurrenceView[]; past: ReminderOccurrenceView[] };
   reminderActions: ReminderActions;
   /** Opens this item when the page is reached from a link, a search result or a reminder. */
@@ -90,6 +91,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   actions,
   onUpdatePreferences,
   onOpenInMeetings,
+  onAddToBoard,
   reminders,
   reminderActions,
   activeTab,
@@ -701,7 +703,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                   style={{
                     border: '1px solid var(--cw-border-subtle)',
                     borderRadius: 'var(--cw-radius-md)',
-                    overflow: 'hidden',
+                    overflowX: 'auto',
                     background: 'var(--cw-bg-surface)'
                   }}
                 >
@@ -925,7 +927,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                   </>
                 ) : selectedItem ? (
                   <ScheduleItemDetails
-                    key={selectedItem.id} item={selectedItem} conflict={conflictMap.has(selectedItem.id)} isRestricted={isRestricted} actions={actions} onEdit={() => setEditing(true)} onAsk={setPendingAction}
+                    key={selectedItem.id} item={selectedItem} conflict={conflictMap.has(selectedItem.id)} isRestricted={isRestricted} actions={actions} onEdit={() => setEditing(true)} onAddToBoard={() => onAddToBoard(selectedItem)} onAsk={setPendingAction}
                     onConverted={() => setNotice({ text: 'Converted to meeting', undo: () => actions.undoConvert(selectedItem.id) })}
                     onOpenInMeetings={onOpenInMeetings ? () => onOpenInMeetings(selectedItem.id) : undefined} onClose={() => select(null)}
                   />

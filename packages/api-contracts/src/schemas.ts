@@ -1115,7 +1115,7 @@ export const UpdateTaskViewPreferencesSchema = z.object({
       assigneeIds: z.array(z.string().max(80)).max(50),
       projectIds: z.array(z.string().max(80)).max(50),
       priorities: z.array(z.enum(['none', 'low', 'medium', 'high'])),
-      due: z.enum(['all', 'overdue', 'due_today', 'upcoming', 'no_due']),
+      due: z.enum(['all', 'overdue', 'due_today', 'due_this_week', 'upcoming', 'no_due']),
       statuses: z.array(TaskStatusSchema)
     })
     .optional()

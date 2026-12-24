@@ -80,15 +80,12 @@ export async function seedProject(page: Page, name: string, files: string[]) {
 /** Opens a module from wherever the page is: the Home destination row, or the top navigation inside the workspace. */
 export async function openModule(page: Page, id: 'my_work' | 'projects' | 'library' | 'people' | 'contacts' | 'org_settings') {
   const fromHome = page.getByTestId(`home-dest-${id}`);
-  const back = page.getByRole('button', { name: 'Back to Home' });
-  await fromHome.or(page.getByTestId(`global-nav-${id}`)).or(back).first().waitFor();
-  // An AI conversation started from Home has only Back to Home, as Home itself has no workspace navigation.
-  if (await back.isVisible() && !(await page.getByTestId(`global-nav-${id}`).isVisible())) {
-    await back.click();
-    await fromHome.waitFor();
-  }
-  if (await fromHome.isVisible()) await fromHome.click();
-  else await page.getByTestId(`global-nav-${id}`).click();
+  const fromTop = page.getByTestId(`global-nav-${id}`);
+  await fromHome.or(page.getByTestId('global-nav-home')).or(page.getByRole('button', { name: 'Back to Home' })).first().waitFor({ state: 'attached' });
+  if (await fromTop.isVisible()) return fromTop.click();
+  // People, Contacts and Organisation Settings are reached from Home only.
+  if (!(await fromHome.isVisible())) await goHome(page);
+  await fromHome.click();
 }
 
 /** Opens a My Work sidebar section, going into the workspace first when on Home and opening the phone drawer when needed. */

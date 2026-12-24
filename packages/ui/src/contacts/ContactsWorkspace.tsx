@@ -1,3 +1,4 @@
+import { DuplicateControls, DuplicateReports, type ContactDuplicateActions } from './ContactDuplicates';
 import React, { useMemo, useState } from 'react';
 import {
   CompanyContactSummary,
@@ -104,6 +105,7 @@ export interface ContactsWorkspaceProps {
   onRestoreCompany: (companyId: string) => Promise<void>;
   onDeleteCompany: (companyId: string) => Promise<void>;
   onOpenProjectContacts: (projectId: string) => void;
+  duplicates: ContactDuplicateActions;
 }
 
 /**
@@ -134,7 +136,8 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
   onArchiveCompany,
   onRestoreCompany,
   onDeleteCompany,
-  onOpenProjectContacts
+  onOpenProjectContacts,
+  duplicates
 }) => {
   const canMutate = orgLifecycle === 'active';
   const [activeTab, setActiveTab] = useState<'people' | 'companies'>('people');
@@ -333,6 +336,10 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
       />
 
       {/* Person Details View */}
+      {canMutate && !selectedPersonDetails && !selectedCompanyDetails && (orgRole === 'owner' || orgRole === 'admin') ? (
+        <DuplicateReports actions={duplicates} onMerged={onClearSelection}
+          nameOf={(kind, id) => (kind === 'person' ? [...people, ...archivedPeople] : [...companies, ...archivedCompanies]).find((c) => c.id === id)?.name ?? null} />
+      ) : null}
       {selectedPersonDetails ? (
         <div
           data-testid="person-contact-details"
@@ -361,6 +368,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 <Button size="sm" variant="secondary" onClick={() => openEditPerson(selectedPersonDetails.person)}>
                   Edit
                 </Button>
+                <DuplicateControls kind="person" contact={selectedPersonDetails.person} others={people} role={orgRole} actions={duplicates} onMerged={() => void onSelectPerson(selectedPersonDetails.person.id)} />
                 {selectedPersonDetails.person.lifecycle === 'archived' ? (
                   <Button size="sm" variant="secondary" onClick={() => void onRestorePerson(selectedPersonDetails.person.id)}>
                     Restore
@@ -490,6 +498,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 <Button size="sm" variant="secondary" onClick={() => openEditCompany(selectedCompanyDetails.company)}>
                   Edit
                 </Button>
+                <DuplicateControls kind="company" contact={selectedCompanyDetails.company} others={companies} role={orgRole} actions={duplicates} onMerged={() => void onSelectCompany(selectedCompanyDetails.company.id)} />
                 {selectedCompanyDetails.company.lifecycle === 'archived' ? (
                   <Button size="sm" variant="secondary" onClick={() => void onRestoreCompany(selectedCompanyDetails.company.id)}>
                     Restore

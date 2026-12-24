@@ -136,6 +136,12 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
   const [deleting, setDeleting] = useState<TaskSummaryRecord | null>(null);
   const [undo, setUndo] = useState<{ task: TaskSummaryRecord; previous: TaskStatus } | null>(null);
 
+  const [deleted, setDeleted] = useState<TaskSummaryRecord | null>(null);
+  useEffect(() => {
+    if (!deleted) return;
+    const timer = setTimeout(() => setDeleted(null), UNDO_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [deleted]);
   useEffect(() => {
     if (!undo) return;
     const timer = setTimeout(() => setUndo(null), UNDO_VISIBLE_MS);
@@ -413,10 +419,20 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
         onConfirm={() => {
           const target = deleting;
           setDeleting(null);
-          if (target) void run(() => props.onTrashTask(target.id), 'The Task could not be deleted');
+          if (target) void run(async () => {
+            await props.onTrashTask(target.id);
+            setUndo(null);
+            setDeleted(target);
+          }, 'The Task could not be deleted');
         }}
       />
-      {undo ? (
+      {deleted ? (
+        <ToastUndoBanner message="Task deleted" onDismiss={() => setDeleted(null)} onUndo={() => {
+          setDeleted(null);
+          void run(() => props.onRestoreTask(deleted.id), 'The Task could not be restored. It is in Recently deleted');
+        }} />
+      ) : null}
+      {undo && !deleted ? (
         <ToastUndoBanner
           message="Task completed"
           onUndo={() => {
@@ -779,6 +795,7 @@ const ViewMenu: React.FC<{
                 ['overdue', 'Overdue'],
                 ['due_today', 'Due today'],
                 ['upcoming', 'Upcoming'],
+                ['due_this_week', 'Due this week'],
                 ['no_due', 'No Due date']
               ])}
               {select('Status', f.statuses[0] ?? '', (v) => setFilter({ statuses: single(v) as TaskStatus[] }), [

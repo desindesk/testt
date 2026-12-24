@@ -91,7 +91,7 @@ export function computeDashboardUpNext(
     }));
 }
 
-function getEndOfCurrentWeekIso(todayIso: string): string {
+export function getEndOfCurrentWeekIso(todayIso: string): string {
   const d = new Date(`${todayIso}T00:00:00.000Z`);
   const day = d.getUTCDay(); // 0=Sun..6=Sat; week ends Sunday
   const daysUntilSunday = day === 0 ? 0 : 7 - day;

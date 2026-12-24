@@ -2,6 +2,7 @@ import type {
   ActiveMemberItem,
   BillingStatusViewModel,
   DeletedScheduleItem,
+  DuplicateFlag,
   MeetingWorkspaceData,
   NewScheduleReminder,
   RecordReference,
@@ -1724,6 +1725,20 @@ export const webApiClient = {
       method: 'POST',
       body: JSON.stringify(body)
     });
+  },
+
+  async listDuplicateFlags(): Promise<DuplicateFlag[]> {
+    const { flags } = await apiFetch<{ flags: Array<{ id: string; contact_kind: 'person' | 'company'; primary_contact_id: string; duplicate_contact_id: string; reason: string }> }>('/v1/contacts/duplicate-flags');
+    return flags.map((f) => ({ id: f.id, contactKind: f.contact_kind, primaryContactId: f.primary_contact_id, duplicateContactId: f.duplicate_contact_id, reason: f.reason }));
+  },
+  flagDuplicateContact(body: { contactKind: 'person' | 'company'; primaryContactId: string; duplicateContactId: string; reason: string }) {
+    return apiFetch<{ id: string }>('/v1/contacts/duplicate-flags', { method: 'POST', body: JSON.stringify(body) });
+  },
+  dismissDuplicateFlag(flagId: string) {
+    return apiFetch<{ id: string }>(`/v1/contacts/duplicate-flags/${encodeURIComponent(flagId)}/dismiss`, { method: 'POST', body: '{}' });
+  },
+  mergeContacts(body: Record<string, unknown>) {
+    return apiFetch<unknown>('/v1/contacts/merge', { method: 'POST', body: JSON.stringify(body) });
   },
 
   // Phase 11 — Organisation Contacts & Project Contacts
