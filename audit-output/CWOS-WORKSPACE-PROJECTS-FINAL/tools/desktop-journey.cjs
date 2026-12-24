@@ -413,7 +413,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     const url = (place) => new URL(place, page.url()).href;
     const projectUrl = await (async () => { await page.goto(url('/projects')); await page.locator('[data-testid^="project-name-"]').filter({ hasText: 'Courtyard House' }).click(); await page.waitForURL(/projects\/[0-9a-f-]{36}/); return /\/projects\/[0-9a-f-]{36}/.exec(page.url())[0]; })();
     const text = (name) => page.locator('main').getByText(name, { exact: true }).first();
-    const unfold = async (name) => { const open = page.getByRole('button', { name: new RegExp(`^(Expand|Open) .*${name}`) }).first(); if (await open.count()) await open.click(); };
+    const unfold = async (name) => { await text(name).waitFor(); const open = page.getByRole('button', { name: new RegExp(`^(Expand|Open) .*${name}`) }).first(); if (await open.count()) await open.click(); };
     await step('Documents: a real folder is added, opened, renamed and copied, and the files on disk follow', async () => {
       await page.goto(url(`${projectUrl}/documents`));
       await page.getByTestId('documents-add-btn').click();
