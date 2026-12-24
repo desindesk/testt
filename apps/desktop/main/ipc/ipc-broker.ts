@@ -615,6 +615,13 @@ export class DesktopIpcBroker {
     if (!handler) {
       throw new DomainError('FORBIDDEN', `IPC channel '${channel}' is not on the allowlist`);
     }
-    return handler(caller, payload);
+    try {
+      return await handler(caller, payload);
+    } catch (cause) {
+      // The list of what does not fit a schema is for the log, not for a person.
+      if (!(cause instanceof z.ZodError)) throw cause;
+      console.error(`Refused ${channel}`, cause.issues.map((issue) => `${issue.path.join('.')}: ${issue.code}`));
+      throw new DomainError('VALIDATION_ERROR', 'The app could not read this request. Restart it and try again.');
+    }
   }
 }

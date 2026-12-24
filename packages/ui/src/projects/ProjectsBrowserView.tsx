@@ -351,7 +351,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const whereIs = (project: ProjectBrowserItem) => [sections.find((s) => s.id === project.sectionId)?.name, subsections.find((s) => s.id === project.subsectionId)?.name].filter(Boolean).join(' / ');
   /** The name and the picture open the Project with one click. The rest of the row only chooses it. */
   const opens = (project: ProjectBrowserItem) => (project.lifecycle === 'trashed' ? {} : {
-    onClick: (event: React.MouseEvent) => { if (event.ctrlKey || event.metaKey || event.shiftKey) return; event.stopPropagation(); onOpenProject(project.id); }
+    onClick: (event: React.MouseEvent) => { if (event.ctrlKey || event.metaKey || event.shiftKey) return; event.stopPropagation(); choose(project.id); onOpenProject(project.id); }
   });
   const renderRow = (row: Row) => {
     if ('project' in row) {
@@ -392,8 +392,9 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         description={description ? <span title={description}>{description}</span> : undefined} storage={storage} {...projectEvents(project)} {...(project.lifecycle === 'trashed' ? {} : {
           onClick: (event: React.MouseEvent<HTMLDivElement>) => {
             // As in the list: the picture and the name open, the space around them chooses.
-            if (event.target instanceof Element && event.target.closest('.cw-tile-icon, .cw-tile-title > strong') && !event.ctrlKey && !event.metaKey && !event.shiftKey) onOpenProject(project.id);
-            else if (phone) onOpenProject(project.id); else choose(project.id, event);
+            if (event.target instanceof Element && event.target.closest('.cw-tile-icon, .cw-tile-title > strong') && !event.ctrlKey && !event.metaKey && !event.shiftKey) { choose(project.id); onOpenProject(project.id); }
+            else if (phone) onOpenProject(project.id);
+            else choose(project.id, event);
           }
         })} />;
     }

@@ -135,12 +135,12 @@ const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
 ];
 
 const COLUMNS: Array<ExplorerColumn<WorkSpaceMetadataColumn>> = [
-  { id: 'description', label: 'Description', width: 220 },
+  { id: 'description', label: 'Description', width: 170 },
   { id: 'stage', label: 'Stage', width: 150, sort: 'stage' },
-  { id: 'progress', label: 'Progress', width: 160, sort: 'progress' },
+  { id: 'progress', label: 'Progress', width: 140, sort: 'progress' },
   { id: 'storage', label: 'Storage', width: 110 }
 ];
-const NAME_WIDTH = 280;
+const NAME_WIDTH = 220;
 const PLATFORM = typeof navigator === 'undefined' ? '' : navigator.platform;
 const FILE_MANAGER = /Mac/.test(PLATFORM) ? 'Finder' : /Win/.test(PLATFORM) ? 'Explorer' : 'the file manager';
 const NEW_FOLDER_KEY = /Mac/.test(PLATFORM) ? 'Cmd+Shift+N' : 'Ctrl+Shift+N';
@@ -399,7 +399,9 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const shownColumns = COLUMNS.filter((col) => shows(col.id));
   /** Deep folders stop moving to the right at half of the column, so every name stays readable. */
   const indent = (depth: number) => Math.min(depth * 22, Math.round(widthOf('name', NAME_WIDTH) * 0.45));
-  const gridTemplateColumns = `minmax(${widthOf('name', NAME_WIDTH)}px, 1fr) ${shownColumns.map((col) => `${widthOf(col.id, col.width)}px`).join(' ')} 72px`;
+  /** Free space goes to the name and the description, until a person sets a width. */
+  const sized = (id: string) => dragWidth?.id === id || id in preferences.columnWidths;
+  const gridTemplateColumns = `minmax(${widthOf('name', NAME_WIDTH)}px, 3fr) ${shownColumns.map((col) => (col.id === 'description' && !sized(col.id) ? `minmax(${col.width}px, 2fr)` : `${widthOf(col.id, col.width)}px`)).join(' ')} 72px`;
 
   // The file from the address: open its folders, mark it and bring it into view, once.
   const shown = useRef<string | null>(null);

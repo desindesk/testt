@@ -63,6 +63,7 @@ describe('Workspace files and Add to Projects on real folders', () => {
     expect((await register(folder, ME, 'personal_workspace'))).toMatchObject({ already: true, connectionId: first.connectionId });
     expect(names(await list(ME, 'personal_workspace'))).toEqual(['Brief.txt', 'Granite.txt', 'Stone']);
     await expect(list(OTHER, 'personal_workspace')).rejects.toThrow('No Project access');
+    expect(await send(DESKTOP_IPC_CHANNELS.LIST_SOURCE_CONNECTIONS, { contextId: ME, sectionScope: 'personal_workspace' })).toMatchObject({ connections: [{ displayName: 'References', isFolderRoot: true, state: 'connected', storageLocationLabel: folder }] });
     for (const whole of [path.parse(root).root, os.homedir()]) await expect(register(whole, ME, 'personal_workspace')).rejects.toThrow('not a whole drive');
 
     // Back after a restart for the same account, and never for the next one.

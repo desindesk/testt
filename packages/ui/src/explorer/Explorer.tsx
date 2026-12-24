@@ -71,7 +71,8 @@ export const ColumnHeads: React.FC<{
                 const by = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
                 if (!by) return;
                 event.preventDefault();
-                onWidth(column.id, clamp(column.width + by), true);
+                // From the width on screen, which can be more than the saved one while there is free space.
+                onWidth(column.id, clamp((event.currentTarget.parentElement!.getBoundingClientRect().width || column.width) + by), true);
               }}
               onPointerDown={(event) => {
                 if (event.button !== 0) return;

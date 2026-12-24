@@ -149,7 +149,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     const secondProjJson = (await secondProjRes.json()) as { projectId?: string; id?: string };
     const secondProjectId = secondProjJson.projectId ?? secondProjJson.id!;
 
-    // Seed Tasks (one assigned standalone/personal so My Work Tasks is populated too), Schedule, Note, Contact, Visual Board
+    // Seed Tasks (one assigned standalone/personal so Workspace Tasks is populated too), Schedule, Note, Contact, Visual Board
     const t0 = await page.request.post('/v1/tasks', {
       data: {
         title: 'Finalise Harbour Timber Samples Board',
@@ -251,7 +251,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Reload Home after seeding data
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'My Work', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Workspace', exact: true })).toBeVisible();
     await capture(page, '04-home-light-1280.png', {
       screenId: 'HOME-LIGHT',
       module: 'Global Application',
@@ -317,7 +317,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pin');
     await capture(page, '06-mywork-projects-pin-populated-light.png', {
       screenId: 'MYWORK-PROJECTS-PIN',
-      module: 'My Work & Pin',
+      module: 'Workspace & Pin',
       route: '/my-work',
       appearance: 'light',
       viewport: '1280x800',
@@ -330,7 +330,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByTestId('visual-boards-home')).toBeVisible();
     await capture(page, '07-mywork-boards-home-light.png', {
       screenId: 'MYWORK-BOARDS',
-      module: 'My Work',
+      module: 'Workspace',
       route: '/my-work/boards',
       appearance: 'light',
       viewport: '1280x800',
@@ -342,7 +342,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByText('Compare charred cedar vs untreated larch weathering samples')).toBeVisible({ timeout: 8_000 }).catch(() => {});
     await capture(page, '08-mywork-visual-board-studio-light.png', {
       screenId: 'MYWORK-BOARD-STUDIO',
-      module: 'My Work',
+      module: 'Workspace',
       route: `/my-work/boards/${visualBoardId}`,
       appearance: 'light',
       viewport: '1280x800',

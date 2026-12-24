@@ -10,19 +10,27 @@ test('Project workspace: Files stays first, other panels move and resize by poin
   await page.reload();
   await openProject(page, projectId);
 
-  // Work Space (the Files area) is first and cannot be dragged.
+  // Every Project has the same tabs in the same order, and none can be dragged (owner decision 2026-12-24).
   const tabRow = page.locator('[data-testid^="project-tab-"]');
-  await expect(tabRow.first()).toHaveText('Work Space');
-  await expect(tabRow.first()).not.toHaveAttribute('draggable', 'true');
-  await expect(page.getByTestId('project-tab-about')).toHaveAttribute('draggable', 'true');
-  // The others wait under More. One of them joins the row, and stays there after a reload (UX-115).
-  await page.getByTestId('project-tabs-more').click();
-  await page.getByRole('button', { name: 'Add Tasks to tabs' }).click();
-  await page.keyboard.press('Escape');
-  await expect(tabRow).toHaveText(['Work Space', 'About', 'Notes', 'Tasks']);
-  await expect.poll(async () => ((await (await page.request.get('/v1/preferences/layouts')).json()) as { layouts: Record<string, unknown> }).layouts.project_row).toBeTruthy();
+  const tabNames = ['Project Work Space', 'Overview', 'Project Tasks', 'Project Meetings', 'Project Library', 'Project Schedule'];
+  await expect(tabRow).toHaveText(tabNames);
+  await expect(page.locator('[data-testid^="project-tab-"][draggable="true"]')).toHaveCount(0);
+  // A row that somebody arranged in an earlier version does not come back.
+  expect((await page.request.put('/v1/preferences/layouts/project_row', { data: { order: ['work_space', 'notes', 'about'], hidden: ['project_tasks'], sizes: {} } })).status()).toBeLessThan(500);
   await page.reload();
-  await expect(tabRow).toHaveText(['Work Space', 'About', 'Notes', 'Tasks']);
+  await expect(tabRow).toHaveText(tabNames);
+  await page.getByTestId('project-tabs-more').click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Team', 'Contacts', 'Export Project Data']);
+  await page.keyboard.press('Escape');
+  // In a narrow window the last ones move under More, in the same order, and the row stays one row.
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect.poll(async () => (await tabRow.allTextContents()).length).toBeLessThan(6);
+  const shown = await tabRow.allTextContents();
+  expect(shown).toEqual(tabNames.slice(0, shown.length));
+  await page.getByTestId('project-tabs-more').click();
+  await expect(page.getByRole('menuitem')).toHaveText([...tabNames.slice(shown.length), 'Team', 'Contacts', 'Export Project Data']);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   await openTab(page, 'about');
   // No handles until customising.
@@ -38,28 +46,27 @@ test('Project workspace: Files stays first, other panels move and resize by poin
   await expect(page.getByTestId('panel-about')).toHaveAttribute('data-span', '4');
   await page.mouse.up();
 
-  // Keyboard: Key facts to two thirds, so it sits beside About, then taller.
-  await page.getByRole('button', { name: 'Resize Key facts width' }).focus();
+  // Keyboard: Notes to two thirds, so it sits beside About, then taller.
+  await page.getByRole('button', { name: 'Resize Notes width' }).focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByTestId('panel-facts')).toHaveAttribute('data-span', '8');
+  await expect(page.getByTestId('panel-notes')).toHaveAttribute('data-span', '8');
   const about = await page.getByTestId('panel-about').boundingBox();
-  const facts = await page.getByTestId('panel-facts').boundingBox();
-  expect(Math.abs(about!.y - facts!.y)).toBeLessThan(2);
-  expect(facts!.x).toBeGreaterThanOrEqual(about!.x + about!.width);
-  await page.getByRole('button', { name: 'Resize Key facts height' }).focus();
+  const notes = await page.getByTestId('panel-notes').boundingBox();
+  expect(Math.abs(about!.y - notes!.y)).toBeLessThan(2);
+  expect(notes!.x).toBeGreaterThanOrEqual(about!.x + about!.width);
+  await page.getByRole('button', { name: 'Resize Notes height' }).focus();
   for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowDown');
 
   // Move Kept at top to the top with the keyboard alternative to dragging.
   await page.getByRole('button', { name: 'Move Kept at top' }).focus();
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowUp');
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowUp');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'Resize About width' })).toHaveCount(0);
 
   await expect.poll(async () => ((await (await page.request.get('/v1/preferences/layouts')).json()) as { layouts: Record<string, { order: string[]; spans?: Record<string, number>; heights?: Record<string, number> }> }).layouts.project_overview)
-    .toMatchObject({ order: ['kept', 'about', 'facts'], spans: { about: 4, facts: 8 } });
+    .toMatchObject({ order: ['kept', 'about', 'notes', 'documents', 'facts'], spans: { about: 4, notes: 8 } });
   const saved = ((await (await page.request.get('/v1/preferences/layouts')).json()) as { layouts: Record<string, { heights?: Record<string, number> }> }).layouts.project_overview;
-  expect(saved!.heights!.facts).toBeGreaterThanOrEqual(120);
+  expect(saved!.heights!.notes).toBeGreaterThanOrEqual(120);
 
   // The arrangement comes back after a reload, and nothing about it is shared with a colleague.
   await page.reload();
@@ -67,14 +74,14 @@ test('Project workspace: Files stays first, other panels move and resize by poin
   await openTab(page, 'about');
   await expect(page.getByTestId('panel-about')).toHaveAttribute('data-span', '4');
   const order = await page.locator('[data-testid^="panel-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-  expect(order.slice(0, 3)).toEqual(['panel-kept', 'panel-about', 'panel-facts']);
+  expect(order.slice(0, 3)).toEqual(['panel-kept', 'panel-about', 'panel-notes']);
 
   // Narrow screens stack panels at full width whatever their saved size.
   await page.setViewportSize({ width: 600, height: 900 });
   await expect(async () => {
     const about = (await page.getByTestId('panel-about').boundingBox())!;
-    const facts = (await page.getByTestId('panel-facts').boundingBox())!;
-    expect(facts.y).toBeGreaterThan(about.y + about.height - 1);
+    const notes = (await page.getByTestId('panel-notes').boundingBox())!;
+    expect(notes.y).toBeGreaterThan(about.y + about.height - 1);
   }).toPass({ timeout: 5_000 });
   await page.setViewportSize({ width: 1440, height: 900 });
 

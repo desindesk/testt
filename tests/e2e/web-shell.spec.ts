@@ -46,8 +46,8 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     const dock = page.getByRole('navigation', { name: 'Workspace destinations' });
     await expect(primary).toHaveCount(0);
     await expect(page.locator('.cw-sidebar')).toHaveCount(0);
-    const ownerNav = ['My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'];
-    const memberNav = ['My Work', 'Projects', 'Library', 'People', 'Contacts'];
+    const ownerNav = ['Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'];
+    const memberNav = ['Workspace', 'Projects', 'Library', 'People', 'Contacts'];
     await expect(dock.getByRole('button')).toHaveText(ownerNav);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByPlaceholder('Search Projects, files, notes and people')).toBeVisible();
@@ -98,16 +98,16 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     // Navigate to Projects -> Create Project -> ProjectShell + Dashboard + Overview IndexedDB persistence
     await page.getByTestId('home-dest-projects').click();
     await expect(primary).toBeVisible();
-    await expect(page.getByLabel('My Work sidebar')).toBeVisible();
+    await expect(page.getByLabel('Workspace sidebar')).toBeVisible();
 
-    await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText(['Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
+    await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText(['Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Collapse My Work sidebar' }).click();
+    await page.getByRole('button', { name: 'Collapse Workspace sidebar' }).click();
     // The sidebar stays as a narrow row of icons, each with its name for a screen reader.
-    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
     await expect(page.getByRole('button', { name: 'Schedule', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Expand My Work sidebar' }).click();
-    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '220px');
+    await page.getByRole('button', { name: 'Expand Workspace sidebar' }).click();
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
     await createAndOpenProject(page, 'Harbour Gallery');
 
     await expect(page.getByRole('heading', { name: 'Harbour Gallery' })).toBeVisible();

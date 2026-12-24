@@ -87,7 +87,7 @@ test.describe('Phase 12 — Tasks', () => {
     const projectBody = (await made.json()) as { projectId?: string; id?: string };
     const projectId = projectBody.projectId ?? projectBody.id!;
 
-    // --- My Work: one creation panel, Title only, no quick-add, no local search
+    // --- Workspace: one creation panel, Title only, no quick-add, no local search
     await expect(page.getByTestId('home-workspace')).toBeVisible();
     await page.keyboard.press('Alt+Shift+t');
     await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
@@ -164,7 +164,7 @@ test.describe('Phase 12 — Tasks', () => {
     const ctxMenu = page.getByRole('menu', { name: /Task context actions for Order stone samples/ });
     await expect(ctxMenu).toBeVisible();
     // The same actions as in the Task, with Delete Task last and its Delete key hint.
-    await expect(ctxMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Select/, /^Add to Board/, /^Delete Task/]);
+    await expect(ctxMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Select/, /^Pin/, /^Add to Board/, /^Delete Task/]);
     await expect(ctxMenu.getByRole('menuitem', { name: 'Delete Task' }).locator('kbd')).toHaveText('Del');
     await page.getByRole('columnheader').first().click();
     await expect(ctxMenu).toBeHidden();

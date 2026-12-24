@@ -39,9 +39,9 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     const primaryNav = page.getByRole('navigation', { name: 'Primary' });
     // Standalone Home: no workspace tabs or sidebar; the module row lists only what this person may open.
     await expect(primaryNav).toHaveCount(0);
-    await expect(page.getByLabel('My Work sidebar')).toHaveCount(0);
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button'))
-      .toHaveText(['My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings']);
+      .toHaveText(['Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings']);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByPlaceholder('Search Projects, files, notes and people')).toBeVisible();
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
@@ -133,45 +133,45 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await goHome(page);
 
-    // 5. Verify Navigation Origin preservation (My Work -> Project vs Projects -> Project) + Sidebar Preference
+    // 5. Verify Navigation Origin preservation (Workspace -> Project vs Projects -> Project) + Sidebar Preference
     await openModule(page, 'my_work');
-    await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
+    await expect(primaryNav.getByRole('button', { name: 'Workspace' })).toHaveAttribute('aria-current', 'page');
 
-    // A pinned Project opened from the sidebar keeps My Work active and marks only the pin. The sidebar has no list of Projects.
-    const sidebar = page.getByLabel('My Work sidebar');
+    // A pinned Project opened from the sidebar keeps Workspace active and marks only the pin. The sidebar has no list of Projects.
+    const sidebar = page.getByLabel('Workspace sidebar');
     await expect(sidebar.getByText('Civic Pavilion')).toHaveCount(0);
     expect((await page.request.post('/v1/pins', { data: { targetKind: 'project', targetId: civicProject.projectId, projectId: civicProject.projectId, labelSnapshot: 'Civic Pavilion' } })).ok()).toBe(true);
     await page.reload();
     const sidebarCivicBtn = sidebar.locator('.cw-sidebar-pin-btn', { hasText: 'Civic Pavilion' });
     await sidebarCivicBtn.click();
     await expect(page.getByRole('heading', { name: 'Civic Pavilion' })).toBeVisible();
-    await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
+    await expect(primaryNav.getByRole('button', { name: 'Workspace' })).toHaveAttribute('aria-current', 'page');
     await expect(sidebarCivicBtn).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByLabel('My Work sections').locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(page.getByLabel('Workspace sections').locator('[aria-current="page"]')).toHaveCount(0);
 
     await page.getByTestId('project-dashboard-button').click();
-    await expect(primaryNav.getByRole('button', { name: 'My Work' })).toHaveAttribute('aria-current', 'page');
+    await expect(primaryNav.getByRole('button', { name: 'Workspace' })).toHaveAttribute('aria-current', 'page');
     await openTab(page, 'work_space');
 
-    // Open same Project via Global Projects -> Projects stays active, My Work & sidebar are NOT falsely selected!
+    // Open same Project via Global Projects -> Projects stays active, Workspace & sidebar are NOT falsely selected!
     await primaryNav.getByRole('button', { name: 'Projects' }).click();
     await expect(primaryNav.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
-    await page.getByTestId(`project-row-${civicProject.projectId}`).dblclick();
+    await page.getByTestId(`project-name-${civicProject.projectId}`).click();
     await expect(primaryNav.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByLabel('My Work sections').locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(page.getByLabel('Workspace sections').locator('[aria-current="page"]')).toHaveCount(0);
 
     // Desktop sidebar collapse preference persists across reload; Mobile uses temporary drawer
-    await page.getByRole('button', { name: 'Collapse My Work sidebar' }).click();
-    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
+    await page.getByRole('button', { name: 'Collapse Workspace sidebar' }).click();
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
     await page.reload();
     // Reload stays on the same page (UX-112).
     await expect(page.getByTestId('global-nav-home')).toBeVisible();
     await expect(page.getByTestId('home-greeting')).toHaveCount(0);
-    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
     await openModule(page, 'projects');
-    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
-    await page.getByRole('button', { name: 'Expand My Work sidebar' }).click();
-    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '220px');
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
+    await page.getByRole('button', { name: 'Expand Workspace sidebar' }).click();
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Toggle workspace navigation' }).click();

@@ -335,8 +335,8 @@ function pathOfSearch(url: URL): string {
 /** The page a Pin opens: the record itself, or the list that holds it with the item marked. */
 function routeOfPin(pin: QuickAccessPinItem): WorkspaceRoute {
   const { targetKind: kind, targetId: item, projectId, sectionScope } = pin;
-  const inProject = (destination: ProjectDestination, at: { item?: string; folder?: string } = { item }): WorkspaceRoute => ({ view: 'project', origin: 'projects', projectId: projectId!, destination, dashboardOpen: false, ...at });
-  if (kind === 'project') return { view: 'project', origin: 'projects', projectId: item, destination: 'work_space', dashboardOpen: false };
+  const inProject = (destination: ProjectDestination, at: { item?: string; folder?: string } = { item }): WorkspaceRoute => ({ view: 'project', origin: 'my_work', projectId: projectId!, destination, dashboardOpen: false, ...at });
+  if (kind === 'project') return { view: 'project', origin: 'my_work', projectId: item, destination: 'work_space', dashboardOpen: false };
   if (kind === 'board') return { view: 'my_work', section: 'boards', item };
   if (kind === 'task') return projectId ? inProject('project_tasks') : { view: 'my_work', section: 'tasks', item };
   if (kind === 'meeting') return projectId ? inProject('project_meetings') : { view: 'my_work', section: 'meetings', item };
@@ -4339,7 +4339,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const activeTopNav =
     route.view === 'home'
       ? 'home'
-      : route.view === 'workspace' || route.view === 'my_work' || route.view === 'chat'
+      : route.view === 'workspace' || route.view === 'my_work' || route.view === 'chat' || (route.view === 'project' && route.origin === 'my_work')
         ? 'my_work'
         : route.view === 'projects_browser' || route.view === 'project'
           ? 'projects'
@@ -4668,12 +4668,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const addToProjects = async (items: WorkSpaceEntryItem[], projectIds: string[], sourceId: string): Promise<AddProblem[]> => {
     const problems: AddProblem[] = [];
     const added: Array<{ connectionId: string; projectId: string }> = [];
+    /** The first of them in the Project, to be marked when it opens. A folder in the desktop app answers to its connection. */
+    let mark: string | undefined;
     let already = 0;
     for (const projectId of projectIds) {
       const project = projects.find((p) => p.id === projectId)?.name ?? 'Project';
       for (const item of items) {
         try {
           const made = desktopBridge ? await desktopBridge.addToProject({ inclusionId: item.inclusionId, contextId: sourceId, projectId }) : await webApiClient.addSourceToProject(item.inclusionId, projectId);
+          mark ??= desktopBridge && item.isDirectory ? made.connectionId : made.inclusionId;
           if (made.status === 'already') already += 1; else added.push({ connectionId: made.connectionId, projectId });
         } catch (cause) {
           problems.push({ name: item.displayName, project, reason: cause instanceof Error ? cause.message : 'Not completed.' });
@@ -4690,7 +4693,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       if (openFilesId.current) await refreshProjectWorkSpace(openFilesId.current);
       showToast(left.length ? 'Some items could not be taken back. Remove them in the Project.' : 'Taken back. The original files were not changed.');
     } : undefined;
-    const open = projectIds.length === 1 && openId !== first ? { label: 'Open Project', run: () => setRoute({ view: 'project', origin: 'projects', projectId: first!, destination: 'work_space', dashboardOpen: false }) } : undefined;
+    const open = projectIds.length === 1 && openId !== first ? { label: 'Open Project', run: () => setRoute({ view: 'project', origin: 'projects', projectId: first!, destination: 'work_space', dashboardOpen: false, item: mark }) } : undefined;
     if (added.length) showToast(`${added.length === 1 ? (items[0]!.isDirectory ? 'Folder' : 'File') : `${added.length} items`} added to ${where}.${already ? ` ${already} already there.` : ''}`, undo, open);
     else if (already && !problems.length) showToast(already === 1 ? 'Already added to this Project.' : `All ${already} are already there.`, undefined, open);
     return problems;
@@ -4798,7 +4801,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     );
                     return;
                   }
-                  await addPickedFolder(files);
+                  await addPickedFolder(files).catch((err: unknown) => setWorkSpaceActionError(err instanceof Error ? err.message : 'The folder could not be added.'));
                 }}
                 onCreateFolder={async ({
                   folderName,

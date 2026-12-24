@@ -47,7 +47,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
 
   await next.focus();
   await page.keyboard.press('Enter');
-  await expect(card.getByRole('heading', { name: 'Open Work Space' })).toBeFocused();
+  await expect(card.getByRole('heading', { name: 'Open Project Work Space' })).toBeFocused();
   await expect(page.getByTestId('page-tip')).toHaveCount(0);
 
   // Escape closes the card. Another browser finds the same step on the server.

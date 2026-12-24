@@ -35,15 +35,15 @@ test('every page and open record has an address that survives a reload and Back 
   await page.goto(`/projects/${projectId}/notes`);
   await page.getByTestId('page-help').click();
   await expect(page.getByRole('heading', { name: 'Help for Notes' })).toBeVisible();
-  await expect(page.getByRole('complementary', { name: 'My Work sidebar' })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Workspace sidebar' })).toHaveCount(0);
   await page.getByTestId('settings-shortcuts').click();
   await expect(page).toHaveURL(/\/profile\/shortcuts$/);
   await page.getByTestId('settings-back').click();
   await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/notes$`));
   await page.keyboard.press('Control+Backslash');
-  await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
+  await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
   await page.keyboard.press('Control+Backslash');
-  await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '220px');
+  await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
 
   // An address that names nothing gives no private detail away.
   await page.goto(`/my-work/tasks/${crypto.randomUUID()}`);
@@ -54,7 +54,7 @@ test('every page and open record has an address that survives a reload and Back 
 test('files: keys, Details, several at once, Hide with Undo, and opening from a browser (UX-105 to 111)', async ({ page, request, context }, info) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await startOwner(page, request, 'files@ux.test', 'Asha Rao', 'File Studio');
-  const { projectId } = await seedProject(page, 'Harbour', ['A-101.dwg', 'A-102.dwg', 'A-103.dwg', 'Brief.pdf']);
+  const { projectId, inclusions } = await seedProject(page, 'Harbour', ['A-101.dwg', 'A-102.dwg', 'A-103.dwg', 'Brief.pdf']);
   await post(page, '/v1/sources/orgs/stages', { stages: [{ label: 'Tender', sortOrder: 0, isActive: true }] });
   await page.goto(`/projects/${projectId}/work-space`);
   await expect(page.getByTestId('ws-column-header')).toHaveCount(1);
@@ -91,18 +91,20 @@ test('files: keys, Details, several at once, Hide with Undo, and opening from a 
   await expect(page.locator('[data-row] .ant-tag', { hasText: 'Tender' })).toHaveCount(0);
 
   // A filter shows as a label with its own way off, and is still there after a look at another page.
-  await page.getByTestId('ws-filter').click();
-  await page.getByRole('combobox', { name: 'Application' }).click();
-  await page.locator('.ant-select-item-option', { hasText: 'AutoCAD' }).click();
+  await page.getByTestId(`ws-stage-pill-${inclusions[0]}`).click();
+  await page.getByRole('option', { name: 'Tender' }).click();
+  await page.getByTestId('ws-view').click();
+  await page.getByRole('combobox', { name: 'Stage' }).click();
+  await page.locator('.ant-select-item-option', { hasText: 'Tender' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByText('Brief.pdf')).toHaveCount(0);
   await openTab(page, 'notes');
   await openTab(page, 'work_space');
-  await page.getByRole('button', { name: 'Remove filter Application: AutoCAD' }).click();
+  await page.getByRole('button', { name: 'Remove filter Stage: Tender' }).click();
   await expect(fileRow(page, 'Brief.pdf')).toBeVisible();
 
   await fileRow(page, 'Brief.pdf').click({ ...spot, button: 'right' });
-  await page.getByRole('menuitem', { name: 'Hide from Work Space' }).click();
+  await page.getByRole('menuitem', { name: 'Hide', exact: true }).click();
   await expect(toast(page)).toContainText('Brief.pdf is hidden. The file stays in your storage.');
   await expect(page.locator('[data-row]').filter({ hasText: 'Brief.pdf' })).toHaveCount(0);
   await toast(page).getByRole('button', { name: 'Undo' }).click();

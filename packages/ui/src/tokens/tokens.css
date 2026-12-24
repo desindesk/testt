@@ -1945,10 +1945,9 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 .cw-tile-foot > :nth-child(2) { flex: none; }
 .cw-tile-foot .cw-progress { gap: 4px; }
 .cw-tile-foot .ant-progress-steps-item { width: 7px !important; }
-.cw-tile-foot .ant-btn { height: 22px; padding-inline: 2px; margin-inline: -2px; max-width: 100%; }
-.cw-tile-foot .ant-tag { max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 18px; }
-.cw-tile-foot .cw-progress { max-width: 100%; font-size: 11px; }
-.cw-tile-foot .cw-progress > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.cw-tile-foot .ant-btn { height: 22px; padding-inline: 0; max-width: 100%; }
+.cw-tile-foot .ant-tag { max-width: 112px; margin: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 18px; }
+.cw-tile-foot .cw-progress { font-size: 11px; }
 .cw-tile-foot .cw-stage-picker { font-size: 13px; }
 /* A tile says at once what is missing. */
 .cw-tile .cw-ws-unset { color: var(--cw-text-secondary); font-size: 11px; }

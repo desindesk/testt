@@ -112,12 +112,12 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
 
     // Move Project… dialog -> move Museum North to Interiors, then Remove Section Interiors -> moves Museum North to Ungrouped
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
-    await page.getByRole('menuitem', { name: 'Move…' }).click();
+    await page.getByRole('menuitem', { name: 'Move to Section…' }).click();
     await chooseOption(page, page.locator('#cw-move-section'), 'Interiors');
     await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click();
 
     const intSection = page.locator('[data-testid^="hierarchy-section-"]', { hasText: 'Interiors' });
-    await expect(intSection).toContainText('1 Project');
+    await expect(intSection).toContainText('(1)');
     await intSection.getByRole('button', { name: 'Section actions for Interiors' }).click();
     await page.getByRole('menuitem', { name: 'Remove Section' }).click();
     await page.getByRole('button', { name: 'Remove Section' }).click();
@@ -176,7 +176,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await expect(page.getByText('Solo Brief')).toBeVisible();
 
     // The filter for one's own Projects takes the place of the old My Projects page.
-    await page.getByTestId('projects-filter').click();
+    await page.getByTestId('projects-view').click();
     await page.getByRole('checkbox', { name: 'Projects I work on' }).check();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toBeVisible();
@@ -201,7 +201,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
       data: { membershipIds: [memA.membershipId] }
     });
 
-    await page.getByTestId(`project-row-${museum.projectId}`).dblclick();
+    await page.getByTestId(`project-name-${museum.projectId}`).click();
     await openTab(page, 'team');
 
     await expect(page.getByRole('heading', { name: 'Project Team' })).toBeVisible();
@@ -261,13 +261,13 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
 
     await page.getByTestId('projects-filter-archived').click();
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toBeVisible();
-    await page.getByTestId(`project-row-${museum.projectId}`).dblclick();
+    await page.getByTestId(`project-name-${museum.projectId}`).click();
     await expect(page.getByTestId('project-archived-banner')).toContainText('archived and read-only');
 
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
     await page.getByTestId('projects-filter-archived').click();
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.getByRole('menuitem', { name: 'Move to Trash…' }).click();
     await expect(page.getByRole('dialog')).toContainText(/Physical files/i);
     await page.getByRole('button', { name: 'Move to Trash' }).click();
 

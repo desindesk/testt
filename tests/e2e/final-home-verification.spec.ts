@@ -79,14 +79,14 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(navButtons).toHaveCount(0);
     await expect(page.locator('.cw-sidebar')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button')).toHaveText([
-      'My Work', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'
+      'Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'
     ]);
 
     // Inside the workspace: header navigation order & active Indigo treatment, sidebar order with Chat, Pin absent initially
     await page.getByTestId('home-dest-my_work').click();
-    await expect(navButtons).toHaveText(['Home', 'My Work', 'Projects', 'Library', 'More']);
+    await expect(navButtons).toHaveText(['Home', 'Workspace', 'Projects', 'Library', 'More']);
     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('[aria-label="My Work sections"] [data-testid^="sidebar-"]')).toHaveText([
+    await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText([
       'Boards',
       'Tasks',
       'Schedule',
@@ -216,10 +216,10 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Collapse and expand the sidebar inside the workspace.
     await page.getByTestId('sidebar-collapse-btn').click();
-    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '56px');
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-collapsed-sidebar.png') });
     await page.getByTestId('sidebar-expand-btn').click();
-    await expect(page.getByLabel('My Work sidebar')).toHaveCSS('width', '220px');
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
 
     // An Organisation logo change shows up in the header without sign-out.
     await goHome(page);
@@ -280,7 +280,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Ask / Search opens its conversation on Home's own page (no sidebar) -> Back to Home restores minimal Home
     await expect(page.getByTestId('ask-search-conversation')).toBeVisible();
-    await expect(page.getByLabel('My Work sidebar')).toHaveCount(0);
+    await expect(page.getByLabel('Workspace sidebar')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Back to Home' }).click();
     await expect(page.getByTestId('home-greeting')).toBeVisible();
@@ -335,9 +335,9 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11a-sidebar-tasks-selection.png') });
 
     // 2. The sidebar holds no list of Projects. Inside a Project, AI & Search waits behind its own button.
-    await expect(page.getByLabel('My Work sidebar').getByRole('tree')).toHaveCount(0);
+    await expect(page.getByLabel('Workspace sidebar').getByRole('tree')).toHaveCount(0);
     await openModule(page, 'projects');
-    await page.getByTestId(`project-row-${proj1Id}`).dblclick();
+    await page.getByTestId(`project-name-${proj1Id}`).click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open AI and Search' })).toBeVisible();
 
@@ -524,7 +524,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     const mayaMembership = membersRes.members.find((m) => m.displayName === 'Maya Collab');
     expect(mayaMembership).toBeTruthy();
 
-    // Create Tasks via UI in Project Tasks + My Work Tasks
+    // Create Tasks via UI in Project Tasks + Workspace Tasks
     await page.goto(`/projects/${projectId}/tasks`);
     await page.getByRole('button', { name: '+ New Task' }).click();
     const createDialog = page.getByRole('dialog', { name: 'New Task' });
@@ -574,7 +574,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.getByTestId('sidebar-pin-section')).toBeVisible();
 
     // --- PART B: Task list without three-dot menus, direct open, authorised vs unauthorised right-click ---
-    // My Work > Tasks lists personal Tasks and Tasks assigned to you; this unassigned Project Task is listed in its Project.
+    // Workspace > Tasks lists personal Tasks and Tasks assigned to you; this unassigned Project Task is listed in its Project.
     await page.goto(`/projects/${projectId}/tasks`);
     const stoneRow = page.getByTestId('task-row').filter({ hasText: 'Approve facade stone sample' });
     await expect(stoneRow).toBeVisible();
@@ -597,7 +597,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     const authMenu = page.getByRole('menu', { name: /Task context actions for Approve facade stone sample/ });
     await expect(authMenu).toBeVisible();
     // The same actions as in the Task, with Delete Task last and its Delete key hint.
-    await expect(authMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Select/, /^Add to Board/, /^Delete Task/]);
+    await expect(authMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Select/, /^Pin/, /^Add to Board/, /^Delete Task/]);
     await expect(authMenu.getByRole('menuitem', { name: 'Delete Task' }).locator('kbd')).toHaveText('Del');
     // Undo and Trash bring a Task back, so it is not red (UX-152).
     await expect(authMenu.getByRole('menuitem', { name: 'Delete Task' })).not.toHaveClass(/danger/);

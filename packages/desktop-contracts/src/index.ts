@@ -205,7 +205,8 @@ export const ListSourceConnectionsInputSchema = z.object({
     'work_space',
     'project_documents',
     'organisation_library',
-    'project_library'
+    'project_library',
+    'personal_workspace'
   ])
 });
 

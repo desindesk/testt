@@ -132,7 +132,7 @@ async function clickSidebar(page: Page, testId: string) {
   }).toPass({ timeout: 20_000 });
 }
 
-/** Opens a My Work sidebar section, going into the workspace first when on Home and opening the phone drawer when needed. */
+/** Opens a Workspace sidebar section, going into the workspace first when on Home and opening the phone drawer when needed. */
 export async function openSidebar(page: Page, id: 'boards' | 'tasks' | 'schedule' | 'meetings') {
   await page.getByTestId('home-workspace').or(page.getByTestId(`sidebar-${id}`)).or(page.getByTestId('settings-back')).first().waitFor({ state: 'attached' });
   if (await page.getByTestId('home-workspace').isVisible()) await page.getByTestId('home-dest-my_work').click();
