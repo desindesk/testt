@@ -19,7 +19,7 @@ import { useRowKeys } from '../components/useRowKeys';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { FilterChips, ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import {
-  cleanPath, DeleteFileDialog, eachFile, FileDetails, FileProblems, folderPlaces, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  cleanPath, DeleteFileDialog, eachFile, FileDetails, isReachable, FileProblems, folderPlaces, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
   type FileFailure, type FilePlace, type TransferOptions
 } from './FileParts';
 import { InlineStageEditor, type InlineStageConfiguration } from './InlineStageEditor';
@@ -706,7 +706,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           }, 500);
         }}
         onTouchMove={cancelLongPress} onTouchEnd={cancelLongPress} onTouchCancel={cancelLongPress}
-        {...fileDrop.source(canChangeFiles && editingCell === null && entry.availability === 'available', () => dragSelection(entry))}>
+        {...fileDrop.source(canChangeFiles && editingCell === null && isReachable(entry), () => dragSelection(entry))}>
         <div role="gridcell" className="cw-ws-name" style={{ paddingInlineStart: depth * 20 + 26 }}>
           <FileIcon size={14} />
           <span title={entry.displayName}>{entry.displayName}</span>
@@ -722,7 +722,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
   const fileDrop = useFileDrop<WorkSpaceEntryItem>((operation, file, folder) => onTransferFile(operation, file, placeOf(folder), { collisionPolicy: 'keep_both' }), setProblem, onFilesChanged);
   /** Dragging a selected file takes the whole selection. */
-  const dragSelection = (entry: WorkSpaceEntryItem) => (selected.includes(entry.inclusionId) ? entries.filter((item) => selected.includes(item.inclusionId) && item.availability === 'available') : [entry]);
+  const dragSelection = (entry: WorkSpaceEntryItem) => (selected.includes(entry.inclusionId) ? entries.filter((item) => selected.includes(item.inclusionId) && isReachable(item)) : [entry]);
 
   const hasMatch = (node: FolderNode): boolean => node.directFiles.length > 0 || node.subfolders.some(hasMatch);
   const renderFolder = (node: FolderNode): React.ReactNode => {
@@ -734,8 +734,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     return (
       <React.Fragment key={node.key}>
         <div role="row" aria-level={node.depth + 1} aria-expanded={expanded} className="cw-pinnable-row cw-ws-folder" data-row={node.key} data-hidden-item={node.hiddenFromSection || undefined} data-testid={`ws-folder-heading-${node.key}`}
-          {...(entry ? fileDrop.target(canChangeFiles && node.availability === 'available', entry) : {})}
-          {...(entry && !entry.isFolderRoot ? fileDrop.source(canChangeFiles && node.availability === 'available', () => [entry]) : {})}
+          {...(entry ? fileDrop.target(canChangeFiles && isReachable(node), entry) : {})}
+          {...(entry && !entry.isFolderRoot ? fileDrop.source(canChangeFiles && isReachable(node), () => [entry]) : {})}
           onClick={() => toggleFolder(node.key)}
           onContextMenu={(e) => { if (!entry) return; e.preventDefault(); setContextMenu({ id: entry.inclusionId, x: e.clientX, y: e.clientY }); }}
           onKeyDown={(e) => {
@@ -777,7 +777,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const menuEntry = byId(contextMenu?.id);
   const details = byId(detailsId);
   const hasAnySources = connections.length > 0 || entries.length > 0;
-  const chosenReady = chosen.every((entry) => entry.availability === 'available');
+  const chosenReady = chosen.every((entry) => isReachable(entry));
   const chips = ([['stage', 'Stage'], ['progress', 'Progress'], ['application', 'Application']] as const).flatMap(([field, name]) =>
     (activeFilter[field] ? [{ id: field, label: `${name}: ${activeFilter[field] === '__UNSET__' ? 'Not set' : activeFilter[field]}`, onRemove: () => setFilter({ [field]: undefined }) }] : []));
   const clearFilters = () => { setSavedFilter({}); onClearDashboardFilter(); };

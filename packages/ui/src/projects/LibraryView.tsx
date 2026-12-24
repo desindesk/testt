@@ -6,7 +6,7 @@ import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import { formatDateTime } from '../components/dateTime';
 import {
-  DeleteFileDialog, eachFile, FileDetails, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  DeleteFileDialog, eachFile, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon, FileIcon, FolderIcon, PictureIcon } from '../components/Icons';
@@ -558,7 +558,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }), setFeedbackError);
   /** Dragging a selected item takes the whole selection. */
   const dragSelection = (entry: LibraryEntry) =>
-    selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && item.availability === 'available') : [entry];
+    selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && isReachable(item)) : [entry];
 
   const renderTreeNodes = (nodes: LibraryTreeNode[]): React.ReactNode => {
     const folders = nodes.filter((n) => n.entry.isDirectory);
@@ -592,7 +592,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   e.preventDefault();
                   setContextMenu({ x: e.clientX, y: e.clientY, entry: node.entry });
                 }}
-                {...fileDrop.source(canDragFiles && node.entry.availability === 'available', () => dragSelection(node.entry))}
+                {...fileDrop.source(canDragFiles && isReachable(node.entry), () => dragSelection(node.entry))}
                 {...fileDrop.target(canDragFiles, node.entry)}
                 style={{
                   display: 'flex',
@@ -615,7 +615,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   </AntButton>
                   <FolderIcon size={16} />
                   <strong style={{ fontSize: '14px' }}>{node.entry.displayName}</strong>
-                  {node.entry.availability !== 'available' ? (
+                  {!isReachable(node.entry) ? (
                     <StatusPill tone="warning">Last seen contents</StatusPill>
                   ) : null}
                 </div>
@@ -690,7 +690,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     aria-label={entry.displayName}
                     aria-selected={isSelected}
                     data-row={entry.inclusionId}
-                    {...fileDrop.source(canDragFiles && entry.availability === 'available', () => dragSelection(entry))}
+                    {...fileDrop.source(canDragFiles && isReachable(entry), () => dragSelection(entry))}
                     onClick={(event) => { if (phone && !selecting) setDetailsEntry(entry); else selectLibraryRow(event, entry); }}
                   {...longPress(entry)}
                     onDoubleClick={() => void handleAction('open', entry)}
@@ -788,7 +788,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   aria-label={entry.displayName}
                   aria-selected={isSelected}
                   data-row={entry.inclusionId}
-                  {...fileDrop.source(canDragFiles && entry.availability === 'available', () => dragSelection(entry))}
+                  {...fileDrop.source(canDragFiles && isReachable(entry), () => dragSelection(entry))}
                   onClick={(event) => { if (phone && !selecting) setDetailsEntry(entry); else selectLibraryRow(event, entry); }}
                   {...longPress(entry)}
                   onDoubleClick={() => void handleAction('open', entry)}

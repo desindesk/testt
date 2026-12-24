@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FileProblems, SidePanel, ToastHost, TransferDialog, eachFile, fileSizeText, folderPlaces, hideToast, showToast, useRowKeys, type FilePlace } from '@cwos/ui';
+import { FileProblems, SidePanel, ToastHost, TransferDialog, eachFile, fileSizeText, isReachable, folderPlaces, hideToast, showToast, useRowKeys, type FilePlace } from '@cwos/ui';
 
 afterEach(() => { cleanup(); act(() => hideToast()); vi.useRealTimers(); });
 
@@ -64,6 +64,9 @@ describe('Changing several files (UX-108)', () => {
     render(<FileProblems failures={{ total: 3, list }} onDismiss={() => undefined} />);
     expect(screen.getByRole('alert').textContent).toContain('1 of 3 files were not changed');
     expect(screen.getByText('b: Open in AutoCAD.')).toBeTruthy();
+  });
+  it('can move a drawing that search cannot read inside', () => {
+    expect(['available', 'unindexed_unsupported', 'storage_unavailable', 'permission_revoked'].map((availability) => isReachable({ availability }))).toEqual([true, true, false, false]);
   });
   it('writes sizes people can read', () => expect([0, 900, 1536, 5 * 1024 ** 3, null].map((n) => fileSizeText(n))).toEqual(['0 B', '900 B', '1.5 KB', '5.0 GB', 'Not known']));
 });

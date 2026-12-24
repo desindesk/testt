@@ -17,6 +17,9 @@ export interface FileSource { connectionId: string; providerKind: string; displa
 interface FolderLike { connectionId: string; isDirectory: boolean; relativePath: string; displayName: string; availability: string }
 export interface FilePlace { connectionId: string; /** Missing for the top folder of a source. */ identityId?: string; path: string; name: string }
 
+/** The file is there and can be changed. Search cannot read inside a DWG, for example, but that does not make it unavailable. */
+export const isReachable = (item: { availability: string }) => item.availability === 'available' || item.availability === 'unindexed_unsupported';
+
 export const cleanPath = (path: string | null | undefined) => (path ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
 const placeKey = (place: Pick<FilePlace, 'connectionId' | 'path'>) => `${place.connectionId}::${place.path}`;
 const parentOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
@@ -27,7 +30,7 @@ export function folderPlaces<T extends FolderLike>(entries: T[], sources: FileSo
   const places = new Map<string, FilePlace>();
   for (const source of sources) if (open.has(source.connectionId)) places.set(`${source.connectionId}::`, { connectionId: source.connectionId, path: '', name: source.displayName });
   for (const entry of entries) {
-    if (!entry.isDirectory || !open.has(entry.connectionId) || entry.availability !== 'available') continue;
+    if (!entry.isDirectory || !open.has(entry.connectionId) || !isReachable(entry)) continue;
     const place = { connectionId: entry.connectionId, identityId: identityOf(entry), path: cleanPath(entry.relativePath), name: entry.displayName };
     places.set(placeKey(place), place);
   }

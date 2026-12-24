@@ -6,7 +6,7 @@ import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import { formatDateTime } from '../components/dateTime';
 import {
-  DeleteFileDialog, eachFile, FileDetails, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  DeleteFileDialog, eachFile, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon, FileIcon, FolderIcon } from '../components/Icons';
@@ -515,7 +515,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
   }), setFeedbackError);
   /** Dragging a selected item takes the whole selection. */
   const dragSelection = (entry: ProjectDocumentEntry) =>
-    selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && item.availability === 'available') : [entry];
+    selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && isReachable(item)) : [entry];
 
   const renderNode = (node: ProjectDocumentTreeNode): React.ReactNode => {
     const { entry } = node;
@@ -578,7 +578,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
           onTouchMove={cancelLongPress}
           onTouchEnd={cancelLongPress}
           onTouchCancel={cancelLongPress}
-          {...fileDrop.source(canDragFiles && entry.availability === 'available', () => dragSelection(entry))}
+          {...fileDrop.source(canDragFiles && isReachable(entry), () => dragSelection(entry))}
           {...fileDrop.target(canDragFiles, entry)}
           style={{
             display: 'flex',

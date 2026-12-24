@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatCalendarRangeLabel } from '@cwos/domain';
 import { helpPageOf, isSettingsRoute, pageOfRoute, pathOfRoute, routeOfPath, type WorkspaceRoute } from '../../apps/web/src/routes';
@@ -36,6 +37,14 @@ describe('Addresses (UX-112)', () => {
     expect(pageOfRoute({ view: 'my_work', section: 'tasks', item: A })).toBe(pageOfRoute({ view: 'my_work', section: 'tasks' }));
     expect(isSettingsRoute({ view: 'help' })).toBe(true);
     expect(isSettingsRoute({ view: 'people' })).toBe(false);
+  });
+});
+
+describe('Reload on a deep address (UX-112)', () => {
+  it('loads the built files from the root, so no page under /projects is blank', () => {
+    const config = readFileSync(new URL('../../apps/web/vite.config.ts', import.meta.url), 'utf8');
+    expect(config).toMatch(/^\s*base: '\/',$/m);
+    expect(readFileSync(new URL('../../apps/web/index.html', import.meta.url), 'utf8')).not.toMatch(/(src|href)="\.\.?\//);
   });
 });
 

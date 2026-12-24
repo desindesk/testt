@@ -249,7 +249,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 : 'Workspace destination active.'
             }
             action={
-              <Button variant="secondary" size="sm" onClick={() => setView('home')}>
+              <Button variant="secondary" onClick={() => setView('home')}>
                 Back to Home
               </Button>
             }

@@ -1,0 +1,10 @@
+PASS  Sign up, verify and make an Organisation
+PASS  New Project makes a real folder on Local Disk (UX-101, UX-102)
+PASS  Files already in the folder show in Work Space
+PASS  Move two files with the folder tree, with the button naming the folder (UX-103, UX-108)
+PASS  Copy keeps both, New Folder inside the dialog, and Rename change the real files
+PASS  Hide leaves the real file, and Undo shows it again (UX-109)
+PASS  Delete from Storage asks first, and Cancel changes nothing (UX-152)
+PASS  A link from a browser moves the open app to that page (UX-111)
+PASS  Connections lists Local Disk as built in (UX-101)
+PASS  No page errors
