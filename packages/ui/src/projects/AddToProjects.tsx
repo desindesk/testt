@@ -111,7 +111,7 @@ export const AddToProjectsDialog = <T extends AddableItem>({ items, projects, ca
       </div>
       {copyTo ? null : <Radio.Group aria-label="How to add" value={mode} disabled={busy} onChange={(event) => { setMode(event.target.value as 'show' | 'copy'); setChosen((ids) => ids.slice(0, event.target.value === 'copy' ? 1 : undefined)); setProblems([]); }} className="cw-add-modes">
         <Radio value="show">Show {items.length === 1 ? 'it' : 'them'} in the Project. {items.length === 1 ? 'The original stays' : 'The originals stay'} where {items.length === 1 ? 'it is' : 'they are'}.</Radio>
-        <Radio value="copy" disabled={!canCopy || folders > 0}>Make a real copy in a Project folder{!canCopy ? ' (desktop app only)' : folders ? ' (files only)' : ''}</Radio>
+        <Radio value="copy" disabled={!canCopy}>Make a real copy in a Project folder{canCopy ? '' : ' (desktop app only)'}</Radio>
       </Radio.Group>}
       {mode === 'copy' && copyProject ? (
         places === 'loading' ? <LoadingRows label="Reading the folders of the Project" rowHeight={28} />
@@ -120,7 +120,7 @@ export const AddToProjectsDialog = <T extends AddableItem>({ items, projects, ca
       ) : null}
       <p className="cw-note" data-testid="add-review">
         {!chosen.length ? `${items.length} selected${one ? `, on ${STORAGE_NAMES[one.providerKind]}` : ''}. Choose where to add ${items.length === 1 ? 'it' : 'them'}.`
-          : mode === 'copy' ? place ? `A second file is made in ${nameOf(chosen[0]!)} / ${place.name}. Changes to one do not reach the other.` : 'Choose a folder of this Project.'
+          : mode === 'copy' ? place ? `A second ${!folders ? 'file' : one ? 'folder, with everything in it,' : 'copy of each'} is made in ${nameOf(chosen[0]!)} / ${place.name}. Changes to one do not reach the other.` : 'Choose a folder of this Project.'
             : `${chosen.map(nameOf).join(', ')}: people in ${chosen.length === 1 ? 'this Project' : 'these Projects'} see the name${folders ? ' and everything inside the folder' : ''}. They open ${items.length === 1 ? 'it' : 'them'} only with their own access to the storage. Your description, Stage and Progress stay with you.`}
       </p>
       {problems.length ? (

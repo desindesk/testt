@@ -138,12 +138,22 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 ## Workspace, Projects and Project Work Space · 2026-12-24
 
 - **Three references are missing.** The Projects picture, the Project picture and `CWOS-Explorer.html` did not arrive, so nothing was compared with them.
-- **The size of Windows tiles was not measured.** No Windows computer was available.
-- **Specifications are behind.** They still name My Work, Work Space and the older tabs. `AGENTS.md` holds the owner's newer rules.
-- **A folder cannot be copied** with Add to Projects, only shown. Files can be copied in the desktop app.
+- **The size of Windows tiles was not compared** with Explorer side by side.
+- ~~**Specifications are behind.**~~ Amended on 2026-12-24.
+- ~~**A folder cannot be copied** with Add to Projects.~~ Fixed 2026-12-24.
 - **Dialogs in the middle of the page** do not ask on the browser's Back button.
-- **What a person removes or disconnects in a browser** stays listed in the desktop app that registered it. The other way round works.
-- **Two people who register the same shared folder** in one Project both send it, so a browser lists it twice.
+- ~~**What a person removes in a browser** stays listed in the desktop app.~~ Fixed 2026-12-24.
+- **Two people who add the same shared folder separately** in one Project are two entries. Find it on this one avoids that.
 - **Folders added inside a Project before 24 December 2026** in the desktop app must be added once more to show in a browser.
 - **At most 10,000 files** of one folder are read and sent.
-- **No preview** for PDF, DWG and Office files.
+- ~~**No preview** for PDF, DWG and Office files.~~ Added 2026-12-24. A DWG without a saved picture has none.
+
+## After the Product Specification audit · 2026-12-24
+
+- **Nobody used a real account yet** at Auth0, Stripe, OpenAI, Google Drive, OneDrive, Dropbox or an email service. The tests use stand-ins.
+- **Cloud sign-in needs a registration of this installation** at each provider (`.env.example` names the settings). Without it only the folder on the computer is offered.
+- **Opened cloud files open on the provider's page.** A cloud folder lists at most 2,000 entries.
+- **The phone apps show the web app.** Sign-in with Google or Microsoft leaves the app for the phone's browser and does not come back yet, so only email sign-in is meant for them. Nobody tried them on a phone. Offline work keeps to what a browser can keep. Store icons and signing are missing.
+- **The iOS project was never built.** It needs a Mac with Xcode.
+- **A reminder for others names people, not Teams.**
+- **The Terms and the Privacy Policy are drafts.** A lawyer has to complete them.

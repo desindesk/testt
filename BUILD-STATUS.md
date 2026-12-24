@@ -283,3 +283,20 @@ Branch `suggestions`. Reports, checklist and pictures: `audit-output/CWOS-EXPLOR
 - **Board cards:** `PATCH /v1/boards/:id/placements/:id/progress` wrote to columns and a table that do not exist. It now goes through the services of files and Tasks. Cards on the Board screen now show Progress of a file and Status of a Task and change the record itself, with Undo (`tests/e2e/board-progress.spec.ts`). 285 unit and 130 integration tests pass. The newest Local Demo installer has SHA-256 `7a21536d163f3881a1a7011f6ba4994832788e9cd61eddbb959fdcbe188b016c`.
 - **Evidence:** `audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/`, start with `01-IMPLEMENTATION-SUMMARY.md`.
 - **Next:** the owner sends the two pictures and `CWOS-Explorer.html`, and tries the Local Demo on Windows.
+
+## Everything left from the Product Specification audit · 2026-12-24
+
+Branch `suggestions`. A copy of the state before this work is on `DOIT`.
+
+- **Files:** Documents and both Libraries work with real files on the desktop and show in a browser. Notes attach real files or checked copies. Whole folders can be moved and copied. Previews of PDF, DWG and Office files. Google Drive, OneDrive and Dropbox by sign-in, where the installation is registered there.
+- **Organisation:** subscribing, Owners told about billing changes, 90 days read-only and then deletion, Projects removed from Trash after 30 days (migration 0029).
+- **Working together:** @ in Agenda and Minutes, reminders for other people, Copy Link for Notes and Events (migration 0030).
+- **AI and Help:** Summarise with AI, Find related, Help answers in AI & Search, Learn more beside storage, subscription and files of a Note.
+- **Without a connection:** Schedule, Meetings, Contacts, Library, Documents and Boards can be read. The desktop app opens for 14 days.
+- **Phones:** Android and iOS projects in `apps/mobile`. They show the web address in `CWOS_WEB_ADDRESS`. CI builds an Android test app.
+- **Words:** about 100 technical messages say in plain words what happened and what to do.
+- **Papers:** dated amendments in the Product and UX Specification. Draft Terms and Privacy Policy in `docs/legal`, not connected to the app.
+- **Checked here:** build, types, lint, 299 unit, 138 integration, 17 security tests and the full desktop journey in Electron on Linux. Native: 49 pass, 2 fail because of this computer.
+- **Checked in CI:** native tests on Windows and macOS, the packaged app on Windows with real folders, the Android build. The run of the last commit is on the pull request.
+- **Installers:** not signed. Local Demo SHA-256 `c0734c54c3fbdbf158fce0f8d9a701ce3b18f9dc2a8cb4dad540a3b3bb0f5a99`, standard `7ca7633f280ec95f7a84173afba6b566949094559e771692c77de11c08b50733`.
+- **Not checked:** real Auth0, Stripe, OpenAI, email, Google Drive, OneDrive and Dropbox accounts, a real phone, a screen reader.

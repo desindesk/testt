@@ -331,6 +331,16 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await dialog.waitFor({ state: 'hidden', timeout: 30_000 });
       assert.equal(fs.readFileSync(path.join(project, '01 Brief/Sill.dwg'), 'utf8'), 'sill');
       assert.ok(fs.existsSync(path.join(mine, 'Details/Sill.dwg')));
+      // A whole folder goes the same way.
+      await page.keyboard.press('Alt+ArrowUp');
+      await row('Details').click({ ...spot, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Add to Projects…' }).click();
+      await dialog.getByRole('checkbox', { name: /Courtyard House/ }).check();
+      await dialog.getByRole('radio', { name: /real copy/ }).check();
+      await dialog.getByRole('tree').getByText('01 Brief', { exact: true }).click();
+      await dialog.getByRole('button', { name: 'Copy to Project' }).click();
+      await dialog.waitFor({ state: 'hidden', timeout: 30_000 });
+      assert.equal(fs.readFileSync(path.join(project, '01 Brief/Details/Sill.dwg'), 'utf8'), 'sill');
     });
     await step('Pin a real file, find it after a restart of the page, and open its place', async () => {
       await row('Stone').click({ ...spot, button: 'right' });

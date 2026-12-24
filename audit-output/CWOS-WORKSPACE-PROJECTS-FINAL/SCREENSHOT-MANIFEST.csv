@@ -171,15 +171,27 @@ File,Page,View,Theme,Platform,Size,Version,Test status,Requirements,Remaining
 19-ELECTRON/24-whole-drive-refused.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,WSP-05,
 19-ELECTRON/25-new-folder.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
 19-ELECTRON/26-new-folder-marked.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,TLB-02,Chrome keeps Ctrl+Shift+N for itself
-19-ELECTRON/27-preview.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PARTIAL,INT-13,"No preview for PDF, DWG and Office"
+19-ELECTRON/27-preview.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
 19-ELECTRON/28-folder-menu.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
 19-ELECTRON/29-add-to-projects.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
 19-ELECTRON/30-in-the-project.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,ADD-04,
 19-ELECTRON/31-already-there.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
-19-ELECTRON/32-real-copy.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PARTIAL,ADD-09,"Folders can be added, not copied"
+19-ELECTRON/32-real-copy.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,ADD-09,
 19-ELECTRON/33-pin-opens-folder.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,PIN-03,
-19-ELECTRON/34-connected-storage.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PARTIAL,WSP-04,No network or cloud storage here
+19-ELECTRON/34-connected-storage.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PARTIAL,WSP-04,No real cloud account here
 19-ELECTRON/35-projects.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
 19-ELECTRON/36-browser-shows-folder.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,WSP-07,
 19-ELECTRON/37-browser-shows-project.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
 19-ELECTRON/38-removed-with-undo.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,INT-10,
+19-ELECTRON/40-documents.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/41-project-library.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/42-library.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/43-copy-from-library.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/44-note-copy.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/45-note-files.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/46-preview-pdf.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,INT-13,A DWG without a saved picture has no preview
+19-ELECTRON/47-preview-dwg.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/50-offline-masters.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/50-offline-papers.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/50-offline-ravi.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
+19-ELECTRON/50-offline-slab.png,Desktop app,List,Light,Electron on Linux,1440x900,after,PASS,,
