@@ -106,7 +106,7 @@ export class ProjectStorage {
   private readonly picked = new Map<string, SavedLocation>();
   private readonly pendingChecks = new Map<string, Promise<StorageLocationState>>();
   private restoredFor: string | null = null;
-  private publishing = false;
+  private publishing: Promise<void> | null = null;
   private publishAgain = false;
   /** Something registered here changed, so the server may have to hear about it. */
   onSourcesChanged?: () => void;
@@ -406,33 +406,35 @@ export class ProjectStorage {
    * Tells the server that a Project has a folder, so other devices can explain why it is not here.
    * Sends the folder name and never a path. Runs after a sync, and continues where it stopped.
    */
-  async publish(request: PublishRequest): Promise<void> {
+  /** One run at a time. Whoever asks while one is running waits for a full run that starts after it. */
+  publish(request: PublishRequest): Promise<void> {
     if (this.publishing) {
       this.publishAgain = true;
-      return;
+      return this.publishing;
     }
+    this.publishing = (async () => {
+      do {
+        this.publishAgain = false;
+        await this.publishOnce(request);
+      } while (this.publishAgain);
+    })().finally(() => { this.publishing = null; });
+    return this.publishing;
+  }
+
+  private async publishOnce(request: PublishRequest): Promise<void> {
     if (this.store.isLocked() || this.restoredFor !== this.sessionKey()) return;
     const sources = this.registry.listPublications();
     if (!sources.length) return;
-    this.publishing = true;
     const session = this.sessionKey();
-    try {
-      const { deviceId } = this.store.getActiveSession();
-      const accepted = new Set(
-        this.store.listRecords().filter((r) => r.recordKind === 'project' && r.syncState === 'server_accepted').map((r) => r.recordId)
-      );
-      for (const source of sources.filter((item) => ['personal_workspace', 'organisation_library'].includes(item.sectionScope) || accepted.has(item.contextId))) {
-        // The person signed out while an earlier folder was sent.
-        if (this.store.isLocked() || this.restoredFor !== session) return;
-        // Whatever fails is tried again after the next sync or change. The files already work on this device.
-        await this.publishSource(source, deviceId, request).catch(() => undefined);
-      }
-    } finally {
-      this.publishing = false;
-      if (this.publishAgain) {
-        this.publishAgain = false;
-        void this.publish(request);
-      }
+    const { deviceId } = this.store.getActiveSession();
+    const accepted = new Set(
+      this.store.listRecords().filter((r) => r.recordKind === 'project' && r.syncState === 'server_accepted').map((r) => r.recordId)
+    );
+    for (const source of sources.filter((item) => ['personal_workspace', 'organisation_library'].includes(item.sectionScope) || accepted.has(item.contextId))) {
+      // The person signed out while an earlier folder was sent.
+      if (this.store.isLocked() || this.restoredFor !== session) return;
+      // Whatever fails is tried again after the next sync or change. The files already work on this device.
+      await this.publishSource(source, deviceId, request).catch(() => undefined);
     }
   }
 

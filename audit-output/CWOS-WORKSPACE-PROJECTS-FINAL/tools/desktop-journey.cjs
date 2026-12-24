@@ -22,7 +22,9 @@ const env = { ...process.env, CWOS_ALLOW_TEST_KEYRING: 'true', NODE_ENV: 'test' 
 const steps = [];
 /** How many files the large folder gets. The app reads at most 10,000 from one folder. */
 const COUNT = Number(process.env.FILES ?? 700);
-const step = async (name, run) => { try { await run(); steps.push(`PASS  ${name}`); } catch (e) { steps.push(`FAIL  ${name}: ${String(e.message).split('\n')[0]}`); throw e; } };
+/** ONLY="Project Library|A Note" runs those steps and the three that prepare them. The full run is the evidence. */
+const only = process.env.ONLY && new RegExp(`Sign up|New Project makes|Files already|${process.env.ONLY}`);
+const step = async (name, run) => { if (only && !only.test(name)) return; try { await run(); steps.push(`PASS  ${name}`); } catch (e) { steps.push(`FAIL  ${name}: ${String(e.message).split('\n')[0]}`); throw e; } };
 
 (async () => {
   const electron = await _electron.launch({ args, env, executablePath: path.join(root, 'node_modules/electron/dist/electron') });
@@ -461,6 +463,41 @@ const step = async (name, run) => { try { await run(); steps.push(`PASS  ${name}
       await dialog.waitFor({ state: 'hidden', timeout: 30_000 });
       assert.equal(fs.readFileSync(path.join(project, '01 Brief/Door detail.txt'), 'utf8'), 'door');
       assert.equal(fs.readFileSync(path.join(masters, 'Door detail.txt'), 'utf8'), 'door');
+    });
+    await step('A Note: a copy is really saved in the Project folder before it is attached, and it opens', async () => {
+      const quote = path.join(work, 'Door quote.txt'), survey = path.join(work, 'Survey.txt');
+      fs.writeFileSync(quote, 'quote'); fs.writeFileSync(survey, 'survey');
+      await page.goto(url(`${projectUrl}/notes`));
+      await page.getByTestId('notes-list-new-note-btn').click();
+      await page.getByTestId('note-title-input').fill('Door meeting');
+      await page.getByTestId('note-title-input').blur();
+      await page.waitForURL(/notes\/[0-9a-f-]{36}/);
+      const files = page.getByTestId('note-attachments-section');
+      const add = async (label) => { await files.getByTestId('add-attachment-btn').click(); await page.getByRole('menuitem', { name: label }).click(); };
+      await pick('files', [quote]);
+      await add('Save a copy in the Project…');
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('tree').getByText('01 Brief', { exact: true }).click();
+      await shot('44-note-copy');
+      await dialog.getByRole('button', { name: /^Copy/ }).click();
+      await files.getByText('Door quote.txt', { exact: true }).waitFor({ timeout: 30_000 });
+      assert.equal(fs.readFileSync(path.join(project, '01 Brief/Door quote.txt'), 'utf8'), 'quote');
+      assert.ok(fs.existsSync(quote));
+      await pick('files', [survey]);
+      await add('File on this computer…');
+      await files.getByText('Survey.txt', { exact: true }).waitFor({ timeout: 30_000 });
+      await add('File of this Project…');
+      await page.getByRole('dialog').getByRole('checkbox', { name: /Oak swatch/ }).check();
+      await page.getByRole('dialog').getByRole('button', { name: 'Attach 1 file' }).click();
+      await files.getByText('Oak swatch.txt', { exact: true }).waitFor();
+      await electron.evaluate(({ shell }) => { globalThis.opened = []; shell.openPath = async (file) => { globalThis.opened.push(file); return ''; }; });
+      for (const name of ['Door quote.txt', 'Survey.txt', 'Oak swatch.txt']) await files.getByRole('button', { name: `Open ${name}` }).click();
+      for (let i = 0; i < 40 && (await electron.evaluate(() => globalThis.opened.length)) < 3; i++) await page.waitForTimeout(150);
+      assert.deepEqual((await electron.evaluate(() => globalThis.opened)).map((f) => path.basename(f)), ['Door quote.txt', 'Survey.txt', 'Oak swatch.txt']);
+      await shot('45-note-files');
+      await files.getByRole('button', { name: 'Remove Survey.txt' }).click();
+      await files.getByText('Survey.txt', { exact: true }).waitFor({ state: 'detached' });
+      assert.ok(fs.existsSync(survey));
     });
     await step('A browser lists the same Documents and Library files', async () => {
       for (const [place, name] of [[`${projectUrl}/documents`, 'Papers'], [`${projectUrl}/library`, 'Oak swatch.txt'], ['/library', 'Masters']]) {

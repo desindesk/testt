@@ -153,6 +153,9 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** The real folder last used for copies made from the Notes of a Project. */
+export interface NoteAttachmentDefault { connectionId: string; destinationRelativePath: string; connectionDisplayName: string; providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox' }
+
 export const webApiClient = {
   getLayouts() {
     return apiFetch<{ layouts: Record<string, PanelLayout> }>('/v1/preferences/layouts');
@@ -1238,28 +1241,8 @@ export const webApiClient = {
         showCategory: boolean;
         showLastEdited: boolean;
       };
-      attachmentDefault: {
-        connectionId: string;
-        destinationRelativePath: string;
-        connectionDisplayName: string;
-        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
-      } | null;
+      attachmentDefault: NoteAttachmentDefault | null;
     }>(`/v1/projects/${encodeURIComponent(projectId)}/overview`, { method: 'GET' });
-  },
-
-  registerPhysicalIdentity(body: {
-    providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
-    providerObjectId: string;
-    lastVerifiedName: string;
-    isDirectory: boolean;
-  }) {
-    return apiFetch<{ physicalIdentityId?: string; identityId?: string; id?: string }>(
-      '/v1/sources/identities',
-      {
-        method: 'POST',
-        body: JSON.stringify(body)
-      }
-    );
   },
 
   listProjectNotes(projectId: string, lifecycle: 'active' | 'trashed' = 'active') {
@@ -1393,6 +1376,8 @@ export const webApiClient = {
         connectionId: string;
         connectionDisplayName: string;
         providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        fileInclusionId?: string | null;
+        fileScope?: string | null;
         attachmentMode: 'linked' | 'uploaded';
         operationId: string | null;
         displayName: string;
@@ -1411,76 +1396,13 @@ export const webApiClient = {
     });
   },
 
-  linkNoteAttachment(
-    projectId: string,
-    noteId: string,
-    body: { connectionId: string; physicalIdentityId: string; displayName: string; relativePath?: string }
-  ) {
-    return apiFetch<{
-      id: string;
-      noteId: string;
-      projectId: string;
-      sourceInclusionId: string;
-      physicalIdentityId: string;
-      connectionId: string;
-      connectionDisplayName: string;
-      providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
-      attachmentMode: 'linked' | 'uploaded';
-      operationId: string | null;
-      displayName: string;
-      relativePath: string;
-      availability:
-        | 'available'
-        | 'temporarily_unavailable'
-        | 'reauth_required'
-        | 'permission_revoked'
-        | 'disconnected';
-      collaboratorWarning: string | null;
-      createdAt: string;
-    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments/link`, {
-      method: 'POST',
-      body: JSON.stringify(body)
-    });
+  /** Points a Note to a file the server already knows. */
+  attachFileToNote(projectId: string, noteId: string, body: { inclusionId: string; copied: boolean }) {
+    return apiFetch<Awaited<ReturnType<typeof webApiClient.listNoteAttachments>>>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments/file`, { method: 'POST', body: JSON.stringify(body) });
   },
 
-  uploadNoteAttachment(
-    projectId: string,
-    noteId: string,
-    body: {
-      operationId: string;
-      connectionId: string;
-      physicalIdentityId: string;
-      displayName: string;
-      destinationRelativePath?: string;
-      rememberAsProjectDefault?: boolean;
-      transferVerified?: boolean;
-    }
-  ) {
-    return apiFetch<{
-      id: string;
-      noteId: string;
-      projectId: string;
-      sourceInclusionId: string;
-      physicalIdentityId: string;
-      connectionId: string;
-      connectionDisplayName: string;
-      providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
-      attachmentMode: 'linked' | 'uploaded';
-      operationId: string | null;
-      displayName: string;
-      relativePath: string;
-      availability:
-        | 'available'
-        | 'temporarily_unavailable'
-        | 'reauth_required'
-        | 'permission_revoked'
-        | 'disconnected';
-      collaboratorWarning: string | null;
-      createdAt: string;
-    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments/upload`, {
-      method: 'POST',
-      body: JSON.stringify(body)
-    });
+  setNoteAttachmentDefault(projectId: string, body: { connectionId: string; destinationRelativePath: string }) {
+    return apiFetch<NoteAttachmentDefault>(`/v1/projects/${encodeURIComponent(projectId)}/note-attachment-default`, { method: 'PUT', body: JSON.stringify(body) });
   },
 
   removeNoteAttachment(projectId: string, noteId: string, attachmentId: string) {
@@ -1715,27 +1637,6 @@ export const webApiClient = {
       expandedFolderKeys: string[];
     }>(`/v1/sources/preferences/${seg}`, {
       method: 'PATCH',
-      body: JSON.stringify(body)
-    });
-  },
-
-  copyLibraryToProject(body: {
-    sourceInclusionId: string;
-    destinationProjectId: string;
-    destinationSectionScope: 'project_library' | 'work_space';
-    destinationConnectionId: string;
-    newPhysicalIdentityId: string;
-    displayName: string;
-    relativePath?: string;
-    parentRelativePath?: string;
-  }) {
-    return apiFetch<{
-      inclusionId: string;
-      destinationProjectId: string;
-      destinationSectionScope: 'project_library' | 'work_space';
-      copiedDescription: string | null;
-    }>('/v1/sources/library/copy-to-project', {
-      method: 'POST',
       body: JSON.stringify(body)
     });
   },

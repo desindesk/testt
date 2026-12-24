@@ -287,12 +287,12 @@ async function bootstrapDesktopApp(): Promise<void> {
   let publishSoon: NodeJS.Timeout | undefined;
   projectStorage.onSourcesChanged = () => {
     clearTimeout(publishSoon);
-    publishSoon = setTimeout(() => publishProjectFolders(), 1500);
+    publishSoon = setTimeout(() => void publishProjectFolders(), 1500);
   };
-  const publishProjectFolders = () => {
+  const publishProjectFolders = async () => {
     const sessionToken = desktopAuth.getActiveSessionForMainProcess()?.sessionToken;
     if (!sessionToken) return;
-    void projectStorage.publish(async (route, body) => {
+    await projectStorage.publish(async (route, body) => {
       const res = await fetch(apiBaseUrl + route, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
@@ -353,7 +353,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       // Offline start or CURSOR_REBOOTSTRAP_REQUIRED handled gracefully while keeping pending local ops intact.
       await syncClient?.bootstrapAndApply().catch(() => undefined);
     }
-    publishProjectFolders();
+    void publishProjectFolders();
   };
 
   const desktopAuth = new DesktopAuthService({

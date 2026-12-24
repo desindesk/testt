@@ -8,6 +8,7 @@ import {
   ProjectLifecycle,
   StorageProviderKind
 } from '@cwos/domain';
+import type { NoteAttachmentActions } from './NoteAttachments';
 
 /** A Note or Document at the head of its list for everyone in the Project. Not the same as a personal Pin. */
 export interface ProjectKeptItem { kind: 'note' | 'document'; id: string }
@@ -31,6 +32,9 @@ export interface OverviewNoteCategoryItem {
 }
 
 export interface OverviewNoteAttachmentItem {
+  /** The entry that shows this file now, and the list it is in. */
+  fileInclusionId?: string | null;
+  fileScope?: string | null;
   id: string;
   noteId: string;
   projectId: string;
@@ -66,31 +70,6 @@ export interface OverviewNoteItem {
   trashedAt?: string | null;
   attachmentCount?: number;
   syncState?: string;
-}
-
-export interface OverviewLinkableFileOption {
-  connectionId: string;
-  connectionDisplayName: string;
-  providerKind: StorageProviderKind;
-  physicalIdentityId: string;
-  displayName: string;
-  relativePath: string;
-  scopeOwnership?: 'personal' | 'organisation';
-}
-
-export interface OverviewStorageDestinationOption {
-  connectionId: string;
-  displayName: string;
-  providerKind: StorageProviderKind;
-  state: string;
-  scopeOwnership?: 'personal' | 'organisation';
-}
-
-export interface OverviewAttachmentDefaultDestination {
-  connectionId: string;
-  destinationRelativePath: string;
-  connectionDisplayName: string;
-  providerKind: StorageProviderKind;
 }
 
 export interface OverviewConflictItem {
@@ -131,6 +110,7 @@ export interface ProjectOverviewViewProps {
   projectLifecycle: ProjectLifecycle;
   effectiveAccess: ProjectAccessLevel;
   orgRestricted: boolean;
+  isOffline?: boolean;
 
   // About
   aboutContent: string;
@@ -179,24 +159,7 @@ export interface ProjectOverviewViewProps {
   // Attachments
   attachmentsByNoteId: Record<string, OverviewNoteAttachmentItem[]>;
   onLoadNoteAttachments: (noteId: string) => Promise<void>;
-  linkableFiles: OverviewLinkableFileOption[];
-  storageDestinations: OverviewStorageDestinationOption[];
-  attachmentDefault: OverviewAttachmentDefaultDestination | null;
-  onLinkExistingAttachment: (
-    noteId: string,
-    file: OverviewLinkableFileOption
-  ) => Promise<OverviewNoteAttachmentItem | null>;
-  onUploadNewAttachment: (
-    noteId: string,
-    input: {
-      files: Array<{ name: string }>;
-      connectionId: string;
-      destinationRelativePath: string;
-      rememberAsProjectDefault: boolean;
-    }
-  ) => Promise<{ ok: boolean; error?: string }>;
-  onRemoveAttachment: (noteId: string, attachmentId: string) => Promise<void>;
-  onOpenAttachment: (attachment: OverviewNoteAttachmentItem) => Promise<void> | void;
+  attachmentActions: NoteAttachmentActions;
 
   // Documents Preview & Full Browser (Phase 09 inside Overview)
   allDocumentsEntries: OverviewDocumentPreviewItem[];

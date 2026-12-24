@@ -194,6 +194,23 @@ describe('Project folders on the server (UX-101)', () => {
     // The file has one id on the computer and on the server, so a second try adds nothing.
     expect((await rows(viewer, `/v1/sources/projects/${projectId}/library`)).map((row) => row.primaryInclusionId)).toEqual([single.rootInclusionId]);
     expect(await paths(viewer, '/v1/sources/organisation-library')).toEqual(['', 'Door.dwg']);
+    // A Note points to a registered file by its id. Everything else about the file comes from the server.
+    const note = await (await owner('POST', `/v1/projects/${projectId}/notes`, { title: 'Doors', content: '<p>x</p>' })).json<{ id: string }>();
+    const attach = (call: typeof owner, inclusionId: string) => call('POST', `/v1/projects/${projectId}/notes/${note.id}/attachments/file`, { inclusionId });
+    expect((await attach(viewer, single.rootInclusionId)).status).toBe(403);
+    expect((await attach(owner, crypto.randomUUID())).status).toBe(404);
+    for (let twice = 0; twice < 2; twice++) {
+      const { attachments } = await (await attach(owner, single.rootInclusionId)).json<{ attachments: Array<{ displayName: string; attachmentMode: string; fileInclusionId: string; fileScope: string }> }>();
+      expect(attachments).toEqual([expect.objectContaining({ displayName: 'Door.dwg', attachmentMode: 'linked', fileInclusionId: single.rootInclusionId, fileScope: 'project_library' })]);
+    }
+    // A file only for the Notes: it is in no list of the Project.
+    const quote = path.join(folder, 'Quote.pdf');
+    await fs.writeFile(quote, 'quote');
+    const forNotes = await registry.connectFromSelectionToken({ selectionToken: registry.issueSelectionTicket(projectId, quote, 'files', 'local_fs').selectionToken, contextId: projectId, sectionScope: 'note_attachment' });
+    await publish();
+    expect(await (await attach(owner, forNotes.rootInclusionId)).json()).toMatchObject({ attachments: [{ displayName: 'Door.dwg' }, { displayName: 'Quote.pdf', fileScope: 'note_attachment' }] });
+    expect(await paths(owner, `/v1/sources/projects/${projectId}/documents`)).toEqual(['', 'Door.dwg']);
+
     // Taken out in a browser: only the person whose computer holds the file is told, so their list can follow.
     expect((await owner('DELETE', `/v1/sources/inclusions/${single.rootInclusionId}`)).status).toBe(200);
     const told = async (call: typeof owner) => (await (await call('GET', `/v1/sources/projects/${projectId}/library`)).json<{ removedIds: string[] }>()).removedIds;

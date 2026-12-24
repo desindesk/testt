@@ -951,9 +951,11 @@ export class FileOperationsBroker {
       }
       await this.registry.observeConnection(pending.input.destinationConnectionId).catch(() => undefined);
     }
+    const made = finalState === 'confirmed' && outcome.destinationPath ? this.registry.findByPath(pending.input.destinationConnectionId, outcome.destinationPath) : undefined;
 
     return {
       preparedActionId,
+      ...(made ? { destinationIdentityId: made.physicalIdentityId, destinationInclusionId: made.inclusionId } : {}),
       state: finalState,
       verifiedIdentityMatch: outcome.verifiedSha256Match,
       reconciliationRequired: finalState === 'partial_requires_review' || finalState === 'uncertain',

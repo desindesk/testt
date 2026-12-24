@@ -32,6 +32,7 @@ const CHANNELS = {
   RECONNECT_SOURCE: 'cwos:source:reconnect',
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
   RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
+  SHARE_SOURCES: 'cwos:source:share',
   SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
   LOCATE_SOURCE: 'cwos:source:locate',
   LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
@@ -104,6 +105,7 @@ const desktopApi: CreativeWorkDesktopApi = {
     invoke(CHANNELS.REMOVE_INCLUSION, input),
   restoreInclusion: (input: { inclusionId: string; contextId: string }) =>
     invoke(CHANNELS.RESTORE_INCLUSION, input),
+  shareSources: () => invoke(CHANNELS.SHARE_SOURCES),
   setSourceVisibility: (input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }) =>
     invoke(CHANNELS.SET_SOURCE_VISIBILITY, input),
   locateSource: (input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }) =>

@@ -83,7 +83,7 @@ export class DesktopIpcBroker {
     private readonly authService?: DesktopAuthService,
     private readonly syncClient?: DesktopSyncClient,
     private readonly projectStorage?: ProjectStorage,
-    private readonly afterSync?: () => void
+    private readonly afterSync?: () => Promise<void> | void
   ) {
     this.registerAllowlistedHandlers();
   }
@@ -153,7 +153,7 @@ export class DesktopIpcBroker {
       const input = ConnectSourceInputSchema.parse(raw);
       this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
       const conn = await this.sourceRegistry.connectFromSelectionToken(input);
-      this.afterSync?.();
+      void this.afterSync?.();
       return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId, already: conn.already };
     });
 
@@ -174,7 +174,7 @@ export class DesktopIpcBroker {
       }
       if (source.contextId === input.projectId) return { status: 'already', connectionId: source.connectionId, inclusionId: source.inclusionId };
       const made = await this.sourceRegistry.linkIntoProject(source, input.projectId);
-      this.afterSync?.();
+      void this.afterSync?.();
       return { status: made.already ? 'already' : 'added', connectionId: made.connectionId, inclusionId: made.rootInclusionId };
     });
 
@@ -251,6 +251,12 @@ export class DesktopIpcBroker {
     this.handlers.set(DESKTOP_IPC_CHANNELS.RESTORE_INCLUSION, async (_caller, raw) => {
       this.localStore.getActiveSession();
       return this.sourceRegistry.restoreInclusion(...changeable(raw));
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SHARE_SOURCES, async () => {
+      this.localStore.getActiveSession();
+      await this.afterSync?.();
+      return { shared: Boolean(this.afterSync) };
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.SET_SOURCE_VISIBILITY, async (_caller, raw) => {
@@ -540,7 +546,7 @@ export class DesktopIpcBroker {
         throw new DomainError('PRECONDITION_FAILED', 'Desktop sync client not configured');
       }
       const { push, pull } = await this.syncClient.syncNow();
-      this.afterSync?.();
+      void this.afterSync?.();
       const summary = this.localStore.getSyncStatusSummary();
       return {
         pushedCount: push?.results.length ?? 0,

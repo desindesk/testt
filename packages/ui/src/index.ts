@@ -62,6 +62,7 @@ export * from './projects/ProjectTeamWorkspace';
 export * from './projects/WorkSpaceTypes';
 export * from './projects/WorkSpaceView';
 export * from './projects/OverviewTypes';
+export * from './projects/NoteAttachments';
 export * from './projects/RichTextEditor';
 export * from './projects/ProjectOverviewView';
 export * from './projects/ProjectDocumentsBrowserView';

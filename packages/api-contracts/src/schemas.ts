@@ -920,6 +920,10 @@ export const LinkNoteAttachmentRequestSchema = z.object({
 });
 export type LinkNoteAttachmentRequest = z.infer<typeof LinkNoteAttachmentRequestSchema>;
 
+/** Attaches a file that is already registered in this Project, in the Library, or by the person for their Notes. */
+export const AttachFileToNoteRequestSchema = z.object({ inclusionId: z.string().uuid(), copied: z.boolean().default(false) });
+export type AttachFileToNoteRequest = z.infer<typeof AttachFileToNoteRequestSchema>;
+
 export const UploadNoteAttachmentRequestSchema = z.object({
   operationId: z.string().uuid(),
   connectionId: z.string().uuid(),
@@ -927,7 +931,7 @@ export const UploadNoteAttachmentRequestSchema = z.object({
   displayName: z.string().trim().min(1).max(260),
   destinationRelativePath: z.string().max(1024).default(''),
   rememberAsProjectDefault: z.boolean().default(false),
-  transferVerified: z.boolean().default(true)
+  transferVerified: z.boolean().default(false)
 });
 export type UploadNoteAttachmentRequest = z.infer<typeof UploadNoteAttachmentRequestSchema>;
 

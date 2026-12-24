@@ -315,6 +315,8 @@ export class SourceCapabilityRegistry {
     scopeOwnership?: 'personal' | 'organisation';
     /** The same folder on another computer, which the server already knows by this id. */
     mapsConnectionId?: string;
+    /** Only read as the source of a copy, and forgotten after it. */
+    temporary?: boolean;
   }): Promise<BoundConnectionRecord & { rootInclusionId: string; already: boolean }> {
     const ticket = this.consumeValidTicket(params.selectionToken, params.contextId);
     if (ticket.selectionKind === 'folder') await assertNotWholeDisk(ticket.resolvedPath);
@@ -326,7 +328,7 @@ export class SourceCapabilityRegistry {
       sectionScope: params.sectionScope,
       scopeOwnership: personal ? 'personal' : params.scopeOwnership ?? 'organisation',
       isFolderRoot: ticket.selectionKind === 'folder',
-      ...(params.sectionScope === 'note_attachment' ? {} : params.mapsConnectionId ? { mapsConnectionId: params.mapsConnectionId } : { publication: { done: false } })
+      ...(params.temporary ? {} : params.mapsConnectionId ? { mapsConnectionId: params.mapsConnectionId } : { publication: { done: false } })
     });
   }
 
@@ -345,6 +347,12 @@ export class SourceCapabilityRegistry {
 
   isRootFolder(id: string): boolean {
     return Boolean(this.rootOf(id));
+  }
+
+  /** The entry of a file this process just made or moved. */
+  findByPath(connectionId: string, fullPath: string): BoundInclusionState | undefined {
+    const entry = [...(this.connections.get(connectionId)?.entriesByIdentityId.values() ?? [])].find((item) => sameFile(item.fullPath, fullPath));
+    return entry && this.inclusions.get(entry.inclusionId);
   }
 
   /** A file, a folder inside a registered folder, or that folder itself. */

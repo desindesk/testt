@@ -36,9 +36,9 @@ import { ListStatus, type ListLoadState } from '../components/Loading';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatusPill } from '../components/InputsAndPills';
 import { ContextualState } from '../components/StructureAndForms';
-import { Dialog, PopoverMenu } from '../components/Overlays';
+import { PopoverMenu } from '../components/Overlays';
 import { PinToggle } from '../components/PinToggle';
-import { Input, Select, Checkbox, Button as AntButton } from 'antd';
+import { Input, Checkbox, Button as AntButton } from 'antd';
 
 export interface LibraryEditableProjectOption {
   projectId: string;
@@ -207,10 +207,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const savedScrollYRef = useRef(0);
 
-  const activeConnections = useMemo(
-    () => connections.filter((c) => !c.disconnectedAt && c.state !== 'disconnected'),
-    [connections]
-  );
 
   const tree = useMemo(
     () => buildLibraryTree(entries, preferences.sortBy, includeHidden),

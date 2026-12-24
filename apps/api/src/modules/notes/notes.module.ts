@@ -18,6 +18,8 @@ import {
   CreateNoteCategoryRequestSchema,
   CreateProjectNoteRequest,
   CreateProjectNoteRequestSchema,
+  AttachFileToNoteRequest,
+  AttachFileToNoteRequestSchema,
   LinkNoteAttachmentRequest,
   LinkNoteAttachmentRequestSchema,
   RenameNoteCategoryRequest,
@@ -66,6 +68,9 @@ export interface NoteCategoryDto {
 }
 
 export interface NoteAttachmentDto {
+  /** The entry that shows this file now, and its section. Null when no list of the Project holds it any more. */
+  fileInclusionId?: string | null;
+  fileScope?: string | null;
   id: string;
   noteId: string;
   projectId: string;
@@ -1071,15 +1076,24 @@ export class NotesService {
       display_name_snapshot: string;
       relative_path: string;
       created_at: string;
+      file_inclusion_id: string | null;
+      file_scope: string | null;
     }>(
       `SELECT a.id, a.note_id, a.project_id, a.source_inclusion_id, a.physical_identity_id,
               a.connection_id, sc.display_name AS connection_display_name, sc.provider_kind,
               sc.scope_ownership, sc.connection_state,
               sc.disconnected_at::text AS connection_disconnected_at,
               si.disconnected_at::text AS inclusion_disconnected_at,
-              a.attachment_mode, a.operation_id, a.display_name_snapshot, a.relative_path,
-              a.created_at::text
+              a.attachment_mode, a.operation_id, COALESCE(NULLIF(here.display_name_snapshot, ''), a.display_name_snapshot) AS display_name_snapshot, COALESCE(here.relative_path, a.relative_path) AS relative_path,
+              a.created_at::text, here.id AS file_inclusion_id, here.section_scope AS file_scope
          FROM project_note_attachments a
+         -- Where the file is listed now, with its present name and place. It is what the desktop app opens.
+         LEFT JOIN LATERAL (
+           SELECT f.id, f.section_scope, f.relative_path, f.display_name_snapshot FROM source_inclusions f JOIN storage_connections fc ON fc.id = f.connection_id
+            WHERE f.org_id = a.org_id AND f.physical_identity_id = a.physical_identity_id AND f.disconnected_at IS NULL AND fc.disconnected_at IS NULL AND (f.project_id = a.project_id OR f.section_scope = 'organisation_library')
+              AND NOT EXISTS (SELECT 1 FROM project_note_attachments o WHERE o.source_inclusion_id = f.id)
+            ORDER BY f.connection_id = a.connection_id DESC LIMIT 1
+         ) here ON true
          JOIN source_inclusions si ON si.id = a.source_inclusion_id AND si.org_id = a.org_id
          JOIN storage_connections sc ON sc.id = a.connection_id AND sc.org_id = a.org_id
         WHERE a.org_id = $1 AND a.project_id = $2 AND a.note_id = $3
@@ -1112,6 +1126,8 @@ export class NotesService {
           connectionId: r.connection_id,
           connectionDisplayName: r.connection_display_name,
           providerKind: r.provider_kind,
+          fileInclusionId: r.file_inclusion_id,
+          fileScope: r.file_scope,
           attachmentMode: r.attachment_mode,
           operationId: r.operation_id,
           displayName: availability === 'permission_revoked' ? 'Inaccessible attachment' : r.display_name_snapshot,
@@ -1125,6 +1141,46 @@ export class NotesService {
         };
       })
     };
+  }
+
+  /**
+   * Attaches a registered file by its own id. The person must be able to see it where it is registered, and everything
+   * about it (storage, name, place) comes from there and never from the request.
+   */
+  async attachFile(auth: AuthenticatedRequestContext, projectId: string, noteId: string, input: AttachFileToNoteRequest): Promise<{ attachments: NoteAttachmentDto[] }> {
+    const actor = this.policy.toActorContext(auth);
+    await this.db.withTransaction(async (tx) => {
+      await this.policy.assertProjectAction(tx, auth, projectId, 'edit_content');
+      const note = (await tx.query<{ title: string }>(`SELECT title FROM project_notes WHERE id = $1 AND org_id = $2 AND project_id = $3 AND lifecycle = 'active' FOR UPDATE`, [noteId, actor.orgId, projectId])).rows[0];
+      if (!note?.title.trim()) throw new DomainError('VALIDATION_ERROR', 'Give the Note a title first. Then you can attach files.');
+      const file = (await tx.query<{ connection_id: string; physical_identity_id: string; relative_path: string; name: string }>(
+        `SELECT si.connection_id, si.physical_identity_id, si.relative_path, COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS name
+           FROM source_inclusions si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id JOIN storage_connections sc ON sc.id = si.connection_id
+          WHERE si.id = $1 AND si.org_id = $2 AND NOT si.is_directory AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL
+            AND ((si.project_id = $3 AND (si.section_scope IN ('work_space', 'project_documents', 'project_library') OR (si.section_scope = 'note_attachment' AND sc.owner_account_id = $4)))
+              OR si.section_scope = 'organisation_library')`,
+        [input.inclusionId, actor.orgId, projectId, actor.accountId]
+      )).rows[0];
+      if (!file) throw new DomainError('NOT_FOUND', 'This file is not in the Project any more');
+      const known = await tx.query(`SELECT 1 FROM project_note_attachments WHERE note_id = $1 AND physical_identity_id = $2`, [noteId, file.physical_identity_id]);
+      if (known.rows.length) return;
+      const ownId = crypto.randomUUID(), attachmentId = crypto.randomUUID();
+      await tx.query(
+        `INSERT INTO source_inclusions (id, org_id, connection_id, project_id, section_scope, physical_identity_id, is_folder_root, relative_path, parent_relative_path, is_directory, display_name_snapshot)
+         VALUES ($1, $2, $3, $4, 'note_attachment', $5, false, $6, '', false, $7)`,
+        [ownId, actor.orgId, file.connection_id, projectId, file.physical_identity_id, file.relative_path || file.name, file.name]
+      );
+      await tx.query(
+        `INSERT INTO project_note_attachments (id, org_id, project_id, note_id, source_inclusion_id, physical_identity_id, connection_id, attachment_mode, display_name_snapshot, relative_path, created_by_account_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [attachmentId, actor.orgId, projectId, noteId, ownId, file.physical_identity_id, file.connection_id, input.copied ? 'uploaded' : 'linked', file.name, file.relative_path, actor.accountId]
+      );
+      await this.auditJobs.appendAudit(tx, {
+        orgId: actor.orgId, actorAccountId: actor.accountId, targetKind: 'project_note_attachment', targetId: attachmentId, action: input.copied ? 'note_attachment_uploaded' : 'note_attachment_linked',
+        metadata: { projectId, noteId, connectionId: file.connection_id, physicalIdentityId: file.physical_identity_id }
+      });
+    });
+    return this.listNoteAttachments(auth, projectId, noteId);
   }
 
   /**
@@ -1164,8 +1220,8 @@ export class NotesService {
       }>(
         `SELECT id, display_name, provider_kind, scope_ownership, connection_state, disconnected_at::text
            FROM storage_connections
-          WHERE id = $1 AND org_id = $2`,
-        [input.connectionId, actor.orgId]
+          WHERE id = $1 AND org_id = $2 AND (scope_ownership = 'organisation' OR owner_account_id = $3)`,
+        [input.connectionId, actor.orgId, actor.accountId]
       );
       if (connRes.rows.length === 0) {
         throw new DomainError('NOT_FOUND', 'Storage connection not found');
@@ -1343,8 +1399,8 @@ export class NotesService {
       }>(
         `SELECT id, display_name, provider_kind, scope_ownership, connection_state, disconnected_at::text
            FROM storage_connections
-          WHERE id = $1 AND org_id = $2`,
-        [input.connectionId, actor.orgId]
+          WHERE id = $1 AND org_id = $2 AND (scope_ownership = 'organisation' OR owner_account_id = $3)`,
+        [input.connectionId, actor.orgId, actor.accountId]
       );
       if (connRes.rows.length === 0) {
         throw new DomainError('NOT_FOUND', 'Chosen storage destination connection not found');
@@ -1540,8 +1596,8 @@ export class NotesService {
       await this.policy.assertProjectAction(tx, auth, projectId, 'edit_content');
 
       const conn = await tx.query<{ display_name: string; provider_kind: StorageProviderKind }>(
-        `SELECT display_name, provider_kind FROM storage_connections WHERE id = $1 AND org_id = $2`,
-        [input.connectionId, actor.orgId]
+        `SELECT display_name, provider_kind FROM storage_connections WHERE id = $1 AND org_id = $2 AND (scope_ownership = 'organisation' OR owner_account_id = $3)`,
+        [input.connectionId, actor.orgId, actor.accountId]
       );
       if (conn.rows.length === 0) {
         throw new DomainError('NOT_FOUND', 'Storage connection not found');
@@ -1711,6 +1767,16 @@ export class NotesController {
     @Param('noteId') noteId: string
   ) {
     return this.notesService.listNoteAttachments(auth, projectId, noteId);
+  }
+
+  @Post('projects/:projectId/notes/:noteId/attachments/file')
+  attachFile(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Param('noteId') noteId: string,
+    @Body(new ZodValidationPipe(AttachFileToNoteRequestSchema)) body: AttachFileToNoteRequest
+  ) {
+    return this.notesService.attachFile(auth, projectId, noteId, body);
   }
 
   @Post('projects/:projectId/notes/:noteId/attachments/link')

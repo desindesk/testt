@@ -17,6 +17,7 @@ export const DESKTOP_IPC_CHANNELS = {
   RECONNECT_SOURCE: 'cwos:source:reconnect',
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
   RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
+  SHARE_SOURCES: 'cwos:source:share',
   SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
   LOCATE_SOURCE: 'cwos:source:locate',
   LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
@@ -136,7 +137,9 @@ export const ConnectSourceInputSchema = z.object({
   ]),
   scopeOwnership: z.enum(['personal', 'organisation']).default('organisation'),
   /** The person says that this is the folder a colleague added on another computer, which the server knows by this id. */
-  mapsConnectionId: SafeNonEmptyIdSchema.optional()
+  mapsConnectionId: SafeNonEmptyIdSchema.optional(),
+  /** Only the source of a copy that is made next. It is never shared, and disconnecting it leaves no trace. */
+  temporary: z.boolean().optional()
 });
 export type ConnectSourceInput = z.infer<typeof ConnectSourceInputSchema>;
 
@@ -211,6 +214,7 @@ export const ListSourceConnectionsInputSchema = z.object({
     'project_documents',
     'organisation_library',
     'project_library',
+    'note_attachment',
     'personal_workspace'
   ])
 });
@@ -478,7 +482,9 @@ export interface ExecutedFileActionResult {
     | 'cancelled'
     | 'blocked';
   verifiedIdentityMatch: boolean;
+  /** The new or moved file, as the lists of this computer name it. */
   destinationIdentityId?: string;
+  destinationInclusionId?: string;
   reconciliationRequired?: boolean;
   usedTrash?: boolean;
   message: string;
@@ -683,10 +689,12 @@ export interface CreativeWorkDesktopApi {
   reconnectSource(input: { connectionId: string; selectionToken: string }): Promise<{ reconnected: boolean; state: DesktopSourceStatus['state'] }>;
   removeInclusion(input: { inclusionId: string; contextId: string }): Promise<{ removed: boolean; survivingInclusionCount: number }>;
   restoreInclusion(input: { inclusionId: string; contextId: string }): Promise<{ restored: boolean }>;
+  /** Tells the server about new files now, and resolves when it has them. */
+  shareSources(): Promise<{ shared: boolean }>;
   setSourceVisibility(input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }): Promise<{ updated: boolean; hiddenFromSection: boolean }>;
   locateSource(input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }): Promise<{ resolved: boolean; identityMatch: 'certain' | 'ambiguous'; availability: DesktopSourceEntrySummary['availability'] }>;
-  listSourceEntries(input: { contextId: string; sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace'; includeHidden?: boolean; offset?: number; limit?: number }): Promise<ListSourceEntriesResult>;
-  listSourceConnections(input: { contextId: string; sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace' }): Promise<{ connections: DesktopSourceConnectionSummary[] }>;
+  listSourceEntries(input: { contextId: string; sectionScope: 'note_attachment' | 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace'; includeHidden?: boolean; offset?: number; limit?: number }): Promise<ListSourceEntriesResult>;
+  listSourceConnections(input: { contextId: string; sectionScope: 'note_attachment' | 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace' }): Promise<{ connections: DesktopSourceConnectionSummary[] }>;
   updateSourceMetadata(input: UpdateSourceMetadataInput): Promise<{ inclusionId: string; updated: boolean; rowRevision: number; fieldRevisions: Record<string, number> }>;
   showInFolder(input: { sourceIdentityId: string; contextId: string }): Promise<{ shown: boolean; reason?: string }>;
   discardSourceMetadata(input: { inclusionId: string; contextId: string }): Promise<{ discarded: boolean }>;

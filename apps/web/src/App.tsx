@@ -4,6 +4,7 @@ import { createChatClient } from './chat/chatClient';
 import { HelpPage } from './help/HelpPage';
 import { helpPageOf, isSettingsRoute, pageOfRoute, pathOfRoute, routeOfPath, type OrgSettingsTab, type ProfileTab, type WorkspaceRoute } from './routes';
 import { listAllSourceEntries } from './api/sourceEntries';
+import { runFileAction } from './api/runFileAction';
 import { fromServerFile, mergeSectionFiles, type SectionConnection, type SectionFile, type ServerSection } from './api/sectionFiles';
 import { WorkspaceFilePicker, type WorkspaceFileRequest } from './ask/WorkspaceFilePicker';
 import { currentShortcutKey, invokeWorkspaceShortcut, useAccountWorkspaceShortcuts, useTemporaryOverlay, useWorkspaceShortcut, fixedShortcuts, workspaceShortcutLabel, workspaceShortcuts, type WorkspaceShortcut } from '@cwos/ui';
@@ -121,12 +122,10 @@ import {
   ProjectDashboardPayload,
   ProjectDashboardView,
   OrgStageConfigItem,
-  OverviewAttachmentDefaultDestination,
-  OverviewLinkableFileOption,
+  type NoteAttachmentActions,
   OverviewNoteAttachmentItem,
   OverviewNoteCategoryItem,
   OverviewNoteItem,
-  OverviewStorageDestinationOption,
   OverviewUntitledDraft,
   PasswordRecoveryView,
   PeopleWorkspace,
@@ -177,7 +176,7 @@ import {
   type MeetingWorkspaceData,
   applyAppearanceTheme
 } from '@cwos/ui';
-import { ApiClientError, EstablishSessionApiResponse, webApiClient } from './api/client';
+import { ApiClientError, EstablishSessionApiResponse, webApiClient, type NoteAttachmentDefault } from './api/client';
 import { TasksDestination } from './tasks/TasksDestination';
 import { createTaskLocalStore } from './tasks/taskLocalStore';
 import {
@@ -1511,7 +1510,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const addScheduleItemToBoard = (item: ScheduleItemSummary) => setBoardRecord({ targetKind: item.itemKind === 'meeting' ? 'meeting' : 'schedule_event', targetId: item.id, label: item.title, projectId: item.projectId });
   const taskStore = useMemo(() => createTaskLocalStore(desktopBridge), [desktopBridge]);
   const [overviewAttachDefaultByProj, setOverviewAttachDefaultByProj] = useState<
-    Record<string, OverviewAttachmentDefaultDestination | null>
+    Record<string, NoteAttachmentDefault | null>
   >({});
   // Phase 13 Schedule & Calendar state
   const [scheduleItems, setScheduleItems] = useState<ScheduleItemSummary[]>([]);
@@ -1572,10 +1571,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     };
   }, [stage, routePage]);
 
-  const [overviewStorageDestinations, setOverviewStorageDestinations] = useState<
-    OverviewStorageDestinationOption[]
-  >([]);
-  const [overviewLinkableFiles, setOverviewLinkableFiles] = useState<OverviewLinkableFileOption[]>([]);
   const [notesViewPreferences, setNotesViewPreferences] = useState<NotesViewPreferences>(
     DEFAULT_NOTES_VIEW_PREFERENCES
   );
@@ -3623,7 +3618,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         dependsOn: []
       });
       setAboutSaveStatus('saved_local');
-      setAboutStatusMessage('Saved locally (Desktop encrypted SQLite)');
+      setAboutStatusMessage('Saved on this computer');
       return;
     }
 
@@ -3690,7 +3685,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         dependsOn: []
       });
       setNoteSaveStatus('saved_local');
-      setNoteStatusMessage('Saved locally (Desktop encrypted SQLite)');
+      setNoteStatusMessage('Saved on this computer');
       return {
         id: params.id,
         projectId: params.projectId,
@@ -4502,8 +4497,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const reload = () => refreshSection(place);
     const run = async (action: Omit<Parameters<NonNullable<typeof desktopBridge>['prepareFileAction']>[0], 'sourceContextId'>) => {
       if (!desktopBridge) throw new Error('Files change in the desktop app.');
-      const prepared = await desktopBridge.prepareFileAction({ ...action, sourceContextId: place.id });
-      await desktopBridge.executeFileAction({ preparedActionId: prepared.preparedActionId, confirmationId: prepared.confirmationId });
+      return runFileAction(desktopBridge, { ...action, sourceContextId: place.id });
     };
     const localId = (inclusionId: string) => (desktopBridge ? localFileIds.current.get(inclusionId) : undefined);
     const add = async (tickets: Array<{ selectionToken: string; label: string }>) => {
@@ -4616,6 +4610,94 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     };
   };
 
+  const noteAttachmentActions = (projectId: string): NoteAttachmentActions => {
+    const lists: FilesOnScreen[] = [{ id: projectId, scope: 'work_space' }, { id: projectId, scope: 'project_documents' }, { id: projectId, scope: 'project_library' }, ...(orgId ? [{ id: orgId, scope: 'organisation_library' as const }] : [])];
+    const TITLES: Record<FileScope, string> = { work_space: 'Project Work Space', project_documents: 'Documents', project_library: 'Project Library', organisation_library: 'Library', personal_workspace: 'Workspace' };
+    const readAll = () => Promise.all(lists.map((place) => readSection(place.scope, place.id, false).then((read) => ({ place, ...read }))));
+    const attach = async (noteId: string, inclusionId: string, copied = false) => {
+      // The desktop app saves a Note on the computer first. The server needs it before anything can point from it.
+      if (desktopBridge) await desktopBridge.syncNow().catch(() => undefined);
+      const { attachments } = await webApiClient.attachFileToNote(projectId, noteId, { inclusionId, copied });
+      setOverviewAttachmentsByNote((prev) => ({ ...prev, [noteId]: attachments }));
+    };
+    const here = desktopBridge;
+    /** The server must know a new file before a Note can point to it. */
+    const attachNew = async (noteId: string, inclusionId: string, copied: boolean) => {
+      await here!.shareSources();
+      await attach(noteId, inclusionId, copied).catch((cause: unknown) => {
+        throw new Error(copied ? 'The copy is saved in the Project, but it is not attached yet. Attach it with “File of this Project”.' : cause instanceof Error ? cause.message : 'It could not be attached. Try again.');
+      });
+    };
+    return {
+      loadFiles: async () => {
+        const seen = new Set<string>();
+        return (await readAll()).flatMap(({ place, files }) => files.filter((file) => !file.isDirectory && !seen.has(file.inclusionId) && Boolean(seen.add(file.inclusionId)))
+          .map((file) => ({ inclusionId: file.inclusionId, displayName: file.displayName, where: [TITLES[place.scope], file.connectionDisplayName, file.parentRelativePath].filter(Boolean).join(' / ') })))
+          .sort((a, b) => a.displayName.localeCompare(b.displayName, undefined, { numeric: true }));
+      },
+      attach: (noteId, files) => eachFile(files, (file) => attach(noteId, file.inclusionId)),
+      remove: async (noteId, attachmentId) => {
+        await webApiClient.removeNoteAttachment(projectId, noteId, attachmentId);
+        setOverviewAttachmentsByNote((prev) => ({ ...prev, [noteId]: (prev[noteId] ?? []).filter((a) => a.id !== attachmentId) }));
+      },
+      open: async (file) => {
+        if (!here) { showToast('Files open in the desktop app.'); return; }
+        const scope = (file.fileScope ?? 'note_attachment') as FileScope | 'note_attachment';
+        const contextId = scope === 'organisation_library' ? orgId! : projectId;
+        const { files } = mergeSectionFiles({
+          entries: (await listAllSourceEntries(here, { contextId, sectionScope: scope, includeHidden: true })).entries, connections: (await here.listSourceConnections({ contextId, sectionScope: scope })).connections,
+          server: null, includeHidden: true, pinnedIds: new Set()
+        });
+        const found = files.find((one) => one.inclusionId === file.fileInclusionId);
+        if (found) await here.openVerifiedSource({ sourceIdentityId: found.sourceIdentityId, contextId }).catch(sayProblem);
+        else showToast(file.fileInclusionId ? `${file.displayName} is on another computer.` : `${file.displayName} is no longer in a folder of this Project.`);
+      },
+      ...(here ? {
+        onThisComputer: {
+          pick: async () => {
+            const picked = await here.selectSourceFiles(projectId);
+            return picked.cancelled ? null : picked.tickets.map((ticket) => ({ selectionToken: ticket.selectionToken, displayName: ticket.label }));
+          },
+          link: (noteId, files) => eachFile(files, async (file) => {
+            const { inclusionId } = await here.connectSource({ selectionToken: file.selectionToken, contextId: projectId, sectionScope: 'note_attachment', scopeOwnership: 'organisation' });
+            await attachNew(noteId, inclusionId, false);
+          }),
+          loadPlaces: async () => {
+            const read = (await readAll()).filter(({ place }) => place.scope !== 'organisation_library');
+            const last = overviewAttachDefaultByProj[projectId];
+            const known = last && read.flatMap(({ connections }) => connections).find((c) => c.serverConnectionId === last.connectionId && !c.elsewhere);
+            return { places: read.flatMap(({ files, connections }) => folderPlaces(files, connections, (file) => file.sourceIdentityId)), last: known ? { connectionId: known.connectionId, path: last.destinationRelativePath } : null };
+          },
+          newFolder: async (parent, name) => {
+            await runFileAction(here, { operation: 'create_folder', sourceIdentityId: parent.identityId ?? crypto.randomUUID(), sourceContextId: projectId, destinationConnectionId: parent.connectionId, targetName: name, collisionPolicy: 'keep_both' });
+          },
+          saveCopies: async (noteId, files, place, options) => {
+            const failed = await eachFile(files, async (file) => {
+              const source = await here.connectSource({ selectionToken: file.selectionToken, contextId: projectId, sectionScope: 'note_attachment', scopeOwnership: 'organisation', temporary: true });
+              try {
+                const { entries } = await listAllSourceEntries(here, { contextId: projectId, sectionScope: 'note_attachment', includeHidden: true });
+                const original = entries.find((entry) => entry.connectionId === source.connectionId);
+                if (!original) throw new Error('This file can no longer be read.');
+                const made = await runFileAction(here, { operation: 'copy', sourceIdentityId: original.sourceIdentityId, sourceContextId: projectId, destinationConnectionId: place.connectionId,
+                  destinationFolderIdentityId: place.identityId === place.connectionId ? undefined : place.identityId, targetName: file.displayName, ...options, crossProviderApproved: true });
+                if (!made.destinationInclusionId) throw new Error('The copy is saved, but it could not be found again. Attach it with “File of this Project”.');
+                await attachNew(noteId, made.destinationInclusionId, true);
+              } finally {
+                if (!source.already) await here.disconnectSource({ connectionId: source.connectionId, confirmDisconnect: true }).catch(() => undefined);
+              }
+            });
+            if (failed.length < files.length) {
+              const { connections } = await here.listSourceConnections({ contextId: projectId, sectionScope: 'work_space' });
+              const serverId = connections.find((c) => c.connectionId === place.connectionId)?.serverConnectionId;
+              // Only a convenience: the next time this folder is chosen already.
+              if (serverId) void webApiClient.setNoteAttachmentDefault(projectId, { connectionId: serverId, destinationRelativePath: place.path }).then((next) => setOverviewAttachDefaultByProj((prev) => ({ ...prev, [projectId]: next })), () => undefined);
+            }
+            return failed;
+          }
+        }
+      } : {})
+    };
+  };
   /** The Projects a person can choose from, with the reason where nothing can be added. */
   const projectChoices = (keep: (p: { id: string }) => boolean = () => true) => projects.filter((p) => (p.lifecycle ?? 'active') !== 'trashed' && keep(p)).map((p) => ({
             id: p.id, name: p.name, thumbnailUrl: p.thumbnailUrl, pinned: pinnedProjectIds.has(p.id), recent: recentProjectIds.slice(0, 5).includes(p.id),
@@ -4639,15 +4721,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   /** Real copies of Library files in a folder of a Project. A description goes along into a Project Library, and is its own from then on. */
   const copyFromLibrary = async (entries: LibraryEntry[], projectId: string, place: FilePlace, options: TransferOptions): Promise<AddProblem[]> => {
     const { destination, from } = copyingFromLibrary!;
-    const target: FilesOnScreen = { id: projectId, scope: destination };
     const failed = await eachFile(entries, async (entry) => {
-      await fileActions(from, []).run({ operation: 'copy', sourceIdentityId: entry.physicalIdentityId, destinationConnectionId: place.connectionId, destinationFolderIdentityId: place.identityId === place.connectionId ? undefined : place.identityId, targetName: entry.displayName, ...options, crossProviderApproved: true });
-      if (!entry.description || destination !== 'project_library') return;
-      const before = new Date(Date.now() - 60_000).toISOString();
-      const { files } = await readSection(destination, projectId, true);
-      const copy = files.filter((file) => file.localId && file.connectionId === place.connectionId && file.parentRelativePath === place.path && !file.description && (file.displayName === entry.displayName || (file.lastModifiedAt ?? '') > before))
-        .sort((a, b) => Number(b.displayName === entry.displayName) - Number(a.displayName === entry.displayName))[0];
-      if (copy) await fileActions(target, []).saveDetails(copy, { description: entry.description });
+      const made = await fileActions(from, []).run({ operation: 'copy', sourceIdentityId: entry.physicalIdentityId, destinationConnectionId: place.connectionId, destinationFolderIdentityId: place.identityId === place.connectionId ? undefined : place.identityId, targetName: entry.displayName, ...options, crossProviderApproved: true });
+      if (!entry.description || destination !== 'project_library' || !made.destinationInclusionId) return;
+      await desktopBridge!.updateSourceMetadata({ inclusionId: made.destinationInclusionId, contextId: projectId, description: entry.description });
     });
     const project = projects.find((p) => p.id === projectId)?.name ?? 'Project';
     if (failed.length < entries.length) showToast(`Copied to ${project} / ${place.name}. The Library file is unchanged.`, undefined, { label: 'Open Project', run: () => setRoute({ view: 'project', origin: 'projects', projectId, destination, dashboardOpen: false }) });
@@ -4705,8 +4782,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const project = projects.find((p) => p.id === projectId)?.name ?? 'Project';
     const failed = await eachFile(items, async (item) => {
       const kinds = desktopBridge!;
-      const prepared = await kinds.prepareFileAction({ operation: 'copy', sourceIdentityId: item.sourceIdentityId, sourceContextId: sourceId, destinationConnectionId: place.connectionId, destinationFolderIdentityId: place.identityId === place.connectionId ? undefined : place.identityId, targetName: item.displayName, ...options, crossProviderApproved: true });
-      await kinds.executeFileAction({ preparedActionId: prepared.preparedActionId, confirmationId: prepared.confirmationId });
+      await runFileAction(kinds, { operation: 'copy', sourceIdentityId: item.sourceIdentityId, sourceContextId: sourceId, destinationConnectionId: place.connectionId, destinationFolderIdentityId: place.identityId === place.connectionId ? undefined : place.identityId, targetName: item.displayName, ...options, crossProviderApproved: true });
     });
     if (failed.length < items.length) showToast(`${items.length - failed.length === 1 ? '1 copy' : `${items.length - failed.length} copies`} made in ${project} / ${place.name}`, undefined, { label: 'Open Project', run: () => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'work_space', dashboardOpen: false }) });
     return failed.map((one) => ({ ...one, project }));
@@ -4795,10 +4871,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     if (ticket.cancelled) return;
                     targetConnId = (await desktopBridge.connectSource({ selectionToken: ticket.selectionToken, contextId: files.id, sectionScope: files.scope, scopeOwnership: files.projectId ? 'organisation' : 'personal' })).connectionId;
                   }
-                  const prep = await desktopBridge.prepareFileAction({
+                  await runFileAction(desktopBridge, {
                     operation: 'create_folder', sourceIdentityId: parentFolderIdentityId ?? crypto.randomUUID(), destinationConnectionId: targetConnId, targetName: folderName, collisionPolicy: 'keep_both'
                   });
-                  await desktopBridge.executeFileAction({ preparedActionId: prep.preparedActionId, confirmationId: prep.confirmationId });
                   await refreshProjectWorkSpace(files.id);
                 }}
                 onOpenFile={(entry) => actions.onOpenFile({ ...entry, physicalIdentityId: entry.sourceIdentityId } as unknown as LibraryEntry)}
@@ -4807,10 +4882,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onRenameEntry={async (entry, nextName) => {
                   if (!desktopBridge) throw new Error('Files get a new name in the desktop app.');
-                  const prep = await desktopBridge.prepareFileAction({
+                  await runFileAction(desktopBridge, {
                     operation: 'rename', sourceIdentityId: entry.sourceIdentityId, sourceContextId: files.id, destinationConnectionId: entry.connectionId, targetName: nextName, collisionPolicy: 'keep_both'
                   });
-                  await desktopBridge.executeFileAction({ preparedActionId: prep.preparedActionId, confirmationId: prep.confirmationId });
                   await refreshProjectWorkSpace(files.id);
                 }}
                 onDeleteFromStorage={async (entry) => {
@@ -4821,7 +4895,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     return;
                   }
                   try {
-                    const prep = await desktopBridge.prepareFileAction({
+                    await runFileAction(desktopBridge, {
                       operation: 'delete_from_storage',
                       sourceIdentityId: entry.sourceIdentityId,
                       sourceContextId: files.id,
@@ -4829,10 +4903,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       targetName: entry.displayName,
                       collisionPolicy: 'keep_both',
                       confirmDeleteFromStorage: true
-                    });
-                    await desktopBridge.executeFileAction({
-                      preparedActionId: prep.preparedActionId,
-                      confirmationId: prep.confirmationId
                     });
                     await refreshProjectWorkSpace(files.id);
                   } catch (err) {
@@ -4861,7 +4931,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onTransferFile={async (operation, file, place, options) => {
                   if (!desktopBridge) throw new Error('Files move and copy in the desktop app.');
-                  const prepared = await desktopBridge.prepareFileAction({
+                  await runFileAction(desktopBridge, {
                     operation,
                     sourceIdentityId: file.sourceIdentityId,
                     sourceContextId: files.id,
@@ -4870,7 +4940,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     targetName: file.displayName,
                     ...options
                   });
-                  await desktopBridge.executeFileAction({ preparedActionId: prepared.preparedActionId, confirmationId: prepared.confirmationId });
                 }}
                 onFilesChanged={() => refreshProjectWorkSpace(files.id).then(() => undefined)}
                 focusId={'item' in route ? route.item : undefined}
@@ -4891,7 +4960,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     return;
                   }
                   try {
-                    const prep = await desktopBridge.prepareFileAction({
+                    await runFileAction(desktopBridge, {
                       operation: workSpaceClipboard.intent === 'cut' ? 'move' : 'copy',
                       sourceIdentityId: srcEntry.sourceIdentityId,
                       sourceContextId: files.id,
@@ -4900,10 +4969,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       targetName: srcEntry.displayName,
                       collisionPolicy: 'keep_both',
                       crossProviderApproved: workSpaceClipboard.intent === 'cut'
-                    });
-                    await desktopBridge.executeFileAction({
-                      preparedActionId: prep.preparedActionId,
-                      confirmationId: prep.confirmationId
                     });
                     if (workSpaceClipboard.intent === 'cut') setWorkSpaceClipboard(null);
                     await refreshProjectWorkSpace(files.id);
@@ -5759,80 +5824,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       // Keep existing state
                     }
                   }}
-                  linkableFiles={overviewLinkableFiles}
-                  storageDestinations={overviewStorageDestinations}
-                  attachmentDefault={overviewAttachDefaultByProj[proj.id] ?? null}
-                  onLinkExistingAttachment={async (noteId, file) => {
-                    const linked = await webApiClient.linkNoteAttachment(proj.id, noteId, {
-                      connectionId: file.connectionId,
-                      physicalIdentityId: file.physicalIdentityId,
-                      displayName: file.displayName,
-                      relativePath: file.relativePath
-                    });
-                    setOverviewAttachmentsByNote((prev) => ({
-                      ...prev,
-                      [noteId]: [...(prev[noteId] ?? []), linked]
-                    }));
-                    return linked;
-                  }}
-                  onUploadNewAttachment={async (noteId, input) => {
-                    try {
-                      for (const file of input.files) {
-                        const operationId = crypto.randomUUID();
-                        const destPath = input.destinationRelativePath
-                          ? `${input.destinationRelativePath.replace(/\/+$/, '')}/${file.name}`
-                          : file.name;
-                        const destConn = overviewStorageDestinations.find(
-                          (d) => d.connectionId === input.connectionId
-                        );
-                        const physRes = await webApiClient.registerPhysicalIdentity({
-                          providerKind: destConn?.providerKind ?? 'nas_smb',
-                          providerObjectId: `upload:${operationId}:${file.name}`,
-                          lastVerifiedName: file.name,
-                          isDirectory: false
-                        });
-                        const uploaded = await webApiClient.uploadNoteAttachment(proj.id, noteId, {
-                          operationId,
-                          connectionId: input.connectionId,
-                          physicalIdentityId:
-                            physRes.physicalIdentityId ?? physRes.identityId ?? physRes.id ?? '',
-                          displayName: file.name,
-                          destinationRelativePath: destPath,
-                          rememberAsProjectDefault: input.rememberAsProjectDefault,
-                          transferVerified: true
-                        });
-                        setOverviewAttachmentsByNote((prev) => ({
-                          ...prev,
-                          [noteId]: [...(prev[noteId] ?? []), uploaded]
-                        }));
-                      }
-                      await refreshProjectOverview(proj.id);
-                      return { ok: true };
-                    } catch (err) {
-                      return {
-                        ok: false,
-                        error:
-                          err instanceof Error
-                            ? err.message
-                            : 'Upload destination failed. Select another destination.'
-                      };
-                    }
-                  }}
-                  onRemoveAttachment={async (noteId, attachmentId) => {
-                    await webApiClient.removeNoteAttachment(proj.id, noteId, attachmentId);
-                    setOverviewAttachmentsByNote((prev) => ({
-                      ...prev,
-                      [noteId]: (prev[noteId] ?? []).filter((a) => a.id !== attachmentId)
-                    }));
-                  }}
-                  onOpenAttachment={async (att) => {
-                    if (desktopBridge) {
-                      await desktopBridge.openVerifiedSource({
-                        sourceIdentityId: att.physicalIdentityId,
-                        contextId: proj.id
-                      });
-                    }
-                  }}
+                  isOffline={isOffline}
+                  attachmentActions={noteAttachmentActions(proj.id)}
                   allDocumentsEntries={overviewAllDocsByProj[proj.id] ?? []}
                   onOpenDocumentFile={async (entry) => {
                     if (desktopBridge) {

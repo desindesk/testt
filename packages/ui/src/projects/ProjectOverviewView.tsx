@@ -19,6 +19,7 @@ import { ArrowLeft, ChevronDown, FileIcon, FileTextOutlinedIcon, FolderIcon } fr
 import { formatDate as formatSubduedDate } from '../components/dateTime';
 import { EmptyState } from '../components/DesignSystemPrimitives';
 import { ContextualState } from '../components/StructureAndForms';
+import { NoteAttachments } from './NoteAttachments';
 import { showToast } from '../components/Toast';
 import { usePinItem } from '../components/PinRecords';
 import { useRowKeys } from '../components/useRowKeys';
@@ -91,6 +92,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   projectLifecycle,
   effectiveAccess,
   orgRestricted,
+  isOffline = false,
   aboutContent,
   aboutRevision,
   aboutSaveStatus,
@@ -117,13 +119,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   onSaveNotesOrder,
   attachmentsByNoteId,
   onLoadNoteAttachments,
-  linkableFiles,
-  storageDestinations,
-  attachmentDefault,
-  onLinkExistingAttachment,
-  onUploadNewAttachment,
-  onRemoveAttachment,
-  onOpenAttachment,
+  attachmentActions,
   allDocumentsEntries,
   onOpenDocumentFile,
   renderDocumentsBrowser,
@@ -191,31 +187,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   const [addingCategoryInEditor, setAddingCategoryInEditor] = useState(false);
   const [renamingCategory, setRenamingCategory] = useState<{ id: string; name: string } | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<OverviewNoteCategoryItem | null>(null);
-
-  // Attachment UI state
-  const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
-  const attachmentMenuRef = useMenuDismissal(attachmentMenuOpen, () => setAttachmentMenuOpen(false));
-  const [linkPickerOpen, setLinkPickerOpen] = useState(false);
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [uploadFileNames, setUploadFileNames] = useState<string[]>([]);
-  const [uploadSelectedConnId, setUploadSelectedConnId] = useState<string>(
-    attachmentDefault?.connectionId ?? storageDestinations[0]?.connectionId ?? ''
-  );
-  const [uploadDestPath, setUploadDestPath] = useState<string>(
-    attachmentDefault?.destinationRelativePath ?? ''
-  );
-  const [uploadRememberDefault, setUploadRememberDefault] = useState(false);
-  const [uploadStatusMsg, setUploadStatusMsg] = useState<string | null>(null);
-  const [uploadBusy, setUploadBusy] = useState(false);
-
-  useEffect(() => {
-    if (attachmentDefault && !uploadSelectedConnId) {
-      setUploadSelectedConnId(attachmentDefault.connectionId);
-      setUploadDestPath(attachmentDefault.destinationRelativePath);
-    } else if (!uploadSelectedConnId && storageDestinations.length > 0) {
-      setUploadSelectedConnId(storageDestinations[0]!.connectionId);
-    }
-  }, [attachmentDefault, storageDestinations, uploadSelectedConnId]);
 
   // Derived lists
   const manual = preferences.sortBy === 'manual';
@@ -450,7 +421,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       setEditorRevision(0);
     }
     setEditorValidationError(null);
-    setUploadStatusMsg(null);
     onOpenNote(newId);
   };
 
@@ -464,7 +434,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     setEditorRevision(note.rowRevision);
     persistedNoteRef.current = JSON.stringify([note.id, note.title.trim(), note.content, note.categoryId]);
     setEditorValidationError(null);
-    setUploadStatusMsg(null);
     void onLoadNoteAttachments(note.id);
   };
   // The address decides which Note is open, so a link, Back and a reload all lead to the same place.
@@ -558,60 +527,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     } catch { showToast('The Note could not be deleted. Try again.'); }
   };
 
-  const handleAttachmentActionGuard = (action: 'link' | 'upload') => {
-    setAttachmentMenuOpen(false);
-    const evalRes = evaluateNoteDraftState({
-      isExistingNote,
-      title: editorTitle,
-      content: editorContent
-    });
-    if (!evalRes.canCommitAttachmentUpload || !isExistingNote) {
-      setUploadStatusMsg('Add a title to save this Note before attaching or uploading files.');
-      titleInputRef.current?.focus();
-      return;
-    }
-    setUploadStatusMsg(null);
-    if (action === 'link') {
-      setLinkPickerOpen(true);
-    } else {
-      setUploadFileNames([]);
-      setUploadDialogOpen(true);
-    }
-  };
-
-  const handleCommitUpload = async () => {
-    if (!activeNoteId || !isExistingNote) return;
-    if (uploadFileNames.length === 0) {
-      setUploadStatusMsg('Select at least one file to upload.');
-      return;
-    }
-    if (!uploadSelectedConnId) {
-      setUploadStatusMsg('Select an authorised storage destination first.');
-      return;
-    }
-    setUploadBusy(true);
-    setUploadStatusMsg('Uploading and verifying transfer…');
-    try {
-      const res = await onUploadNewAttachment(activeNoteId, {
-        files: uploadFileNames.map((name) => ({ name })),
-        connectionId: uploadSelectedConnId,
-        destinationRelativePath: uploadDestPath.trim(),
-        rememberAsProjectDefault: uploadRememberDefault
-      });
-      if (res.ok) {
-        setUploadDialogOpen(false);
-        setUploadFileNames([]);
-        setUploadStatusMsg(null);
-      } else {
-        setUploadStatusMsg(
-          res.error ?? 'It could not be uploaded there. Your Note is kept. Choose another place.'
-        );
-      }
-    } finally {
-      setUploadBusy(false);
-    }
-  };
-
   const aboutStatusBadge = saveStatusLabel(aboutSaveStatus, aboutStatusMessage);
   const noteStatusBadge = saveStatusLabel(noteSaveStatus, noteStatusMessage);
   const aboutCanCollapse = shouldCollapseAboutContent(aboutContent);
@@ -703,14 +618,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     ) : <ListStatus state={loadState === 'ready' ? 'loading' : loadState} label="Notes" onRetry={onReload} />;
   }
   if (subView === 'note_editor') {
-    const selectedDestObj = storageDestinations.find((d) => d.connectionId === uploadSelectedConnId);
-    const destCollaboratorWarning =
-      selectedDestObj?.providerKind === 'local_fs'
-        ? 'Local device storage may not be accessible to other Project collaborators.'
-        : selectedDestObj?.scopeOwnership === 'personal'
-          ? 'Personal storage connection may not be accessible to other Project collaborators.'
-          : null;
-
     return (
       <div
         data-testid="project-note-editor-view"
@@ -932,286 +839,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             </div>
           )}
 
-          {/* Separate Attachments section underneath Note Content */}
-          <section
-            aria-label="Attachments"
-            data-testid="note-attachments-section"
-            style={{
-              borderTop: '1px solid var(--cw-border-subtle)',
-              paddingTop: 'var(--cw-space-4)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 'var(--cw-space-3)'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
-              <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Attachments</h3>
-              {canEdit ? (
-                <div ref={attachmentMenuRef} style={{ position: 'relative' }}>
-                  <Button
-                    variant="secondary"
-                    data-testid="add-attachment-btn"
-                    onClick={() => setAttachmentMenuOpen((o) => !o)}
-                  >
-                    + Add Attachment <ChevronDown size={11} />
-                  </Button>
-                  {attachmentMenuOpen ? (
-                    <div
-                      ref={anchorPanelEnd}
-                      role="menu"
-                      style={{
-                        position: 'absolute',
-                        right: 0,
-                        top: '100%',
-                        marginTop: '4px',
-                        zIndex: 20,
-                        minWidth: '180px',
-                        background: 'var(--cw-bg-surface)',
-                        border: '1px solid var(--cw-border-strong)',
-                        borderRadius: 'var(--cw-radius-md)',
-                        boxShadow: 'var(--cw-shadow-md)',
-                        padding: '4px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '2px'
-                      }}
-                    >
-                      <Button
-                        variant="ghost"
-                        data-testid="link-existing-file-option"
-                        onClick={() => handleAttachmentActionGuard('link')}
-                      >
-                        Link Existing File
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        data-testid="upload-new-file-option"
-                        onClick={() => handleAttachmentActionGuard('upload')}
-                      >
-                        Upload New File
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-
-            {uploadStatusMsg ? (
-              <div
-                role="status"
-                data-testid="attachment-status-message"
-                style={{ fontSize: '12px', color: 'var(--cw-status-warning)' }}
-              >
-                {uploadStatusMsg}
-              </div>
-            ) : null}
-
-            {activeNoteAttachments.length === 0 ? (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                No attachments linked to this Note.
-              </p>
-            ) : (
-              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {activeNoteAttachments.map((att) => (
-                  <li
-                    key={att.id}
-                    data-testid={`note-attachment-${att.id}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 'var(--cw-space-2)',
-                      padding: '8px 10px',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      border: '1px solid var(--cw-border-subtle)',
-                      background: 'var(--cw-bg-canvas)'
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-                      <span style={{ fontSize: '13px', fontWeight: 500 }}>{att.displayName}</span>
-                      <span style={{ fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
-                        {att.connectionDisplayName}
-                        {att.relativePath ? ` / ${att.relativePath}` : ''} ·{' '}
-                        {att.attachmentMode === 'uploaded' ? 'Uploaded' : 'Linked'}
-                      </span>
-                      {att.collaboratorWarning ? (
-                        <span style={{ fontSize: '11px', color: 'var(--cw-status-warning)' }}>
-                          {att.collaboratorWarning}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {att.availability !== 'available' ? (
-                        <StatusPill tone="warning">
-                          {att.availability === 'permission_revoked' ? 'Inaccessible' : 'Unavailable'}
-                        </StatusPill>
-                      ) : (
-                        <Button variant="ghost" onClick={() => void onOpenAttachment(att)}>
-                          Open
-                        </Button>
-                      )}
-                      {canEdit && activeNoteId ? (
-                        <Button
-                          variant="ghost"
-                          aria-label={`Remove ${att.displayName}`}
-                          onClick={() => void onRemoveAttachment(activeNoteId, att.id)}
-                        >
-                          Remove
-                        </Button>
-                      ) : null}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {/* Link Existing File Picker */}
-            {linkPickerOpen && activeNoteId ? (
-              <div
-                data-testid="link-existing-file-picker"
-                style={{
-                  padding: 'var(--cw-space-3)',
-                  borderRadius: 'var(--cw-radius-md)',
-                  border: '1px solid var(--cw-border-strong)',
-                  background: 'var(--cw-bg-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 'var(--cw-space-2)'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: '13px' }}>Link Existing File (no copy or move)</strong>
-                  <Button variant="ghost" onClick={() => setLinkPickerOpen(false)}>
-                    Close
-                  </Button>
-                </div>
-                {linkableFiles.length === 0 ? (
-                  <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                    No accessible files available from connected storage locations yet.
-                  </p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    {linkableFiles.map((file) => (
-                      <div
-                        key={`${file.connectionId}:${file.physicalIdentityId}`}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '6px 8px',
-                          background: 'var(--cw-bg-surface)',
-                          borderRadius: 'var(--cw-radius-sm)',
-                          border: '1px solid var(--cw-border-subtle)'
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontSize: '13px', fontWeight: 500 }}>{file.displayName}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
-                            {file.connectionDisplayName}
-                            {file.relativePath ? ` / ${file.relativePath}` : ''}
-                          </div>
-                        </div>
-                        <Button
-                          variant="primary"
-                          onClick={async () => {
-                            await onLinkExistingAttachment(activeNoteId, file);
-                            setLinkPickerOpen(false);
-                          }}
-                        >
-                          Link
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : null}
-
-            {/* Upload New File Dialog */}
-            {uploadDialogOpen && activeNoteId ? (
-              <div
-                data-testid="upload-new-file-dialog"
-                style={{
-                  padding: 'var(--cw-space-3)',
-                  borderRadius: 'var(--cw-radius-md)',
-                  border: '1px solid var(--cw-border-strong)',
-                  background: 'var(--cw-bg-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: '13px' }}>Upload New File to Customer Storage</strong>
-                  <Button variant="ghost" onClick={() => setUploadDialogOpen(false)}>
-                    Close
-                  </Button>
-                </div>
-
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
-                  Select file(s)
-                  <input
-                    type="file"
-                    multiple
-                    aria-label="Select files to upload"
-                    onChange={(e) => {
-                      const list = Array.from(e.target.files ?? []).map((f) => f.name);
-                      setUploadFileNames(list);
-                    }}
-                  />
-                </label>
-
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
-                  Destination storage connection
-                  <Select
-                    aria-label="Destination storage connection"
-                    value={uploadSelectedConnId}
-                    onChange={(value: string) => setUploadSelectedConnId(value)}
-                    style={{ minWidth: 120 }}
-                  >
-                    <Select.Option value="">Choose storage destination…</Select.Option>
-                    {storageDestinations.map((dest) => (
-                      <Select.Option key={dest.connectionId} value={dest.connectionId}>
-                        {dest.displayName} ({dest.providerKind})
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </label>
-
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
-                  Destination folder path (optional)
-                  <Input
-                    type="text"
-                    placeholder="e.g. Notes/Site Photos"
-                    value={uploadDestPath}
-                    onChange={(e) => setUploadDestPath(e.target.value)}
-                    
-                  />
-                </label>
-
-                {destCollaboratorWarning ? (
-                  <div style={{ fontSize: '12px', color: 'var(--cw-status-warning)' }}>
-                    {destCollaboratorWarning}
-                  </div>
-                ) : null}
-
-                <Checkbox checked={uploadRememberDefault} onChange={(e) => setUploadRememberDefault(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>Remember as optional default destination for Project Notes</Checkbox>
-
-                <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-                  <Button
-                    variant="primary"
-                    disabled={uploadBusy || uploadFileNames.length === 0 || !uploadSelectedConnId}
-                    onClick={() => void handleCommitUpload()}
-                  >
-                    {uploadBusy ? 'Uploading…' : 'Upload & Attach'}
-                  </Button>
-                  <Button variant="ghost" onClick={() => setUploadDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </section>
+          <NoteAttachments noteId={isExistingNote ? activeNoteId : null} attachments={activeNoteAttachments} canEdit={canEdit} isOffline={isOffline} actions={attachmentActions}
+            onNeedsTitle={() => { showToast('Give the Note a title first. Then you can attach files.'); titleInputRef.current?.focus(); }} />
         </div>
 
         {/* Untitled draft leave prompt: literally "Add a title to save this Note" with Add title / Discard draft */}
