@@ -797,7 +797,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         {entries.length === 0 && loadState !== 'ready' ? (
           <ListStatus state={loadState} label="Project Documents" columns={2} onRetry={onReload} />
         ) : displayedTree.length === 0 ? (
-          <ContextualState kind="empty" title="No Documents yet" message="Contracts, permits and approvals of this Project show here."
+          <ContextualState kind="empty" title="No Documents yet" message={`Contracts, permits and approvals of this Project show here.${canEdit && !hasDesktopCompanion ? ' Add them in the desktop app. A browser cannot reach folders on your computer.' : ''}`}
             action={canEdit && !isOffline && hasDesktopCompanion ? <Button onClick={() => void onAddFolder()}>Add Folder</Button> : undefined} />
         ) : (
           displayedTree.map((node) => renderNode(node))

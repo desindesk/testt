@@ -1825,6 +1825,8 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-folder-tree-list { height: 220px; overflow: auto; padding: 4px; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-md); }
 .cw-folder-tree-list p { margin: 8px; color: var(--cw-text-secondary); font-size: 13px; }
 .cw-note { margin: 0; color: var(--cw-text-secondary); font-size: 13px; }
+/* What to write in an empty text. Browsers leave one line break in a text that was emptied. */
+[data-placeholder]:is(:empty, :has(> br:only-child))::before { content: attr(data-placeholder); float: left; height: 0; color: var(--cw-text-secondary); pointer-events: none; }
 .cw-error-text { margin: 0; color: var(--cw-status-danger-text); font-size: 13px; }
 .cw-path { display: block; padding: 8px 10px; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-md); background: var(--cw-bg-subtle); overflow-wrap: anywhere; user-select: all; }
 .cw-file-details { position: fixed; z-index: 60; width: min(340px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 12px 14px; border: 1px solid var(--cw-border-strong); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); box-shadow: var(--cw-shadow-md); font-size: 13px; }

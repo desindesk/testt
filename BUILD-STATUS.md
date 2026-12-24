@@ -300,3 +300,13 @@ Branch `DOIT`. The state before this work is on `suggestions`.
 - **Checked in CI:** native tests on Windows and macOS, the packaged app on Windows with real folders, the Android build. The run of the last commit is on the pull request.
 - **Installers:** not signed. Local Demo SHA-256 `c0734c54c3fbdbf158fce0f8d9a701ce3b18f9dc2a8cb4dad540a3b3bb0f5a99`, standard `7ca7633f280ec95f7a84173afba6b566949094559e771692c77de11c08b50733`.
 - **Not checked:** real Auth0, Stripe, OpenAI, email, Google Drive, OneDrive and Dropbox accounts, a real phone, a screen reader.
+
+## UX Specification compared with the app · 2026-12-24
+
+Branch `DOIT`. Every section was checked by its words and controls in the code, and 16 pages were looked at in the running app. Later owner decisions win over older text, for example the fixed tabs, the canvas Boards and the Dashboard with tabs (UX-118).
+
+- **Was missing, now built:** the question before typed text is lost (§14.1) on every way out; what a search did not read (§42.2); View responsibilities, the time of the last reading and a way to the files on the Dashboard (§21.7, §21.9).
+- **Was broken, now fixed:** no empty text showed what to write in it, for example Agenda and Minutes (§26.3), because the style was missing. Every AI answer ended with an internal code. The Dashboard counted files instead of storage places that cannot be reached (AUD-28). A tip said that reminders are always private.
+- **Words:** the Project Team page, sign-in and search in plain words. Library and Documents say why files cannot be added in a browser.
+- **Checked:** types, lint, 299 unit, 138 integration, and the browser tests of the changed pages, with the new `unsaved-text.spec.ts`. CI runs the whole suite and the packaged app on Windows.
+- **Local Demo installer:** SHA-256 `1e78437676f738bb921930bacf9295092d800e29ad29e2b42a3476d869a94b9e`, not signed.

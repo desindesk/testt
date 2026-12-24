@@ -1161,7 +1161,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           {entries.length === 0 && loadState !== 'ready' ? (
             <ListStatus state={loadState} label="Library files" columns={2} onRetry={() => void onReload(false)} />
           ) : tree.length === 0 ? (
-            <ContextualState kind="empty" title={`${heading} is empty`} message={scope === 'organisation_library' ? 'Materials, details and references for the whole studio show here.' : 'References that belong to this Project show here.'}
+            <ContextualState kind="empty" title={`${heading} is empty`} message={`${scope === 'organisation_library' ? 'Materials, details and references for the whole studio show here.' : 'References that belong to this Project show here.'}${canManageSection && !hasDesktopCompanion ? ' Add them in the desktop app. A browser cannot reach folders on your computer.' : ''}`}
               action={canManageSection && !isOffline && hasDesktopCompanion ? <Button onClick={() => void onAddFolder()}>Add Folder</Button> : undefined} />
           ) : (
             renderTreeNodes(tree)

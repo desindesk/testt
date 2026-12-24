@@ -43,6 +43,12 @@ test('Leaving a page never loses typed text without a question (UX §14.1)', asy
   await page.getByTestId('new-task-panel').getByRole('button', { name: 'Discard' }).click();
   await expect(page).toHaveURL(/\/library$/);
 
+  // An empty text says what to write in it. Drawn by the style sheet, so it is read from there.
+  await page.goto(`/projects/${projectId}/about`);
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  const hint = await page.locator('[data-placeholder]').first().evaluate((node) => [getComputedStyle(node, '::before').content, `"${(node as HTMLElement).dataset.placeholder}"`]);
+  expect(hint[0]).toBe(hint[1]);
+
   // Dashboard: every number leads to its place, and nothing technical is shown.
   await page.goto(`/projects/${projectId}`);
   await page.getByRole('button', { name: 'Dashboard' }).click();

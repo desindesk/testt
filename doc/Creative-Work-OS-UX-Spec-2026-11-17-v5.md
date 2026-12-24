@@ -2359,3 +2359,6 @@ Recorded from the product owner's instructions of December 2026. It supersedes c
 8. **Offline.** The word Offline in the header explains itself when pointed at: people see what the device loaded last. A page this device never saw says that it needs a connection. It never looks empty.
 9. **Record menus.** Notes, Meetings, Tasks and files offer Find related. Notes and Meetings offer Summarise with AI… only where an AI service is set up. Notes and Events offer Copy Link.
 10. **Links to websites.** The desktop app asks before it opens one: Open and the name of the site. People can tick Do not ask again for this address, which holds until the app closes.
+11. **Unsaved text.** Leaving a page, a panel or a dialog with typed text that is not saved asks first: Keep editing or Discard. This holds for menus, links, shortcuts, Back and closing a browser tab.
+12. **What a search did not read.** Results and answers say when files were found by name only, or when storage could not be reached.
+13. **Dashboard.** It keeps the Project tabs (UX-118), names storage that cannot be reached with the time of the last reading, and leads to the files and to responsibilities.

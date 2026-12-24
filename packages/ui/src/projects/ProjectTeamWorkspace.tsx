@@ -149,7 +149,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         <div>
           <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600 }}>Project Team</h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Manage individually added Members, linked Organisation Teams, and access separation for {projectName}.
+            Who works on {projectName}, and what they may do.
           </p>
         </div>
 
@@ -232,8 +232,8 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         {data.members.length === 0 ? (
           <ContextualState
             kind="empty"
-            title="No individually added Members yet"
-            message="Use + Add Members to invite active Organisation Members directly to this Project Team. Linked Organisation Teams remain separate under Teams."
+            title="Nobody added yet"
+            message="Choose Add Members to bring people of your Organisation into this Project."
           />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
@@ -296,8 +296,8 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         {data.linkedTeams.length === 0 ? (
           <ContextualState
             kind="empty"
-            title="No linked Organisation Teams"
-            message="Use + Add Team to link an active Organisation Team with View or Edit access. Team membership updates automatically as Organisation Teams change."
+            title="No Teams added yet"
+            message="Choose Add Team to give a whole Team access at once."
           />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
@@ -942,7 +942,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <ConfirmDialog
         open={Boolean(deleteGroupTarget)}
         title={deleteGroupTarget ? `Delete Group "${deleteGroupTarget.name}"?` : 'Delete Group'}
-        consequence="Deleting this Project Group removes only the group organization. Project Team memberships and Project access permissions are not altered."
+        consequence="Only the Group goes. Its people stay in the Project and keep their access."
         confirmLabel="Delete Group"
         destructive
         onCancel={() => setDeleteGroupTarget(null)}
