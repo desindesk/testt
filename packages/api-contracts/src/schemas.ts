@@ -1174,7 +1174,9 @@ export const CreateTaskReminderRequestSchema = z.object({
   relativeOffsetDays: z.number().int().min(-365).max(365).optional(),
   /** Task dates have no clock time, so a relative reminder always states one, with its zone. */
   wallTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
-  timeZone: z.string().min(1).max(80).optional()
+  timeZone: z.string().min(1).max(80).optional(),
+  /** Whom to remind: people who can open the record already. Left out, the person who asks. */
+  forMembershipIds: z.array(z.union([z.literal('me'), z.string().uuid()])).min(1).max(30).optional()
 });
 export type CreateTaskReminderRequest = z.infer<typeof CreateTaskReminderRequestSchema>;
 
@@ -1306,7 +1308,9 @@ export type ExternalScheduleRsvpRequest = z.infer<typeof ExternalScheduleRsvpReq
 export const CreateScheduleReminderRequestSchema = z.object({
   reminderKind: z.enum(['fixed', 'relative']),
   remindAt: z.string().datetime().optional(),
-  relativeOffsetMinutes: z.number().int().min(-43200).max(43200).optional()
+  relativeOffsetMinutes: z.number().int().min(-43200).max(43200).optional(),
+  /** Whom to remind: people who can open the record already. Left out, the person who asks. */
+  forMembershipIds: z.array(z.union([z.literal('me'), z.string().uuid()])).min(1).max(30).optional()
 });
 export type CreateScheduleReminderRequest = z.infer<typeof CreateScheduleReminderRequestSchema>;
 

@@ -456,7 +456,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
                       ) : a.accessible ? (
                         <AttachmentChip key={a.id} name={a.label!} detail={referenceLabel(a.refKind!)} onOpen={() => onOpenRecord(a)} />
                       ) : <AttachmentChip key={a.id} name={`${referenceLabel(a.refKind!)} unavailable`} detail="You do not have access to this item" />)}
-                      {m.body ? <p><MessageText body={m.body} mentionNames={m.mentions.flatMap((id) => names.get(id) ?? [])} externalLinks={externalLinks} onOpenLink={onOpenLink} /></p> : null}
+                      {m.body ? <p><MessageText body={m.body} mentionNames={m.mentions.flatMap((id) => names.get(id) ?? [])} onOpenLink={onOpenLink} /></p> : null}
                       {m.linkedProject ? <AttachmentChip name={m.linkedProject.name} detail="Linked Project" onOpen={() => onOpenProject(m.linkedProject!.id)} /> : null}
                     </>
                   )}

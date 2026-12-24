@@ -21,6 +21,7 @@ import {
   DesktopEstablishedSession
 } from './auth/desktop-auth-service';
 import { APP_LINK_SCHEME, pageFromArguments, pageOfAppLink } from './app-link';
+import { outsideLink } from './outside-link';
 import { EphemeralTestKeyProvider, SafeStorageKeyProvider } from './auth/key-provider';
 import { DesktopIpcBroker } from './ipc/ipc-broker';
 import {
@@ -620,17 +621,28 @@ async function bootstrapDesktopApp(): Promise<void> {
       event.preventDefault();
     }
   });
-  // Popups stay blocked. The published Terms and Privacy Policy open in the system browser instead.
-  const openLegalDocument = async (url: string) => {
-    const response = await fetch(`${apiBaseUrl}/v1/auth/entry-config`);
-    const { terms } = (await response.json()) as { terms: { termsUrl: string | null; privacyUrl: string | null } };
-    const allowed = [terms.termsUrl, terms.privacyUrl].filter((u): u is string => Boolean(u?.startsWith('https://')));
-    if (allowed.some((u) => new URL(u).href === url)) await shell.openExternal(url);
+  // New windows stay blocked. A link to a website, such as a video call, opens in the system browser after the person agreed.
+  const trustedPlaces = new Set(['billing.stripe.com', 'checkout.stripe.com']);
+  const openLink = async (link: string) => {
+    const { terms, webAddress } = await fetch(`${apiBaseUrl}/v1/auth/entry-config`).then((r) => r.json() as Promise<{ terms: { termsUrl: string | null; privacyUrl: string | null }; webAddress: string | null }>)
+      .catch(() => ({ terms: { termsUrl: null, privacyUrl: null }, webAddress: null }));
+    const page = webAddress && link.startsWith(`${webAddress}/`) ? pageOfAppLink(`${APP_LINK_SCHEME}://open${new URL(link).pathname}`) : pageOfAppLink(link);
+    if (page) return showPage?.(page);
+    const target = outsideLink(link);
+    if (!target || !mainWindow) return;
+    const published = [terms.termsUrl, terms.privacyUrl].some((u) => u?.startsWith('https://') && new URL(u).href === target.url);
+    if (!published && !trustedPlaces.has(target.place)) {
+      const answer = await dialog.showMessageBox(mainWindow, {
+        type: 'question', message: `Open ${target.place}?`, detail: target.url.startsWith('mailto:') ? 'Your email app opens.' : `It opens in your browser:\n${target.url}`,
+        buttons: ['Open', 'Cancel'], defaultId: 0, cancelId: 1, checkboxLabel: 'Do not ask again for this address until the app closes'
+      });
+      if (answer.response !== 0) return;
+      if (answer.checkboxChecked) trustedPlaces.add(target.place);
+    }
+    await shell.openExternal(target.url);
   };
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    // The payment provider's own pages are the only other addresses the app opens in the browser.
-    if (url.startsWith('https://billing.stripe.com/') || url.startsWith('https://checkout.stripe.com/')) void shell.openExternal(url).catch(() => undefined);
-    else void openLegalDocument(url).catch(() => undefined);
+    void openLink(url).catch(() => undefined);
     return { action: 'deny' };
   });
 

@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { sanitizeRichTextHtml, validateSafeRichTextUrl } from '@cwos/domain';
 import { Button } from '../components/Button';
+import type { PersonChoice } from '../components/RemindWhom';
 import { Input } from 'antd';
 
 export interface RichTextViewProps {
@@ -41,6 +42,8 @@ export interface RichTextEditorProps {
   minHeightPx?: number;
   /** A command for the selected text, or for the line the cursor is on. */
   lineAction?: { label: string; onRun: (text: string) => void };
+  /** People who can be named with @. Naming tells them; it opens nothing for them. */
+  mentions?: { load: () => Promise<PersonChoice[]>; onMention: (person: PersonChoice) => void };
 }
 
 /**
@@ -56,7 +59,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   ariaLabel,
   testId,
   minHeightPx = 140,
-  lineAction
+  lineAction,
+  mentions
 }) => {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const lastEmittedRef = useRef<string>(value);
@@ -127,6 +131,47 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     emitCurrentHtml();
   };
 
+  // Typing @ and a part of a name offers people, next to the cursor.
+  const [people, setPeople] = useState<PersonChoice[] | null>(null);
+  const [naming, setNaming] = useState<{ query: string; top: number; left: number } | null>(null);
+  const [active, setActive] = useState(0);
+  const listId = useId();
+  const found = naming ? (people ?? []).filter((p) => p.displayName.toLowerCase().includes(naming.query.toLowerCase())).slice(0, 8) : [];
+  const beforeCaret = () => {
+    const selection = window.getSelection(), node = selection?.anchorNode;
+    return node?.nodeType === Node.TEXT_NODE && editorRef.current?.contains(node) ? { node: node as Text, caret: selection!.anchorOffset } : null;
+  };
+  const watchMention = () => {
+    if (!mentions) return;
+    const at = beforeCaret();
+    const match = at && /(?:^|\s)@([^\s@]*)$/.exec(at.node.data.slice(0, at.caret));
+    if (!match) return setNaming(null);
+    if (!people) {
+      setPeople([]);
+      mentions.load().then(setPeople, () => setPeople(null));
+    }
+    const range = document.createRange();
+    range.setStart(at.node, at.caret - match[1]!.length - 1);
+    range.setEnd(at.node, at.caret);
+    const spot = range.getBoundingClientRect(), box = editorRef.current!.parentElement!.getBoundingClientRect();
+    setActive(0);
+    setNaming({ query: match[1]!, top: spot.bottom - box.top + 4, left: Math.max(8, Math.min(spot.left - box.left, box.width - 240)) });
+  };
+  const pickPerson = (person: PersonChoice) => {
+    const at = beforeCaret();
+    if (!at) return;
+    const start = at.node.data.slice(0, at.caret).lastIndexOf('@');
+    const range = document.createRange(), selection = window.getSelection()!;
+    range.setStart(at.node, start);
+    range.setEnd(at.node, at.caret);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.execCommand('insertText', false, `@${person.displayName} `);
+    setNaming(null);
+    mentions!.onMention(person);
+    emitCurrentHtml();
+  };
+
   const handleInsertLink = () => {
     const safe = validateSafeRichTextUrl(linkUrl);
     if (!safe) {
@@ -156,10 +201,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
+        position: 'relative',
         border: '1px solid var(--cw-border-strong)',
         borderRadius: 'var(--cw-radius-md)',
-        background: 'var(--cw-bg-surface)',
-        overflow: 'hidden'
+        background: 'var(--cw-bg-surface)'
       }}
     >
       <div
@@ -172,6 +217,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           gap: '4px',
           padding: '6px 8px',
           borderBottom: '1px solid var(--cw-border-subtle)',
+          borderRadius: 'var(--cw-radius-md) var(--cw-radius-md) 0 0',
           background: 'var(--cw-bg-subtle)'
         }}
       >
@@ -241,6 +287,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         >
           Link
         </Button>
+        {mentions ? (
+          <Button variant="ghost" type="button" disabled={disabled} title="Name someone. They get a notification." onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { editorRef.current?.focus(); const at = beforeCaret(); document.execCommand('insertText', false, at && at.caret && !/\s$/.test(at.node.data.slice(0, at.caret)) ? ' @' : '@'); watchMention(); }}>@ Mention</Button>
+        ) : null}
         {lineAction ? (
           <Button type="button" disabled={disabled || !hasLine} title={hasLine ? undefined : 'Place the cursor on a line first'} onMouseDown={(e) => e.preventDefault()}
             onClick={() => lineAction.onRun(lineRef.current)}>{lineAction.label}</Button>
@@ -296,8 +346,19 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         contentEditable={!disabled}
         suppressContentEditableWarning
         data-placeholder={placeholder}
-        onInput={emitCurrentHtml}
+        onInput={() => { emitCurrentHtml(); watchMention(); }}
+        {...(mentions ? { 'aria-autocomplete': 'list' as const, 'aria-controls': found.length ? listId : undefined, 'aria-activedescendant': found.length ? `${listId}-${active}` : undefined } : {})}
+        onKeyDown={(event) => {
+          if (!found.length) return;
+          if (event.key === 'Escape') { event.stopPropagation(); setNaming(null); return; }
+          const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+          if (!step && event.key !== 'Enter' && event.key !== 'Tab') return;
+          event.preventDefault();
+          if (step) setActive((active + step + found.length) % found.length);
+          else pickPerson(found[active]!);
+        }}
         onBlur={() => {
+          setNaming(null);
           emitCurrentHtml();
           onBlur?.();
         }}
@@ -311,6 +372,13 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           background: disabled ? 'var(--cw-bg-subtle)' : 'var(--cw-bg-surface)'
         }}
       />
+      {found.length ? (
+        <ul id={listId} role="listbox" aria-label="People" className="cw-mention-list" style={{ top: naming!.top, left: naming!.left }}>
+          {found.map((person, index) => (
+            <li key={person.membershipId} id={`${listId}-${index}`} role="option" aria-selected={index === active} onMouseDown={(event) => { event.preventDefault(); pickPerson(person); }}>{person.displayName}</li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 };

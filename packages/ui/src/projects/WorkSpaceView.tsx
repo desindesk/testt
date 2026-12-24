@@ -1,6 +1,7 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button as AntButton, Input } from 'antd';
 import { detectApplicationFromFileName, fileTypeOf, filterWorkSpaceFiles, sortWorkSpaceFiles } from '@cwos/domain';
+import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
 import { anchorPanelStart } from '../components/anchorPanel';
 import { formatDateTime } from '../components/dateTime';
@@ -250,6 +251,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const canChangeFiles = canEditWorkSpace && !isOffline && hasDesktopCompanion;
   const phone = useNarrow();
 
+  const recordTools = useRecordTools();
   const [dismissedEmptyPrompt, setDismissedEmptyPrompt] = useState(false);
   const place = `${projectId}:${folderId ?? ''}`;
   const [selected, setSelected] = useRemembered<string[]>(`ws-selected:${place}`, []);
@@ -572,6 +574,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     if (onAddToBoard && !isOffline && orgLifecycle === 'active' && (!entry.syncState || entry.syncState === 'server_accepted')) add('add', 'add-to-board', 'Add to Board', <BoardsIcon size={14} />, () => onAddToBoard(entry));
     if (canPinEntry(entry)) add('add', 'pin-toggle', entry.pinned ? 'Unpin' : 'Pin', entry.pinned ? <PinnedIcon size={14} /> : <PinIcon size={14} />, () => void togglePins([entry]));
 
+    if (file) for (const tool of recordTools({ kind: 'file', id: entry.inclusionId, title: entry.displayName })) add('add', tool.id, tool.label as string, <SearchIcon size={14} />, tool.onSelect!);
     if (onCopyLink) add('copy', 'copy-link', 'Copy Link', <LinkIcon size={14} />, () => onCopyLink(entry));
     if (entry.storageLocationLabel) add('copy', 'copy-path', 'Copy Path', <CopyIcon size={14} />, () => copyPath(entry.storageLocationLabel!));
 

@@ -24,6 +24,7 @@ import {
 } from '@cwos/api-contracts';
 import {
   DomainError,
+  ScheduleItemSummary,
   TaskSummaryRecord,
   computeProjectMeetingsOrientation,
   partitionAndSortMeetings,
@@ -34,8 +35,9 @@ import {
   AuthenticatedRequestContext,
   CurrentAuth
 } from '../../common/auth/auth-context.guard';
-import { DatabaseService } from '../../common/database/database.service';
+import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
+import { NotifyModule, NotifyService } from '../notifications/notify.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
 import { ItemReferencesModule } from '../schedule/item-references.module';
 import { ItemReferencesService } from '../schedule/item-references.service';
@@ -49,7 +51,8 @@ export class MeetingsService {
     private readonly policy: PolicyService,
     private readonly scheduleService: ScheduleService,
     private readonly tasksService: TasksService,
-    readonly references: ItemReferencesService
+    readonly references: ItemReferencesService,
+    private readonly notify: NotifyService
   ) {}
 
   async listMyWorkMeetings(auth: AuthenticatedRequestContext, includeCancelled = false) {
@@ -168,8 +171,8 @@ export class MeetingsService {
       const col = input.docKind === 'agenda' ? 'agenda_text' : 'minutes_text';
       const revCol = input.docKind === 'agenda' ? 'agenda_revision' : 'minutes_revision';
 
-      const curRes = await tx.query<{ rev: string }>(
-        `SELECT ${revCol}::text AS rev FROM continuity_schedule_items WHERE id = $1 AND org_id = $2 FOR UPDATE`,
+      const curRes = await tx.query<{ rev: string; before: string }>(
+        `SELECT ${revCol}::text AS rev, ${col} AS before FROM continuity_schedule_items WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [meetingId, actor.orgId]
       );
       const curRev = Number(curRes.rows[0]?.rev ?? '1');
@@ -201,6 +204,8 @@ export class MeetingsService {
         [actor.orgId, meetingId, input.docKind, nextRev, sanitized, actor.accountId]
       );
 
+      await this.tellMentioned(tx, actor, item, input, curRes.rows[0]?.before ?? '', sanitized);
+
       return {
         conflict: false as const,
         meetingId,
@@ -223,6 +228,23 @@ export class MeetingsService {
       contentHtml: result.contentHtml,
       revision: result.revision
     };
+  }
+
+  /** Tells the people whose names were just written, if they can open the Meeting. Saving the same text again tells nobody. */
+  private async tellMentioned(tx: SqlExecutor, actor: { orgId: string; accountId: string }, item: ScheduleItemSummary, input: UpdateMeetingContentRequest, before: string, after: string) {
+    if (!input.mentionMembershipIds.length) return;
+    const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    const times = (html: string, name: string) => text(html).split(`@${name}`).length;
+    const open = await this.scheduleService.whoCanOpen(tx, actor.orgId, item.id);
+    const author = (await tx.query<{ name: string }>(`SELECT COALESCE(NULLIF(btrim(display_name), ''), canonical_email) AS name FROM accounts WHERE id = $1`, [actor.accountId])).rows[0]!.name;
+    for (const membershipId of new Set(input.mentionMembershipIds)) {
+      const person = open.get(membershipId);
+      if (!person || person.accountId === actor.accountId || times(after, person.name) <= times(before, person.name)) continue;
+      await this.notify.send(tx, {
+        orgId: actor.orgId, membershipId, accountId: person.accountId, category: 'meeting_mention', dedupeKey: `mention:${item.id}:${input.docKind}:${membershipId}:${crypto.randomUUID()}`,
+        title: `${author} mentioned you`, body: `In the ${input.docKind === 'agenda' ? 'Agenda' : 'Minutes'} of ${item.title}`, targetKind: 'schedule_item', targetId: item.id
+      });
+    }
   }
 
   async linkRelatedTask(
@@ -380,7 +402,7 @@ export class ProjectMeetingsController {
 }
 
 @Module({
-  imports: [PolicyModule, ScheduleMeetingsModule, ItemReferencesModule, TasksModule],
+  imports: [PolicyModule, NotifyModule, ScheduleMeetingsModule, ItemReferencesModule, TasksModule],
   controllers: [MeetingsController, ProjectMeetingsController],
   providers: [MeetingsService],
   exports: [MeetingsService]

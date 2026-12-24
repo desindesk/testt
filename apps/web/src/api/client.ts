@@ -230,7 +230,15 @@ export const webApiClient = {
     return apiFetch<WorkOverview>('/v1/search/overview', { method: 'POST', body: JSON.stringify({ kind, projectId, timeZone }), signal });
   },
 
-  getEntryConfig(): Promise<{ terms: TermsDocument }> {
+  summariseRecord(body: { kind: string; id: string; requestId: string }) {
+    return apiFetch<{ answer: string; note: string | null }>('/v1/search/summarise', { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  findRelated(body: { kind: string; id: string }, signal: AbortSignal) {
+    return apiFetch<Pick<WorkOverview, 'sections'>>('/v1/search/related', { method: 'POST', body: JSON.stringify(body), signal });
+  },
+
+  getEntryConfig(): Promise<{ terms: TermsDocument; webAddress?: string | null }> {
     return apiFetch('/v1/auth/entry-config', { method: 'GET' });
   },
 
@@ -2130,6 +2138,10 @@ export const webApiClient = {
     return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/take-over-organiser`, { method: 'POST', body: '{}' });
   },
 
+  listSchedulePeople(itemId: string) {
+    return apiFetch<{ members: Array<{ membershipId: string; displayName: string }> }>(`/v1/schedule/${encodeURIComponent(itemId)}/people`);
+  },
+
   addScheduleReminder(itemId: string, body: NewScheduleReminder) {
     return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/reminders`, { method: 'POST', body: JSON.stringify(body) });
   },
@@ -2205,7 +2217,7 @@ export const webApiClient = {
 
   updateMeetingContent(
     meetingId: string,
-    body: { docKind: 'agenda' | 'minutes'; contentHtml: string; expectedRevision: number }
+    body: { docKind: 'agenda' | 'minutes'; contentHtml: string; expectedRevision: number; mentionMembershipIds?: string[] }
   ) {
     return apiFetch<{ meetingId: string; revision: number }>(
       `/v1/meetings/${encodeURIComponent(meetingId)}/content`,

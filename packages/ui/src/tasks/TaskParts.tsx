@@ -19,6 +19,8 @@ export interface TaskReminderItem {
   wallTime: string | null;
   timeZone: string | null;
   status: 'active' | 'dismissed' | 'stopped';
+  forName?: string | null;
+  setByName?: string | null;
 }
 
 export interface TaskReassignmentRequestItem {

@@ -4,6 +4,7 @@ import { DatePicker, Select } from 'antd';
 import { Button } from '../components/Button';
 import { formatDateTime } from '../components/dateTime';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
+import { RemindWhom, reminderPeople } from '../components/RemindWhom';
 import { REMINDER_CHOICES } from './ScheduleEditor';
 import { ReferencePickerDialog } from './ScheduleDialogs';
 import { messageOf, type ScheduleAttachment, type ScheduleItemActions, type ScheduleReminder } from './scheduleActions';
@@ -16,7 +17,7 @@ function describeOffset(minutes: number) {
   return known ? known.label : minutes === 0 ? 'At the start' : `${Math.abs(minutes)} minutes ${minutes < 0 ? 'before' : 'after'}`;
 }
 
-/** My reminders and the linked files of one Event or Meeting. */
+/** The reminders someone has or set, and the linked files of one Event or Meeting. */
 export const ItemSupport: React.FC<{
   itemId: string;
   startsAt: string;
@@ -30,6 +31,7 @@ export const ItemSupport: React.FC<{
   const [adding, setAdding] = useState(false);
   const [custom, setCustom] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [whom, setWhom] = useState(['me']);
   const latest = React.useRef(actions);
   latest.current = actions;
   const load = useCallback(() => latest.current.loadDetails(itemId).then(setData, (cause: unknown) => setError(messageOf(cause, 'Reminders and files could not be loaded.'))), [itemId]);
@@ -40,37 +42,38 @@ export const ItemSupport: React.FC<{
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
       {error ? <SemanticBanner tone="error" announce title={error} /> : null}
       {show.reminders ? (
-        <section aria-label="My reminders">
-          <strong>My reminders</strong>
+        <section aria-label="Reminders">
+          <strong>Reminders</strong>
           <ul style={list}>
             {data?.reminders.map((r) => {
               const label = r.reminderKind === 'relative' ? describeOffset(r.relativeOffsetMinutes ?? 0) : r.remindAt ? formatDateTime(r.remindAt) : 'Reminder';
               return (
                 <li key={r.id} style={line}>
-                  <span>{label}{r.status === 'active' ? '' : r.status === 'dismissed' ? ' · Dismissed' : ' · Stopped'}</span>
-                  {readOnly ? null : <Button variant="ghost" aria-label={`Remove reminder ${label}`} onClick={() => act(actions.removeReminder(itemId, r.id))}>Remove</Button>}
+                  <span>{label}{r.status === 'active' ? '' : r.status === 'dismissed' ? ' · Dismissed' : ' · Stopped'}{reminderPeople(r)}</span>
+                  {readOnly ? null : <Button variant="ghost" aria-label={`Remove reminder ${label}${reminderPeople(r)}`} onClick={() => act(actions.removeReminder(itemId, r.id))}>Remove</Button>}
                 </li>
               );
             })}
           </ul>
           {readOnly || !data ? null : adding ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              <Select autoFocus defaultOpen aria-label="Remind me" placeholder="Choose when" value={custom === null ? undefined : 'custom'} style={{ minWidth: 170 }}
+              {canEdit ? <RemindWhom load={() => actions.loadPeople(itemId)} value={whom} onChange={setWhom} /> : null}
+              <Select autoFocus defaultOpen={!canEdit} aria-label="Remind me" placeholder="Choose when" value={custom === null ? undefined : 'custom'} style={{ minWidth: 170 }}
                 options={[...REMINDER_CHOICES, { value: 'custom', label: 'Custom' }]}
                 onChange={(next: number | 'custom') => {
                   if (next === 'custom') return setCustom(dayjs(startsAt).subtract(2, 'hour').format('YYYY-MM-DDTHH:mm'));
                   setAdding(false);
-                  act(actions.addReminder(itemId, { reminderKind: 'relative', relativeOffsetMinutes: next }));
+                  act(actions.addReminder(itemId, { reminderKind: 'relative', relativeOffsetMinutes: next, forMembershipIds: whom }));
                 }} />
               {custom !== null ? (
                 <>
                   <DatePicker aria-label="Reminder time" allowClear={false} showTime={{ format: 'HH:mm' }} format="D MMM YYYY, HH:mm" value={dayjs(custom)} onChange={(next) => next && setCustom(next.format('YYYY-MM-DDTHH:mm'))} />
-                  <Button variant="primary" onClick={() => { setAdding(false); setCustom(null); act(actions.addReminder(itemId, { reminderKind: 'fixed', remindAt: new Date(custom).toISOString() })); }}>Add</Button>
+                  <Button variant="primary" onClick={() => { setAdding(false); setCustom(null); act(actions.addReminder(itemId, { reminderKind: 'fixed', remindAt: new Date(custom).toISOString(), forMembershipIds: whom })); }}>Add</Button>
                 </>
               ) : null}
               <Button variant="ghost" onClick={() => { setAdding(false); setCustom(null); }}>Cancel</Button>
             </div>
-          ) : <Button variant="secondary" onClick={() => setAdding(true)}>+ Add reminder</Button>}
+          ) : <Button variant="secondary" onClick={() => { setWhom(['me']); setAdding(true); }}>+ Add reminder</Button>}
         </section>
       ) : null}
       {show.attachments ? (

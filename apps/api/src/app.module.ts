@@ -46,6 +46,7 @@ import {
   SearchAiModule
 } from './modules/search-ai/search-ai.module';
 import { WorkOverviewModule } from './modules/search-ai/work-overview.module';
+import { RecordAiModule } from './modules/search-ai/record-ai.module';
 import { AskConversationsModule } from './modules/search-ai/ask-conversations.module';
 import { SourcesModule } from './modules/sources/sources.module';
 import { SyncModule } from './modules/sync/sync.module';
@@ -126,6 +127,7 @@ export class AppModule {
         SearchAiModule,
         AskConversationsModule,
         WorkOverviewModule,
+        RecordAiModule,
         ChatModule,
         LayoutsModule,
         BillingModule,

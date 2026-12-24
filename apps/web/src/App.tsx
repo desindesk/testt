@@ -5,6 +5,7 @@ import { HelpPage } from './help/HelpPage';
 import { helpPageOf, isSettingsRoute, pageOfRoute, pathOfRoute, routeOfPath, type OrgSettingsTab, type ProfileTab, type WorkspaceRoute } from './routes';
 import { listAllSourceEntries } from './api/sourceEntries';
 import { ACCESS_PAGE, SERVER_AWAY, lastSeen } from './offline/lastSeen';
+import { findHelp } from './help/askHelp';
 import { runFileAction } from './api/runFileAction';
 import { fromServerFile, mergeSectionFiles, type SectionConnection, type SectionFile, type ServerSection } from './api/sectionFiles';
 import { WorkspaceFilePicker, type WorkspaceFileRequest } from './ask/WorkspaceFilePicker';
@@ -123,6 +124,13 @@ import {
   ProjectDashboardPayload,
   ProjectDashboardView,
   OrgStageConfigItem,
+  LINK_COPIED,
+  linkTo,
+  setSharedAddress,
+  RecordToolsProvider,
+  SummariseRecordDialog,
+  type RecordRef,
+  type RecordTools,
   type NoteAttachmentActions,
   OverviewNoteAttachmentItem,
   OverviewNoteCategoryItem,
@@ -675,8 +683,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       projectId?: string;
       askRequested: boolean;
       files?: ComposerFile[];
+      related?: { kind: string; id: string };
     }) => {
-      const { targetScopeKey, threadId, turnId, query, projectId, askRequested, files } = params;
+      const { targetScopeKey, threadId, turnId, query, projectId, askRequested, files, related } = params;
       if (isOffline) {
         updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
           ...t,
@@ -695,11 +704,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       }
 
       const today = localDateTime(Date.now()).slice(0, 10);
-      const direct = askRequested ? null : readDirectRequest(query, today);
-      const deferred = detectDeferredAiCapability(query);
+      const direct = askRequested || related ? null : readDirectRequest(query, today);
+      const deferred = related ? { deferred: false } : detectDeferredAiCapability(query);
+      const help = askRequested || related || files?.length ? null : findHelp(query, role);
       const settle = (patch: Partial<ConversationTurn>) => updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({ ...t, status: 'ready', errorMessage: undefined, ...patch }));
       if (deferred.deferred && !files?.length) {
         settle({ direct: true, offerBrief: true, answer: 'This is not available yet. Creative Work OS does not keep a history it could summarise reliably. Brief Me shows where things stand now.' });
+        return;
+      }
+      if (help) {
+        settle({ direct: true, answer: `${help.title}\n${help.summary}`, helpTopic: help.id });
         return;
       }
       if (direct?.kind === 'reminder' || direct?.kind === 'new_project') {
@@ -716,6 +730,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       const controller = new AbortController();
       activeSearchControllerRef.current = controller;
       try {
+        if (related) {
+          const { sections } = await webApiClient.findRelated(related, controller.signal);
+          if (generation !== searchGeneration.current) return;
+          settle({
+            direct: true, sections, evidence: sections.flatMap((section) => section.items),
+            answer: sections.length ? 'Linked items come first. The others only share words with the title.' : 'Nothing is linked to it, and no other item shares the words of its title.'
+          });
+          return;
+        }
         if (direct?.kind === 'overview') {
           const overview = await webApiClient.getWorkOverview(direct.overview, projectId, controller.signal);
           if (generation !== searchGeneration.current) return;
@@ -769,12 +792,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }
       }
     },
-    [isOffline, orgLifecycle, updateTurnInScope]
+    [isOffline, orgLifecycle, role, updateTurnInScope]
   );
 
   /** Files for questions that are still open, so Try again can resend them. Gone on reload. */
   const turnFiles = React.useRef(new Map<string, ComposerFile[]>());
-  const submitQuery = (q: string, files?: ComposerFile[]) => {
+  const submitQuery = (q: string, files?: ComposerFile[], related?: { kind: string; id: string }) => {
     const targetScopeKey = getAskScopeKey(route);
     const projectId = route.view === 'project' ? route.projectId : undefined;
     const turnId = crypto.randomUUID();
@@ -784,6 +807,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       askedAt: new Date().toISOString(),
       askRequested: Boolean(files?.length),
       fileNames: files?.map((f) => f.file.name),
+      related,
       status: isOffline ? 'offline' : 'loading',
       evidence: []
     };
@@ -825,7 +849,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       query: q,
       projectId,
       askRequested: Boolean(files?.length),
-      files
+      files,
+      related
     });
   };
   const historyScope = React.useRef(crypto.randomUUID());
@@ -1128,9 +1153,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     [orgLifecycle, userPins]
   );
 
+  const copyLinkRef = useRef((path: string) => { void path; });
   const handleCopyQuickAccessLink = useCallback((pin: QuickAccessPinItem) => {
-    const url = window.location.origin + pathOfRoute(routeOfPin(pin));
-    void navigator.clipboard?.writeText(url).catch(() => undefined);
+    copyLinkRef.current(pathOfRoute(routeOfPin(pin)));
   }, []);
 
   const handleOpenQuickAccessItem = useCallback(
@@ -1265,8 +1290,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }, []);
 
   const copyProjectLink = (projectId: string) => {
-    navigator.clipboard.writeText(`${window.location.origin}/projects/${projectId}`).then(
-      () => message.success('Link copied. It opens only for people who can already see this Project.'), () => message.error('The link could not be copied.'));
+    copyLinkRef.current(`/projects/${projectId}`);
   };
   const openNewProjectDialog = useCallback(() => {
     setNewProjectName('');
@@ -2677,6 +2701,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   useEffect(() => {
     if (stage === 'entry') void webApiClient.getEntryConfig().then((r) => setEntryTerms(r.terms), () => undefined);
   }, [stage]);
+  useEffect(() => {
+    if (!desktopBridge) return;
+    setSharedAddress({ desktop: true });
+    void webApiClient.getEntryConfig().then((r) => setSharedAddress({ web: r.webAddress?.startsWith('https://') ? r.webAddress : null }), () => undefined);
+  }, [desktopBridge]);
+  const copyLink = useCallback((path: string) => {
+    navigator.clipboard.writeText(linkTo(path)).then(() => showToast(LINK_COPIED), () => showToast('The link could not be copied.'));
+  }, []);
+  copyLinkRef.current = copyLink;
 
   const signInMethods: SignInMethod[] = bootstrap?.account.linkedProviders?.length ? [...bootstrap.account.linkedProviders] : ['email_password'];
   const startProviderProof = async (proof: PendingProof) => {
@@ -3354,6 +3387,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       activeTab={scheduleTab}
       onTabChange={setScheduleTab}
       openItemId={openRecordId}
+      onCopyLink={(itemId) => copyLink(`/my-work/schedule/${itemId}`)}
       onOpenItem={openItem}
       onUpdatePreferences={async (patch) => {
         setSchedulePrefs((prev) => ({ ...prev, ...patch }));
@@ -3480,9 +3514,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       onSelectMeeting={(meetingId) => openItem(meetingId)}
       people={schedulePeople}
       actions={meetingActions}
-      onSaveContent={async (meetingId, docKind, contentHtml, expectedRevision) => {
+      onSaveContent={async (meetingId, docKind, contentHtml, expectedRevision, mentionMembershipIds) => {
         // The page keeps its own text while someone writes, so only the new revision is needed here.
-        const saved = await webApiClient.updateMeetingContent(meetingId, { docKind, contentHtml, expectedRevision });
+        const saved = await webApiClient.updateMeetingContent(meetingId, { docKind, contentHtml, expectedRevision, mentionMembershipIds });
         setActiveMeetingWorkspace((current) => (current?.meeting.id !== meetingId ? current : {
           ...current, ...(docKind === 'agenda' ? { agendaHtml: contentHtml, agendaRevision: saved.revision } : { minutesHtml: contentHtml, minutesRevision: saved.revision })
         }));
@@ -3517,7 +3551,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         return [...found.values()].slice(0, 40).map((task) => ({ id: task.id, title: task.title, detail: task.projectName ?? 'No Project' }));
       }}
       onAddToBoard={addScheduleItemToBoard}
-      onCopyLink={(meetingId) => navigator.clipboard.writeText(`${window.location.origin}/my-work/meetings/${meetingId}`)}
+      onCopyLink={(meetingId) => navigator.clipboard.writeText(linkTo(`/my-work/meetings/${meetingId}`))}
       onOpenInSchedule={() => { if (activeMeetingWorkspace) openScheduleItem(activeMeetingWorkspace.meeting.id, proj?.id ?? null); }}
       onToggleShowCancelled={(show) => void refreshMeetings(show)}
       onAddRelatedItem={async (meetingId, input) => {
@@ -3847,6 +3881,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }), [layouts, layoutCacheKey]);
 
   const [askCapabilities, setAskCapabilities] = useState<Awaited<ReturnType<typeof webApiClient.getSearchCapabilities>>['attachments'] | null>(null);
+  const [summarising, setSummarising] = useState<RecordRef | null>(null);
+  const submitQueryRef = useRef(submitQuery);
+  submitQueryRef.current = submitQuery;
+  const canSummarise = Boolean(askCapabilities?.enabled) && !isOffline;
+  const recordTools = useMemo((): RecordTools => ({
+    ...(isOffline ? {} : { findRelated: ({ kind, id, title }) => submitQueryRef.current(`Find related: ${title}`.slice(0, 400), undefined, { kind, id }) }),
+    ...(canSummarise ? { summarise: setSummarising } : {})
+  }), [isOffline, canSummarise]);
   const [fileRequest, setFileRequest] = useState<WorkspaceFileRequest | null>(null);
   useEffect(() => {
     if (stage !== 'workspace' || isOffline) return;
@@ -4211,6 +4253,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const currentProjectId = route.view === 'project' ? route.projectId : undefined;
   const conversation = (
     <WorkspaceConversation
+      onOpenHelp={(topic) => setRoute({ view: 'help', topic })}
       key={scopeKey}
       activeThread={activeThread}
       threads={scopeThreads}
@@ -4237,7 +4280,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           query: turn.query,
           projectId: currentProjectId,
           askRequested: turn.askRequested,
-          files
+          files,
+          related: turn.related
         });
       }}
       onNew={() => {
@@ -4839,8 +4883,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 onAddFromStorage={desktopBridge ? () => setAddingFromStorage(files) : undefined}
                 onReadFile={desktopBridge ? (entry) => desktopBridge.readSourceForAttachment({ sourceIdentityId: entry.sourceIdentityId, contextId: files.id }) : undefined}
                 onCopyLink={(entry) => {
-                  const link = `${window.location.origin}${pathOfRoute({ ...(files.projectId ? { view: 'project' as const, projectId: files.projectId, destination: 'work_space' as const, dashboardOpen: false } : { view: 'workspace' as const }), ...(entry.isDirectory ? { folder: entry.inclusionId } : { item: entry.inclusionId }) })}`;
-                  navigator.clipboard.writeText(link).then(() => showToast('Link copied'), () => showToast('The link could not be copied.'));
+                  copyLink(pathOfRoute({ ...(files.projectId ? { view: 'project' as const, projectId: files.projectId, destination: 'work_space' as const, dashboardOpen: false } : { view: 'workspace' as const }), ...(entry.isDirectory ? { folder: entry.inclusionId } : { item: entry.inclusionId }) }));
                 }}
                 onAddToBoard={(entry) => setBoardRecord({ targetKind: 'source_inclusion', targetId: entry.inclusionId, label: entry.displayName, projectId: files.projectId })}
                 approvedStages={workSpaceApprovedStages}
@@ -5673,6 +5716,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   openNoteId={route.destination === 'notes' ? openRecordId : null}
                   onOpenNote={openItem}
                   onOpenPage={(page, noteId) => setRoute({ ...route, dashboardOpen: false, destination: page, item: noteId })}
+                  onCopyLink={(noteId) => copyLink(`/projects/${proj.id}/notes/${noteId}`)}
                   onNewNote={canCaptureInProject && !isOffline ? () => startCapture('createNote', { view: 'project', origin: 'projects', projectId: proj.id, dashboardOpen: false, destination: 'notes' }) : undefined}
                   kept={keptByProj[proj.id] ?? []}
                   onToggleKept={(item, keep) => void toggleKept(proj.id, item, keep)}
@@ -6751,6 +6795,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   return (
     <LayoutContext.Provider value={layoutStore}>
     <PinContext.Provider value={pinStore}>
+    <RecordToolsProvider value={recordTools}>
     <ComposerAttachmentsContext.Provider value={composerAttachments}>
     <ReauthenticationProvider
       methods={signInMethods}
@@ -6952,6 +6997,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }}
       />
 
+      {summarising ? <SummariseRecordDialog record={summarising} onClose={() => setSummarising(null)} run={(requestId) => webApiClient.summariseRecord({ kind: summarising.kind, id: summarising.id, requestId })} /> : null}
       {addingToProjects ? (
         <AddToProjectsDialog items={addingToProjects} canCopy={Boolean(desktopBridge) && !isOffline} onClose={() => setAddingToProjects(null)}
           projects={projectChoices((p) => p.id !== openFilesId.current)}
@@ -7249,6 +7295,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     </div>
     </ReauthenticationProvider>
     </ComposerAttachmentsContext.Provider>
+    </RecordToolsProvider>
     </PinContext.Provider>
     </LayoutContext.Provider>
   );

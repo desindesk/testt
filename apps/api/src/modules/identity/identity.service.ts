@@ -196,6 +196,8 @@ export class IdentityService {
       auth0Configured: cfg.configured,
       domain: cfg.configured ? cfg.domain : null,
       connections: ['google', 'microsoft', 'email'] as const,
+      /** Where people open this installation in a browser. The desktop app uses it for the links someone copies. */
+      webAddress: process.env.WEB_ORIGIN?.split(',')[0]?.trim().replace(/\/+$/, '') || null,
       terms: currentTerms()
     };
   }

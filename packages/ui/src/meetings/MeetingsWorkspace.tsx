@@ -12,6 +12,7 @@ import {
   describeRecurrence,
   resolveDefaultMeetingTab
 } from '@cwos/domain';
+import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
 import { formatDate, formatDateTime, localDateTime } from '../components/dateTime';
 import { ListStatus, type ListLoadState } from '../components/Loading';
@@ -23,6 +24,7 @@ import { ArrowLeft, RepeatIcon } from '../components/Icons';
 import { CreatePanel, type TaskCreateInput } from '../tasks/TasksWorkspace';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { OverflowMenu } from '../components/OverflowMenu';
+import type { PersonChoice } from '../components/RemindWhom';
 import { RichTextEditor, RichTextView } from '../projects/RichTextEditor';
 import { ItemSupport } from '../schedule/ItemSupport';
 import { ScheduleEditor } from '../schedule/ScheduleEditor';
@@ -77,7 +79,8 @@ export interface MeetingsWorkspaceProps {
     meetingId: string,
     docKind: 'agenda' | 'minutes',
     contentHtml: string,
-    expectedRevision: number
+    expectedRevision: number,
+    mentionMembershipIds: string[]
   ) => Promise<{ revision: number }>;
   onCreateRelatedTask: (meetingId: string, title: string, projectId: string | null) => Promise<void>;
   /** Creates the reviewed Task and links it to the Meeting. */
@@ -98,9 +101,12 @@ const SAVE_AFTER_MS = 1200;
 
 /** Agenda or Minutes: saves on its own while someone writes, and keeps the text when saving fails (UX §26.6). */
 const MeetingDocument: React.FC<{
-  label: string; placeholder: string; html: string; revision: number; readOnly: boolean; onSave: (html: string, revision: number) => Promise<{ revision: number }>;
+  label: string; placeholder: string; html: string; revision: number; readOnly: boolean; onSave: (html: string, revision: number, mentioned: string[]) => Promise<{ revision: number }>;
   onMakeTask?: (line: string) => void;
-}> = ({ label, placeholder, html, revision, readOnly, onSave, onMakeTask }) => {
+  loadPeople: () => Promise<PersonChoice[]>;
+}> = ({ label, placeholder, html, revision, readOnly, onSave, onMakeTask, loadPeople }) => {
+  /** People picked since the last save. The server tells those whose name is really in the text. */
+  const named = useRef(new Set<string>());
   const [draft, setDraft] = useState(html);
   const [state, setState] = useState<'idle' | 'waiting' | 'saving' | 'saved' | 'failed'>('idle');
   const [failure, setFailure] = useState('');
@@ -112,9 +118,10 @@ const MeetingDocument: React.FC<{
     if (w.running || w.draft === w.saved) return;
     w.running = true;
     setState('saving');
-    const sending = w.draft;
+    const sending = w.draft, people = [...named.current];
     try {
-      w.revision = (await save.current(sending, w.revision)).revision;
+      w.revision = (await save.current(sending, w.revision, people)).revision;
+      for (const one of people) named.current.delete(one);
       w.saved = sending;
       setState(w.draft === sending ? 'saved' : 'waiting');
     } catch (error) {
@@ -142,7 +149,7 @@ const MeetingDocument: React.FC<{
   if (readOnly) return html ? <RichTextView html={html} /> : <p style={{ color: 'var(--cw-text-secondary)' }}>No {label} yet.</p>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-      <RichTextEditor ariaLabel={label} placeholder={placeholder} value={draft} minHeightPx={200} onBlur={() => void flush.current()} lineAction={onMakeTask ? { label: 'Make Task', onRun: onMakeTask } : undefined}
+      <RichTextEditor ariaLabel={label} placeholder={placeholder} value={draft} minHeightPx={200} onBlur={() => void flush.current()} mentions={{ load: loadPeople, onMention: (person) => named.current.add(person.membershipId) }} lineAction={onMakeTask ? { label: 'Make Task', onRun: onMakeTask } : undefined}
         onChange={(next) => { work.current.draft = next; setDraft(next); setState('waiting'); }} />
       {state === 'failed' ? (
         <SemanticBanner tone="error" announce title={failure}><Button variant="secondary" onClick={() => void flush.current()}>Try again</Button></SemanticBanner>
@@ -180,6 +187,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   onRemoveRelatedItem
 }) => {
   const pinItem = usePinItem();
+  const recordTools = useRecordTools();
   const [creating, setCreating] = useState(false);
   const place = `meetings:${currentProjectId ?? 'my_work'}`;
   const [filterTime, setFilterTime] = useRemembered<'all' | 'upcoming' | 'past'>(`${place}:time`, 'all');
@@ -241,6 +249,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
       { id: 'copy-link', label: 'Copy link', onSelect: () => void onCopyLink(meeting.id).then(() => showToast('Link copied. It opens only for people who can already see this Meeting.'), () => setErrorBanner('The link could not be copied.')) },
       ...(isRestricted ? [] : pinItem({ kind: 'meeting', id: meeting.id, projectId: meeting.projectId ?? null, label: meeting.title })),
       ...(!isRestricted ? [{ id: 'board', label: 'Add to Board', onSelect: () => onAddToBoard(meeting) }] : []),
+      ...recordTools({ kind: 'meeting', id: meeting.id, title: meeting.title }),
       ...(!isRestricted && meeting.permissions.canTakeOverOrganiser ? [{ id: 'take-over', label: 'Become organiser', onSelect: () => attempt(actions.takeOver(meeting.id), 'You could not become the organiser.') }] : []),
       ...(!isRestricted && meeting.permissions.canCancel && meeting.status !== 'cancelled' ? [{ id: 'cancel', label: 'Cancel Meeting', onSelect: () => setPendingAction(removal.cancel) }] : []),
       ...(!isRestricted && meeting.permissions.canDelete ? [{ id: 'delete', label: 'Delete', onSelect: () => deleteScheduleItem(meeting, actions, setPendingAction, removal.trash, () => void onSelectMeeting(null), (cause) => setErrorBanner(messageOf(cause, 'It could not be deleted.'))) }] : [])
@@ -327,7 +336,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             <MeetingDocument
               key={`${meeting.id}-${activeTab}`} label={activeTab === 'agenda' ? 'Agenda' : 'Minutes'} placeholder={activeTab === 'agenda' ? MEETING_AGENDA_PLACEHOLDER : MEETING_MINUTES_PLACEHOLDER}
               html={activeTab === 'agenda' ? activeMeeting.agendaHtml : activeMeeting.minutesHtml} revision={activeTab === 'agenda' ? activeMeeting.agendaRevision : activeMeeting.minutesRevision}
-              readOnly={!mayEdit} onSave={(html, revision) => onSaveContent(meeting.id, activeTab, html, revision)}
+              readOnly={!mayEdit} loadPeople={() => actions.loadPeople(meeting.id)} onSave={(html, revision, mentioned) => onSaveContent(meeting.id, activeTab, html, revision, mentioned)}
               onMakeTask={activeTab === 'minutes' ? (line) => {
                 const title = line.trim().slice(0, 300);
                 if (activeMeeting.relatedTasks.some((t) => t.title.trim().toLowerCase() === title.toLowerCase())) showToast(`“${title}” is already a Task of this Meeting.`);

@@ -102,6 +102,36 @@ describe('AI use per Organisation (UX-024)', () => {
     expect((await use(owner)).questionsThisMonth).toBe(1);
   });
 
+  it('summarises a Note or a Meeting and finds what belongs to it, only for people who can open them', async () => {
+    const owner = await person('owner');
+    const outsider = await person('outsider', { orgId: owner.orgId, role: 'member' });
+    const projectId = (await db.query<{ id: string }>(`SELECT id FROM projects WHERE org_id = $1`, [owner.orgId])).rows[0]!.id;
+    const note = (await call(owner, 'POST', `/v1/projects/${projectId}/notes`, { title: 'Kitchen tiles', content: '<p>Blue tiles were chosen</p>' })).json.id as string;
+    const item = { startsAt: new Date(Date.now() + 86_400_000).toISOString(), endsAt: new Date(Date.now() + 90_000_000).toISOString(), isAllDay: false, timezone: 'UTC', location: '', linkUrl: '', isOrgWide: false, participants: [] };
+    const meeting = ((await call(owner, 'POST', '/v1/schedule', { ...item, itemKind: 'meeting', title: 'Kitchen walk', projectId })).json.item as { id: string }).id;
+    const task = ((await call(owner, 'POST', '/v1/tasks', { title: 'Order grout', projectId })).json.task as { id: string }).id;
+    expect((await call(owner, 'POST', `/v1/meetings/${meeting}/related-tasks`, { taskId: task })).status).toBe(201);
+
+    const summarise = (who: Actor, kind: string, id: string) => call(who, 'POST', '/v1/search/summarise', { kind, id, requestId: crypto.randomUUID() });
+    expect((await summarise(owner, 'note', note)).json).toEqual({ answer: 'Grounded answer', note: null });
+    expect((await use(owner)).questionsThisMonth).toBe(1);
+    // Nothing is written yet, so nothing is sent.
+    const before = aiCalls;
+    expect((await summarise(owner, 'meeting', meeting)).status).toBe(422);
+    expect((await summarise(outsider, 'note', note)).status).toBe(404);
+    expect((await summarise(outsider, 'meeting', meeting)).status).toBe(403);
+    expect(aiCalls).toBe(before);
+
+    const related = async (who: Actor, kind: string, id: string) => {
+      const { json, status } = await call(who, 'POST', '/v1/search/related', { kind, id });
+      return { status, sections: (json.sections as Array<{ label: string; items: Array<{ sourceTitle: string }> }> | undefined)?.map((s) => [s.label, s.items.map((i) => i.sourceTitle)]) };
+    };
+    expect((await related(owner, 'meeting', meeting)).sections).toEqual([['Linked', ['Order grout']], ['Also has “kitchen” or “walk”', ['Kitchen tiles']]]);
+    expect((await related(owner, 'task', task)).sections).toEqual([['Linked', ['Kitchen walk']]]);
+    expect((await related(outsider, 'note', note)).status).toBe(404);
+    expect((await related(outsider, 'task', task)).status).toBe(404);
+  });
+
   it('does not count searches, failed requests or earlier months, and shows use only to Admins and Owners', async () => {
     const owner = await person('owner');
     const member = await person('member', { orgId: owner.orgId, role: 'member' });

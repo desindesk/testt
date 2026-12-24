@@ -23,6 +23,7 @@ import { NoteAttachments } from './NoteAttachments';
 import { showToast } from '../components/Toast';
 import { usePinItem } from '../components/PinRecords';
 import { useRowKeys } from '../components/useRowKeys';
+import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
 import { ListStatus } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
@@ -83,6 +84,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   onOpenNote,
   onOpenPage,
   onNewNote,
+  onCopyLink,
   kept,
   onToggleKept,
   facts,
@@ -133,6 +135,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     !orgRestricted;
 
   const pinItem = usePinItem();
+  const recordTools = useRecordTools();
   // Navigation & preserved origin state
   const subView = page === 'about' ? 'about' : page === 'documents' ? 'documents_browser' : openNoteId ? 'note_editor' : 'notes_list';
   const [categoryFilter, setCategoryFilter] = useState<NotesCategoryFilter>(initialCategoryFilter);
@@ -646,14 +649,16 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 {noteStatusBadge.text}
               </StatusPill>
             ) : null}
-            {canEdit && isExistingNote ? (
+            {isExistingNote ? (
               <PopoverMenu
                 triggerLabel="⋯"
                 ariaLabel="Note actions"
                 items={[
                   ...pinItem({ kind: 'project_note', id: activeNoteId!, projectId, label: editorTitle }),
-                  { id: 'keep', label: isKept('note', activeNoteId!) ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept({ kind: 'note', id: activeNoteId! }, !isKept('note', activeNoteId!)) },
-                  { id: 'delete-note', label: 'Delete Note', onSelect: () => void handleConfirmDeleteNote() }
+                  ...(onCopyLink ? [{ id: 'copy-link', label: 'Copy Link', onSelect: () => onCopyLink(activeNoteId!) }] : []),
+                  ...recordTools({ kind: 'note', id: activeNoteId!, title: editorTitle }),
+                  ...(canEdit ? [{ id: 'keep', label: isKept('note', activeNoteId!) ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept({ kind: 'note', id: activeNoteId! }, !isKept('note', activeNoteId!)) },
+                  { id: 'delete-note', label: 'Delete Note', onSelect: () => void handleConfirmDeleteNote() }] : [])
                 ]}
               />
             ) : null}

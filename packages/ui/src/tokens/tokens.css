@@ -1836,6 +1836,9 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-file-problems, .cw-file-conflict { display: flex; gap: 8px; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--cw-status-danger-border); border-radius: var(--cw-radius-md); background: var(--cw-status-danger-bg); color: var(--cw-status-danger-text); font-size: 13px; }
 .cw-file-problems ul { margin: 4px 0 0; padding-inline-start: 18px; }
 .cw-file-conflict { flex-direction: column; border-color: var(--cw-status-warning-border); background: var(--cw-status-warning-bg); color: var(--cw-text-primary); }
+.cw-mention-list { position: absolute; z-index: 30; width: 232px; max-height: 240px; margin: 0; padding: 4px; overflow: auto; list-style: none; border: 1px solid var(--cw-border-strong); border-radius: var(--cw-radius-md); background: var(--cw-bg-surface); box-shadow: var(--cw-shadow-md); font-size: 13px; }
+.cw-mention-list li { padding: 7px 8px; border-radius: var(--cw-radius-sm); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-mention-list li[aria-selected='true'], .cw-mention-list li:hover { background: var(--cw-bg-subtle); }
 .cw-note-files { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--cw-border-subtle); }
 .cw-note-files-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cw-note-files-head h3 { margin: 0; font-size: 14px; font-weight: 600; }

@@ -507,6 +507,30 @@ export class ScheduleService {
     return { items, orientation };
   }
 
+  /** Members who can open an item now, by membership. Naming or reminding someone never opens it for them. */
+  async whoCanOpen(tx: SqlExecutor, orgId: string, itemId: string): Promise<Map<string, { accountId: string; name: string }>> {
+    const members = await tx.query<{ id: string; account_id: string; name: string; project_id: string | null; inside: boolean }>(
+      `SELECT m.id, m.account_id, COALESCE(NULLIF(btrim(a.display_name), ''), a.canonical_email) AS name, s.project_id,
+              s.is_org_wide OR s.organizer_membership_id = m.id
+                OR EXISTS (SELECT 1 FROM continuity_schedule_participants p WHERE p.schedule_item_id = s.id AND p.membership_id = m.id AND p.is_active AND p.invitation_state = 'sent')
+                OR EXISTS (SELECT 1 FROM schedule_team_participants p JOIN team_memberships tm ON tm.team_id = p.team_id AND tm.is_active AND tm.member_generation = m.activation_generation
+                            WHERE p.schedule_item_id = s.id AND tm.membership_id = m.id AND p.is_active AND p.invitation_state = 'sent') AS inside
+         FROM continuity_schedule_items s JOIN memberships m ON m.org_id = s.org_id AND m.state = 'active' JOIN accounts a ON a.id = m.account_id
+        WHERE s.id = $1 AND s.org_id = $2 ORDER BY name`, [itemId, orgId]);
+    const open = new Map<string, { accountId: string; name: string }>();
+    for (const m of members.rows) {
+      if (m.inside || (m.project_id && (await this.policy.evaluateMembershipProjectAccess(tx, orgId, m.id, m.project_id)) !== 'none')) open.set(m.id, { accountId: m.account_id, name: m.name });
+    }
+    return open;
+  }
+
+  async listPeople(auth: AuthenticatedRequestContext, itemId: string) {
+    const { item } = await this.getItem(auth, itemId);
+    const actor = this.assertActiveOrgMember(auth);
+    if (!item.permissions.canEdit) return { members: [] };
+    return { members: Array.from(await this.whoCanOpen(this.db.db, actor.orgId, itemId), ([membershipId, m]) => ({ membershipId, displayName: m.name })).filter((m) => m.membershipId !== actor.membershipId) };
+  }
+
   async getItem(auth: AuthenticatedRequestContext, itemId: string) {
     const actor = this.assertActiveOrgMember(auth);
     const raw = await this.loadRawItem(null, actor.orgId, itemId);
@@ -521,11 +545,15 @@ export class ScheduleService {
       remind_at: string | null;
       relative_offset_minutes: number | null;
       status: 'active' | 'dismissed' | 'stopped';
+      for_name: string | null;
+      set_by_name: string | null;
     }>(
-      `SELECT id, reminder_kind, remind_at::text, relative_offset_minutes, status
-         FROM schedule_reminders
-        WHERE org_id = $1 AND schedule_item_id = $2 AND owner_account_id = $3
-        ORDER BY created_at ASC`,
+      `SELECT r.id, reminder_kind, remind_at::text, relative_offset_minutes, status,
+              CASE WHEN r.owner_account_id <> $3 THEN COALESCE(NULLIF(btrim(a.display_name), ''), a.canonical_email) END AS for_name,
+              CASE WHEN r.owner_account_id = $3 AND r.created_by_account_id <> $3 THEN COALESCE(NULLIF(btrim(c.display_name), ''), c.canonical_email) END AS set_by_name
+         FROM schedule_reminders r JOIN accounts a ON a.id = r.owner_account_id LEFT JOIN accounts c ON c.id = r.created_by_account_id
+        WHERE r.org_id = $1 AND r.schedule_item_id = $2 AND (r.owner_account_id = $3 OR r.created_by_account_id = $3)
+        ORDER BY r.created_at ASC`,
       [actor.orgId, itemId, actor.accountId]
     );
 
@@ -536,7 +564,9 @@ export class ScheduleService {
         reminderKind: r.reminder_kind,
         remindAt: r.remind_at,
         relativeOffsetMinutes: r.relative_offset_minutes,
-        status: r.status
+        status: r.status,
+        forName: r.for_name,
+        setByName: r.set_by_name
       }))
     };
   }
@@ -1437,19 +1467,28 @@ export class ScheduleService {
       input.reminderKind === 'fixed'
         ? input.remindAt ?? null
         : computeRelativeReminderAt(item.startsAt, input.relativeOffsetMinutes ?? -15);
+    let accounts: string[] = [actor.accountId];
+    if (input.forMembershipIds) {
+      const wanted = new Set(input.forMembershipIds.map((one) => (one === 'me' ? actor.membershipId : one)));
+      if (!item.permissions.canEdit && [...wanted].some((one) => one !== actor.membershipId)) throw new DomainError('FORBIDDEN', 'You can only remind yourself of this');
+      const open = await this.whoCanOpen(this.db.db, actor.orgId, itemId);
+      accounts = Array.from(wanted, (one) => open.get(one)?.accountId ?? '');
+      if (accounts.includes('')) throw new DomainError('VALIDATION_ERROR', 'You can only remind people who can open this. Send them the invitation first.');
+    }
     const id = crypto.randomUUID();
     await this.db.query(
       `INSERT INTO schedule_reminders (
-         id, org_id, schedule_item_id, owner_account_id, reminder_kind, remind_at, relative_offset_minutes, status
-       ) VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7, 'active')`,
+         id, org_id, schedule_item_id, owner_account_id, reminder_kind, remind_at, relative_offset_minutes, status, created_by_account_id
+       ) SELECT CASE WHEN who.n = 1 THEN $1::uuid ELSE gen_random_uuid() END, $2, $3, who.account_id, $5, $6::timestamptz, $7, 'active', $8 FROM unnest($4::uuid[]) WITH ORDINALITY AS who(account_id, n)`,
       [
         id,
         actor.orgId,
         itemId,
-        actor.accountId,
+        accounts,
         input.reminderKind,
         remindAt,
-        input.reminderKind === 'relative' ? (input.relativeOffsetMinutes ?? -15) : null
+        input.reminderKind === 'relative' ? (input.relativeOffsetMinutes ?? -15) : null,
+        actor.accountId
       ]
     );
     return { id, remindAt, status: 'active' as const };
@@ -1458,7 +1497,7 @@ export class ScheduleService {
   async removeReminder(auth: AuthenticatedRequestContext, itemId: string, reminderId: string) {
     const actor = this.assertActiveOrgMember(auth);
     const res = await this.db.query(
-      `DELETE FROM schedule_reminders WHERE id = $1 AND schedule_item_id = $2 AND org_id = $3 AND owner_account_id = $4 RETURNING id`,
+      `DELETE FROM schedule_reminders WHERE id = $1 AND schedule_item_id = $2 AND org_id = $3 AND (owner_account_id = $4 OR created_by_account_id = $4) RETURNING id`,
       [reminderId, itemId, actor.orgId, actor.accountId]);
     if (res.rows.length === 0) throw new DomainError('NOT_FOUND', 'Reminder not found');
     return { id: reminderId, removed: true };
@@ -1512,6 +1551,11 @@ export class ScheduleController {
     @Query('includeCancelled') includeCancelled?: string
   ) {
     return this.scheduleService.listMyWorkSchedule(auth, includeCancelled === 'true');
+  }
+
+  @Get(':itemId/people')
+  people(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('itemId') itemId: string) {
+    return this.scheduleService.listPeople(auth, itemId);
   }
 
   @Get('trash')

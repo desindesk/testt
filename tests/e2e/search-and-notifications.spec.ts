@@ -96,3 +96,24 @@ test('an invitation in Notifications opens the item, where the person can answer
   await shot(guest, info, '01-invited');
   await guestContext.close();
 });
+
+test('Ask answers how to do something from Help, and Find related starts from the open record', async ({ page, request }) => {
+  await startOwner(page, request, 'helpful.owner@ask.test', 'Asha Rao', 'Helpful Studio');
+  await post(page, '/v1/tasks', { title: 'Kitchen tiles' });
+  await post(page, '/v1/tasks', { title: 'Kitchen grout' });
+  const ask = page.getByRole('textbox', { name: /ask|search/i }).first();
+  await ask.fill('How do I create a Project?');
+  await ask.press('Enter');
+  await expect(page.locator('main')).toContainText('Create your first Project');
+  await page.getByRole('button', { name: 'Open in Help & Guides' }).click();
+  await expect(page).toHaveURL(/\/help\/create_project/);
+
+  await page.goto('/my-work/tasks');
+  await page.getByText('Kitchen tiles').first().click();
+  await page.getByRole('button', { name: 'Task actions' }).click();
+  // No AI service is set up here, so a summary is not offered.
+  await expect(page.getByRole('menuitem', { name: /Summarise/ })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Find related' }).click();
+  await expect(page.locator('main')).toContainText('Also has “kitchen” or “tiles”');
+  await expect(page.locator('main')).toContainText('Kitchen grout');
+});

@@ -1,3 +1,4 @@
+import { linkTo } from '@cwos/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_TASK_VIEW_PREFERENCES,
@@ -466,11 +467,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         onAddReminder={thenRefreshDetail((id, input) => webApiClient.addTaskReminder(id, { ...input }))}
         onDismissReminder={thenRefreshDetail(webApiClient.dismissTaskReminder)}
         onLoadMentionable={webApiClient.listTaskMentionable}
-        onCopyLink={
-          window.location.protocol.startsWith('http')
-            ? (id) => navigator.clipboard.writeText(`${window.location.origin}/my-work/tasks/${id}`)
-            : undefined
-        }
+        onCopyLink={(id) => navigator.clipboard.writeText(linkTo(`/my-work/tasks/${id}`))}
       />
     </>
   );

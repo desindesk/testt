@@ -42,6 +42,10 @@ export interface ConversationTurn {
   /** Answered by fixed rules or by opening a form, so there are no results to ask about. */
   direct?: boolean;
   offerBrief?: boolean;
+  /** Answered from Help & Guides, which opens at this topic. */
+  helpTopic?: string;
+  /** Asked from the menu of one record. Trying again asks the same. */
+  related?: { kind: string; id: string };
   /** Brief Me and What Needs Attention? show the same records in groups. */
   sections?: Array<{ label: string; total: number; items: ConversationEvidenceItem[] }>;
   nasDefaultPolicy?: string;
@@ -73,6 +77,7 @@ export function WorkspaceConversation({
   onRetryTurn,
   onOpenSource,
   onSubmit,
+  onOpenHelp,
   onGo,
   aiReady,
   onShowInProject,
@@ -94,6 +99,7 @@ export function WorkspaceConversation({
   onRetryTurn: (threadId: string, turn: ConversationTurn) => void;
   onOpenSource: (item: ConversationEvidenceItem) => void;
   onSubmit: (query: string) => void;
+  onOpenHelp: (topic: string) => void;
   /** Everyday lists, offered when nothing was found. */
   onGo: (place: 'tasks_today' | 'meetings_week') => void;
   /** Without an AI service there is nothing to ask, so the button is left out. */
@@ -277,6 +283,7 @@ export function WorkspaceConversation({
               </div>
 
               {turn.offerBrief ? <div><Button variant="secondary" disabled={offline} onClick={() => onSubmit('Brief Me')}>Brief Me</Button></div> : null}
+              {turn.helpTopic ? <div><Button variant="secondary" onClick={() => onOpenHelp(turn.helpTopic!)}>Open in Help & Guides</Button></div> : null}
               {!aiReady || turn.direct || turn.status === 'loading' || turn.status === 'error' || turn.status === 'cancelled' ? null : (
               <div>
                 <AntButton type="text" className="cw-ai-chip" disabled={turn.askRequested || offline} onClick={() => onAskTurnAi(activeThread.id, turn.id, turn.query, projectId)}>

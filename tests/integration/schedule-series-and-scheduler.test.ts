@@ -254,6 +254,47 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
     expect(titles).not.toContain('Reminder: Order glass');
   });
 
+  it('reminds other people who can open the record, and tells the people named in Minutes', async () => {
+    const owner = await seed('host'), mira = await seed('mira', owner.orgId), dev = await seed('dev', owner.orgId);
+    const service = app.get(RemindersService);
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const meetingId = (await owner.call('POST', '/v1/schedule', event({ itemKind: 'meeting', title: 'Kitchen review', participants: [{ kind: 'member', membershipId: mira.membershipId, role: 'required' }] }))).body.item.id as string;
+    const remind = (who: Actor, ids: string[]) => who.call('POST', `/v1/schedule/${meetingId}/reminders`, { reminderKind: 'fixed', remindAt: at(1), forMembershipIds: ids });
+    // Not invited yet, so nobody else can open it.
+    expect((await owner.call('GET', `/v1/schedule/${meetingId}/people`)).body.members).toEqual([]);
+    expect((await remind(owner, [mira.membershipId])).status).toBe(422);
+    expect((await owner.call('POST', `/v1/schedule/${meetingId}/send`, { operationId: crypto.randomUUID() })).status).toBe(201);
+    expect((await owner.call('GET', `/v1/schedule/${meetingId}/people`)).body.members).toEqual([{ membershipId: mira.membershipId, displayName: 'mira' }]);
+    expect((await remind(owner, ['me', mira.membershipId])).status).toBe(201);
+    expect((await remind(owner, [dev.membershipId])).status).toBe(422);
+    expect((await remind(mira, [owner.membershipId])).status).toBe(403);
+    const seen = async (who: Actor) => ((await who.call('GET', `/v1/schedule/${meetingId}`)).body.reminders as Json[]).map((r) => [r.forName, r.setByName]);
+    expect(await seen(owner)).toEqual(expect.arrayContaining([[null, null], ['mira', null]]));
+    expect(await seen(mira)).toEqual([[null, 'host']]);
+    await service.dispatchDueReminders(at(2));
+    expect(await notices(mira)).toEqual(expect.arrayContaining([expect.objectContaining({ title: 'Reminder: Kitchen review', body: expect.stringContaining('Set by host') })]));
+
+    let revision = 1;
+    const write = async (contentHtml: string, ids: string[]) => {
+      const saved = await owner.call('PATCH', `/v1/meetings/${meetingId}/content`, { docKind: 'minutes', contentHtml, expectedRevision: revision, mentionMembershipIds: ids });
+      expect(saved.status).toBe(200);
+      revision = saved.body.revision;
+    };
+    const named = async (who: Actor) => (await notices(who)).filter((n) => n.category === 'meeting_mention');
+    await write('<p>@mira checks the tiles</p>', [mira.membershipId, dev.membershipId]);
+    await write('<p>@mira checks the tiles today</p>', [mira.membershipId]);
+    expect(await named(mira)).toEqual([expect.objectContaining({ title: 'host mentioned you', body: 'In the Minutes of Kitchen review' })]);
+    expect(await named(dev)).toEqual([]);
+
+    const taskId = (await owner.call('POST', '/v1/tasks', { title: 'Order tiles', assigneeMembershipIds: [mira.membershipId] })).body.task.id as string;
+    const taskFor = (ids: string[]) => owner.call('POST', `/v1/tasks/${taskId}/reminders`, { reminderKind: 'fixed', remindAt: at(3), forMembershipIds: ids });
+    expect((await taskFor([dev.membershipId])).status).toBe(422);
+    expect((await taskFor([mira.membershipId])).status).toBe(201);
+    const mine = (await mira.call('GET', `/v1/tasks/${taskId}`)).body.reminders as Json[];
+    expect(mine).toEqual([expect.objectContaining({ setByName: 'host', forName: null })]);
+    expect((await mira.call('POST', `/v1/tasks/${taskId}/reminders/${mine[0].id}/dismiss`)).status).toBe(201);
+  });
+
   it('warns before the trial ends, makes the Organisation read-only at the end, and finishes a deletion after 30 days', async () => {
     const owner = await seed('trial');
     const member = await seed('trialmember', owner.orgId);

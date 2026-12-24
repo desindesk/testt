@@ -463,7 +463,7 @@ export class OutboxWorkerProcessor {
     }
 
     const KINDS: Record<string, string> = {
-      task_assignment: 'A Task assignment changed', task_activity: 'A Task you follow changed', task_mention: 'Someone mentioned you', task_reassignment_request: 'Someone asked to hand over a Task',
+      task_assignment: 'A Task assignment changed', task_activity: 'A Task you follow changed', task_mention: 'Someone mentioned you', meeting_mention: 'Someone mentioned you', task_reassignment_request: 'Someone asked to hand over a Task',
       schedule_invitation: 'You have a new invitation', schedule_update: 'An invitation changed', schedule_cancellation: 'Something you were invited to was cancelled', reminder_due: 'You have a reminder',
       project_access: 'Your access to a Project changed'
     };

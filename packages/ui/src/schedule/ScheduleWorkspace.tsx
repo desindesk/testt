@@ -55,6 +55,7 @@ export interface ScheduleWorkspaceProps {
   actions: ScheduleItemActions;
   onUpdatePreferences: (patch: Partial<ScheduleViewPreferences>) => Promise<void>;
   onOpenInMeetings?: (meetingId: string) => void;
+  onCopyLink: (itemId: string) => void;
   onAddToBoard: (item: ScheduleItemSummary) => void;
   reminders: { overdue: ReminderOccurrenceView[]; upcoming: ReminderOccurrenceView[]; past: ReminderOccurrenceView[] };
   reminderActions: ReminderActions;
@@ -98,6 +99,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   onUpdatePreferences,
   onOpenInMeetings,
   onAddToBoard,
+  onCopyLink,
   reminders,
   reminderActions,
   activeTab,
@@ -902,7 +904,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
         />
       ) : selectedItem ? (
         <ScheduleItemDetails
-          key={selectedItem.id} item={selectedItem} conflict={conflictMap.has(selectedItem.id)} isRestricted={isRestricted} actions={actions} onEdit={() => setEditing(true)} onAddToBoard={() => onAddToBoard(selectedItem)} onAsk={setPendingAction}
+          key={selectedItem.id} item={selectedItem} conflict={conflictMap.has(selectedItem.id)} isRestricted={isRestricted} actions={actions} onEdit={() => setEditing(true)} onAddToBoard={() => onAddToBoard(selectedItem)} onCopyLink={() => onCopyLink(selectedItem.id)} onAsk={setPendingAction}
           onConverted={() => notify('Converted to meeting', () => actions.undoConvert(selectedItem.id))}
           onOpenInMeetings={onOpenInMeetings ? () => onOpenInMeetings(selectedItem.id) : undefined} onClose={() => select(null)}
         />

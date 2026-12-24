@@ -54,7 +54,7 @@ test('plans, edits, sends, deletes and restores an Event, and works with its fil
 
   // Reminder and a real file.
   await panel.getByRole('button', { name: 'Show more' }).click();
-  await expect(panel.getByRole('region', { name: 'My reminders' })).toContainText('1 hour before');
+  await expect(panel.getByRole('region', { name: 'Reminders' })).toContainText('1 hour before');
   await panel.getByTestId('add-attachment-btn').click();
   await page.getByRole('button', { name: 'Add Facade.pdf' }).click();
   await expect(panel.getByTestId('item-attachments')).toContainText('Facade.pdf');
@@ -122,6 +122,17 @@ test('writes a Meeting, keeps the text, and links a Task and a file', async ({ p
   await agenda.click();
   await page.keyboard.type('Facade colour');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  // Naming someone who can open the Meeting. The server test proves who is told; here one colleague is offered.
+  const membershipId = '5f0f7c1e-1111-4111-8111-111111111111';
+  await page.route('**/v1/schedule/*/people', (route) => route.fulfill({ json: { members: [{ membershipId, displayName: 'Dev Rao' }] } }));
+  await page.getByRole('button', { name: '@ Mention' }).click();
+  await page.keyboard.type('de');
+  await expect(page.getByRole('option', { name: 'Dev Rao' })).toHaveAttribute('aria-selected', 'true');
+  const sent = page.waitForRequest((req) => req.method() === 'PATCH' && req.url().endsWith('/content') && req.postDataJSON().mentionMembershipIds.length > 0);
+  await page.keyboard.press('Enter');
+  await expect(agenda).toContainText('Facade colour @Dev Rao');
+  expect((await sent).postDataJSON().mentionMembershipIds).toEqual([membershipId]);
+  await page.unroute('**/v1/schedule/*/people');
   await page.getByRole('tab', { name: 'Related Tasks' }).or(page.getByRole('radio', { name: 'Related Tasks' })).first().click();
   await page.getByRole('button', { name: 'Add existing Task' }).click();
   await page.getByRole('button', { name: 'Add Order glass' }).click();

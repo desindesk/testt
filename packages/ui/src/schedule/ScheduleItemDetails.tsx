@@ -92,9 +92,10 @@ export const ScheduleItemDetails: React.FC<{
   onAsk: (action: PendingAction) => void;
   onConverted: () => void;
   onAddToBoard: () => void;
+  onCopyLink: () => void;
   onOpenInMeetings?: () => void;
   onClose: () => void;
-}> = ({ item, conflict, isRestricted, actions, onEdit, onAsk, onConverted, onAddToBoard, onOpenInMeetings, onClose }) => {
+}> = ({ item, conflict, isRestricted, actions, onEdit, onAsk, onConverted, onAddToBoard, onCopyLink, onOpenInMeetings, onClose }) => {
   const [expanded, setExpanded] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,8 +103,9 @@ export const ScheduleItemDetails: React.FC<{
   const { permissions: may } = item;
   const removal = removalActions(item, actions, (action) => { if (action === 'trash') onClose(); });
   return (
-    <SidePanel title={item.title} testId="schedule-details" onClose={onClose} actions={isRestricted ? null : (
-      <PopoverMenu triggerLabel="⋯" ariaLabel={`Actions for ${item.title}`} items={[
+    <SidePanel title={item.title} testId="schedule-details" onClose={onClose} actions={(
+      <PopoverMenu triggerLabel="⋯" ariaLabel={`Actions for ${item.title}`} items={isRestricted ? [{ id: 'copy-link', label: 'Copy Link', onSelect: onCopyLink }] : [
+        { id: 'copy-link', label: 'Copy Link', onSelect: onCopyLink },
         { id: 'board', label: 'Add to Board', onSelect: onAddToBoard },
         ...(may.canTakeOverOrganiser ? [{ id: 'organiser', label: 'Become organiser', onSelect: () => void actions.takeOver(item.id).catch(fail('You could not become the organiser.')) }] : []),
         ...(may.canConvertToMeeting && item.status !== 'cancelled' ? [{ id: 'convert', label: 'Convert to meeting', onSelect: () => void actions.convertToMeeting(item.id).then(onConverted, fail('It could not be converted.')) }] : []),
