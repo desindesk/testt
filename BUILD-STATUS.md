@@ -248,4 +248,7 @@ Product and UX Revision 5 were compared with the code that actually runs. The pa
 - **Other:** Contact duplicates and merge, Add to Board, Dashboard numbers open those Tasks, hidden charts are remembered, Undo after deleting a Task, Ctrl or Cmd+K inside a Project, Copy link for Projects and Meetings, and selected items keep their colour on hover. The Home row of a Member shows the five destinations of the specification. It also showed Settings.
 - **Browser tests:** the outdated tests now describe the approved design and pass. New ones: `schedule-and-account`, `search-and-notifications`, `records-and-contacts`.
 
-VERIFICATION_PLACEHOLDER
+- **Found by the repaired tests and fixed:** a change of access anywhere in the Organisation closed the open Project page and lost typed text. The Preferences page froze for seconds, because it drew every shortcut list at once.
+- **Verified:** typecheck, lint and build exit 0. Unit 228 of 228, integration 118 of 118, security 17 of 17. Migration 0025 and the 15 newest integration tests also pass on PostgreSQL 16. Native 35 of 40 with one skipped; the same four fail on the code before this work.
+- **Browser suite:** of 36 tests, 34 pass, one benchmark is skipped and one fails. `storage-first-verification` fails only here, because the container has no ffmpeg for its video.
+- **Not verified:** real Auth0, Stripe, email and OpenAI, the Windows and macOS apps, and a manual review by the owner.

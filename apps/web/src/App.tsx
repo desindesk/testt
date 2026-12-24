@@ -2,7 +2,7 @@ import { ChatDestination } from './chat/ChatDestination';
 import { ChatOrgSettingsPanel, ChatPreferences } from './chat/ChatSettingsPanels';
 import { createChatClient, parseChatLink } from './chat/chatClient';
 import { WorkspaceFilePicker, type WorkspaceFileRequest } from './ask/WorkspaceFilePicker';
-import { currentShortcutKey, invokeWorkspaceShortcut, useAccountWorkspaceShortcuts, useTemporaryOverlay, useWorkspaceShortcut, fixedShortcuts, workspaceShortcutKeys, workspaceShortcutLabel, workspaceShortcuts, type WorkspaceShortcut } from '@cwos/ui';
+import { currentShortcutKey, invokeWorkspaceShortcut, useAccountWorkspaceShortcuts, useTemporaryOverlay, useWorkspaceShortcut, fixedShortcuts, workspaceShortcutLabel, workspaceShortcuts, type WorkspaceShortcut } from '@cwos/ui';
 import {
   ConversationThread,
   ConversationTurn,
@@ -189,6 +189,7 @@ import {
   setBrowserOfflineScope
 } from './offline/indexedDbStore';
 import { AccountSecurity } from './account/AccountSecurity';
+import { ShortcutKeySelect } from './account/ShortcutKeySelect';
 import { BillingSettings } from './account/BillingSettings';
 import { ExportDialog, type ExportTarget } from './account/ExportDialog';
 import { OrganisationManagement, OwnershipRequests, PendingDeletion } from './account/OrganisationManagement';
@@ -3968,6 +3969,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
   }, [stage, isOffline, meetingsScopeActive, meetingsScopeProjectId, refreshMeetings, refreshSchedulePeople, selectMeeting]);
 
+  const assignShortcut = React.useRef(shortcutPreferences.assign);
+  assignShortcut.current = shortcutPreferences.assign;
+  const chooseShortcutKey = useCallback((command: WorkspaceShortcut, key: Parameters<typeof shortcutPreferences.assign>[1]) =>
+    setShortcutPreferenceError(!assignShortcut.current(command, key)), []);
   const reloadOpenLists = React.useRef<() => void>(() => undefined);
   reloadOpenLists.current = () => {
     if (scheduleScopeActive) void refreshSchedule();
@@ -7325,25 +7330,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     }).map((command) => (
                       <div key={command} style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center', marginBottom: 'var(--cw-space-2)' }}>
                         <label htmlFor={`shortcut-${command}`} style={{ minWidth: '240px' }}>{workspaceShortcuts[command].label}</label>
-                        <Select style={{ minWidth: 120 }}
-                          id={`shortcut-${command}`}
-                          value={currentShortcutKey(command) ?? ''}
-                          onChange={(value: string) => {
-                            const key = workspaceShortcutKeys.find((candidate) => candidate === value);
-                            setShortcutPreferenceError(!shortcutPreferences.assign(command, key ?? null));
-                          }}
-                        >
-                          <Select.Option value="">Disabled</Select.Option>
-                          {workspaceShortcutKeys.map((key) => {
-                            const owner = (Object.keys(workspaceShortcuts) as WorkspaceShortcut[])
-                              .find((other) => other !== command && currentShortcutKey(other) === key);
-                            return (
-                              <Select.Option key={key} value={key} disabled={Boolean(owner)}>
-                                {/Mac/.test(navigator.platform) ? 'Option' : 'Alt'}+Shift+{key}{owner ? ` (used by ${workspaceShortcuts[owner].label})` : ''}
-                              </Select.Option>
-                            );
-                          })}
-                        </Select>
+                        <ShortcutKeySelect command={command} value={currentShortcutKey(command) ?? ''} onChoose={chooseShortcutKey} />
                         <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{workspaceShortcuts[command].scope}</span>
                       </div>
                     ))}
