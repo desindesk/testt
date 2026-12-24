@@ -3,6 +3,7 @@ import { Alert } from 'antd';
 import { Button } from '../components/Button';
 import { ComputerIcon, DropboxIcon, GoogleIcon, More, NetworkIcon, OneDriveIcon } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
+import { LearnMore } from '../components/LearnMore';
 import { LoadingRows } from '../components/Loading';
 import { ConfirmDialog, PopoverMenu, type MenuItem } from '../components/Overlays';
 import type { OrgManagedConnectionItem } from '../projects/OrgSettingsPanels';
@@ -135,7 +136,7 @@ export const StorageConnectionsPanel: React.FC<StorageConnectionsPanelProps> = (
       </section>
 
       <section aria-labelledby="storage-additional" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-        <h2 id="storage-additional" style={headingStyle}>Additional storage</h2>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}><h2 id="storage-additional" style={headingStyle}>Additional storage</h2><LearnMore topic="storage_libraries" about="storage" /></div>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--cw-text-secondary)' }}>
           {isDesktop ? 'Optional. Your files stay where they are.' : 'Optional. Connect these in the desktop app on your computer.'}
         </p>

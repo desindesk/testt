@@ -175,7 +175,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
           {info}
         </Notice>
       ) : null}
-      {isPending ? <Notice kind="info">Saved on this device. It will sync when you are online.</Notice> : null}
+      {isPending ? <Notice kind="info">Saved on this device. It is sent when you are online.</Notice> : null}
 
       <InlineText
         label="Task title"

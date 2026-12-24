@@ -275,7 +275,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByTestId(`ws-cell-description-${incCadId}`).click();
     await page.getByTestId(`ws-input-description-${incCadId}`).fill('Offline canopy revision');
     await page.getByTestId(`ws-input-description-${incCadId}`).press('Enter');
-    await expect(page.getByText('Waiting to sync')).toBeVisible();
+    await expect(page.getByText('Not sent yet')).toBeVisible();
 
     await page.context().setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));

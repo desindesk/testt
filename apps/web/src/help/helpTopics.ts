@@ -126,8 +126,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'move_copy',
     category: 'Projects and files',
-    title: 'Move or copy a file to a folder',
-    summary: 'Right-click a file and choose Move to or Copy to. Pick the folder in the tree. The button names the folder before you confirm. When the folder is on different storage, the file is copied, checked, and only then deleted from its first place.',
+    title: 'Move or copy files and folders',
+    summary: 'Right-click a file or folder and choose Move to or Copy to. Pick the folder in the tree. The button names the folder before you confirm. A folder goes with everything in it. If the place has a folder with the same name, both are kept. When the folder is on different storage, everything is copied, checked, and only then deleted from its first place.',
     pages: ['work_space']
   },
   {
@@ -148,7 +148,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'storage_libraries',
     category: 'Projects and files',
     title: 'Where your Project files are kept',
-    summary: 'Local Disk is built into the desktop app. A network drive, Google Drive, OneDrive or Dropbox folder is optional. Owners and Admins connect them in Organisation Settings, Connections, which is the only storage page. Your files stay where they are, and Creative Work OS reads only the folders you choose. A folder on one computer is not available on another until someone chooses it there.',
+    summary: 'Local Disk is built into the desktop app. A network drive, Google Drive, OneDrive or Dropbox is optional. Use the folder that Google Drive, OneDrive or Dropbox keeps on your computer or, where it is offered, sign in and choose one folder. Files from a sign-in open on the page of that service. Owners and Admins connect them in Organisation Settings, Connections, which is the only storage page. Your files stay where they are, and Creative Work OS reads only the folders you choose. A folder on one computer is not available on another until someone chooses it there.',
     pages: ['org_settings']
   },
   {
@@ -353,7 +353,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'loading_sync_indicators',
     category: 'Finding your way',
     title: 'Loading, offline and saving messages',
-    summary: 'Grey placeholder rows mean a list is still loading, not empty. If a list cannot load you will see Try again where it is available. Offline appears at the top when there is no connection. Work marked as saved locally or pending has not reached the server yet, and syncs after you reconnect.'
+    summary: 'Grey placeholder rows mean a list is still loading, not empty. If a list cannot load you will see Try again where it is available. Offline appears at the top when there is no connection. Work marked Not sent yet or Saved on this computer is safe, and is sent after you reconnect.'
   },
   {
     id: 'dismiss_menus',
@@ -549,7 +549,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'item_attachments',
     category: 'Projects and files',
-    title: 'Link a file to an Event or Meeting',
+    title: 'Attach a file to an Event or Meeting',
     summary:
       'Add attachment links a file that is already in a Project or the Library. It is not copied or uploaded, and the link gives nobody access to the file. People who cannot open the file see that there is one, but not its name.'
   },
@@ -568,5 +568,76 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: 'Export your data',
     summary:
       'Export Project Data is in the Project menu for people with Full Access. Owners and Admins export the Organisation from Organisation Settings. Everyone can export their own data from My Profile, Account & Security. The ZIP contains Creative Work OS records and a list of your files. The files stay in your own storage.'
+  },
+  {
+    id: 'offline_reading',
+    pages: ['schedule', 'meetings'],
+    category: 'Finding your way',
+    title: 'Work without an internet connection',
+    summary: 'You can read your Projects, Tasks, Schedule, Meetings, Contacts, Library and Boards without a connection. A Project, a Meeting or a Board has to be opened once on the same device first. You see what was loaded last. Tasks and Notes can be changed, and are sent when you are online again. The desktop app works like this for up to 14 days.'
+  },
+  {
+    id: 'other_computer',
+    pages: ['work_space', 'documents', 'library'],
+    category: 'Projects and files',
+    title: 'What On another computer means',
+    summary: 'The folder of this file was added on a different computer. You see its name, but this computer does not know where it is. If you have the same folder here, for example on a network drive, open the file and choose Find it on this one.'
+  },
+  {
+    id: 'file_previews',
+    pages: ['work_space', 'documents'],
+    category: 'Projects and files',
+    title: 'See a file before you open it',
+    summary: 'In the desktop app, File Details shows pictures, text, the first page of a PDF, and the start of Word, Excel and PowerPoint files. A DWG drawing shows the picture that was saved in it. If a file has none, Details says so. Previews are made on your computer and are sent nowhere.'
+  },
+  {
+    id: 'note_files',
+    pages: ['notes'],
+    category: 'Projects and files',
+    title: 'Attach a file to a Note',
+    summary: 'Open the Note and choose Add Attachment. File of this Project attaches a file that is listed already. In the desktop app you can also choose any file on your computer, or save a copy of it in a Project folder first. Remove takes the file off the Note and never deletes the file.'
+  },
+  {
+    id: 'mention_people',
+    pages: ['meetings'],
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Name someone in an Agenda or Minutes',
+    summary: 'Type @ and choose a person, or use the Mention button. The person gets a notification. Only people who can open the Meeting are offered.'
+  },
+  {
+    id: 'remind_others',
+    pages: ['tasks', 'schedule', 'meetings', 'project_tasks', 'project_schedule', 'project_meetings'],
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Remind yourself or someone else',
+    summary: 'Open a Task, Event or Meeting and choose Add reminder. If you may change it, you can choose who is reminded: yourself or people who can open it. They see who set the reminder. A reminder gives nobody new access.'
+  },
+  {
+    id: 'copy_link',
+    pages: ['notes'],
+    category: 'Finding your way',
+    title: 'Send a link to a Note, Event or Meeting',
+    summary: 'Choose Copy Link in its menu and paste the link into a message. The link opens only for people who may see it already.'
+  },
+  {
+    id: 'summarise_related',
+    pages: ['notes', 'meetings'],
+    category: 'Search and AI',
+    title: 'Summarise with AI and Find related',
+    summary: 'Both are in the menu of a Note or Meeting. Summarise with AI sends the text to the AI service after you agree, and changes nothing. Check the answer before you use it. Find related lists what is linked first, then what uses the same words. It works without AI.'
+  },
+  {
+    id: 'subscription',
+    pages: ['org_settings'],
+    category: 'Your account and settings',
+    title: 'Subscribe, change or cancel',
+    summary: 'Open Organisation Settings, Subscription & Billing. Choose Subscribe Monthly or Subscribe Yearly. You see the price before you pay, and pay nothing before the trial ends. The price depends on how many active Members there are: more Members are billed at once for the rest of the period, fewer lower the next bill. After you cancel, everything works until the paid time ends.',
+    roles: ['owner', 'admin']
+  },
+  {
+    id: 'read_only',
+    pages: ['org_settings'],
+    category: 'Your account and settings',
+    title: 'What read-only means',
+    summary: 'When a trial or subscription ends, everyone can still look, search and export, but nothing can be changed. Subscribe to go on as before. After 90 days without a subscription the Organisation is deleted, and its Primary Owner can bring it back for 30 more days. Owners and Admins are told before. Files in your own storage are never deleted.'
   },
 ];

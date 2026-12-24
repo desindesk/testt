@@ -339,7 +339,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     const storage = view.showStorage ? facts?.get(project.id)?.storage.map((kind) => STORAGE_NAMES[kind] ?? kind).join(', ') : undefined;
     return { description: view.showDescription ? project.description || undefined : undefined, storage: storage || undefined };
   };
-  const waiting = (project: ProjectBrowserItem) => (project.syncState && project.syncState !== 'server_accepted' ? <span data-testid={`project-pending-sync-${project.id}`}><StatusPill tone="warning">Awaiting sync</StatusPill></span> : null);
+  const waiting = (project: ProjectBrowserItem) => (project.syncState && project.syncState !== 'server_accepted' ? <span data-testid={`project-pending-sync-${project.id}`}><StatusPill tone="warning">Not sent yet</StatusPill></span> : null);
   const tools = (label: string, items: MenuItem[], pin?: ProjectBrowserItem) => (
     <div role={tiles ? undefined : 'gridcell'} className="cw-ws-tools" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
       {pin && canPin(pin) ? <PinToggle pinned={Boolean(pinnedProjectIds?.has(pin.id))} itemLabel={pin.name} visibility="reveal" testId={`project-pin-btn-${pin.id}`} onToggle={() => void onTogglePinProject!(pin.id, pin.name, Boolean(pinnedProjectIds?.has(pin.id)))} /> : null}
@@ -448,7 +448,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       </div>
 
       <FilterChips chips={chips} onClear={clearFilters} />
-      {lifecycleFilter === 'trashed' && inLifecycle.length ? <p className="cw-note">Deleted Projects remain in Trash for 30 days. Physical files on external storage are never deleted.</p> : null}
+      {lifecycleFilter === 'trashed' && inLifecycle.length ? <p className="cw-note">Deleted Projects stay in Trash for 30 days. The files in your storage are never deleted.</p> : null}
 
       {projects.length === 0 && loadState !== 'ready' ? (
         <ListStatus state={loadState} label="Projects" rowHeight={48} onRetry={onReload} />
@@ -487,7 +487,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       <Dialog
         open={moveTargets.length > 0}
         title={moveTargets.length === 1 ? `Move ${moveTargets[0]!.name}` : `Move ${moveTargets.length} Projects`}
-        description="A Project has one shared location in the Organisation hierarchy."
+        description="A Project is in one place, and it is the same for everyone."
         onClose={() => setMoveTargets([])}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -712,7 +712,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       <ConfirmDialog
         open={Boolean(trashTarget)}
         title={trashTarget ? `Move "${trashTarget.name}" to Trash?` : 'Move Project to Trash'}
-        consequence="This moves the Project to Trash for 30 days, after which it is eligible for permanent cleanup. Physical files in connected storage are never deleted."
+        consequence="It stays in Trash for 30 days. Then its Tasks, Notes and Meetings are deleted for good. The files in your storage are never deleted."
         confirmLabel="Move to Trash"
         destructive
         onCancel={() => setTrashTarget(null)}

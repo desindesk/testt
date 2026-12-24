@@ -103,8 +103,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - run: npm ci
-      - run: npm run android --workspace=apps/mobile
+      # Maven Central refuses downloads for a while when many builds share an address. What was fetched already is kept.
+      - run: for wait in 60 180 0; do npm run android --workspace=apps/mobile && exit 0; sleep $wait; done; exit 1
         env:
           CWOS_WEB_ADDRESS: ${{ vars.CWOS_WEB_ADDRESS }}
       - uses: actions/upload-artifact@v4
@@ -140,7 +142,7 @@ jobs:
       - name: Use the packaged app on Windows, with the same folders on a network share
         env:
           SHARE: '1'
-          ONLY: Move two files|Copy keeps both|Cut in one folder|Documents|Library|A Note|A PDF
+          ONLY: Move two files|Copy keeps both|Hide leaves|Delete from Storage asks|Gallery|Cut in one folder|A folder with|Storage that goes away|Documents:|Library: a|A Note:|A PDF
         run: node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/desktop-journey.cjs
       - uses: actions/upload-artifact@v4
         if: always()

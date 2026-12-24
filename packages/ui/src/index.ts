@@ -65,6 +65,7 @@ export * from './projects/OverviewTypes';
 export * from './projects/NoteAttachments';
 export * from './components/RemindWhom';
 export * from './components/links';
+export * from './components/LearnMore';
 export * from './components/RecordTools';
 export * from './projects/RichTextEditor';
 export * from './projects/ProjectOverviewView';

@@ -3,6 +3,7 @@ import { Checkbox, Input } from 'antd';
 import { Button } from '../components/Button';
 import { SearchIcon } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
+import { LearnMore } from '../components/LearnMore';
 import { LoadingRows } from '../components/Loading';
 import { Dialog, PopoverMenu, type MenuItem } from '../components/Overlays';
 import { showToast } from '../components/Toast';
@@ -133,7 +134,7 @@ export const NoteAttachments: React.FC<{
       </div>
       <FileProblems message={problem?.message} failures={problem?.failures} onDismiss={() => setProblem(null)} testId="attachment-status-message" />
       {busy ? <p role="status" className="cw-note">Working…</p> : null}
-      {!attachments.length ? <p className="cw-note">No files attached.</p> : (
+      {!attachments.length ? <p className="cw-note">No files attached. <LearnMore topic="note_files" about="the files of a Note" /></p> : (
         <ul>
           {attachments.map((file) => (
             <li key={file.id} data-testid={`note-attachment-${file.id}`}>

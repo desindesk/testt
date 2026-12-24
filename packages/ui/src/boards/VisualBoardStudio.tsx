@@ -1377,7 +1377,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                       payload: { ...selectedItems[0]!.payload }
                     });
                     setItems((prev) => prev.map((x) => (x.id === selectedItems[0]!.id ? { ...x, syncedNoteGroupId: syncId } : x)));
-                    showToast('Created Synced Note reference');
+                    showToast('The same Note is now here too');
                   }}>
                     Create Synced Copy
                   </Button>

@@ -316,7 +316,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             />
             {item.syncedNoteGroupId ? (
               <span
-                title="Synced across multiple Board locations"
+                title="The same Note is on several Boards"
                 style={{
                   fontSize: '10px',
                   fontWeight: 600,

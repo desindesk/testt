@@ -369,7 +369,7 @@ describe('Phase 07 Unit — Work Space Domain Helpers, Stage & Progress Rules, &
       })
     );
     expect(emptyGeneralHtml).toContain('Studio North');
-    expect(emptyGeneralHtml).toContain('No studio Stages configured yet');
+    expect(emptyGeneralHtml).toContain('There are no Stages yet');
 
     const restrictedGeneralHtml = renderToStaticMarkup(
       React.createElement(OrgSettingsGeneralPanel, {

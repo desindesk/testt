@@ -674,7 +674,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
                   ) : (
                     <>
                     {approvedStages.length === 0 ? (
-                      <div className="cw-stage-option cw-stage-option--muted" style={{ cursor: 'default' }}>No studio Stages configured yet.</div>
+                      <div className="cw-stage-option cw-stage-option--muted" style={{ cursor: 'default' }}>There are no Stages yet. An Admin or Owner can add them.</div>
                     ) : null}
                     <div role="listbox" aria-label="Select approved Stage">
                   {(
@@ -732,7 +732,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     <>
       {entry.hiddenFromSection ? <StatusPill>Hidden</StatusPill> : null}
       {entry.elsewhere ? <StatusPill tone="neutral">{ELSEWHERE}</StatusPill> : availabilityLabel(entry.availability) ? <StatusPill tone="warning">{availabilityLabel(entry.availability)}</StatusPill> : null}
-      {entry.syncState && entry.syncState !== 'server_accepted' ? <StatusPill tone="warning">Waiting to sync</StatusPill> : null}
+      {entry.syncState && entry.syncState !== 'server_accepted' ? <StatusPill tone="warning">Not sent yet</StatusPill> : null}
     </>
   );
 

@@ -696,7 +696,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <Dialog
         open={accessDialogOpen}
         title="Manage Project Access"
-        description="Manage independent Project permissions separately from Project Team visibility and Groups. Explicit direct access overrides linked Team levels even if lower. Organisation Admins and Owners always retain Full Access."
+        description="Choose what each person may do in this Project. What you set for a person counts more than what their Team gets, even when it is less. Admins and Owners always have full access."
         onClose={() => setAccessDialogOpen(false)}
       >
         <div

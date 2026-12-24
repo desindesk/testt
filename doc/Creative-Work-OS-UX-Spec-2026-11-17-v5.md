@@ -2344,3 +2344,18 @@ Use the complete Profile control as the hover and expanded surface. Keep the lab
 5. **Attachment menu.**
    - **Options:** Attach File, Attach Image, Select from Project Files and Select from Library, showing only the options the platform and the AI service support.
    - **Chips:** each attachment chip shows file type, size and status (Ready, then Sending…), with a remove button.
+
+# Amendment (2026-12-24) — Plain words, folders, previews, notes files, subscription and offline
+
+Recorded from the product owner's instructions of December 2026. It supersedes conflicting text above.
+
+1. **Words.** Every message says what happened and what to do next, in words someone without technical knowledge understands at first sight. No codes, identifiers, provider terms or internal names. A refusal names the access that is needed. A failure says that nothing was changed, or what was.
+2. **Files on another computer.** A file or folder that a colleague added on their computer is listed with the label On another computer. Opening it explains this and offers Find it on this one.
+3. **Move to… and Copy to….** Files and folders use the same dialog. The button names the chosen folder. It cannot be used for the folder a file is in already, or for a folder inside itself.
+4. **Attachments of a Note.** One button, Add Attachment, opens File of this Project…, File on this computer… and Save a copy in the Project…. A browser offers the first one and says that the others are in the desktop app. Each attached file shows its name, its folder, Open and Remove. Remove never deletes the file.
+5. **Previews.** File Details shows pictures, text, the first page of a PDF, and the stored picture or first text of Word, Excel and PowerPoint files. A DWG shows the picture that was saved in it. Everything is read on the device and sent nowhere. When there is no preview, the card says so.
+6. **Subscription.** During the trial the page offers Subscribe Monthly and Subscribe Yearly and says that nothing is paid before the trial ends. With a subscription it shows how it is billed, Manage Plan and Payment, and Keep Subscription after a cancellation. A read-only Organisation shows the day of its deletion. Inviting someone says what it means for the plan size.
+7. **Reminders.** Who is reminded is shown only when someone else can be. Lists say For and the name, or Set by and the name.
+8. **Offline.** The word Offline in the header explains itself when pointed at: people see what the device loaded last. A page this device never saw says that it needs a connection. It never looks empty.
+9. **Record menus.** Notes, Meetings, Tasks and files offer Find related. Notes and Meetings offer Summarise with AI… only where an AI service is set up. Notes and Events offer Copy Link.
+10. **Links to websites.** The desktop app asks once for each address: Open and the name of the site.

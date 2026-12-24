@@ -86,6 +86,7 @@ import {
   LoadingRows,
   ComposerAttachmentsContext,
   LayoutContext,
+  OpenHelpContext,
   PinContext,
   type LayoutStore,
   AddToBoardDialog,
@@ -888,6 +889,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     shownAt.current = historyAt();
     showRoute(next);
   };
+  const openHelpTopic = (topic: string) => setRoute({ view: 'help', topic });
   /** Opens or closes the record that belongs to the page. The address and the Back button follow. */
   const openItem = (item: string | null) => {
     const current = liveRoute.current;
@@ -4254,7 +4256,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const currentProjectId = route.view === 'project' ? route.projectId : undefined;
   const conversation = (
     <WorkspaceConversation
-      onOpenHelp={(topic) => setRoute({ view: 'help', topic })}
+      onOpenHelp={openHelpTopic}
       key={scopeKey}
       activeThread={activeThread}
       threads={scopeThreads}
@@ -4764,7 +4766,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const projectChoices = (keep: (p: { id: string }) => boolean = () => true) => projects.filter((p) => (p.lifecycle ?? 'active') !== 'trashed' && keep(p)).map((p) => ({
             id: p.id, name: p.name, thumbnailUrl: p.thumbnailUrl, pinned: pinnedProjectIds.has(p.id), recent: recentProjectIds.slice(0, 5).includes(p.id),
             place: [sections.find((x) => x.id === p.sectionId)?.name, subsections.find((x) => x.id === p.subsectionId)?.name].filter(Boolean).join(' / '),
-            reason: p.lifecycle === 'archived' ? 'Archived. Nothing can be added.' : p.effectiveAccess === 'view' ? 'You do not have permission to add files here.' : p.syncState && p.syncState !== 'server_accepted' && !desktopBridge ? 'Waiting to sync.' : undefined
+            reason: p.lifecycle === 'archived' ? 'Archived. Nothing can be added.' : p.effectiveAccess === 'view' ? 'You do not have permission to add files here.' : p.syncState && p.syncState !== 'server_accepted' && !desktopBridge ? 'Not sent yet.' : undefined
           }));
   /** Libraries also have descriptions, and copies that go to a folder of a Project. */
   const libraryActions = (place: { id: string; scope: 'organisation_library' | 'project_library' }, connections: SectionConnection[]) => {
@@ -6102,7 +6104,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               kind="error"
               headingLevel={1}
               title="Unavailable"
-              message="Organisation Settings is restricted to active Organisation Admins and Owners."
+              message="Only Admins and Owners can open Organisation Settings."
             />
           );
         }
@@ -6576,7 +6578,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 <ConfirmDialog
                   open={leaveOrgConfirmOpen}
                   title={`Leave ${orgName ?? 'Organisation'}?`}
-                  consequence="Your active access to Projects, Teams, and workspace data will end immediately. Historical attribution and shared Projects remain untouched, and your personal Creative Work OS account stays active."
+                  consequence="You lose access to its Projects, Teams and files at once. What you wrote stays with the Organisation, and your own account stays."
                   confirmLabel={`Leave ${orgName ?? 'Organisation'}`}
                   destructive
                   onCancel={() => setLeaveOrgConfirmOpen(false)}
@@ -6798,6 +6800,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       : null;
 
   return (
+    <OpenHelpContext.Provider value={openHelpTopic}>
     <LayoutContext.Provider value={layoutStore}>
     <PinContext.Provider value={pinStore}>
     <RecordToolsProvider value={recordTools}>
@@ -7309,5 +7312,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     </RecordToolsProvider>
     </PinContext.Provider>
     </LayoutContext.Provider>
+    </OpenHelpContext.Provider>
   );
 };

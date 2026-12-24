@@ -363,7 +363,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
               color: 'var(--cw-text-secondary)'
             }}
           >
-            No studio Stages configured yet. Files without a Stage show Not set.
+            There are no Stages yet. Add the first one below. Files without a Stage show Not set.
           </div>
         ) : (
           <ul

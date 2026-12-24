@@ -351,7 +351,7 @@ export const TaskBoardReferenceSection: React.FC<TaskBoardReferenceSectionProps>
         <Select
           showSearch
           style={{ width: '100%' }}
-          placeholder="Select an authorised Board"
+          placeholder="Choose a Board"
           options={eligibleBoards}
           value={selectedBoardId}
           onChange={(v) => setSelectedBoardId(v)}

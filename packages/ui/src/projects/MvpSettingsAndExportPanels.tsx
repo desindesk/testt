@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '../components/Button';
 import { formatDate } from '../components/dateTime';
 import { StatusPill, TextField } from '../components/InputsAndPills';
+import { LearnMore } from '../components/LearnMore';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { ConfirmDialog } from '../components/Overlays';
 import { ContextualState, StructuredFormWrapper } from '../components/StructureAndForms';
@@ -95,7 +96,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
           <div>
             <h2 id="billing-sec-subscription" style={{ margin: 0, fontSize: '15px' }}>Subscription</h2>
             <p style={{ margin: '4px 0 0', color: 'var(--cw-text-secondary)' }}>
-              Every feature is included, whatever the size of your studio.
+              Every feature is included, whatever the size of your studio. <LearnMore topic="subscription" about="the subscription" />
             </p>
           </div>
           <StatusPill tone={billing?.lifecycle === 'restricted' ? 'warning' : 'success'}>

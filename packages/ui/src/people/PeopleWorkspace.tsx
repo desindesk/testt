@@ -506,7 +506,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       {isRestricted ? (
         <ContextualState
           kind="restricted"
-          title="Organisation is in Restricted mode"
+          title="This Organisation is read-only"
           message="Profile, Team, and role edits are read-only while commercial access is suspended. Sending and accepting invitations remain available."
         />
       ) : null}
@@ -954,7 +954,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                               .reinviteFormerMember(fm.membershipId)
                               .then(() => {
                                 showToast(
-                                  `Reinvitation sent to ${fm.canonicalEmail}. Rejoining returns as Member without restoring prior Teams or Project grants.`
+                                  `Reinvitation sent to ${fm.canonicalEmail}. They come back as a Member, without their earlier Teams and Projects.`
                                 );
                                 return loadManageData(manageSearch);
                               })
