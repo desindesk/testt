@@ -1895,3 +1895,17 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-record-list p { margin: 8px 0; color: var(--cw-text-secondary); }
 .cw-project-reach { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; }
 .cw-board-tools .cw-shared-menu.ant-menu { display: grid; grid-template-columns: 1fr 1fr; }
+
+/* ─── At least 44 px for a finger (UX-149) ─── */
+@media (hover: none), (pointer: coarse) {
+  .cw-shell-header .ant-btn, .cw-ws-list .ant-btn, .cw-page-toolbar .ant-btn, [aria-haspopup='menu'].ant-btn, .ant-alert .ant-alert-close-icon, [data-testid='ask-search-send-btn'] { min-width: 44px; min-height: 44px; }
+  .cw-ws-tools { padding-inline-end: 0; }
+  .ant-tabs .ant-tabs-tab { min-height: 44px; min-width: 44px; justify-content: center; }
+  .ant-tabs .ant-tabs-tab-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .ant-collapse .ant-collapse-header { min-height: 44px; align-items: center !important; }
+  input.ant-input, .cw-project-tab, .cw-panel-body button { min-height: 44px; }
+  .cw-panel-collapse { top: 10px; inset-inline-start: 0; width: 36px; height: 44px; }
+  .cw-panel-collapse[aria-expanded='false'] { top: 3px; }
+  /* The switch keeps its size. Only the place that a finger may touch grows. */
+  .ant-switch::after { content: ''; position: absolute; inset: -11px 0; }
+}

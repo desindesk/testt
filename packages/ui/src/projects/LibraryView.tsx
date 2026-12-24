@@ -940,7 +940,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-        <h1>{heading}</h1>
+        {scope === 'organisation_library' ? <h1>{heading}</h1> : <h2 className="cw-page-title">{heading}</h2>}
         {isOffline ? (
           <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill>
         ) : null}

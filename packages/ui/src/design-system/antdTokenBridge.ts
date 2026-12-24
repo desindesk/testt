@@ -150,7 +150,7 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-home-tile-7-border': isDark ? token.colorBorderSecondary : COLOR_FOUNDATION.red.soft,
     '--cw-home-tile-7-fg': isDark ? token.colorText : COLOR_FOUNDATION.red.functional,
     // Links and information
-    '--cw-link': token.colorLink,
+    '--cw-link': isDark ? token.blue8 : token.colorLink,
     '--cw-link-accent': token.colorLinkHover,
     '--cw-link-bg': token.colorInfoBg,
     '--cw-link-soft': token.colorInfoBg,

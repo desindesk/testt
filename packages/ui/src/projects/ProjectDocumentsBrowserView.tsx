@@ -714,7 +714,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     >
       {fileDrop.dialog}
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <h1>Documents</h1>
+        <h2 className="cw-page-title">Documents</h2>
         {focusedFolderPath && onClearFocusedFolder ? <Button variant="ghost" onClick={onClearFocusedFolder}>Show all folders</Button> : null}
         {isOffline ? <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill> : null}
       </div>
