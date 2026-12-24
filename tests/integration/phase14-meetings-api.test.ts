@@ -217,16 +217,18 @@ describe('Phase 14 Integration — Meetings Workspace, Agenda/Minutes Conflicts,
     });
     expect(badRelated.status).toBe(400);
 
-    // Generic Related accepts 'schedule_event'
-    const goodRelated = await req(`/v1/meetings/${meetingId}/related-items`, {
-      method: 'POST',
-      headers: owner.headers,
-      body: JSON.stringify({
-        targetKind: 'schedule_event',
-        targetId: crypto.randomUUID(),
-        displayLabelSnapshot: 'Site Walkthrough'
-      })
+    // Related accepts an Event the person can open, and refuses an id that names nothing.
+    const related = (targetId: string) => req(`/v1/meetings/${meetingId}/related-items`, {
+      method: 'POST', headers: owner.headers, body: JSON.stringify({ targetKind: 'schedule_event', targetId })
     });
+    expect((await related(crypto.randomUUID())).status).toBe(404);
+    const walk = await req('/v1/schedule', {
+      method: 'POST', headers: owner.headers,
+      body: JSON.stringify({ itemKind: 'event', title: 'Site Walkthrough', startsAt: '2027-01-05T09:00:00.000Z', endsAt: '2027-01-05T10:00:00.000Z' })
+    });
+    const goodRelated = await related(((await walk.json()) as { item: { id: string } }).item.id);
     expect(goodRelated.status).toBe(201);
+    const workspace = (await (await req(`/v1/meetings/${meetingId}`, { headers: owner.headers })).json()) as { relatedItems: Array<{ displayLabel: string }> };
+    expect(workspace.relatedItems.map((r) => r.displayLabel)).toEqual(['Site Walkthrough']);
   });
 });

@@ -74,6 +74,8 @@ interface ProjectRowProps {
   onTogglePinProject?: (project: ProjectBrowserItem, currentlyPinned: boolean) => void;
   onOpenMove?: (project: ProjectBrowserItem) => void;
   onArchiveProject?: (project: ProjectBrowserItem) => void;
+  onExportProject?: (projectId: string, name: string) => void;
+  onCopyProjectLink?: (projectId: string) => void;
   onRequestTrashProject?: (project: ProjectBrowserItem) => void;
   onRestoreProject?: (project: ProjectBrowserItem) => void;
 }
@@ -91,6 +93,8 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
   onTogglePinProject,
   onOpenMove,
   onArchiveProject,
+  onExportProject,
+  onCopyProjectLink,
   onRequestTrashProject,
   onRestoreProject,
   drag
@@ -109,6 +113,11 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
       label: pinned ? 'Unpin' : 'Pin',
       onSelect: () => onTogglePinProject(project, pinned)
     });
+  }
+  if (onCopyProjectLink && !isTrashed) menuItems.push({ id: 'copy-link', label: 'Copy link', onSelect: () => onCopyProjectLink(project.id) });
+  // Reading out one's own work stays possible while the Organisation is read-only.
+  if (onExportProject && project.effectiveAccess === 'full' && !isTrashed && !isOffline) {
+    menuItems.push({ id: 'export', label: 'Export Project Data', onSelect: () => onExportProject(project.id, project.name) });
   }
   if (isFull) {
     if (lifecycle === 'active') {
@@ -288,6 +297,8 @@ export interface ProjectsBrowserViewProps {
     expectedHierarchyRevision?: number
   ) => Promise<void> | void;
   onArchiveProject?: (projectId: string) => Promise<void> | void;
+  onExportProject?: (projectId: string, name: string) => void;
+  onCopyProjectLink?: (projectId: string) => void;
   onTrashProject?: (projectId: string) => Promise<void> | void;
   onRestoreProject?: (projectId: string) => Promise<void> | void;
 }
@@ -322,6 +333,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   onReorderHierarchy,
   onMoveProject,
   onArchiveProject,
+  onExportProject,
+  onCopyProjectLink,
   onTrashProject,
   onRestoreProject
 }) => {
@@ -606,6 +619,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                   }
                   drag={projectDrag(p)}
                   onOpenMove={onMoveProject ? openMoveDialog : undefined}
+                  onExportProject={onExportProject}
+                  onCopyProjectLink={onCopyProjectLink}
                   onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
                   onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
                   onRestoreProject={onRestoreProject ? (proj) => void onRestoreProject(proj.id) : undefined}
@@ -718,6 +733,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                               }
                               drag={projectDrag(p)}
                               onOpenMove={onMoveProject ? openMoveDialog : undefined}
+                              onExportProject={onExportProject}
+                              onCopyProjectLink={onCopyProjectLink}
                               onArchiveProject={
                                 onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined
                               }
@@ -796,6 +813,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 }
                 drag={projectDrag(p)}
                 onOpenMove={onMoveProject ? openMoveDialog : undefined}
+                onExportProject={onExportProject}
+                onCopyProjectLink={onCopyProjectLink}
                 onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
                 onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
                 onRestoreProject={onRestoreProject ? (proj) => void onRestoreProject(proj.id) : undefined}
@@ -828,6 +847,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
               : undefined
           }
           onOpenMove={onMoveProject ? openMoveDialog : undefined}
+          onExportProject={onExportProject}
+          onCopyProjectLink={onCopyProjectLink}
           onArchiveProject={onArchiveProject ? (proj) => void onArchiveProject(proj.id) : undefined}
           onRequestTrashProject={onTrashProject ? (proj) => setTrashTarget(proj) : undefined}
           onRestoreProject={onRestoreProject ? (proj) => void onRestoreProject(proj.id) : undefined}

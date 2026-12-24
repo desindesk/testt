@@ -7,6 +7,9 @@ import { MaintenanceService } from '../../apps/api/src/modules/maintenance/maint
 import { RemindersService } from '../../apps/api/src/modules/reminders/reminders.module';
 import { invokeNestHttp } from './http-harness';
 
+/** A response body. Each assertion says what it expects of it. */
+type Json = ReturnType<typeof JSON.parse>;
+
 describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
   let app: INestApplication;
   let db: DatabaseService;
@@ -25,7 +28,7 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
   });
   afterAll(() => app.close());
 
-  type Actor = { accountId: string; membershipId: string; orgId: string; email: string; call: (method: string, path: string, body?: unknown) => Promise<{ status: number; body: any }> };
+  type Actor = { accountId: string; membershipId: string; orgId: string; email: string; call: (method: string, path: string, body?: unknown) => Promise<{ status: number; body: Json }> };
   const seed = async (name: string, orgId?: string, role = 'member'): Promise<Actor> => {
     const accountId = crypto.randomUUID();
     const email = `${name}-${accountId.slice(0, 6)}@series.test`;
@@ -52,7 +55,7 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
     itemKind: 'event', title: 'Site walk', startsAt: `${day(2)}T09:00:00.000Z`, endsAt: `${day(2)}T10:00:00.000Z`, isAllDay: false, timezone: 'UTC',
     location: '', linkUrl: '', isOrgWide: false, participants: [], ...over
   });
-  const list = async (actor: Actor) => (await actor.call('GET', '/v1/schedule')).body.items as Array<any>;
+  const list = async (actor: Actor) => (await actor.call('GET', '/v1/schedule')).body.items as Json[];
   const notices = async (actor: Actor) => (await actor.call('GET', '/v1/notifications/center')).body.notifications as Array<{ category: string; title: string; body: string }>;
 
   it('shows every date of a repeating Event and keeps its hour when clocks change', async () => {
@@ -70,7 +73,7 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
     const owner = await seed('scopes');
     await owner.call('POST', '/v1/schedule', event({ recurrenceRule: { frequency: 'daily', interval: 1, endKind: 'count', count: 5 } }));
     let items = await list(owner);
-    const patch = (item: any, body: object) => owner.call('PATCH', `/v1/schedule/${item.id}`, { expectedRevision: item.rowRevision, ...body });
+    const patch = (item: Json, body: object) => owner.call('PATCH', `/v1/schedule/${item.id}`, { expectedRevision: item.rowRevision, ...body });
 
     expect((await patch(items[1], { title: 'Only this one' })).status).toBe(200);
     expect((await list(owner)).map((i) => i.title)).toEqual(['Site walk', 'Only this one', 'Site walk', 'Site walk', 'Site walk']);
@@ -191,6 +194,27 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
     expect((await db.query(`SELECT 1 FROM continuity_schedule_items WHERE id = $1`, [id])).rows).toEqual([]);
   });
 
+  it('attaches only real files, and names them only for people who can open them', async () => {
+    const owner = await seed('files');
+    const guest = await seed('fileguest', owner.orgId);
+    const projectId = (await owner.call('POST', '/v1/projects', { name: 'Tower', idempotencyKey: crypto.randomUUID() })).body.projectId as string;
+    const { connectionId } = (await owner.call('POST', '/v1/sources', { providerKind: 'local_fs', displayName: 'NAS', providerAccountRef: 'smb://nas/x', deviceId: crypto.randomUUID() })).body;
+    const { physicalIdentityId } = (await owner.call('POST', '/v1/sources/identities', { providerKind: 'local_fs', osDeviceId: 'd', osInode: '1', lastVerifiedName: 'Facade.pdf', isDirectory: false })).body;
+    const { inclusionId } = (await owner.call('POST', '/v1/sources/inclusions', {
+      connectionId, projectId, sectionScope: 'work_space', physicalIdentityId, isFolderRoot: false, relativePath: '', parentRelativePath: '', isDirectory: false
+    })).body;
+    const id = (await owner.call('POST', '/v1/schedule', event({ participants: [{ kind: 'member', membershipId: guest.membershipId, role: 'required' }] }))).body.item.id as string;
+    await owner.call('POST', `/v1/schedule/${id}/send`, {});
+    expect((await owner.call('GET', `/v1/schedule/${id}/reference-candidates?q=faca`)).body.items).toMatchObject([{ targetId: inclusionId, label: 'Facade.pdf' }]);
+    expect((await owner.call('POST', `/v1/schedule/${id}/attachments`, { inclusionId: crypto.randomUUID() })).status).toBe(404);
+    expect((await guest.call('POST', `/v1/schedule/${id}/attachments`, { inclusionId })).status).toBe(403);
+    expect((await owner.call('POST', `/v1/schedule/${id}/attachments`, { inclusionId })).status).toBe(201);
+    expect((await owner.call('GET', `/v1/schedule/${id}/attachments`)).body.attachments[0].displayName).toBe('Facade.pdf');
+    // Invited to the Event, but without the Project.
+    expect((await guest.call('GET', `/v1/schedule/${id}/attachments`)).body.attachments).toMatchObject([{ displayName: null, target: null }]);
+    expect(JSON.stringify((await guest.call('GET', `/v1/schedule/${id}`)).body)).not.toContain('Facade');
+  });
+
   it('delivers reminders once, repeats them, moves them, and stops for finished work', async () => {
     const owner = await seed('remind');
     const mate = await seed('mate2', owner.orgId);
@@ -249,6 +273,11 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
     expect((await db.query<{ lifecycle: string }>(`SELECT lifecycle FROM organisations WHERE id = $1`, [owner.orgId])).rows[0]!.lifecycle).toBe('pending_deletion');
     await maintenance.runHourly(new Date(Date.now() + 31 * 86_400_000).toISOString());
     expect((await db.query<{ lifecycle: string }>(`SELECT lifecycle FROM organisations WHERE id = $1`, [owner.orgId])).rows[0]!.lifecycle).toBe('deleted');
+    // The work is gone, not only hidden. Nothing of another Organisation is touched.
+    for (const table of ['continuity_task_records', 'in_app_notifications', 'org_trial_notice_schedules', 'transactional_outbox']) {
+      expect((await db.query(`SELECT 1 FROM ${table} WHERE org_id = $1`, [owner.orgId])).rows, table).toEqual([]);
+      expect((await db.query(`SELECT 1 FROM ${table} WHERE org_id <> $1 LIMIT 1`, [owner.orgId])).rows, table).toHaveLength(1);
+    }
     expect((await member.call('POST', '/v1/orgs', { displayName: 'A new start' })).status).toBe(201);
   });
 });

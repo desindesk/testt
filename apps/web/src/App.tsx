@@ -6,7 +6,8 @@ import { currentShortcutKey, invokeWorkspaceShortcut, useAccountWorkspaceShortcu
 import {
   ConversationThread,
   ConversationTurn,
-  WorkspaceConversation
+  WorkspaceConversation,
+  type ConversationEvidenceItem
 } from './WorkspaceConversation';
 import { populateDevDemoData } from './devDemoSeeder';
 import { ConsolidatedNotice, Notifications } from './Notifications';
@@ -16,6 +17,9 @@ import type { InvitationLookupResponse, PostAuthBootstrapResponse, TermsDocument
 import type { CreativeWorkDesktopApi } from '@cwos/desktop-contracts';
 import {
   AuthEntryIntent,
+  DirectRequest,
+  detectDeferredAiCapability,
+  readDirectRequest,
   AuthEntryMethod,
   CompanyContactSummary,
   DEFAULT_LIBRARY_VIEW_PREFERENCES,
@@ -72,7 +76,6 @@ import {
   ContactsWorkspace,
   ContextualState,
   CreateOrganisationView,
-  DataExportDialog,
   Dialog,
   EmailVerificationView,
   GlobalHeader,
@@ -85,6 +88,13 @@ import {
   ComposerAttachmentsContext,
   LayoutContext,
   type LayoutStore,
+  type RecordReference,
+  type ReminderActions,
+  type ReminderDraft,
+  ReminderEditor,
+  formatDate,
+  localDateTime,
+  type SchedulePeople,
   type ComposerAttachments,
   type ComposerFile,
   type ListLoadState,
@@ -93,7 +103,6 @@ import {
   NonHomeShell,
   OrgGeneralSettingsData,
   OrgManagedConnectionItem,
-  OrgManagementPanel,
   StorageConnectionsPanel,
   ProjectLocationFields,
   DEFAULT_PROJECT_LOCATION,
@@ -101,9 +110,7 @@ import {
   type ProjectLocationValue,
   type StorageOverviewData,
   OrgSettingsGeneralPanel,
-  OrgSubscriptionBillingPanel,
   OwnerExpiryReminderModal,
-  ProfileAccountSecurityPanel,
   ProfileNotificationPreferencesPanel,
   ProjectDashboardPayload,
   ProjectDashboardView,
@@ -177,6 +184,13 @@ import {
   saveLocalWorkSpaceMetadataDraftAndQueueSync,
   setBrowserOfflineScope
 } from './offline/indexedDbStore';
+import { AccountSecurity } from './account/AccountSecurity';
+import { BillingSettings } from './account/BillingSettings';
+import { ExportDialog, type ExportTarget } from './account/ExportDialog';
+import { OrganisationManagement, OwnershipRequests, PendingDeletion } from './account/OrganisationManagement';
+import { METHOD_NAMES, ReauthenticationProvider, type PendingProof, type SignInMethod } from './account/Reauthentication';
+import { useScheduleActions } from './schedule/useScheduleActions';
+import { useSavedConversations } from './ask/useSavedConversations';
 import { Alert, App as AntApp, Select, Input } from 'antd';
 
 type PreHomeStage =
@@ -651,14 +665,6 @@ const HELP_GUIDE_TOPICS: HelpTopic[] = [
   }
 ];
 
-function privateThreadHistory(scopes: Record<string, ConversationThread[]>): Record<string, ConversationThread[]> {
-  return Object.fromEntries(Object.entries(scopes).map(([scope, list]) => [scope, list.map(thread => ({
-    ...thread, turns: thread.turns.map(({ id, query }) => ({
-      id, query, status: 'history' as const, askRequested: false, evidence: []
-    }))
-  }))]));
-}
-
 function getAskScopeKey(r: WorkspaceRoute): string {
   if (r.view === 'project') return `project:${r.projectId}`;
   if (r.view === 'my_work') return `my_work:${r.section}`;
@@ -703,6 +709,7 @@ function readInitialUrlIntent(): {
   inviteToken: string | null;
   verifyToken: string | null;
   resetToken: string | null;
+  emailChangeToken: string | null;
   callbackCode: string | null;
   callbackState: string | null;
   callbackError: string | null;
@@ -714,6 +721,7 @@ function readInitialUrlIntent(): {
       inviteToken: null,
       verifyToken: null,
       resetToken: null,
+      emailChangeToken: null,
       callbackCode: null,
       callbackState: null,
       callbackError: null,
@@ -737,6 +745,7 @@ function readInitialUrlIntent(): {
     inviteToken,
     verifyToken,
     resetToken,
+    emailChangeToken: url.searchParams.get('verify-email-change'),
     callbackCode,
     callbackState,
     callbackError,
@@ -745,6 +754,8 @@ function readInitialUrlIntent(): {
   };
 }
 
+interface ProofOutcome { returnTo: PendingProof['returnTo']; notice: { tone: 'success' | 'error'; text: string } }
+const inFlightProofs = new Map<string, Promise<ProofOutcome>>();
 const inFlightPkceExchanges = new Map<
   string,
   Promise<{
@@ -769,6 +780,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [awaitingBrowserAuth, setAwaitingBrowserAuth] = useState(false);
+  /** Result of a confirmation that finished while the page was away at the provider. */
+  const [accountNotice, setAccountNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
   const [pendingInviteToken, setPendingInviteToken] = useState<string | null>(initialIntent.inviteToken);
   const [pendingDeepLink, setPendingDeepLink] = useState<string | null>(initialIntent.deepLinkPath);
@@ -988,6 +1001,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     return () => { unsubscribe(); chatClient.stop(); };
   }, [chatClient, chatReachable]);
 
+  /** Opens the normal form with what the person wrote. Set further down, where the forms live. */
+  const directRequestRef = React.useRef<(request: Extract<DirectRequest, { kind: 'reminder' | 'new_project' }>, projectId: string | null) => void>(() => undefined);
   const searchGeneration = React.useRef(0);
   const activeSearchControllerRef = React.useRef<AbortController | null>(null);
   const knownAuthority = React.useRef('');
@@ -1019,11 +1034,40 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         return;
       }
 
+      const today = localDateTime(Date.now()).slice(0, 10);
+      const direct = askRequested ? null : readDirectRequest(query, today);
+      const deferred = detectDeferredAiCapability(query);
+      const settle = (patch: Partial<ConversationTurn>) => updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({ ...t, status: 'ready', errorMessage: undefined, ...patch }));
+      if (deferred.deferred && !files?.length) {
+        settle({ direct: true, offerBrief: true, answer: 'This is not available yet. Creative Work OS does not keep a history it could summarise reliably. Brief Me shows where things stand now.' });
+        return;
+      }
+      if (direct?.kind === 'reminder' || direct?.kind === 'new_project') {
+        if (orgLifecycle !== 'active') settle({ direct: true, answer: 'Your Organisation is read-only, so nothing new can be created.' });
+        else {
+          settle({ direct: true, answer: direct.kind === 'reminder' ? 'Check the reminder, then choose Save. Nothing is created until you do.' : 'Check the new Project, then choose Create. Nothing is created until you do.' });
+          directRequestRef.current(direct, projectId ?? null);
+        }
+        return;
+      }
+
       const generation = searchGeneration.current;
       activeSearchControllerRef.current?.abort();
       const controller = new AbortController();
       activeSearchControllerRef.current = controller;
       try {
+        if (direct?.kind === 'overview') {
+          const overview = await webApiClient.getWorkOverview(direct.overview, projectId, controller.signal);
+          if (generation !== searchGeneration.current) return;
+          const span = `${formatDate(overview.from)} to ${formatDate(overview.to)}`;
+          settle({
+            direct: true, sections: overview.sections, evidence: overview.sections.flatMap((section) => section.items),
+            answer: overview.sections.length
+              ? `${projectId ? 'This Project' : 'Your work'}, ${span}. Taken from current Tasks, Events and Meetings${direct.overview === 'attention' ? ' by fixed rules' : ''}.`
+              : `No ${direct.overview === 'attention' ? 'overdue, upcoming or unsent items' : 'Tasks, Events or Meetings'} match for ${span}. This covers Tasks, Events and Meetings only.`
+          });
+          return;
+        }
         const result = files?.length
           ? await webApiClient.askWithFiles(query, projectId, files, controller.signal, turnId)
           : await webApiClient.queryWorkspace(query, projectId, askRequested, controller.signal, turnId);
@@ -1034,6 +1078,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           status: 'ready',
           answer: result.answer ?? t.answer,
           evidence: result.evidence,
+          sections: undefined,
           nasDefaultPolicy: result.nasDefaultPolicy ?? t.nasDefaultPolicy,
           errorMessage: undefined
         }));
@@ -1076,6 +1121,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const newTurn: ConversationTurn = {
       id: turnId,
       query: q,
+      askedAt: new Date().toISOString(),
       askRequested: Boolean(files?.length),
       fileNames: files?.map((f) => f.file.name),
       status: isOffline ? 'offline' : 'loading',
@@ -1130,7 +1176,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     } else if (stage !== 'workspace') {
       history.replaceState({ workspace: historyScope.current, route: next }, '');
     }
-    setAskOpen(false); setDrawerOpen(false); setNotificationsOpen(false); updateRoute(next);
+    setAskOpen(false); setDrawerOpen(false); setNotificationsOpen(false); setAccountNotice(null); updateRoute(next);
   };
   useEffect(() => {
     if (stage !== 'workspace') return;
@@ -1521,6 +1567,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     try { localStorage.removeItem('cwos-storage-connections'); } catch { /* nothing to clean up */ }
   }, []);
 
+  const copyProjectLink = (projectId: string) => {
+    navigator.clipboard.writeText(`${window.location.origin}/projects/${projectId}`).then(
+      () => message.success('Link copied. It opens only for people who can already see this Project.'), () => message.error('The link could not be copied.'));
+  };
   const openNewProjectDialog = useCallback(() => {
     setNewProjectName('');
     setNewProjectSectionId('');
@@ -1725,6 +1775,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   >({});
   // A Task to open after navigation, from a link, notification or search result.
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  /** A Meeting to open as soon as Meetings is shown. */
+  const openMeetingOnArrival = React.useRef<string | null>(null);
   const clearOpenTask = useCallback(() => setOpenTaskId(null), []);
   const taskStore = useMemo(() => createTaskLocalStore(desktopBridge), [desktopBridge]);
   const [overviewAttachDefaultByProj, setOverviewAttachDefaultByProj] = useState<
@@ -1757,15 +1809,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [projectDashboardData, setProjectDashboardData] = useState<ProjectDashboardPayload | null>(null);
   const [projectDashboardError, setProjectDashboardError] = useState<string | null>(null);
   const [orgBillingStatus, setOrgBillingStatus] = useState<BillingStatusViewModel | null>(null);
-  const [orgBillingLoading, setOrgBillingLoading] = useState(false);
-  const [profileSessions, setProfileSessions] = useState<
-    Array<{ sessionId: string; deviceId: string; isCurrent: boolean; createdAt: string; lastSeenAt: string }>
-  >([]);
-  const [exportDialog, setExportDialog] = useState<{
-    open: boolean;
-    scope: 'project' | 'organisation' | 'personal';
-    targetLabel: string;
-  }>({ open: false, scope: 'personal', targetLabel: '' });
+  const [exportTarget, setExportTarget] = useState<ExportTarget | null>(null);
 
   useEffect(() => {
     if (stage !== 'workspace' || route.view !== 'project' || !route.dashboardOpen) return;
@@ -1785,37 +1829,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     };
   }, [stage, route]);
 
-  useEffect(() => {
-    if (stage !== 'workspace' || route.view !== 'org_settings' || route.tab !== 'billing') return;
-    let cancelled = false;
-    setOrgBillingLoading(true);
-    void fetch('/v1/billing/status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data) setOrgBillingStatus(data as BillingStatusViewModel);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!cancelled) setOrgBillingLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [stage, route]);
-
-  useEffect(() => {
-    if (stage !== 'workspace' || route.view !== 'profile' || route.tab !== 'security') return;
-    let cancelled = false;
-    void fetch('/v1/profile/sessions')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { sessions?: Array<{ sessionId: string; deviceId: string; isCurrent: boolean; createdAt: string; lastSeenAt: string }> } | null) => {
-        if (!cancelled && data?.sessions) setProfileSessions(data.sessions);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [stage, route]);
   const [overviewStorageDestinations, setOverviewStorageDestinations] = useState<
     OverviewStorageDestinationOption[]
   >([]);
@@ -1879,29 +1892,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     return () => mq.removeEventListener('change', onSystemChange);
   }, [appearance, accountIdState]);
 
-  useEffect(() => {
-    if (!accountIdState || !orgId || stage !== 'workspace') return;
-    const storageKey = `cwos_ask_threads_v1:${accountIdState}:${orgId}`;
-    try {
-      const saved = sessionStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Record<string, ConversationThread[]>;
-        setThreadsByScope(privateThreadHistory(parsed));
-      }
-    } catch {
-      // Optional personal history cache
-    }
-  }, [accountIdState, orgId, stage]);
-
-  useEffect(() => {
-    if (!accountIdState || !orgId || stage !== 'workspace') return;
-    const storageKey = `cwos_ask_threads_v1:${accountIdState}:${orgId}`;
-    try {
-      sessionStorage.setItem(storageKey, JSON.stringify(privateThreadHistory(threadsByScope)));
-    } catch {
-      // Optional storage quota
-    }
-  }, [accountIdState, orgId, stage, threadsByScope]);
+  const conversationsReady = Boolean(accountIdState && orgId && stage === 'workspace');
+  const conversations = useSavedConversations({ ready: conversationsReady, isOffline, threadsByScope, setThreadsByScope });
 
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
@@ -2514,6 +2506,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         } else if (targetPath.startsWith('/my-work') || targetPath === '/pinned') {
           const sectionMatch = /^\/my-work\/(my_projects|boards|tasks|schedule|meetings)/i.exec(targetPath);
           setOpenTaskId(/^\/my-work\/tasks\/([0-9a-f-]{36})$/i.exec(targetPath)?.[1] ?? null);
+          openMeetingOnArrival.current = /^\/my-work\/meetings\/([0-9a-f-]{36})$/i.exec(targetPath)?.[1] ?? null;
           setRoute({
             view: 'my_work',
             section: (sectionMatch?.[1]?.toLowerCase() as MyWorkSection) ?? 'my_projects'
@@ -2681,7 +2674,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         const authority = [m.membershipId, m.activationGeneration, m.role, m.authorizationEpoch].join('/');
         if (knownAuthority.current && knownAuthority.current !== authority) {
           searchGeneration.current++;
-          setThreadsByScope(privateThreadHistory);
+          // Access changed, so the server decides again which saved answers may still be shown.
+          void conversations.reload();
           setProjects([]);
           setListStates({});
           setConsolidatedNotices(null);
@@ -2789,8 +2783,17 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       try {
         // 1. Complete web PKCE callback if returning from Auth0 redirect
         if (initialIntent.callbackError) {
+          const cancelledProof = (JSON.parse(sessionStorage.getItem(PKCE_STORAGE_KEY) ?? 'null') as { proof?: PendingProof } | null)?.proof;
           sessionStorage.removeItem(PKCE_STORAGE_KEY);
           window.history.replaceState(null, '', '/');
+          if (cancelledProof) {
+            const fresh = await webApiClient.getBootstrap();
+            if (!active) return;
+            await applyBootstrap(fresh, null);
+            setRoute(cancelledProof.returnTo === 'security' ? { view: 'profile', tab: 'security' } : { view: 'org_settings', tab: cancelledProof.returnTo });
+            setAccountNotice({ tone: 'error', text: 'Confirmation was cancelled. Nothing was changed.' });
+            return;
+          }
           if (!active) return;
           setAuthError(
             initialIntent.callbackError === 'access_denied'
@@ -2804,6 +2807,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         if (initialIntent.callbackCode && initialIntent.callbackState) {
           const exchangeKey = `${initialIntent.callbackCode}:${initialIntent.callbackState}`;
           let exchangePromise = inFlightPkceExchanges.get(exchangeKey);
+          const finishProof = async (work: Promise<ProofOutcome>) => {
+            const { returnTo, notice } = await work;
+            const fresh = await webApiClient.getBootstrap();
+            if (!active) return;
+            await applyBootstrap(fresh, null);
+            setRoute(returnTo === 'security' ? { view: 'profile', tab: 'security' } : { view: 'org_settings', tab: returnTo });
+            setAccountNotice(notice);
+          };
+          const proofInFlight = inFlightProofs.get(exchangeKey);
+          if (proofInFlight) return void (await finishProof(proofInFlight));
 
           if (!exchangePromise) {
             const savedRaw = sessionStorage.getItem(PKCE_STORAGE_KEY);
@@ -2816,6 +2829,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               return;
             }
             const saved = JSON.parse(savedRaw) as {
+              proof?: PendingProof;
               codeVerifier: string;
               state: string;
               redirectUri: string;
@@ -2827,6 +2841,20 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               if (!active) return;
               setAuthError('Authentication state verification failed. Please sign in again.');
               setStage('entry');
+              return;
+            }
+            if (saved.proof) {
+              // The person is already signed in. The provider only confirmed them, or is being added as a sign-in method.
+              const { purpose, provider, returnTo } = saved.proof;
+              const providerProof = { code: initialIntent.callbackCode, codeVerifier: saved.codeVerifier, redirectUri: saved.redirectUri };
+              const work: Promise<ProofOutcome> = (purpose === 'link'
+                ? webApiClient.linkSignInMethod({ newProviderCode: providerProof, providerKind: provider }).then(() => `${METHOD_NAMES[provider]} sign-in was added.`)
+                : webApiClient.reauthenticate(providerProof).then(() => 'You are confirmed for 15 minutes. Choose the action again.'))
+                .then((text) => ({ returnTo, notice: { tone: 'success' as const, text } }),
+                  (err: unknown) => ({ returnTo, notice: { tone: 'error' as const, text: err instanceof Error ? err.message : 'That could not be confirmed. Try again.' } }));
+              // A code works once, so a page that starts twice shares the same request.
+              inFlightProofs.set(exchangeKey, work);
+              await finishProof(work);
               return;
             }
             exchangePromise = webApiClient
@@ -2903,6 +2931,17 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           const b = await webApiClient.getBootstrap(initialIntent.deepLinkPath ?? undefined);
           if (!active) return;
           await applyBootstrap(b, initialIntent.inviteToken);
+          if (initialIntent.emailChangeToken) {
+            window.history.replaceState(null, '', '/');
+            const notice = await webApiClient.confirmEmailChange(initialIntent.emailChangeToken).then(
+              (r) => ({ tone: 'success' as const, text: `Your email is now ${r.canonicalEmail}.` }),
+              (err: unknown) => ({ tone: 'error' as const, text: err instanceof Error ? err.message : 'The email could not be confirmed.' }));
+            const fresh = await webApiClient.getBootstrap();
+            if (!active) return;
+            await applyBootstrap(fresh, null);
+            setRoute({ view: 'profile', tab: 'security' });
+            setAccountNotice(notice);
+          }
           return;
         } catch (err) {
           if (err instanceof ApiClientError && (err.statusCode === 401 || err.statusCode === 403)) {
@@ -2994,6 +3033,18 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   useEffect(() => {
     if (stage === 'entry') void webApiClient.getEntryConfig().then((r) => setEntryTerms(r.terms), () => undefined);
   }, [stage]);
+
+  const signInMethods: SignInMethod[] = bootstrap?.account.linkedProviders?.length ? [...bootstrap.account.linkedProviders] : ['email_password'];
+  const startProviderProof = async (proof: PendingProof) => {
+    const redirectUri = `${window.location.origin}/auth/callback`;
+    const challenge = await webApiClient.startPkce({ provider: proof.provider, mode: 'signin', redirectUri, promptLogin: true });
+    sessionStorage.setItem(PKCE_STORAGE_KEY, JSON.stringify({ proof, codeVerifier: challenge.codeVerifier, state: challenge.state, redirectUri }));
+    window.location.assign(challenge.authorizationUrl);
+  };
+  /** Loads the person's current account and role from the server, and moves to the page that fits. */
+  const reloadAuthority = async () => {
+    await applyBootstrap(await webApiClient.getBootstrap(), null);
+  };
 
   const handleProviderAuth = async (method: AuthEntryMethod) => {
     setAuthError(null);
@@ -3144,13 +3195,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         await clearBrowserOfflineDataOnSignOut().catch(() => undefined);
       }
       clearOfflineSessionHint();
-      if (accountIdState && orgId) {
-        try {
-          sessionStorage.removeItem(`cwos_ask_threads_v1:${accountIdState}:${orgId}`);
-        } catch {
-          // Ignore storage error
-        }
-      }
     } finally {
       setBootstrap(null);
       setAccountIdState(null);
@@ -3630,6 +3674,23 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const scheduleScopeActive =
     (route.view === 'my_work' && route.section === 'schedule') || scheduleScopeProjectId !== null;
 
+  const [openScheduleItemId, setOpenScheduleItemId] = useState<string | null>(null);
+  const clearOpenScheduleItem = useCallback(() => setOpenScheduleItemId(null), []);
+  const [scheduleTab, setScheduleTab] = useState<'calendar' | 'reminders'>('calendar');
+  const [reminderDraft, setReminderDraft] = useState<ReminderDraft | null>(null);
+  const openScheduleItem = (itemId: string, projectId: string | null = null) => {
+    setOpenScheduleItemId(itemId);
+    setRoute(projectId ? { view: 'project', origin: 'projects', projectId, destination: 'project_schedule', dashboardOpen: false } : { view: 'my_work', section: 'schedule' });
+  };
+  const [scheduleContacts, setScheduleContacts] = useState<SchedulePeople['contacts']>([]);
+  /** The people who can be invited, for Schedule and Meetings. */
+  const refreshSchedulePeople = useCallback(async () => {
+    const [members, teams, contacts] = await Promise.all([webApiClient.listActiveMembers(), webApiClient.listTeams({}), webApiClient.listContactPeople()]);
+    setScheduleMembers(members.members);
+    setScheduleTeams(teams.teams.map((t) => ({ teamId: t.teamId, name: t.name })));
+    setScheduleContacts(contacts.people.flatMap((c) => (c.emails[0] ? [{ contactPersonId: c.id, name: c.name, email: c.emails[0] }] : [])));
+  }, []);
+
   const latestScheduleScope = React.useRef<string | null>(null);
   const refreshSchedule = useCallback(async () => {
     latestScheduleScope.current = scheduleScopeProjectId;
@@ -3638,15 +3699,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const superseded = () => latestScheduleScope.current !== scheduleScopeProjectId;
     try {
       const scope = scheduleScopeProjectId ? 'project' : 'my_work';
-      const [prefs, members, teams] = await Promise.all([
-        webApiClient.getScheduleViewPreferences(scope),
-        webApiClient.listActiveMembers(),
-        webApiClient.listTeams({})
-      ]);
+      const [prefs] = await Promise.all([webApiClient.getScheduleViewPreferences(scope), refreshSchedulePeople()]);
       if (superseded()) return;
       setSchedulePrefs(prefs);
-      setScheduleMembers(members.members);
-      setScheduleTeams(teams.teams.map((t) => ({ teamId: t.teamId, name: t.name })));
       if (scheduleScopeProjectId) {
         const [res, remRes] = await Promise.all([
           webApiClient.listProjectSchedule(scheduleScopeProjectId, prefs.showCancelled),
@@ -3671,13 +3726,74 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       // Keep last-known authorised Schedule state
       if (!superseded()) markList('schedule', 'error', scheduleScopeProjectId ?? '');
     }
-  }, [isOffline, scheduleScopeProjectId, markList]);
+  }, [isOffline, scheduleScopeProjectId, markList, refreshSchedulePeople]);
 
   useEffect(() => {
     if (stage === 'workspace' && scheduleScopeActive) {
       void refreshSchedule();
     }
   }, [stage, scheduleScopeActive, scheduleScopeProjectId, refreshSchedule]);
+
+  const openSearchResult = (item: ConversationEvidenceItem) => {
+    const { sourceType, sourceRecordId: id, projectId = null } = item;
+    if (projectId && !projects.some((p) => p.id === projectId)) {
+      setDeepLinkMessage('This item is unavailable or you no longer have access.');
+      setStage('deep_link_unavailable');
+      return;
+    }
+    const inProject = (destination: ProjectDestination) => setRoute({ view: 'project', origin: 'projects', projectId: projectId!, destination, dashboardOpen: false });
+    if (sourceType === 'task') openTask(id, projectId);
+    else if (sourceType === 'meeting') openMeeting(id, projectId);
+    else if (sourceType === 'event') openScheduleItem(id, projectId);
+    else if (sourceType === 'member' || sourceType === 'team') setRoute({ view: 'people' });
+    else if (sourceType === 'person_contact' || sourceType === 'company_contact') setRoute({ view: 'contacts' });
+    else if (sourceType === 'personal_board') { setRoute({ view: 'my_work', section: 'boards' }); void openVisualBoard(id); }
+    else if (item.section) void handleOpenQuickAccessItem({ id: '', targetKind: 'work_space_file', targetId: id, projectId, label: item.sourceTitle ?? '', sectionScope: item.section });
+    else if (projectId) inProject(sourceType === 'project' ? 'work_space' : 'overview');
+  };
+  directRequestRef.current = (request, projectId) => {
+    if (request.kind === 'new_project') {
+      openNewProjectDialog();
+      setNewProjectName(request.name);
+      return;
+    }
+    void refreshSchedulePeople().catch(() => undefined);
+    setReminderDraft({ description: request.description, localDate: request.localDate, localTime: request.localTime, projectId });
+  };
+
+  const openReference = (target: RecordReference) => {
+    if (target.targetKind === 'schedule_event') return openScheduleItem(target.targetId);
+    void handleOpenQuickAccessItem({ id: '', targetKind: target.targetKind, targetId: target.targetId, projectId: target.projectId, label: target.label });
+  };
+  const scheduleActions = useScheduleActions({ refresh: refreshSchedule, projectId: scheduleScopeProjectId, openReference });
+  const schedulePeople = useMemo<SchedulePeople>(
+    () => ({ myMembershipId: membershipId, members: scheduleMembers, teams: scheduleTeams, contacts: scheduleContacts }),
+    [membershipId, scheduleMembers, scheduleTeams, scheduleContacts]);
+
+  const reminderActions: ReminderActions = {
+    create: async (input) => {
+      await webApiClient.createReminder({ ...input, sourceKind: input.projectId ? 'project' : 'standalone', sourceId: input.projectId, timingKind: 'fixed' });
+      await refreshSchedule();
+    },
+    update: async (reminderId, input) => {
+      await webApiClient.updateReminder(reminderId, { ...input });
+      await refreshSchedule();
+    },
+    dismiss: async (occurrenceId) => {
+      await webApiClient.dismissReminderOccurrence(occurrenceId);
+      await refreshSchedule();
+    },
+    remove: async (reminderId) => {
+      await webApiClient.deleteReminder(reminderId);
+      await refreshSchedule();
+    },
+    openSource: (reminder) => {
+      if (reminder.sourceKind === 'task') openTask(reminder.sourceId!, reminder.projectId);
+      else if (reminder.sourceKind === 'meeting') openMeeting(reminder.sourceId!, null);
+      else if (reminder.sourceKind === 'project') openPersonalProject(reminder.sourceId!);
+      else if (reminder.sourceId) openScheduleItem(reminder.sourceId);
+    }
+  };
 
   const renderScheduleWorkspace = (scope: 'my_work' | 'project', proj?: LocalProject) => (
     <ScheduleWorkspace
@@ -3697,41 +3813,17 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       orientationSummary={scheduleOrientation}
       items={scheduleItems}
       preferences={schedulePrefs}
-      members={scheduleMembers}
-      teams={scheduleTeams}
+      people={schedulePeople}
       projects={projects.map((p) => ({
         projectId: p.id,
         name: p.name,
         canEdit: p.effectiveAccess === 'edit' || p.effectiveAccess === 'full'
       }))}
-      onCreateItem={async (input) => {
-        await webApiClient.createScheduleItem(input);
-        await refreshSchedule();
-      }}
-      onUpdateItem={async (itemId, patch) => {
-        await webApiClient.updateScheduleItem(itemId, patch);
-        await refreshSchedule();
-      }}
-      onSendInvitations={async (itemId) => {
-        await webApiClient.sendScheduleInvitations(itemId);
-        await refreshSchedule();
-      }}
-      onUpdateRsvp={async (itemId, rsvpStatus) => {
-        await webApiClient.updateScheduleRsvp(itemId, rsvpStatus);
-        await refreshSchedule();
-      }}
-      onConvertToMeeting={async (itemId) => {
-        await webApiClient.convertEventToMeeting(itemId);
-        await refreshSchedule();
-      }}
-      onCancelItem={async (itemId) => {
-        await webApiClient.cancelScheduleItem(itemId);
-        await refreshSchedule();
-      }}
-      onTrashItem={async (itemId) => {
-        await webApiClient.trashScheduleItem(itemId);
-        await refreshSchedule();
-      }}
+      actions={scheduleActions}
+      activeTab={scheduleTab}
+      onTabChange={setScheduleTab}
+      openItemId={openScheduleItemId}
+      onOpenItemHandled={clearOpenScheduleItem}
       onUpdatePreferences={async (patch) => {
         setSchedulePrefs((prev) => ({ ...prev, ...patch }));
         try {
@@ -3744,37 +3836,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           // Keep optimistic local view preference if offline or API is temporarily unavailable
         }
       }}
-      onOpenInMeetings={() => {
-        if (scope === 'project' && proj) {
-          setRoute({
-            view: 'project',
-            origin: 'my_work',
-            projectId: proj.id,
-            destination: 'project_meetings',
-            dashboardOpen: false
-          });
-        } else {
-          setRoute({ view: 'my_work', section: 'meetings' });
-        }
-      }}
+      onOpenInMeetings={(meetingId) => openMeeting(meetingId, proj?.id ?? null)}
       reminders={scheduleReminders}
-      onCreateReminder={async (input) => {
-        await webApiClient.createReminder({
-          ...input,
-          sourceKind: input.projectId ? 'project' : 'standalone',
-          sourceId: input.projectId,
-          timingKind: 'fixed'
-        });
-        await refreshSchedule();
-      }}
-      onDismissReminder={async (occurrenceId) => {
-        await webApiClient.dismissReminderOccurrence(occurrenceId);
-        await refreshSchedule();
-      }}
-      onDeleteReminder={async (reminderId) => {
-        await webApiClient.deleteReminder(reminderId);
-        await refreshSchedule();
-      }}
+      reminderActions={reminderActions}
     />
   );
 
@@ -3784,7 +3848,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     (route.view === 'my_work' && route.section === 'meetings') || meetingsScopeProjectId !== null;
 
   const latestMeetingsScope = React.useRef<string | null>(null);
-  const openMeetingOnArrival = React.useRef<string | null>(null);
   const refreshMeetings = useCallback(
     async (includeCancelled = false) => {
       latestMeetingsScope.current = meetingsScopeProjectId;
@@ -3834,8 +3897,21 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       openMeetingOnArrival.current = null;
       void selectMeeting(arriving);
       void refreshMeetings();
+      if (!isOffline) void refreshSchedulePeople().catch(() => undefined);
     }
-  }, [stage, meetingsScopeActive, meetingsScopeProjectId, refreshMeetings, selectMeeting]);
+  }, [stage, isOffline, meetingsScopeActive, meetingsScopeProjectId, refreshMeetings, refreshSchedulePeople, selectMeeting]);
+
+  const openMeeting = (meetingId: string, projectId: string | null) => {
+    const next: WorkspaceRoute = projectId
+      ? { view: 'project', origin: 'my_work', projectId, destination: 'project_meetings', dashboardOpen: false } : { view: 'my_work', section: 'meetings' };
+    if (meetingsScopeActive && meetingsScopeProjectId === projectId) void selectMeeting(meetingId);
+    else openMeetingOnArrival.current = meetingId;
+    setRoute(next);
+  };
+  const meetingActions = useScheduleActions({
+    projectId: meetingsScopeProjectId, openReference,
+    refresh: async () => { await Promise.all([refreshMeetings(), activeMeetingWorkspace ? selectMeeting(activeMeetingWorkspace.meeting.id) : null]); }
+  });
 
   const renderMeetingsWorkspace = (scope: 'my_work' | 'project', proj?: LocalProject) => (
     <MeetingsWorkspace
@@ -3861,26 +3937,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         canEdit: p.effectiveAccess === 'edit' || p.effectiveAccess === 'full'
       }))}
       onSelectMeeting={selectMeeting}
-      onCreateMeeting={async (input) => {
-        const res = await webApiClient.createScheduleItem({
-          itemKind: 'meeting',
-          ...input,
-          isAllDay: false,
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-          description: '',
-          isOrgWide: false,
-          participants: []
-        });
-        await refreshMeetings();
-        return res.item;
-      }}
+      people={schedulePeople}
+      actions={meetingActions}
       onSaveContent={async (meetingId, docKind, contentHtml, expectedRevision) => {
-        await webApiClient.updateMeetingContent(meetingId, {
-          docKind,
-          contentHtml,
-          expectedRevision
-        });
-        await selectMeeting(meetingId);
+        // The page keeps its own text while someone writes, so only the new revision is needed here.
+        const saved = await webApiClient.updateMeetingContent(meetingId, { docKind, contentHtml, expectedRevision });
+        setActiveMeetingWorkspace((current) => (current?.meeting.id !== meetingId ? current : {
+          ...current, ...(docKind === 'agenda' ? { agendaHtml: contentHtml, agendaRevision: saved.revision } : { minutesHtml: contentHtml, minutesRevision: saved.revision })
+        }));
+        return saved;
       }}
       onCreateRelatedTask={async (meetingId, title, projectId) => {
         const created = await webApiClient.createTask({
@@ -3899,36 +3964,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         await webApiClient.linkMeetingTask(meetingId, taskId);
         await selectMeeting(meetingId);
       }}
-      onSendInvitations={async (meetingId) => {
-        await webApiClient.sendScheduleInvitations(meetingId);
-        await selectMeeting(meetingId);
+      onFindTasks={async (query) => {
+        const meetingProjectId = activeMeetingWorkspace?.meeting.projectId;
+        const lists = await Promise.all([webApiClient.listMyWorkTasks(), ...(meetingProjectId ? [webApiClient.listProjectTasks(meetingProjectId)] : [])]);
+        const found = new Map(lists.flatMap((list) => list.tasks).filter((task) => task.title.toLowerCase().includes(query.trim().toLowerCase())).map((task) => [task.id, task]));
+        return [...found.values()].slice(0, 40).map((task) => ({ id: task.id, title: task.title, detail: task.projectName ?? 'No Project' }));
       }}
-      onCancelMeeting={async (meetingId) => {
-        await webApiClient.cancelScheduleItem(meetingId);
-        await selectMeeting(meetingId);
-        await refreshMeetings();
-      }}
-      onDeleteMeeting={async (meetingId) => {
-        await webApiClient.trashScheduleItem(meetingId);
-        setActiveMeetingWorkspace(null);
-        await refreshMeetings();
-      }}
-      onOpenInSchedule={() => {
-        if (proj) {
-          setRoute({ view: 'project', projectId: proj.id, destination: 'project_schedule', dashboardOpen: false });
-        } else {
-          setRoute({ view: 'my_work', section: 'schedule' });
-        }
-      }}
+      onCopyLink={(meetingId) => navigator.clipboard.writeText(`${window.location.origin}/my-work/meetings/${meetingId}`)}
+      onOpenInSchedule={() => { if (activeMeetingWorkspace) openScheduleItem(activeMeetingWorkspace.meeting.id, proj?.id ?? null); }}
       onToggleShowCancelled={(show) => void refreshMeetings(show)}
-      onAddAttachment={async (meetingId, input) => {
-        await webApiClient.addMeetingAttachment(meetingId, input);
-        await selectMeeting(meetingId);
-      }}
-      onRemoveAttachment={async (meetingId, attachmentId) => {
-        await webApiClient.removeMeetingAttachment(meetingId, attachmentId);
-        await selectMeeting(meetingId);
-      }}
       onAddRelatedItem={async (meetingId, input) => {
         await webApiClient.addMeetingRelatedItem(meetingId, input);
         await selectMeeting(meetingId);
@@ -3936,39 +3980,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       onRemoveRelatedItem={async (meetingId, relatedId) => {
         await webApiClient.removeMeetingRelatedItem(meetingId, relatedId);
         await selectMeeting(meetingId);
-      }}
-      onLoadPickerCandidates={async (query) => {
-        const res = await webApiClient.browseBoardPickerItems({
-          q: query.trim() || undefined
-        });
-        return (res.items ?? [])
-          .filter((item) => item.targetKind !== 'task')
-          .map((item) => {
-            const isFile =
-              item.targetKind === 'workspace_file' ||
-              item.targetKind === 'project_document' ||
-              item.targetKind === 'org_library_file' ||
-              item.targetKind === 'project_library_file' ||
-              item.targetKind === 'file';
-            const mappedKind =
-              item.targetKind === 'project_note'
-                ? 'note'
-                : item.targetKind === 'contact_person'
-                  ? 'person'
-                  : item.targetKind === 'contact_company'
-                    ? 'company'
-                    : isFile
-                      ? 'file'
-                      : item.targetKind;
-            return {
-              targetKind: mappedKind,
-              targetId: item.targetId,
-              displayLabel: item.label,
-              subtitle: item.subtitle ?? item.category,
-              isFile,
-              sourceIdentityId: isFile ? item.targetId : undefined
-            };
-          });
       }}
     />
   );
@@ -4587,17 +4598,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             }}
           />
         ) : stage === 'org_pending_deletion_recovery' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }} data-testid="org-pending-deletion-recovery">
-            <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Organisation pending deletion</h1>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              {orgName ?? 'This Organisation'} is scheduled for deletion. Normal workspace collaboration is suspended; only the Primary Owner can access recovery and Organisation export controls.
-            </p>
-            <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-              <Button variant="secondary" onClick={() => void handleSignOut()}>
-                Sign out
-              </Button>
-            </div>
-          </div>
+          <PendingDeletion
+            orgId={orgId!}
+            orgName={orgName ?? 'This Organisation'}
+            onRecovered={reloadAuthority}
+            onExport={() => setExportTarget({ scope: 'organisation', label: orgName ?? 'Organisation' })}
+            onSignOut={() => void handleSignOut()}
+          />
         ) : stage === 'org_pending_deletion_blocked' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }} data-testid="org-pending-deletion-blocked">
             <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Workspace unavailable</h1>
@@ -4651,6 +4658,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             errorMessage={createOrgError}
           />
         )}
+      <ExportDialog target={exportTarget} onClose={() => setExportTarget(null)} />
       </PreHomeShell>
     );
   }
@@ -4734,6 +4742,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }));
       }}
       onDeleteThread={(threadId) => {
+        void conversations.remove(threadId);
         setThreadsByScope((prev) => {
           const remaining = (prev[scopeKey] ?? []).filter((t) => t.id !== threadId);
           return { ...prev, [scopeKey]: remaining };
@@ -4758,21 +4767,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           askRequested: true
         });
       }}
-      onOpenTask={openTask}
-      onOpenProjectSource={(targetProjectId) => {
-        if (!projects.some((p) => p.id === targetProjectId)) {
-          setDeepLinkMessage('This item is unavailable or you no longer have access.');
-          setStage('deep_link_unavailable');
-          return;
-        }
-        setRoute({
-          view: 'project',
-          origin: 'projects',
-          projectId: targetProjectId,
-          destination: 'work_space',
-          dashboardOpen: false
-        });
-      }}
+      onOpenSource={openSearchResult}
+      onSubmit={submitQuery}
     />
   );
 
@@ -4788,6 +4784,27 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
     if (notice.targetKind === 'my_work_tasks') {
       setRoute({ view: 'my_work', section: 'tasks' });
+      return;
+    }
+    if (notice.targetKind === 'schedule_item' && notice.targetId) {
+      const itemId = notice.targetId;
+      webApiClient.getScheduleItem(itemId).then(({ item }) => {
+        const inProject = item.projectId && projects.some((p) => p.id === item.projectId) ? item.projectId : null;
+        if (item.itemKind === 'meeting') openMeeting(itemId, inProject);
+        else openScheduleItem(itemId, inProject);
+      }, () => {
+        setDeepLinkMessage('This item is unavailable or you no longer have access.');
+        setStage('deep_link_unavailable');
+      });
+      return;
+    }
+    if (notice.targetKind === 'ownership_governance_request') {
+      setRoute({ view: 'profile', tab: 'security' });
+      return;
+    }
+    if (notice.targetKind === 'reminder') {
+      setScheduleTab('reminders');
+      setRoute({ view: 'my_work', section: 'schedule' });
       return;
     }
     if (notice.projectId) {
@@ -4979,6 +4996,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   })
               }
               onArchiveProject={(projectId) => setArchiveTargetId(projectId)}
+              onExportProject={(projectId, label) => setExportTarget({ scope: 'project', projectId, label })}
+              onCopyProjectLink={copyProjectLink}
               onTrashProject={(projectId) =>
                 webApiClient
                   .trashProject(projectId)
@@ -5333,6 +5352,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   })
               }
               onArchiveProject={(projectId) => setArchiveTargetId(projectId)}
+              onExportProject={(projectId, label) => setExportTarget({ scope: 'project', projectId, label })}
+              onCopyProjectLink={copyProjectLink}
               onTrashProject={(projectId) =>
                 webApiClient
                   .trashProject(projectId)
@@ -5361,6 +5382,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             projectName={proj.name}
             activeDestination={route.destination}
             dashboardOpen={route.dashboardOpen}
+            actions={[
+              { id: 'copy-link', label: 'Copy link', onSelect: () => copyProjectLink(proj.id) },
+              ...(proj.effectiveAccess === 'full' && !isOffline ? [{ id: 'export', label: 'Export Project Data', onSelect: () => setExportTarget({ scope: 'project', projectId: proj.id, label: proj.name }) }] : [])
+            ]}
             onOpenDashboard={() => setRoute({ ...route, dashboardOpen: true })}
             onCloseDashboard={() => setRoute({ ...route, dashboardOpen: false })}
             onSelectDestination={(dest) => {
@@ -6812,11 +6837,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 stages={orgStageSettings}
                 loading={orgStageSettingsLoading}
                 onOpenOrgExport={() =>
-                  setExportDialog({
-                    open: true,
-                    scope: 'organisation',
-                    targetLabel: orgName ?? 'Current Organisation'
-                  })
+                  setExportTarget({ scope: 'organisation', label: orgName ?? 'Organisation' })
                 }
                 onSaveGeneralInfo={async (payload) => {
                   if (!orgId) return;
@@ -6887,18 +6908,26 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
               />
             ) : safeTab === 'billing' ? (
-              <OrgSubscriptionBillingPanel
-                billing={orgBillingStatus}
-                loading={orgBillingLoading}
+              <BillingSettings
+                orgId={orgId!}
                 role={role}
                 isOffline={isOffline}
+                isDesktop={Boolean(desktopBridge)}
+                notice={accountNotice}
+                onStatus={setOrgBillingStatus}
+                onManageMembers={() => setRoute({ view: 'people' })}
               />
             ) : (
-              <OrgManagementPanel
+              <OrganisationManagement
+                orgId={orgId!}
                 orgName={orgName ?? ''}
+                membershipId={membershipId!}
                 isPrimaryOwner={isPrimaryOwner}
-                orgLifecycle={orgLifecycle}
                 isOffline={isOffline}
+                readOnly={orgLifecycle !== 'active'}
+                notice={accountNotice}
+                onExport={() => setExportTarget({ scope: 'organisation', label: orgName ?? 'Organisation' })}
+                onAuthorityChanged={reloadAuthority}
               />
             )}
           </section>
@@ -7279,36 +7308,28 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-                <ProfileAccountSecurityPanel
-                  userEmail={userEmail}
-                  roleLabel={
-                    role === 'owner'
-                      ? isPrimaryOwner
-                        ? 'Primary Owner'
-                        : 'Owner'
-                      : role === 'admin'
-                        ? 'Admin'
-                        : 'Member'
-                  }
+                {orgId ? <OwnershipRequests orgId={orgId} orgName={orgName ?? 'this Organisation'} isOffline={isOffline} onAccepted={reloadAuthority} /> : null}
+                <AccountSecurity
+                  email={userEmail}
+                  roleLabel={role === 'owner' ? (isPrimaryOwner ? 'Primary Owner' : 'Owner') : role === 'admin' ? 'Admin' : 'Member'}
                   orgName={orgName}
-                  sessions={profileSessions}
                   isPrimaryOwner={isPrimaryOwner}
                   isOffline={isOffline}
-                  onLeaveOrg={
-                    orgId
-                      ? () => {
-                          setLeaveOrgError(null);
-                          setLeaveOrgConfirmOpen(true);
-                        }
-                      : undefined
-                  }
-                  onOpenPersonalExport={() =>
-                    setExportDialog({
-                      open: true,
-                      scope: 'personal',
-                      targetLabel: `${userEmail} (Personal Account)`
-                    })
-                  }
+                  methods={signInMethods}
+                  desktop={desktopBridge}
+                  notice={accountNotice}
+                  startProviderProof={startProviderProof}
+                  onAccountChanged={async () => {
+                    const fresh = await webApiClient.getBootstrap();
+                    setBootstrap(fresh);
+                    setUserEmail(fresh.account.canonicalEmail);
+                    setProfileProviderIdentity(fresh.account.providerIdentity ?? null);
+                  }}
+                  onLeaveOrg={orgId ? () => { setLeaveOrgError(null); setLeaveOrgConfirmOpen(true); } : undefined}
+                  onOpenPersonalExport={() => setExportTarget({ scope: 'personal', label: userEmail })}
+                  onOpenOwnership={() => setRoute({ view: 'org_settings', tab: 'management' })}
+                  onOpenConnections={role === 'member' ? undefined : () => setRoute({ view: 'org_settings', tab: 'connections' })}
+                  onAccountDeleted={() => handleSignOut()}
                 />
                 {leaveOrgError ? (
                   <div role="alert" style={{ fontSize: '13px', color: 'var(--cw-status-danger-text)' }}>
@@ -7341,13 +7362,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                         setActiveThreadIdByScope({});
                         setAskOpen(false);
                         clearOfflineSessionHint();
-                        if (accountIdState && orgId) {
-                          try {
-                            sessionStorage.removeItem(`cwos_ask_threads_v1:${accountIdState}:${orgId}`);
-                          } catch {
-                            // Ignore storage error
-                          }
-                        }
 
                         setMembershipId(null);
                         const freshBoot = await webApiClient.getBootstrap();
@@ -7769,6 +7783,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   return (
     <LayoutContext.Provider value={layoutStore}>
     <ComposerAttachmentsContext.Provider value={composerAttachments}>
+    <ReauthenticationProvider
+      methods={signInMethods}
+      desktop={desktopBridge}
+      returnTo={route.view === 'org_settings' && (route.tab === 'management' || route.tab === 'billing') ? route.tab : 'security'}
+      startProviderProof={startProviderProof}
+    >
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <GlobalHeader
         orgName={orgName ?? ''}
@@ -8230,12 +8250,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         </form>
       </Dialog>
 
-      <DataExportDialog
-        open={exportDialog.open}
-        scope={exportDialog.scope}
-        targetLabel={exportDialog.targetLabel}
-        onClose={() => setExportDialog((prev) => ({ ...prev, open: false }))}
-      />
+      {reminderDraft ? (
+        <ReminderEditor reminder={null} draft={reminderDraft} people={schedulePeople} projects={taskProjects} fixedProjectId={null} actions={reminderActions} onClose={() => setReminderDraft(null)} />
+      ) : null}
+      <ExportDialog target={exportTarget} onClose={() => setExportTarget(null)} />
 
       <OwnerExpiryReminderModal
         reminder={
@@ -8325,6 +8343,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         />
       ) : null}
     </div>
+    </ReauthenticationProvider>
     </ComposerAttachmentsContext.Provider>
     </LayoutContext.Provider>
   );

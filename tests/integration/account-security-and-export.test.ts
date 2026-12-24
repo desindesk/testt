@@ -5,6 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseService, JsonWebKeyWithKid, createConfiguredNestApp } from '@cwos/api';
 import { invokeNestHttp } from './http-harness';
 
+/** A response body. Each assertion says what it expects of it. */
+type Json = ReturnType<typeof JSON.parse>;
+
 const kp = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk: JsonWebKeyWithKid = { ...(kp.publicKey.export({ format: 'jwk' }) as crypto.JsonWebKey), kid: 'acct-1', alg: 'RS256', use: 'sig', kty: 'RSA' };
 
@@ -64,7 +67,7 @@ describe('Account security, saved conversations and data export', () => {
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     });
     return { status: res.status, body: res.bodyBuffer.subarray(0, 2).toString() === 'PK' ? res.bodyBuffer : ((await res.json().catch(() => null)) as never) } as {
-      status: number; body: any;
+      status: number; body: Json;
     };
   };
   const signUp = async (email: string): Promise<Person> => {

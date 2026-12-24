@@ -11,7 +11,9 @@ const EvidenceSchema = z.object({
   sourceRecordId: z.string().max(100),
   projectId: z.string().uuid().optional(),
   sourceTitle: z.string().max(500).optional(),
-  citableExcerptOrField: z.string().max(2000).nullable().optional()
+  citableExcerptOrField: z.string().max(2000).nullable().optional(),
+  section: z.enum(['work_space', 'project_documents', 'project_library', 'organisation_library']).optional(),
+  startsAt: z.string().max(40).optional()
 });
 const TurnSchema = z.object({
   id: z.string().uuid(),
@@ -19,6 +21,8 @@ const TurnSchema = z.object({
   askedAt: z.string().datetime().optional(),
   answer: z.string().max(20_000).optional(),
   fileNames: z.array(z.string().max(300)).max(10).optional(),
+  /** The app was not shown this answer. Saving the conversation must not replace the stored one with the gap. */
+  redacted: z.boolean().optional(),
   evidence: z.array(EvidenceSchema).max(100)
 });
 export const SaveConversationSchema = z.object({
@@ -27,7 +31,7 @@ export const SaveConversationSchema = z.object({
   turns: z.array(TurnSchema).max(100)
 });
 type SaveConversation = z.infer<typeof SaveConversationSchema>;
-type Turn = z.infer<typeof TurnSchema> & { redacted?: boolean };
+type Turn = z.infer<typeof TurnSchema>;
 
 const KEEP = 500;
 
@@ -110,13 +114,19 @@ export class AskConversationsService {
 
   async save(auth: AuthenticatedRequestContext, id: string, input: SaveConversation) {
     const actor = this.policy.toActorContext(auth);
+    let turns = input.turns;
+    if (turns.some((turn) => turn.redacted)) {
+      const stored = (await this.db.query<{ turns: Turn[] }>(
+        `SELECT turns FROM ask_conversations WHERE id = $1 AND account_id = $2 AND org_id = $3`, [id, actor.accountId, actor.orgId])).rows[0]?.turns ?? [];
+      turns = turns.map((turn) => (turn.redacted ? stored.find((known) => known.id === turn.id) ?? { ...turn, redacted: undefined } : turn));
+    }
     const res = await this.db.query<{ id: string }>(
       `INSERT INTO ask_conversations (id, org_id, account_id, scope_key, title, turns)
        VALUES ($1, $2, $3, $4, $5, $6::jsonb)
        ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, turns = EXCLUDED.turns, updated_at = now()
          WHERE ask_conversations.account_id = $3 AND ask_conversations.org_id = $2
        RETURNING id`,
-      [id, actor.orgId, actor.accountId, input.scopeKey, input.title, JSON.stringify(input.turns)]
+      [id, actor.orgId, actor.accountId, input.scopeKey, input.title, JSON.stringify(turns)]
     );
     if (!res.rows[0]) throw new DomainError('NOT_FOUND', 'Conversation not found');
     return { id };

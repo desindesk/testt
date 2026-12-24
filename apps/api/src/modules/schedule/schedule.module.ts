@@ -529,13 +529,8 @@ export class ScheduleService {
       [actor.orgId, itemId, actor.accountId]
     );
 
-    const attachments = await this.db.query<{ id: string; source_identity_id: string; display_name_snapshot: string }>(
-      `SELECT id, source_identity_id, display_name_snapshot FROM schedule_attachments WHERE org_id = $1 AND schedule_item_id = $2 ORDER BY created_at`,
-      [actor.orgId, itemId]);
-
     return {
       item,
-      attachments: attachments.rows.map((a) => ({ id: a.id, sourceIdentityId: a.source_identity_id, displayName: a.display_name_snapshot })),
       reminders: reminders.rows.map((r) => ({
         id: r.id,
         reminderKind: r.reminder_kind,

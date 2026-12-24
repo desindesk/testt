@@ -117,6 +117,13 @@ async function main() {
       return;
     }
 
+    if (req.method === 'POST' && reqUrl.pathname === '/__test/expire-reauthentication') {
+      await db.query(`UPDATE auth_sessions SET reauthenticated_at = now() - interval '1 hour'`);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
     if (req.method === 'POST' && reqUrl.pathname === '/__test/update-org-identity') {
       const { orgId, displayName, logoUrl } = body as unknown as {
         orgId: string;

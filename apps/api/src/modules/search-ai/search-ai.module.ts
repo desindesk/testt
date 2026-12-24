@@ -23,6 +23,7 @@ import { InspectedFile, extractText, inspectFile } from '../../common/files/file
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { AuthRateLimitService } from '../identity/auth-rate-limit.service';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { ScheduleMeetingsModule, ScheduleService } from '../schedule/schedule.module';
 import { TaskCoreModule, TaskCoreService } from '../tasks/task-core.service';
 
 export interface OpenAiAdapterOptions {
@@ -298,6 +299,7 @@ export class SearchAiService {
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
     private readonly aiAdapter: OpenAiAdapterBoundary,
+    private readonly schedule: ScheduleService,
     private readonly taskCore: TaskCoreService,
     private readonly limits: AuthRateLimitService,
     private readonly usage: AiUsageService
@@ -600,6 +602,7 @@ export class SearchAiService {
         projectId: doc.project_id,
         sourceTitle: doc.display_name,
         sourceVersion: 'project_documents:v1',
+        section: 'project_documents',
         indexedAt: new Date(doc.last_verified_at).toISOString(),
         coverageStatus: 'partial',
         authorizationCheckedAt: nowIso,
@@ -662,6 +665,7 @@ export class SearchAiService {
         projectId: lib.project_id ?? undefined,
         sourceTitle: lib.display_name,
         sourceVersion: `${lib.section_scope}:v1`,
+        section: lib.section_scope,
         indexedAt: new Date(lib.last_verified_at).toISOString(),
         coverageStatus: 'partial',
         authorizationCheckedAt: nowIso,
@@ -824,6 +828,7 @@ export class SearchAiService {
         sourceTitle: ws.display_name,
         referenceNumber: ws.reference_number,
         sourceVersion: 'work_space:v1',
+        section: 'work_space',
         indexedAt: new Date(ws.last_verified_at).toISOString(),
         coverageStatus: supported ? 'partial' : 'unsupported',
         authorizationCheckedAt: nowIso,
@@ -900,55 +905,39 @@ export class SearchAiService {
       });
     }
 
-    // Authorised Schedule Events & Meetings (Phase 22 §11)
-    const schedRows = await this.db.query<{
-      id: string;
-      item_kind: 'event' | 'meeting';
-      project_id: string | null;
-      title: string;
-      description: string | null;
-      agenda_text: string | null;
-      starts_at: string;
-      organizer_membership_id: string;
-      row_revision: string;
-      updated_at: string;
-    }>(
-      `SELECT id, item_kind, project_id, title, description, agenda_text,
-              starts_at::text, organizer_membership_id, row_revision::text, updated_at::text
+    // Events and Meetings, through the same access check as Schedule: own, invited, Organisation-wide and Project items.
+    const schedRows = await this.db.query<{ id: string; series_id: string | null; in_minutes: boolean }>(
+      `SELECT id, series_id, title NOT ILIKE $3 AND minutes_text ILIKE $3 AS in_minutes
          FROM continuity_schedule_items
-        WHERE org_id = $1
-          AND lifecycle = 'active'
-          AND ($2::uuid IS NULL OR project_id = $2::uuid)
-          AND (
-            title ILIKE '%' || $3 || '%'
-            OR coalesce(description, '') ILIKE '%' || $3 || '%'
-            OR coalesce(agenda_text, '') ILIKE '%' || $3 || '%'
-          )
-        LIMIT 20`,
-      [actor.orgId, input.projectId ?? null, input.query]
+        WHERE org_id = $1 AND lifecycle = 'active' AND ($2::uuid IS NULL OR project_id = $2::uuid)
+          AND (title ILIKE $3 OR description ILIKE $3 OR agenda_text ILIKE $3 OR minutes_text ILIKE $3 OR location ILIKE $3)
+        -- The next date first, then the most recent past one, so a series is found by the date that matters.
+        ORDER BY (ends_at < now()), abs(extract(epoch FROM starts_at - now())) LIMIT 300`,
+      [actor.orgId, input.projectId ?? null, `%${input.query}%`]
     );
-    for (const s of schedRows.rows) {
-      if (s.project_id) {
-        const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(
-          null,
-          auth,
-          s.project_id
-        );
-        if (effective.level === 'none' || projectLifecycle === 'trashed') continue;
-      } else if (s.organizer_membership_id !== actor.membershipId) {
-        continue;
-      }
+    const foundSeries = new Set<string>();
+    let scheduleHits = 0;
+    for (const row of schedRows.rows) {
+      if (scheduleHits >= 20) break;
+      if (row.series_id && foundSeries.has(row.series_id)) continue;
+      const found = await this.schedule.getItem(auth, row.id).catch(() => null);
+      if (!found) continue;
+      const { item } = found;
+      if (row.series_id) foundSeries.add(row.series_id);
+      scheduleHits += 1;
+      const kind = item.itemKind === 'meeting' ? 'Meeting' : 'Event';
       evidence.push({
-        sourceType: s.item_kind === 'meeting' ? 'meeting' : 'event',
-        sourceRecordId: s.id,
-        projectId: s.project_id ?? undefined,
-        sourceTitle: s.title,
-        sourceVersion: `${s.item_kind}:rev:${s.row_revision}`,
-        indexedAt: new Date(s.updated_at).toISOString(),
+        sourceType: item.itemKind,
+        sourceRecordId: item.id,
+        projectId: item.projectId ?? undefined,
+        sourceTitle: item.title,
+        sourceVersion: `${item.itemKind}:rev:${item.rowRevision}`,
+        indexedAt: nowIso,
         coverageStatus: 'complete',
         authorizationCheckedAt: nowIso,
-        citableExcerptOrField: `${s.item_kind === 'meeting' ? 'Meeting' : 'Event'}: ${s.title} (${s.starts_at.slice(0, 16).replace('T', ' ')})`,
-        matchReason: `Matched ${s.item_kind === 'meeting' ? 'Meeting' : 'Schedule Event'}`,
+        startsAt: item.isAllDay ? item.allDayStartDate! : new Date(item.startsAt).toISOString(),
+        citableExcerptOrField: `${kind}: ${item.title}${row.in_minutes ? ' (found in the minutes)' : ''}`,
+        matchReason: `Matched ${kind}`,
         untrustedData: true
       });
     }
@@ -1097,7 +1086,7 @@ export class SearchAiService {
 
     const { usage, ...synthesis } = await this.aiAdapter.synthesiseGroundedAnswer({
       question: input.query,
-      evidence
+      evidence: evidence.map((e) => (e.startsAt ? { ...e, citableExcerptOrField: `${e.citableExcerptOrField} (starts ${e.startsAt}${e.startsAt.length > 10 ? ' UTC' : ''})` } : e))
     });
     if (usage) await this.usage.record(actor, 'ask', input.requestId, [input.query, input.projectId ?? null], usage);
 
@@ -1157,7 +1146,7 @@ export class SearchAiController {
 }
 
 @Module({
-  imports: [PolicyModule, TaskCoreModule],
+  imports: [PolicyModule, TaskCoreModule, ScheduleMeetingsModule],
   controllers: [SearchAiController],
   providers: [SearchAiService, OpenAiAdapterBoundary, AiUsageService, AuthRateLimitService],
   exports: [SearchAiService, OpenAiAdapterBoundary, AiUsageService]

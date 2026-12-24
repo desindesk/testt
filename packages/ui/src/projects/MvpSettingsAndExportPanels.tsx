@@ -61,7 +61,9 @@ export const OrgSubscriptionBillingPanel: React.FC<{
   /** Resolves to false when the person changed their mind. Offered to Owners only. */
   onCancelSubscription?: () => Promise<boolean>;
   onManageMembers?: () => void;
-}> = ({ billing, loading, role, isOffline, details = EMPTY_BILLING_DETAILS, onSaveDetails, onCancelSubscription, onManageMembers }) => {
+  /** Opens the payment provider's page for the plan, card and invoices. */
+  onManagePlan?: () => Promise<void>;
+}> = ({ billing, loading, role, isOffline, details = EMPTY_BILLING_DETAILS, onSaveDetails, onCancelSubscription, onManageMembers, onManagePlan }) => {
   const [draft, setDraft] = useState<BillingDetails | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -108,6 +110,9 @@ export const OrgSubscriptionBillingPanel: React.FC<{
             ? 'Plan and payment changes open with the payment provider.'
             : 'Online payment is not set up for this installation, so a plan cannot be bought here yet. Nothing is charged.'}
         </div>
+        {billing?.onlinePaymentReady && onManagePlan ? (
+          <div><Button variant="primary" size="sm" disabled={isOffline} onClick={() => { setMessage(null); onManagePlan().catch(fail); }}>Manage Plan and Payment</Button></div>
+        ) : null}
         {role === 'owner' && paid && !billing?.cancelAtPeriodEnd && onCancelSubscription ? (
           <div>
             <Button variant="secondary" size="sm" disabled={isOffline} onClick={() => setCancelling(true)}>Cancel Subscription</Button>

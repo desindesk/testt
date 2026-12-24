@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
-import { Button, LoadingSpinner, SemanticBanner, Sparkle, TextField } from '@cwos/ui';
+import { Button, LoadingSpinner, SemanticBanner, Sparkle, TextField, formatDate, formatDateTime } from '@cwos/ui';
 import { Button as AntButton } from 'antd';
 import { stripRichTextToPlainText } from '@cwos/domain';
+import type { SearchEvidence } from './api/client';
 
 /** Notes are stored as rich text. The API keeps their markup so the AI boundary can escape it; people read plain text. */
 const readableExcerpt = (excerpt: string) =>
   stripRichTextToPlainText(excerpt.replace(/<[^>]*$/, '')).replace(/\s+/g, ' ');
 
-export interface ConversationEvidenceItem {
-  sourceType?: string;
-  sourceRecordId: string;
-  projectId?: string;
-  sourceTitle?: string;
-  citableExcerptOrField?: string | null;
-}
+export type ConversationEvidenceItem = SearchEvidence;
+const OPEN_LABEL: Record<string, string> = {
+  task: 'Open Task', project: 'Open Project', project_about: 'Open Project', project_note: 'Open Project Notes', note_attachment: 'Open Project Notes', meeting: 'Open Meeting', event: 'Open Event',
+  file_metadata: 'Open File', file_content: 'Open File', member: 'Open People', team: 'Open People', person_contact: 'Open Contacts', company_contact: 'Open Contacts', personal_board: 'Open Board'
+};
+const startText = (at: string) => (at.length === 10 ? `${formatDate(at)}, all day` : formatDateTime(at));
 
 export interface ConversationTurn {
   id: string;
@@ -21,9 +21,18 @@ export interface ConversationTurn {
   askRequested: boolean;
   /** Names only. The files themselves are never kept with the conversation. */
   fileNames?: string[];
-  status: 'history' | 'loading' | 'ready' | 'offline' | 'restricted_ai' | 'error' | 'cancelled';
+  /** `saved` is an answer from an earlier visit. It is a snapshot, never presented as current. */
+  status: 'saved' | 'loading' | 'ready' | 'offline' | 'restricted_ai' | 'error' | 'cancelled';
   answer?: string;
+  askedAt?: string;
+  /** The server left out this answer, because access to something it used has ended. */
+  redacted?: boolean;
   evidence: ConversationEvidenceItem[];
+  /** Answered by fixed rules or by opening a form, so there are no results to ask about. */
+  direct?: boolean;
+  offerBrief?: boolean;
+  /** Brief Me and What Needs Attention? show the same records in groups. */
+  sections?: Array<{ label: string; total: number; items: ConversationEvidenceItem[] }>;
   nasDefaultPolicy?: string;
   errorMessage?: string;
 }
@@ -51,8 +60,8 @@ export function WorkspaceConversation({
   onAskTurnAi,
   onCancelTurn,
   onRetryTurn,
-  onOpenProjectSource,
-  onOpenTask
+  onOpenSource,
+  onSubmit
 }: {
   activeThread: ConversationThread | null;
   threads: ConversationThread[];
@@ -68,9 +77,21 @@ export function WorkspaceConversation({
   onAskTurnAi: (threadId: string, turnId: string, query: string, scopeProjectId?: string) => void;
   onCancelTurn: () => void;
   onRetryTurn: (threadId: string, turn: ConversationTurn) => void;
-  onOpenProjectSource?: (projectId: string) => void;
-  onOpenTask?: (taskId: string, projectId: string | null) => void;
+  onOpenSource: (item: ConversationEvidenceItem) => void;
+  onSubmit: (query: string) => void;
 }) {
+  const results = (items: ConversationEvidenceItem[]) => (
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {items.map((item) => (
+        <li key={item.sourceRecordId} className="cw-search-result-card">
+          <span style={{ color: 'var(--cw-text-primary)', fontWeight: 500 }}>
+            {item.citableExcerptOrField ? readableExcerpt(item.citableExcerptOrField) : (item.sourceTitle ?? 'Untitled')}{item.startsAt ? ` · ${startText(item.startsAt)}` : ''}
+          </span>
+          {OPEN_LABEL[item.sourceType ?? ''] ? <Button variant="ghost" size="sm" onClick={() => onOpenSource(item)}>{OPEN_LABEL[item.sourceType!]}</Button> : null}
+        </li>
+      ))}
+    </ul>
+  );
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
 
@@ -142,7 +163,7 @@ export function WorkspaceConversation({
               </div>
 
               <div role="status" style={{ fontSize: '13.5px', color: 'var(--cw-text-secondary)' }}>
-                {turn.status === 'history' ? <span>Submit your search again for current results.</span> : turn.status === 'offline' ? (
+                {turn.status === 'offline' ? (
                   <SemanticBanner tone="warning" title="Offline search boundary">
                     Workspace search needs a connection for live server retrieval; offline access remains scoped to permitted local records only.
                   </SemanticBanner>
@@ -170,37 +191,24 @@ export function WorkspaceConversation({
                         title="AI processing is unavailable while this organisation is read-only. Existing search results remain accessible below."
                       />
                     ) : null}
+                    {turn.status === 'saved' ? (
+                      <span data-testid="saved-answer-note" style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)', fontSize: '12px' }}>
+                        {turn.redacted ? 'This answer was removed, because you no longer have access to something it used.' : `Answer from ${turn.askedAt ? formatDateTime(turn.askedAt) : 'an earlier visit'}. It may be out of date.`}
+                        <Button size="sm" variant="secondary" disabled={offline} onClick={() => onRetryTurn(activeThread.id, turn)}>Search again</Button>
+                      </span>
+                    ) : null}
                     {turn.answer ? <p style={{ margin: 0, color: 'var(--cw-text-primary)' }}>{turn.answer}</p> : null}
-                    {turn.evidence.length > 0 ? (
-                      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        {turn.evidence.map((item) => (
-                          <li key={item.sourceRecordId} className="cw-search-result-card">
-                            <span style={{ color: 'var(--cw-text-primary)', fontWeight: 500 }}>
-                              {item.citableExcerptOrField ? readableExcerpt(item.citableExcerptOrField) : (item.sourceTitle ?? item.sourceRecordId)}
-                            </span>
-                            {item.sourceType === 'task' && onOpenTask ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => onOpenTask(item.sourceRecordId, item.projectId ?? null)}
-                              >
-                                Open Task
-                              </Button>
-                            ) : item.projectId && onOpenProjectSource ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => onOpenProjectSource(item.projectId!)}
-                              >
-                                Open Project
-                              </Button>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
+                    {turn.sections ? turn.sections.map((section) => (
+                      <section key={section.label} aria-label={section.label}>
+                        <h3 style={{ margin: '4px 0', fontSize: '13px', color: 'var(--cw-text-primary)' }}>{section.label} ({section.total})</h3>
+                        {results(section.items)}
+                        {section.total > section.items.length ? <span style={{ fontSize: '12px' }}>And {section.total - section.items.length} more.</span> : null}
+                      </section>
+                    )) : turn.evidence.length > 0 ? (
+                      results(turn.evidence)
+                    ) : turn.redacted || turn.answer ? null : (
                       <p style={{ margin: 0 }}>
-                        No matching project notes. Ask / Search checks only accessible Creative Work OS records and does not search external Gmail or Outlook mailboxes.
+                        Nothing matched these words in the records you can open. Search matches words in names, notes, Tasks, Meetings and files. It does not read Gmail or Outlook.
                       </p>
                     )}
                     {turn.nasDefaultPolicy ? (
@@ -212,7 +220,8 @@ export function WorkspaceConversation({
                 )}
               </div>
 
-              {turn.status === 'loading' || turn.status === 'error' || turn.status === 'cancelled' ? null : (
+              {turn.offerBrief ? <div><Button size="sm" variant="secondary" disabled={offline} onClick={() => onSubmit('Brief Me')}>Brief Me</Button></div> : null}
+              {turn.direct || turn.status === 'loading' || turn.status === 'error' || turn.status === 'cancelled' ? null : (
               <div>
                 <AntButton type="text" className="cw-ai-chip" disabled={turn.askRequested || offline} onClick={() => onAskTurnAi(activeThread.id, turn.id, turn.query, projectId)}>
                   <Sparkle size={13} style={{ color: 'var(--cw-ai)' }} />

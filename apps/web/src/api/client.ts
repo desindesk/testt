@@ -1,5 +1,13 @@
 import type {
   ActiveMemberItem,
+  BillingStatusViewModel,
+  DeletedScheduleItem,
+  MeetingWorkspaceData,
+  NewScheduleReminder,
+  RecordReference,
+  ScheduleAttachment,
+  ScheduleReminder,
+  SendPreview,
   FormerMemberItem,
   ManageInvitationItem,
   ManageMemberItem,
@@ -20,6 +28,7 @@ import type {
   BoardTemplateDefinition,
   PanelLayout,
   ReminderOccurrenceView,
+  RecurrenceScope,
   ScheduleItemSummary,
   ScheduleViewPreferences,
   TaskSummaryRecord,
@@ -69,6 +78,22 @@ export class ApiClientError extends Error {
 
 export interface ProviderProof { code: string; codeVerifier: string; redirectUri: string }
 
+export interface SearchEvidence {
+  sourceType?: string;
+  sourceRecordId: string;
+  projectId?: string;
+  sourceTitle?: string;
+  citableExcerptOrField?: string | null;
+  section?: 'work_space' | 'project_documents' | 'project_library' | 'organisation_library';
+  startsAt?: string;
+}
+export interface WorkOverview {
+  from: string;
+  to: string;
+  timeZone: string;
+  sections: Array<{ label: string; total: number; items: SearchEvidence[] }>;
+}
+
 export interface SavedConversation {
   id: string;
   scopeKey: string;
@@ -76,7 +101,7 @@ export interface SavedConversation {
   updatedAt: string;
   turns: Array<{
     id: string; query: string; askedAt?: string; answer?: string; fileNames?: string[]; redacted?: boolean;
-    evidence: Array<{ sourceType?: string; sourceRecordId: string; projectId?: string; sourceTitle?: string; citableExcerptOrField?: string | null }>;
+    evidence: SearchEvidence[];
   }>;
 }
 
@@ -165,17 +190,16 @@ export const webApiClient = {
     return apiFetch<{
       answer?: string;
       nasDefaultPolicy?: string;
-      evidence: Array<{
-        sourceType: string;
-        sourceRecordId: string;
-        projectId?: string;
-        sourceTitle?: string;
-        citableExcerptOrField?: string | null;
-      }>;
+      evidence: SearchEvidence[];
     }>(
       ask ? '/v1/search/ask' : '/v1/search',
       { method: 'POST', body: JSON.stringify({ query, projectId, requestId: ask ? requestId : undefined }), signal }
     );
+  },
+
+  getWorkOverview(kind: 'brief' | 'attention', projectId: string | undefined, signal: AbortSignal) {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    return apiFetch<WorkOverview>('/v1/search/overview', { method: 'POST', body: JSON.stringify({ kind, projectId, timeZone }), signal });
   },
 
   getEntryConfig(): Promise<{ terms: TermsDocument }> {
@@ -2101,18 +2125,64 @@ export const webApiClient = {
     });
   },
 
-  sendScheduleInvitations(itemId: string) {
-    return apiFetch<{ operationId: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/send`, {
-      method: 'POST',
-      body: '{}'
-    });
+  getScheduleItem(itemId: string) {
+    return apiFetch<{ item: ScheduleItemSummary; reminders: ScheduleReminder[] }>(`/v1/schedule/${encodeURIComponent(itemId)}`);
   },
 
-  updateScheduleRsvp(itemId: string, rsvpStatus: string) {
-    return apiFetch<{ itemId: string; rsvpStatus: string }>(
-      `/v1/schedule/${encodeURIComponent(itemId)}/rsvp`,
-      { method: 'PUT', body: JSON.stringify({ rsvpStatus }) }
-    );
+  previewScheduleSend(itemId: string, recurrenceScope: RecurrenceScope) {
+    return apiFetch<SendPreview>(`/v1/schedule/${encodeURIComponent(itemId)}/send-preview?recurrenceScope=${recurrenceScope}`);
+  },
+
+  sendScheduleInvitations(itemId: string, recurrenceScope: RecurrenceScope) {
+    return apiFetch<{ operationId: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/send`, { method: 'POST', body: JSON.stringify({ recurrenceScope }) });
+  },
+
+  updateScheduleRsvp(itemId: string, rsvpStatus: string, recurrenceScope: RecurrenceScope) {
+    return apiFetch<{ itemId: string; rsvpStatus: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/rsvp`, { method: 'PUT', body: JSON.stringify({ rsvpStatus, recurrenceScope }) });
+  },
+
+  findScheduleConflicts(body: { membershipIds: string[]; startsAt: string; endsAt: string; excludeItemId?: string }) {
+    return apiFetch<{ busyMembershipIds: string[] }>('/v1/schedule/conflicts', { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  listDeletedScheduleItems(projectId: string | null) {
+    return apiFetch<{ items: DeletedScheduleItem[] }>(`/v1/schedule/trash${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`);
+  },
+
+  restoreScheduleItem(itemId: string) {
+    return apiFetch<{ restoredCount: number }>(`/v1/schedule/${encodeURIComponent(itemId)}/restore`, { method: 'POST', body: '{}' });
+  },
+
+  undoConvertToMeeting(itemId: string) {
+    return apiFetch<{ item: ScheduleItemSummary }>(`/v1/schedule/${encodeURIComponent(itemId)}/undo-convert`, { method: 'POST', body: '{}' });
+  },
+
+  takeOverOrganiser(itemId: string) {
+    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/take-over-organiser`, { method: 'POST', body: '{}' });
+  },
+
+  addScheduleReminder(itemId: string, body: NewScheduleReminder) {
+    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/reminders`, { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  removeScheduleReminder(itemId: string, reminderId: string) {
+    return apiFetch<unknown>(`/v1/schedule/${encodeURIComponent(itemId)}/reminders/${encodeURIComponent(reminderId)}`, { method: 'DELETE' });
+  },
+
+  listItemAttachments(itemId: string) {
+    return apiFetch<{ attachments: ScheduleAttachment[] }>(`/v1/schedule/${encodeURIComponent(itemId)}/attachments`);
+  },
+
+  findItemReferences(itemId: string, query: string, withEvents: boolean) {
+    return apiFetch<{ items: RecordReference[] }>(`/v1/schedule/${encodeURIComponent(itemId)}/reference-candidates?q=${encodeURIComponent(query)}${withEvents ? '&events=true' : ''}`);
+  },
+
+  addItemAttachment(itemId: string, inclusionId: string) {
+    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/attachments`, { method: 'POST', body: JSON.stringify({ inclusionId }) });
+  },
+
+  removeItemAttachment(itemId: string, attachmentId: string) {
+    return apiFetch<unknown>(`/v1/schedule/${encodeURIComponent(itemId)}/attachments/${encodeURIComponent(attachmentId)}`, { method: 'DELETE' });
   },
 
   convertEventToMeeting(itemId: string) {
@@ -2122,17 +2192,12 @@ export const webApiClient = {
     );
   },
 
-  cancelScheduleItem(itemId: string) {
-    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/cancel`, {
-      method: 'POST',
-      body: '{}'
-    });
+  cancelScheduleItem(itemId: string, recurrenceScope: RecurrenceScope) {
+    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/cancel`, { method: 'POST', body: JSON.stringify({ recurrenceScope }) });
   },
 
-  trashScheduleItem(itemId: string) {
-    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}`, {
-      method: 'DELETE'
-    });
+  trashScheduleItem(itemId: string, recurrenceScope: RecurrenceScope) {
+    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}?recurrenceScope=${recurrenceScope}`, { method: 'DELETE' });
   },
 
   getScheduleViewPreferences(scope: 'my_work' | 'project') {
@@ -2166,34 +2231,7 @@ export const webApiClient = {
   },
 
   getMeetingWorkspace(meetingId: string) {
-    return apiFetch<{
-      meeting: ScheduleItemSummary;
-      agendaHtml: string;
-      agendaRevision: number;
-      minutesHtml: string;
-      minutesRevision: number;
-      conflictRevisions: Array<{
-        id: string;
-        docKind: 'agenda' | 'minutes';
-        revision: number;
-        contentHtml: string;
-        createdAt: string;
-      }>;
-      relatedTasks: TaskSummaryRecord[];
-      attachments: Array<{
-        id: string;
-        sourceIdentityId: string;
-        displayName: string;
-        createdAt: string;
-      }>;
-      relatedItems: Array<{
-        id: string;
-        targetKind: string;
-        targetId: string;
-        displayLabel: string;
-        createdAt: string;
-      }>;
-    }>(`/v1/meetings/${encodeURIComponent(meetingId)}`, { method: 'GET' });
+    return apiFetch<MeetingWorkspaceData>(`/v1/meetings/${encodeURIComponent(meetingId)}`, { method: 'GET' });
   },
 
   updateMeetingContent(
@@ -2220,38 +2258,9 @@ export const webApiClient = {
     );
   },
 
-  addMeetingAttachment(
-    meetingId: string,
-    body: { sourceIdentityId?: string | null; displayName: string; externalUrl?: string | null }
-  ) {
-    const sourceIdentityId =
-      body.sourceIdentityId && body.sourceIdentityId.trim().length > 0
-        ? body.sourceIdentityId.trim()
-        : (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `src-${Date.now()}`);
-    return apiFetch<{ id: string }>(
-      `/v1/meetings/${encodeURIComponent(meetingId)}/attachments`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          sourceIdentityId,
-          displayNameSnapshot: body.displayName
-        })
-      }
-    );
-  },
-
-  removeMeetingAttachment(meetingId: string, attachmentId: string) {
-    return apiFetch<{ removedId: string }>(
-      `/v1/meetings/${encodeURIComponent(meetingId)}/attachments/${encodeURIComponent(attachmentId)}`,
-      { method: 'DELETE' }
-    );
-  },
-
   addMeetingRelatedItem(
     meetingId: string,
-    body: { targetKind: string; targetId: string; displayLabel: string }
+    body: { targetKind: string; targetId: string }
   ) {
     return apiFetch<{ id: string }>(
       `/v1/meetings/${encodeURIComponent(meetingId)}/related-items`,
@@ -2281,6 +2290,10 @@ export const webApiClient = {
       method: 'POST',
       body: JSON.stringify(body)
     });
+  },
+
+  updateReminder(reminderId: string, body: Record<string, unknown>) {
+    return apiFetch<{ reminderId: string }>(`/v1/reminders/${encodeURIComponent(reminderId)}`, { method: 'PATCH', body: JSON.stringify(body) });
   },
 
   dismissReminderOccurrence(occurrenceId: string) {
@@ -2686,6 +2699,14 @@ export const webApiClient = {
       `/v1/orgs/${encodeURIComponent(orgId)}/settings/recover-organisation`,
       { method: 'POST', body: '{}' }
     );
+  },
+
+  getBillingStatus() {
+    return apiFetch<BillingStatusViewModel>('/v1/billing/status');
+  },
+
+  openBillingPortal() {
+    return apiFetch<{ url: string }>('/v1/billing/portal', { method: 'POST', body: '{}' });
   },
 
   // ===== Phase 19 — Profile & Account Settings =====

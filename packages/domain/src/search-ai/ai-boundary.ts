@@ -36,6 +36,10 @@ export interface SearchEvidenceRecord {
   coverageStatus: EvidenceCoverageStatus;
   authorizationCheckedAt: string;
   citableExcerptOrField: string | null;
+  /** Where a file is listed, so it can be opened there. */
+  section?: 'work_space' | 'project_documents' | 'project_library' | 'organisation_library';
+  /** An instant, or a plain date for all day. Shown in the reader's own time zone. */
+  startsAt?: string;
   matchReason?: string;
   redactionReason?: string;
   openActionIfCurrentlyAuthorized?: string | null;

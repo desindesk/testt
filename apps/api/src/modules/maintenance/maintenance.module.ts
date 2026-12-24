@@ -7,6 +7,8 @@ import { ScheduleMeetingsModule, ScheduleService } from '../schedule/schedule.mo
 
 const FREQUENT_MS = 20_000;
 const HOURLY_MS = 60 * 60_000;
+/** Payment and security records are kept for legal and safety reasons. They hold no work content. */
+const KEPT_AFTER_DELETION = new Set(['memberships', 'org_billing_subscriptions', 'billing_events', 'audit_events']);
 
 /**
  * Work that happens because time passes, not because someone pressed a button: due reminders, trial and deletion deadlines,
@@ -125,11 +127,40 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
           WHERE lifecycle = 'pending_deletion' AND deletion_recovery_deadline <= $1::timestamptz RETURNING id, deletion_requested_by_account_id`, [nowIso]);
       for (const org of due.rows) {
         await tx.query(`UPDATE memberships SET state = 'former', ended_at = now(), updated_at = now() WHERE org_id = $1 AND state = 'active'`, [org.id]);
+        await this.deleteOrganisationData(tx, org.id);
         await this.auditJobs.appendAudit(tx, {
           orgId: org.id, actorAccountId: org.deletion_requested_by_account_id, targetKind: 'organisation', targetId: org.id, action: 'organisation_deleted'
         });
       }
     });
+  }
+
+  /**
+   * Deletes everything that belongs to the Organisation. What stays is the empty Organisation row, the ended memberships,
+   * payment records and the security log. Tables that depend on each other are retried until none is left; anything that
+   * still refuses undoes the whole deletion, so it is never half done and never reported as done.
+   */
+  private async deleteOrganisationData(tx: SqlExecutor, orgId: string) {
+    let tables = (await tx.query<{ name: string }>(
+      `SELECT c.table_name AS name FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
+        WHERE c.table_schema = 'public' AND c.column_name = 'org_id' AND t.table_type = 'BASE TABLE'`)).rows.map((r) => r.name).filter((name) => !KEPT_AFTER_DELETION.has(name));
+    while (tables.length) {
+      const blocked: string[] = [];
+      for (const table of tables) {
+        await tx.query('SAVEPOINT purge');
+        try {
+          await tx.query(`DELETE FROM "${table}" WHERE org_id = $1`, [orgId]);
+          await tx.query('RELEASE SAVEPOINT purge');
+        } catch (error) {
+          await tx.query('ROLLBACK TO SAVEPOINT purge');
+          if ((error as { code?: string }).code !== '23503') throw error;
+          blocked.push(table);
+        }
+      }
+      if (blocked.length === tables.length) throw new Error(`Could not delete ${blocked.join(', ')}`);
+      tables = blocked;
+    }
+    await tx.query(`UPDATE organisations SET display_name = 'Deleted Organisation', updated_at = now() WHERE id = $1`, [orgId]);
   }
 
   /**

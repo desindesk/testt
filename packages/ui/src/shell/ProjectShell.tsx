@@ -1,3 +1,4 @@
+import { OverflowMenu, type MenuAction } from '../components/OverflowMenu';
 import React from 'react';
 import { Button } from '../components/Button';
 import { useTabOrder } from '../components/CustomPanels';
@@ -20,6 +21,8 @@ export interface ProjectShellProps {
   projectName: string;
   activeDestination: ProjectDestination;
   dashboardOpen: boolean;
+  /** Less frequent actions on the Project itself. */
+  actions?: MenuAction[];
   onOpenDashboard: () => void;
   onCloseDashboard: () => void;
   onSelectDestination: (dest: ProjectDestination) => void;
@@ -52,6 +55,7 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
   projectName,
   activeDestination,
   dashboardOpen,
+  actions = [],
   onOpenDashboard,
   onCloseDashboard,
   onSelectDestination,
@@ -95,6 +99,7 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
             ← Back to Project
           </Button>
         )}
+        {actions.length ? <OverflowMenu label={`Actions for ${projectName}`} actions={actions} /> : null}
       </div>
     </div>
 

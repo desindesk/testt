@@ -1256,14 +1256,13 @@ export const AddMeetingRelatedItemRequestSchema = z.object({
     'project_document',
     'schedule_event'
   ]),
-  targetId: z.string().uuid(),
-  displayLabelSnapshot: z.string().trim().max(300).default('')
+  targetId: z.string().uuid()
 });
 export type AddMeetingRelatedItemRequest = z.infer<typeof AddMeetingRelatedItemRequestSchema>;
 
 export const AddMeetingAttachmentRequestSchema = z.object({
-  sourceIdentityId: z.string().uuid(),
-  displayNameSnapshot: z.string().trim().min(1).max(300)
+  /** A file already registered in a Project or the Library. A name on its own is not a file. */
+  inclusionId: z.string().uuid()
 });
 export type AddMeetingAttachmentRequest = z.infer<typeof AddMeetingAttachmentRequestSchema>;
 

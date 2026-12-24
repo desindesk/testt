@@ -37,6 +37,8 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { ItemReferencesModule } from '../schedule/item-references.module';
+import { ItemReferencesService } from '../schedule/item-references.service';
 import { ScheduleMeetingsModule, ScheduleService } from '../schedule/schedule.module';
 import { TasksModule, TasksService } from '../tasks/tasks.module';
 
@@ -46,7 +48,8 @@ export class MeetingsService {
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
     private readonly scheduleService: ScheduleService,
-    private readonly tasksService: TasksService
+    private readonly tasksService: TasksService,
+    readonly references: ItemReferencesService
   ) {}
 
   async listMyWorkMeetings(auth: AuthenticatedRequestContext, includeCancelled = false) {
@@ -105,26 +108,8 @@ export class MeetingsService {
         `SELECT task_id FROM meeting_related_tasks WHERE org_id = $1 AND meeting_id = $2 ORDER BY created_at ASC`,
         [actor.orgId, meetingId]
       ),
-      this.db.query<{ id: string; source_identity_id: string; display_name_snapshot: string; created_at: string }>(
-        `SELECT id, source_identity_id, display_name_snapshot, created_at::text
-           FROM schedule_attachments
-          WHERE org_id = $1 AND schedule_item_id = $2
-          ORDER BY created_at ASC`,
-        [actor.orgId, meetingId]
-      ),
-      this.db.query<{
-        id: string;
-        target_kind: string;
-        target_id: string;
-        display_label_snapshot: string;
-        created_at: string;
-      }>(
-        `SELECT id, target_kind, target_id, display_label_snapshot, created_at::text
-           FROM meeting_related_items
-          WHERE org_id = $1 AND meeting_id = $2
-          ORDER BY created_at ASC`,
-        [actor.orgId, meetingId]
-      )
+      this.references.attachments(auth, meetingId),
+      this.references.related(auth, meetingId)
     ]);
 
     // Hydrate Related Tasks through normal Task permissions (never leak inaccessible Tasks!)
@@ -156,19 +141,8 @@ export class MeetingsService {
         createdAt: r.created_at
       })),
       relatedTasks,
-      attachments: attachRes.rows.map((a) => ({
-        id: a.id,
-        sourceIdentityId: a.source_identity_id,
-        displayName: a.display_name_snapshot,
-        createdAt: a.created_at
-      })),
-      relatedItems: relatedRes.rows.map((r) => ({
-        id: r.id,
-        targetKind: r.target_kind,
-        targetId: r.target_id,
-        displayLabel: r.display_label_snapshot,
-        createdAt: r.created_at
-      }))
+      attachments: attachRes,
+      relatedItems: relatedRes
     };
   }
 
@@ -288,68 +262,6 @@ export class MeetingsService {
     return { removedTaskId: taskId, underlyingTaskPreserved: true };
   }
 
-  async addAttachment(
-    auth: AuthenticatedRequestContext,
-    meetingId: string,
-    input: AddMeetingAttachmentRequest
-  ) {
-    const actor = this.policy.toActorContext(auth);
-    const { item } = await this.scheduleService.getItem(auth, meetingId);
-    if (!item.permissions.canEdit) {
-      throw new DomainError('FORBIDDEN', 'You do not have permission to add attachments');
-    }
-    const id = crypto.randomUUID();
-    await this.db.query(
-      `INSERT INTO physical_source_identities (
-         id, org_id, provider_kind, provider_object_id, last_verified_name
-       )
-       VALUES ($1, $2, 'local_fs', $3, $4)
-       ON CONFLICT (id) DO NOTHING`,
-      [input.sourceIdentityId, actor.orgId, `meeting-upload:${input.sourceIdentityId}`, input.displayNameSnapshot]
-    );
-    await this.db.query(
-      `INSERT INTO schedule_attachments (id, org_id, schedule_item_id, source_identity_id, display_name_snapshot, created_by_account_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (schedule_item_id, source_identity_id) DO NOTHING`,
-      [id, actor.orgId, meetingId, input.sourceIdentityId, input.displayNameSnapshot, actor.accountId]
-    );
-    return { id, sourceIdentityId: input.sourceIdentityId };
-  }
-
-  async removeAttachment(auth: AuthenticatedRequestContext, meetingId: string, attachmentId: string) {
-    const actor = this.policy.toActorContext(auth);
-    const { item } = await this.scheduleService.getItem(auth, meetingId);
-    if (!item.permissions.canEdit) {
-      throw new DomainError('FORBIDDEN', 'You do not have permission to remove attachments');
-    }
-    // Never deletes the physical file!
-    await this.db.query(
-      `DELETE FROM schedule_attachments WHERE id = $1 AND schedule_item_id = $2 AND org_id = $3`,
-      [attachmentId, meetingId, actor.orgId]
-    );
-    return { removedAttachmentId: attachmentId, physicalFilePreserved: true };
-  }
-
-  async addRelatedItem(
-    auth: AuthenticatedRequestContext,
-    meetingId: string,
-    input: AddMeetingRelatedItemRequest
-  ) {
-    const actor = this.policy.toActorContext(auth);
-    const { item } = await this.scheduleService.getItem(auth, meetingId);
-    if (!item.permissions.canEdit) {
-      throw new DomainError('FORBIDDEN', 'You do not have permission to add Related items');
-    }
-    const id = crypto.randomUUID();
-    await this.db.query(
-      `INSERT INTO meeting_related_items (id, org_id, meeting_id, target_kind, target_id, display_label_snapshot, created_by_account_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (meeting_id, target_kind, target_id) DO NOTHING`,
-      [id, actor.orgId, meetingId, input.targetKind, input.targetId, input.displayLabelSnapshot, actor.accountId]
-    );
-    return { id, targetKind: input.targetKind, targetId: input.targetId };
-  }
-
   async removeRelatedItem(auth: AuthenticatedRequestContext, meetingId: string, relatedId: string) {
     const actor = this.policy.toActorContext(auth);
     const { item } = await this.scheduleService.getItem(auth, meetingId);
@@ -420,7 +332,7 @@ export class MeetingsController {
     @Body(new ZodValidationPipe(AddMeetingAttachmentRequestSchema))
     body: AddMeetingAttachmentRequest
   ) {
-    return this.meetingsService.addAttachment(auth, meetingId, body);
+    return this.meetingsService.references.addAttachment(auth, meetingId, body.inclusionId);
   }
 
   @Delete(':meetingId/attachments/:attachmentId')
@@ -429,7 +341,7 @@ export class MeetingsController {
     @Param('meetingId') meetingId: string,
     @Param('attachmentId') attachmentId: string
   ) {
-    return this.meetingsService.removeAttachment(auth, meetingId, attachmentId);
+    return this.meetingsService.references.removeAttachment(auth, meetingId, attachmentId);
   }
 
   @Post(':meetingId/related-items')
@@ -439,7 +351,7 @@ export class MeetingsController {
     @Body(new ZodValidationPipe(AddMeetingRelatedItemRequestSchema))
     body: AddMeetingRelatedItemRequest
   ) {
-    return this.meetingsService.addRelatedItem(auth, meetingId, body);
+    return this.meetingsService.references.addRelated(auth, meetingId, body);
   }
 
   @Delete(':meetingId/related-items/:relatedId')
@@ -468,7 +380,7 @@ export class ProjectMeetingsController {
 }
 
 @Module({
-  imports: [PolicyModule, ScheduleMeetingsModule, TasksModule],
+  imports: [PolicyModule, ScheduleMeetingsModule, ItemReferencesModule, TasksModule],
   controllers: [MeetingsController, ProjectMeetingsController],
   providers: [MeetingsService],
   exports: [MeetingsService]

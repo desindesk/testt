@@ -22,14 +22,16 @@ export interface AskSearchComposerProps {
 
 const DEFAULT_HOME_PLACEHOLDER = 'Ask anything or search your workspace...';
 const DEFAULT_PROJECT_PLACEHOLDER = 'Ask or search this Project…';
-// Search matches words in names, notes and agendas. Keep these to lookups it can answer.
+// Search matches words in names, notes and agendas. Keep these to lookups and overviews it can answer.
 const WORKSPACE_PROMPTS = [
   'Find a drawing by file name…',
   'Find a task by title…',
   'Find a meeting by title or agenda…',
   'Search your project notes…',
   'Find a project document…',
-  'Search across your projects…'
+  'Search across your projects…',
+  'Brief Me',
+  'What Needs Attention?'
 ];
 const PROJECT_PROMPTS = [
   'Find a project drawing by name…',

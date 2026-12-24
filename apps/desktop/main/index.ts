@@ -604,7 +604,9 @@ async function bootstrapDesktopApp(): Promise<void> {
     if (allowed.some((u) => new URL(u).href === url)) await shell.openExternal(url);
   };
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void openLegalDocument(url).catch(() => undefined);
+    // The payment provider's own page is the only other address the app opens in the browser.
+    if (url.startsWith('https://billing.stripe.com/')) void shell.openExternal(url).catch(() => undefined);
+    else void openLegalDocument(url).catch(() => undefined);
     return { action: 'deny' };
   });
 

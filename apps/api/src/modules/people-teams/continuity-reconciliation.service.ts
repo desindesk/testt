@@ -1,5 +1,4 @@
 import { Global, Injectable, Module } from '@nestjs/common';
-import crypto from 'node:crypto';
 import {
   DomainError,
   OrganisationId,

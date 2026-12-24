@@ -7,6 +7,7 @@ export * from './offline/lease';
 export * from './billing/billing';
 export * from './file-engine/file-engine';
 export * from './search-ai/ai-boundary';
+export * from './search-ai/requests';
 export * from './people-teams/people-governance';
 export * from './sync/sync-rules';
 export * from './overview-notes/overview-notes';

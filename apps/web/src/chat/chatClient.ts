@@ -214,7 +214,7 @@ export function createChatClient(accountId: string, orgId: string) {
       const { evidence } = await webApiClient.queryWorkspace(q, undefined, false, AbortSignal.timeout(15_000));
       const kinds: Record<string, ChatReferenceKind> = { project: 'project', task: 'task', meeting: 'meeting', project_note: 'note' };
       const items = evidence.flatMap((item): ChatShareItem[] => {
-        const kind = item.sourceType === 'file_metadata' ? (item.projectId ? 'project_file' : 'library_document') : kinds[item.sourceType];
+        const kind = item.sourceType === 'file_metadata' ? (item.projectId ? 'project_file' : 'library_document') : kinds[item.sourceType ?? ''];
         return kind ? [{ kind, id: item.sourceRecordId, label: item.sourceTitle ?? 'Untitled' }] : [];
       });
       return [...new Map(items.map((i) => [`${i.kind}:${i.id}`, i])).values()];

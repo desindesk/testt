@@ -56,7 +56,7 @@ export const PAGE_TIPS: Record<string, string> = {
   contacts: 'Keep clients, consultants and suppliers here. Contacts cannot sign in or see your Projects.',
   boards: 'Collect references and ideas on a Board. A Board is private until you share it.',
   tasks: 'Tasks from every Project you can open are listed here. Use the filters to narrow them.',
-  schedule: 'Schedule shows Events, Meetings and Task dates. Reminders are private to you.',
+  schedule: 'Schedule shows Events and Meetings. Reminders are private to you.',
   meetings: 'Write the agenda before a Meeting and the minutes after it, in one place.',
   chat: 'Choose New to message a person, a group, a Project or a Team.'
 };
