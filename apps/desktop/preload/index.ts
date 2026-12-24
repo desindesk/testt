@@ -33,6 +33,10 @@ const CHANNELS = {
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
   RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
   SHARE_SOURCES: 'cwos:source:share',
+  READ_LAST_SEEN: 'cwos:seen:read',
+  SAVE_LAST_SEEN: 'cwos:seen:save',
+  LIST_LAST_SEEN: 'cwos:seen:list',
+  FORGET_LAST_SEEN: 'cwos:seen:forget',
   SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
   LOCATE_SOURCE: 'cwos:source:locate',
   LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
@@ -106,6 +110,10 @@ const desktopApi: CreativeWorkDesktopApi = {
   restoreInclusion: (input: { inclusionId: string; contextId: string }) =>
     invoke(CHANNELS.RESTORE_INCLUSION, input),
   shareSources: () => invoke(CHANNELS.SHARE_SOURCES),
+  readLastSeen: (input) => invoke(CHANNELS.READ_LAST_SEEN, input),
+  saveLastSeen: (input) => invoke(CHANNELS.SAVE_LAST_SEEN, input),
+  listLastSeen: () => invoke(CHANNELS.LIST_LAST_SEEN),
+  forgetLastSeen: (input) => invoke(CHANNELS.FORGET_LAST_SEEN, input),
   setSourceVisibility: (input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }) =>
     invoke(CHANNELS.SET_SOURCE_VISIBILITY, input),
   locateSource: (input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }) =>

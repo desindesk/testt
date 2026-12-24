@@ -72,6 +72,8 @@ export interface LocalStoreSession {
   authorizationEpoch?: number;
 }
 
+const pageKey = (url: string) => crypto.createHash('sha256').update(url).digest('hex');
+
 /**
  * Single-writer device-local SQLite persistence coordinator.
  * - Atomically commits (1) local record materialisation, (2) draft revision, (3) pending sync operation.
@@ -321,6 +323,14 @@ export class LocalSqliteStore {
         encrypted_payload TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         PRIMARY KEY (account_id, org_id, record_kind, record_id)
+      );
+      CREATE TABLE IF NOT EXISTS local_last_seen (
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        page TEXT NOT NULL,
+        encrypted_payload TEXT NOT NULL,
+        seen_at TEXT NOT NULL,
+        PRIMARY KEY (account_id, org_id, page)
       );
     `);
 
@@ -1759,6 +1769,8 @@ export class LocalSqliteStore {
           .run(nextCt, session.accountId, s.org_id, s.record_kind, s.record_id);
       }
 
+      // Only copies of what the server has. They fill again with use.
+      this.db.prepare(`DELETE FROM local_last_seen WHERE account_id = ?`).run(session.accountId);
       this.db.exec('COMMIT;');
       this.keyProvider.commitRotatedAccountDataKey(session.accountId, nextKey);
       return { rotatedRecords: rotated };
@@ -3087,6 +3099,45 @@ export class LocalSqliteStore {
         `DELETE FROM local_source_metadata WHERE account_id = ? AND org_id = ? AND inclusion_id = ?`
       )
       .run(session.accountId, session.orgId, inclusionId);
+  }
+
+  /** The last answers of the server, by page. The address is a digest, so it does not name a Project outside the encryption. */
+  saveLastSeen(url: string, body: string): void {
+    const { session, key } = this.getSessionKey();
+    const page = pageKey(url), scope = [session.accountId, session.orgId] as const;
+    this.db.prepare(`INSERT INTO local_last_seen (account_id, org_id, page, encrypted_payload, seen_at) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(account_id, org_id, page) DO UPDATE SET encrypted_payload = excluded.encrypted_payload, seen_at = excluded.seen_at`)
+      .run(...scope, page, encryptPayloadAesGcm(key, `seen:${session.accountId}:${session.orgId}:${page}`, JSON.stringify({ url, body })), new Date().toISOString());
+    this.db.prepare(`DELETE FROM local_last_seen WHERE account_id = ? AND org_id = ? AND page NOT IN (SELECT page FROM local_last_seen WHERE account_id = ? AND org_id = ? ORDER BY seen_at DESC LIMIT 400)`).run(...scope, ...scope);
+  }
+
+  private lastSeenRows(page?: string): Array<{ url: string; body: string; seenAt: string }> {
+    const { session, key } = this.getSessionKey();
+    // Known to be revoked: nothing that was seen before may be shown.
+    if (session.knownRevoked || !this.evaluateCurrentOfflineLease().status.valid) return [];
+    const rows = this.db.prepare(`SELECT page, encrypted_payload, seen_at FROM local_last_seen WHERE account_id = ? AND org_id = ?${page ? ' AND page = ?' : ''}`)
+      .all(session.accountId, session.orgId, ...(page ? [page] : [])) as Array<{ page: string; encrypted_payload: string; seen_at: string }>;
+    return rows.flatMap((row) => {
+      try {
+        return [{ ...JSON.parse(decryptPayloadAesGcm(key, `seen:${session.accountId}:${session.orgId}:${row.page}`, row.encrypted_payload)) as { url: string; body: string }, seenAt: row.seen_at }];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  readLastSeen(url: string) {
+    return this.lastSeenRows(pageKey(url))[0] ?? null;
+  }
+
+  listLastSeen(): string[] {
+    return this.lastSeenRows().map((row) => row.url);
+  }
+
+  forgetLastSeen(urls: readonly string[]): number {
+    const session = this.getActiveSession();
+    const gone = this.db.prepare(`DELETE FROM local_last_seen WHERE account_id = ? AND org_id = ? AND page = ?`);
+    return urls.reduce((count, url) => count + Number(gone.run(session.accountId, session.orgId, pageKey(url)).changes), 0);
   }
 
   /** Registered folders ('source') and folders a person authorised ('location'). They never leave this device. */

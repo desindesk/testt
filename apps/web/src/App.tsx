@@ -4,6 +4,7 @@ import { createChatClient } from './chat/chatClient';
 import { HelpPage } from './help/HelpPage';
 import { helpPageOf, isSettingsRoute, pageOfRoute, pathOfRoute, routeOfPath, type OrgSettingsTab, type ProfileTab, type WorkspaceRoute } from './routes';
 import { listAllSourceEntries } from './api/sourceEntries';
+import { ACCESS_PAGE, SERVER_AWAY, lastSeen } from './offline/lastSeen';
 import { runFileAction } from './api/runFileAction';
 import { fromServerFile, mergeSectionFiles, type SectionConnection, type SectionFile, type ServerSection } from './api/sectionFiles';
 import { WorkspaceFilePicker, type WorkspaceFileRequest } from './ask/WorkspaceFilePicker';
@@ -623,7 +624,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   // One status per list. `scope` is the Project a shared list was last loaded for, so switching
   // Projects shows loading instead of the previous Project's records.
   const [listStates, setListStates] = useState<Record<string, { scope: string; status: 'ready' | 'error' }>>({});
+  const offlineNow = useRef(isOffline);
+  offlineNow.current = isOffline;
   const markList = useCallback((key: string, status: 'ready' | 'error', scope = '') => {
+    // A page this device never saw is not an error. It says that it needs a connection.
+    if (status === 'error' && (offlineNow.current || !navigator.onLine)) return;
     setListStates((prev) => {
       const current = prev[key];
       // A failed refresh keeps records that already loaded.
@@ -933,7 +938,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   /** The Project's folder on another computer, when this one has none for it. */
   const [folderElsewhere, setFolderElsewhere] = useState<{ name: string; connectionId: string } | null>(null);
   /** The last list of each Project during this visit, for the time without a connection. Never written to the device. */
-  const seenFiles = useRef(new Map<string, { entries: WorkSpaceEntryItem[]; connections: WorkSpaceConnectionSummary[]; stages: WorkSpaceApprovedStage[] }>());
   const [notLoadedOffline, setNotLoadedOffline] = useState(false);
   const [projectFacts, setProjectFacts] = useState<ReadonlyMap<string, ProjectFacts>>();
   const [addingToProjects, setAddingToProjects] = useState<WorkSpaceEntryItem[] | null>(null);
@@ -1638,11 +1642,22 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const onOffline = () => setIsOffline(true);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener(SERVER_AWAY, onOffline);
     return () => {
+      window.removeEventListener(SERVER_AWAY, onOffline);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+  // The network can be there while the server is not. It is asked now and then until it answers.
+  useEffect(() => {
+    if (!isOffline) return;
+    const ask = async () => {
+      if (navigator.onLine && (await fetch('/v1/auth/entry-config').catch(() => null))?.ok) setIsOffline(false);
+    };
+    const timer = window.setInterval(() => void ask(), 10_000);
+    return () => clearInterval(timer);
+  }, [isOffline]);
 
   useEffect(() => {
     void probeBrowserPersistenceDiagnostics().then(setPersistenceDiag);
@@ -1921,7 +1936,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const [{ entries }, { connections }, server] = await Promise.all([
       listAllSourceEntries(desktopBridge, { contextId, sectionScope: scope, includeHidden: true }),
       desktopBridge.listSourceConnections({ contextId, sectionScope: scope }),
-      isOffline ? null : fromServer(true).catch(() => null)
+      fromServer(true).catch(() => null)
     ]);
     const merged = mergeSectionFiles({ entries, connections, server, includeHidden, pinnedIds: pinnedSourceEntryIds });
     for (const file of merged.files) if (file.localId) localFileIds.current.set(file.inclusionId, file.localId); else localFileIds.current.delete(file.inclusionId);
@@ -1986,42 +2001,23 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setWorkSpaceActionError(null);
       const open = () => openFilesId.current === contextId;
       try {
-        if (desktopBridge || !isOffline) {
-          const read = await readFiles(contextId, incHidden);
-          if (!open()) return;
-          setWorkSpaceEntries(read.entries);
-          setWorkSpaceConnections(read.connections);
-          if (read.stages) setWorkSpaceApprovedStages(read.stages);
-          setFolderElsewhere(read.elsewhere);
-          if (read.toSend.length) void sendDetails(contextId, read.toSend).then((sent) => { if (sent && open()) void refreshWorkSpaceRef.current(contextId); });
-          setNotLoadedOffline(false);
-          if (!desktopBridge) seenFiles.current.set(contextId, { entries: read.entries, connections: read.connections, stages: read.stages ?? [] });
-        } else {
-          const seen = seenFiles.current.get(contextId);
-          setNotLoadedOffline(!seen);
-          if (!seen) { setWorkSpaceEntries([]); setWorkSpaceConnections([]); }
-          if (seen) {
-            // Changes made offline are in the drafts, on top of the last list.
-            const drafts = new Map(savedDrafts.filter((d) => d.recordKind === 'section_file_context' && d.projectId === contextId).map((d) => [d.id, d]));
-            setWorkSpaceEntries(seen.entries.map((entry) => {
-              const draft = drafts.get(entry.inclusionId);
-              return !draft ? entry : {
-                ...entry, description: draft.content, syncState: draft.syncState,
-                stage: draft.stage !== undefined ? draft.stage : entry.stage, progress: draft.progress !== undefined ? draft.progress : entry.progress,
-                referenceNumber: draft.referenceNumber !== undefined ? draft.referenceNumber : entry.referenceNumber
-              };
-            }));
-            setWorkSpaceConnections(seen.connections);
-            setWorkSpaceApprovedStages(seen.stages);
-          }
-        }
+        const read = await readFiles(contextId, incHidden);
+        if (!open()) return;
+        setWorkSpaceEntries(read.entries);
+        setWorkSpaceConnections(read.connections);
+        if (read.stages) setWorkSpaceApprovedStages(read.stages);
+        setFolderElsewhere(read.elsewhere);
+        if (read.toSend.length && !isOffline) void sendDetails(contextId, read.toSend).then((sent) => { if (sent && open()) void refreshWorkSpaceRef.current(contextId); });
+        setNotLoadedOffline(false);
       } catch (err) {
-        if (open()) setWorkSpaceActionError(err instanceof Error ? err.message : 'The files could not be loaded.');
+        if (!open()) return;
+        if (offlineNow.current || !navigator.onLine) setNotLoadedOffline(true);
+        else setWorkSpaceActionError(err instanceof Error ? err.message : 'The files could not be loaded.');
       } finally {
         if (open()) setWorkSpaceLoading(false);
       }
     },
-    [desktopBridge, isOffline, workSpaceIncludeHidden, savedDrafts, readFiles]
+    [isOffline, workSpaceIncludeHidden, readFiles]
   );
 
   useEffect(() => {
@@ -2045,7 +2041,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     if (!isOffline) {
       void webApiClient.getProject(route.projectId).catch((err) => {
         if (err instanceof ApiClientError && [403, 404].includes(err.statusCode)) {
-          seenFiles.current.delete(route.projectId);
           // A locally saved Project the server has not accepted yet is expected to 404; keep it (local-first).
           setProjects((prev) => prev.filter((p) => p.id !== route.projectId || p.syncState === 'pending_local'));
         }
@@ -2252,6 +2247,35 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     [pendingInviteToken, routeToAuthorizedWorkspace, markList]
   );
 
+  /**
+   * Pages for the time without a connection. After a change of access only those of Projects that are still open stay, and
+   * the pages everyone uses are read ahead. Projects, Boards and Meetings are there once they were opened on this device.
+   */
+  const keptFor = useRef('');
+  const keepPages = useCallback((authority: string, permitted: LocalProject[]) => {
+    const access = `${authority} ${permitted.map((p) => `${p.id}:${p.effectiveAccess ?? ''}`).sort().join()}`;
+    if (keptFor.current === access) return;
+    keptFor.current = access;
+    void (async () => {
+      // Kept on the device too, so a change that happened while the app was closed counts.
+      if ((await lastSeen.read(ACCESS_PAGE)) !== access) {
+        await lastSeen.keepOnly(new Set(permitted.map((p) => p.id)));
+        lastSeen.write(ACCESS_PAGE, access);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      const reads: Array<() => Promise<unknown>> = [
+        () => webApiClient.getScheduleViewPreferences('my_work').then((prefs) => webApiClient.listMyWorkSchedule(prefs.showCancelled)), () => webApiClient.listReminders(),
+        () => webApiClient.listMyWorkMeetings(false).then(async ({ upcoming }) => { for (const meeting of upcoming.slice(0, 5)) await webApiClient.getMeetingWorkspace(meeting.id); }),
+        () => webApiClient.listContactPeople(), () => webApiClient.listContactPeople('active'), () => webApiClient.listContactPeople('archived'), () => webApiClient.listContactCompanies('active'), () => webApiClient.listContactCompanies('archived'), () => webApiClient.listDuplicateFlags(),
+        () => webApiClient.listPersonalBoards(), () => webApiClient.listVisualBoards(), () => webApiClient.listBoardTemplates(), () => webApiClient.listActiveMembers(), () => webApiClient.listTeams({}),
+        () => webApiClient.getOrganisationLibrary(Boolean(desktopBridge)), () => webApiClient.getLibraryPreferences('organisation_library')
+      ];
+      for (const read of reads) {
+        if (keptFor.current !== access || offlineNow.current) return;
+        await read().catch(() => undefined);
+      }
+    })();
+  }, [desktopBridge]);
   useEffect(() => {
     if (stage !== 'workspace' || isOffline) return;
     let active = true;
@@ -2330,6 +2354,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               )
             ]);
             markList('projects', 'ready');
+            keepPages(authority, permitted);
           })
           .catch(() => {
             if (!active) return;
@@ -2352,7 +2377,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const timer = window.setInterval(refresh, 15000);
     window.addEventListener('focus', refresh);
     return () => { active = false; clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, [stage, isOffline, membershipId, desktopBridge, resetSession, markList]);
+  }, [stage, isOffline, membershipId, desktopBridge, resetSession, markList, keepPages]);
 
   useEffect(() => {
     if (route.view === 'org_settings' && route.tab === 'management' && role !== 'owner') {
@@ -2613,7 +2638,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             desktopBridge.getDesktopAuthState(),
             desktopBridge.getOfflineLeaseState().catch(() => null)
           ]);
-          if (deskAuth.authenticated && deskAuth.emailVerified && leaseState?.valid && !leaseState.locked) {
+          if ((deskAuth.authenticated || (deskAuth.status === 'expired' && deskAuth.accountId)) && deskAuth.emailVerified && leaseState?.valid && !leaseState.locked) {
             if (!active) return;
             setUserEmail(deskAuth.canonicalEmail ?? '');
             const identity = deskAuth.organisation;
@@ -2848,7 +2873,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setQuarantinedItems([]);
       setWorkSpaceEntries([]);
       setWorkSpaceConnections([]);
-      seenFiles.current.clear();
       setProjectFacts(undefined);
       setWorkSpaceApprovedStages([]);
       setOrgStageSettings([]);
@@ -2923,14 +2947,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const rememberHidden = (scope: FileScope, hiddenToo?: boolean) => (hiddenShown.current[scope] = hiddenToo ?? hiddenShown.current[scope] ?? false);
   const refreshProjectDocuments = useCallback(
     async (projectId: string, hiddenToo?: boolean) => {
-      if (isOffline && !desktopBridge) return;
       const includeHidden = rememberHidden('project_documents', hiddenToo);
       try {
         const [read, prefs] = await Promise.all([
           readSection('project_documents', projectId, includeHidden),
-          isOffline ? null : webApiClient.getProjectDocumentsPreferences().catch(() => DEFAULT_PROJECT_DOCUMENTS_PREFERENCES)
+          webApiClient.getProjectDocumentsPreferences().catch(() => DEFAULT_PROJECT_DOCUMENTS_PREFERENCES)
         ]);
-        if (prefs) setProjectDocumentsPrefs(prefs);
+        setProjectDocumentsPrefs(prefs);
         const entries = read.files.map((file) => ({ ...file, physicalIdentityId: file.sourceIdentityId, isDisconnected: false }));
         setProjectDocumentsConnsByProj((prev) => ({ ...prev, [projectId]: read.connections }));
         setProjectDocumentsEntriesByProj((prev) => ({ ...prev, [projectId]: entries }));
@@ -2984,9 +3007,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const includeHidden = rememberHidden(scope, hiddenToo);
     const [read, prefs] = await Promise.all([
       readSection(scope, contextId, includeHidden),
-      isOffline ? null : webApiClient.getLibraryPreferences(scope).catch(() => DEFAULT_LIBRARY_VIEW_PREFERENCES)
+      webApiClient.getLibraryPreferences(scope).catch(() => DEFAULT_LIBRARY_VIEW_PREFERENCES)
     ]);
-    if (read.toSend.length) void sendDetailsRef.current(contextId, read.toSend);
+    if (read.toSend.length && !isOffline) void sendDetailsRef.current(contextId, read.toSend);
     return {
       prefs, connections: read.connections,
       entries: read.files.map((file): LibraryEntry => ({
@@ -2997,7 +3020,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }, [isOffline, readSection]);
   const refreshOrgLibrary = useCallback(
     async (includeHidden?: boolean) => {
-      if (!orgId || (isOffline && !desktopBridge)) return;
+      if (!orgId) return;
       try {
         const { entries, connections, prefs } = await readLibrary('organisation_library', orgId, includeHidden);
         if (prefs) setOrgLibraryPrefs(prefs);
@@ -3014,7 +3037,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const refreshProjectLibrary = useCallback(
     async (projectId: string, includeHidden?: boolean) => {
-      if (isOffline && !desktopBridge) return;
       try {
         const { entries, connections, prefs } = await readLibrary('project_library', projectId, includeHidden);
         if (prefs) setProjectLibraryPrefs(prefs);
@@ -3075,7 +3097,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const [duplicateFlags, setDuplicateFlags] = useState<DuplicateFlag[]>([]);
   const refreshContactsDirectory = useCallback(async () => {
-    if (isOffline) return;
     try {
       const [activeP, archP, activeC, archC] = await Promise.all([
         webApiClient.listContactPeople('active'),
@@ -3097,7 +3118,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const refreshProjectContacts = useCallback(
     async (projectId: string) => {
-      if (isOffline) return;
       try {
         const [projRes] = await Promise.all([
           webApiClient.listProjectContacts(projectId),
@@ -3208,7 +3228,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const latestScheduleScope = React.useRef<string | null>(null);
   const refreshSchedule = useCallback(async () => {
     latestScheduleScope.current = scheduleScopeProjectId;
-    if (isOffline) return;
     // Ignore a slow response for a Project the user has already left.
     const superseded = () => latestScheduleScope.current !== scheduleScopeProjectId;
     try {
@@ -3364,7 +3383,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const refreshMeetings = useCallback(
     async (includeCancelled = false) => {
       latestMeetingsScope.current = meetingsScopeProjectId;
-      if (isOffline) return;
       const superseded = () => latestMeetingsScope.current !== meetingsScopeProjectId;
       try {
         if (meetingsScopeProjectId) {
@@ -3405,7 +3423,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   useEffect(() => {
     if (stage === 'workspace' && meetingsScopeActive) {
       void refreshMeetings();
-      if (!isOffline) void refreshSchedulePeople().catch(() => undefined);
+      void refreshSchedulePeople().catch(() => undefined);
     }
   }, [stage, isOffline, meetingsScopeActive, meetingsScopeProjectId, refreshMeetings, refreshSchedulePeople]);
   const openMeetingId = meetingsScopeActive ? openRecordId : null;
@@ -3520,7 +3538,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [focusBoardItemId, setFocusBoardItemId] = useState<string | null>(null);
 
   const refreshPersonalBoards = useCallback(async () => {
-    if (isOffline) return;
     try {
       const [legacyRes, visualRes, tplRes, membersRes] = await Promise.all([
         webApiClient.listPersonalBoards().catch(() => null),

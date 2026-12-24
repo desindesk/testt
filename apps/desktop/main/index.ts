@@ -320,7 +320,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     }
   };
 
-  const openLocalWorkspace = (session: DesktopEstablishedSession, membership: DesktopEstablishedMembership): void => {
+  const openLocalWorkspace = (session: Pick<DesktopEstablishedSession, 'accountId' | 'deviceId'>, membership: DesktopEstablishedMembership): void => {
     localStore.unlockSession({
       accountId: session.accountId,
       orgId: membership.orgId,
@@ -568,6 +568,7 @@ async function bootstrapDesktopApp(): Promise<void> {
             account?: {
               displayName?: string | null;
               providerIdentity?: string | null;
+              emailVerified?: boolean;
             };
             activeMembership?: DesktopEstablishedMembership | null;
           };
@@ -595,7 +596,12 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   // Open the local workspace before the page can ask for it. This needs no connection.
   const restored = desktopAuth.getActiveSessionForMainProcess();
-  if (restored?.activeMembership) openLocalWorkspace(restored, restored.activeMembership);
+  const known = desktopAuth.getKnownIdentity();
+  if (known?.activeMembership) {
+    openLocalWorkspace(known, known.activeMembership);
+    // Without a session that still runs, only the 14-day lease opens the work on this device.
+    if (!restored && !localStore.evaluateCurrentOfflineLease().status.valid) localStore.lockSession();
+  }
 
   updateSplashStage('Loading workspace...');
   mainWindow = new BrowserWindow(createSecureBrowserWindowOptions(preloadPath));

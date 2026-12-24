@@ -1,3 +1,4 @@
+import { SERVER_AWAY, isKept, lastSeen } from '../offline/lastSeen';
 import type { ProjectFacts, SavedViewPreferences } from '@cwos/ui';
 import type {
   ActiveMemberItem,
@@ -124,7 +125,17 @@ export interface EstablishSessionApiResponse {
 }
 
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
+  const kept = (init?.method ?? 'GET') === 'GET' && isKept(url);
+  /** Without a connection a page shows what this device saw last. */
+  const fromDevice = async (failure: unknown): Promise<T> => {
+    const seen = kept ? await lastSeen.read(url) : undefined;
+    if (seen === undefined) throw failure;
+    window.dispatchEvent(new Event(SERVER_AWAY));
+    return seen as T;
+  };
+  let response: Response;
+  try {
+    response = await fetch(url, {
     credentials: 'include',
     ...init,
     headers: {
@@ -133,7 +144,11 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
       Accept: 'application/json',
       ...(init?.headers ?? {})
     }
-  });
+    });
+  } catch (cause) {
+    if (init?.signal?.aborted) throw cause;
+    return fromDevice(cause);
+  }
 
   if (!response.ok) {
     let payload: { code?: string; message?: string; details?: Record<string, unknown> } = {};
@@ -142,15 +157,21 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       payload = {};
     }
-    throw new ApiClientError(
+    const failure = new ApiClientError(
       response.status,
       payload.code ?? `HTTP_${response.status}`,
       payload.message ?? 'Request failed. Please try again.',
       payload.details
     );
+    // The desktop app and a proxy in front of the server answer like this when the server cannot be reached.
+    if ([502, 503, 504].includes(response.status)) return fromDevice(failure);
+    if (kept && [401, 403, 404].includes(response.status)) lastSeen.forget(url);
+    throw failure;
   }
 
-  return (await response.json()) as T;
+  const data = (await response.json()) as T;
+  if (kept) lastSeen.write(url, data);
+  return data;
 }
 
 /** The real folder last used for copies made from the Notes of a Project. */

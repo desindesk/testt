@@ -122,12 +122,13 @@ export interface BrowserPersistenceDiagnostics {
 }
 
 const DB_NAME = 'cwos_browser_offline_v1';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_RECORDS = 'local_records_v2';
 const STORE_PENDING_OPS = 'pending_ops_v2';
 const STORE_CONFLICTS = 'sync_conflicts_v3';
 const STORE_QUARANTINE = 'quarantine_v3';
 const STORE_META = 'sync_meta_v3';
+const STORE_SEEN = 'last_seen_v4';
 
 /**
  * The active device-local cache scope. It is only populated after an authenticated
@@ -200,6 +201,9 @@ function openBrowserDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_META)) {
         db.createObjectStore(STORE_META, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STORE_SEEN)) {
+        db.createObjectStore(STORE_SEEN, { keyPath: 'key' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -1158,6 +1162,36 @@ export async function removeBrowserTask(taskId: string): Promise<void> {
   db.close();
 }
 
+/** The last answers of the server, by address. See lastSeen.ts. */
+const inSeen = async <T,>(mode: IDBTransactionMode, work: (store: IDBObjectStore, scope: BrowserOfflineScope) => IDBRequest<T>): Promise<T> => {
+  const scope = requireScope(), db = await openBrowserDb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(STORE_SEEN, mode), request = work(tx.objectStore(STORE_SEEN), scope);
+      tx.oncomplete = () => resolve(request.result);
+      tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('The page could not be kept on this device'));
+    });
+  } finally {
+    db.close();
+  }
+};
+const SEEN_AT_MOST = 400;
+export const lastSeenStore = {
+  read: async (url: string) => (await inSeen('readonly', (store, scope) => store.get(scopedKey(scope, url)) as IDBRequest<{ url: string; body: string; seenAt: string } | undefined>)) ?? null,
+  async write(seen: { url: string; body: string; seenAt: string }) {
+    await inSeen('readwrite', (store, scope) => store.put({ ...seen, key: scopedKey(scope, seen.url) }));
+    if ((await inSeen('readonly', (store) => store.count())) <= SEEN_AT_MOST) return;
+    const all = await inSeen('readonly', (store) => store.getAll() as IDBRequest<Array<{ key: string; seenAt: string }>>);
+    const old = all.sort((a, b) => (a.seenAt < b.seenAt ? 1 : -1)).slice(SEEN_AT_MOST - 50);
+    await inSeen('readwrite', (store) => old.reduce<IDBRequest>((_, one) => store.delete(one.key), store.count()));
+  },
+  async forget(match: (url: string) => boolean) {
+    const scope = requireScope(), start = scopedKey(scope, '');
+    const keys = (await inSeen('readonly', (store) => store.getAllKeys())).map(String).filter((key) => key.startsWith(start) && match(key.slice(start.length)));
+    await inSeen('readwrite', (store) => keys.reduce<IDBRequest>((_, key) => store.delete(key), store.count()));
+  }
+};
+
 export async function clearBrowserOfflineDataOnSignOut(): Promise<void> {
   clearChatOnSignOut();
   const db = await openBrowserDb();
@@ -1166,7 +1200,8 @@ export async function clearBrowserOfflineDataOnSignOut(): Promise<void> {
     STORE_PENDING_OPS,
     STORE_CONFLICTS,
     STORE_QUARANTINE,
-    STORE_META
+    STORE_META,
+    STORE_SEEN
   ].filter((name) => db.objectStoreNames.contains(name));
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(stores, 'readwrite');

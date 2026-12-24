@@ -522,6 +522,23 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await page.locator('[data-testid^="project-row-"]').first().waitFor();
       await shot('35-projects');
     });
+    await step('Without the server the app opens again and still shows Schedule, Contacts, Library and Documents', async () => {
+      const send = async (route, body) => page.evaluate(async ([to, data]) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })).status, [route, body]);
+      const at = (hour) => new Date(Date.now() + 86_400_000 + hour * 3_600_000).toISOString();
+      assert.equal(await send('/v1/schedule', { itemKind: 'event', title: 'Slab pour', startsAt: at(0), endsAt: at(1), isAllDay: false, timezone: 'UTC', location: '', linkUrl: '', isOrgWide: false, participants: [] }), 201);
+      assert.equal(await send('/v1/contacts/people', { name: 'Ravi Mason' }), 201);
+      await page.goto(url('/'));
+      // The pages everyone uses are read ahead. None of them is opened here first.
+      await page.waitForTimeout(8000);
+      await electron.evaluate(() => { globalThis.fetch = async () => { throw new TypeError('no server'); }; });
+      await page.reload();
+      await page.getByTestId('global-offline-indicator').waitFor({ timeout: 30_000 });
+      for (const [place, name] of [['/my-work/schedule', 'Slab pour'], ['/contacts', 'Ravi Mason'], ['/library', 'Masters'], [`${projectUrl}/documents`, 'Papers']]) {
+        await page.goto(url(place));
+        await page.locator('main').getByText(name).first().waitFor({ timeout: 20_000 });
+        await shot(`50-offline-${name.split(' ')[0].toLowerCase()}`);
+      }
+    });
     await step('No page errors', async () => assert.deepEqual(errors, []));
   } catch (e) {
     await browser?.contexts()[0]?.pages()[0]?.screenshot({ path: path.join(work, 'browser.png') }).catch(() => undefined);

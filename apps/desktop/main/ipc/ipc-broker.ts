@@ -6,6 +6,9 @@ import {
   ConnectCloudSourceInputSchema,
   AddSourceToProjectInputSchema,
   ConnectSourceInputSchema,
+  ForgetLastSeenInputSchema,
+  ReadLastSeenInputSchema,
+  SaveLastSeenInputSchema,
   ConnectStorageInputSchema,
   CreateProjectInFolderInputSchema,
   DESKTOP_IPC_CHANNELS,
@@ -252,6 +255,15 @@ export class DesktopIpcBroker {
       this.localStore.getActiveSession();
       return this.sourceRegistry.restoreInclusion(...changeable(raw));
     });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.READ_LAST_SEEN, async (_caller, raw) => this.localStore.readLastSeen(ReadLastSeenInputSchema.parse(raw).url));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SAVE_LAST_SEEN, async (_caller, raw) => {
+      const { url, body } = SaveLastSeenInputSchema.parse(raw);
+      this.localStore.saveLastSeen(url, body);
+      return { saved: true };
+    });
+    this.handlers.set(DESKTOP_IPC_CHANNELS.LIST_LAST_SEEN, async () => ({ urls: this.localStore.listLastSeen() }));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.FORGET_LAST_SEEN, async (_caller, raw) => ({ forgotten: this.localStore.forgetLastSeen(ForgetLastSeenInputSchema.parse(raw).urls) }));
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.SHARE_SOURCES, async () => {
       this.localStore.getActiveSession();

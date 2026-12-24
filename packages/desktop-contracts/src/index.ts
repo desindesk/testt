@@ -18,6 +18,10 @@ export const DESKTOP_IPC_CHANNELS = {
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
   RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
   SHARE_SOURCES: 'cwos:source:share',
+  READ_LAST_SEEN: 'cwos:seen:read',
+  SAVE_LAST_SEEN: 'cwos:seen:save',
+  LIST_LAST_SEEN: 'cwos:seen:list',
+  FORGET_LAST_SEEN: 'cwos:seen:forget',
   SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
   LOCATE_SOURCE: 'cwos:source:locate',
   LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
@@ -206,6 +210,11 @@ export const UpdateSourceMetadataInputSchema = z.object({
   serverFieldRevisions: z.record(z.number().int().nonnegative()).optional()
 });
 export type UpdateSourceMetadataInput = z.infer<typeof UpdateSourceMetadataInputSchema>;
+
+const SeenUrlSchema = z.string().max(2000).startsWith('/v1/');
+export const ReadLastSeenInputSchema = z.object({ url: SeenUrlSchema });
+export const SaveLastSeenInputSchema = z.object({ url: SeenUrlSchema, body: z.string().max(5_000_000) });
+export const ForgetLastSeenInputSchema = z.object({ urls: z.array(SeenUrlSchema).max(2000) });
 
 export const ListSourceConnectionsInputSchema = z.object({
   contextId: SafeNonEmptyIdSchema,
@@ -691,6 +700,11 @@ export interface CreativeWorkDesktopApi {
   restoreInclusion(input: { inclusionId: string; contextId: string }): Promise<{ restored: boolean }>;
   /** Tells the server about new files now, and resolves when it has them. */
   shareSources(): Promise<{ shared: boolean }>;
+  /** The last answer of the server for a page, kept encrypted for this account so it can be read without a connection. */
+  readLastSeen(input: { url: string }): Promise<{ url: string; body: string; seenAt: string } | null>;
+  saveLastSeen(input: { url: string; body: string }): Promise<{ saved: boolean }>;
+  listLastSeen(): Promise<{ urls: string[] }>;
+  forgetLastSeen(input: { urls: string[] }): Promise<{ forgotten: number }>;
   setSourceVisibility(input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }): Promise<{ updated: boolean; hiddenFromSection: boolean }>;
   locateSource(input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }): Promise<{ resolved: boolean; identityMatch: 'certain' | 'ambiguous'; availability: DesktopSourceEntrySummary['availability'] }>;
   listSourceEntries(input: { contextId: string; sectionScope: 'note_attachment' | 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace'; includeHidden?: boolean; offset?: number; limit?: number }): Promise<ListSourceEntriesResult>;

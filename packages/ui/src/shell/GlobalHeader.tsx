@@ -180,7 +180,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
       <div className="cw-header-right">
         {isOffline ? (
           <div data-testid="global-offline-indicator">
-            <StatusPill tone="warning">Offline</StatusPill>
+            <Tooltip title="You see what this device loaded last. Changes to Tasks, Notes and file details are sent when you are connected again."><StatusPill tone="warning">Offline</StatusPill></Tooltip>
           </div>
         ) : null}
 

@@ -154,12 +154,13 @@ export class DesktopAuthService {
       const wrapped = fs.readFileSync(this.sessionFilePath);
       const rawJson = this.options.safeStorage.decryptString(wrapped);
       const parsed = JSON.parse(rawJson) as PersistedDesktopAuthSession;
-      if (!parsed.sessionToken || Date.parse(parsed.expiresAt) <= this.getNowMs()) {
+      if (!parsed.sessionToken) {
         fs.rmSync(this.sessionFilePath, { force: true });
         return;
       }
+      // An ended session still says whose work is on this device. The offline lease decides whether it may be opened (Technical §36.1).
       this.activeSession = parsed;
-      this.status = 'authenticated';
+      this.status = Date.parse(parsed.expiresAt) > this.getNowMs() ? 'authenticated' : 'expired';
     } catch {
       this.activeSession = null;
       this.status = 'idle';
@@ -195,21 +196,20 @@ export class DesktopAuthService {
     };
   }
 
-  getSanitizedAuthState(): DesktopAuthStateSummary {    const active =
-      this.activeSession && Date.parse(this.activeSession.expiresAt) > this.getNowMs()
-        ? this.activeSession
-        : null;
+  /** Who signed in last on this device and did not sign out. Only for opening the local work; it gives no right at the server. */
+  getKnownIdentity(): Omit<DesktopEstablishedSession, 'sessionToken'> | null {
+    const known = this.activeSession;
+    return known && { accountId: known.accountId, deviceId: known.deviceId, expiresAt: known.expiresAt, activeMembership: known.activeMembership ?? null };
+  }
 
-    if (!active && this.activeSession) {
-      this.activeSession = null;
-      if (this.status === 'authenticated') {
-        this.status = 'expired';
-      }
-    }
+  getSanitizedAuthState(): DesktopAuthStateSummary {
+    const active = this.activeSession;
+    const live = Boolean(active && Date.parse(active.expiresAt) > this.getNowMs());
+    if (active && !live && this.status === 'authenticated') this.status = 'expired';
 
     return {
-      status: active ? 'authenticated' : this.status,
-      authenticated: Boolean(active),
+      status: live ? 'authenticated' : this.status,
+      authenticated: live,
       organisation: active?.activeMembership ? {
         orgId: active.activeMembership.orgId,
         membershipId: active.activeMembership.membershipId,
@@ -446,7 +446,7 @@ export class DesktopAuthService {
   async refreshBackendMembership(
     sessionToken: string,
     membership: DesktopEstablishedMembership | null,
-    account?: { displayName?: string | null; providerIdentity?: string | null }
+    account?: { displayName?: string | null; providerIdentity?: string | null; emailVerified?: boolean }
   ): Promise<void> {
     const current = this.activeSession;
     if (!current || current.sessionToken !== sessionToken) return;
@@ -464,11 +464,14 @@ export class DesktopAuthService {
       (prev?.authorizationEpoch ?? null) !== (membership?.authorizationEpoch ?? null);
     const metadataChanged =
       JSON.stringify(prev) !== JSON.stringify(membership) ||
+      (account?.emailVerified ?? current.emailVerified) !== current.emailVerified ||
       (current.displayName ?? null) !== (nextDisplayName ?? null) ||
       (current.providerIdentity ?? null) !== (nextProviderIdentity ?? null);
     if (!metadataChanged) return;
 
     current.displayName = nextDisplayName;
+    // Often confirmed after the first sign-in on this device.
+    current.emailVerified = account?.emailVerified ?? current.emailVerified;
     current.providerIdentity = nextProviderIdentity;
     if (scopeChanged) {
       this.options.onLockLocalWorkspace();
