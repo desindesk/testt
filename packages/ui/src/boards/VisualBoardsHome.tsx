@@ -136,7 +136,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
       {/* Header */}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Boards</h1>
+          <h1>Boards</h1>
           <p style={{ margin: '2px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
             Freeform visual workspaces for architectural concepts, moodboards, drawings, tables, and project studies.
           </p>
@@ -152,17 +152,16 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
           />
           {!isRestricted ? (
             <>
-              <Button size="sm" variant="secondary" data-testid="boards-templates-btn" onClick={() => setTemplatesOpen(true)}>
+              <Button variant="secondary" data-testid="boards-templates-btn" onClick={() => setTemplatesOpen(true)}>
                 Templates ({templates.length})
               </Button>
-              <Button size="sm" variant="primary" data-testid="boards-new-btn" title={workspaceShortcutLabel('createBoard')} onClick={openNewBoard}>
+              <Button variant="primary" data-testid="boards-new-btn" title={workspaceShortcutLabel('createBoard')} onClick={openNewBoard}>
                 + New Board
               </Button>
             </>
           ) : null}
           {onLoadTrashedBoards ? (
             <Button
-              size="sm"
               variant="ghost"
               onClick={() => {
                 setTrashOpen(true);
@@ -239,10 +238,10 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
           action={
             !isRestricted ? (
               <div style={{ display: 'flex', gap: '8px' }}>
-                <Button size="sm" variant="primary" onClick={() => setNewOpen(true)}>
+                <Button variant="primary" onClick={() => setNewOpen(true)}>
                   + New Blank Board
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => setTemplatesOpen(true)}>
+                <Button variant="secondary" onClick={() => setTemplatesOpen(true)}>
                   Browse Templates
                 </Button>
               </div>
@@ -316,11 +315,11 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                     </div>
                   ) : null}
                   <div style={{ display: 'flex', gap: '6px', marginTop: 'auto', paddingTop: '6px' }}>
-                    <Button size="sm" variant="primary" onClick={() => onOpenBoard(b.id)}>Open</Button>
+                    <Button variant="primary" onClick={() => onOpenBoard(b.id)}>Open</Button>
                     {!isRestricted && b.accessLevel === 'owner' ? (
                       <>
-                        <Button size="sm" variant="ghost" onClick={() => void onDuplicateBoard(b.id)}>Duplicate</Button>
-                        <Button size="sm" variant="ghost" onClick={() => void onDeleteBoard(b.id)}>Trash</Button>
+                        <Button variant="ghost" onClick={() => void onDuplicateBoard(b.id)}>Duplicate</Button>
+                        <Button variant="ghost" onClick={() => void onDeleteBoard(b.id)}>Trash</Button>
                       </>
                     ) : null}
                   </div>
@@ -364,8 +363,8 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
             
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setNewOpen(false)}>Cancel</Button>
-            <Button size="sm" type="submit" variant="primary" disabled={creating}>Create Board</Button>
+            <Button variant="ghost" onClick={() => setNewOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="primary" disabled={creating}>Create Board</Button>
           </div>
         </form>
       </Dialog>
@@ -380,7 +379,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             {templateCategories.map((cat) => (
-              <Button key={cat} size="sm" variant={templateCat === cat ? 'primary' : 'secondary'} onClick={() => setTemplateCat(cat)}>
+              <Button key={cat} variant={templateCat === cat ? 'primary' : 'secondary'} onClick={() => setTemplateCat(cat)}>
                 {cat}
               </Button>
             ))}
@@ -406,7 +405,6 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                 <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{tpl.name}</div>
                 <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', flex: 1 }}>{tpl.description}</div>
                 <Button
-                  size="sm"
                   variant="primary"
                   onClick={() => {
                     setTemplatesOpen(false);
@@ -432,7 +430,6 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                 <span style={{ fontSize: '13px', fontWeight: 500 }}>{tb.name}</span>
                 {onRestoreBoard ? (
                   <Button
-                    size="sm"
                     variant="secondary"
                     onClick={() => {
                       void onRestoreBoard(tb.id).then(() => setTrashed((prev) => prev.filter((x) => x.id !== tb.id)));

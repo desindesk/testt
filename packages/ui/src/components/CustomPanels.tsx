@@ -140,8 +140,8 @@ export const CustomPanels: React.FC<{ layoutKey: string; panels: CustomPanel[] }
       {editable ? (
         <div className="cw-panels-bar">
           <span ref={status} className="cw-sr-only" role="status" />
-          {editing && customised ? <Button size="sm" variant="ghost" onClick={reset}>Reset layout</Button> : null}
-          <Button size="sm" variant={editing ? 'primary' : 'ghost'} aria-pressed={editing} title={workspaceShortcutLabel('customiseLayout')} onClick={() => setEditing(!editing)}>
+          {editing && customised ? <Button variant="ghost" onClick={reset}>Reset layout</Button> : null}
+          <Button variant={editing ? 'primary' : 'ghost'} aria-pressed={editing} title={workspaceShortcutLabel('customiseLayout')} onClick={() => setEditing(!editing)}>
             {editing ? 'Done' : 'Customise layout'}
           </Button>
         </div>
@@ -165,9 +165,9 @@ export const CustomPanels: React.FC<{ layoutKey: string; panels: CustomPanel[] }
                   <MoveHandle label={panel.label} drag={drag.source(true, () => [id])} onMove={(delta) => moveTo(id, index + delta)} />
                   <strong>{panel.label}</strong>
                   {layout.heights?.[id] ? (
-                    <Button size="sm" variant="ghost" aria-label={`Fit ${panel.label} to its content`} onClick={() => setHeight(id, null)}>Auto height</Button>
+                    <Button variant="ghost" aria-label={`Fit ${panel.label} to its content`} onClick={() => setHeight(id, null)}>Auto height</Button>
                   ) : null}
-                  {!panel.required ? <Button size="sm" variant="ghost" aria-label={`${hidden ? 'Show' : 'Hide'} ${panel.label}`} onClick={() => toggle('hidden', id)}>{hidden ? 'Show' : 'Hide'}</Button> : null}
+                  {!panel.required ? <Button variant="ghost" aria-label={`${hidden ? 'Show' : 'Hide'} ${panel.label}`} onClick={() => toggle('hidden', id)}>{hidden ? 'Show' : 'Hide'}</Button> : null}
                 </header>
               ) : null}
               {hidden ? null : (
@@ -230,10 +230,19 @@ export function useTabOrder(layoutKey: string, tabs: PanelDefinition[], fixed: r
     if (fixed.includes(id) || from < 0 || to < fixed.length || to >= order.length || to === from) return;
     store?.save(layoutKey, { ...layout, order: moveItem(order, from, to) });
   };
+  const hidden = order.filter((id) => layout.hidden.includes(id) && !fixed.includes(id));
+  const row = order.filter((id) => !hidden.includes(id));
   return {
-    order,
+    order: row,
+    /** Tabs that wait under More. */
+    hidden,
+    editable,
     customised,
     reset,
+    move: (id: string, delta: -1 | 1) => { const next = row[row.indexOf(id) + delta]; if (next) moveTo(id, order.indexOf(next)); },
+    /** Added tabs go to the end of the row. */
+    show: (id: string) => store?.save(layoutKey, { ...layout, order: [...order.filter((other) => other !== id), id], hidden: layout.hidden.filter((other) => other !== id) }),
+    hide: (id: string) => { if (!fixed.includes(id)) store?.save(layoutKey, { ...layout, hidden: [...layout.hidden, id] }); },
     isFixed: (id: string) => fixed.includes(id),
     /** Drag a tab, or hold Ctrl+Shift and press an arrow key while it is focused. Fixed tabs neither move nor accept drops. */
     tabProps: (id: string) => {
@@ -246,7 +255,8 @@ export function useTabOrder(layoutKey: string, tabs: PanelDefinition[], fixed: r
           const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
           if (!editable || !delta || !event.ctrlKey || !event.shiftKey) return;
           event.preventDefault();
-          moveTo(id, index + delta);
+          const next = row[row.indexOf(id) + delta];
+          if (next) moveTo(id, order.indexOf(next));
         }
       };
     }

@@ -1,0 +1,530 @@
+import type { OrganisationRole } from '@cwos/domain';
+import { fixedShortcuts } from '@cwos/ui';
+import type { WorkspaceRoute } from '../routes';
+
+export const HELP_CATEGORIES = ['Start here', 'Finding your way', 'Projects and files', 'Tasks, Schedule and Meetings', 'People and Contacts', 'Chat', 'Search and AI', 'Your account and settings', 'Keyboard shortcuts'] as const;
+export type HelpCategory = (typeof HELP_CATEGORIES)[number];
+
+export interface HelpTopic {
+  id: string;
+  category: HelpCategory;
+  /** Pages whose ? button shows this topic. */
+  pages?: string[];
+  title: string;
+  summary: string;
+  roles?: OrganisationRole[];
+  targetRoute?: WorkspaceRoute;
+  targetLabel?: string;
+}
+
+export const HELP_TOPICS: HelpTopic[] = [
+  {
+    id: 'create_project',
+    category: 'Start here',
+    title: 'Create your first Project',
+    summary: 'Open Projects and choose New Project. Type a name, choose where the folder goes and, if you like, a Section. In the desktop app Local Disk is ready at once, so nothing has to be connected first. A browser cannot make folders on your computer.',
+    pages: ['projects'],
+    targetRoute: { view: 'projects_browser' },
+    targetLabel: 'Open Projects'
+  },
+  {
+    id: 'home_navigation',
+    category: 'Start here',
+    title: 'Find your way around',
+    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to My Work, Projects and Library. More holds People, Contacts and, for Admins and Owners, Organisation Settings. My Work has a sidebar for your Projects, Boards, Tasks, Schedule, Meetings, Chat and Pin.',
+    pages: ['home', 'my_projects']
+  },
+  {
+    id: 'page_addresses',
+    category: 'Finding your way',
+    title: 'Send a colleague to a page',
+    summary: 'Every page, Task, Meeting, Note, Board, person and Contact has its own address. Copy it from the browser, or choose Copy link in the menu of the item. It opens only for people who already have access. Back and reload keep your place.'
+  },
+  {
+    id: 'sidebar_collapse',
+    category: 'Finding your way',
+    title: 'Hide the sidebar, and settings menus',
+    summary: 'Press Ctrl+\\ (Cmd+\\ on a Mac), or use the panel button, to hide or show the My Work sidebar. Your choice is remembered. Settings, Profile and Help show their own menu. The first line of that menu takes you back to where you were.',
+    pages: ['preferences']
+  },
+  {
+    id: 'responsive_navigation',
+    category: 'Finding your way',
+    title: 'Use a small window, tablet or phone',
+    summary: 'On narrow screens the main navigation sits below the header and scrolls sideways. The menu button opens My Projects, Boards, Tasks, Schedule, Meetings and Chat. Work Space shows the name and Stage, and a tap opens the details.'
+  },
+  {
+    id: 'project_tabs',
+    category: 'Projects and files',
+    title: 'Choose your own Project tabs',
+    summary: 'A Project starts with Work Space, About and Notes. Open More and choose Add to tabs to keep a page in the row. Drag a tab, or right-click it, to move it or put it back under More. Arrange tabs in the More panel does the same by keyboard or touch. The row is yours only, and Work Space is always first.',
+    pages: ['work_space', 'about', 'notes', 'documents']
+  },
+  {
+    id: 'keep_at_top',
+    category: 'Projects and files',
+    title: 'Keep the brief at the top',
+    summary: 'In Notes or Documents, open the menu of an item and choose Keep at top. It heads the list for everyone in the Project and is linked from About. Pin is different: it puts something in your own sidebar only.',
+    pages: ['about', 'notes', 'documents']
+  },
+  {
+    id: 'select_files',
+    category: 'Projects and files',
+    title: 'Change many files at once',
+    summary: 'Click a file, then hold Shift and click another to select everything between them. Ctrl (Cmd on a Mac) adds one file. On a phone, press and hold. A bar shows how many are selected and offers Stage, Progress, Move and Copy. Files that could not be changed are listed by name.',
+    pages: ['work_space']
+  },
+  {
+    id: 'list_keys',
+    category: 'Projects and files',
+    title: 'Move through a list with the keyboard',
+    summary: 'A list is one stop for the Tab key. Up and Down move by row, Shift adds rows to the selection, Enter opens and Space shows the details of a file. Right moves into the controls of a row, and Escape comes back out.',
+    pages: ['work_space', 'tasks', 'contacts']
+  },
+  {
+    id: 'move_copy',
+    category: 'Projects and files',
+    title: 'Move or copy a file to a folder',
+    summary: 'Right-click a file and choose Move to or Copy to. Pick the folder in the tree. The button names the folder before you confirm. When the folder is on different storage, the file is copied, checked, and only then deleted from its first place.',
+    pages: ['work_space']
+  },
+  {
+    id: 'hide_or_delete',
+    category: 'Projects and files',
+    title: 'Hide, Remove or Delete from Storage',
+    summary: 'Hide takes a file out of the list for everyone, and the file stays in your storage. Undo follows at once, and Show hidden items in the page menu brings it back later. Remove takes away the link only. Delete from Storage removes the real file, so it needs Full Access and asks first.',
+    pages: ['work_space']
+  },
+  {
+    id: 'open_in_browser',
+    category: 'Projects and files',
+    title: 'Open a file when you work in a browser',
+    summary: 'A browser cannot open files on your computer or network. It shows where the file is. Choose Open in the desktop app, or Copy path and paste it into Explorer or Finder.',
+    pages: ['work_space']
+  },
+  {
+    id: 'storage_libraries',
+    category: 'Projects and files',
+    title: 'Where your Project files are kept',
+    summary: 'Local Disk is built into the desktop app. A network drive, Google Drive, OneDrive or Dropbox folder is optional. Owners and Admins connect them in Organisation Settings, Connections, which is the only storage page. Your files stay where they are, and Creative Work OS reads only the folders you choose. A folder on one computer is not available on another until someone chooses it there.',
+    pages: ['org_settings']
+  },
+  {
+    id: 'customise_layout',
+    category: 'Projects and files',
+    title: 'Arrange the Dashboard and About',
+    summary: 'On the Dashboard or About page choose Customise layout. Drag a panel by its handle, or focus the handle and use the arrow keys. Panels can also be resized, folded or hidden. The arrangement is yours only, and Reset brings back the first one.',
+    pages: ['dashboard', 'about']
+  },
+  {
+    id: 'view_filter',
+    category: 'Projects and files',
+    title: 'Sort and filter with View',
+    summary: 'View holds sorting, filters and columns in Work Space, Library and Tasks. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
+    pages: ['work_space', 'library', 'tasks']
+  },
+  {
+    id: 'task_done',
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Finish, delete and restore a Task',
+    summary: 'Choose the circle at the start of a row to finish a Task, and Undo to bring it back to the Status it had. Deleting asks nothing, because the message has Undo and Trash, under View, keeps the Task for 30 days.',
+    pages: ['tasks']
+  },
+  {
+    id: 'task_quick',
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Add several Tasks in a row',
+    summary: 'Choose New Task. Title, Project, Assignee and Due come first, and More fields has the rest. Create and add another saves the Task and keeps the Project, people and Due date for the next one.',
+    pages: ['tasks']
+  },
+  {
+    id: 'task_many',
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Change several Tasks at once',
+    summary: 'Hold Shift or Ctrl (Cmd on a Mac) and click Tasks, or choose Select in the menu of a row. The bar assigns them, sets a Due date or Priority, or marks them Done. Undo puts every Task back. Each person is told once.',
+    pages: ['tasks']
+  },
+  {
+    id: 'task_reassign',
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Ask for a Task to be reassigned',
+    summary: 'If you cannot change the Assignee, open the Task and choose Ask to reassign. You can suggest someone and add a note. The Assignee stays the same until a person who can edit the Task decides.',
+    pages: ['tasks']
+  },
+  {
+    id: 'schedule_new',
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Plan an Event, Meeting or Reminder',
+    summary: 'In Schedule choose New, then Event, Meeting or Reminder, or click an hour in the week. The form opens at the side, so you still see the calendar. When more than two things happen at once, a button such as +2 lists the others.',
+    pages: ['schedule', 'meetings']
+  },
+  {
+    id: 'minutes_task',
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Turn a line of the Minutes into a Task',
+    summary: 'In Minutes, place the cursor on a line or select part of it and choose Make Task. Check the form and choose Create. The Task is linked to the Meeting.',
+    pages: ['meetings']
+  },
+  {
+    id: 'trash',
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Bring back something you deleted',
+    summary: 'Tasks, Notes, Events, Meetings and Boards stay in Trash for 30 days. Open Trash from the View or page menu of the same page and choose Restore. Restoring a Meeting sends nothing.',
+    pages: ['tasks', 'schedule', 'meetings', 'notes', 'boards']
+  },
+  {
+    id: 'boards_tools',
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Work on a Board',
+    summary: 'Select, Add record, Image, Note, Section and Text are always visible, and More tools has the others. You can drop images and files on the Board. Add record lets you tick several records and add them together. A record never gives anyone access to it.',
+    pages: ['boards']
+  },
+  {
+    id: 'contacts_reach',
+    category: 'People and Contacts',
+    title: 'Call or write to a Contact',
+    summary: 'Contacts shows the phone number and email in the list. Choose one to call or write, or the copy button beside it. Search also finds a number or a company.',
+    pages: ['contacts'],
+    targetRoute: { view: 'contacts' },
+    targetLabel: 'Open Contacts'
+  },
+  {
+    id: 'people_permissions',
+    category: 'People and Contacts',
+    title: 'Roles, and access to Projects',
+    summary: 'A role (Member, Admin or Owner) is changed in People, Manage Members, in the menu of a person. It decides who runs the studio. Access to a Project is set in that Project, on its Team page.',
+    pages: ['people', 'team'],
+    targetRoute: { view: 'people' },
+    targetLabel: 'Open People'
+  },
+  {
+    id: 'notify_later',
+    category: 'Finding your way',
+    title: 'Put a notification off',
+    summary: 'Open the menu of a notification and choose Remind me later. It makes a normal Reminder with a link, which you find in Schedule, Reminders.',
+    pages: ['notifications']
+  },
+  {
+    id: 'search_results',
+    category: 'Search and AI',
+    title: 'Read search results',
+    summary: 'The best match comes first, then Projects, Files, Notes, Tasks, Meetings, People and others. Choose the name to open that item. Show in Project takes you to its folder. The list is still there when you go back.',
+    pages: ['home', 'search']
+  },
+  {
+    id: 'search_private',
+    category: 'Search and AI',
+    title: 'What search can see',
+    summary: 'Search is private to you. It covers only records you may open, and never your Gmail or Outlook. If something could not be searched, it says so.'
+  },
+  {
+    id: 'sessions',
+    category: 'Your account and settings',
+    title: 'Sign out a lost computer',
+    summary: 'Open Settings, Account & Security. Active sessions names each device and browser. Choose Sign Out beside one, or Sign Out All Other Devices. You may have to confirm who you are first.',
+    pages: ['security'],
+    targetRoute: { view: 'profile', tab: 'security' },
+    targetLabel: 'Open Account & Security'
+  },
+  {
+    id: 'shortcut_customisation',
+    category: 'Keyboard shortcuts',
+    title: 'See, search and change shortcuts',
+    summary: 'Press ? outside a text field to open Settings, Keyboard shortcuts. Search the list, choose another key, or choose Disabled. A key that is in use shows which command has it, so two never clash. Shortcuts never run while you type.',
+    pages: ['shortcuts'],
+    targetRoute: { view: 'profile', tab: 'shortcuts' },
+    targetLabel: 'Open Keyboard shortcuts'
+  },
+  {
+    id: 'profile_theme',
+    category: 'Your account and settings',
+    title: 'Use the Profile menu',
+    summary: 'Click your name or picture at the top right to open My Profile, Settings, Theme, Help & Guide and Sign Out. On narrow screens only your picture or initials show. Use the arrow keys to move through the menu. Click elsewhere or press Escape to close it.'
+  },
+  {
+    id: 'terms_once',
+    category: 'Your account and settings',
+    title: 'Accept the Terms and Conditions',
+    summary: 'You are asked once, after you sign in for the first time, or in the sign up form if you use email. Your workspace opens after you accept. Decline and sign out leaves your account signed out, and you are asked again next time. You are asked again only when a new version is published.'
+  },
+  {
+    id: 'first_guide',
+    category: 'Start here',
+    title: 'Use, stop or restart the guide',
+    summary: 'After your first sign in, Home offers a guide of five short steps. You can keep working while it is open. Close it with the cross or Escape and continue later from Home, or choose Skip. To see it again, choose Restart the guide on this page, or Restart guide in Settings, General.'
+  },
+  {
+    id: 'page_tips',
+    category: 'Start here',
+    title: 'Tips on each page',
+    summary: 'A short tip appears the first time you open each main page. Close it with the cross. To stop the guide and all tips, turn off Show guide and tips in Settings, General.'
+  },
+  {
+    id: 'theme_appearance',
+    pages: ['preferences'],
+    category: 'Your account and settings',
+    title: 'Change Theme: Light, Dark or System',
+    summary: 'Open the Profile menu and choose Light, Dark or System beside Theme. The change applies at once and the menu stays open. System follows your device. Your choice is remembered on this device for your account and does not change your other devices.'
+  },
+  {
+    id: 'inline_studio_stages',
+    pages: ['work_space'],
+    category: 'Projects and files',
+    title: 'Add a Stage from Work Space',
+    summary: 'Open the Stage control on a Work Space file and choose Add Stage. Type a name and press Enter. Press Escape or Cancel to go back without adding it. The new Stage is available across every Project in your Organisation. Names must be unique.'
+  },
+  {
+    id: 'configure_stages',
+    pages: ['work_space'],
+    category: 'Projects and files',
+    title: 'Rename, reorder or deactivate Stages',
+    summary: 'Open the Stage control on a Work Space file and choose Configure Stages. Drag a Stage, or use its up and down arrows, to reorder. Choose the pencil to rename: files that use the Stage show the new name. Deactivate stops offering a Stage, and files that already use it keep it. Choose Save to apply reordering and deactivation.'
+  },
+  {
+    id: 'stage_permissions',
+    category: 'Projects and files',
+    title: 'Who can change Stages',
+    summary: 'Organisation Owners and Admins can add and configure Stages while online in an active workspace. Choosing a Stage for a file is separate and needs Edit or Full Access to the Project. If you can open the Stage list but do not see Add Stage, you can assign Stages but not configure them.'
+  },
+  {
+    id: 'ai_use',
+    pages: ['org_settings'],
+    category: 'Search and AI',
+    title: 'See how much AI your studio used',
+    summary: 'Open Organisation Settings, Subscription & Billing. AI & Search shows how many questions AI answered this month for everyone in your Organisation. Trying the same question again counts once. Searches and failed requests are not counted.',
+    roles: ['owner', 'admin']
+  },
+  {
+    id: 'ask_search_suggestions',
+    pages: ['home', 'search'],
+    category: 'Search and AI',
+    title: 'Search suggestions',
+    summary: 'While the search bar is empty it shows examples of what you can find, such as drawings, tasks, meetings and notes. They pause as soon as you click into it. Search looks for your words in names, notes and agendas, so type part of a file name or title.'
+  },
+  {
+    id: 'search_processing',
+    category: 'Search and AI',
+    title: 'Wait for, cancel or repeat a search',
+    summary: 'A short message shows whether the app is searching or preparing a response. Choose Cancel to stop waiting. If a search is stopped or fails, choose Search again or Try again.'
+  },
+  {
+    id: 'loading_sync_indicators',
+    category: 'Finding your way',
+    title: 'Loading, offline and saving messages',
+    summary: 'Grey placeholder rows mean a list is still loading, not empty. If a list cannot load you will see Try again where it is available. Offline appears at the top when there is no connection. Work marked as saved locally or pending has not reached the server yet, and syncs after you reconnect.'
+  },
+  {
+    id: 'dismiss_menus',
+    category: 'Finding your way',
+    title: 'Close menus and find right-click actions',
+    summary: 'Click outside a menu or press Escape to close it. Unsaved Stage changes stay open until you choose Save or Cancel. Right-click a Task, file, folder or Project for its actions, or focus it and press Shift+F10. On touch devices use the visible actions button.'
+  },
+  {
+    id: 'platform_differences',
+    pages: ['library'],
+    category: 'Finding your way',
+    title: 'Desktop app and web differences',
+    summary:
+      'Opening, renaming and moving files on your computer or NAS needs the Desktop app, and so does choosing Project or Library files for AI & Search. The web app shows the same Projects, Stages, Tasks, Chat and notes. Shortcuts use Alt on Windows and Option on a Mac (Ctrl or Cmd for copy, paste and search). In the Desktop app, Alt+Left and Alt+Right (Cmd+[ and Cmd+] on a Mac) go back and forward; browsers already do this. On phones and tablets, tap Menu for the workspace sidebar, press and hold a message or row for its actions, and use the move handles to rearrange panels.'
+  },
+  {
+    id: 'return_home',
+    category: 'Finding your way',
+    title: 'Return to Home',
+    summary:
+      'Choose Home in the top bar or your Organisation\'s name and logo at the top left, or press Alt+Shift+1 (Option+Shift+1 on a Mac) from any screen.'
+  },
+  {
+    id: 'local_times',
+    pages: ['schedule'],
+    category: 'Finding your way',
+    title: 'Times and dates',
+    summary:
+      'Schedule, Meetings, Tasks and Notifications show times in the time zone of your device. If a Reminder was set in another time zone, that zone is shown in brackets.'
+  },
+  {
+    id: 'add_section',
+    pages: ['projects'],
+    category: 'Projects and files',
+    title: 'Group Projects in Sections',
+    summary: 'On Projects, open the page actions menu beside New Project and choose Add Section. Then drag a Project onto the Section, or right-click it and choose Move. Only people who can manage Sections see this menu.',
+    roles: ['owner', 'admin']
+  },
+  {
+    id: 'archive_project',
+    pages: ['projects'],
+    category: 'Projects and files',
+    title: 'Archive a Project and bring it back',
+    summary:
+      'Archive makes a Project read-only for everyone and moves it to Archived. Choose Undo in the message that follows, or open Projects, Archived and restore it later. Files in your storage are not changed.'
+  },
+  {
+    id: 'fixed_files_area',
+    category: 'Projects and files',
+    title: 'The Files area stays in place',
+    summary:
+      "Work Space is each Project's Files area. It is always the first Project section and cannot be moved or hidden by customising the layout, so your files are always in the same place. You can still create, rename, move and organise files and folders in it as usual. Press Alt+Shift+W in a Project to go straight to it."
+  },
+  {
+    id: 'chat_basics',
+    pages: ['chat'],
+    category: 'Chat',
+    title: 'Send messages in Chat',
+    summary:
+      'Open Chat from the workspace sidebar, below Meetings, or press Alt+Shift+0 from any screen. Choose New to message one person, start a group, or open the conversation for a Project or Team you belong to. Press Enter to send and Shift+Enter for a new line. The count beside Chat shows messages you have not read. Chat is not shown on Home.',
+    targetRoute: { view: 'chat' },
+    targetLabel: 'Open Chat'
+  },
+  {
+    id: 'chat_message_actions',
+    pages: ['chat'],
+    category: 'Chat',
+    title: 'Reply, edit, delete or link a message',
+    summary:
+      'Right-click a message, or focus it and press Shift+F10, to reply, react, pin, copy a link, create a Task or delete it. You can edit your own messages for 24 hours. In an empty message box, press the Up arrow to edit your last message. A copied link opens the message only for people who can see that conversation.'
+  },
+  {
+    id: 'chat_offline',
+    category: 'Chat',
+    title: 'Messages sent without a connection',
+    summary:
+      'A message written while you are offline shows as waiting. Waiting messages stay on this device, even after a reload, and are sent in order once you reconnect. A message shows as sent only after the server accepts it. If you lose access to the conversation first, the message is marked Not sent.'
+  },
+  {
+    id: 'chat_privacy_sharing',
+    pages: ['chat'],
+    category: 'Chat',
+    title: 'Who can see Chat and shared items',
+    summary:
+      'Only people in a conversation can read it. Project and Team conversations follow current Project access and Team membership, so someone who loses access stops seeing new messages. When you share a Project, Task or file, people without access to it see only that an item is unavailable, not its name.'
+  },
+  {
+    id: 'chat_files',
+    pages: ['chat'],
+    category: 'Chat',
+    title: 'Send files in Chat',
+    summary:
+      'Choose Add attachment, then Upload a file or Share from Creative Work OS. Uploads are off until an Organisation Admin or Owner turns on Allow file uploads in Chat in Organisation Settings. Unsupported file types are listed before you send, and you can remove them.'
+  },
+  {
+    id: 'chat_notifications',
+    pages: ['notifications_settings'],
+    category: 'Chat',
+    title: 'Chat notifications and read receipts',
+    summary:
+      'In Settings, Notifications, choose whether Chat notifies you about all messages, mentions only or nothing, and whether others can see when you have read their messages. Notifications never include message text. To silence one conversation, right-click it in the list and choose Mute; you can also pin or archive it there.'
+  },
+  {
+    id: 'chat_conversation_types',
+    category: 'Chat',
+    title: 'Direct, group, Project and Team conversations',
+    summary:
+      'Direct messages are between two people. Groups are for anyone you add, and only their members can read them. A Project conversation includes everyone with access to that Project, and a Team conversation includes the Team\'s current members. Being in a conversation never gives you access to a Project.'
+  },
+  {
+    id: 'chat_settings_admin',
+    category: 'Chat',
+    title: 'Chat settings for your Organisation',
+    summary:
+      'In Organisation Settings, Admins and Owners choose whether Chat accepts file uploads and how long messages are kept. Other Members cannot change these settings.',
+    roles: ['owner', 'admin']
+  },
+  {
+    id: 'drag_and_drop',
+    category: 'Finding your way',
+    title: 'Move items by dragging',
+    summary:
+      'Drag Projects, Tasks, Schedule items and files onto a valid destination. Select several items first to move them together; the preview shows how many. Places that cannot accept the items are marked, and lists scroll when you drag near their edge. Press Escape to cancel a drag. To copy a file into another folder instead of moving it, hold Ctrl or Alt as you drop. Moving files to another folder asks you to confirm first.'
+  },
+  {
+    id: 'personal_order',
+    pages: ['notes', 'boards'],
+    category: 'Finding your way',
+    title: 'Arrange Notes and Boards in your own order',
+    summary:
+      'In a Project\'s Notes list, open View and choose My order, then drag a Note by its handle, or focus the handle and use the arrow keys. New Notes appear at the top until you move them. In Boards, drag your own Boards the same way. Your order is personal, follows you to other devices and does not change anyone else\'s view. Boards shared with you keep their owner\'s order.'
+  },
+  {
+    id: 'drop_files',
+    pages: ['work_space'],
+    category: 'Finding your way',
+    title: 'Drop files from your computer',
+    summary:
+      'Drop files from your computer onto an open Chat conversation or onto AI & Search. Only the files you drop are used. If they cannot be accepted, nothing is sent and a message explains why.'
+  },
+  {
+    id: 'resize_sidebar',
+    category: 'Your account and settings',
+    title: 'Resize the sidebar',
+    summary:
+      'Drag the edge of the My Work sidebar to make it wider or narrower, or focus the edge and use the Left and Right arrow keys.'
+  },
+  {
+    id: 'ai_attachments',
+    category: 'Search and AI',
+    title: 'Attach files to AI & Search',
+    summary:
+      'Choose the paperclip in AI & Search, on Home, in a Project or in a conversation. Attach File and Attach Image add files from your device; in the Desktop app, Select from Project Files and Select from Library add files already in Creative Work OS that you may open. You can also drop files on the search bar or paste a screenshot. Each file shows its type, size and whether it is ready; remove any you do not want before sending. Types and sizes the AI service cannot take are listed with the reason and are not sent. Attached files are used only for that question and are not saved, and the bar names the AI provider that will receive them.'
+  },
+  ...fixedShortcuts.map((shortcut, index): HelpTopic => ({
+    id: `fixed_shortcut_${index}`,
+    category: 'Keyboard shortcuts',
+    title: shortcut.label,
+    summary: `Windows and Linux: ${shortcut.windows}. Mac: ${shortcut.mac}. Works in ${shortcut.scope}.`
+  })),
+  {
+    id: 'quick_start_member',
+    category: 'Start here',
+    title: 'What My Work shows',
+    summary:
+      'My Work brings together the Projects, Boards, Tasks, Schedule and Meetings you take part in.',
+    targetRoute: { view: 'my_work', section: 'my_projects' },
+    targetLabel: 'Open My Work'
+  },
+  {
+    id: 'file_keyboard_actions',
+    category: 'Projects and files',
+    title: 'Rename a file or open its context menu',
+    summary:
+      'Focus the file or folder row and press F2 when Rename is available, or press Shift+F10 for contextual actions. Click elsewhere or press Escape to dismiss a menu. Use the visible Actions button on touch devices. File operations depend on your access to the storage location and on the platform.'
+  },
+  {
+    id: 'send_invitations',
+    pages: ['schedule', 'meetings'],
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Save, then Send invitations',
+    summary:
+      'Saving an Event or Meeting tells nobody. Choose Send to review who gets a new invitation, an update or a cancellation, and then confirm. People outside your Organisation get an email with a calendar file and a page where they can answer without an account.'
+  },
+  {
+    id: 'repeating_items',
+    pages: ['schedule'],
+    category: 'Tasks, Schedule and Meetings',
+    title: 'Change a repeating Event or Meeting',
+    summary:
+      'When you change, move, cancel or delete one, choose this one, this and future ones, or the entire series. In Week, drag an item to another day or hour, or drag its lower edge to change the end. With the keyboard, focus the item and press Alt with an arrow key.'
+  },
+  {
+    id: 'item_attachments',
+    category: 'Projects and files',
+    title: 'Link a file to an Event or Meeting',
+    summary:
+      'Add attachment links a file that is already in a Project or the Library. It is not copied or uploaded, and the link gives nobody access to the file. People who cannot open the file see that there is one, but not its name.'
+  },
+  {
+    id: 'brief_me',
+    pages: ['home'],
+    category: 'Search and AI',
+    title: 'Brief Me and What Needs Attention?',
+    summary:
+      'Type either one in AI & Search. Brief Me lists what is due and planned today and in the next 7 days. What Needs Attention? lists overdue and upcoming Tasks, unassigned Tasks in a Project, and changes you have not sent. Both list current records by fixed rules. You can also type a reminder, for example "Remind me to call the client tomorrow at 5pm". Nothing is created until you save the form.'
+  },
+  {
+    id: 'export_data',
+    pages: ['org_settings', 'security'],
+    category: 'Projects and files',
+    title: 'Export your data',
+    summary:
+      'Export Project Data is in the Project menu for people with Full Access. Owners and Admins export the Organisation from Organisation Settings. Everyone can export their own data from My Profile, Account & Security. The ZIP contains Creative Work OS records and a list of your files. The files stay in your own storage.'
+  },
+];

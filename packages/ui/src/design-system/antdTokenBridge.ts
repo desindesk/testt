@@ -53,6 +53,10 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-border-strong': token.colorBorder,
     '--cw-border-control': isDark ? token.colorBorder : COLOR_FOUNDATION.neutral.controlBorder,
     '--cw-profile-outline': token.colorText,
+    // The dark message bar: Ant Design's own spotlight colour
+    '--cw-toast-bg': isDark ? token.colorBgSpotlight : COLOR_FOUNDATION.carbon.base,
+    '--cw-toast-text': token.colorTextLightSolid,
+    '--cw-toast-hover': COLOR_FOUNDATION.carbon.strongSecondary,
     // Primary actions (Carbon in Light mode; official AntD primary in Dark mode)
     '--cw-primary-action': isDark ? primary.base : COLOR_FOUNDATION.carbon.base,
     '--cw-primary-hover': isDark ? primary.hover : COLOR_FOUNDATION.carbon.strongSecondary,

@@ -213,7 +213,6 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
             <Button
               variant="secondary"
-              size="sm"
               disabled={!canEdit || busy}
               data-testid={`${testIdPrefix}-choose-btn`}
               onClick={() => inputRef.current?.click()}
@@ -223,7 +222,6 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
             {previewUrl ? (
               <Button
                 variant="ghost"
-                size="sm"
                 disabled={!canEdit || busy}
                 data-testid={`${testIdPrefix}-remove-btn`}
                 onClick={() => {
@@ -261,7 +259,6 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
           </span>
           <Button
             variant="ghost"
-            size="sm"
             disabled={busy}
             data-testid={`${testIdPrefix}-cancel-btn`}
             onClick={handleCancel}
@@ -270,7 +267,6 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
           </Button>
           <Button
             variant="primary"
-            size="sm"
             disabled={!canEdit || busy}
             data-testid={`${testIdPrefix}-save-btn`}
             onClick={() => void handleConfirmSave()}

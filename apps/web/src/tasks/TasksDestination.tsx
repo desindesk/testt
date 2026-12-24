@@ -36,9 +36,9 @@ export interface TasksDestinationProps {
   store: TaskLocalStore;
   /** Pushes queued edits and refreshes the device cache. */
   onSync: () => Promise<void>;
-  /** A Task to open on arrival, from a link, notification or search result. */
+  /** The open Task, from the address. */
   openTaskId: string | null;
-  onOpenTaskHandled: () => void;
+  onOpenTask: (taskId: string | null) => void;
   /** Goes up when access may have changed, so the list is read again. */
   accessVersion: number;
   /** The Dashboard number the person chose. */
@@ -70,7 +70,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
   store,
   onSync,
   openTaskId,
-  onOpenTaskHandled,
+  onOpenTask,
   accessVersion,
   drillDown = null,
   onDrillDownEnd,
@@ -81,7 +81,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
     if (!drillDown) return null;
     const active: TaskSavedFilters = { ...EMPTY_TASK_FILTERS, statuses: ['open', 'in_progress'] };
     if (drillDown.assigneeId) return { ...active, assigneeIds: [drillDown.assigneeId] };
-    if (drillDown.metric === 'overdue' || drillDown.metric === 'due_this_week') return { ...active, due: drillDown.metric };
+    if (drillDown.metric === 'overdue' || drillDown.metric === 'due_this_week' || drillDown.metric === 'due_today') return { ...active, due: drillDown.metric };
     if (drillDown.metric === 'unassigned') return { ...active, assigneeIds: ['__unassigned__'] };
     if (drillDown.metric === 'high_priority') return { ...active, priorities: ['high'] };
     return active;
@@ -108,6 +108,8 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
     return DEFAULT_TASK_VIEW_PREFERENCES;
   });
   const [unavailable, setUnavailable] = useState(false);
+  const closeTask = useRef(onOpenTask);
+  closeTask.current = onOpenTask;
   const loadSequence = useRef(0);
   const selectedId = useRef<string | null>(null);
 
@@ -242,11 +244,12 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
   }, [isOffline, scope]);
 
   useEffect(() => {
-    if (!openTaskId) return;
-    onOpenTaskHandled();
-    setUnavailable(false);
-    void select(openTaskId).catch(() => setUnavailable(true));
-  }, [openTaskId, onOpenTaskHandled, select]);
+    if (openTaskId) setUnavailable(false);
+    void select(openTaskId).catch(() => {
+      setUnavailable(true);
+      closeTask.current(null);
+    });
+  }, [openTaskId, select]);
 
   const showSaved = (task: TaskSummaryRecord, isPending: boolean) => {
     loadSequence.current += 1; // an older list response must not undo what was just saved
@@ -396,14 +399,19 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         members={members}
         teams={teams}
         projects={projects}
-        onSelectTask={select}
+        onSelectTask={async (taskId) => onOpenTask(taskId)}
+        onUpdateTasks={async (changes) => {
+          const { results } = await webApiClient.updateTasks(changes.map(({ task, patch }) => ({ taskId: task.id, ...patch, expectedRevision: task.rowRevision, baseFieldRevisions: task.fieldRevisions })));
+          await refreshOpen();
+          return results;
+        }}
         onCreateTask={createTask}
         onUpdateTask={updateTask}
         onTrashTask={async (taskId) => {
           const target = tasks.find((t) => t.id === taskId) ?? (details?.task.id === taskId ? details.task : null);
           if (target && !target.permissions.canDelete) return;
           await webApiClient.trashTask(taskId);
-          if (selectedId.current === taskId) await select(null);
+          if (selectedId.current === taskId) onOpenTask(null);
           await store.remove(taskId).catch(() => undefined);
           await reload();
         }}

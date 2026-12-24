@@ -1,15 +1,17 @@
 import { OverflowMenu, type MenuAction } from '../components/OverflowMenu';
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { useTabOrder } from '../components/CustomPanels';
-import { PopoverMenu } from '../components/Overlays';
-import { WorkSpaceDashboardSummaryView, WorkSpaceProgressValue } from '../projects/WorkSpaceTypes';
-import { AskSearchComposer } from './AskSearchComposer';
-import { Button as AntButton } from 'antd';
+import { ChevronDown, ChevronLeft, ChevronRight, CloseIcon, PlusIcon } from '../components/Icons';
+import { ContextMenu, contextMenuKeyboardAnchor, type MenuItem } from '../components/Overlays';
+import { useMenuDismissal } from '../components/useTemporaryOverlay';
+import { anchorPanelEnd } from '../components/anchorPanel';
 
 export type ProjectDestination =
   | 'work_space'
-  | 'overview'
+  | 'about'
+  | 'notes'
+  | 'documents'
   | 'project_tasks'
   | 'project_schedule'
   | 'project_meetings'
@@ -24,59 +26,46 @@ export interface ProjectShellProps {
   /** Less frequent actions on the Project itself. */
   actions?: MenuAction[];
   onOpenDashboard: () => void;
-  onCloseDashboard: () => void;
   onSelectDestination: (dest: ProjectDestination) => void;
-  onSubmitProjectAskSearch: (query: string) => void;
-  workSpaceSummary?: WorkSpaceDashboardSummaryView;
-  onDrillDownWorkSpaceFilter?: (filter: {
-    stage?: string;
-    progress?: WorkSpaceProgressValue | '__UNSET__';
-  }) => void;
   dashboardContent: React.ReactNode;
   children: React.ReactNode;
 }
 
-const PRIMARY_PROJECT_TABS: Array<{ id: ProjectDestination; label: string }> = [
+/** The owner's default row is Work Space, About and Notes. The rest waits under More until a person adds it (UX-115). */
+export const PROJECT_TABS: Array<{ id: ProjectDestination; label: string; defaultHidden?: boolean }> = [
   { id: 'work_space', label: 'Work Space' },
-  { id: 'overview', label: 'Overview' },
-  { id: 'project_tasks', label: 'Project Tasks' },
-  { id: 'project_schedule', label: 'Project Schedule' },
-  { id: 'project_meetings', label: 'Project Meetings' },
-  { id: 'project_library', label: 'Project Library' }
+  { id: 'about', label: 'About' },
+  { id: 'notes', label: 'Notes' },
+  { id: 'documents', label: 'Documents', defaultHidden: true },
+  { id: 'project_tasks', label: 'Tasks', defaultHidden: true },
+  { id: 'project_schedule', label: 'Schedule', defaultHidden: true },
+  { id: 'project_meetings', label: 'Meetings', defaultHidden: true },
+  { id: 'project_library', label: 'Library', defaultHidden: true },
+  { id: 'team', label: 'Team', defaultHidden: true },
+  { id: 'contacts', label: 'Contacts', defaultHidden: true }
 ];
+const labelOf = (id: string) => PROJECT_TABS.find((tab) => tab.id === id)!.label;
 
 /**
- * Locked Full-Project Shell (Product §§8.4-8.5; UX §21):
- * - Prominent Dashboard control beside Project name (separate intelligence surface).
- * - While Dashboard is open, normal destination row is hidden and top Ask / Search replaces bottom composer.
- * - Normal destinations: Work Space · Overview · Project Tasks · Project Schedule · Project Meetings · Project Library · More (Team, Contacts).
+ * One Project: its name, the Dashboard beside it, and a personal row of tabs (Product §8.4; UX §21).
+ * Work Space is always first. The open page always shows in the row, even when it lives under More.
  */
 export const ProjectShell: React.FC<ProjectShellProps> = ({
-  projectName,
-  activeDestination,
-  dashboardOpen,
-  actions = [],
-  onOpenDashboard,
-  onCloseDashboard,
-  onSelectDestination,
-  onSubmitProjectAskSearch,
-  workSpaceSummary,
-  onDrillDownWorkSpaceFilter,
-  dashboardContent,
-  children
+  projectName, activeDestination, dashboardOpen, actions = [], onOpenDashboard, onSelectDestination, dashboardContent, children
 }) => {
-  // Work Space is the Project's Files area: it always stays first and cannot be moved or hidden.
-  const tabs = useTabOrder('project_tabs', PRIMARY_PROJECT_TABS, ['work_space']);
+  const tabs = useTabOrder('project_row', PROJECT_TABS, ['work_space']);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const row = dashboardOpen || tabs.order.includes(activeDestination) ? tabs.order : [...tabs.order, activeDestination];
   // Alt+Page Down / Alt+Page Up (Option on a Mac) move to the next or previous Project section, in this person's tab order.
-  const sectionKeys = React.useRef({ order: tabs.order, active: activeDestination, select: onSelectDestination, dashboardOpen });
-  sectionKeys.current = { order: tabs.order, active: activeDestination, select: onSelectDestination, dashboardOpen };
+  const sectionKeys = useRef({ order: row, active: activeDestination, select: onSelectDestination, dashboardOpen });
+  sectionKeys.current = { order: row, active: activeDestination, select: onSelectDestination, dashboardOpen };
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const step = event.key === 'PageDown' ? 1 : event.key === 'PageUp' ? -1 : 0;
       const { order, active, select, dashboardOpen: onDashboard } = sectionKeys.current;
-      if (!step || onDashboard) return;
-      const index = order.indexOf(active);
+      if (!step) return;
+      const index = onDashboard ? -1 : order.indexOf(active);
       const next = order[(index < 0 ? 0 : index + step + order.length) % order.length];
       if (!next) return;
       event.preventDefault();
@@ -85,147 +74,95 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  const tabMenu = (id: string): MenuItem[] => !tabs.editable || id === 'work_space' ? [] : tabs.hidden.includes(id)
+    ? [{ id: 'add', label: 'Add to tabs', onSelect: () => tabs.show(id) }]
+    : [
+        { id: 'left', label: 'Move left', disabled: tabs.order.indexOf(id) <= 1, onSelect: () => tabs.move(id, -1) },
+        { id: 'right', label: 'Move right', disabled: tabs.order.at(-1) === id, onSelect: () => tabs.move(id, 1) },
+        { id: 'hide', label: 'Move to More', onSelect: () => tabs.hide(id) }
+      ];
+
   return (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-3)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
-        <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>{projectName}</h1>
-        {!dashboardOpen ? (
-          <Button variant="secondary" size="sm" data-testid="project-dashboard-button" onClick={onOpenDashboard}>
-            Project Dashboard
-          </Button>
-        ) : (
-          <Button variant="secondary" size="sm" data-testid="project-dashboard-close" onClick={onCloseDashboard}>
-            ← Back to Project
-          </Button>
-        )}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
+        <h1>{projectName}</h1>
+        <Button data-testid="project-dashboard-button" aria-pressed={dashboardOpen} className={dashboardOpen ? 'cw-pressed' : undefined} onClick={onOpenDashboard}>Dashboard</Button>
         {actions.length ? <OverflowMenu label={`Actions for ${projectName}`} actions={actions} /> : null}
       </div>
-    </div>
 
-    {dashboardOpen ? (
-      dashboardContent ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
-          {dashboardContent}
-        </div>
-      ) : (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
-        <AskSearchComposer
-          variant="dashboard"
-          onSubmitQuery={onSubmitProjectAskSearch}
-        />
-        <section
-          aria-label="Project Dashboard resting overview"
-          data-testid="project-dashboard-resting-sections"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: 'var(--cw-space-4)'
-          }}
-        >
-          <div className="cw-dash-section">
-            <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Up Next</h2>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No upcoming Project Schedule items or Meetings recorded yet.
-            </p>
-          </div>
-          <div className="cw-dash-section">
-            <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Work Space</h2>
-            {workSpaceSummary && workSpaceSummary.totalVisibleFiles > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '12px' }}>
-                <div style={{ color: 'var(--cw-text-secondary)' }}>
-                  {workSpaceSummary.totalVisibleFiles} visible{' '}
-                  {workSpaceSummary.totalVisibleFiles === 1 ? 'file' : 'files'}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {workSpaceSummary.byProgress.map((item) => (
-                    <AntButton key={`prog-${item.label}`} onClick={() =>
-                        onDrillDownWorkSpaceFilter?.({
-                          progress: item.label === 'Not set' ? '__UNSET__' : item.label
-                        })
-                      }>
-                      {item.label}: {item.count}
-                    </AntButton>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {workSpaceSummary.byStage.map((item) => (
-                    <AntButton key={`stage-${item.label}`} onClick={() =>
-                        onDrillDownWorkSpaceFilter?.({
-                          stage: item.label === 'Not set' ? '__UNSET__' : item.label
-                        })
-                      }>
-                      Stage {item.label}: {item.count}
-                    </AntButton>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                Open Work Space or Overview to inspect Project files and Notes.
-              </p>
-            )}
-          </div>
-          <div className="cw-dash-section">
-            <h2 style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600 }}>Tasks + Responsibility</h2>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No active Project Tasks assigned yet.
-            </p>
-          </div>
-        </section>
-      </div>
-      )
-    ) : (
-      <>
-        <nav
-          aria-label="Project destinations"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '4px',
-            borderBottom: '1px solid var(--cw-border-subtle)'
-          }}
-        >
-          {tabs.order.map((id) => {
-            const tab = PRIMARY_PROJECT_TABS.find((t) => t.id === id)!;
-            const active = activeDestination === tab.id;
+      <nav aria-label="Project destinations" className="cw-project-tabs">
+        <div className="cw-project-tab-row">
+          {row.map((id) => {
+            const active = !dashboardOpen && activeDestination === id;
+            const { onKeyDown, ...drag } = (tabs.hidden.includes(id) ? {} : tabs.tabProps(id)) as { onKeyDown?: (event: React.KeyboardEvent) => void };
             return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                title={tabs.isFixed(tab.id) ? undefined : 'Drag to reorder, or press Ctrl+Shift with an arrow key'}
-                {...tabs.tabProps(tab.id)}
-                onClick={() => onSelectDestination(tab.id)}
-                style={{
-                  padding: '8px 12px',
-                  border: 'none',
-                  borderBottom: `2px solid ${active ? 'var(--cw-selection)' : 'transparent'}`,
-                  background: 'transparent',
-                  color: active ? 'var(--cw-selection-text)' : 'var(--cw-text-secondary)',
-                  font: 'inherit',
-                  fontWeight: active ? 600 : 500,
-                  cursor: 'pointer'
-                }}
-              >
-                {tab.label}
+              <button key={id} type="button" className="cw-project-tab" aria-current={active ? 'page' : undefined} data-testid={`project-tab-${id}`}
+                title={tabMenu(id).length ? 'Right-click for more. Drag to reorder.' : undefined} {...drag}
+                onClick={() => onSelectDestination(id as ProjectDestination)}
+                onContextMenu={(event) => { if (!tabMenu(id).length) return; event.preventDefault(); setMenu({ id, x: event.clientX, y: event.clientY }); }}
+                onKeyDown={(event) => {
+                  onKeyDown?.(event);
+                  const anchor = tabMenu(id).length ? contextMenuKeyboardAnchor(event) : null;
+                  if (anchor) setMenu({ id, ...anchor });
+                }}>
+                {labelOf(id)}
               </button>
             );
           })}
-          <PopoverMenu
-            triggerLabel="More ▾"
-            ariaLabel="More Project destinations"
-            items={[
-              { id: 'team', label: 'Team', onSelect: () => onSelectDestination('team') },
-              { id: 'contacts', label: 'Contacts', onSelect: () => onSelectDestination('contacts') },
-              ...(tabs.customised ? [{ id: 'reset-tabs', label: 'Restore tab order', onSelect: tabs.reset }] : [])
-            ]}
-          />
-        </nav>
-        <div>{children}</div>
-      </>
-    )}
-  </div>
+        </div>
+        <MoreTabs tabs={tabs} onOpen={onSelectDestination} />
+      </nav>
+      <ContextMenu open={menu !== null} x={menu?.x ?? 0} y={menu?.y ?? 0} ariaLabel={menu ? `Tab ${labelOf(menu.id)}` : 'Tab'} items={menu ? tabMenu(menu.id) : []} onClose={() => setMenu(null)} />
+      <div>{dashboardOpen ? dashboardContent : children}</div>
+    </div>
+  );
+};
+
+/** The pages outside the row, each with Add to tabs, and the same moves as dragging for keyboard and touch. */
+const MoreTabs: React.FC<{ tabs: ReturnType<typeof useTabOrder>; onOpen: (id: ProjectDestination) => void }> = ({ tabs, onOpen }) => {
+  const [open, setOpen] = useState(false);
+  const [arranging, setArranging] = useState(false);
+  const close = () => { setOpen(false); setArranging(false); };
+  const container = useMenuDismissal(open, close);
+  const line = (id: string, buttons: React.ReactNode) => (
+    <li key={id}>
+      <Button variant="ghost" className="cw-tab-choice" data-testid={`more-tab-${id}`} onClick={() => { close(); onOpen(id as ProjectDestination); }}>{labelOf(id)}</Button>
+      {buttons}
+    </li>
+  );
+  return (
+    <div ref={container} style={{ position: 'relative', flexShrink: 0 }}>
+      <button type="button" className="cw-project-tab" aria-haspopup="dialog" aria-expanded={open} aria-label="More Project destinations" data-testid="project-tabs-more" onClick={() => (open ? close() : setOpen(true))}>
+        More <ChevronDown size={11} />
+      </button>
+      {open ? (
+        <div ref={anchorPanelEnd} role="dialog" aria-label="More Project destinations" className="cw-view-panel cw-tab-panel">
+          {tabs.hidden.length ? (
+            <ul aria-label="Under More">
+              {tabs.hidden.map((id) => line(id, tabs.editable
+                ? <Button size="row" aria-label={`Add ${labelOf(id)} to tabs`} onClick={() => tabs.show(id)}><PlusIcon size={11} /> Add to tabs</Button> : null))}
+            </ul>
+          ) : <span className="cw-menu-note">Every page is in the row.</span>}
+          {tabs.editable ? (
+            <>
+              <Button variant="ghost" aria-expanded={arranging} onClick={() => setArranging(!arranging)}>Arrange tabs <ChevronDown size={11} /></Button>
+              {arranging ? (
+                <ul aria-label="Tabs in the row">
+                  {tabs.order.filter((id) => !tabs.isFixed(id)).map((id, index, list) => line(id, (
+                    <>
+                      <Button size="row" aria-label={`Move ${labelOf(id)} left`} disabled={index === 0} onClick={() => tabs.move(id, -1)}><ChevronLeft size={11} /></Button>
+                      <Button size="row" aria-label={`Move ${labelOf(id)} right`} disabled={index === list.length - 1} onClick={() => tabs.move(id, 1)}><ChevronRight size={11} /></Button>
+                      <Button size="row" aria-label={`Move ${labelOf(id)} to More`} onClick={() => tabs.hide(id)}><CloseIcon size={11} /></Button>
+                    </>
+                  )))}
+                </ul>
+              ) : null}
+              {tabs.customised ? <Button variant="ghost" onClick={tabs.reset}>Restore the first tabs</Button> : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 };

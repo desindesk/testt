@@ -643,6 +643,8 @@ export interface DesktopOfflineAuthFallback {
  * Conceptually `window.creativeWorkDesktop` (Tech Spec §40.3).
  */
 export interface CreativeWorkDesktopApi {
+  /** A link in the browser asked for a page. Returns the way to stop listening. */
+  onOpenPage?(open: (page: string) => void): () => void;
   selectSourceFolder(contextId: string): Promise<SourceSelectionTicket>;
   selectSourceFiles(contextId: string): Promise<MultiFileSelectionTicketResult>;
   connectSource(input: ConnectSourceInput): Promise<{ connectionId: string; inclusionId: string }>;

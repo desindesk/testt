@@ -2,7 +2,7 @@ import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../c
 import type { AppearanceMode } from '../design-system/appearance';
 import React from 'react';
 import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
-import { BellIcon, ChevronDown, ChevronUp, HelpIcon, MonitorIcon, MoonIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
+import { BellIcon, ChevronDown, ChevronUp, HelpIcon, MenuIcon, MonitorIcon, MoonIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
 import { PopoverMenu } from '../components/Overlays';
 import { StatusPill } from '../components/InputsAndPills';
 import { Avatar, Badge, Button, Tooltip } from 'antd';
@@ -40,6 +40,8 @@ export interface GlobalHeaderProps {
   appearance?: AppearanceMode;
   onChangeAppearance?: (mode: AppearanceMode) => void;
   onOpenHelp: () => void;
+  /** Help for the page that is open. */
+  onOpenPageHelp?: () => void;
   onSignOut: () => void;
   sidebarOpen?: boolean;
   onToggleMobileSidebar?: () => void;
@@ -75,7 +77,14 @@ const TOP_NAV_COMMANDS: Partial<Record<TopNavDestination, WorkspaceShortcut>> = 
   home: 'goHome', my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
 };
 
-const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string; adminOnly?: boolean }> = [
+/** Under More, where the button carries the name of the open page (UX-113). */
+const MORE_ITEMS: Array<{ id: TopNavDestination; label: string; adminOnly?: boolean }> = [
+  { id: 'people', label: 'People' },
+  { id: 'contacts', label: 'Contacts' },
+  { id: 'org_settings', label: 'Organisation Settings', adminOnly: true }
+];
+
+const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string }> = [
   { id: 'home', label: 'Home' },
   { id: 'my_work', label: 'My Work' },
   { id: 'projects', label: 'Projects' },
@@ -99,6 +108,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   userRole,
   onOpenProfile, onOpenSettings, appearance, onChangeAppearance,
   onOpenHelp,
+  onOpenPageHelp,
   onSignOut,
   sidebarOpen = false,
   onToggleMobileSidebar
@@ -110,14 +120,15 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   const badgeText = unreadNotificationsCount > 99 ? '99+' : String(unreadNotificationsCount);
   const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
   const canSeeOrgSettings = userRole === 'admin' || userRole === 'owner';
-  const visibleNavItems = TOP_NAV_ITEMS.filter((item) => !item.adminOnly || canSeeOrgSettings);
+  const moreItems = MORE_ITEMS.filter((item) => !item.adminOnly || canSeeOrgSettings);
+  const openUnderMore = moreItems.find((item) => item.id === activeTopNav);
 
   return (
     <header className="cw-shell-header" data-sidebar-open={showPersistentTopNav && sidebarOpen ? 'true' : 'false'}>
       <div className="cw-header-left">
         {showPersistentTopNav && onToggleMobileSidebar ? (
           <Button className="cw-mobile-sidebar-toggle" aria-label="Toggle workspace navigation" onClick={onToggleMobileSidebar} style={{ flexShrink: 0 }}>
-            Menu
+            <MenuIcon size={18} />
           </Button>
         ) : null}
 
@@ -144,7 +155,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
         {/* Persistent global navigation: text-only, role-based visibility, Indigo pill selection */}
         {showPersistentTopNav ? (
           <nav aria-label="Primary" className="cw-header-nav">
-            {visibleNavItems.map((item) => {
+            {TOP_NAV_ITEMS.map((item) => {
               const isActive = activeTopNav === item.id;
               return (
                 <Button type="text" key={item.id} className="cw-header-nav-btn" data-testid={`global-nav-${item.id}`} title={TOP_NAV_COMMANDS[item.id] ? withShortcutHint(item.label, TOP_NAV_COMMANDS[item.id]!) : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => onNavigateTopNav?.(item.id)}>
@@ -152,6 +163,15 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                 </Button>
               );
             })}
+            <PopoverMenu
+              triggerLabel={openUnderMore ? `More: ${openUnderMore.label}` : 'More'}
+              triggerClassName="cw-header-nav-btn"
+              triggerTestId="global-nav-more"
+              triggerCurrent={Boolean(openUnderMore)}
+              align="start"
+              ariaLabel={openUnderMore ? `More, ${openUnderMore.label} is open` : 'More'}
+              items={moreItems.map((item) => ({ id: item.id, label: item.label, current: item.id === activeTopNav, testId: `global-nav-${item.id}`, onSelect: () => onNavigateTopNav?.(item.id) }))}
+            />
           </nav>
         ) : null}
       </div>
@@ -164,6 +184,11 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           </div>
         ) : null}
 
+        {onOpenPageHelp ? (
+          <Tooltip title="Help for this page">
+            <Button type="text" data-testid="page-help" aria-label="Help for this page" onClick={onOpenPageHelp} style={{ width: 34 }}><HelpIcon size={17} /></Button>
+          </Tooltip>
+        ) : null}
         <Tooltip title={notificationsOpen ? null : withShortcutHint('Notifications', 'openNotifications')}>
           <Button type="text" data-testid="global-notifications-button" aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-label={
               unreadNotificationsCount > 0

@@ -6,6 +6,15 @@ import {
   ArrowLeftOutlined,
   BellOutlined,
   BookOutlined,
+  CheckOutlined,
+  CopyOutlined,
+  FilterOutlined,
+  LeftOutlined,
+  MailOutlined,
+  MenuOutlined,
+  PhoneOutlined,
+  RetweetOutlined,
+  WarningOutlined,
   CalendarOutlined,
   CheckSquareOutlined,
   CloseOutlined,
@@ -63,10 +72,11 @@ function wrap<T extends { style?: CSSProperties; className?: string }>(
   Icon: ComponentType<T>,
   defaultSize: number,
 ) {
-  return ({ size = defaultSize, style, className }: P) => (
+  return ({ size = defaultSize, style, className, 'aria-label': label }: P) => (
     <Icon
       {...({
-        'aria-hidden': true,
+        // An icon beside its own words is decoration. One that stands alone carries a name.
+        ...(label ? { 'aria-label': label, role: 'img' } : { 'aria-hidden': true }),
         className,
         style: { fontSize: size, ...(style as CSSProperties) },
       } as unknown as T)}
@@ -78,6 +88,15 @@ function wrap<T extends { style?: CSSProperties; className?: string }>(
 export const ChevronDown = wrap(DownOutlined, 14);
 export const ChevronRight = wrap(RightOutlined, 14);
 export const ChevronUp = wrap(UpOutlined, 14);
+export const ChevronLeft = wrap(LeftOutlined, 14);
+export const RepeatIcon = wrap(RetweetOutlined, 12);
+export const WarningIcon = wrap(WarningOutlined, 12);
+export const MenuIcon = wrap(MenuOutlined, 18);
+export const CheckIcon = wrap(CheckOutlined, 14);
+export const FilterIcon = wrap(FilterOutlined, 14);
+export const PhoneIcon = wrap(PhoneOutlined, 14);
+export const MailIcon = wrap(MailOutlined, 14);
+export const CopyIcon = wrap(CopyOutlined, 14);
 export const More = wrap(EllipsisOutlined, 18);
 export const Bell = wrap(BellOutlined, 18);
 export const FolderIcon = wrap(FolderOutlined, 18);
@@ -152,7 +171,7 @@ export const ChevronIcon: FC<{ expanded?: boolean; size?: number }> = ({ expande
     style={{
       fontSize: size,
       transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
-      transition: 'transform 120ms ease',
+      transition: 'transform var(--cw-motion-fast) var(--cw-ease)',
     }}
   />
 );

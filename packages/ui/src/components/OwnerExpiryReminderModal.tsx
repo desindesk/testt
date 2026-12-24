@@ -69,10 +69,10 @@ export const OwnerExpiryReminderModal: React.FC<OwnerExpiryReminderModalProps> =
       }
       footer={
         <Space wrap>
-          <Button variant="ghost" size="sm" data-testid="owner-expiry-dismiss-btn" onClick={onDismiss}>
+          <Button variant="ghost" data-testid="owner-expiry-dismiss-btn" onClick={onDismiss}>
             Dismiss
           </Button>
-          <Button variant="primary" size="sm" data-testid="owner-expiry-manage-btn" onClick={onManageSubscription}>
+          <Button variant="primary" data-testid="owner-expiry-manage-btn" onClick={onManageSubscription}>
             Manage Subscription
           </Button>
         </Space>

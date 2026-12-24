@@ -6,18 +6,21 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   NotesCategoryFilter,
   NotesSortOption,
-  OverviewDocumentPreviewItem,
   evaluateNoteDraftState,
   filterProjectNotes,
   sanitizeRichTextHtml,
-  selectOverviewNotesPreview,
   shouldCollapseAboutContent,
   moveNoteInOrder,
   sortProjectNotes,
   stripRichTextToPlainText
 } from '@cwos/domain';
 import { useMenuDismissal } from '../components/useTemporaryOverlay';
-import { FileIcon, FolderIcon } from '../components/Icons';
+import { ChevronDown, FileIcon, FileTextOutlinedIcon, FolderIcon } from '../components/Icons';
+import { formatDate as formatSubduedDate } from '../components/dateTime';
+import { EmptyState } from '../components/DesignSystemPrimitives';
+import { ContextualState } from '../components/StructureAndForms';
+import { showToast } from '../components/Toast';
+import { useRowKeys } from '../components/useRowKeys';
 import { Button } from '../components/Button';
 import { ListStatus } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
@@ -26,22 +29,12 @@ import {
   OverviewNoteAttachmentItem,
   OverviewNoteCategoryItem,
   OverviewNoteItem,
-  OverviewSubView,
+  ProjectKeptItem,
   ProjectOverviewViewProps,
   SaveSyncStatus
 } from './OverviewTypes';
 import { RichTextEditor, RichTextView } from './RichTextEditor';
 import { Input, Select, Checkbox, Button as AntButton } from 'antd';
-
-function formatSubduedDate(iso: string): string {
-  const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) return '';
-  return new Date(parsed).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  });
-}
 
 function saveStatusLabel(status: SaveSyncStatus, customMessage?: string | null): {
   text: string;
@@ -83,6 +76,13 @@ function saveStatusLabel(status: SaveSyncStatus, customMessage?: string | null):
  * Authority: Product §§8.1, 9, 13, 22.2–24; UX §§14.1, 20C, 21.3, 29, 31–32.
  */
 export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
+  page,
+  openNoteId,
+  onOpenNote,
+  onOpenPage,
+  kept,
+  onToggleKept,
+  facts,
   loadState = 'ready',
   onReload,
   projectId,
@@ -122,7 +122,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   onUploadNewAttachment,
   onRemoveAttachment,
   onOpenAttachment,
-  documentsPreview,
   allDocumentsEntries,
   onOpenDocumentFile,
   renderDocumentsBrowser,
@@ -136,12 +135,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     !orgRestricted;
 
   // Navigation & preserved origin state
-  const [subView, setSubView] = useState<OverviewSubView>('overview');
-  const [noteOrigin, setNoteOrigin] = useState<'overview' | 'notes_list'>('overview');
+  const subView = page === 'about' ? 'about' : page === 'documents' ? 'documents_browser' : openNoteId ? 'note_editor' : 'notes_list';
   const [categoryFilter, setCategoryFilter] = useState<NotesCategoryFilter>(initialCategoryFilter);
   const [showingRecentlyDeleted, setShowingRecentlyDeleted] = useState(false);
   const [focusedDocumentsFolder, setFocusedDocumentsFolder] = useState<string | null>(null);
-  const savedScrollYRef = useRef<number>(0);
 
   // About state
   const [aboutEditing, setAboutEditing] = useState(false);
@@ -159,7 +156,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
   // Reset sub-view when switching projects
   useEffect(() => {
-    setSubView('overview');
     setAboutEditing(false);
     setAboutExpanded(false);
     setCategoryFilter('all');
@@ -183,7 +179,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
   // Modals & menus
   const [untitledLeavePromptOpen, setUntitledLeavePromptOpen] = useState(false);
-  const [deleteNoteConfirmOpen, setDeleteNoteConfirmOpen] = useState(false);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const categoryMenuRef = useMenuDismissal(categoryMenuOpen, () => setCategoryMenuOpen(false));
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
@@ -220,7 +215,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   }, [attachmentDefault, storageDestinations, uploadSelectedConnId]);
 
   // Derived lists
-  const notesPreview = useMemo(() => selectOverviewNotesPreview(notes, 5), [notes]);
   const manual = preferences.sortBy === 'manual';
   const [notesOrder, setNotesOrder] = useState<{ projectId: string; ids: string[] } | null>(null);
   const [notesOrderError, setNotesOrderError] = useState<string | null>(null);
@@ -240,10 +234,14 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   const savedOrder = useMemo(() => (notesOrder?.projectId === projectId ? notesOrder.ids : []), [notesOrder, projectId]);
   const filteredAndSortedNotes = useMemo(() => {
     const filtered = filterProjectNotes(notes, categoryFilter, 'active');
-    return sortProjectNotes(filtered, preferences.sortBy, savedOrder);
-  }, [notes, categoryFilter, preferences.sortBy, savedOrder]);
+    const sorted = sortProjectNotes(filtered, preferences.sortBy, savedOrder);
+    const top = new Set(kept.filter((k) => k.kind === 'note').map((k) => k.id));
+    return [...sorted.filter((n) => top.has(n.id)), ...sorted.filter((n) => !top.has(n.id))];
+  }, [notes, categoryFilter, preferences.sortBy, savedOrder, kept]);
+  const isKept = (kind: ProjectKeptItem['kind'], id: string) => kept.some((k) => k.kind === kind && k.id === id);
   const canReorderNotes = manual && Boolean(onSaveNotesOrder) && notesOrder?.projectId === projectId && filteredAndSortedNotes.length > 1;
   const noteDrag = useItemDrag<string>();
+  const noteKeys = useRowKeys<HTMLTableSectionElement>();
   /** Moves a Note to another Note's place in the full order, so a Category filter never loses the hidden Notes' places. */
   const moveNote = (noteId: string, targetId: string) => {
     const everyNote = sortProjectNotes(filterProjectNotes(notes, 'all', 'active'), 'manual', savedOrder).map((n) => n.id);
@@ -422,19 +420,18 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   };
 
   // Open Note Editor helpers
-  const openNewNoteEditor = (origin: 'overview' | 'notes_list') => {
-    savedScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
-    setNoteOrigin(origin);
+  const openNewNoteEditor = () => {
 
     // Preselect Category when opened from a specific Category-filtered list (Product §9)
     const preselectedCategoryId =
-      origin === 'notes_list' && categoryFilter !== 'all' && categoryFilter !== 'uncategorised'
+      categoryFilter !== 'all' && categoryFilter !== 'uncategorised'
         ? categoryFilter
         : null;
 
+    const newId = untitledDraft?.projectId === projectId ? untitledDraft.draftId : crypto.randomUUID();
+    setActiveNoteId(newId);
     // Recover existing untitled draft for this project if present
     if (untitledDraft && untitledDraft.projectId === projectId) {
-      setActiveNoteId(untitledDraft.draftId);
       setIsExistingNote(false);
       setEditorTitle('');
       setLastValidTitle('');
@@ -442,7 +439,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       setEditorCategoryId(untitledDraft.categoryId ?? preselectedCategoryId);
       setEditorRevision(0);
     } else {
-      setActiveNoteId(crypto.randomUUID());
       setIsExistingNote(false);
       setEditorTitle('');
       setLastValidTitle('');
@@ -452,12 +448,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     }
     setEditorValidationError(null);
     setUploadStatusMsg(null);
-    setSubView('note_editor');
+    onOpenNote(newId);
   };
 
-  const openExistingNote = (note: OverviewNoteItem, origin: 'overview' | 'notes_list') => {
-    savedScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
-    setNoteOrigin(origin);
+  const showNote = (note: OverviewNoteItem) => {
     setActiveNoteId(note.id);
     setIsExistingNote(true);
     setEditorTitle(note.title);
@@ -468,9 +462,16 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     persistedNoteRef.current = JSON.stringify([note.id, note.title.trim(), note.content, note.categoryId]);
     setEditorValidationError(null);
     setUploadStatusMsg(null);
-    setSubView('note_editor');
     void onLoadNoteAttachments(note.id);
   };
+  // The address decides which Note is open, so a link, Back and a reload all lead to the same place.
+  const arriving = openNoteId && openNoteId !== activeNoteId ? notes.find((n) => n.id === openNoteId) ?? null : null;
+  useEffect(() => {
+    if (!openNoteId) setActiveNoteId(null);
+    else if (arriving) showNote(arriving);
+    else if (openNoteId !== activeNoteId && untitledDraft?.draftId === openNoteId) openNewNoteEditor();
+    // Only the address and the arrival of its Note matter here. Text being written must not be replaced.
+  }, [openNoteId, arriving?.id]);
 
   const leaveNoteEditor = () => {
     if (noteAutosaveTimerRef.current) {
@@ -504,10 +505,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       });
     }
 
-    setSubView(noteOrigin);
-    if (typeof window !== 'undefined') {
-      setTimeout(() => window.scrollTo(0, savedScrollYRef.current), 0);
-    }
+    onOpenNote(null);
   };
 
   const handleCreateCategoryInline = async (context: 'list' | 'editor') => {
@@ -543,12 +541,18 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
   const handleConfirmDeleteNote = async () => {
     if (!activeNoteId || !isExistingNote) {
-      setDeleteNoteConfirmOpen(false);
       return;
     }
-    await onTrashNote(activeNoteId);
-    setDeleteNoteConfirmOpen(false);
-    setSubView(noteOrigin);
+    await deleteNote(activeNoteId, editorTitle);
+    onOpenNote(null);
+  };
+  /** Trash keeps a Note for 30 days, so deleting offers Undo instead of a question. */
+  const deleteNote = async (noteId: string, title: string) => {
+    if (noteAutosaveTimerRef.current) clearTimeout(noteAutosaveTimerRef.current);
+    try {
+      await onTrashNote(noteId);
+      showToast(`“${title || 'Note'}” moved to Trash`, () => onRestoreNote(noteId).catch(() => showToast('The Note could not be restored. It is in Trash.')));
+    } catch { showToast('The Note could not be deleted. Try again.'); }
   };
 
   const handleAttachmentActionGuard = (action: 'link' | 'upload') => {
@@ -663,14 +667,12 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               </div>
               <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                 <Button
-                  size="sm"
                   variant="secondary"
                   onClick={() => void onResolveConflict(c.conflictId, 'keep_authoritative')}
                 >
                   Keep server version
                 </Button>
                 <Button
-                  size="sm"
                   variant="primary"
                   onClick={() => void onResolveConflict(c.conflictId, 'apply_local')}
                 >
@@ -689,10 +691,15 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   // =========================================================================
   useWorkspaceShortcut(
     'createNote',
-    canEdit && (subView === 'overview' || (subView === 'notes_list' && !showingRecentlyDeleted)),
-    () => openNewNoteEditor(subView === 'notes_list' ? 'notes_list' : 'overview')
+    canEdit && subView === 'notes_list' && !showingRecentlyDeleted,
+    openNewNoteEditor
   );
 
+  if (subView === 'note_editor' && activeNoteId !== openNoteId) {
+    return loadState === 'ready' && !arriving ? (
+      <ContextualState kind="unavailable" headingLevel={2} title="This Note is not available" message="It may be in Trash, or you no longer have access." action={<Button onClick={() => onOpenNote(null)}>All Notes</Button>} />
+    ) : <ListStatus state={loadState === 'ready' ? 'loading' : loadState} label="Notes" onRetry={onReload} />;
+  }
   if (subView === 'note_editor') {
     const selectedDestObj = storageDestinations.find((d) => d.connectionId === uploadSelectedConnId);
     const destCollaboratorWarning =
@@ -719,7 +726,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         >
           <Button
             variant="ghost"
-            size="sm"
             data-testid="back-to-notes-btn"
             onClick={leaveNoteEditor}
           >
@@ -736,12 +742,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 triggerLabel="⋯"
                 ariaLabel="Note actions"
                 items={[
-                  {
-                    id: 'delete-note',
-                    label: 'Delete Note',
-                    danger: true,
-                    onSelect: () => setDeleteNoteConfirmOpen(true)
-                  }
+                  { id: 'keep', label: isKept('note', activeNoteId!) ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept({ kind: 'note', id: activeNoteId! }, !isKept('note', activeNoteId!)) },
+                  { id: 'delete-note', label: 'Delete Note', onSelect: () => void handleConfirmDeleteNote() }
                 ]}
               />
             ) : null}
@@ -876,10 +878,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   }}
                   style={{ fontSize: '13px' }}
                 />
-                <Button size="sm" variant="primary" onClick={() => void handleCreateCategoryInline('editor')}>
+                <Button variant="primary" onClick={() => void handleCreateCategoryInline('editor')}>
                   Add
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setAddingCategoryInEditor(false)}>
+                <Button variant="ghost" onClick={() => setAddingCategoryInEditor(false)}>
                   Cancel
                 </Button>
               </div>
@@ -944,7 +946,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               {canEdit ? (
                 <div ref={attachmentMenuRef} style={{ position: 'relative' }}>
                   <Button
-                    size="sm"
                     variant="secondary"
                     data-testid="add-attachment-btn"
                     onClick={() => setAttachmentMenuOpen((o) => !o)}
@@ -973,7 +974,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       }}
                     >
                       <Button
-                        size="sm"
                         variant="ghost"
                         data-testid="link-existing-file-option"
                         onClick={() => handleAttachmentActionGuard('link')}
@@ -981,7 +981,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                         Link Existing File
                       </Button>
                       <Button
-                        size="sm"
                         variant="ghost"
                         data-testid="upload-new-file-option"
                         onClick={() => handleAttachmentActionGuard('upload')}
@@ -1044,13 +1043,12 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                           {att.availability === 'permission_revoked' ? 'Inaccessible' : 'Unavailable'}
                         </StatusPill>
                       ) : (
-                        <Button size="sm" variant="ghost" onClick={() => void onOpenAttachment(att)}>
+                        <Button variant="ghost" onClick={() => void onOpenAttachment(att)}>
                           Open
                         </Button>
                       )}
                       {canEdit && activeNoteId ? (
                         <Button
-                          size="sm"
                           variant="ghost"
                           aria-label={`Remove ${att.displayName}`}
                           onClick={() => void onRemoveAttachment(activeNoteId, att.id)}
@@ -1080,7 +1078,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <strong style={{ fontSize: '13px' }}>Link Existing File (no copy or move)</strong>
-                  <Button size="sm" variant="ghost" onClick={() => setLinkPickerOpen(false)}>
+                  <Button variant="ghost" onClick={() => setLinkPickerOpen(false)}>
                     Close
                   </Button>
                 </div>
@@ -1111,7 +1109,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                           </div>
                         </div>
                         <Button
-                          size="sm"
                           variant="primary"
                           onClick={async () => {
                             await onLinkExistingAttachment(activeNoteId, file);
@@ -1143,7 +1140,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <strong style={{ fontSize: '13px' }}>Upload New File to Customer Storage</strong>
-                  <Button size="sm" variant="ghost" onClick={() => setUploadDialogOpen(false)}>
+                  <Button variant="ghost" onClick={() => setUploadDialogOpen(false)}>
                     Close
                   </Button>
                 </div>
@@ -1199,14 +1196,13 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
                 <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
                   <Button
-                    size="sm"
                     variant="primary"
                     disabled={uploadBusy || uploadFileNames.length === 0 || !uploadSelectedConnId}
                     onClick={() => void handleCommitUpload()}
                   >
                     {uploadBusy ? 'Uploading…' : 'Upload & Attach'}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setUploadDialogOpen(false)}>
+                  <Button variant="ghost" onClick={() => setUploadDialogOpen(false)}>
                     Cancel
                   </Button>
                 </div>
@@ -1229,7 +1225,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           </p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button
-              size="sm"
               variant="secondary"
               data-testid="untitled-prompt-add-title-btn"
               onClick={() => {
@@ -1240,13 +1235,12 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               Add title
             </Button>
             <Button
-              size="sm"
               variant="danger"
               data-testid="untitled-prompt-discard-btn"
               onClick={() => {
                 setUntitledLeavePromptOpen(false);
                 onSaveUntitledDraft(null);
-                setSubView(noteOrigin);
+                onOpenNote(null);
               }}
             >
               Discard draft
@@ -1255,15 +1249,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         </Dialog>
 
         {/* Delete Note confirmation */}
-        <ConfirmDialog
-          open={deleteNoteConfirmOpen}
-          title="Delete Note?"
-          consequence="This Note will move to Recently deleted (Trash) and can be restored. Linked or uploaded physical attachment files will not be deleted."
-          confirmLabel="Delete Note"
-          destructive
-          onCancel={() => setDeleteNoteConfirmOpen(false)}
-          onConfirm={() => void handleConfirmDeleteNote()}
-        />
       </div>
     );
   }
@@ -1286,31 +1271,15 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             gap: 'var(--cw-space-2)'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Button
-              size="sm"
-              variant="ghost"
-              data-testid="back-to-overview-btn"
-              onClick={() => {
-                setShowingRecentlyDeleted(false);
-                setSubView('overview');
-              }}
-            >
-              ← Overview
-            </Button>
-            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>
-              {showingRecentlyDeleted ? 'Project Notes — Recently deleted' : 'Project Notes'}
-            </h2>
-          </div>
+          <h2 className="cw-page-title">{showingRecentlyDeleted ? 'Trash' : 'Notes'}</h2>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
             {!showingRecentlyDeleted && canEdit ? (
               <Button
-                size="sm"
                 variant="primary"
                 data-testid="notes-list-new-note-btn"
                 title={workspaceShortcutLabel('createNote')}
-                onClick={() => openNewNoteEditor('notes_list')}
+                onClick={openNewNoteEditor}
               >
                 + New Note
               </Button>
@@ -1332,7 +1301,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             {/* Categories menu */}
             <div ref={categoryMenuRef} style={{ position: 'relative' }}>
               <Button
-                size="sm"
                 variant="secondary"
                 data-testid="notes-categories-menu-btn"
                 onClick={() => {
@@ -1340,7 +1308,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   setViewMenuOpen(false);
                 }}
               >
-                Categories: {activeCategoryLabel} ▾
+                Category: {activeCategoryLabel} <ChevronDown size={11} />
               </Button>
               {categoryMenuOpen ? (
                 <div
@@ -1365,7 +1333,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   }}
                 >
                   <Button
-                    size="sm"
                     variant={categoryFilter === 'all' ? 'secondary' : 'ghost'}
                     onClick={() => {
                       setCategoryFilter('all');
@@ -1375,7 +1342,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     All Notes
                   </Button>
                   <Button
-                    size="sm"
                     variant={categoryFilter === 'uncategorised' ? 'secondary' : 'ghost'}
                     onClick={() => {
                       setCategoryFilter('uncategorised');
@@ -1406,7 +1372,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                             style={{ flex: 1, fontSize: '12px' }}
                           />
                           <Button
-                            size="sm"
                             variant="primary"
                             onClick={async () => {
                               if (renamingCategory.name.trim()) {
@@ -1421,7 +1386,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       ) : (
                         <>
                           <Button
-                            size="sm"
                             variant={categoryFilter === cat.id ? 'secondary' : 'ghost'}
                             onClick={() => {
                               setCategoryFilter(cat.id);
@@ -1433,7 +1397,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                           {canEdit ? (
                             <div style={{ display: 'flex', gap: '2px' }}>
                               <Button
-                                size="sm"
                                 variant="ghost"
                                 aria-label={`Rename ${cat.name}`}
                                 onClick={() => setRenamingCategory({ id: cat.id, name: cat.name })}
@@ -1441,7 +1404,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                                 Rename
                               </Button>
                               <Button
-                                size="sm"
                                 variant="ghost"
                                 aria-label={`Delete ${cat.name}`}
                                 onClick={() => {
@@ -1476,7 +1438,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                             style={{ flex: 1, fontSize: '12px' }}
                           />
                           <Button
-                            size="sm"
                             variant="primary"
                             onClick={() => void handleCreateCategoryInline('list')}
                           >
@@ -1485,7 +1446,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                         </div>
                       ) : (
                         <Button
-                          size="sm"
                           variant="ghost"
                           data-testid="new-category-menu-btn"
                           onClick={() => setAddingCategoryInList(true)}
@@ -1503,7 +1463,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <div ref={viewMenuRef} style={{ position: 'relative' }}>
                 <Button
-                  size="sm"
                   variant="secondary"
                   data-testid="notes-view-menu-btn"
                   onClick={() => {
@@ -1511,7 +1470,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     setCategoryMenuOpen(false);
                   }}
                 >
-                  View ▾
+                  View <ChevronDown size={11} />
                 </Button>
                 {viewMenuOpen ? (
                   <div
@@ -1548,7 +1507,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     ).map((opt) => (
                       <Button
                         key={opt.id}
-                        size="sm"
                         variant={preferences.sortBy === opt.id ? 'secondary' : 'ghost'}
                         onClick={() => {
                           void onUpdatePreferences({ sortBy: opt.id });
@@ -1574,8 +1532,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 ariaLabel="Notes list actions"
                 items={[
                   {
-                    id: 'recently-deleted',
-                    label: 'Recently deleted',
+                    id: 'trash',
+                    label: 'Trash',
                     onSelect: () => {
                       setShowingRecentlyDeleted(true);
                       void onLoadTrashedNotes();
@@ -1588,16 +1546,37 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         ) : (
           <div>
             <Button
-              size="sm"
               variant="secondary"
               onClick={() => setShowingRecentlyDeleted(false)}
             >
-              ← Back to All Notes
+              ← All Notes
             </Button>
           </div>
         )}
 
-        {/* Recently deleted list */}
+        {untitledDraft && untitledDraft.projectId === projectId && canEdit ? (
+          <div
+            data-testid="untitled-draft-banner"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '8px 12px',
+              borderRadius: 'var(--cw-radius-sm)',
+              background: 'var(--cw-bg-subtle)',
+              border: '1px solid var(--cw-border-subtle)',
+              fontSize: '13px'
+            }}
+          >
+            <span>Untitled local draft recovered — add a title to save it.</span>
+            <Button variant="secondary" title={workspaceShortcutLabel('createNote')}
+                onClick={openNewNoteEditor}>
+              Resume draft
+            </Button>
+          </div>
+        ) : null}
+
+        {/* Trash */}
         {showingRecentlyDeleted ? (
           <div
             data-testid="notes-recently-deleted-list"
@@ -1609,9 +1588,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             }}
           >
             {trashedNotes.length === 0 ? (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                No recently deleted Notes in this Project.
-              </p>
+              <EmptyState title="Trash is empty" description="Deleted Notes stay here for 30 days. You can restore them until then." />
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
                 {trashedNotes.map((note) => (
@@ -1634,7 +1611,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     </div>
                     {(effectiveAccess === 'edit' || effectiveAccess === 'full') && !orgRestricted ? (
                       <Button
-                        size="sm"
                         variant="secondary"
                         disabled={projectLifecycle === 'trashed'}
                         onClick={() => void onRestoreNote(note.id)}
@@ -1661,11 +1637,9 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
               <div role="alert" style={{ padding: '8px 14px', fontSize: '13px', color: 'var(--cw-danger)' }}>{notesOrderError}</div>
             ) : null}
             {filteredAndSortedNotes.length === 0 ? (
-              <div style={{ padding: 'var(--cw-space-5)', textAlign: 'center' }}>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                  No Notes in this view yet.
-                </p>
-              </div>
+              loadState !== 'ready' ? <ListStatus state={loadState} label="Notes" onRetry={onReload} />
+                : <EmptyState title={categoryFilter === 'all' ? 'No Notes yet' : 'No Notes in this Category'} description="Write down decisions, site observations and briefs. Everyone in the Project can read them."
+                    action={canEdit ? <Button variant="primary" onClick={openNewNoteEditor}>New Note</Button> : undefined} />
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
@@ -1677,16 +1651,20 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                     {preferences.showLastEdited ? (
                       <th style={{ padding: '10px 14px', fontWeight: 600 }}>Last edited</th>
                     ) : null}
+                    <th style={{ width: 48 }}><span className="cw-sr-only">Actions</span></th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody {...noteKeys}>
                   {filteredAndSortedNotes.map((note, index) => (
                     <tr
                       key={note.id}
                       data-testid={`notes-list-row-${note.id}`}
+                      data-row={note.id}
+                      aria-label={note.title}
+                      onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter') onOpenNote(note.id); }}
                       style={{ borderBottom: '1px solid var(--cw-border-subtle)', cursor: 'pointer' }}
                       onClick={(e) => {
-                        if (!(e.target as HTMLElement).closest('button')) openExistingNote(note, 'notes_list');
+                        if (!(e.target as HTMLElement).closest('button')) onOpenNote(note.id);
                       }}
                       {...(canReorderNotes ? noteDrag.target(note.id, (dragged) => (dragged[0] !== note.id ? 'move' : null), (dragged) => moveNote(dragged[0]!, note.id)) : {})}
                     >
@@ -1698,9 +1676,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                               if (neighbour) moveNote(note.id, neighbour.id);
                             }} />
                         ) : null}
-                        <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={() => openExistingNote(note, 'notes_list')}>
+                        <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={() => onOpenNote(note.id)}>
                           {note.title}
                         </AntButton>
+                        {isKept('note', note.id) ? <StatusPill tone="neutral">Kept at top</StatusPill> : null}
                       </td>
                       {preferences.showCategory ? (
                         <td style={{ padding: '10px 14px', color: 'var(--cw-text-secondary)' }}>
@@ -1713,6 +1692,12 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                           {formatSubduedDate(note.updatedAt)}
                         </td>
                       ) : null}
+                      <td>{canEdit ? (
+                        <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${note.title}`} items={[
+                          { id: 'keep', label: isKept('note', note.id) ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept({ kind: 'note', id: note.id }, !isKept('note', note.id)) },
+                          { id: 'delete', label: 'Delete Note', onSelect: () => void deleteNote(note.id, note.title) }
+                        ]} />
+                      ) : null}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1748,98 +1733,24 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         <>
           {renderDocumentsBrowser({
             focusedFolderPath: focusedDocumentsFolder,
-            onClearFocusedFolder: () => setFocusedDocumentsFolder(null),
-            onBackToOverview: () => {
-              setFocusedDocumentsFolder(null);
-              setSubView('overview');
-            }
+            onClearFocusedFolder: () => setFocusedDocumentsFolder(null)
           })}
         </>
       );
     }
 
-    const visibleDocs = focusedDocumentsFolder
-      ? allDocumentsEntries.filter(
-          (d) =>
-            d.relativePath === focusedDocumentsFolder ||
-            d.relativePath.startsWith(`${focusedDocumentsFolder}/`)
-        )
-      : allDocumentsEntries;
-
-    return (
-      <div
-        data-testid="overview-documents-browser"
-        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setFocusedDocumentsFolder(null);
-              setSubView('overview');
-            }}
-          >
-            ← Overview
-          </Button>
-          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>
-            Project Documents{focusedDocumentsFolder ? ` / ${focusedDocumentsFolder}` : ''}
-          </h2>
-        </div>
-
-        <div
-          style={{
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-lg)',
-            padding: 'var(--cw-space-4)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--cw-space-2)'
-          }}
-        >
-          {visibleDocs.length === 0 ? (
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No Project Documents yet. Add files or a folder from Documents.
-            </p>
-          ) : (
-            visibleDocs.map((entry) => (
-              <div
-                key={entry.inclusionId}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '8px 10px',
-                  borderRadius: 'var(--cw-radius-sm)',
-                  border: '1px solid var(--cw-border-subtle)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-                  {entry.isDirectory ? <FolderIcon size={16} /> : <FileIcon size={16} />}
-                  <span>{entry.displayName}</span>
-                  {entry.storageLocationLabel ? (
-                    <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                      {entry.storageLocationLabel}
-                    </span>
-                  ) : null}
-                </div>
-                {!entry.isDirectory ? (
-                  <Button size="sm" variant="ghost" onClick={() => void onOpenDocumentFile(entry)}>
-                    Open
-                  </Button>
-                ) : null}
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    );
+    return null;
   }
 
-  // =========================================================================
-  // MAIN OVERVIEW PAGE: EXACTLY THREE SECTIONS (About · Project Notes · Project Documents)
-  // =========================================================================
+  // About: the description, the facts the Project holds, and what it keeps at the top
+  const keptLinks: Array<{ kind: ProjectKeptItem['kind']; folder: boolean; id: string; label: string; open: () => void }> = kept.flatMap<{ kind: ProjectKeptItem['kind']; folder: boolean; id: string; label: string; open: () => void }>((item) => {
+    if (item.kind === 'note') {
+      const note = notes.find((n) => n.id === item.id);
+      return note ? [{ kind: item.kind, folder: false, id: note.id, label: note.title, open: () => onOpenPage('notes', note.id) }] : [];
+    }
+    const doc = allDocumentsEntries.find((d) => d.inclusionId === item.id);
+    return doc ? [{ kind: item.kind, folder: doc.isDirectory, id: item.id, label: doc.displayName, open: () => (doc.isDirectory ? onOpenPage('documents') : void onOpenDocumentFile(doc)) }] : [];
+  });
   return (
     <div
       data-testid="project-overview-page"
@@ -1874,7 +1785,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             ) : null}
             {canEdit && !aboutEditing ? (
               <Button
-                size="sm"
                 variant="secondary"
                 data-testid="about-edit-btn"
                 onClick={() => {
@@ -1887,7 +1797,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             ) : null}
             {canEdit && aboutEditing ? (
               <Button
-                size="sm"
                 variant="primary"
                 data-testid="about-done-btn"
                 onClick={handleAboutDone}
@@ -1936,7 +1845,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             {aboutCanCollapse ? (
               <div>
                 <Button
-                  size="sm"
                   variant="ghost"
                   data-testid="about-toggle-expand-btn"
                   onClick={() => setAboutExpanded((e) => !e)}
@@ -1949,196 +1857,22 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         )}
       </section>
           ) },
-          { id: 'notes', label: 'Project Notes', content: (
-      <section
-        aria-label="Project Notes"
-        data-testid="overview-section-notes"
-        style={{
-          background: 'var(--cw-bg-surface)',
-          border: '1px solid var(--cw-border-subtle)',
-          borderRadius: 'var(--cw-radius-lg)',
-          padding: 'var(--cw-space-5)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 'var(--cw-space-3)'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
-          <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Project Notes</h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-            {canEdit ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                data-testid="overview-new-note-btn"
-                title={workspaceShortcutLabel('createNote')}
-                onClick={() => openNewNoteEditor('overview')}
-              >
-                + New Note
-              </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              data-testid="overview-notes-view-all-btn"
-              onClick={() => setSubView('notes_list')}
-            >
-              View all
-            </Button>
-          </div>
-        </div>
-
-        {untitledDraft && untitledDraft.projectId === projectId && canEdit ? (
-          <div
-            data-testid="untitled-draft-banner"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '8px 12px',
-              borderRadius: 'var(--cw-radius-sm)',
-              background: 'var(--cw-bg-subtle)',
-              border: '1px solid var(--cw-border-subtle)',
-              fontSize: '13px'
-            }}
-          >
-            <span>Untitled local draft recovered — add a title to save it.</span>
-            <Button size="sm" variant="secondary" title={workspaceShortcutLabel('createNote')}
-                onClick={() => openNewNoteEditor('overview')}>
-              Resume draft
-            </Button>
-          </div>
-        ) : null}
-
-        {notesPreview.length === 0 && loadState !== 'ready' ? (
-          <ListStatus state={loadState} label="Project Notes" onRetry={onReload} />
-        ) : notesPreview.length === 0 ? (
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            {canEdit
-              ? 'Capture project decisions, site observations, and briefs as lightweight Notes.'
-              : 'No Project Notes have been created yet.'}
-          </p>
-        ) : (
-          <ul
-            data-testid="overview-notes-preview-list"
-            style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}
-          >
-            {notesPreview.map((note) => (
-              <li
-                key={note.id}
-                data-testid={`overview-note-row-${note.id}`}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 'var(--cw-space-3)',
-                  padding: '8px 10px',
-                  borderRadius: 'var(--cw-radius-sm)',
-                  border: '1px solid var(--cw-border-subtle)'
-                }}
-              >
-                <AntButton type="text" onClick={() => openExistingNote(note, 'overview')} style={{ justifyContent: 'flex-start', textAlign: 'start', flex: 1 }}>
-                  {note.title}
-                </AntButton>
-                {/* Overview preview NEVER displays Category; Last edited is subdued & personally hideable */}
-                {preferences.showLastEdited ? (
-                  <span
-                    data-testid={`overview-note-date-${note.id}`}
-                    style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', whiteSpace: 'nowrap' }}
-                  >
-                    {formatSubduedDate(note.updatedAt)}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
+          { id: 'facts', label: 'Key facts', content: (
+      <section aria-label="Key facts" data-testid="about-facts" className="cw-dash-section">
+        <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 600 }}>Key facts</h2>
+        <dl className="cw-facts">{facts.map((fact) => <React.Fragment key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></React.Fragment>)}</dl>
       </section>
           ) },
-          { id: 'documents', label: 'Project Documents', content: (
-      <section
-        aria-label="Project Documents"
-        data-testid="overview-section-documents"
-        style={{
-          background: 'var(--cw-bg-surface)',
-          border: '1px solid var(--cw-border-subtle)',
-          borderRadius: 'var(--cw-radius-lg)',
-          padding: 'var(--cw-space-5)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 'var(--cw-space-3)'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
-          <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Project Documents</h2>
-          <Button
-            size="sm"
-            variant="ghost"
-            data-testid="overview-documents-view-all-btn"
-            onClick={() => {
-              setFocusedDocumentsFolder(null);
-              setSubView('documents_browser');
-            }}
-          >
-            View all
-          </Button>
-        </div>
-
-        {documentsPreview.length === 0 && loadState !== 'ready' ? (
-          <ListStatus state={loadState} label="Project Documents" onRetry={onReload} />
-        ) : documentsPreview.length === 0 ? (
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            No Project Documents connected yet.
-          </p>
+          { id: 'kept', label: 'Kept at top', content: (
+      <section aria-label="Kept at top" data-testid="about-kept" className="cw-dash-section">
+        <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 600 }}>Kept at top</h2>
+        {keptLinks.length === 0 ? (
+          <EmptyState title="Nothing kept yet" description="Choose Keep at top on the brief, the requirements or a tender paper. It then heads its list and shows here."
+            action={canEdit ? <Button onClick={() => onOpenPage('notes')}>Open Notes</Button> : undefined} />
         ) : (
-          <ul
-            data-testid="overview-documents-preview-list"
-            style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}
-          >
-            {documentsPreview.map((entry: OverviewDocumentPreviewItem) => (
-              <li
-                key={entry.inclusionId}
-                data-testid={`overview-doc-row-${entry.inclusionId}`}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '10px',
-                  padding: '8px 10px',
-                  borderRadius: 'var(--cw-radius-sm)',
-                  border: '1px solid var(--cw-border-subtle)'
-                }}
-              >
-                {entry.isDirectory ? (
-                  <AntButton type="text" onClick={() => {
-                      setFocusedDocumentsFolder(entry.relativePath || entry.displayName);
-                      setSubView('documents_browser');
-                    }} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flex: 1 }}>
-                    <span aria-hidden="true">📁</span>
-                    <span>{entry.displayName}</span>
-                    {entry.hasDuplicateName ? (
-                      <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                        ({entry.connectionDisplayName})
-                      </span>
-                    ) : null}
-                  </AntButton>
-                ) : (
-                  <AntButton type="text" onDoubleClick={() => void onOpenDocumentFile(entry)} onClick={(e) => {
-                      // Single tap on touch devices opens verified original source; desktop uses double-click
-                      if ('pointerType' in e.nativeEvent && (e.nativeEvent as PointerEvent).pointerType === 'touch') {
-                        void onOpenDocumentFile(entry);
-                      }
-                    }} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flex: 1 }}>
-                    <span aria-hidden="true">📄</span>
-                    <span>{entry.displayName}</span>
-                    {entry.hasDuplicateName ? (
-                      <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                        ({entry.connectionDisplayName})
-                      </span>
-                    ) : null}
-                  </AntButton>
-                )}
-              </li>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {keptLinks.map((link) => (
+              <li key={link.id}><Button variant="ghost" onClick={link.open}>{link.kind === 'note' ? <FileTextOutlinedIcon size={14} /> : link.folder ? <FolderIcon size={14} /> : <FileIcon size={14} />} {link.label}</Button></li>
             ))}
           </ul>
         )}

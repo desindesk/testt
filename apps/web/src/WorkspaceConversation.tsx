@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { Button, LoadingSpinner, SemanticBanner, Sparkle, TextField, formatDate, formatDateTime } from '@cwos/ui';
+import {
+  BoardsIcon, Button, FileIcon, FileTextOutlinedIcon, FolderIcon, LoadingSpinner, ProfileIcon, ScheduleIcon, SearchIcon, SemanticBanner, Sparkle, TasksIcon, TextField, formatDate, formatDateTime
+} from '@cwos/ui';
+import { arrangeResults, groupOf } from './ask/searchResults';
 import { Button as AntButton } from 'antd';
 import { stripRichTextToPlainText } from '@cwos/domain';
 import type { SearchEvidence } from './api/client';
@@ -9,9 +12,17 @@ const readableExcerpt = (excerpt: string) =>
   stripRichTextToPlainText(excerpt.replace(/<[^>]*$/, '')).replace(/\s+/g, ' ');
 
 export type ConversationEvidenceItem = SearchEvidence;
-const OPEN_LABEL: Record<string, string> = {
-  task: 'Open Task', project: 'Open Project', project_about: 'Open Project', project_note: 'Open Project Notes', note_attachment: 'Open Project Notes', meeting: 'Open Meeting', event: 'Open Event',
-  file_metadata: 'Open File', file_content: 'Open File', member: 'Open People', team: 'Open People', person_contact: 'Open Contacts', company_contact: 'Open Contacts', personal_board: 'Open Board'
+const OPENABLE = new Set(['task', 'project', 'project_about', 'project_note', 'note_attachment', 'meeting', 'event', 'file_metadata', 'file_content', 'member', 'team', 'person_contact', 'company_contact', 'personal_board']);
+const SECTION_NAMES = { work_space: 'Work Space', project_documents: 'Documents', project_library: 'Project Library', organisation_library: 'Library' };
+/** The words after "Kind: name" say why a Note, Task or Meeting was found. The name itself is already shown. */
+const foundText = (item: ConversationEvidenceItem) => {
+  const text = item.citableExcerptOrField ? readableExcerpt(item.citableExcerptOrField) : '';
+  const at = item.sourceTitle ? text.indexOf(item.sourceTitle) : -1;
+  return (at < 0 ? text : text.slice(at + item.sourceTitle!.length)).replace(/^[\s:—()-]+/, '').trim();
+};
+const ResultIcon: React.FC<{ item: ConversationEvidenceItem }> = ({ item }) => {
+  const Icon = { Projects: FolderIcon, Files: FileIcon, Notes: FileTextOutlinedIcon, Tasks: TasksIcon, 'Meetings and Events': ScheduleIcon, People: ProfileIcon, Boards: BoardsIcon, Other: SearchIcon }[groupOf(item)];
+  return <Icon size={16} />;
 };
 const startText = (at: string) => (at.length === 10 ? `${formatDate(at)}, all day` : formatDateTime(at));
 
@@ -61,7 +72,10 @@ export function WorkspaceConversation({
   onCancelTurn,
   onRetryTurn,
   onOpenSource,
-  onSubmit
+  onSubmit,
+  onGo,
+  onShowInProject,
+  projectName
 }: {
   activeThread: ConversationThread | null;
   threads: ConversationThread[];
@@ -79,29 +93,64 @@ export function WorkspaceConversation({
   onRetryTurn: (threadId: string, turn: ConversationTurn) => void;
   onOpenSource: (item: ConversationEvidenceItem) => void;
   onSubmit: (query: string) => void;
+  /** Everyday lists, offered when nothing was found. */
+  onGo: (place: 'tasks_today' | 'meetings_week') => void;
+  onShowInProject: (item: ConversationEvidenceItem) => void;
+  projectName: (projectId: string) => string | undefined;
 }) {
+  const [shownGroups, setShownGroups] = useState<string[]>([]);
   const results = (items: ConversationEvidenceItem[]) => (
-    <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      {items.map((item) => (
-        <li key={item.sourceRecordId} className="cw-search-result-card">
-          <span style={{ color: 'var(--cw-text-primary)', fontWeight: 500 }}>
-            {item.citableExcerptOrField ? readableExcerpt(item.citableExcerptOrField) : (item.sourceTitle ?? 'Untitled')}{item.startsAt ? ` · ${startText(item.startsAt)}` : ''}
-          </span>
-          {OPEN_LABEL[item.sourceType ?? ''] ? <Button variant="ghost" size="sm" onClick={() => onOpenSource(item)}>{OPEN_LABEL[item.sourceType!]}</Button> : null}
-        </li>
-      ))}
+    <ul className="cw-results">
+      {items.map((item) => {
+        const project = item.projectId && item.sourceType !== 'project' ? projectName(item.projectId) : undefined;
+        const folder = item.path?.includes('/') ? item.path.slice(0, item.path.lastIndexOf('/')) : undefined;
+        const place = [project, item.section ? SECTION_NAMES[item.section] : undefined, folder, item.startsAt ? startText(item.startsAt) : undefined].filter(Boolean).join(' / ');
+        const found = item.section ? '' : foundText(item);
+        return (
+          <li key={item.sourceRecordId}>
+            <ResultIcon item={item} />
+            <div>
+              {OPENABLE.has(item.sourceType ?? '')
+                ? <button type="button" className="cw-result-title" onClick={() => onOpenSource(item)}>{item.sourceTitle ?? 'Untitled'}</button>
+                : <span className="cw-result-title">{item.sourceTitle ?? 'Untitled'}</span>}
+              {place ? <div className="cw-result-place">{place}</div> : null}
+              {found ? <div className="cw-result-place">{found}</div> : null}
+            </div>
+            {item.section && item.projectId ? <Button size="row" variant="ghost" onClick={() => onShowInProject(item)}>Show in Project</Button> : null}
+          </li>
+        );
+      })}
     </ul>
   );
+  const grouped = (turn: ConversationTurn) => {
+    const { best, groups } = arrangeResults(turn.evidence, turn.query);
+    return (
+      <div data-testid="search-results">
+        {best ? <section aria-label="Best match"><h3>Best match</h3>{results([best])}</section> : null}
+        {groups.map((group) => {
+          const key = `${turn.id}:${group.label}`;
+          const all = shownGroups.includes(key) || group.items.length <= 3;
+          return (
+            <section key={group.label} aria-label={group.label}>
+              <h3>{group.label} <span>{group.items.length}</span></h3>
+              {results(all ? group.items : group.items.slice(0, 3))}
+              {all ? null : <Button variant="ghost" onClick={() => setShownGroups((prev) => [...prev, key])}>Show all {group.items.length} {group.label}</Button>}
+            </section>
+          );
+        })}
+      </div>
+    );
+  };
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
 
   return (
     <section className="cw-conversation" aria-label="Personal conversation" data-testid="ask-search-conversation">
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: 'var(--cw-space-4)' }}>
-        <Button variant="ghost" size="sm" onClick={onBack}>
+        <Button variant="ghost" onClick={onBack}>
           {backLabel}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onNew}>
+        <Button variant="ghost" onClick={onNew}>
           New conversation
         </Button>
         {activeThread ? (
@@ -123,7 +172,7 @@ export function WorkspaceConversation({
             marginBottom: 'var(--cw-space-4)'
           }}
         >
-          Ask a question or search your accessible Creative Work OS workspace using the search bar. Conversations stay private to your signed-in account.
+          Type what you are looking for. Conversations are private to you.
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)', marginBottom: 'var(--cw-space-4)' }}>
@@ -164,24 +213,24 @@ export function WorkspaceConversation({
 
               <div role="status" style={{ fontSize: '13.5px', color: 'var(--cw-text-secondary)' }}>
                 {turn.status === 'offline' ? (
-                  <SemanticBanner tone="warning" title="Offline search boundary">
-                    Workspace search needs a connection for live server retrieval; offline access remains scoped to permitted local records only.
+                  <SemanticBanner tone="warning" title="Search needs a connection">
+                    You can still open what is saved on this device.
                   </SemanticBanner>
                 ) : turn.status === 'loading' ? (
                   <span aria-live="polite" style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--cw-space-2)', color: 'var(--cw-ai)' }}>
                     <LoadingSpinner size={13} label="Processing" />
                     {turn.fileNames?.length ? 'Reading your files and preparing a response…' : turn.askRequested ? 'Preparing your response…' : projectId ? 'Searching this Project…' : 'Searching your workspace…'}
-                    <Button variant="ghost" size="sm" onClick={onCancelTurn}>Cancel</Button>
+                    <Button variant="ghost" onClick={onCancelTurn}>Cancel</Button>
                   </span>
                 ) : turn.status === 'cancelled' ? (
                   <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                     Stopped before results arrived.
-                    <Button size="sm" disabled={offline} onClick={() => onRetryTurn(activeThread.id, turn)}>Search again</Button>
+                    <Button disabled={offline} onClick={() => onRetryTurn(activeThread.id, turn)}>Search again</Button>
                   </span>
                 ) : turn.status === 'error' ? (
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                     <SemanticBanner tone="error" title={turn.errorMessage ?? 'Workspace search is unavailable right now.'} />
-                    <Button size="sm" disabled={offline} onClick={() => onRetryTurn(activeThread.id, turn)}>Try again</Button>
+                    <Button disabled={offline} onClick={() => onRetryTurn(activeThread.id, turn)}>Try again</Button>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
@@ -194,7 +243,7 @@ export function WorkspaceConversation({
                     {turn.status === 'saved' ? (
                       <span data-testid="saved-answer-note" style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)', fontSize: '12px' }}>
                         {turn.redacted ? 'This answer was removed, because you no longer have access to something it used.' : `Answer from ${turn.askedAt ? formatDateTime(turn.askedAt) : 'an earlier visit'}. It may be out of date.`}
-                        <Button size="sm" variant="secondary" disabled={offline} onClick={() => onRetryTurn(activeThread.id, turn)}>Search again</Button>
+                        <Button variant="secondary" disabled={offline} onClick={() => onRetryTurn(activeThread.id, turn)}>Search again</Button>
                       </span>
                     ) : null}
                     {turn.answer ? <p style={{ margin: 0, color: 'var(--cw-text-primary)' }}>{turn.answer}</p> : null}
@@ -205,11 +254,15 @@ export function WorkspaceConversation({
                         {section.total > section.items.length ? <span style={{ fontSize: '12px' }}>And {section.total - section.items.length} more.</span> : null}
                       </section>
                     )) : turn.evidence.length > 0 ? (
-                      results(turn.evidence)
+                      grouped(turn)
                     ) : turn.redacted || turn.answer ? null : (
-                      <p style={{ margin: 0 }}>
-                        Nothing matched these words in the records you can open. Search matches words in names, notes, Tasks, Meetings and files. It does not read Gmail or Outlook.
-                      </p>
+                      <div>
+                        <p style={{ margin: '0 0 8px' }}>Nothing matched these words in what you can open. Try a name or part of one. Search does not read Gmail or Outlook.</p>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+                          <Button onClick={() => onGo('tasks_today')}>Tasks due today</Button>
+                          <Button onClick={() => onGo('meetings_week')}>This week’s Meetings</Button>
+                        </div>
+                      </div>
                     )}
                     {turn.nasDefaultPolicy ? (
                       <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-muted)' }}>
@@ -220,7 +273,7 @@ export function WorkspaceConversation({
                 )}
               </div>
 
-              {turn.offerBrief ? <div><Button size="sm" variant="secondary" disabled={offline} onClick={() => onSubmit('Brief Me')}>Brief Me</Button></div> : null}
+              {turn.offerBrief ? <div><Button variant="secondary" disabled={offline} onClick={() => onSubmit('Brief Me')}>Brief Me</Button></div> : null}
               {turn.direct || turn.status === 'loading' || turn.status === 'error' || turn.status === 'cancelled' ? null : (
               <div>
                 <AntButton type="text" className="cw-ai-chip" disabled={turn.askRequested || offline} onClick={() => onAskTurnAi(activeThread.id, turn.id, turn.query, projectId)}>
@@ -273,10 +326,10 @@ export function WorkspaceConversation({
                       value={renameDraft}
                       onChange={(e) => setRenameDraft(e.target.value)}
                     />
-                    <Button type="submit" size="sm" variant="primary">
+                    <Button type="submit" variant="primary">
                       Save
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setRenamingId(null)}>
+                    <Button variant="ghost" onClick={() => setRenamingId(null)}>
                       Cancel
                     </Button>
                   </form>
@@ -284,7 +337,6 @@ export function WorkspaceConversation({
                   <>
                     <Button
                       variant="ghost"
-                      size="sm"
                       onClick={() => onResumeThread(thread.id)}
                     >
                       {thread.id === activeThread?.id ? `Active: ${thread.title}` : `Resume: ${thread.title}`}
@@ -292,7 +344,6 @@ export function WorkspaceConversation({
                     <div style={{ display: 'flex', gap: '4px' }}>
                       <Button
                         variant="ghost"
-                        size="sm"
                         onClick={() => {
                           setRenamingId(thread.id);
                           setRenameDraft(thread.title);
@@ -302,7 +353,6 @@ export function WorkspaceConversation({
                       </Button>
                       <Button
                         variant="ghost"
-                        size="sm"
                         onClick={() => onDeleteThread(thread.id)}
                       >
                         Delete

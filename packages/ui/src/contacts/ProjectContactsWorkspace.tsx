@@ -187,6 +187,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         {canEditProjectContacts ? (
           <PopoverMenu
             triggerLabel="⋯"
+            inRow
             ariaLabel={`Actions for ${item.name}`}
             items={[
               {
@@ -280,7 +281,6 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           <span>Removed "{undoRemove.name}" from this Project (kept in Organisation Contacts).</span>
           <div style={{ display: 'flex', gap: '6px' }}>
             <Button
-              size="sm"
               variant="primary"
               onClick={async () => {
                 await onAddExistingContact({
@@ -293,7 +293,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
             >
               Undo
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setUndoRemove(null)}>
+            <Button variant="ghost" onClick={() => setUndoRemove(null)}>
               Dismiss
             </Button>
           </div>
@@ -318,7 +318,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>People</h2>
             {canEditProjectContacts ? (
-              <Button size="sm" variant="secondary" onClick={() => openAddModal('person')}>
+              <Button variant="secondary" onClick={() => openAddModal('person')}>
                 + Add Person
               </Button>
             ) : null}
@@ -355,7 +355,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Companies</h2>
             {canEditProjectContacts ? (
-              <Button size="sm" variant="secondary" onClick={() => openAddModal('company')}>
+              <Button variant="secondary" onClick={() => openAddModal('company')}>
                 + Add Company
               </Button>
             ) : null}
@@ -383,7 +383,6 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <SegmentedControl
             mode="group"
-            size="sm"
             ariaLabel="Add contact mode"
             value={addMode}
             onChange={setAddMode}
@@ -488,11 +487,10 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           </datalist>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
-            <Button size="sm" variant="ghost" onClick={() => setAddModalKind(null)}>
+            <Button variant="ghost" onClick={() => setAddModalKind(null)}>
               Cancel
             </Button>
             <Button
-              size="sm"
               variant="primary"
               disabled={addMode === 'existing' ? !selectedExistingId : !newName.trim()}
               onClick={async () => {
@@ -545,11 +543,10 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
             
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
-            <Button size="sm" variant="ghost" onClick={() => setEditingRoleItem(null)}>
+            <Button variant="ghost" onClick={() => setEditingRoleItem(null)}>
               Cancel
             </Button>
             <Button
-              size="sm"
               variant="primary"
               onClick={async () => {
                 if (!editingRoleItem) return;

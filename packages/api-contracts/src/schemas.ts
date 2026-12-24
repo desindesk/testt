@@ -1051,6 +1051,17 @@ export const UpdateTaskRequestSchema = z.object({
 });
 export type UpdateTaskRequest = z.infer<typeof UpdateTaskRequestSchema>;
 
+/** Several Tasks changed in one action. Undo sends each Task's earlier values the same way. */
+export const BulkUpdateTasksRequestSchema = z.object({
+  changes: z.array(
+    UpdateTaskRequestSchema.pick({
+      status: true, priority: true, dueDate: true, assigneeMembershipIds: true, assigneeTeamIds: true, expectedRevision: true, baseFieldRevisions: true
+    }).extend({ taskId: z.string().uuid() })
+  ).min(1).max(100)
+    .refine((changes) => new Set(changes.map((c) => c.taskId)).size === changes.length, 'Each Task can appear once')
+});
+export type BulkUpdateTasksRequest = z.infer<typeof BulkUpdateTasksRequestSchema>;
+
 /** Fields an offline Task edit may carry through sync; Project and Assignee changes need live authority. */
 export const SyncTaskPatchSchema = UpdateTaskRequestSchema.pick({
   title: true,

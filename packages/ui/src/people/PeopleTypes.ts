@@ -194,6 +194,10 @@ export interface PeopleWorkspaceProps {
   currentMembershipId: string;
   currentUserRole: OrganisationRole;
   isOffline: boolean;
+  /** The open list and record, from the address. */
+  list: 'members' | 'teams';
+  openId: string | null;
+  onOpen: (list: 'members' | 'teams', id: string | null) => void;
   actions: PeopleWorkspaceActions;
   onMyProfileUpdated?: (updated: MemberDetailsViewModel) => void;
 }

@@ -1,6 +1,14 @@
 import { useFileDrop } from '../components/useFileDrop';
-import { anchorPanelEnd } from '../components/anchorPanel';
-import { useMenuDismissal } from '../components/useTemporaryOverlay';
+import { useRowKeys } from '../components/useRowKeys';
+import { useNarrow } from '../components/useNarrow';
+import { showToast } from '../components/Toast';
+import { SelectionBar } from '../components/SelectionBar';
+import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
+import { formatDateTime } from '../components/dateTime';
+import {
+  DeleteFileDialog, eachFile, FileDetails, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
+  type FileFailure, type FilePlace
+} from './FileParts';
 import { ChevronIcon, FileIcon, FolderIcon } from '../components/Icons';
 import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -17,15 +25,15 @@ import {
   StorageProviderKind,
   buildProjectDocumentsTree,
   inferDocumentFileType,
-  isValidDocumentPhysicalDestination,
   resolveProjectDocumentAllowedActions
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
-import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { PopoverMenu } from '../components/Overlays';
+import { ContextualState } from '../components/StructureAndForms';
 import { PinToggle } from '../components/PinToggle';
-import { Input, Select, Checkbox, Button as AntButton } from 'antd';
+import { Checkbox, Button as AntButton } from 'antd';
 
 export interface ProjectDocumentsConnectionItem {
   connectionId: string;
@@ -52,7 +60,12 @@ export interface ProjectDocumentsBrowserProps {
   preferences: ProjectDocumentsViewPreferences;
   focusedFolderPath?: string | null;
   onClearFocusedFolder?: () => void;
-  onBackToOverview: () => void;
+  focusId?: string | null;
+  /** A link that opens this file in the desktop app. Given only in a browser. */
+  appLink?: (entry: ProjectDocumentEntry) => string;
+  /** Documents kept at the top of the list for everyone in the Project (UX-116). */
+  keptIds?: ReadonlySet<string>;
+  onToggleKept?: (entry: ProjectDocumentEntry, kept: boolean) => void;
   onUpdatePreferences: (patch: Partial<ProjectDocumentsViewPreferences>) => Promise<void> | void;
   onReloadDocuments: (includeHidden: boolean) => Promise<void>;
   onAddFiles: () => Promise<void>;
@@ -94,27 +107,6 @@ export interface ProjectDocumentsBrowserProps {
   onTogglePinEntry?: (entry: ProjectDocumentEntry, currentlyPinned: boolean) => Promise<void> | void;
 }
 
-function formatBytes(bytes: number | null): string {
-  if (bytes === null || Number.isNaN(bytes)) return 'Unavailable';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return 'Unavailable';
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return 'Unavailable';
-  return new Date(ms).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
-
 function availabilityLabel(state: ProjectDocumentEntry['availability']): {
   label: string;
   tone: 'neutral' | 'warning' | 'danger';
@@ -142,14 +134,7 @@ function availabilityLabel(state: ProjectDocumentEntry['availability']): {
   }
 }
 
-/**
- * Phase 09 — Full Project Documents Real-File Browser (within Overview).
- * Authority: Product §§8.1, 10, 13, 15.1–15.3, 22.2–24; UX §§21.3, 29, 32.1–32.3, 33.
- *
- * Deliberately simple filename-only expandable real-folder browser:
- * - Toolbar: + Add ▾ · + New Folder · Sort ▾ · ⋯
- * - NO table, Name header, Description, Category, Reference Number, Stage, Progress, Filter, or List/Gallery switcher.
- */
+/** The formal files of a Project, in their real folders, with the name only (UX-105 to 111). */
 export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps> = ({
   loadState = 'ready',
   hasDesktopCompanion = false,
@@ -163,7 +148,10 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
   preferences,
   focusedFolderPath,
   onClearFocusedFolder,
-  onBackToOverview,
+  focusId,
+  appLink,
+  keptIds,
+  onToggleKept,
   onUpdatePreferences,
   onReloadDocuments,
   onAddFiles,
@@ -193,12 +181,12 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     effectiveAccess === 'full' && orgLifecycle === 'active' && projectLifecycle === 'active';
 
   const [includeHidden, setIncludeHidden] = useState(false);
-  const [sortMenuOpen, setSortMenuOpen] = useState(false);
-  const sortMenuRef = useMenuDismissal(sortMenuOpen, () => setSortMenuOpen(false));
+  const phone = useNarrow();
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(
     () => new Set(preferences.expandedFolderKeys)
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selecting, setSelecting] = useState(false);
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -212,33 +200,15 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
 
   // Dialog states
   const [detailsEntry, setDetailsEntry] = useState<ProjectDocumentEntry | null>(null);
-  const [newFolderOpen, setNewFolderOpen] = useState(false);
-  const [newFolderName, setNewFolderName] = useState('');
-  const [newFolderDestConnId, setNewFolderDestConnId] = useState('');
-  const [newFolderParentId, setNewFolderParentId] = useState<string | undefined>(undefined);
-
+  const [newFolder, setNewFolder] = useState<{ parent: ProjectDocumentEntry | null } | null>(null);
   const [renameTarget, setRenameTarget] = useState<ProjectDocumentEntry | null>(null);
-  const [renameValue, setRenameValue] = useState('');
-
-  const [transferTarget, setTransferTarget] = useState<{
-    operation: 'move' | 'copy';
-    entry: ProjectDocumentEntry;
-  } | null>(null);
-  const [transferDestConnId, setTransferDestConnId] = useState('');
-  const [transferTargetName, setTransferTargetName] = useState('');
-  const [transferCollision, setTransferCollision] = useState<CollisionPolicy>('keep_both');
-  const [transferConfirmReplace, setTransferConfirmReplace] = useState(false);
-
+  const [transfer, setTransfer] = useState<{ operation: 'move' | 'copy'; files: ProjectDocumentEntry[] } | null>(null);
+  const [elsewhere, setElsewhere] = useState<ProjectDocumentEntry | null>(null);
+  const [failures, setFailures] = useState<{ total: number; list: FileFailure[] } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectDocumentEntry | null>(null);
   const [manageSourcesOpen, setManageSourcesOpen] = useState(false);
-  const [disconnectTarget, setDisconnectTarget] = useState<ProjectDocumentsConnectionItem | null>(null);
   const [locateTarget, setLocateTarget] = useState<ProjectDocumentEntry | null>(null);
-  const [locateUseReplacement, setLocateUseReplacement] = useState(false);
 
-  const [undoBanner, setUndoBanner] = useState<{
-    label: string;
-    onUndo: () => Promise<void>;
-  } | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelLongPress = () => {
@@ -248,11 +218,6 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     }
   };
   useEffect(() => cancelLongPress, []);
-
-  const activeConnections = useMemo(
-    () => connections.filter((c) => !c.disconnectedAt && c.state !== 'disconnected'),
-    [connections]
-  );
 
   // Build real expandable folder tree
   const fullTree = useMemo(
@@ -324,7 +289,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         return;
       }
     }
-    if (e.ctrlKey || e.metaKey) {
+    if (e.ctrlKey || e.metaKey || selecting) {
       setSelectedIds((prev) => {
         const next = new Set(prev);
         if (next.has(entry.inclusionId)) next.delete(entry.inclusionId);
@@ -347,53 +312,43 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       isOffline
     });
 
+  const setHidden = async (files: ProjectDocumentEntry[], hidden: boolean, quiet = false) => {
+    const failed = await eachFile(files, (file) => onSetVisibility(file.inclusionId, hidden));
+    setFailures(failed.length ? { total: files.length, list: failed } : null);
+    const done = files.filter((file) => !failed.some((f) => f.name === file.displayName));
+    if (!done.length || quiet) return;
+    setSelectedIds(new Set());
+    showToast(hidden ? (done.length === 1 ? `${done[0]!.displayName} is hidden. The ${done[0]!.isDirectory ? 'folder' : 'file'} stays in your storage.` : `${done.length} files are hidden. They stay in your storage.`)
+      : done.length === 1 ? `${done[0]!.displayName} shows again` : `${done.length} files show again`, () => setHidden(done, !hidden, true));
+  };
+
   const handleAction = async (action: ProjectDocumentActionKind, entry: ProjectDocumentEntry) => {
     setContextMenu(null);
     setFeedbackError(null);
     try {
       switch (action) {
         case 'open':
-          await onOpenFile(entry);
+          if (appLink) setElsewhere(entry); else await onOpenFile(entry);
           break;
         case 'details':
           setDetailsEntry(entry);
           break;
         case 'rename':
           setRenameTarget(entry);
-          setRenameValue(entry.displayName);
           break;
         case 'move':
         case 'copy':
-          setTransferTarget({ operation: action, entry });
-          setTransferDestConnId(activeConnections[0]?.connectionId ?? '');
-          setTransferTargetName(entry.displayName);
-          setTransferCollision('keep_both');
-          setTransferConfirmReplace(false);
+          setTransfer({ operation: action, files: [entry] });
           break;
         case 'remove_from_documents':
           await onRemoveInclusion(entry.inclusionId);
-          setUndoBanner({
-            label: `Removed "${entry.displayName}" from Project Documents (original file untouched).`,
-            onUndo: async () => {
-              if (onRestoreInclusion) {
-                await onRestoreInclusion(entry);
-              }
-              setUndoBanner(null);
-            }
-          });
+          showToast(`${entry.displayName} is removed from Documents. The file stays in your storage.`, onRestoreInclusion ? () => onRestoreInclusion(entry) : undefined);
           break;
         case 'hide_from_documents':
-          await onSetVisibility(entry.inclusionId, true);
-          setUndoBanner({
-            label: `Hidden "${entry.displayName}" from Project Documents.`,
-            onUndo: async () => {
-              await onSetVisibility(entry.inclusionId, false);
-              setUndoBanner(null);
-            }
-          });
+          await setHidden([entry], true);
           break;
         case 'show_in_documents':
-          await onSetVisibility(entry.inclusionId, false);
+          await setHidden([entry], false);
           break;
         case 'delete_from_storage':
           setDeleteTarget(entry);
@@ -404,14 +359,15 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     }
   };
 
-  const handlePasteIntoConnection = async (destinationConnectionId: string) => {
+  const handlePasteInto = async (folder: ProjectDocumentEntry) => {
     if (!clipboard) return;
     setFeedbackError(null);
     try {
       await onMoveOrCopyEntry({
         operation: clipboard.intent === 'cut' ? 'move' : 'copy',
         entry: clipboard.entry,
-        destinationConnectionId,
+        destinationConnectionId: folder.connectionId,
+        destinationFolderId: folder.physicalIdentityId,
         targetName: clipboard.entry.displayName,
         collisionPolicy: 'keep_both'
       });
@@ -420,16 +376,6 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     } catch (err) {
       setFeedbackError(err instanceof Error ? err.message : 'Paste operation could not be completed');
     }
-  };
-
-  const openNewFolderModal = (parentEntry?: ProjectDocumentEntry) => {
-    setNewFolderName('');
-    setNewFolderParentId(parentEntry?.isDirectory ? parentEntry.physicalIdentityId : undefined);
-    setNewFolderDestConnId(
-      parentEntry?.connectionId ??
-        (activeConnections.length === 1 ? activeConnections[0]!.connectionId : '')
-    );
-    setNewFolderOpen(true);
   };
 
   const canPinEntry = (entry: ProjectDocumentEntry) =>
@@ -452,6 +398,10 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     }
     if (allowed.includes('details')) {
       items.push({ id: 'details', label: 'Details', onSelect: () => void handleAction('details', entry) });
+    }
+    if (onToggleKept && canEdit && !isOffline) {
+      const kept = Boolean(keptIds?.has(entry.inclusionId));
+      items.push({ id: 'keep-top', label: kept ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept(entry, kept) });
     }
     if (canPinEntry(entry) && onTogglePinEntry) {
       const isPinned = Boolean(pinnedEntryIds?.has(entry.inclusionId));
@@ -499,19 +449,19 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     if (entry.isDirectory && canEdit && !isOffline) {
       items.push({
         id: 'new-subfolder',
-        label: '+ New Folder here',
+        label: 'New Folder',
         onSelect: () => {
           setContextMenu(null);
-          openNewFolderModal(entry);
+          setNewFolder({ parent: entry });
         }
       });
       if (clipboard) {
         items.push({
           id: 'paste-here',
-          label: `Paste "${clipboard.entry.displayName}" here`,
+          label: `Paste “${clipboard.entry.displayName}”`,
           onSelect: () => {
             setContextMenu(null);
-            void handlePasteIntoConnection(entry.connectionId);
+            void handlePasteInto(entry);
           }
         });
       }
@@ -519,32 +469,31 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     if (entry.availability === 'identity_ambiguous' && canEdit) {
       items.push({
         id: 'locate',
-        label: entry.isDirectory ? 'Locate Folder' : 'Locate File',
+        label: 'Find this file…',
         onSelect: () => {
           setContextMenu(null);
           setLocateTarget(entry);
-          setLocateUseReplacement(false);
         }
       });
     }
     if (allowed.includes('remove_from_documents')) {
       items.push({
         id: 'remove',
-        label: 'Remove from Project Documents',
+        label: 'Remove from Documents',
         onSelect: () => void handleAction('remove_from_documents', entry)
       });
     }
     if (allowed.includes('hide_from_documents')) {
       items.push({
         id: 'hide',
-        label: 'Hide from Project Documents',
+        label: 'Hide from Documents',
         onSelect: () => void handleAction('hide_from_documents', entry)
       });
     }
     if (allowed.includes('show_in_documents')) {
       items.push({
         id: 'show',
-        label: 'Show in Project Documents',
+        label: 'Show in Documents',
         onSelect: () => void handleAction('show_in_documents', entry)
       });
     }
@@ -580,10 +529,14 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         <div
           className="cw-pinnable-row cw-virtual-row"
           role="treeitem"
+          aria-level={node.depth + 1}
+          aria-label={entry.displayName}
           aria-expanded={entry.isDirectory ? isExpanded : undefined}
           aria-selected={isSelected}
-          tabIndex={0}
-          onClick={(e) => handleRowSelect(entry, e)}
+          data-row={entry.inclusionId}
+          onClick={(e) => {
+            if (phone && !entry.isDirectory && !selecting) setDetailsEntry(entry); else handleRowSelect(entry, e);
+          }}
           onDoubleClick={() => {
             if (entry.isDirectory) {
               toggleFolder(node.key);
@@ -603,6 +556,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             if (e.key === 'Enter') {
               if (entry.isDirectory) toggleFolder(node.key);
               else if (getAllowedActions(entry).includes('open')) void handleAction('open', entry);
+            } else if (e.key === ' ') {
+              e.preventDefault();
+              if (entry.isDirectory) toggleFolder(node.key); else setDetailsEntry(entry);
             }
           }}
           onContextMenu={(e) => {
@@ -615,6 +571,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
               event.target.closest('button, input, select, textarea, a'))) return;
             longPressTimerRef.current = setTimeout(() => {
               longPressTimerRef.current = null;
+              setSelecting(true);
               setSelectedIds((prev) => new Set([...prev, entry.inclusionId]));
             }, 500);
           }}
@@ -631,7 +588,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             padding: '7px 10px',
             paddingLeft: `${10 + node.depth * 20}px`,
             borderRadius: 'var(--cw-radius-sm)',
-            background: isSelected ? 'var(--cw-bg-subtle)' : 'transparent',
+            background: isSelected ? 'var(--cw-selection-bg)' : 'transparent',
             border: '1px solid transparent',
             opacity: entry.hiddenFromSection ? 0.6 : 1,
             cursor: 'pointer',
@@ -667,6 +624,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
                 ({entry.connectionDisplayName})
               </span>
             ) : null}
+            {keptIds?.has(entry.inclusionId) ? <StatusPill>At top</StatusPill> : null}
             {entry.hiddenFromSection ? <StatusPill tone="neutral">Hidden</StatusPill> : null}
             {avail ? <StatusPill tone={avail.tone}>{avail.label}</StatusPill> : null}
           </div>
@@ -687,6 +645,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             {menuItems.length > 0 ? (
               <PopoverMenu
                 triggerLabel="⋯"
+                inRow
                 ariaLabel={`Actions for ${entry.displayName}`}
                 items={menuItems}
               />
@@ -716,11 +675,35 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     );
   };
 
-  const sortLabel: Record<ProjectDocumentsSortOption, string> = {
-    name_asc: 'Name A–Z',
-    name_za: 'Name Z–A',
-    last_modified_desc: 'Last modified'
-  };
+  const keys = useRowKeys((row, event) => {
+    const id = row.dataset.row!;
+    if (event.shiftKey && lastSelectedId) {
+      const ids = visibleFlatEntries.map((e) => e.inclusionId);
+      const [a, b] = [ids.indexOf(lastSelectedId), ids.indexOf(id)];
+      setSelectedIds(new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1)));
+    } else { setSelectedIds(new Set([id])); setLastSelectedId(id); }
+  });
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    const entry = focusId && shown.current !== focusId ? entries.find((e) => e.inclusionId === focusId) : undefined;
+    if (!entry) return;
+    shown.current = focusId!;
+    const path: string[] = [];
+    const walk = (nodes: ProjectDocumentTreeNode[], above: string[]): boolean => nodes.some((n) => {
+      if (n.entry.inclusionId === focusId) { path.push(...above); return true; }
+      return walk(n.children, [...above, n.key]);
+    });
+    walk(fullTree, []);
+    setExpandedKeys((prev) => new Set([...prev, ...path]));
+    setSelectedIds(new Set([focusId!]));
+    setLastSelectedId(focusId!);
+    window.setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(focusId!)}"]`)?.scrollIntoView({ block: 'center' }), 60);
+  }, [focusId, entries]);
+  const places = useMemo(() => (transfer || newFolder ? folderPlaces(entries, connections, (e) => e.physicalIdentityId) : []), [transfer, newFolder, entries, connections]);
+  const placeOf = (entry: ProjectDocumentEntry): FilePlace => ({ connectionId: entry.connectionId, identityId: entry.physicalIdentityId, path: entry.relativePath, name: entry.displayName });
+  const makeFolder = (parent: FilePlace, name: string) => onNewFolder({ destinationConnectionId: parent.connectionId, parentIdentityId: parent.identityId, folderName: name });
+  const chosen = visibleFlatEntries.filter((e) => selectedIds.has(e.inclusionId) && !e.isDirectory);
+  const allowedForAll = (action: ProjectDocumentActionKind) => chosen.every((e) => getAllowedActions(e).includes(action));
 
   const menuEntry = contextMenu ? entries.find((entry) => entry.inclusionId === contextMenu.entry.inclusionId) : undefined;
 
@@ -730,167 +713,33 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
     >
       {fileDrop.dialog}
-      {/* Header & Return path to Overview */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '8px'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <Button
-            size="sm"
-            variant="ghost"
-            data-testid="documents-back-to-overview-btn"
-            onClick={onBackToOverview}
-          >
-            ← Overview
-          </Button>
-          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>Project Documents</h2>
-          {focusedFolderPath ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                / {focusedFolderPath}
-              </span>
-              {onClearFocusedFolder ? (
-                <Button size="sm" variant="ghost" onClick={onClearFocusedFolder}>
-                  Show all folders
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-        {isOffline ? (
-          <StatusPill tone="warning">Offline — showing last-known authorised hierarchy</StatusPill>
-        ) : null}
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <h1>Documents</h1>
+        {focusedFolderPath && onClearFocusedFolder ? <Button variant="ghost" onClick={onClearFocusedFolder}>Show all folders</Button> : null}
+        {isOffline ? <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill> : null}
       </div>
-
-      {/* Exact Accepted Toolbar: + Add ▾ · + New Folder · Sort ▾ · ⋯ (NO Filter, NO View, NO List/Gallery) */}
-      <div
-        data-testid="documents-toolbar"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '8px'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+      <div data-testid="documents-toolbar" className="cw-page-toolbar">
+        {canEdit ? (
+          <>
+            <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="documents-add-btn" align="start" disabled={isOffline || !hasDesktopCompanion}
+              ariaLabel={hasDesktopCompanion ? 'Add files or a folder' : 'Add files or a folder. Works in the desktop app'} items={[
+                { id: 'add-files', label: 'Add Files', onSelect: () => void onAddFiles(), testId: 'documents-add-files-option' },
+                { id: 'add-folder', label: 'Add Folder', onSelect: () => void onAddFolder(), testId: 'documents-add-folder-option' },
+                ...(phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: null }) }] : [])
+              ]} />
+            {phone ? null : <Button disabled={isOffline || !hasDesktopCompanion} data-testid="documents-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
+          </>
+        ) : null}
+        <ViewPanel align="start" ariaLabel="Sort and show" testId="documents-view-btn">
+          <ViewSelect label="Sort by" value={preferences.sortBy} onChange={(sortBy) => void onUpdatePreferences({ sortBy: sortBy as ProjectDocumentsSortOption })} options={[['name_asc', 'Name A to Z'], ['name_za', 'Name Z to A'], ['last_modified_desc', 'Newest change first']]} />
           {canEdit ? (
             <>
-              <PopoverMenu
-                triggerLabel="+ Add ▾"
-                triggerVariant="primary"
-                triggerTestId="documents-add-btn"
-                align="start"
-                disabled={isOffline}
-                ariaLabel="Add files or a folder"
-                items={[
-                  { id: 'add-files', label: 'Add Files', onSelect: () => void onAddFiles(), testId: 'documents-add-files-option' },
-                  { id: 'add-folder', label: 'Add Folder', onSelect: () => void onAddFolder(), testId: 'documents-add-folder-option' }
-                ]}
-              />
-
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={isOffline}
-                data-testid="documents-new-folder-btn"
-                onClick={() => openNewFolderModal()}
-              >
-                + New Folder
-              </Button>
+              <ViewHeading>Show</ViewHeading>
+              <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReloadDocuments(e.target.checked); }}>Hidden items</Checkbox>
             </>
           ) : null}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {/* Simple Sort ▾ (deliberately NOT a combined View control) */}
-          <div ref={sortMenuRef} style={{ position: 'relative' }}>
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-haspopup="menu"
-              aria-expanded={sortMenuOpen}
-              data-testid="documents-sort-btn"
-              onClick={() => {
-                setSortMenuOpen((o) => !o);
-              }}
-            >
-              Sort: {sortLabel[preferences.sortBy]} ▾
-            </Button>
-            {sortMenuOpen ? (
-              <div
-                ref={anchorPanelEnd}
-                role="menu"
-                data-testid="documents-sort-menu"
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: '100%',
-                  marginTop: '4px',
-                  zIndex: 25,
-                  minWidth: '210px',
-                  background: 'var(--cw-bg-surface)',
-                  border: '1px solid var(--cw-border-strong)',
-                  borderRadius: 'var(--cw-radius-md)',
-                  boxShadow: 'var(--cw-shadow-md)',
-                  padding: '4px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '2px'
-                }}
-              >
-                {(
-                  [
-                    { id: 'name_asc', label: 'Name A–Z' },
-                    { id: 'name_za', label: 'Name Z–A' },
-                    { id: 'last_modified_desc', label: 'Last modified — newest first' }
-                  ] as Array<{ id: ProjectDocumentsSortOption; label: string }>
-                ).map((opt) => (
-                  <Button
-                    key={opt.id}
-                    size="sm"
-                    variant={preferences.sortBy === opt.id ? 'secondary' : 'ghost'}
-                    onClick={() => {
-                      void onUpdatePreferences({ sortBy: opt.id });
-                      setSortMenuOpen(false);
-                    }}
-                  >
-                    {opt.label}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          {canEdit ? (
-            <PopoverMenu
-              triggerLabel="⋯"
-              ariaLabel="Project Documents actions"
-              items={[
-                {
-                  id: 'manage-sources',
-                  label: 'Manage Sources',
-                  onSelect: () => setManageSourcesOpen(true)
-                },
-                {
-                  id: 'toggle-hidden',
-                  label: includeHidden ? 'Hide hidden items' : 'Show hidden items',
-                  onSelect: () => {
-                    const next = !includeHidden;
-                    setIncludeHidden(next);
-                    void onReloadDocuments(next);
-                  }
-                }
-              ]}
-            />
-          ) : null}
-        </div>
+        </ViewPanel>
+        {canEdit ? <PopoverMenu triggerLabel="⋯" ariaLabel="Documents actions" items={[{ id: 'manage-sources', label: 'Folders shown here', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
       </div>
 
       {/* Pending Clipboard Indicator (Cut/Copy without altering original) */}
@@ -910,10 +759,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         >
           <span>
             {clipboard.intent === 'cut' ? 'Ready to move' : 'Ready to copy'}:{' '}
-            <strong>{clipboard.entry.displayName}</strong> — choose a real folder to paste.
+            <strong>{clipboard.entry.displayName}</strong>. Open the menu of a folder and choose Paste.
           </span>
           <Button
-            size="sm"
             variant="ghost"
             onClick={() => {
               setClipboard(null);
@@ -925,54 +773,14 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         </div>
       ) : null}
 
-      {/* Immediate Undo Banner for reliably reversible inclusion actions */}
-      {undoBanner ? (
-        <div
-          role="status"
-          data-testid="documents-undo-banner"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '8px 12px',
-            borderRadius: 'var(--cw-radius-sm)',
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-strong)',
-            fontSize: '13px'
-          }}
-        >
-          <span>{undoBanner.label}</span>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <Button size="sm" variant="primary" onClick={() => void undoBanner.onUndo()}>
-              Undo
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setUndoBanner(null)}>
-              Dismiss
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {feedbackError ? (
-        <div
-          role="alert"
-          style={{
-            padding: '8px 12px',
-            borderRadius: 'var(--cw-radius-sm)',
-            border: '1px solid var(--cw-status-danger)',
-            background: 'var(--cw-bg-subtle)',
-            fontSize: '13px',
-            color: 'var(--cw-status-danger)'
-          }}
-        >
-          {feedbackError}
-        </div>
-      ) : null}
+      <FileProblems message={feedbackError} failures={failures} onDismiss={() => { setFeedbackError(null); setFailures(null); }} />
 
       {/* Main Filename-Only Real-Folder Tree */}
       <div
         role="tree"
-        aria-label="Project Documents files and folders"
+        aria-multiselectable
+        aria-label="Documents"
+        {...keys}
         data-testid="documents-tree"
         style={{
           background: 'var(--cw-bg-surface)',
@@ -987,23 +795,8 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         {entries.length === 0 && loadState !== 'ready' ? (
           <ListStatus state={loadState} label="Project Documents" columns={2} onRetry={onReload} />
         ) : displayedTree.length === 0 ? (
-          <div style={{ padding: 'var(--cw-space-6)', textAlign: 'center' }}>
-            <p style={{ margin: '0 0 12px', fontSize: '14px', color: 'var(--cw-text-secondary)' }}>
-              {canEdit
-                ? 'Connect real folders or add individual formal Project files (contracts, permits, approvals) from your storage.'
-                : 'No Project Documents are connected yet.'}
-            </p>
-            {canEdit && !isOffline ? (
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <Button size="sm" variant="secondary" onClick={() => void onAddFiles()}>
-                  Add Files
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => void onAddFolder()}>
-                  Add Folder
-                </Button>
-              </div>
-            ) : null}
-          </div>
+          <ContextualState kind="empty" title="No Documents yet" message="Contracts, permits and approvals of this Project show here."
+            action={canEdit && !isOffline && hasDesktopCompanion ? <Button onClick={() => void onAddFolder()}>Add Folder</Button> : undefined} />
         ) : (
           displayedTree.map((node) => renderNode(node))
         )}
@@ -1019,367 +812,51 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         onClose={() => setContextMenu(null)}
       />
 
-      {/* Details Modal (Read-only automatically available physical info ONLY — NO editable metadata) */}
-      <Dialog
-        open={Boolean(detailsEntry)}
-        title="Details" dismissOnOutsidePointer
-        onClose={() => setDetailsEntry(null)}
-      >
-        {detailsEntry ? (
-          <dl
-            data-testid="document-details-list"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '140px 1fr',
-              gap: '8px 12px',
-              margin: 0,
-              fontSize: '13px'
-            }}
-          >
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Filename</dt>
-            <dd style={{ margin: 0, fontWeight: 500 }}>{detailsEntry.displayName}</dd>
-
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Storage location</dt>
-            <dd style={{ margin: 0 }}>
-              {detailsEntry.availability === 'permission_revoked' ||
-              detailsEntry.availability === 'provider_permission_revoked'
-                ? 'Unavailable (no storage access)'
-                : (detailsEntry.storageLocationLabel ?? detailsEntry.connectionDisplayName)}
-            </dd>
-
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>File type</dt>
-            <dd style={{ margin: 0 }}>
-              {detailsEntry.fileType ??
-                inferDocumentFileType(detailsEntry.displayName, detailsEntry.isDirectory)}
-            </dd>
-
-            {!detailsEntry.isDirectory ? (
-              <>
-                <dt style={{ color: 'var(--cw-text-secondary)' }}>File size</dt>
-                <dd style={{ margin: 0 }}>{formatBytes(detailsEntry.fileSizeBytes)}</dd>
-              </>
-            ) : null}
-
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Last modified</dt>
-            <dd style={{ margin: 0 }}>{formatDate(detailsEntry.lastModifiedAt)}</dd>
-          </dl>
-        ) : null}
-      </Dialog>
-
-      {/* + New Folder Modal (requires explicit real storage destination; never creates virtual folder) */}
-      <Dialog
-        open={newFolderOpen}
-        title="New Folder"
-        onClose={() => setNewFolderOpen(false)}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
-            Folder name
-            <Input
-              type="text"
-              placeholder="e.g. Permits"
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              
-            />
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
-            Real storage destination
-            <Select
-              value={newFolderDestConnId}
-              onChange={(value: string) => setNewFolderDestConnId(value)}
-              style={{ minWidth: 120 }}
-            >
-              <Select.Option value="">Select real storage destination…</Select.Option>
-              {activeConnections.map((c) => (
-                <Select.Option key={c.connectionId} value={c.connectionId}>
-                  {c.displayName} ({c.providerKind})
-                </Select.Option>
-              ))}
-            </Select>
-          </label>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setNewFolderOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={
-                !newFolderName.trim() ||
-                !isValidDocumentPhysicalDestination({ destinationConnectionId: newFolderDestConnId })
-              }
-              onClick={async () => {
-                await onNewFolder({
-                  destinationConnectionId: newFolderDestConnId,
-                  parentIdentityId: newFolderParentId,
-                  folderName: newFolderName.trim()
-                });
-                setNewFolderOpen(false);
-              }}
-            >
-              Create Folder
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
-      {/* Rename Modal (modifies actual physical filename) */}
-      <Dialog
-        open={Boolean(renameTarget)}
-        title="Rename in Storage"
-        onClose={() => setRenameTarget(null)}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            This renames the actual physical file in storage and updates all verified references.
-          </p>
-          <Input
-            type="text"
-            aria-label="New filename"
-            value={renameValue}
-            onChange={(e) => setRenameValue(e.target.value)}
-            
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setRenameTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={!renameTarget || !renameValue.trim()}
-              onClick={async () => {
-                if (!renameTarget) return;
-                await onRenameEntry({
-                  entry: renameTarget,
-                  targetName: renameValue.trim(),
-                  collisionPolicy: 'keep_both'
-                });
-                setRenameTarget(null);
-              }}
-            >
-              Rename
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
-      {/* Move to… / Copy to… Modal (real destination + Keep Both / Skip / Replace collision policy) */}
-      <Dialog
-        open={Boolean(transferTarget)}
-        title={transferTarget?.operation === 'move' ? 'Move to…' : 'Copy to…'}
-        onClose={() => setTransferTarget(null)}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
-            Real storage destination
-            <Select
-              value={transferDestConnId}
-              onChange={(value: string) => setTransferDestConnId(value)}
-              style={{ minWidth: 120 }}
-            >
-              <Select.Option value="">Choose destination…</Select.Option>
-              {activeConnections.map((c) => (
-                <Select.Option key={c.connectionId} value={c.connectionId}>
-                  {c.displayName} ({c.providerKind})
-                </Select.Option>
-              ))}
-            </Select>
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
-            Target filename
-            <Input
-              type="text"
-              value={transferTargetName}
-              onChange={(e) => setTransferTargetName(e.target.value)}
-              
-            />
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
-            If a file with the same name exists
-            <Select
-              value={transferCollision}
-              onChange={(value: string) => setTransferCollision(value as CollisionPolicy)}
-              style={{ minWidth: 120 }}
-            >
-              <Select.Option value="keep_both">Keep Both (default)</Select.Option>
-              <Select.Option value="skip">Skip</Select.Option>
-              <Select.Option value="replace">Replace (overwrites existing file)</Select.Option>
-            </Select>
-          </label>
-          {transferCollision === 'replace' ? (
-            <Checkbox checked={transferConfirmReplace} onChange={(e) => setTransferConfirmReplace(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>Confirm overwriting an existing destination file</Checkbox>
-          ) : null}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setTransferTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={
-                !transferTarget ||
-                !transferDestConnId ||
-                !transferTargetName.trim() ||
-                (transferCollision === 'replace' && !transferConfirmReplace)
-              }
-              onClick={async () => {
-                if (!transferTarget) return;
-                await onMoveOrCopyEntry({
-                  operation: transferTarget.operation,
-                  entry: transferTarget.entry,
-                  destinationConnectionId: transferDestConnId,
-                  targetName: transferTargetName.trim(),
-                  collisionPolicy: transferCollision,
-                  confirmReplace: transferConfirmReplace
-                });
-                setTransferTarget(null);
-              }}
-            >
-              {transferTarget?.operation === 'move' ? 'Move' : 'Copy'}
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
-      {/* Delete from Storage Confirmation (Full Access + explicit physical impact; NO Undo promise) */}
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        title={`Delete "${deleteTarget?.displayName ?? ''}" from Storage?`}
-        consequence={
-          deleteTarget?.isDirectory
-            ? 'This permanently deletes the real folder and all its descendants from customer storage (using provider/OS Trash where supported). Any Work Space, Library, or Note attachment references to these files will lose their physical source. This cannot be undone by Creative Work OS.'
-            : 'This deletes the actual physical file from customer storage (using provider/OS Trash where supported). Any independent Work Space, Library, or Note attachment references to this file will be affected. This cannot be undone by Creative Work OS.'
-        }
-        confirmLabel="Delete from Storage"
-        destructive
-        onCancel={() => setDeleteTarget(null)}
-        onConfirm={async () => {
-          if (!deleteTarget) return;
-          await onDeleteFromStorage(deleteTarget);
-          setDeleteTarget(null);
-        }}
-      />
-
-      {/* Manage Sources Modal */}
-      <Dialog
-        open={manageSourcesOpen}
-        title="Manage Project Documents Sources"
-        onClose={() => setManageSourcesOpen(false)}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {connections.length === 0 ? (
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No Project Documents sources connected yet.
-            </p>
-          ) : (
-            connections.map((conn) => {
-              const isDisconnected = Boolean(conn.disconnectedAt) || conn.state === 'disconnected';
-              const disconnectedEntry = entries.find((e) => e.connectionId === conn.connectionId);
-              return (
-                <div
-                  key={conn.connectionId}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                    padding: '10px',
-                    borderRadius: 'var(--cw-radius-sm)',
-                    border: '1px solid var(--cw-border-subtle)'
-                  }}
-                >
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: 600 }}>{conn.displayName}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
-                      {conn.providerKind} · {isDisconnected ? 'Disconnected' : conn.state}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    {isDisconnected ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void onReconnectSource(conn.connectionId)}
-                        >
-                          Reconnect
-                        </Button>
-                        {canFullAccess && disconnectedEntry ? (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() =>
-                              void onDiscardDisconnectedMetadata(disconnectedEntry.inclusionId)
-                            }
-                          >
-                            Discard metadata
-                          </Button>
-                        ) : null}
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setDisconnectTarget(conn)}
-                      >
-                        Disconnect
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </Dialog>
-
-      {/* Disconnect Source Confirmation */}
-      <ConfirmDialog
-        open={Boolean(disconnectTarget)}
-        title={`Disconnect "${disconnectTarget?.displayName ?? ''}" from Project Documents?`}
-        consequence="This removes the source from Project Documents visibility and Search/AI context. Physical files are never deleted, and recoverable source identity is preserved for verified reconnection. Other sections (such as Work Space) and your provider account remain unaffected."
-        confirmLabel="Disconnect Source"
-        destructive
-        onCancel={() => setDisconnectTarget(null)}
-        onConfirm={async () => {
-          if (!disconnectTarget) return;
-          await onDisconnectSource(disconnectTarget.connectionId);
-          setDisconnectTarget(null);
-        }}
-      />
-
-      {/* Locate File/Folder with explicit Use as Replacement approval */}
-      <Dialog
-        open={Boolean(locateTarget)}
-        title={locateTarget?.isDirectory ? 'Locate Folder' : 'Locate File'}
-        onClose={() => setLocateTarget(null)}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            The physical identity of "{locateTarget?.displayName}" could not be automatically verified.
-            Select the real file/folder in storage to restore this reference without filename-only guessing.
-          </p>
-          <Checkbox checked={locateUseReplacement} onChange={(e) => setLocateUseReplacement(e.target.checked)} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>Explicitly approve "Use as Replacement" if a different physical object is chosen</Checkbox>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setLocateTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={async () => {
-                if (!locateTarget) return;
-                await onLocateSource(locateTarget.physicalIdentityId, locateUseReplacement);
-                setLocateTarget(null);
-              }}
-            >
-              Locate…
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+      {detailsEntry ? (
+        <FileDetails testId="document-details-list" rowId={detailsEntry.inclusionId} name={detailsEntry.displayName} onClose={() => setDetailsEntry(null)}
+          onStep={(by) => {
+            const files = visibleFlatEntries.filter((e) => !e.isDirectory);
+            const next = files[files.findIndex((e) => e.inclusionId === detailsEntry.inclusionId) + by];
+            if (next) { setDetailsEntry(next); setSelectedIds(new Set([next.inclusionId])); setLastSelectedId(next.inclusionId); }
+          }}
+          rows={[
+            ['Where it is', detailsEntry.availability === 'permission_revoked' || detailsEntry.availability === 'provider_permission_revoked' ? 'You cannot open this place' : detailsEntry.storageLocationLabel ?? detailsEntry.connectionDisplayName],
+            ['Kind', detailsEntry.fileType ?? inferDocumentFileType(detailsEntry.displayName, detailsEntry.isDirectory)],
+            ...(detailsEntry.isDirectory ? [] : [['Size', fileSizeText(detailsEntry.fileSizeBytes)] as const]),
+            ['Modified date', detailsEntry.lastModifiedAt ? formatDateTime(detailsEntry.lastModifiedAt) : 'Not known']
+          ]}
+          actions={getAllowedActions(detailsEntry).includes('open') ? <Button variant="primary" onClick={() => { const entry = detailsEntry; setDetailsEntry(null); void handleAction('open', entry); }}>Open File</Button> : undefined} />
+      ) : null}
+      {chosen.length > 1 || (selecting && chosen.length) ? (
+        <SelectionBar count={chosen.length} noun="file" onClear={() => { setSelectedIds(new Set()); setSelecting(false); }}>
+          {hasDesktopCompanion && allowedForAll('move') ? <Button onClick={() => setTransfer({ operation: 'move', files: chosen })}>Move</Button> : null}
+          {hasDesktopCompanion && allowedForAll('copy') ? <Button onClick={() => setTransfer({ operation: 'copy', files: chosen })}>Copy</Button> : null}
+          {allowedForAll('hide_from_documents') ? <Button onClick={() => void setHidden(chosen, true)}>Hide</Button> : null}
+        </SelectionBar>
+      ) : null}
+      {newFolder ? <NewFolderDialog places={places} parent={newFolder.parent ? placeOf(newFolder.parent) : null} onCreate={makeFolder} onClose={() => setNewFolder(null)} /> : null}
+      {renameTarget ? <RenameDialog name={renameTarget.displayName} onRename={(targetName) => onRenameEntry({ entry: renameTarget, targetName, collisionPolicy: 'keep_both' })} onClose={() => setRenameTarget(null)} /> : null}
+      {transfer ? (
+        <TransferDialog operation={transfer.operation} files={transfer.files} places={places} onNewFolder={makeFolder} onClose={() => setTransfer(null)}
+          onSubmit={async (place, options) => {
+            const failed = await eachFile(transfer.files, (entry) => onMoveOrCopyEntry({ operation: transfer.operation, entry, destinationConnectionId: place.connectionId, destinationFolderId: place.identityId, targetName: entry.displayName, ...options }));
+            setFailures(failed.length ? { total: transfer.files.length, list: failed } : null);
+            setSelectedIds(new Set());
+            return failed;
+          }} />
+      ) : null}
+      <DeleteFileDialog file={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={() => {
+        const entry = deleteTarget!;
+        setDeleteTarget(null);
+        onDeleteFromStorage(entry).catch((error: unknown) => setFeedbackError(error instanceof Error ? error.message : 'The file could not be deleted.'));
+      }} />
+      {manageSourcesOpen ? (
+        <SourcesDialog section="Documents" sources={connections} canEdit={canEdit && !isOffline} canForget={(source) => canFullAccess && entries.some((e) => e.connectionId === source.connectionId)} onClose={() => setManageSourcesOpen(false)}
+          onDisconnect={(source) => onDisconnectSource(source.connectionId)} onReconnect={(source) => onReconnectSource(source.connectionId)}
+          onForget={(source) => onDiscardDisconnectedMetadata(entries.find((e) => e.connectionId === source.connectionId)!.inclusionId)} />
+      ) : null}
+      {locateTarget ? <LocateDialog name={locateTarget.displayName} onLocate={(replace) => onLocateSource(locateTarget.physicalIdentityId, replace)} onClose={() => setLocateTarget(null)} /> : null}
+      {elsewhere && appLink ? <OpenElsewhereDialog file={elsewhere} appLink={appLink(elsewhere)} onClose={() => setElsewhere(null)} /> : null}
     </div>
   );
 };

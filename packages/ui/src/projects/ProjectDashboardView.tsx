@@ -94,7 +94,7 @@ const DistributionChart: React.FC<{
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
         <strong style={{ color: 'var(--cw-text-primary)' }}>{title}</strong>
-        <Button variant="ghost" size="sm" aria-expanded={!collapsed} onClick={onToggle}>
+        <Button variant="ghost" aria-expanded={!collapsed} onClick={onToggle}>
           {collapsed ? 'Show chart' : 'Hide chart'}
         </Button>
       </div>
@@ -261,7 +261,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
                 <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center', color: 'var(--cw-text-secondary)' }}>
                   <span>{item.isAllDay ? formatDate(item.startsAt.slice(0, 10)) : formatDateTime(item.startsAt)}</span>
                   {item.itemKind === 'meeting' && onOpenMeeting ? (
-                    <Button variant="secondary" size="sm" onClick={() => onOpenMeeting(item.id)}>
+                    <Button variant="secondary" onClick={() => onOpenMeeting(item.id)}>
                       Open
                     </Button>
                   ) : null}

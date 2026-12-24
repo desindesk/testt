@@ -244,6 +244,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
         {overflowItems.length > 0 ? (
           <PopoverMenu
             triggerLabel="⋯"
+            inRow
             ariaLabel={`More actions for ${project.name}`}
             items={overflowItems}
           />
@@ -253,6 +254,7 @@ const ProjectRowItem: React.FC<ProjectRowProps> = ({
         open
         x={contextAnchor.x}
         y={contextAnchor.y}
+
         ariaLabel={`Project actions for ${project.name}`}
         items={menuItems}
         onClose={() => setContextAnchor(null)}
@@ -544,7 +546,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 {onCreateSubsection ? (
                   <Button
                     variant="ghost"
-                    size="sm"
                     onClick={() => {
                       setAddSubTarget(sec);
                       setAddSubName('');
@@ -557,7 +558,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                   <>
                     <Button
                       variant="ghost"
-                      size="sm"
                       aria-label={`Move section ${sec.name} up`}
                       disabled={busy || secIdx === 0}
                       onClick={() => void handleMoveSectionOrder(secIdx, -1)}
@@ -566,7 +566,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                     </Button>
                     <Button
                       variant="ghost"
-                      size="sm"
                       aria-label={`Move section ${sec.name} down`}
                       disabled={busy || secIdx === sortedSections.length - 1}
                       onClick={() => void handleMoveSectionOrder(secIdx, 1)}
@@ -577,6 +576,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 ) : null}
                 <PopoverMenu
                   triggerLabel="⋯"
+                  inRow
                   ariaLabel={`Section actions for ${sec.name}`}
                   items={[
                     ...(onRenameSection
@@ -667,7 +667,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                             <>
                               <Button
                                 variant="ghost"
-                                size="sm"
                                 aria-label={`Move subsection ${sub.name} up`}
                                 disabled={busy || subIdx === 0}
                                 onClick={() => void handleMoveSubsectionOrder(sec.id, secSubs, subIdx, -1)}
@@ -676,7 +675,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                               </Button>
                               <Button
                                 variant="ghost"
-                                size="sm"
                                 aria-label={`Move subsection ${sub.name} down`}
                                 disabled={busy || subIdx === secSubs.length - 1}
                                 onClick={() => void handleMoveSubsectionOrder(sec.id, secSubs, subIdx, 1)}
@@ -687,6 +685,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                           ) : null}
                           <PopoverMenu
                             triggerLabel="⋯"
+                            inRow
                             ariaLabel={`Subsection actions for ${sub.name}`}
                             items={[
                               ...(onRenameSubsection
@@ -882,13 +881,12 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
+          <h1>
             {mode === 'my_projects' ? 'My Projects' : 'Projects'}
           </h1>
           {mode === 'global' && onChangeLifecycleFilter ? (
             <SegmentedControl
               ariaLabel="Project lifecycle filter"
-              size="sm"
               value={effectiveLifecycle}
               onChange={onChangeLifecycleFilter}
               options={[
@@ -904,7 +902,6 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
           {mode === 'global' && canCreateProject && onOpenNewProject ? (
             <Button
               variant="primary"
-              size="sm"
               data-testid="new-project-button"
               onClick={onOpenNewProject}
             >
@@ -934,7 +931,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
             }
             action={
               mode === 'global' && canCreateProject && onOpenNewProject ? (
-                <Button variant="primary" size="sm" onClick={onOpenNewProject}>
+                <Button variant="primary" onClick={onOpenNewProject}>
                   + New Project
                 </Button>
               ) : undefined

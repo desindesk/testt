@@ -1110,11 +1110,11 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           {!presentationMode ? (
-            <Button size="sm" variant="ghost" onClick={onBackToBoardsHome} data-testid="board-back-home">
+            <Button variant="ghost" onClick={onBackToBoardsHome} data-testid="board-back-home">
               ← Boards
             </Button>
           ) : (
-            <Button size="sm" variant="secondary" onClick={() => setPresentationMode(false)} data-testid="exit-presentation">
+            <Button variant="secondary" onClick={() => setPresentationMode(false)} data-testid="exit-presentation">
               Exit Presentation (Esc)
             </Button>
           )}
@@ -1165,10 +1165,10 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 }}
                 style={{ width: '140px', fontSize: '12px' }}
               />
-              <Button size="sm" variant="ghost" disabled={!canEdit || undoStack.length === 0} onClick={() => void handleUndo()} title="Undo (Ctrl+Z)">
+              <Button variant="ghost" disabled={!canEdit || undoStack.length === 0} onClick={() => void handleUndo()} title="Undo (Ctrl+Z)">
                 ↶
               </Button>
-              <Button size="sm" variant="ghost" disabled={!canEdit || redoStack.length === 0} onClick={() => void handleRedo()} title="Redo (Ctrl+Y)">
+              <Button variant="ghost" disabled={!canEdit || redoStack.length === 0} onClick={() => void handleRedo()} title="Redo (Ctrl+Y)">
                 ↷
               </Button>
             </>
@@ -1185,7 +1185,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           {!presentationMode ? (
             <>
               <Button
-                size="sm"
                 variant={unsortedOpen ? 'primary' : 'secondary'}
                 data-testid="toggle-unsorted-btn"
                 onClick={() => {
@@ -1196,7 +1195,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 Unsorted ({unsortedItems.length})
               </Button>
               <Button
-                size="sm"
                 variant={commentsOpen ? 'primary' : 'secondary'}
                 onClick={() => {
                   setCommentsOpen((o) => !o);
@@ -1205,17 +1203,17 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               >
                 Comments ({workspace.comments.length})
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => setShareOpen(true)} data-testid="board-share-btn">
+              <Button variant="secondary" onClick={() => setShareOpen(true)} data-testid="board-share-btn">
                 Share
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => setExportOpen((o) => !o)} data-testid="board-export-btn">
+              <Button variant="secondary" onClick={() => setExportOpen((o) => !o)} data-testid="board-export-btn">
                 Export
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => setPresentationMode(true)} data-testid="board-present-btn">
+              <Button variant="secondary" onClick={() => setPresentationMode(true)} data-testid="board-present-btn">
                 Present
               </Button>
               {canEdit ? (
-                <Button size="sm" variant="ghost" onClick={() => setTemplateSaveOpen(true)} title="Save layout as reusable template">
+                <Button variant="ghost" onClick={() => setTemplateSaveOpen(true)} title="Save layout as reusable template">
                   Save Template
                 </Button>
               ) : null}
@@ -1246,7 +1244,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               {(['straight', 'curved', 'elbow'] as const).map((ct) => (
                 <Button
                   key={ct}
-                  size="sm"
                   variant={selectedConnector.curveType === ct ? 'primary' : 'secondary'}
                   onClick={() => {
                     setConnectors((prev) => prev.map((c) => (c.id === selectedConnector.id ? { ...c, curveType: ct } : c)));
@@ -1259,7 +1256,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               {(['solid', 'dashed', 'dotted'] as const).map((ls) => (
                 <Button
                   key={ls}
-                  size="sm"
                   variant={selectedConnector.lineStyle === ls ? 'primary' : 'secondary'}
                   onClick={() => {
                     setConnectors((prev) => prev.map((c) => (c.id === selectedConnector.id ? { ...c, lineStyle: ls } : c)));
@@ -1280,7 +1276,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 }}
                 style={{ fontSize: '12px' }}
               />
-              <Button size="sm" variant="danger" onClick={() => void handleDeleteSelected()}>
+              <Button variant="danger" onClick={() => void handleDeleteSelected()}>
                 Delete Arrow
               </Button>
             </>
@@ -1309,13 +1305,13 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               ) : null}
               {(selectedItems[0]!.kind === 'note' || selectedItems[0]!.kind === 'text' || selectedItems[0]!.kind === 'document') ? (
                 <>
-                  <Button size="sm" variant="secondary" onClick={() => handleUpdatePayload(selectedItems[0]!.id, { bold: !selectedItems[0]!.payload.bold })}>
+                  <Button variant="secondary" onClick={() => handleUpdatePayload(selectedItems[0]!.id, { bold: !selectedItems[0]!.payload.bold })}>
                     <strong>B</strong>
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => handleUpdatePayload(selectedItems[0]!.id, { italic: !selectedItems[0]!.payload.italic })}>
+                  <Button variant="secondary" onClick={() => handleUpdatePayload(selectedItems[0]!.id, { italic: !selectedItems[0]!.payload.italic })}>
                     <em>I</em>
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => {
+                  <Button variant="secondary" onClick={() => {
                     const syncId = selectedItems[0]!.syncedNoteGroupId ?? crypto.randomUUID();
                     void onUpdateItem(workspace.board.id, selectedItems[0]!.id, { syncedNoteGroupId: syncId });
                     void spawnItem(selectedItems[0]!.kind, selectedItems[0]!.x + 36, selectedItems[0]!.y + 36, {
@@ -1333,16 +1329,15 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               {selectedItems[0]!.kind === 'shape' ? (
                 <>
                   {(['rounded_rect', 'rect', 'circle'] as const).map((st) => (
-                    <Button key={st} size="sm" variant="secondary" onClick={() => handleUpdatePayload(selectedItems[0]!.id, { shapeType: st })}>
+                    <Button key={st} variant="secondary" onClick={() => handleUpdatePayload(selectedItems[0]!.id, { shapeType: st })}>
                       {st === 'rounded_rect' ? 'Rounded' : st === 'rect' ? 'Square' : 'Circle'}
                     </Button>
                   ))}
                 </>
               ) : null}
-              <Button size="sm" variant="secondary" onClick={() => void handleLayerChange('front')}>Front</Button>
-              <Button size="sm" variant="secondary" onClick={() => void handleLayerChange('back')}>Back</Button>
+              <Button variant="secondary" onClick={() => void handleLayerChange('front')}>Front</Button>
+              <Button variant="secondary" onClick={() => void handleLayerChange('back')}>Back</Button>
               <Button
-                size="sm"
                 variant="secondary"
                 onClick={() => {
                   const nextLocked = !selectedItems[0]!.locked;
@@ -1352,9 +1347,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               >
                 {selectedItems[0]!.locked ? 'Unlock' : 'Lock'}
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => void handleDuplicateSelected()}>Duplicate</Button>
+              <Button variant="secondary" onClick={() => void handleDuplicateSelected()}>Duplicate</Button>
               <Button
-                size="sm"
                 variant="secondary"
                 onClick={() => {
                   const id = selectedItems[0]!.id;
@@ -1367,24 +1361,23 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 Send to Unsorted
               </Button>
               {allBoards.length > 1 ? (
-                <Button size="sm" variant="secondary" onClick={() => setMoveBoardOpen(true)}>Move to Board…</Button>
+                <Button variant="secondary" onClick={() => setMoveBoardOpen(true)}>Move to Board…</Button>
               ) : null}
-              <Button size="sm" variant="danger" onClick={() => void handleDeleteSelected()}>Remove</Button>
+              <Button variant="danger" onClick={() => void handleDeleteSelected()}>Remove</Button>
             </>
           ) : (
             <>
               <strong>{selectedItems.length} selected:</strong>
-              <Button size="sm" variant="secondary" onClick={() => void applyAlignment('left')}>Align Left</Button>
-              <Button size="sm" variant="secondary" onClick={() => void applyAlignment('center')}>Center</Button>
-              <Button size="sm" variant="secondary" onClick={() => void applyAlignment('top')}>Align Top</Button>
+              <Button variant="secondary" onClick={() => void applyAlignment('left')}>Align Left</Button>
+              <Button variant="secondary" onClick={() => void applyAlignment('center')}>Center</Button>
+              <Button variant="secondary" onClick={() => void applyAlignment('top')}>Align Top</Button>
               {selectedItems.length >= 3 ? (
                 <>
-                  <Button size="sm" variant="secondary" onClick={() => void applyDistribution('horizontal')}>Distribute H</Button>
-                  <Button size="sm" variant="secondary" onClick={() => void applyDistribution('vertical')}>Distribute V</Button>
+                  <Button variant="secondary" onClick={() => void applyDistribution('horizontal')}>Distribute H</Button>
+                  <Button variant="secondary" onClick={() => void applyDistribution('vertical')}>Distribute V</Button>
                 </>
               ) : null}
               <Button
-                size="sm"
                 variant="secondary"
                 onClick={() => {
                   const alreadyGrouped = selectedItems.every((i) => i.groupId && i.groupId === selectedItems[0]!.groupId);
@@ -1395,8 +1388,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               >
                 {selectedItems.every((i) => i.groupId && i.groupId === selectedItems[0]!.groupId) ? 'Ungroup' : 'Group'}
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => void handleGroupIntoColumn()}>Group into Column</Button>
-              <Button size="sm" variant="danger" onClick={() => void handleDeleteSelected()}>Remove Selected</Button>
+              <Button variant="secondary" onClick={() => void handleGroupIntoColumn()}>Group into Column</Button>
+              <Button variant="danger" onClick={() => void handleDeleteSelected()}>Remove Selected</Button>
             </>
           )}
         </div>
@@ -1746,14 +1739,13 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 zIndex: 40
               }}
             >
-              <Button size="sm" variant="ghost" onClick={() => { setExportOpen(false); handleExportPng(); }}>
+              <Button variant="ghost" onClick={() => { setExportOpen(false); handleExportPng(); }}>
                 Export PNG Image
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => { setExportOpen(false); window.print(); }}>
+              <Button variant="ghost" onClick={() => { setExportOpen(false); window.print(); }}>
                 Print / Save as PDF
               </Button>
               <Button
-                size="sm"
                 variant="ghost"
                 onClick={() => {
                   setExportOpen(false);
@@ -1764,7 +1756,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 Export Markdown (.md)
               </Button>
               <Button
-                size="sm"
                 variant="ghost"
                 onClick={() => {
                   setExportOpen(false);
@@ -1775,7 +1766,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 Export Plain Text (.txt)
               </Button>
               <Button
-                size="sm"
                 variant="ghost"
                 onClick={() => {
                   setExportOpen(false);
@@ -1830,7 +1820,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <strong style={{ fontSize: '13.5px' }}>Unsorted ({unsortedItems.length})</strong>
-              <Button size="sm" variant="ghost" onClick={() => setUnsortedOpen(false)}>✕</Button>
+              <Button variant="ghost" onClick={() => setUnsortedOpen(false)}>✕</Button>
             </div>
             {canEdit ? (
               <form
@@ -1854,7 +1844,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   placeholder="Quick capture note or URL…"
                   style={{ flex: 1, fontSize: '12px' }}
                 />
-                <Button size="sm" type="submit" variant="primary">Add</Button>
+                <Button type="submit" variant="primary">Add</Button>
               </form>
             ) : null}
             {unsortedItems.length === 0 ? (
@@ -1883,7 +1873,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   {canEdit ? (
                     <div style={{ display: 'flex', gap: '6px' }}>
                       <Button
-                        size="sm"
                         variant="secondary"
                         onClick={() => {
                           const x = Math.round((460 - viewport.x) / viewport.zoom) + (canvasItems.length % 5) * 32;
@@ -1895,7 +1884,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                         Place on Canvas
                       </Button>
                       <Button
-                        size="sm"
                         variant="ghost"
                         onClick={() => {
                           setItems((prev) => prev.filter((i) => i.id !== u.id));
@@ -1931,7 +1919,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <strong style={{ fontSize: '13.5px' }}>Board Comments ({workspace.comments.length})</strong>
-              <Button size="sm" variant="ghost" onClick={() => setCommentsOpen(false)}>✕</Button>
+              <Button variant="ghost" onClick={() => setCommentsOpen(false)}>✕</Button>
             </div>
             {canComment ? (
               <form
@@ -1957,8 +1945,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   style={{ fontSize: '12px' }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-                  {replyToId ? <Button size="sm" variant="ghost" onClick={() => setReplyToId(null)}>Cancel reply</Button> : null}
-                  <Button size="sm" type="submit" variant="primary">Post</Button>
+                  {replyToId ? <Button variant="ghost" onClick={() => setReplyToId(null)}>Cancel reply</Button> : null}
+                  <Button type="submit" variant="primary">Post</Button>
                 </div>
               </form>
             ) : null}
@@ -2020,19 +2008,19 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         >
           {contextMenu.itemId ? (
             <>
-              <Button size="sm" variant="ghost" onClick={() => { setContextMenu(null); void handleDuplicateSelected(); }}>Duplicate</Button>
-              <Button size="sm" variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('front'); }}>Bring to Front</Button>
-              <Button size="sm" variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('back'); }}>Send to Back</Button>
-              <Button size="sm" variant="ghost" onClick={() => { setContextMenu(null); setMoveBoardOpen(true); }}>Move to Board…</Button>
-              <Button size="sm" variant="danger" onClick={() => { setContextMenu(null); void handleDeleteSelected(); }}>Remove from Board</Button>
+              <Button variant="ghost" onClick={() => { setContextMenu(null); void handleDuplicateSelected(); }}>Duplicate</Button>
+              <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('front'); }}>Bring to Front</Button>
+              <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('back'); }}>Send to Back</Button>
+              <Button variant="ghost" onClick={() => { setContextMenu(null); setMoveBoardOpen(true); }}>Move to Board…</Button>
+              <Button variant="danger" onClick={() => { setContextMenu(null); void handleDeleteSelected(); }}>Remove from Board</Button>
             </>
           ) : canEdit ? (
             <>
-              <Button size="sm" variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('note', m.canvasX, m.canvasY); }}>Add Note here</Button>
-              <Button size="sm" variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('sticky_note', m.canvasX, m.canvasY); }}>Add Sticky Note here</Button>
-              <Button size="sm" variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('column', m.canvasX, m.canvasY); }}>Add Column here</Button>
-              <Button size="sm" variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('nested_board', m.canvasX, m.canvasY); }}>Add Sub-Board here</Button>
-              <Button size="sm" variant="ghost" onClick={() => { setContextMenu(null); fitToContent(); }}>Fit Canvas to Content</Button>
+              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('note', m.canvasX, m.canvasY); }}>Add Note here</Button>
+              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('sticky_note', m.canvasX, m.canvasY); }}>Add Sticky Note here</Button>
+              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('column', m.canvasX, m.canvasY); }}>Add Column here</Button>
+              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('nested_board', m.canvasX, m.canvasY); }}>Add Sub-Board here</Button>
+              <Button variant="ghost" onClick={() => { setContextMenu(null); fitToContent(); }}>Fit Canvas to Content</Button>
             </>
           ) : null}
         </div>
@@ -2072,7 +2060,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 <Select.Option value="comment">Comment</Select.Option>
                 <Select.Option value="edit">Edit</Select.Option>
               </Select>
-              <Button size="sm" type="submit" variant="primary">Share</Button>
+              <Button type="submit" variant="primary">Share</Button>
             </form>
           ) : null}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -2086,7 +2074,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                     <div style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>{s.email} · {s.accessLevel}</div>
                   </div>
                   {isOwner && !isRestricted ? (
-                    <Button size="sm" variant="ghost" onClick={() => void onRemoveShare(workspace.board.id, s.accountId)}>Revoke</Button>
+                    <Button variant="ghost" onClick={() => void onRemoveShare(workspace.board.id, s.accountId)}>Revoke</Button>
                   ) : null}
                 </div>
               ))
@@ -2100,7 +2088,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
             {BOARD_BROWSE_CATEGORIES.map((cat) => (
-              <Button key={cat} size="sm" variant={pickerCategory === cat ? 'primary' : 'secondary'} onClick={() => setPickerCategory(cat)}>
+              <Button key={cat} variant={pickerCategory === cat ? 'primary' : 'secondary'} onClick={() => setPickerCategory(cat)}>
                 {cat}
               </Button>
             ))}
@@ -2123,7 +2111,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                     <div style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>{pi.subtitle}</div>
                   </div>
                   <Button
-                    size="sm"
                     variant="primary"
                     onClick={() => {
                       void spawnItem('cwos_record', Math.round((180 - viewport.x) / viewport.zoom), Math.round((140 - viewport.y) / viewport.zoom), {
@@ -2160,8 +2147,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           <Input type="text" value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="Template name" required  />
           <Input type="text" value={tplCategory} onChange={(e) => setTplCategory(e.target.value)} placeholder="Category (e.g. Architecture, Interiors)"  />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button size="sm" variant="ghost" onClick={() => setTemplateSaveOpen(false)}>Cancel</Button>
-            <Button size="sm" type="submit" variant="primary">Save Template</Button>
+            <Button variant="ghost" onClick={() => setTemplateSaveOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="primary">Save Template</Button>
           </div>
         </form>
       </Dialog>
@@ -2174,7 +2161,6 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             .map((b) => (
               <Button
                 key={b.id}
-                size="sm"
                 variant="secondary"
                 onClick={() => {
                   const ids = [...selectedIds];

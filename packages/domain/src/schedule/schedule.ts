@@ -200,7 +200,9 @@ export function detectPersonScheduleConflicts(
  */
 export function computeProjectScheduleOrientation(
   items: readonly Pick<ScheduleItemSummary, 'title' | 'startsAt' | 'status' | 'lifecycle'>[],
-  nowIso: string
+  nowIso: string,
+  /** The app passes its own format, so the time is the viewer's. Without it the time is UTC. */
+  format: (iso: string) => string = (iso) => iso.slice(0, 16).replace('T', ' ')
 ): string {
   const nowMs = Date.parse(nowIso);
   const weekEndMs = nowMs + 7 * 24 * 60 * 60 * 1000;
@@ -213,7 +215,7 @@ export function computeProjectScheduleOrientation(
   if (!next) {
     return `${thisWeekCount} items this week`;
   }
-  const whenShort = next.startsAt.slice(0, 16).replace('T', ' ');
+  const whenShort = format(next.startsAt);
   return `Next: ${next.title} ${whenShort} · ${thisWeekCount} items this week`;
 }
 

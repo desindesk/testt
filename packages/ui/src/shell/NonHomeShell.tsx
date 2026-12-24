@@ -5,6 +5,7 @@ import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { PinToggle } from '../components/PinToggle';
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -73,6 +74,7 @@ const SECTION_COMMANDS: Record<MyWorkSection, WorkspaceShortcut> = {
   my_projects: 'goMyWork', boards: 'goBoards', tasks: 'goTasks', schedule: 'goSchedule', meetings: 'goMeetings'
 };
 
+const SIDEBAR_KEY = /Mac/.test(typeof navigator === 'undefined' ? '' : navigator.platform) ? '⌘\\' : 'Ctrl+\\';
 const SIDEBAR_WIDTH_KEY = 'cwos-sidebar-width';
 const SIDEBAR_DEFAULT = 220;
 const clampSidebar = (value: number) => (value > 0 ? Math.max(180, Math.min(360, Math.round(value))) : null);
@@ -260,7 +262,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
           <PanelIcon size={16} />
         </Button>
       ) : onToggleCollapse ? (
-        <Tooltip title="Collapse sidebar">
+        <Tooltip title={`Collapse sidebar (${SIDEBAR_KEY})`}>
           <Button type="text" className="cw-sidebar-toggle-btn" data-testid="sidebar-collapse-btn" aria-expanded={open} onClick={onToggleCollapse}>
             <PanelIcon size={16} />
             <span className="cw-sr-only">Hide My Work sidebar</span>
@@ -568,7 +570,34 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
     onCancel={onClose} onClick={e => { if (e.target === drawer.current) onClose?.(); }}>{sidebar}</dialog> : sidebar;
 };
 
+export interface SettingsMenuProps {
+  title: string;
+  /** Where the person was before. */
+  backLabel: string;
+  onBack: () => void;
+  groups: Array<{ label?: string; items: Array<{ id: string; label: string; active: boolean; onSelect: () => void }> }>;
+}
+
+/** Settings, Profile and Help have their own menu instead of the My Work sidebar (UX-114). */
+const SettingsMenu: React.FC<SettingsMenuProps> = ({ title, backLabel, onBack, groups }) => (
+  <aside className="cw-sidebar cw-settings-menu" data-open="true" aria-label={`${title} menu`}>
+    <Button type="text" className="cw-sidebar-nav-btn" data-testid="settings-back" onClick={onBack}><ArrowLeft size={14} /><span>{backLabel}</span></Button>
+    <nav aria-label={title}>
+      {groups.map((group, index) => (
+        <div key={group.label ?? index}>
+          {group.label ? <h2 className="cw-sidebar-heading">{group.label}</h2> : null}
+          {group.items.map((item) => (
+            <Button key={item.id} type="text" className="cw-sidebar-nav-btn" data-testid={`settings-${item.id}`} aria-current={item.active ? 'page' : undefined} onClick={item.onSelect}>{item.label}</Button>
+          ))}
+        </div>
+      ))}
+    </nav>
+  </aside>
+);
+
 export interface NonHomeShellProps {
+  /** Set on settings pages. The My Work sidebar is then not shown. */
+  settingsMenu?: SettingsMenuProps | null;
   sidebarOpen: boolean;
   mobile?: boolean;
   /** The content fills the area and scrolls inside itself, as Chat does. */
@@ -603,7 +632,7 @@ export interface NonHomeShellProps {
 }
 
 export const NonHomeShell: React.FC<NonHomeShellProps> = ({
-  sidebarOpen, mobile, fill, composerScope, composerSubmitting, aiAvailable,
+  settingsMenu, sidebarOpen, mobile, fill, composerScope, composerSubmitting, aiAvailable,
   onToggleSidebar,
   onCloseSidebar,
   activeSidebarSection,
@@ -634,7 +663,7 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
 
   return (
     <Layout className="cw-nonhome-body" hasSider>
-      <MyWorkSidebar
+      {settingsMenu && !mobile ? <SettingsMenu {...settingsMenu} /> : <MyWorkSidebar
         open={sidebarOpen}
         mobile={mobile}
         onToggleCollapse={onToggleSidebar}
@@ -657,10 +686,10 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
         onOpenChat={onOpenChat}
         chatActive={chatActive}
         chatUnread={chatUnread}
-      />
+      />}
 
-      {!mobile && !sidebarOpen ? (
-        <Button type="text" className="cw-sidebar-expand-btn" data-testid="sidebar-expand-btn" aria-expanded={false} title="Expand sidebar" onClick={onToggleSidebar}>
+      {!settingsMenu && !mobile && !sidebarOpen ? (
+        <Button type="text" className="cw-sidebar-expand-btn" data-testid="sidebar-expand-btn" aria-expanded={false} title={`Expand sidebar (${SIDEBAR_KEY})`} onClick={onToggleSidebar}>
           <PanelIcon size={16} />
           <span className="cw-sr-only">Show My Work sidebar</span>
         </Button>
@@ -691,6 +720,7 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
               </div>
             ) : null}
 
+            {settingsMenu && mobile ? <SettingsMenu {...settingsMenu} /> : null}
             {children}
           </div>
         )}

@@ -132,7 +132,7 @@ export const TermsAcceptanceView: React.FC<{
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
     >
-      <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Terms and Conditions</h1>
+      <h1>Terms and Conditions</h1>
       <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
         Signed in as {canonicalEmail}. Please read and accept these before your workspace opens. You are asked once for each version.
       </p>
@@ -239,12 +239,11 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 'var(--cw-space-2)' }}>
-        <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
+        <h1>
           {mode === 'signin' ? 'Sign in' : 'Create your account'}
         </h1>
         <SegmentedControl
           ariaLabel="Authentication mode"
-          size="sm"
           value={mode}
           onChange={(nextMode) => {
             setValidationError(null);
@@ -311,7 +310,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
           </p>
           {onCancelPendingBrowserAuth ? (
             <div>
-              <Button variant="secondary" size="sm" onClick={onCancelPendingBrowserAuth}>
+              <Button variant="secondary" onClick={onCancelPendingBrowserAuth}>
                 Cancel browser sign-in
               </Button>
             </div>
@@ -437,7 +436,6 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <Button
               variant="ghost"
-              size="sm"
               disabled={submitting || isOffline}
               data-testid="forgot-password-link"
               onClick={onForgotPassword}
@@ -478,7 +476,7 @@ export const EmailVerificationView: React.FC<{
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
+      <h1>
         {expiredOrInvalid === 'expired'
           ? 'Verification link expired'
           : expiredOrInvalid === 'invalid'
@@ -513,7 +511,6 @@ export const EmailVerificationView: React.FC<{
           {onSubmitToken ? (
             <div>
               <Button
-                size="sm"
                 variant="secondary"
                 disabled={submitting || isOffline}
                 data-testid="dev-verify-now-btn"
@@ -615,7 +612,7 @@ export const PasswordRecoveryView: React.FC<{
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
+      <h1>
         {mode === 'forgot' ? 'Reset your password' : 'Choose a new password'}
       </h1>
 
@@ -697,7 +694,7 @@ export const PasswordRecoveryView: React.FC<{
       )}
 
       <div>
-        <Button variant="ghost" size="sm" onClick={onBackToSignIn}>
+        <Button variant="ghost" onClick={onBackToSignIn}>
           Back to Sign in
         </Button>
       </div>
@@ -744,7 +741,7 @@ export const CreateOrganisationView: React.FC<{
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-        <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Get started</h1>
+        <h1>Get started</h1>
         <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{canonicalEmail}</span>
       </div>
 
@@ -784,7 +781,6 @@ export const CreateOrganisationView: React.FC<{
               </div>
               <Button
                 variant="primary"
-                size="sm"
                 disabled={submitting || isOffline}
                 data-testid={`accept-pending-invite-${inv.invitationId}`}
                 onClick={() => void onAcceptPendingInvite(inv)}
@@ -834,7 +830,7 @@ export const CreateOrganisationView: React.FC<{
       </form>
 
       <div>
-        <Button variant="ghost" size="sm" disabled={submitting} onClick={() => void onSignOut()}>
+        <Button variant="ghost" disabled={submitting} onClick={() => void onSignOut()}>
           Sign out
         </Button>
       </div>
@@ -876,7 +872,7 @@ export const InvitationAcceptanceView: React.FC<{
   onContinueHome
 }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }} data-testid="invitation-acceptance-view">
-    <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
+    <h1>
       {status === 'eligible' && orgName
         ? `Join ${orgName}`
         : status === 'identity_mismatch'

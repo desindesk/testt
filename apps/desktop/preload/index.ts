@@ -165,7 +165,12 @@ const desktopApi: CreativeWorkDesktopApi = {
   connectStorage: (input: { provider: ExternalStorageProvider }) => invoke(CHANNELS.CONNECT_STORAGE, input),
   recheckStorage: (input: { locationId: string }) => invoke(CHANNELS.RECHECK_STORAGE, input),
   disconnectStorage: (input: { locationId: string }) => invoke(CHANNELS.DISCONNECT_STORAGE, input),
-  createProjectInFolder: (input: CreateProjectInFolderInput) => invoke(CHANNELS.CREATE_PROJECT_IN_FOLDER, input)
+  createProjectInFolder: (input: CreateProjectInFolderInput) => invoke(CHANNELS.CREATE_PROJECT_IN_FOLDER, input),
+  onOpenPage: (open: (page: string) => void) => {
+    const listener = (_event: unknown, page: unknown) => { if (typeof page === 'string') open(page); };
+    ipcRenderer.on('cwos:app:open-page', listener);
+    return () => { ipcRenderer.removeListener('cwos:app:open-page', listener); };
+  }
 };
 
 contextBridge.exposeInMainWorld('creativeWorkDesktop', desktopApi);

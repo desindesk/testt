@@ -315,7 +315,6 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
           </div>
           <Button
             variant="secondary"
-            size="sm"
             disabled={isOffline || orgLifecycle === 'deleted'}
             onClick={onOpenOrgExport}
           >

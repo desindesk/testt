@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import dayjs from 'dayjs';
 import { DatePicker, Input, Select, TimePicker } from 'antd';
 import { describeRecurrence, resolveZonedLocalDateTimeToUtc, type RecurrenceRule, type ReminderOccurrenceView } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { formatDate, formatDateTime, formatTime } from '../components/dateTime';
-import { SemanticBanner } from '../components/DesignSystemPrimitives';
+import { EmptyState, SemanticBanner } from '../components/DesignSystemPrimitives';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { ConfirmDialog } from '../components/Overlays';
+import { SidePanel } from '../components/SidePanel';
 import { OverflowMenu } from '../components/OverflowMenu';
-import { workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import { Field } from '../tasks/TaskParts';
 import { RepeatFields } from './RepeatFields';
 import { VIEWER_ZONE } from './ScheduleEditor';
@@ -59,10 +59,16 @@ export const ReminderEditor: React.FC<{
   ]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const formId = useId();
   const resolved = date && time ? resolveZonedLocalDateTimeToUtc(date, time, zone) : null;
   return (
-    <Dialog open title={reminder ? 'Edit reminder' : 'New Reminder'} onClose={onClose}>
-      <form data-testid="reminder-editor" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }} onSubmit={(e) => {
+    <SidePanel title={reminder ? 'Edit Reminder' : 'New Reminder'} onClose={onClose} dirty={description.trim() !== (reminder?.description ?? draft?.description ?? '')} footer={(
+      <>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="submit" form={formId} variant="primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+      </>
+    )}>
+      <form id={formId} data-testid="reminder-editor" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }} onSubmit={(e) => {
         e.preventDefault();
         if (!description.trim() || !date || !time) return setError('Enter a description, a date and a time.');
         if (!recipients.length) return setError('Choose at least one person or Team.');
@@ -97,12 +103,8 @@ export const ReminderEditor: React.FC<{
         ) : null}
         <Field label="Time zone"><Select showSearch aria-label="Time zone" value={zone} options={ZONES} optionFilterProp="label" onChange={setZone} /></Field>
         {reminder?.isRecurring ? <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>Changes apply to this and all later dates.</span> : null}
-        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
-        </div>
       </form>
-    </Dialog>
+    </SidePanel>
   );
 };
 
@@ -128,13 +130,9 @@ export const RemindersPanel: React.FC<{
   const total = reminders.overdue.length + reminders.upcoming.length + reminders.past.length;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-        <h2 style={{ margin: 0, fontSize: '15px' }}>Reminders</h2>
-        {canCreate && !isRestricted ? <Button variant="primary" size="sm" title={workspaceShortcutLabel('createReminder')} onClick={() => onCreatingChange(true)}>+ New Reminder</Button> : null}
-      </div>
       {error ? <SemanticBanner tone="error" announce title={error} /> : null}
       {loadState !== 'ready' ? <ListStatus state={loadState} label="Reminders" onRetry={onReload} /> : null}
-      {loadState === 'ready' && total === 0 ? <div className="cw-empty-state" style={{ textAlign: 'center', color: 'var(--cw-text-secondary)' }}>Your reminders will appear here.</div> : null}
+      {loadState === 'ready' && total === 0 ? <EmptyState title="No reminders" description="A reminder tells you, or people you choose, at a time you set." action={canCreate && !isRestricted ? <Button variant="primary" onClick={() => onCreatingChange(true)}>New Reminder</Button> : undefined} /> : null}
       {loadState === 'ready' ? ([['Overdue', reminders.overdue], ['Upcoming', reminders.upcoming], ['Past', reminders.past]] as const).filter(([, rows]) => rows.length).map(([label, rows]) => (
         <section key={label} aria-label={label} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <h3 style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{label} ({rows.length})</h3>
@@ -142,7 +140,7 @@ export const RemindersPanel: React.FC<{
             const menu = [
               ...(r.sourceAccessible && r.sourceId && r.sourceKind !== 'standalone' ? [{ id: 'open', label: `Open ${SOURCE[r.sourceKind]}`, onSelect: () => actions.openSource(r) }] : []),
               ...(r.edit && !isRestricted && label !== 'Past' ? [{ id: 'edit', label: 'Edit', onSelect: () => setEditing(r) }] : []),
-              ...(!r.isAddressedByOther && !isRestricted ? [{ id: 'remove', label: 'Remove', destructive: true, onSelect: () => setRemoving(r) }] : [])
+              ...(!r.isAddressedByOther && !isRestricted ? [{ id: 'remove', label: 'Remove', onSelect: () => setRemoving(r) }] : [])
             ];
             return (
               <div key={r.occurrenceId} data-testid="reminder-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '8px 10px', border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-sm)', background: 'var(--cw-bg-surface)' }}>
@@ -159,7 +157,7 @@ export const RemindersPanel: React.FC<{
                 </div>
                 <div style={{ display: 'flex', gap: '6px' }}>
                   {/* A date still to come has nothing to acknowledge yet. */}
-                  {label === 'Overdue' && !isRestricted ? <Button variant="secondary" size="sm" aria-label={`Dismiss ${r.description}`} onClick={() => act(actions.dismiss(r.occurrenceId))}>Dismiss</Button> : null}
+                  {label === 'Overdue' && !isRestricted ? <Button variant="secondary" aria-label={`Dismiss ${r.description}`} onClick={() => act(actions.dismiss(r.occurrenceId))}>Dismiss</Button> : null}
                   {menu.length ? <OverflowMenu label={`Actions for ${r.description}`} actions={menu} /> : null}
                 </div>
               </div>

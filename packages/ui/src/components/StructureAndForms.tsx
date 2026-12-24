@@ -64,73 +64,80 @@ export interface HierarchyNode {
 }
 
 /**
- * Shared hierarchy tree adhering strictly to UX §20.1:
- * Left sidebar My Projects tree shows names and expand chevrons ONLY
- * (zero folder/file icons, thumbnails, metadata, or counts).
+ * The My Projects tree (UX §20.1): names and expand chevrons only, no icons, pictures or counts.
+ * A real tree for screen readers. Up and Down move, Right opens or goes in, Left closes or goes out.
  */
 export const HierarchyTree: React.FC<{
   nodes: HierarchyNode[];
   selectedProjectId?: string | null;
   onSelectProject: (projectId: string) => void;
 }> = ({ nodes, selectedProjectId, onSelectProject }) => {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const tree = useRef<HTMLDivElement>(null);
 
-  const renderNode = (node: HierarchyNode, depth: number) => {
-    const isGroup = node.kind === 'section' || node.kind === 'subsection';
-    const isOpen = expanded[node.id] ?? true;
+  const visible: Array<{ node: HierarchyNode; level: number; parentId: string | null }> = [];
+  const walk = (list: HierarchyNode[], level: number, parentId: string | null) => list.forEach((node) => {
+    visible.push({ node, level, parentId });
+    if (node.children && !closed[node.id]) walk(node.children, level + 1, node.id);
+  });
+  walk(nodes, 1, null);
+  const tabStop = [focusedId, selectedProjectId].find((id) => visible.some((v) => v.node.id === id)) ?? visible[0]?.node.id;
 
-    if (isGroup) {
-      return (
-        <div key={node.id} style={{ paddingLeft: `${depth * 12}px` }}>
-          <AntButton type="text" aria-expanded={isOpen} onClick={() => setExpanded((prev) => ({ ...prev, [node.id]: !isOpen }))} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', gap: '4px', width: '100%' }}>
-            <ChevronIcon expanded={isOpen} size={12} />
-            <span>{node.label}</span>
-          </AntButton>
-          {isOpen && node.children ? node.children.map((child) => renderNode(child, depth + 1)) : null}
-        </div>
-      );
-    }
+  const focus = (id?: string) => id && tree.current?.querySelector<HTMLElement>(`[data-node="${CSS.escape(id)}"]`)?.focus();
+  const setOpen = (id: string, open: boolean) => setClosed((prev) => ({ ...prev, [id]: !open }));
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const id = (event.target as HTMLElement).dataset.node;
+    const at = visible.findIndex((v) => v.node.id === id);
+    const item = visible[at];
+    if (!item) return;
+    const group = item.node.kind !== 'project';
+    const open = group && !closed[item.node.id];
+    const act: Record<string, () => void> = {
+      ArrowDown: () => focus(visible[at + 1]?.node.id),
+      ArrowUp: () => focus(visible[at - 1]?.node.id),
+      Home: () => focus(visible[0]?.node.id),
+      End: () => focus(visible.at(-1)?.node.id),
+      ArrowRight: () => (group && !open ? setOpen(item.node.id, true) : open ? focus(item.node.children?.[0]?.id) : undefined),
+      ArrowLeft: () => (open ? setOpen(item.node.id, false) : focus(item.parentId ?? undefined))
+    };
+    if (!act[event.key]) return;
+    event.preventDefault();
+    act[event.key]!();
+  };
 
+  const renderNode = (node: HierarchyNode, level: number, list: HierarchyNode[], index: number): React.ReactNode => {
+    const group = node.kind !== 'project';
+    const open = !closed[node.id];
     const active = selectedProjectId === node.id;
     return (
-      <AntButton type="text" key={node.id} className="cw-sidebar-tree-btn" style={depth > 0 ? { paddingInlineStart: '31px' } : undefined} aria-current={active ? 'page' : undefined} onClick={() => onSelectProject(node.id)}>
-        {node.label}
-      </AntButton>
+      <div key={node.id} role="none" style={{ paddingInlineStart: level > 1 && group ? 12 : 0 }}>
+        <AntButton
+          type="text"
+          role="treeitem"
+          data-node={node.id}
+          tabIndex={node.id === tabStop ? 0 : -1}
+          aria-level={level}
+          aria-setsize={list.length}
+          aria-posinset={index + 1}
+          aria-expanded={group ? open : undefined}
+          aria-selected={active}
+          aria-current={active ? 'page' : undefined}
+          className={group ? undefined : 'cw-sidebar-tree-btn'}
+          onFocus={() => setFocusedId(node.id)}
+          onClick={() => (group ? setOpen(node.id, !open) : onSelectProject(node.id))}
+          style={group
+            ? { justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', gap: '4px', width: '100%' }
+            : level > 1 ? { paddingInlineStart: '31px' } : undefined}
+        >
+          {group ? <><ChevronIcon expanded={open} size={12} /><span>{node.label}</span></> : node.label}
+        </AntButton>
+        {group && open && node.children ? <div role="group">{node.children.map((child, i) => renderNode(child, level + 1, node.children!, i))}</div> : null}
+      </div>
     );
   };
 
-  return <div role="tree">{nodes.map((node) => renderNode(node, 0))}</div>;
-};
-
-export const SidePanel: React.FC<{
-  open: boolean;
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}> = ({ open, title, onClose, children }) => {
-  if (!open) return null;
-  return (
-    <aside
-      aria-label={title}
-      style={{
-        width: 'min(420px, 100%)',
-        background: 'var(--cw-bg-surface)',
-        borderLeft: '1px solid var(--cw-border-subtle)',
-        padding: 'var(--cw-space-5)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--cw-space-4)'
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>{title}</h3>
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-      {children}
-    </aside>
-  );
+  return <div role="tree" aria-label="My Projects" ref={tree} onKeyDown={onKeyDown}>{nodes.map((node, i) => renderNode(node, 1, nodes, i))}</div>;
 };
 
 export const ContextualState: React.FC<{
@@ -142,7 +149,7 @@ export const ContextualState: React.FC<{
 }> = ({ kind, title, message, headingLevel, action }) => {
   const heading =
     headingLevel === 1 ? (
-      <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>{title}</h1>
+      <h1>{title}</h1>
     ) : headingLevel === 2 ? (
       <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>{title}</h2>
     ) : headingLevel === 3 ? (
@@ -188,40 +195,6 @@ export const ContextualState: React.FC<{
   );
 };
 
-export const ToastUndoBanner: React.FC<{
-  message: string;
-  onUndo?: () => void;
-  onDismiss: () => void;
-}> = ({ message, onUndo, onDismiss }) => (
-  <div
-    role="status"
-    style={{
-      position: 'fixed',
-      bottom: '24px',
-      right: '24px',
-      background: 'var(--cw-primary-action)',
-      color: 'var(--cw-text-on-accent)',
-      borderRadius: 'var(--cw-radius-md)',
-      padding: '10px 14px',
-      boxShadow: 'var(--cw-shadow-lg)',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 'var(--cw-space-3)',
-      zIndex: 60
-    }}
-  >
-    <span style={{ fontSize: '13px' }}>{message}</span>
-    {onUndo ? (
-      <AntButton type="text" onClick={onUndo}>
-        Undo
-      </AntButton>
-    ) : null}
-    <AntButton type="text" aria-label="Dismiss" onClick={onDismiss}>
-      ×
-    </AntButton>
-  </div>
-);
-
 /**
  * Structured multi-field form contract (UX §14.1):
  * Explicit Edit -> Save / Cancel, preserving uncommitted edits on failed Save,
@@ -255,7 +228,7 @@ export const StructuredFormWrapper: React.FC<{
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>{title}</h3>
         {!editing && canEdit ? (
-          <Button variant="secondary" size="sm" onClick={onStartEdit}>
+          <Button variant="secondary" onClick={onStartEdit}>
             Edit
           </Button>
         ) : null}
@@ -285,11 +258,10 @@ export const StructuredFormWrapper: React.FC<{
           title="You have unsaved changes."
           action={
             <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-              <Button size="sm" variant="secondary" onClick={() => setConfirmDiscard(false)}>
+              <Button variant="secondary" onClick={() => setConfirmDiscard(false)}>
                 Stay
               </Button>
               <Button
-                size="sm"
                 variant="danger"
                 onClick={() => {
                   setConfirmDiscard(false);

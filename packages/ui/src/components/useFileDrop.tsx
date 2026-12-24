@@ -31,7 +31,7 @@ export function fileDropEffect(files: DraggableFile[], folder: DraggableFile, co
  * Moves or copies real files by drag and drop. Dragging moves and Ctrl or Option copies, as in the file manager.
  * Moving several items, or a folder, asks first, because it changes the real storage.
  */
-export function useFileDrop<T extends DraggableFile>(transfer: (operation: 'move' | 'copy', file: T, folder: T) => Promise<void>, onError: (message: string) => void) {
+export function useFileDrop<T extends DraggableFile>(transfer: (operation: 'move' | 'copy', file: T, folder: T) => Promise<void>, onError: (message: string) => void, onDone?: () => Promise<void> | void) {
   const drag = useItemDrag<T>();
   const [pending, setPending] = useState<{ files: T[]; folder: T } | null>(null);
 
@@ -44,6 +44,7 @@ export function useFileDrop<T extends DraggableFile>(transfer: (operation: 'move
         failed.push(`${file.displayName}: ${error instanceof Error ? error.message : 'not completed'}`);
       }
     }
+    await onDone?.();
     if (failed.length) onError(`${failed.length} of ${files.length} could not be ${operation === 'move' ? 'moved' : 'copied'}. ${failed.slice(0, 3).join(' ')}`);
   };
 

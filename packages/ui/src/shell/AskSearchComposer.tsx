@@ -20,8 +20,11 @@ export interface AskSearchComposerProps {
   onSubmitQuery: (query: string) => void | Promise<void>;
 }
 
-const DEFAULT_HOME_PLACEHOLDER = 'Ask anything or search your workspace...';
-const DEFAULT_PROJECT_PLACEHOLDER = 'Ask or search this Project…';
+// The hint promises questions only when an AI service is there to answer them (UX-136).
+const HINT = {
+  workspace: { ai: 'Ask anything or search your workspace…', search: 'Search Projects, files, notes and people' },
+  project: { ai: 'Ask or search this Project…', search: 'Search this Project' }
+};
 // Search matches words in names, notes and agendas. Keep these to lookups and overviews it can answer.
 const WORKSPACE_PROMPTS = [
   'Find a drawing by file name…',
@@ -123,7 +126,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
   const canSubmit = Boolean(value.trim()) && !submitting;
 
   const suggestions = scope === 'project' ? PROJECT_PROMPTS : WORKSPACE_PROMPTS;
-  const defaultPlaceholder = scope === 'project' ? DEFAULT_PROJECT_PLACEHOLDER : DEFAULT_HOME_PLACEHOLDER;
+  const defaultPlaceholder = HINT[scope][attachments?.enabled ? 'ai' : 'search'];
   const rotate = aiAvailable && !engaged && !value && !submitting && files.length === 0;
   const activePlaceholder = rotate && promptIndex > 0 ? suggestions[promptIndex - 1] ?? defaultPlaceholder : defaultPlaceholder;
   useEffect(() => {
@@ -357,7 +360,6 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
           >
             <Button
               variant="ghost"
-              size="sm"
               data-testid="home-resume-conversation-btn"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {

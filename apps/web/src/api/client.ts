@@ -38,7 +38,7 @@ import type {
   VisualBoardMeta,
   VisualBoardWorkspacePayload
 } from '@cwos/domain';
-import type { TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
+import type { ProjectKeptItem, TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
 import {
   AcceptInvitationRequest,
   CreateOrganisationRequest,
@@ -87,6 +87,8 @@ export interface SearchEvidence {
   citableExcerptOrField?: string | null;
   section?: 'work_space' | 'project_documents' | 'project_library' | 'organisation_library';
   startsAt?: string;
+  /** Folder path of a file, inside its Project folder. */
+  path?: string | null;
 }
 export interface WorkOverview {
   from: string;
@@ -2037,6 +2039,25 @@ export const webApiClient = {
     return apiFetch<{ task: TaskSummaryRecord | null; accessEnded: boolean }>(`/v1/tasks/${encodeURIComponent(taskId)}`, {
       method: 'PATCH',
       body: JSON.stringify(body)
+    });
+  },
+
+  listKeptItems(projectId: string) {
+    return apiFetch<{ items: ProjectKeptItem[] }>(`/v1/projects/${encodeURIComponent(projectId)}/kept`);
+  },
+
+  keepItem(projectId: string, item: ProjectKeptItem) {
+    return apiFetch<{ items: ProjectKeptItem[] }>(`/v1/projects/${encodeURIComponent(projectId)}/kept/${item.kind}/${encodeURIComponent(item.id)}`, { method: 'PUT' });
+  },
+
+  releaseItem(projectId: string, item: ProjectKeptItem) {
+    return apiFetch<{ items: ProjectKeptItem[] }>(`/v1/projects/${encodeURIComponent(projectId)}/kept/${item.kind}/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+  },
+
+  updateTasks(changes: Array<Record<string, unknown> & { taskId: string }>) {
+    return apiFetch<{ results: Array<{ taskId: string; task: TaskSummaryRecord | null; error: string | null }> }>('/v1/tasks/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ changes })
     });
   },
 

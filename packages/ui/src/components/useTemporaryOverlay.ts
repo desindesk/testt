@@ -43,7 +43,11 @@ function onKeyDown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
   const overlay = openOverlays.at(-1);
   if (!overlay) return;
+  // An open Ant Design list or calendar closes first.
+  if (document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-picker-dropdown:not(.ant-picker-dropdown-hidden)')) return;
   const path = event.composedPath();
+  // A field that cancels its own edit, or a list that is open in it, uses Escape first.
+  if (path.some((target) => target instanceof HTMLElement && target.dataset.escape === 'self')) return;
   if (!overlay.contains(path) && path.some((target) =>
     target instanceof Element && target.matches('[aria-modal="true"], [role="alertdialog"], [role="menu"]')
   )) return;

@@ -32,8 +32,8 @@ const BAND_LABELS: Record<string, string> = {
   band_5: 'Up to 5 Members',
   band_10: 'Up to 10 Members',
   band_20: 'Up to 20 Members',
-  band_21_50: '21–50 Members (Additional-Member band)',
-  contact_us_51_plus: '51+ Members (Contact us — PROD-BILL-50)'
+  band_21_50: '21 to 50 Members',
+  contact_us_51_plus: '51 Members or more (contact us)'
 };
 
 const cardStyle: React.CSSProperties = {
@@ -48,8 +48,7 @@ const cardStyle: React.CSSProperties = {
 };
 
 /**
- * DEF-001: Four-section Subscription & Billing UI (Product §§3A.3–3A.6; UX §10.4).
- * Sections: 1. Subscription, 2. Members & Seats, 3. Billing Details, 4. Payment & Invoices.
+ * Subscription & Billing (Product §§3A.3–3A.6; UX §10.4). Without online payment it only says what is true: plan, seats, trial end and AI use.
  */
 export const OrgSubscriptionBillingPanel: React.FC<{
   billing: BillingStatusViewModel | null;
@@ -72,7 +71,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
   const fail = (cause: unknown) => setMessage({ tone: 'error', text: cause instanceof Error ? cause.message : 'That did not work. Try again.' });
 
   if (loading && !billing) {
-    return <ContextualState kind="loading" title="Loading subscription status…" message="Fetching authoritative Organisation seat and entitlement state." />;
+    return <ContextualState kind="loading" title="Loading subscription status…" message="" />;
   }
 
   const bandLabel = billing ? (BAND_LABELS[billing.band] ?? billing.band) : 'Unavailable';
@@ -85,13 +84,13 @@ export const OrgSubscriptionBillingPanel: React.FC<{
 
   return (
     <div data-testid="org-subscription-billing-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      {/* 1. Subscription */}
+      {/* Subscription */}
       <section style={cardStyle} aria-labelledby="billing-sec-subscription">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
           <div>
             <h2 id="billing-sec-subscription" style={{ margin: 0, fontSize: '15px' }}>Subscription</h2>
             <p style={{ margin: '4px 0 0', color: 'var(--cw-text-secondary)' }}>
-              All core Creative Work OS features are included across every active-Member size band.
+              Every feature is included, whatever the size of your studio.
             </p>
           </div>
           <StatusPill tone={billing?.lifecycle === 'restricted' ? 'warning' : 'success'}>
@@ -108,14 +107,14 @@ export const OrgSubscriptionBillingPanel: React.FC<{
         <div style={{ color: 'var(--cw-text-secondary)' }}>
           {billing?.onlinePaymentReady
             ? 'Plan and payment changes open with the payment provider.'
-            : 'Online payment is not set up for this installation, so a plan cannot be bought here yet. Nothing is charged.'}
+            : 'Online payment is coming. Contact us to change your plan.'}
         </div>
         {billing?.onlinePaymentReady && onManagePlan ? (
-          <div><Button variant="primary" size="sm" disabled={isOffline} onClick={() => { setMessage(null); onManagePlan().catch(fail); }}>Manage Plan and Payment</Button></div>
+          <div><Button variant="primary" disabled={isOffline} onClick={() => { setMessage(null); onManagePlan().catch(fail); }}>Manage Plan and Payment</Button></div>
         ) : null}
         {role === 'owner' && paid && !billing?.cancelAtPeriodEnd && onCancelSubscription ? (
           <div>
-            <Button variant="secondary" size="sm" disabled={isOffline} onClick={() => setCancelling(true)}>Cancel Subscription</Button>
+            <Button variant="secondary" disabled={isOffline} onClick={() => setCancelling(true)}>Cancel Subscription</Button>
           </div>
         ) : null}
         {message ? <SemanticBanner tone={message.tone} announce title={message.text} /> : null}
@@ -134,25 +133,28 @@ export const OrgSubscriptionBillingPanel: React.FC<{
         />
       </section>
 
-      {/* 2. Members & Seats */}
+      {/* Members and seats */}
       <section style={cardStyle} aria-labelledby="billing-sec-seats">
         <h2 id="billing-sec-seats" style={{ margin: 0, fontSize: '15px' }}>Members &amp; Seats</h2>
         <div>
-          <strong>Active Organisation Members:</strong> {billing?.activeMemberCount ?? '—'}
+          <strong>Members:</strong> {billing?.activeMemberCount ?? '—'}
         </div>
         <div>
-          <strong>Pending Invitations (do not consume seats):</strong>{' '}
+          <strong>Open invitations (use no seat):</strong>{' '}
           {billing?.pendingInvitationsCount ?? 0}
         </div>
         <div>
-          <strong>Applicable Pricing Band:</strong> {bandLabel}
+          <strong>Plan size:</strong> {bandLabel}
         </div>
-        {onManageMembers ? <div><Button size="sm" variant="secondary" onClick={onManageMembers}>Manage Members</Button></div> : null}
+        {onManageMembers ? <div><Button variant="secondary" onClick={onManageMembers}>Manage Members</Button></div> : null}
         <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-          Seats are Organisation-owned and immediately reusable when a Member departs. Downward billed-seat adjustments apply at the next billing cycle (monthly) or renewal (annual).
+          When someone leaves, their seat is free at once. A smaller plan starts with your next bill.
         </p>
       </section>
 
+      {/* Asked for and shown only once payment works, so nothing here is typed for no reason (UX-142). */}
+      {billing?.onlinePaymentReady ? (
+        <>
       {/* Billing Details */}
       <section style={cardStyle} aria-labelledby="billing-sec-details">
         <StructuredFormWrapper
@@ -180,14 +182,15 @@ export const OrgSubscriptionBillingPanel: React.FC<{
         </StructuredFormWrapper>
       </section>
 
-      {/* 4. Payment & Invoices */}
       <section style={cardStyle} aria-labelledby="billing-sec-invoices">
         <h2 id="billing-sec-invoices" style={{ margin: 0, fontSize: '15px' }}>Payment &amp; Invoices</h2>
         <div><strong>Payment method:</strong> {paid ? 'Kept by the payment provider.' : 'No payment card is needed during the 30-day trial.'}</div>
         <div><strong>Invoices:</strong> No invoices yet.</div>
       </section>
+        </>
+      ) : null}
 
-      {/* 5. AI & Search */}
+      {/* AI & Search */}
       <section style={cardStyle} aria-labelledby="billing-sec-ai">
         <h2 id="billing-sec-ai" style={{ margin: 0, fontSize: '15px' }}>AI &amp; Search</h2>
         <div><strong>Search:</strong> Included for every Member.</div>

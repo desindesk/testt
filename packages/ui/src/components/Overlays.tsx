@@ -3,6 +3,7 @@ import { useMenuDismissal, useTemporaryOverlay } from './useTemporaryOverlay';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Input, Menu as AntMenu, Modal, Typography, type MenuProps } from 'antd';
 import { Button } from './Button';
+import { ChevronDown, More } from './Icons';
 
 export interface MenuItem {
   id: string;
@@ -14,6 +15,8 @@ export interface MenuItem {
   /** The Delete key runs this item. Use it only for a removal that is safe or that asks before acting. */
   deleteShortcut?: boolean;
   testId?: string;
+  /** The page that is open now. */
+  current?: boolean;
   onSelect: () => void;
 }
 
@@ -58,7 +61,8 @@ function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: Reac
       danger: item.danger,
       disabled: item.disabled,
       extra: hint ? <kbd aria-hidden="true" className="cw-menu-kbd">{hint}</kbd> : undefined,
-      ...(item.testId ? { 'data-testid': item.testId } : {})
+      ...(item.testId ? { 'data-testid': item.testId } : {}),
+      ...(item.current ? { 'aria-current': 'page', className: 'cw-menu-current' } : {})
     } as NonNullable<MenuProps['items']>[number]);
     if (inlineAfter?.id === item.id) {
       result.push({ type: 'group', key: `${item.id}-inline`, label: inlineAfter.content });
@@ -97,14 +101,18 @@ export const PopoverMenu: React.FC<{
   triggerTitle?: string;
   triggerVariant?: 'primary' | 'ghost';
   triggerTestId?: string;
+  /** The open page is one of the items. */
+  triggerCurrent?: boolean;
   disabled?: boolean;
+  /** The trigger sits inside a list row, so it is 24 px high. */
+  inRow?: boolean;
   align?: 'start' | 'end';
   menuWidth?: number;
   inlineAfter?: { id: string; content: React.ReactNode };
   ariaLabel: string;
   header?: React.ReactNode;
   items: MenuItem[];
-}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, disabled, align = 'end', menuWidth = 240, inlineAfter, ariaLabel, header, items }) => {
+}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, triggerCurrent, disabled, inRow, align = 'end', menuWidth = 240, inlineAfter, ariaLabel, header, items }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useMenuDismissal(open, () => setOpen(false));
   const menuRef = useRef<HTMLDivElement>(null);
@@ -126,14 +134,16 @@ export const PopoverMenu: React.FC<{
         variant={triggerVariant}
         disabled={disabled}
         data-testid={triggerTestId}
-        size="sm"
+        size={inRow ? 'row' : 'md'}
         aria-label={ariaLabel}
-        title={triggerTitle}
+        title={triggerTitle ?? (triggerLabel === '⋯' ? 'More actions' : undefined)}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-current={triggerCurrent ? 'page' : undefined}
         onClick={() => setOpen((prev) => !prev)}
       >
-        {typeof triggerLabel === 'function' ? triggerLabel(open) : triggerLabel}
+        {typeof triggerLabel === 'function' ? triggerLabel(open) : triggerLabel === '⋯' ? <More size={16} />
+          : typeof triggerLabel === 'string' ? <>{triggerLabel} <ChevronDown size={11} /></> : triggerLabel}
       </Button>
       {open ? (
         <div ref={align === 'start' ? anchorPanelStart : anchorPanelEnd} className="cw-menu-panel" style={{ position: 'absolute', width: menuWidth }}>
