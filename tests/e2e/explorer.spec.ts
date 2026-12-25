@@ -270,7 +270,8 @@ test('Project Work Space: choosing several, menus, hiding with Undo, and folded 
   // The Stage of a chosen row stands on its own ground, not on the colour of the row.
   const tagOf = (node: Element) => { const tag = getComputedStyle(node.querySelector('[data-col="stage"] .ant-tag')!).backgroundColor; return [tag, getComputedStyle(node).backgroundImage.includes(tag)]; };
   await expect(first!).toHaveAttribute('aria-selected', 'true');
-  expect(await first!.evaluate(tagOf)).toEqual(['rgb(255, 255, 255)', false]);
+  // The colour fades in, so it is read until it has arrived.
+  await expect.poll(() => first!.evaluate(tagOf)).toEqual(['rgb(255, 255, 255)', false]);
   await nameOf(roof!).click({ modifiers: ['Shift'] });
   const bar = page.getByTestId('selection-bar');
   await expect(bar).toContainText('3 selected');

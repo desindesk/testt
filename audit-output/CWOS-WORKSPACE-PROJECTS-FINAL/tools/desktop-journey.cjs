@@ -748,6 +748,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await page.getByTestId('global-nav-home').click();
       await shot('73-resume-on-home');
       await page.getByTestId('home-resume-conversation-btn').click();
+      await win.locator('.cw-turn').first().waitFor();
       assert.equal(await win.locator('.cw-turn').count(), 1);
       await page.getByTestId('ai-close').click();
       assert.equal(await page.getByTestId('home-resume-conversation-btn').count(), 0);
