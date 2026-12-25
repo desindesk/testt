@@ -1191,7 +1191,7 @@ export type RequestTaskReassignmentRequest = z.infer<typeof RequestTaskReassignm
 
 export const UpdateTaskViewPreferencesSchema = z.object({
   scope: z.enum(['my_work', 'project']),
-  groupBy: z.enum(['status', 'project', 'assignee', 'priority', 'none']).optional(),
+  groupBy: z.enum(['due', 'status', 'project', 'assignee', 'priority', 'none']).optional(),
   sortBy: z.enum(['due_date', 'priority', 'updated_at', 'title']).optional(),
   showCompleted: z.boolean().optional(),
   visibleColumns: z

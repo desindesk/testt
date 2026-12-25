@@ -35,7 +35,7 @@ import {
   UpdateTaskViewPreferencesSchema
 } from '@cwos/api-contracts';
 import {
-  DEFAULT_TASK_VIEW_PREFERENCES,
+  defaultTaskView,
   DomainError,
   TaskCommentRecord,
   TaskViewPreferences,
@@ -641,14 +641,15 @@ export class TasksService {
       [actor.orgId, actor.accountId]
     );
     const saved = (res.rows[0]?.preferences_json?.[key] ?? null) as Partial<TaskViewPreferences> | null;
+    const standard = defaultTaskView(scope);
     return {
-      ...DEFAULT_TASK_VIEW_PREFERENCES,
+      ...standard,
       ...(saved ?? {}),
       visibleColumns: {
-        ...DEFAULT_TASK_VIEW_PREFERENCES.visibleColumns,
+        ...standard.visibleColumns,
         ...(saved?.visibleColumns ?? {})
       },
-      filters: { ...DEFAULT_TASK_VIEW_PREFERENCES.filters, ...(saved?.filters ?? {}) }
+      filters: { ...standard.filters, ...(saved?.filters ?? {}) }
     };
   }
 

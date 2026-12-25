@@ -169,7 +169,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'task_done',
     category: 'Tasks, Schedule and Meetings',
     title: 'Finish, delete and restore a Task',
-    summary: 'Choose the circle at the start of a row to finish a Task, and Undo to bring it back to the Status it had. Deleting asks nothing, because the message has Undo and Trash, under View, keeps the Task for 30 days.',
+    summary: 'Choose the circle at the start of a row to finish a Task, and Undo to bring it back to the Status it had. Deleting asks nothing, because the message has Undo and Trash, under View, keeps the Task for 30 days. Tasks in Workspace shows what is for you and your Teams, by day. Show done Tasks under the list brings back the finished ones.',
     pages: ['tasks']
   },
   {

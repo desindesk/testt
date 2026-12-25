@@ -54,7 +54,7 @@ export const PAGE_TIPS: Record<string, string> = {
   people: 'See who is in your studio and which Teams they belong to.',
   contacts: 'Keep clients, consultants and suppliers here. Contacts cannot sign in or see your Projects.',
   boards: 'Collect references and ideas on a Board. A Board is private until you share it.',
-  tasks: 'Tasks from every Project you can open are listed here. Use the filters to narrow them.',
+  tasks: 'Choose the circle beside a Task when it is done. Undo brings it back.',
   schedule: 'Schedule shows Events and Meetings. Reminders come at the time you set.',
   meetings: 'Write the agenda before a Meeting and the minutes after it, in one place.',
   chat: 'Choose New to message a person, a group, a Project or a Team.'

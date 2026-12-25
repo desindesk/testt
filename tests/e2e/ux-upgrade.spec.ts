@@ -126,9 +126,8 @@ test('ten Tasks in a row, then several changed at once (UX-106, 119 to 122)', as
   const form = page.getByRole('dialog', { name: 'New Task' });
   await form.getByRole('combobox', { name: 'Project' }).click();
   await page.locator('.ant-select-item-option', { hasText: 'Harbour' }).click();
-  await form.getByRole('combobox', { name: 'Assignee' }).click();
-  await page.locator('.ant-select-item-option', { hasText: 'Asha Rao' }).click();
-  await page.keyboard.press('Escape');
+  // Made in Workspace, so it is already theirs.
+  await expect(form).toContainText('Asha Rao');
   for (let n = 1; n <= 10; n += 1) {
     await form.getByLabel('Title *').fill(`Check ${n}`);
     await form.getByRole('button', { name: 'Create and add another' }).click();

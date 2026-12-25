@@ -12,7 +12,7 @@ export type TaskStatus = 'open' | 'in_progress' | 'completed' | 'cancelled';
 export type TaskPriority = 'none' | 'low' | 'medium' | 'high';
 export type TaskLifecycle = 'active' | 'archived' | 'trashed';
 
-export type TaskGroupBy = 'status' | 'project' | 'assignee' | 'priority' | 'none';
+export type TaskGroupBy = 'due' | 'status' | 'project' | 'assignee' | 'priority' | 'none';
 export type TaskSortBy = 'due_date' | 'priority' | 'updated_at' | 'title';
 export type TaskDueFilter = 'all' | 'overdue' | 'due_today' | 'due_this_week' | 'upcoming' | 'no_due';
 
@@ -170,6 +170,10 @@ export const DEFAULT_TASK_VIEW_PREFERENCES: TaskViewPreferences = {
   filters: EMPTY_TASK_FILTERS
 };
 
+/** A person's own Tasks start by day, because the question there is what to do today. A Project starts by Status. */
+export const defaultTaskView = (scope: 'my_work' | 'project'): TaskViewPreferences =>
+  scope === 'my_work' ? { ...DEFAULT_TASK_VIEW_PREFERENCES, groupBy: 'due' } : DEFAULT_TASK_VIEW_PREFERENCES;
+
 function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -188,6 +192,12 @@ export function formatTaskDate(dateIso: string, todayIso: string): string {
   const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const base = `${day} ${names[(month ?? 1) - 1]}`;
   return dateIso.slice(0, 4) === todayIso.slice(0, 4) ? base : `${base} ${year}`;
+}
+
+/** "Today", "Tomorrow", or the date. */
+export function taskDay(dateIso: string, todayIso: string): string {
+  const away = (Date.parse(`${dateIso}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000;
+  return away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : formatTaskDate(dateIso, todayIso);
 }
 
 function zoneOffsetMs(instantMs: number, timeZone: string): number {
@@ -632,6 +642,14 @@ export function groupAndSortTasks(
 
   if (groupBy === 'none') {
     return [{ key: 'all', label: 'All Tasks', tasks: [...filtered].sort(sortTasks) }];
+  }
+
+  if (groupBy === 'due') {
+    const weekEnd = getEndOfCurrentWeekIso(params.todayIso);
+    const place = (t: TaskSummaryRecord) => (t.status === 'completed' || t.status === 'cancelled' ? t.status
+      : !t.dueDate ? 'none' : t.dueDate < params.todayIso ? 'overdue' : t.dueDate === params.todayIso ? 'today' : t.dueDate <= weekEnd ? 'week' : 'later');
+    return ([['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['none', 'No date'], ['completed', TASK_STATUS_LABELS.completed], ['cancelled', TASK_STATUS_LABELS.cancelled]] as const)
+      .map(([key, label]) => ({ key, label, tasks: filtered.filter((t) => place(t) === key).sort(sortTasks) }));
   }
 
   if (groupBy === 'status') {

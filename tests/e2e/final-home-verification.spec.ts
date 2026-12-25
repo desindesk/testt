@@ -595,7 +595,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     const authMenu = page.getByRole('menu', { name: /Task context actions for Approve facade stone sample/ });
     await expect(authMenu).toBeVisible();
     // The same actions as in the Task, with Delete Task last and its Delete key hint.
-    await expect(authMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Select/, /^Pin/, /^Add to Board/, /^Delete Task/]);
+    await expect(authMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Mark as done/, /^Select/, /^Pin/, /^Add to Board/, /^Delete Task/]);
     await expect(authMenu.getByRole('menuitem', { name: 'Delete Task' }).locator('kbd')).toHaveText('Del');
     // Undo and Trash bring a Task back, so it is not red (UX-152).
     await expect(authMenu.getByRole('menuitem', { name: 'Delete Task' })).not.toHaveClass(/danger/);

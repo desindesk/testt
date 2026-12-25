@@ -3250,7 +3250,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               : undefined
           }
           projects={taskProjects}
-          viewer={{ accountId: accountIdState, membershipId, orgId }}
+          viewer={{ accountId: accountIdState, membershipId, orgId, displayName: profileName }}
           orgLifecycle={orgLifecycle}
           isOffline={isOffline}
           store={taskStore}

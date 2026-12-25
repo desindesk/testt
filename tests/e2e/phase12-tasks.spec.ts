@@ -163,7 +163,7 @@ test.describe('Phase 12 — Tasks', () => {
     const ctxMenu = page.getByRole('menu', { name: /Task context actions for Order stone samples/ });
     await expect(ctxMenu).toBeVisible();
     // The same actions as in the Task, with Delete Task last and its Delete key hint.
-    await expect(ctxMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Select/, /^Pin/, /^Add to Board/, /^Delete Task/]);
+    await expect(ctxMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Mark as done/, /^Select/, /^Pin/, /^Add to Board/, /^Delete Task/]);
     await expect(ctxMenu.getByRole('menuitem', { name: 'Delete Task' }).locator('kbd')).toHaveText('Del');
     await page.getByRole('columnheader').first().click();
     await expect(ctxMenu).toBeHidden();

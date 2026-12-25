@@ -17,12 +17,13 @@ import {
   formatTaskDate,
   groupAndSortTasks,
   isTaskOverdue,
+  taskDay,
   validateTaskDates,
   viewerCalendarDate
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { LoadingRows } from '../components/Loading';
-import { DeleteIcon } from '../components/Icons';
+import { CheckIcon, DeleteIcon } from '../components/Icons';
 import { DateInput } from '../components/DateInput';
 import { SelectionBar } from '../components/SelectionBar';
 import { SidePanel } from '../components/SidePanel';
@@ -81,6 +82,7 @@ export interface TasksWorkspaceProps extends TaskDetailActions {
   canCreateTask: boolean;
   isOffline: boolean;
   currentAccountId: string;
+  currentMembershipId: string;
   loadState: 'loading' | 'ready' | 'error';
   onReload: () => Promise<void>;
   tasks: TaskSummaryRecord[];
@@ -145,13 +147,13 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
   const [chosen, setChosen] = useState<string[]>([]);
   const rangeStart = useRef<string | null>(null);
 
-  const groups = useMemo(
-    () =>
-      groupAndSortTasks(tasks, {
+  const { groups, finished } = useMemo(
+    () => {
+      const view = (showCompleted: boolean) => groupAndSortTasks(tasks, {
         scope,
         groupBy: prefs.groupBy,
         sortBy: prefs.sortBy,
-        showCompleted: prefs.showCompleted,
+        showCompleted,
         todayIso,
         filters: {
           assigneeIds: prefs.filters.assigneeIds,
@@ -160,7 +162,13 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
           dueFilter: prefs.filters.due,
           statuses: prefs.filters.statuses
         }
-      }).filter((g) => g.tasks.length > 0),
+      }).filter((g) => g.tasks.length > 0);
+      return {
+        groups: view(prefs.showCompleted),
+        /** Done or cancelled Tasks that fit the filters. A filter by Status already says which ones are meant. */
+        finished: prefs.filters.statuses.length ? [] : view(true).flatMap((g) => g.tasks).filter((t) => t.status === 'completed' || t.status === 'cancelled')
+      };
+    },
     [tasks, scope, prefs, todayIso]
   );
   const visibleTasks = groups.flatMap((g) => g.tasks);
@@ -291,7 +299,7 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
             <p data-testid="project-tasks-orientation" style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
               {orientation}
             </p>
-          ) : null}
+          ) : scope === 'my_work' ? <p className="cw-quiet" style={{ margin: '4px 0 0' }}>Tasks for you and your Teams. The others are in their Projects.</p> : null}
         </div>
         <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start' }}>
           {props.canCreateTask && !recovering ? (
@@ -305,10 +313,10 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
                 {recovering ? null : (
                   <>
                     <ViewSelect label="Group by" value={prefs.groupBy} onChange={(v) => savePrefs({ groupBy: v as TaskGroupBy })} options={[
-                      ['status', 'Status'], ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []), ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'None']]} />
+                      ['due', 'Day'], ['status', 'Status'], ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []), ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'None']]} />
                     <ViewSelect label="Sort" value={prefs.sortBy} onChange={(v) => savePrefs({ sortBy: v as TaskSortBy })} options={[
                       ['due_date', 'Due date'], ['priority', 'Priority'], ['updated_at', 'Recently updated'], ['title', 'Title']]} />
-                    <Checkbox checked={prefs.showCompleted} onChange={(e) => savePrefs({ showCompleted: e.target.checked })}>Show completed</Checkbox>
+                    <Checkbox checked={prefs.showCompleted} onChange={(e) => savePrefs({ showCompleted: e.target.checked })}>Show done Tasks</Checkbox>
                     <ViewHeading>Filters</ViewHeading>
                     <ViewSelect label="Assignee" value={f.assigneeIds[0] ?? ''} onChange={(v) => setFilter({ assigneeIds: v ? [v] : [] })} options={[
                       ['', 'Anyone'], ['__unassigned__', 'Unassigned'], ...teams.map((t) => [t.teamId, `${t.name} (Team)`] as const), ...members.map((m) => [m.membershipId, m.displayName] as const)]} />
@@ -382,7 +390,7 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
           <ContextualState
             kind="empty"
             title="No active Tasks"
-            message={scope === 'my_work' ? 'Tasks assigned to you or your Teams, and standalone Tasks you create, appear here.' : 'Tasks in this Project appear here.'}
+            message={scope === 'my_work' ? 'Tasks for you or one of your Teams appear here.' : 'Tasks in this Project appear here.'}
             action={props.canCreateTask ? <Button variant="primary" onClick={openCreate}>+ New Task</Button> : undefined}
           />
         )
@@ -416,6 +424,14 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
         />
       )}
 
+      {finished.length > 0 && !recovering && props.loadState === 'ready' ? (
+        <div>
+          <Button variant="ghost" data-testid="toggle-done-tasks" aria-expanded={prefs.showCompleted} onClick={() => savePrefs({ showCompleted: !prefs.showCompleted })}>
+            {prefs.showCompleted ? 'Hide' : 'Show'} {finished.length} {finished.every((t) => t.status === 'completed') ? 'done' : finished.some((t) => t.status === 'completed') ? 'done or cancelled' : 'cancelled'} {finished.length === 1 ? 'Task' : 'Tasks'}
+          </Button>
+        </div>
+      ) : null}
+
       {selected.length > 0 && !recovering ? (
         <SelectionBar count={selected.length} noun="Task" onClear={() => setChosen([])}>
           <AssignSelected members={members} teams={teams} disabled={!every((t) => t.permissions.canEditAssignees)}
@@ -440,6 +456,8 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
           members={members}
           teams={teams}
           projects={projects}
+          // The list here shows a person's own Tasks, so a new one is theirs until they choose somebody else.
+          initial={scope === 'my_work' ? { assigneeMembershipIds: [props.currentMembershipId] } : undefined}
           onCancel={() => setCreating(false)}
           onCreate={async (input, another) => {
             const created = await props.onCreateTask(input);
@@ -536,7 +554,7 @@ const TaskList: React.FC<{
     return (
       <span style={overdue ? { color: 'var(--cw-status-danger-text)', fontWeight: 600 } : undefined}>
         {overdue ? 'Overdue · ' : ''}
-        {formatTaskDate(t.dueDate, p.todayIso)}
+        {taskDay(t.dueDate, p.todayIso)}
       </span>
     );
   };
@@ -621,6 +639,9 @@ const TaskList: React.FC<{
   const pinItem = usePinItem();
   const menuItems = (t: TaskSummaryRecord): MenuItem[] => [
     { id: 'open', label: 'Open', disabled: !t.permissions.canView, onSelect: () => p.onOpen(t.id) },
+    ...(['completed', 'open'] as const).filter((next) => (next === 'open') === (t.status === 'completed') && t.permissions.allowedStatuses.includes(next)).map((next) => ({
+      id: 'done', label: next === 'completed' ? 'Mark as done' : 'Mark as not done', icon: <CheckIcon size={14} />, onSelect: () => p.onStatusChange(t, next)
+    })),
     { id: 'select', label: p.chosen.includes(t.id) ? 'Deselect' : 'Select', onSelect: () => p.onToggle(t.id) },
     ...(t.lifecycle === 'trashed' || !t.permissions.canView ? [] : pinItem({ kind: 'task', id: t.id, projectId: t.projectId ?? null, label: t.title })),
     ...(p.onAddToBoard && !p.isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => p.onAddToBoard!(t) }] : []),
@@ -818,7 +839,7 @@ export const CreatePanel: React.FC<{
   onCancel: () => void;
   /** With `another` the panel stays open for the next Task. */
   onCreate: (input: TaskCreateInput, another: boolean) => Promise<void>;
-  initial?: Partial<Pick<TaskCreateInput, 'title' | 'description' | 'projectId'>>;
+  initial?: Partial<Pick<TaskCreateInput, 'title' | 'description' | 'projectId' | 'assigneeMembershipIds'>>;
   /** One Task comes from this form, so it does not offer the next one. */
   single?: boolean;
 }> = ({ scope, projectId, projectName, members, teams, projects, onCancel, onCreate, initial, single }) => {
