@@ -31,7 +31,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'home_navigation',
     category: 'Start here',
     title: 'Find your way around',
-    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to Home, Workspace, Projects and Library. People, Contacts and, for Admins and Owners, Organisation Settings are on Home. Workspace holds your own files outside Projects, and its sidebar has Boards, Tasks, Schedule, Meetings, Chat and Pin. All Projects are on the Projects page.',
+    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to Home, Workspace, Projects and Library. People, Contacts and, for Admins and Owners, Organisation Settings are on Home. Workspace holds your own files outside Projects, and its sidebar has My Files, Boards, Tasks, Schedule, Meetings, Chat and Pin. All Projects are on the Projects page.',
     pages: ['home', 'projects']
   },
   {
@@ -65,7 +65,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'workspace_files',
     category: 'Projects and files',
     title: 'Your own files in Workspace',
-    summary: 'Workspace is for files and folders you use outside a Project. In the desktop app choose Add, then Add Files or Add Folder. Your files stay where they are, nothing is copied, and only the folders you choose are read. Nobody else in your Organisation sees your Workspace, not even an Owner. In a browser you see the same folders and files by name, and files open in the desktop app. Remove from Workspace takes a file out of the list, and Undo brings it back. More… in the menu of a file holds what you need seldom. Stage and Progress are under View.',
+    summary: 'Workspace is for files and folders you use outside a Project. They are under My Files in the sidebar. Where a folder lies on your computer stands in its Folder Details. In the desktop app choose Add, then Add Files or Add Folder. Your files stay where they are, nothing is copied, and only the folders you choose are read. Nobody else in your Organisation sees your Workspace, not even an Owner. In a browser you see the same folders and files by name, and files open in the desktop app. Remove from Workspace takes a file out of the list, and Undo brings it back. More… in the menu of a file holds what you need seldom. Stage and Progress are under View.',
     pages: ['workspace']
   },
   {
@@ -586,7 +586,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Start here',
     title: 'What Workspace shows',
     summary:
-      'Workspace holds your own files outside Projects. Its sidebar leads to the Boards, Tasks, Schedule and Meetings you take part in. For your Projects, open Projects and choose Projects I work on under View.',
+      'Workspace holds your own files outside Projects, under My Files. Its sidebar also leads to the Boards, Tasks, Schedule and Meetings you take part in. For your Projects, open Projects and choose Projects I work on under View.',
     targetRoute: { view: 'workspace' },
     targetLabel: 'Open Workspace'
   },

@@ -217,7 +217,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
         }} />
     ) : null}
     <div className="cw-sidebar-header">
-      {onOpenWorkspace ? <button type="button" className="cw-sidebar-heading cw-sidebar-heading--link" data-testid="sidebar-workspace" aria-current={workspaceActive ? 'page' : undefined} title={withShortcutHint('Workspace', 'goMyWork')} onClick={onOpenWorkspace}>Workspace</button> : <span className="cw-sidebar-heading">Workspace</span>}
+      {onOpenWorkspace ? <button type="button" className="cw-sidebar-heading cw-sidebar-heading--link" data-testid="sidebar-workspace" title={withShortcutHint('Workspace', 'goMyWork')} onClick={onOpenWorkspace}>Workspace</button> : <span className="cw-sidebar-heading">Workspace</span>}
       {mobile ? (
         <Button type="text" className="cw-sidebar-toggle-btn" aria-label="Close navigation" onClick={onClose}>
           <PanelIcon size={16} />
@@ -232,6 +232,12 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
       ) : null}
     </div>
     <nav aria-label="Workspace sections" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      {onOpenWorkspace ? named('My Files', (
+        <Button type="text" className="cw-sidebar-nav-btn" data-testid="sidebar-files" title={rail ? undefined : withShortcutHint('Your own files, outside Projects', 'goMyWork')} aria-label={rail ? 'My Files' : undefined} aria-current={workspaceActive ? 'page' : undefined} onClick={onOpenWorkspace}>
+          <span aria-hidden="true" className="cw-sidebar-nav-icon"><DestinationIcon kind="projects" size={16} /></span>
+          <span>My Files</span>
+        </Button>
+      )) : null}
       {MY_WORK_SIDEBAR_ORDER.map((item) => {
         const isActive = activeSection === item.id;
         return (

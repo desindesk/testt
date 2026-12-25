@@ -1048,7 +1048,6 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             { id: 'restore-hidden', group: 'hidden', label: 'Restore Hidden Items…', icon: <HideIcon size={14} />, disabled: isOffline, onSelect: () => { setRestoring({ showedBefore: includeHidden }); if (!includeHidden) onToggleIncludeHidden(true); } }
           ] : [])
         ]} />
-        {area === 'workspace' ? <span className="cw-ws-place" data-testid="ws-location">{current ? <>{STORAGE_NAMES[current.folderEntry?.providerKind ?? 'local_fs']}{current.folderEntry?.storageLocationLabel ? <span title={current.folderEntry.storageLocationLabel}> · {current.folderEntry.storageLocationLabel}</span> : null}</> : null}</span> : null}
         {searchOpen ? <div ref={searchBox} className={area === 'workspace' ? 'cw-find-end' : undefined}><FindField label={inside ? `Search in ${inside.displayName}` : 'Search files and folders'} value={search} onChange={(next) => { setSearch(next); if (!next && area === 'project' && !document.activeElement?.closest('.cw-find')) setSearchOpen(false); }} testId="ws-search" /></div> : null}
       </div>
       <FilterChips chips={chips} onClear={clearFilters} />

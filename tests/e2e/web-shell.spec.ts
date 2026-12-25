@@ -102,7 +102,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await expect(primary).toBeVisible();
     await expect(page.getByLabel('Workspace sidebar')).toBeVisible();
 
-    await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText(['Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
+    await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText(['My Files', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
     await page.getByRole('button', { name: 'Collapse Workspace sidebar' }).click();
     // The sidebar stays as a narrow row of icons, each with its name for a screen reader.

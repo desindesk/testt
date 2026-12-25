@@ -427,6 +427,14 @@ test('Workspace: files outside Projects, and Add to Projects from both sides', a
   await page.getByTestId('global-nav-my_work').click();
   await expect(page).toHaveURL(/\/workspace$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Workspace' })).toBeVisible();
+  // The sidebar names the person's own files, and search stands in the row of Add and View.
+  await expect(page.getByTestId('sidebar-files')).toHaveAttribute('aria-current', 'page');
+  await page.getByTestId('sidebar-tasks').click();
+  await expect(page.getByTestId('sidebar-files')).not.toHaveAttribute('aria-current', 'page');
+  await page.getByTestId('sidebar-files').click();
+  await expect(page).toHaveURL(/\/workspace$/);
+  const [more, find] = [(await page.getByTestId('ws-more').boundingBox())!, (await page.getByTestId('ws-search').boundingBox())!];
+  expect(Math.abs(more.y + more.height / 2 - (find.y + find.height / 2))).toBeLessThan(6);
   const sill = file(page, mine.references['Details/Window sill.dwg']!);
   await expect(sill).toContainText('Good for exposed sites');
 

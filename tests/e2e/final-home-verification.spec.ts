@@ -94,6 +94,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(navButtons).toHaveText(['Home', 'Workspace', 'Projects', 'Library']);
     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText([
+      'My Files',
       'Boards',
       'Tasks',
       'Schedule',

@@ -68,8 +68,10 @@ test('People: invite from the page, several at once, one clear card for a person
   await page.goto(`/my-work/schedule/${item.id}`);
   await page.getByRole('button', { name: 'Show more' }).click();
   await page.getByRole('button', { name: '+ Add reminder' }).click();
-  await page.getByLabel('Who is reminded').click();
-  await page.getByTitle('Site crew (Team)').click();
+  // By keyboard: while the list slides open, the test tool scrolls the page to reach it and the click misses.
+  await page.getByLabel('Who is reminded').fill('Site crew');
+  await expect(page.getByTitle('Site crew (Team)')).toBeVisible();
+  await page.getByLabel('Who is reminded').press('Enter');
   await expect(page.locator('.ant-select-selection-item').filter({ hasText: 'Ben Das' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('combobox', { name: 'Remind me' }).click();
