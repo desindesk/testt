@@ -87,7 +87,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.getByTestId('home-dest-my_work').click();
     await expect(page.getByTestId('global-notifications-badge')).toHaveText('1');
     expect(Math.round((await page.locator('.cw-shell-header').boundingBox())!.height)).toBe(64);
-    await expect(navButtons).toHaveText(['Home', 'Workspace', 'Projects', 'Library', 'More']);
+    await expect(navButtons).toHaveText(['Home', 'Workspace', 'Projects', 'Library']);
     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText([
       'Boards',
@@ -337,7 +337,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await openModule(page, 'projects');
     await page.getByTestId(`project-name-${proj1Id}`).click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
-    await expect(page.getByTestId('floating-ai-search-launcher')).toBeVisible();
+    await expect(page.getByTestId('ai-search-pill')).toBeVisible();
 
     // 3. Verify Boards, Tasks, Schedule, Meetings each receive exact selected background / text / 400 selection
     for (const secId of ['boards', 'tasks', 'schedule', 'meetings'] as const) {

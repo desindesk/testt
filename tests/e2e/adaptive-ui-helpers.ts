@@ -96,8 +96,7 @@ export async function openModule(page: Page, id: 'my_work' | 'projects' | 'libra
   const fromTop = page.getByTestId(`global-nav-${id}`);
   await fromHome.or(page.getByTestId('global-nav-home')).first().waitFor({ state: 'attached' });
   if (await fromTop.isVisible()) return fromTop.click();
-  // People, Contacts and Organisation Settings are under More (UX-113).
-  if (await page.getByTestId('global-nav-more').isVisible()) { await page.getByTestId('global-nav-more').click(); return fromTop.click(); }
+  // People, Contacts and Organisation Settings are reached from Home.
   if (!(await fromHome.isVisible())) await goHome(page);
   await fromHome.click();
 }

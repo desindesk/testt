@@ -70,7 +70,7 @@ import {
   PAGE_TIPS,
   PageTip,
   guideStepsFor,
-  AiSearchLauncher,
+  AiSearchPill,
   AiSearchWindow,
   aiSessionReducer,
   ComposerServicesContext,
@@ -1294,9 +1294,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       const target = event.target instanceof HTMLElement ? event.target : null;
       const typing = Boolean(target && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"], [role="combobox"]')));
       const overlayOpen = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')).some((el) => el.getClientRects().length > 0 && !el.closest('[class*="-leave"]'));
-      // Ctrl/Cmd+K: AI & Search. Works while typing elsewhere too, as search shortcuts do in most apps.
+      // Ctrl/Cmd+K: AI & Search. While someone types it does nothing, and it keeps the browser from taking the key for its address bar.
       if ((mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k' && !overlayOpen) {
-        if (invokeWorkspaceShortcut('focusSearch')) event.preventDefault();
+        if (typing || invokeWorkspaceShortcut('focusSearch')) event.preventDefault();
         return;
       }
       if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && !overlayOpen) {
@@ -1326,7 +1326,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [stage, desktopBridge, openShortcutList]);
-  useWorkspaceShortcut('focusSearch', stage === 'workspace' && !isOffline, () => {
+  useWorkspaceShortcut('focusSearch', stage === 'workspace', () => {
     const find = () => document.querySelector<HTMLElement>('.cw-ai-window .cw-composer textarea, [data-testid="ask-search-composer-home"] textarea');
     if (find()) return find()!.focus();
     moveAi(ai.mode === 'minimized' ? { type: 'resume', ...aiPlace } : { type: 'open', ...aiPlace });
@@ -6832,7 +6832,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       ) : null}
 
       {route.view !== 'home' && (ai.mode === 'closed' || ai.mode === 'minimized') ? (
-        <AiSearchLauncher resume={ai.mode === 'minimized'} onOpen={() => moveAi(ai.mode === 'minimized' ? { type: 'resume', ...aiPlace } : { type: 'open', ...aiPlace })} />
+        <AiSearchPill resume={ai.mode === 'minimized'} onOpen={() => moveAi(ai.mode === 'minimized' ? { type: 'resume', ...aiPlace } : { type: 'open', ...aiPlace })} />
       ) : null}
       </div>
 

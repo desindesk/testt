@@ -74,16 +74,10 @@ function initialsFrom(label: string, email: string): string {
 }
 
 const TOP_NAV_COMMANDS: Partial<Record<TopNavDestination, WorkspaceShortcut>> = {
-  home: 'goHome', my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
+  home: 'goHome', my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary'
 };
 
-/** Under More, where the button carries the name of the open page (UX-113). */
-const MORE_ITEMS: Array<{ id: TopNavDestination; label: string; adminOnly?: boolean }> = [
-  { id: 'people', label: 'People' },
-  { id: 'contacts', label: 'Contacts' },
-  { id: 'org_settings', label: 'Organisation Settings', adminOnly: true }
-];
-
+/** The four places of the header (owner, 2026-12-25). People, Contacts and Organisation Settings are reached from Home. */
 const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string }> = [
   { id: 'home', label: 'Home' },
   { id: 'my_work', label: 'Workspace' },
@@ -105,7 +99,6 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   userDisplayName,
   userProviderIdentity,
   userEmail,
-  userRole,
   onOpenProfile, onOpenSettings, appearance, onChangeAppearance,
   onOpenHelp,
   onOpenPageHelp,
@@ -119,10 +112,6 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   React.useEffect(() => setLogoFailed(false), [orgLogoUrl]);
   const badgeText = unreadNotificationsCount > 99 ? '99+' : String(unreadNotificationsCount);
   const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
-  const canSeeOrgSettings = userRole === 'admin' || userRole === 'owner';
-  const moreItems = MORE_ITEMS.filter((item) => !item.adminOnly || canSeeOrgSettings);
-  const openUnderMore = moreItems.find((item) => item.id === activeTopNav);
-
   return (
     <header className="cw-shell-header" data-sidebar-open={showPersistentTopNav && sidebarOpen ? 'true' : 'false'}>
       <div className="cw-header-left">
@@ -163,15 +152,6 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                 </Button>
               );
             })}
-            <PopoverMenu
-              triggerLabel={openUnderMore ? `More: ${openUnderMore.label}` : 'More'}
-              triggerClassName="cw-header-nav-btn"
-              triggerTestId="global-nav-more"
-              triggerCurrent={Boolean(openUnderMore)}
-              align="start"
-              ariaLabel={openUnderMore ? `More, ${openUnderMore.label} is open` : 'More'}
-              items={moreItems.map((item) => ({ id: item.id, label: item.label, current: item.id === activeTopNav, testId: `global-nav-${item.id}`, onSelect: () => onNavigateTopNav?.(item.id) }))}
-            />
           </nav>
         ) : null}
       </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, FloatButton, Input, Tooltip } from 'antd';
+import { Button, Input, Tooltip } from 'antd';
 import { ArrowLeft, ArrowRight, CloseIcon, MaximizeIcon, MinimizeIcon, PanelIcon, PlusIcon, RestoreIcon, SearchIcon, Sparkle } from '../components/Icons';
 import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
 import { NameEditor } from '../projects/FileParts';
@@ -114,7 +114,8 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
   return (
     <>
       {over ? <div className="cw-ai-backdrop" data-testid="ai-backdrop" aria-hidden="true" onClick={onMinimize} /> : null}
-      <section ref={frame} role="dialog" aria-modal={over || undefined} aria-label="AI & Search" className="cw-ai-window" data-testid="ai-search-window" data-mode={mode} data-wide={wide || undefined}>
+      {/* Beside a page it is a part of the page, so the page keeps its keys. */}
+      <section ref={frame} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined} aria-label="AI & Search" className="cw-ai-window" data-testid="ai-search-window" data-mode={mode} data-wide={wide || undefined}>
         <header className="cw-ai-header">
           <div>
             <h2>AI &amp; Search</h2>
@@ -158,8 +159,12 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
   );
 };
 
-/** Opens the window from every page but Home, which has its own field. */
-export const AiSearchLauncher: React.FC<{ resume: boolean; onOpen: () => void }> = ({ resume, onOpen }) => (
-  <FloatButton icon={<Sparkle size={18} style={{ color: 'var(--cw-ai)' }} />} tooltip={resume ? 'Resume conversation' : 'AI & Search'} aria-label={resume ? 'Resume conversation' : 'Open AI and Search'}
-    data-testid="floating-ai-search-launcher" onClick={onOpen} style={{ insetInlineEnd: 24, insetBlockEnd: 24 }} />
+const SEARCH_KEY = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? { text: '⌘ K', aria: 'Meta+K' } : { text: 'Ctrl K', aria: 'Control+K' };
+
+/** Always there at the bottom right, on every page but Home, which has the field itself. Gives way only to the open window. */
+export const AiSearchPill: React.FC<{ resume: boolean; onOpen: () => void }> = ({ resume, onOpen }) => (
+  <button type="button" className="cw-ai-pill" data-testid="ai-search-pill" aria-label={resume ? 'Ask or search, resume conversation' : 'Ask or search'} aria-keyshortcuts={SEARCH_KEY.aria} aria-haspopup="dialog" onClick={onOpen}>
+    {/* The sign itself: Ant Design has no sparkle, and the app draws no icons of its own. */}
+    <span className="cw-ai-pill-sign" aria-hidden="true">✧</span><span>Ask or search</span><kbd>{SEARCH_KEY.text}</kbd>
+  </button>
 );

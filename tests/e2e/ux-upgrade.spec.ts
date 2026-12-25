@@ -23,10 +23,8 @@ test('every page and open record has an address that survives a reload and Back 
   await expect(page).toHaveURL(new RegExp(`/my-work/tasks/${task.id}$`));
   await page.reload();
   await expect(page.getByTestId('task-detail').getByLabel('Task title')).toHaveValue('Order glass');
-  await page.getByTestId('global-nav-more').click();
-  await page.getByRole('menuitem', { name: 'Contacts' }).click();
-  await expect(page).toHaveURL(/\/contacts$/);
-  await expect(page.getByTestId('global-nav-more')).toContainText('More: Contacts');
+  await page.getByTestId('global-nav-library').click();
+  await expect(page).toHaveURL(/\/library$/);
   await page.goBack();
   await expect(page.getByTestId('task-detail')).toBeVisible();
 

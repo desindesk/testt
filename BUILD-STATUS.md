@@ -320,6 +320,7 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **Sign in and sign up:** one dark card in Ant Design (`packages/ui/src/pre-home/auth/`), with Apple beside Google and Microsoft (migration 0031).
 - **Home:** name, greeting, field, own shortcuts (`CustomizeHome.tsx`, layout key `home`). No header.
 - **AI & Search:** one window (`AiSearchWindow.tsx`), one state machine (`aiSession.ts`), one field (`AskSearchComposer.tsx`). Conversations live in `App.tsx` above the pages. The floating panel, the AI page and an unused window that kept its own copy of conversations are gone. Suggestions while typing, Attach from Workspace (`POST /v1/search/attachable`, `attached` in `ask` and `ask-files`), pinned conversations (migration 0032), questions answered from the records their words stand in.
+- **Header and pill:** Home, Workspace, Projects and Library, without More. The Ask or search pill (`AiSearchPill`) replaces the round button on every page but Home. Ctrl+K does nothing while someone types.
 - **Tests:** `tests/e2e/home-and-ai.spec.ts`, `tests/unit/ai-session.test.ts`, `tests/integration/ask-attachments-and-pins.test.ts`. The test server has a stand-in for the AI service that is off unless a test turns it on.
 - **Checked:** types, lint, 316 unit, 142 integration, 17 security tests, every browser suite, the packed desktop app. Pictures: `audit-output/HOME-AND-AI-2026-12-25`.
 - **Next:** the walk goes on with Boards, Chat, Library, People, Contacts, Settings and Help.

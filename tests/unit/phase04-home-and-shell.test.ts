@@ -179,8 +179,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
       'Home',
       'Workspace',
       'Projects',
-      'Library',
-      'More '
+      'Library'
     ]);
 
     const memberHeader = renderToStaticMarkup(
@@ -203,7 +202,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     );
     const memberNavMatch = memberHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
     const memberLabels = [...memberNavMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
-    expect(memberLabels).toEqual(['Home', 'Workspace', 'Projects', 'Library', 'More ']);
+    expect(memberLabels).toEqual(['Home', 'Workspace', 'Projects', 'Library']);
 
     // Bottom composer appears normally in NonHomeShell, hidden on Home or when Dashboard overrides it
     const nonHomeNormal = renderToStaticMarkup(

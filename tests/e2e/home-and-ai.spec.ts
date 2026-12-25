@@ -23,7 +23,7 @@ test('Home holds six shortcuts and nothing else, and each person chooses their o
   await expect(page.getByTestId('home-greeting')).toHaveText(/^Good (morning|afternoon|evening), Asha\.$/);
   await expect(dock(page)).toHaveText(SIX);
   await expect(page.getByRole('banner')).toHaveCount(0);
-  await expect(page.locator('.cw-sidebar, .cw-panels, .ant-float-btn, [data-testid="home-day-line"], [data-testid="home-guide-offer"]')).toHaveCount(0);
+  await expect(page.locator('.cw-sidebar, .cw-panels, .cw-ai-pill, [data-testid="home-day-line"], [data-testid="home-guide-offer"]')).toHaveCount(0);
   const box = (await page.getByTestId('ask-search-composer-home').boundingBox())!;
   expect([Math.round(box.width), Math.round(box.height)]).toEqual([480, 46]);
   await expect(homeField(page)).toHaveAttribute('placeholder', 'Ask or search your workspace...');
@@ -389,5 +389,86 @@ test('Without AI, offline, read-only or on a phone the window stays honest and u
   await ai(page).getByRole('button', { name: 'Courtyard House', exact: true }).first().click();
   await expect(page).toHaveURL(/\/projects\//);
   await expect(ai(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Resume conversation' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ask or search, resume conversation' })).toBeVisible();
+});
+
+test('The header has four places, and the pill is on every page, clear of what lies beside it', async ({ page, request }) => {
+  await startOwner(page, request, 'pill.owner@ai.test', 'Asha Rao', 'Pill Studio');
+  const { projectId } = await seedProject(page, 'Courtyard House', ['Courtyard plan.pdf']);
+  const { task } = await post<{ task: { id: string } }>(page, '/v1/tasks', { title: 'Courtyard paving', projectId });
+  await expect(page.getByTestId('ai-search-pill')).toHaveCount(0); // Home has the field itself.
+  const pill = page.getByTestId('ai-search-pill');
+  const nav = page.getByRole('navigation', { name: 'Primary' }).getByRole('button');
+  const pages = ['/workspace', '/projects', `/projects/${projectId}/work-space`, `/projects/${projectId}/dashboard`, '/library', '/my-work/boards', '/my-work/tasks', '/my-work/schedule', '/my-work/meetings', '/chat', '/people', '/contacts', '/org-settings/connections', '/help'];
+  for (const [name, width, height, margin] of [['desktop', 1366, 768, 24], ['tablet', 820, 1180, 16], ['phone', 390, 844, 12]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const path of pages) {
+      await page.goto(path);
+      await expect(pill, `${path} at ${name}`).toBeVisible();
+      await expect(nav).toHaveText(['Home', 'Workspace', 'Projects', 'Library']);
+      const box = (await pill.boundingBox())!;
+      expect(Math.round(width - box.x - box.width), `${path} at ${name}`).toBe(margin);
+      expect(Math.round(height - box.y - box.height), `${path} at ${name}`).toBe(margin);
+      expect(box.width).toBeLessThan(200);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} at ${name}`).toBe(true);
+    }
+    await expect(pill).toHaveText(name === 'phone' ? /^✧ ?Ask or search/ : /^✧ ?Ask or search ?Ctrl K$/);
+    await expect(pill.locator('kbd')).toBeVisible({ visible: name !== 'phone' });
+    await page.goto('/my-work/tasks');
+    await expect(pill).toBeVisible();
+    await shot(page, `P1-pill-${name}`);
+  }
+
+  // The places that were under More are still there, one step away.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  for (const [id, path] of [['people', /\/people/], ['contacts', /\/contacts/], ['org_settings', /\/org-settings/]] as const) {
+    await page.goto('/library');
+    await page.getByTestId('global-nav-home').click();
+    await page.getByTestId(`home-dest-${id}`).click();
+    await expect(page).toHaveURL(path);
+  }
+
+  // Ctrl+K opens it, also with the keyboard alone, and leaves someone who types in peace.
+  await page.goto('/projects');
+  const search = page.locator('main input[type="search"], main input[type="text"], main .ant-input').first();
+  await search.fill('Court');
+  await search.press('Control+K');
+  await expect(ai(page)).toHaveCount(0);
+  await expect(search).toHaveValue('Court');
+  await expect(search).toBeFocused();
+  await search.blur();
+  await page.keyboard.press('Control+K');
+  await expect(field(page)).toBeFocused();
+  await expect(pill).toHaveCount(0);
+  // The window stands beside the page now. The key brings the person back to its field.
+  await page.getByTestId('global-nav-library').click();
+  await page.keyboard.press('Control+K');
+  await expect(field(page)).toBeFocused();
+  await field(page).fill('Courtyard');
+  await field(page).press('Enter');
+  await expect(ai(page).getByTestId('response-actions')).toBeVisible();
+  await page.getByTestId('ai-minimize').click();
+  await expect(pill).toHaveAccessibleName('Ask or search, resume conversation');
+  await pill.focus();
+  await page.keyboard.press('Enter');
+  await expect(ai(page)).toContainText('Courtyard paving');
+  await page.getByTestId('ai-close').click();
+  await expect(pill).toHaveAccessibleName('Ask or search');
+
+  // Beside the open details of a record it moves over, at every width that has room.
+  for (const width of [1366, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/my-work/tasks/${task.id}`);
+    await expect(page.locator('.cw-side-panel')).toBeVisible();
+    const box = (await pill.boundingBox())!, side = (await page.locator('.cw-side-panel').boundingBox())!;
+    expect(box.x).toBeGreaterThan(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(side.x);
+  }
+  // Without a connection it still opens, and the window says what is missing.
+  await page.goto('/library');
+  await page.context().setOffline(true);
+  await expect(page.getByTestId('global-offline-indicator')).toBeVisible();
+  await pill.click();
+  await expect(field(page)).toBeFocused();
+  await page.context().setOffline(false);
 });

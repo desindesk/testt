@@ -351,7 +351,7 @@ test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation
   await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
   // A keyboard that shortens the viewport keeps the composer reachable.
   await page.setViewportSize({ width: 390, height: 420 });
-  await page.getByRole('button', { name: /AI (and|&) Search/ }).last().tap();
+  await page.getByTestId('ai-search-pill').tap();
   await page.getByRole('textbox', { name: 'Ask or search workspace' }).tap();
   await insideViewport(page, page.getByTestId('ask-search-composer-bottom'));
   await context.close();

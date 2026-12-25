@@ -31,7 +31,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'home_navigation',
     category: 'Start here',
     title: 'Find your way around',
-    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to Workspace, Projects and Library. More holds People, Contacts and, for Admins and Owners, Organisation Settings. Workspace holds your own files outside Projects, and its sidebar has Boards, Tasks, Schedule, Meetings, Chat and Pin. All Projects are on the Projects page.',
+    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to Home, Workspace, Projects and Library. People, Contacts and, for Admins and Owners, Organisation Settings are on Home. Workspace holds your own files outside Projects, and its sidebar has Boards, Tasks, Schedule, Meetings, Chat and Pin. All Projects are on the Projects page.',
     pages: ['home', 'projects']
   },
   {
@@ -264,7 +264,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'ai_window',
     category: 'Search and AI',
     title: 'The AI & Search window',
-    summary: 'Over Home the window floats. On other pages it stands at the right, and you can go on working. Minimize hides it and keeps everything, also an answer that is being written. Resume conversation, under the field on Home, brings it back. Close ends it, and your next question starts a new conversation. Earlier ones stay in the list, where you can search, rename, pin and delete them.',
+    summary: 'Over Home the window floats. On other pages choose Ask or search at the bottom right, or press Ctrl+K (Cmd+K on a Mac) while you are not typing. The window then stands at the right, and you can go on working. Minimize hides it and keeps everything, also an answer that is being written. Resume conversation, under the field on Home, brings it back. Close ends it, and your next question starts a new conversation. Earlier ones stay in the list, where you can search, rename, pin and delete them.',
     pages: ['home', 'search']
   },
   {

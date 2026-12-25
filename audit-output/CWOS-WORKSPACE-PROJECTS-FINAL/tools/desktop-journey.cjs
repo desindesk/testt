@@ -217,8 +217,8 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await electron.evaluate(({ app: a }) => { a.emit('second-instance', {}, ['app.exe', 'creativeworkos://open/my-work/tasks?x=javascript'], ''); });
     });
     await step('Connections lists Local Disk as built in (UX-101)', async () => {
-      await page.getByTestId('global-nav-more').click();
-      await page.getByRole('menuitem', { name: 'Organisation Settings' }).click();
+      await page.getByTestId('global-nav-home').click();
+      await page.getByTestId('home-dest-org_settings').click();
       await page.getByTestId('settings-org-connections').click();
       await page.getByText('Local Disk').first().waitFor();
       await shot('12-connections');
@@ -684,7 +684,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       const win = page.getByTestId('ai-search-window');
       const mode = async (want) => { await page.locator(`[data-testid="ai-search-window"][data-mode="${want}"]`).waitFor(); };
       assert.equal(await page.locator('.cw-shell-header').count(), 0);
-      await field.fill('Masters');
+      await field.fill('Courtyard');
       await page.getByTestId('suggest-record').first().waitFor();
       await shot('70-home-suggestions');
       await field.press('Enter');

@@ -1324,16 +1324,32 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
   }
 }
 
-/* The launcher floats over the page, so scrolled-to-the-end content and the chat Send button keep clear of it. */
-body:has(.ant-float-btn) .cw-main-workspace:not(.cw-main-workspace--home, .cw-main-workspace--fill) > :last-child {
-  padding-bottom: 76px;
+/* ─── The AI & Search pill: always there, bottom right ─── */
+.cw-ai-pill {
+  position: fixed; inset-inline-end: calc(24px + env(safe-area-inset-right)); inset-block-end: calc(24px + env(safe-area-inset-bottom)); z-index: 14;
+  display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 36px; max-width: calc(100vw - 24px); padding: 0 10px 0 12px;
+  border: 1px solid var(--cw-border-separation); border-radius: 999px; background: var(--cw-bg-elevated); color: var(--cw-text-secondary);
+  font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--cw-motion-fast) var(--cw-ease), border-color var(--cw-motion-fast) var(--cw-ease), color var(--cw-motion-fast) var(--cw-ease);
 }
-body:has(.ant-float-btn) .cw-panel-actions {
-  padding-inline-end: 52px;
+.cw-ai-pill-sign { color: var(--cw-ai); font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', 'Noto Sans Symbols', sans-serif; font-size: 17px; line-height: 1; }
+.cw-ai-pill kbd { margin-inline-start: 10px; color: var(--cw-text-secondary); font: inherit; font-size: 12px; }
+.cw-ai-pill:hover { border-color: var(--cw-text-secondary); background: color-mix(in srgb, var(--cw-text-primary) 6%, var(--cw-bg-elevated)); color: var(--cw-text-primary); }
+.cw-ai-pill:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 2px; color: var(--cw-text-primary); }
+/* What is scrolled to the end, and the Send button of Chat, stay clear of it. */
+body:has(.cw-ai-pill) .cw-main-workspace:not(.cw-main-workspace--home, .cw-main-workspace--fill) > :last-child { padding-bottom: 80px; }
+body:has(.cw-ai-pill) .cw-chat-composer { padding-inline-end: 246px; }
+/* On the line of the message box, not across its edge. */
+@media (min-width: 1100px) { body:has(.cw-chat-composer) .cw-ai-pill { inset-block-end: 11px; } }
+@media (max-width: 1099px) { .cw-ai-pill { inset-inline-end: calc(16px + env(safe-area-inset-right)); inset-block-end: calc(16px + env(safe-area-inset-bottom)); } body:has(.cw-ai-pill) .cw-chat-composer { padding-inline-end: var(--cw-space-4); padding-block-end: calc(60px + env(safe-area-inset-bottom)); } }
+@media (pointer: coarse) { .cw-ai-pill { height: 44px; } body:has(.cw-ai-pill) .cw-chat-composer { padding-block-end: calc(68px + env(safe-area-inset-bottom)); } }
+@media (max-width: 480px) {
+  .cw-ai-pill { inset-inline-end: calc(12px + env(safe-area-inset-right)); inset-block-end: calc(12px + env(safe-area-inset-bottom)); padding-inline: 12px 14px; }
+  /* There is no Ctrl key on a phone. */
+  .cw-ai-pill kbd { display: none; }
+  body:has(.cw-ai-pill) .cw-toast-region { inset-block-end: 72px; }
 }
-body:has(.ant-float-btn) .cw-chat-composer {
-  padding-inline-end: 84px;
-}
+@media (prefers-reduced-motion: reduce) { .cw-ai-pill { transition: none; } }
 
 /* Tablet & Mobile Slide-in Panel */
 
@@ -1425,11 +1441,10 @@ body:has(.ant-float-btn) .cw-chat-composer {
 .cw-side-panel > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cw-space-2); padding: var(--cw-space-3) var(--cw-space-4); border-top: 1px solid var(--cw-border-subtle); }
 @media (min-width: 1100px) {
   :root[data-side-panels] .cw-main-workspace { margin-inline-end: 400px; }
-  :root[data-side-panels] .ant-float-btn { inset-inline-end: 424px !important; }
 }
-@media (max-width: 1099px) {
-  :root[data-side-panels] .ant-float-btn { display: none; }
-}
+/* Beside the open details of a record. On a phone they fill the screen. */
+@media (min-width: 769px) { :root[data-side-panels] .cw-ai-pill { inset-inline-end: 416px; } }
+@media (max-width: 768px) { :root[data-side-panels] .cw-ai-pill { display: none; } }
 @media (max-width: 768px) {
   .cw-side-panel { inset: 0; width: auto; z-index: 30; border: 0; padding-bottom: env(safe-area-inset-bottom); }
 }
