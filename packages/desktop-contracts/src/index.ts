@@ -744,7 +744,8 @@ export interface CreativeWorkDesktopApi {
   showInFolder(input: { sourceIdentityId: string; contextId: string }): Promise<{ shown: boolean; reason?: string }>;
   discardSourceMetadata(input: { inclusionId: string; contextId: string }): Promise<{ discarded: boolean }>;
   getSourceStatus(connectionId: string): Promise<DesktopSourceStatus>;
-  openVerifiedSource(input: { sourceIdentityId: string; contextId: string }): Promise<{ opened: boolean; reason?: string }>;
+  /** `readingCopy`: a copy that cannot be written was opened, so the studio's own file stays as it is. */
+  openVerifiedSource(input: { sourceIdentityId: string; contextId: string }): Promise<{ opened: boolean; reason?: string; readingCopy?: boolean }>;
   /** Reads one file the person chose to attach, after the same checks as opening it. */
   /** A file for its preview on this device: a picture that is ready, or the bytes to draw one. Neither for a drawing without a picture. */
   previewSource(input: { sourceIdentityId: string; contextId: string }): Promise<{ name: string; bytes?: Uint8Array; picture?: string }>;

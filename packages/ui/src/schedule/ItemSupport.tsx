@@ -57,7 +57,7 @@ export const ItemSupport: React.FC<{
           </ul>
           {readOnly || !data ? null : adding ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              {canEdit ? <RemindWhom load={() => actions.loadPeople(itemId)} value={whom} onChange={setWhom} /> : null}
+              {canEdit ? <RemindWhom load={() => actions.loadWhom(itemId)} value={whom} onChange={setWhom} /> : null}
               <Select autoFocus defaultOpen={!canEdit} aria-label="Remind me" placeholder="Choose when" value={custom === null ? undefined : 'custom'} style={{ minWidth: 170 }}
                 options={[...REMINDER_CHOICES, { value: 'custom', label: 'Custom' }]}
                 onChange={(next: number | 'custom') => {

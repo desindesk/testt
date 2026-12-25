@@ -28,6 +28,7 @@ import { MeetingsModule } from './modules/meetings/meetings.module';
 import { RemindersNotificationsModule } from './modules/reminders/reminders.module';
 import { ItemReferencesModule } from './modules/schedule/item-references.module';
 import { RsvpPageModule } from './modules/schedule/rsvp-page.controller';
+import { EmailRepliesModule } from './modules/schedule/email-replies';
 import { ScheduleMeetingsModule } from './modules/schedule/schedule.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { IdentityModule } from './modules/identity/identity.module';
@@ -116,6 +117,7 @@ export class AppModule {
         TasksModule,
         ScheduleMeetingsModule,
         RsvpPageModule,
+        EmailRepliesModule,
         ItemReferencesModule,
         MeetingsModule,
         RemindersNotificationsModule,

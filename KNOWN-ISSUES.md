@@ -155,17 +155,18 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **Opened cloud files open on the provider's page.** A cloud folder lists at most 2,000 entries.
 - **The phone apps show the web app.** Sign-in with Google or Microsoft leaves the app for the phone's browser and does not come back yet, so only email sign-in is meant for them. Nobody tried them on a phone. Offline work keeps to what a browser can keep. Store icons and signing are missing.
 - **The iOS project was never built.** It needs a Mac with Xcode.
-- **A reminder for others names people, not Teams.**
 - **The Terms and the Privacy Policy are drafts.** A lawyer has to complete them.
 
 ## Home and AI & Search · 2026-12-25
 
-- **Each question stands alone.** The AI service gets the question and the records found for it, not the earlier questions of the conversation. "And the other one?" is not understood.
+- **A question with a file stands alone.** It is answered from the file, without the earlier questions. Other questions go on with the last three.
 - **Unsent text and attachments are kept in memory.** They survive going to other pages, Minimize and Close, but not a reload or closing the app.
 - **Files attached from the workspace are read only in the desktop app.** In a browser their name and details go along, and the chip says so.
 - **The CWOS AI logo is a placeholder** (`data-placeholder-logo` in `AiSearchWindow.tsx`).
 - **Sign in with Apple** needs an Apple connection in the identity service. It was tested with the stand-in identity service only.
 - **Not checked:** answers of the real AI service, a screen reader, a real phone.
 - **New Project in a browser needs the desktop app.** Without a download address in the settings of the server, a new owner is only told to ask whoever set Creative Work OS up.
-- **An answer pressed in Gmail or Outlook does not come back.** Guests answer on the web page of the invitation. Reading replies needs a mailbox that receives.
+- **Answers from Gmail or Outlook** were tested with made-up emails in the form Postmark sends, never with a real mailbox. Resend sends another form and is not read.
+- **A Library drawing that points to files beside it** does not find them when a Member opens it as a copy for reading.
+- **The phone app was never on a real phone.** Its sign-in was tested with a stand-in for the phone.
 - **Search inside files** reads up to 20 MB per file and for up to 20 seconds, and says how many files it did not read. In a sheet it finds words, not numbers.

@@ -460,7 +460,14 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       fs.writeFileSync(path.join(papers, 'Permits', 'Letter.txt'), 'The authority approves the courtyard wall up to three metres.');
       await page.reload();
       await text('Papers').waitFor();
-      await page.getByTestId('documents-search').fill('three metres');
+      if (process.env.SHARE) {
+        // What is written in a file on a network folder is not read (AI-DATA-01). Its name still finds it.
+        await page.getByTestId('documents-search').fill('three metres');
+        await text('Planning permit.txt').waitFor({ state: 'detached' });
+        await page.waitForTimeout(3000);
+        assert.equal(await text('Letter.txt').count(), 0);
+      }
+      await page.getByTestId('documents-search').fill(process.env.SHARE ? 'Letter' : 'three metres');
       await text('Letter.txt').waitFor({ timeout: 20_000 });
       assert.equal(await text('Planning permit.txt').count(), 0);
       await shot('40b-documents-search');

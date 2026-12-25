@@ -26,6 +26,17 @@
 	<string>To choose a photo that you add to a Board, a Note or a message.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>To record sound with a video that you add to a message.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.creativeworkos.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.creativeworkos.app</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

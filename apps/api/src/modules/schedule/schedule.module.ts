@@ -109,6 +109,7 @@ function hashRsvpToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+import { replyAddressFor } from './email-replies';
 const toIso = (value: string) => new Date(value).toISOString();
 const horizonDate = () => new Date(Date.now() + SERIES_HORIZON_DAYS * 86_400_000).toISOString().slice(0, 10);
 const shiftDate = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
@@ -535,8 +536,14 @@ export class ScheduleService {
   async listPeople(auth: AuthenticatedRequestContext, itemId: string) {
     const { item } = await this.getItem(auth, itemId);
     const actor = this.assertActiveOrgMember(auth);
-    if (!item.permissions.canEdit) return { members: [] };
-    return { members: Array.from(await this.whoCanOpen(this.db.db, actor.orgId, itemId), ([membershipId, m]) => ({ membershipId, displayName: m.name })).filter((m) => m.membershipId !== actor.membershipId) };
+    if (!item.permissions.canEdit) return { members: [], teams: [] };
+    const open = await this.whoCanOpen(this.db.db, actor.orgId, itemId);
+    // A Team stands for the people in it now who can open this.
+    const teams = await this.db.query<{ teamId: string; name: string; membershipIds: string[] }>(
+      `SELECT t.id AS "teamId", t.name, array_agg(m.id::text) AS "membershipIds" FROM org_teams t
+         JOIN team_memberships tm ON tm.team_id = t.id AND tm.is_active JOIN memberships m ON m.id = tm.membership_id AND m.activation_generation = tm.member_generation
+        WHERE t.org_id = $1 AND t.archived_at IS NULL AND m.id = ANY($2::uuid[]) GROUP BY t.id, t.name ORDER BY t.name`, [actor.orgId, [...open.keys()]]);
+    return { members: Array.from(open, ([membershipId, m]) => ({ membershipId, displayName: m.name })).filter((m) => m.membershipId !== actor.membershipId), teams: teams.rows };
   }
 
   async getItem(auth: AuthenticatedRequestContext, itemId: string) {
@@ -1129,7 +1136,7 @@ export class ScheduleService {
         const sendsSeries = wholeSeries && covered.length === rows.length;
         const base = {
           method: kind === 'cancel' ? 'CANCEL' as const : 'REQUEST' as const,
-          sequence: nextSequence, organizerEmail: cur.organizer_email, organizerName: cur.organizer_display_name,
+          sequence: nextSequence, organizerEmail: replyAddressFor(mine[0]!.id) ?? cur.organizer_email, organizerName: cur.organizer_display_name,
           attendees: [{ email, name: mine[0]!.display_name || undefined, rsvp: true }]
         };
         const ics = buildIcalendarInvite({ ...base, ...icsFields(first), uid: seriesUid(first),

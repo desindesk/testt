@@ -222,14 +222,14 @@ export const webApiClient = {
     }>('/v1/search/ask-files', { method: 'POST', body: data, signal });
   },
 
-  queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal, requestId?: string, attached: AttachedRef[] = []) {
+  queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal, requestId?: string, attached: AttachedRef[] = [], conversationId?: string) {
     return apiFetch<{
       answer?: string;
       coverageLimitations?: string[];
       evidence: SearchEvidence[];
     }>(
       ask ? '/v1/search/ask' : '/v1/search',
-      { method: 'POST', body: JSON.stringify({ query, projectId, requestId: ask ? requestId : undefined, ...(ask && attached.length ? { attached } : {}) }), signal }
+      { method: 'POST', body: JSON.stringify({ query, projectId, requestId: ask ? requestId : undefined, ...(ask && attached.length ? { attached } : {}), ...(ask && conversationId ? { conversationId } : {}) }), signal }
     );
   },
 
@@ -2160,7 +2160,7 @@ export const webApiClient = {
   },
 
   listSchedulePeople(itemId: string) {
-    return apiFetch<{ members: Array<{ membershipId: string; displayName: string }> }>(`/v1/schedule/${encodeURIComponent(itemId)}/people`);
+    return apiFetch<{ members: Array<{ membershipId: string; displayName: string }>; teams: Array<{ teamId: string; name: string; membershipIds: string[] }> }>(`/v1/schedule/${encodeURIComponent(itemId)}/people`);
   },
 
   addScheduleReminder(itemId: string, body: NewScheduleReminder) {

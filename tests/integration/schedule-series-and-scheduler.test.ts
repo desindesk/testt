@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseService, TestHmacIdentityAdapter, createConfiguredNestApp } from '@cwos/api';
 import { OutboxWorkerProcessor, type TransactionalEmailMessage } from '@cwos/worker';
 import { MaintenanceService } from '../../apps/api/src/modules/maintenance/maintenance.module';
@@ -136,6 +136,42 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
     expect((await list(owner))[0].participants.find((p: { kind: string }) => p.kind === 'external').rsvpStatus).toBe('no_response');
     await invokeNestHttp(app, `${path}/accepted`, { method: 'POST' });
     expect((await list(owner)).map((i) => i.participants.find((p: { kind: string }) => p.kind === 'external').rsvpStatus)).toEqual(['accepted', 'accepted', 'accepted']);
+
+    // An answer pressed in a mail program comes back as an email to an address of this guest alone.
+    const answers = async () => [...new Set((await list(owner)).map((i) => i.participants.find((p: { kind: string }) => p.kind === 'external').rsvpStatus))];
+    const secret = 'a-secret-that-is-long-enough-1';
+    vi.stubEnv('EMAIL_REPLY_DOMAIN', 'reply.studio.test');
+    vi.stubEnv('EMAIL_REPLY_SECRET', secret);
+    const first = (await list(owner))[0];
+    await owner.call('PATCH', `/v1/schedule/${first.id}`, { expectedRevision: first.rowRevision, location: 'Studio', recurrenceScope: 'entire_series' });
+    await owner.call('POST', `/v1/schedule/${first.id}/send`, { recurrenceScope: 'entire_series' });
+    await worker.processNextBatch(db, 50);
+    const ics = sent.filter((m) => m.to === 'client@outside.test').at(-1)!.attachments![0]!.content.replace(/\r\n /g, '');
+    const address = /ORGANIZER[^:]*:mailto:(\S+)/.exec(ics)![1]!, sequence = Number(/SEQUENCE:(\d+)/.exec(ics)![1]);
+    expect(address).toMatch(/^rsvp-[0-9a-f]{32}-[0-9a-f]{24}@reply\.studio\.test$/);
+    const reply = async (over: { from?: string; attendee?: string; to?: string; password?: string; answer?: string; sequence?: number; method?: string; date?: string } = {}) => {
+      const file = ['BEGIN:VCALENDAR', `METHOD:${over.method ?? 'REPLY'}`, 'BEGIN:VEVENT', `SEQUENCE:${over.sequence ?? sequence}`, ...(over.date ? [`RECURRENCE-ID:${over.date}`] : []), `ATTENDEE;PARTSTAT=${over.answer ?? 'DECLINED'};CN=Asha`, ` Client:mailto:${over.attendee ?? 'client@outside.test'}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      const res = await invokeNestHttp(app, '/v1/public/email-replies', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Basic ${Buffer.from(`mail:${over.password ?? secret}`).toString('base64')}` },
+        body: JSON.stringify({ FromFull: { Email: over.from ?? 'Client@Outside.test' }, OriginalRecipient: (over.to ?? address).toUpperCase(), Subject: 'Declined', Attachments: [{ Name: 'invite.ics', ContentType: 'text/calendar', Content: Buffer.from(file).toString('base64') }] })
+      });
+      return { status: res.status, body: await res.json() };
+    };
+    expect((await reply({ password: 'wrong' })).status).toBe(401);
+    // A forwarded invitation, a changed address, an older message and an ordinary email answer nothing.
+    for (const over of [{ from: 'friend@outside.test' }, { attendee: 'friend@outside.test' }, { to: address.replace(/-[0-9a-f]{24}@/, `-${'0'.repeat(24)}@`) }, { sequence: sequence - 1 }, { method: 'REQUEST' }, { answer: 'NEEDS-ACTION' }])
+      expect(await reply(over)).toEqual({ status: 200, body: { answered: false } });
+    expect(await answers()).toEqual(['accepted']);
+    expect(await reply()).toEqual({ status: 200, body: { answered: true } });
+    expect(await answers()).toEqual(['declined']);
+    // One date of the series: the moment the mail program names is a day in the time zone of the item.
+    await db.query(`UPDATE continuity_schedule_items SET timezone = 'Asia/Kolkata' WHERE series_id = (SELECT series_id FROM continuity_schedule_items WHERE id = $1)`, [first.id]);
+    const second = (await list(owner))[1];
+    const dayBefore = new Date(Date.parse(`${second.occurrenceDate ?? second.startsAt.slice(0, 10)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10).replaceAll('-', '');
+    expect(await reply({ answer: 'TENTATIVE', date: `${dayBefore}T213000Z` })).toEqual({ status: 200, body: { answered: true } });
+    expect((await list(owner)).map((i) => i.participants.find((p: { kind: string }) => p.kind === 'external').rsvpStatus)).toEqual(['declined', 'tentative', 'declined']);
+    expect((await reply({ date: '20200101T090000Z' })).body).toEqual({ answered: false });
+    vi.unstubAllEnvs();
 
     // A Team member's own answer does not keep them once they leave the Team.
     const mine = (await list(teamMate))[0];

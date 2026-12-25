@@ -116,6 +116,23 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  ios-app:
+    # Proves that the iPhone app builds. It is for the simulator and not signed: a real iPhone needs an Apple Developer account.
+    name: iPhone app (simulator build)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ios --workspace=apps/mobile
+        env:
+          CWOS_WEB_ADDRESS: ${{ vars.CWOS_WEB_ADDRESS }}
+      - run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+        working-directory: apps/mobile/ios/App
+
   windows-installers:
     # Builds the unsigned Windows installers on Windows and attaches them to the run as downloadable artifacts.
     # Test builds only: production releases still need Authenticode signing (see packaging/electron-builder.yml).

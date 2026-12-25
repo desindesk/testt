@@ -7,6 +7,7 @@ import { listAllSourceEntries } from './api/sourceEntries';
 import { ACCESS_PAGE, SERVER_AWAY, lastSeen } from './offline/lastSeen';
 import { findHelp } from './help/askHelp';
 import { readPreview } from './files/preview';
+import { isPhoneApp, PHONE_RETURN, signInOnPhone } from './phoneSignIn';
 import { createInsideReader, type FilesHere } from './files/insideFiles';
 import { runFileAction } from './api/runFileAction';
 import { fromServerFile, mergeSectionFiles, type SectionConnection, type SectionFile, type ServerSection } from './api/sectionFiles';
@@ -345,6 +346,10 @@ function clearOfflineSessionHint(): void {
 }
 
 const PKCE_STORAGE_KEY = 'cwos_pending_pkce_v1';
+/** Opens a file with its own program, and says so when it was a copy for reading. */
+const openOnComputer = async (bridge: Pick<CreativeWorkDesktopApi, 'openVerifiedSource'>, input: Parameters<CreativeWorkDesktopApi['openVerifiedSource']>[0]) => {
+  if ((await bridge.openVerifiedSource(input)).readingCopy) showToast('This is a copy for reading. The file of the studio stays as it is. To work on it, choose Use in a Project.');
+};
 
 /** A place whose files are listed: a Project, or the person's own Workspace, whose id is their account. */
 type FileScope = 'work_space' | 'personal_workspace' | 'project_documents' | 'project_library' | 'organisation_library';
@@ -672,7 +677,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     };
   };
   /** Answers one question. Fixed requests and Help come first, then AI where a service is set up, else a plain search. */
-  const answerTurn = async (thread: Pick<ConversationThread, 'id' | 'scopeKey'>, turn: ConversationTurn, { files, explicit, before }: { files?: ComposerFile[]; /** The person pressed Ask AI. */ explicit?: boolean; /** What stood there, for a retry that brings nothing. */ before?: ConversationTurn } = {}) => {
+  const saveConversationRef = React.useRef<(thread: ConversationThread) => Promise<void>>(async () => undefined);
+  const answerTurn = async (thread: ConversationThread, turn: ConversationTurn, { files, explicit, before }: { files?: ComposerFile[]; /** The person pressed Ask AI. */ explicit?: boolean; /** What stood there, for a retry that brings nothing. */ before?: ConversationTurn } = {}) => {
     const { query, related, attached } = turn;
     const projectId = projectOfThread(thread);
     const settle = (patch: Partial<ConversationTurn>) => updateTurn(thread.id, turn.id, { status: 'ready', errorMessage: undefined, ...patch });
@@ -722,7 +728,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         const refs = (attached ?? []).map((item) => ({ kind: item.sourceType!, id: item.sourceRecordId }));
         const result = files?.length
           ? await webApiClient.askWithFiles(query, projectId, files, refs, controller.signal, turn.id)
-          : await webApiClient.queryWorkspace(query, projectId, turn.askRequested, controller.signal, turn.id, refs);
+          : await (async () => {
+            const goesOn = turn.askRequested && thread.turns.some((known) => known.id !== turn.id && known.answer);
+            if (goesOn) await saveConversationRef.current(thread);
+            return webApiClient.queryWorkspace(query, projectId, turn.askRequested, controller.signal, turn.id, refs, goesOn ? thread.id : undefined);
+          })();
         patch = { answer: result.answer === NOT_ANSWERED ? 'I found nothing in your workspace that answers this. Try a name, or a word that stands in the record.' : result.answer, evidence: result.evidence, sections: undefined, notes: result.coverageLimitations };
       }
       const look = insideReader && !related && direct?.kind !== 'overview' && !files?.length;
@@ -1152,10 +1162,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 e.sourceIdentityId === pin.targetId
             );
             if (match && !match.isDirectory) {
-              await desktopBridge.openVerifiedSource({
-                sourceIdentityId: match.sourceIdentityId,
-                contextId: ctxId
-              });
+              await openOnComputer(desktopBridge, { sourceIdentityId: match.sourceIdentityId, contextId: ctxId });
               return;
             }
           } catch (err) {
@@ -1603,6 +1610,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const conversationsReady = Boolean(accountIdState && orgId && stage === 'workspace');
   const conversations = useSavedConversations({ ready: conversationsReady, isOffline, threads, setThreads });
+  saveConversationRef.current = conversations.saveNow;
 
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
@@ -2665,10 +2673,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   const signInMethods: SignInMethod[] = bootstrap?.account.linkedProviders?.length ? [...bootstrap.account.linkedProviders] : ['email_password'];
   const startProviderProof = async (proof: PendingProof) => {
-    const redirectUri = `${window.location.origin}/auth/callback`;
+    const redirectUri = isPhoneApp() ? PHONE_RETURN : `${window.location.origin}/auth/callback`;
     const challenge = await webApiClient.startPkce({ provider: proof.provider, mode: 'signin', redirectUri, promptLogin: true });
     sessionStorage.setItem(PKCE_STORAGE_KEY, JSON.stringify({ proof, codeVerifier: challenge.codeVerifier, state: challenge.state, redirectUri }));
-    window.location.assign(challenge.authorizationUrl);
+    if (isPhoneApp()) await signInOnPhone(challenge.authorizationUrl, () => sessionStorage.removeItem(PKCE_STORAGE_KEY));
+    else window.location.assign(challenge.authorizationUrl);
   };
   /** Loads the person's current account and role from the server, and moves to the page that fits. */
   const reloadAuthority = async () => {
@@ -2720,7 +2729,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
     setSubmitting(true);
     try {
-      const redirectUri = `${window.location.origin}/auth/callback`;
+      const redirectUri = isPhoneApp() ? PHONE_RETURN : `${window.location.origin}/auth/callback`;
       const challenge = await webApiClient.startPkce({
         provider: method,
         mode: authMode,
@@ -2740,7 +2749,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           deepLinkPath: pendingDeepLink
         })
       );
-      window.location.assign(challenge.authorizationUrl);
+      if (isPhoneApp()) await signInOnPhone(challenge.authorizationUrl, () => { sessionStorage.removeItem(PKCE_STORAGE_KEY); setSubmitting(false); });
+      else window.location.assign(challenge.authorizationUrl);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Signing in with Google, Microsoft or Apple cannot be reached now.');
       setSubmitting(false);
@@ -3262,7 +3272,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
     const inProject = (destination: ProjectDestination, item?: string) => setRoute({ view: 'project', origin: 'projects', projectId: projectId!, destination, dashboardOpen: false, item });
     if (sourceType === 'file_content' && item.physicalSourceIdentityId && desktopBridge) {
-      void desktopBridge.openVerifiedSource({ sourceIdentityId: item.physicalSourceIdentityId, contextId: projectId ?? (item.section === 'organisation_library' ? orgId! : accountIdState!) }).catch((cause: unknown) => showToast(cause instanceof Error ? cause.message : 'The file could not be opened.'));
+      void openOnComputer(desktopBridge, { sourceIdentityId: item.physicalSourceIdentityId, contextId: projectId ?? (item.section === 'organisation_library' ? orgId! : accountIdState!) }).catch((cause: unknown) => showToast(cause instanceof Error ? cause.message : 'The file could not be opened.'));
     } else if (sourceType === 'task') openTask(id, projectId);
     else if (sourceType === 'meeting') openMeeting(id, projectId);
     else if (sourceType === 'event') openScheduleItem(id, projectId);
@@ -4518,7 +4528,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         await reload();
       },
       onOpenFile: async (entry: LibraryEntry | ProjectDocumentEntry) => {
-        if (isHere(entry, place)) await desktopBridge!.openVerifiedSource({ sourceIdentityId: entry.physicalIdentityId, contextId: place.id }).catch(sayProblem);
+        if (isHere(entry, place)) await openOnComputer(desktopBridge!, { sourceIdentityId: entry.physicalIdentityId, contextId: place.id }).catch(sayProblem);
       },
       onRenameEntry: async ({ entry, targetName, collisionPolicy, confirmReplace }: { entry: LibraryEntry | ProjectDocumentEntry; targetName: string; collisionPolicy: 'keep_both' | 'skip' | 'replace'; confirmReplace?: boolean }) => {
         await run({ operation: 'rename', sourceIdentityId: entry.physicalIdentityId, destinationConnectionId: entry.connectionId, targetName, collisionPolicy, confirmReplace });
@@ -4646,7 +4656,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           server: null, includeHidden: true, pinnedIds: new Set()
         });
         const found = files.find((one) => one.inclusionId === file.fileInclusionId);
-        if (found) await here.openVerifiedSource({ sourceIdentityId: found.sourceIdentityId, contextId }).catch(sayProblem);
+        if (found) await openOnComputer(here, { sourceIdentityId: found.sourceIdentityId, contextId }).catch(sayProblem);
         else showToast(file.fileInclusionId ? `${file.displayName} is on another computer.` : `${file.displayName} is no longer in a folder of this Project.`);
       },
       ...(here ? {

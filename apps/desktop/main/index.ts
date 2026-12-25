@@ -153,6 +153,9 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   const userDataDir = app.getPath('userData');
   const dbPath = path.join(userDataDir, 'local-store', 'cwos-device.sqlite');
+  // Copies for reading of the last visit. A program may still hold one while the app closes, so they go at the next start.
+  const readingFolder = path.join(userDataDir, 'reading');
+  void fs.promises.rm(readingFolder, { recursive: true, force: true }).catch(() => undefined);
   const keyDir = path.join(userDataDir, 'keys');
 
   // Dev/test-only overrides are ignored in packaged builds so environment variables cannot weaken a release.
@@ -433,6 +436,7 @@ async function bootstrapDesktopApp(): Promise<void> {
         await shell.openExternal(url);
         return { opened: true };
       },
+      readingFolder: () => readingFolder,
       openPathWithOs: async (verifiedPath: string) => {
         const errMsg = await shell.openPath(verifiedPath);
         return errMsg ? { opened: false, reason: errMsg } : { opened: true };

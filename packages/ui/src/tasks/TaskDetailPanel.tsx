@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { TaskCommentRecord, TaskStatus, formatTaskDate, isTaskOverdue, validateTaskDates } from '@cwos/domain';
-import { RemindWhom, reminderPeople, type PersonChoice } from '../components/RemindWhom';
+import { RemindWhom, reminderPeople, whomChoices, type WhomChoice } from '../components/RemindWhom';
 import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
 import { formatDateTime } from '../components/dateTime';
@@ -357,7 +357,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             hasDue={Boolean(task.dueDate)}
             busy={busy}
             onCancel={() => setAddingReminder(false)}
-            loadPeople={perms.canEditCoreFields ? async () => (await props.onLoadMentionable(task.id)).members : undefined}
+            loadPeople={perms.canEditCoreFields ? async () => { const { members, teams } = await props.onLoadMentionable(task.id); return whomChoices(members, teams); } : undefined}
             onSave={(input) =>
               void run(() => props.onAddReminder(task.id, input), 'The reminder could not be saved').then(
                 (ok) => ok && setAddingReminder(false)
@@ -416,7 +416,7 @@ const ReminderForm: React.FC<{
   onCancel: () => void;
   onSave: (input: TaskReminderInput) => void;
   /** Left out for someone who may only remind themselves. */
-  loadPeople?: () => Promise<PersonChoice[]>;
+  loadPeople?: () => Promise<WhomChoice[]>;
 }> = ({ hasStart, hasDue, busy, onCancel, onSave, loadPeople }) => {
   const [whom, setWhom] = useState(['me']);
   const [kind, setKind] = useState<'due_date' | 'start_date' | 'fixed'>(

@@ -300,6 +300,23 @@ export class FileOperationsBroker {
     return this.registry.verifyReadableForOpen(input.sourceIdentityId, input.contextId);
   }
 
+  /**
+   * A Library file is a master of the studio. Someone who does not manage the Library gets a copy that cannot be written, when
+   * this computer would let them change the real file. Null means the file itself opens: it is read-only already, or theirs to manage.
+   * shortcut: a drawing that points to files beside it does not find them from the copy, open the whole folder as a Project copy then.
+   */
+  async copyForReading(input: { sourceIdentityId: string; contextId: string }, verifiedPath: string, folder: string): Promise<string | null> {
+    const { connection } = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
+    if (connection.sectionScope !== 'organisation_library' || this.resolveAccessForScope(connection.contextId, connection.sectionScope) === 'full') return null;
+    if (!(await fs.access(verifiedPath, fs.constants.W_OK).then(() => true, () => false))) return null;
+    const place = path.join(folder, crypto.randomUUID());
+    await fs.mkdir(place, { recursive: true });
+    const copy = path.join(place, path.basename(verifiedPath));
+    await fs.copyFile(verifiedPath, copy);
+    await fs.chmod(copy, 0o444);
+    return copy;
+  }
+
   async prepareAction(
     input: PrepareFileActionInput,
     options?: {

@@ -85,6 +85,8 @@ export class DesktopIpcBroker {
       promptFolderSelection: (contextId: string) => Promise<{ cancelled: boolean; folderPath?: string }>;
       promptFilesSelection?: (contextId: string) => Promise<{ cancelled: boolean; filePaths?: string[] }>;
       openPathWithOs: (verifiedPath: string) => Promise<{ opened: boolean; reason?: string }>;
+      /** Where copies for reading are kept until the app starts again. */
+      readingFolder?: () => string;
       /** The picture the system shows for a file, when a program on this computer can make one. */
       thumbnailOf?: (verifiedPath: string) => Promise<string | null>;
       /** The page of a cloud file at its provider. */
@@ -460,7 +462,10 @@ export class DesktopIpcBroker {
       // A file of a cloud account opens on the provider's own page. This computer has no copy of it.
       const page = await this.sourceRegistry.webPageOf(input.sourceIdentityId, input.contextId);
       if (page) return this.osPlatformActions.openWebPage ? this.osPlatformActions.openWebPage(page) : { opened: false };
-      return this.osPlatformActions.openPathWithOs(verifiedPath);
+      const copyTo = this.osPlatformActions.readingFolder?.();
+      const copy = copyTo ? await this.operationsBroker.copyForReading(input, verifiedPath, copyTo) : null;
+      const result = await this.osPlatformActions.openPathWithOs(copy ?? verifiedPath);
+      return copy ? { ...result, readingCopy: true } : result;
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.PREVIEW_SOURCE, async (_caller, raw) => this.operationsBroker.readForPreview(OpenVerifiedSourceInputSchema.parse(raw), this.osPlatformActions.thumbnailOf));

@@ -275,8 +275,9 @@ export class TasksService {
     permittedMembershipIds: readonly string[],
     onlyTeamIds: readonly string[] | null
   ) {
-    const res = await tx.query<{ teamId: string; name: string }>(
-      `SELECT ot.id AS "teamId", ot.name FROM org_teams ot
+    const res = await tx.query<{ teamId: string; name: string; membershipIds: string[] }>(
+      `SELECT ot.id AS "teamId", ot.name, ARRAY(SELECT m.id::text FROM team_memberships tm JOIN memberships m ON m.id = tm.membership_id AND m.activation_generation = tm.member_generation
+                WHERE tm.team_id = ot.id AND tm.is_active AND m.id = ANY($2::uuid[])) AS "membershipIds" FROM org_teams ot
         WHERE ot.org_id = $1 AND ot.archived_at IS NULL
           AND ($3::uuid[] IS NULL OR ot.id = ANY($3::uuid[]))
           AND EXISTS (

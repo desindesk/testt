@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { type Locator, expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { acceptTerms, persona, post, seedProject, startOwner } from './adaptive-ui-helpers';
 
 /** The stand-in AI service of the test server. Turned off again after every test, so other files see an app without AI. */
@@ -291,6 +291,22 @@ test('An answer can be copied, pinned with its conversation and asked again', as
   await page.getByTestId('ai-toggle-sidebar').click();
   await expect(page.getByTestId('ai-sidebar')).toHaveCount(0);
   await shot(page, 'A9-list-hidden');
+
+  // A question goes on with the one before: the service is told what was asked and answered, and gets the record again. A new chat starts empty.
+  const say = async (box: Locator, text: string, answer: string) => {
+    await setAi(request, { answer, fail: false });
+    await box.fill(text);
+    await box.press('Enter');
+    await expect(ai(page)).toContainText(answer.replace(' {source}', ''));
+  };
+  await page.goto('/');
+  await say(homeField(page), 'glass please', 'It is on the list {source}');
+  await say(field(page), 'When is it due?', 'On Monday.');
+  expect(await lastPrompt(request)).toContain('Question: glass please');
+  expect(await lastPrompt(request)).toContain('sourceVersion=\\"attached\\"');
+  await page.goto('/');
+  await say(homeField(page), 'glass on its own', 'Standing alone.');
+  expect(await lastPrompt(request)).not.toContain('Question: glass please');
 });
 
 test('Records are attached by what they are, read again with the access of now, and never carried to someone else', async ({ page, request }) => {

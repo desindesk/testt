@@ -1,4 +1,4 @@
-import type { PersonChoice } from '../components/RemindWhom';
+import type { PersonChoice, WhomChoice } from '../components/RemindWhom';
 import type { RecurrenceRule, RecurrenceScope, ScheduleItemKind, ScheduleItemSummary, ScheduleParticipantView } from '@cwos/domain';
 
 export interface ScheduleParticipantInput {
@@ -91,6 +91,8 @@ export interface ScheduleItemActions {
   takeOver: (itemId: string) => Promise<void>;
   /** People who can open the item, without the person who asks. */
   loadPeople: (itemId: string) => Promise<PersonChoice[]>;
+  /** For a reminder: people, and Teams that stand for the people in them. */
+  loadWhom: (itemId: string) => Promise<WhomChoice[]>;
   addReminder: (itemId: string, reminder: NewScheduleReminder) => Promise<void>;
   removeReminder: (itemId: string, reminderId: string) => Promise<void>;
   findReferences: (itemId: string, query: string, withEvents: boolean) => Promise<RecordReference[]>;

@@ -62,6 +62,20 @@ test('People: invite from the page, several at once, one clear card for a person
   await expect(remove).toContainText('linked to no Project, so access does not change');
   await remove.getByRole('button', { name: 'Cancel' }).click();
 
+  // A reminder for a Team is for the people in it who can open the Event, each by name.
+  const at = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const { item } = await post<{ item: { id: string } }>(page, '/v1/schedule', { itemKind: 'event', title: 'Site walk', startsAt: at, endsAt: new Date(Date.parse(at) + 3_600_000).toISOString(), isAllDay: false, timezone: 'UTC', location: '', linkUrl: '', isOrgWide: true, participants: [] });
+  await page.goto(`/my-work/schedule/${item.id}`);
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.getByRole('button', { name: '+ Add reminder' }).click();
+  await page.getByLabel('Who is reminded').click();
+  await page.getByTitle('Site crew (Team)').click();
+  await expect(page.locator('.ant-select-selection-item').filter({ hasText: 'Ben Das' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('combobox', { name: 'Remind me' }).click();
+  await page.getByTitle('1 hour before').click();
+  await expect(page.getByText('For Ben Das')).toBeVisible();
+
   // A new role can be taken back at once.
   await page.goto('/people/manage');
   const row = page.getByTestId(`manage-member-row-${benId}`);

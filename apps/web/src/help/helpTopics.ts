@@ -293,7 +293,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'ai_window',
     category: 'Search and AI',
     title: 'The AI & Search window',
-    summary: 'Over Home the window floats. On other pages choose Ask or search at the bottom right, or press Ctrl+K (Cmd+K on a Mac) while you are not typing. The window then stands at the right, and you can go on working. Minimize hides it and keeps everything, also an answer that is being written. Resume conversation, under the field on Home, brings it back. Close ends it, and your next question starts a new conversation. Earlier ones stay in the list, where you can search, rename, pin and delete them.',
+    summary: 'Over Home the window floats. On other pages choose Ask or search at the bottom right, or press Ctrl+K (Cmd+K on a Mac) while you are not typing. The window then stands at the right, and you can go on working. Minimize hides it and keeps everything, also an answer that is being written. Your next question may refer to the one before, such as “When is it due?”. Resume conversation, under the field on Home, brings it back. Close ends it, and your next question starts a new conversation. Earlier ones stay in the list, where you can search, rename, pin and delete them.',
     pages: ['home', 'search']
   },
   {
@@ -424,7 +424,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Projects and files',
     title: 'Library: files the whole studio reuses',
     summary:
-      'Admins and Owners add folders with materials, details and templates. The files stay where they are. Open a folder with a double click, or a tap on a phone, and go back with the path at the top. Search looks at names, descriptions and folders. To use a file, choose Use in a Project in its menu, then the Project, Files or Library, and a folder. The desktop app makes a copy there, and the file in the Library stays as it is. The Library tab of a Project is only for that Project. The Gallery shows photos in the desktop app.',
+      'Admins and Owners add folders with materials, details and templates. The files stay where they are. Open a folder with a double click, or a tap on a phone, and go back with the path at the top. Search looks at names, descriptions and folders. If you do not manage the Library, a file opens as a copy for reading, so nobody changes the file of the studio by accident. To use a file, choose Use in a Project in its menu, then the Project, Files or Library, and a folder. The desktop app makes a copy there, and the file in the Library stays as it is. The Library tab of a Project is only for that Project. The Gallery shows photos in the desktop app.',
     targetRoute: { view: 'library' },
     targetLabel: 'Open Library'
   },
@@ -603,7 +603,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Tasks, Schedule and Meetings',
     title: 'Save, then Send invitations',
     summary:
-      'Saving an Event or Meeting tells nobody. Choose Send to review who gets a new invitation, an update or a cancellation, and then confirm. People outside your Organisation get an email with a calendar file and a page where they can answer without an account.'
+      'Saving an Event or Meeting tells nobody. Choose Send to review who gets a new invitation, an update or a cancellation, and then confirm. People outside your Organisation get an email with a calendar file and a page where they can answer without an account. If your studio receives mail for it, their answer in Gmail or Outlook shows here as well.'
   },
   {
     id: 'repeating_items',
@@ -676,7 +676,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     pages: ['tasks', 'schedule', 'meetings', 'project_tasks', 'project_schedule', 'project_meetings'],
     category: 'Tasks, Schedule and Meetings',
     title: 'Remind yourself or someone else',
-    summary: 'Open a Task, Event or Meeting and choose Add reminder. If you may change it, you can choose who is reminded: yourself or people who can open it. They see who set the reminder. A reminder gives nobody new access.'
+    summary: 'Open a Task, Event or Meeting and choose Add reminder. If you may change it, you can choose who is reminded: yourself, people who can open it, or a Team. A Team means the people in it now who can open it. They see who set the reminder. A reminder gives nobody new access.'
   },
   {
     id: 'copy_link',

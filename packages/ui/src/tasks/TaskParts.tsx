@@ -40,7 +40,7 @@ export interface TaskDetailsPayload {
 
 export interface TaskMentionable {
   members: Array<{ membershipId: string; displayName: string }>;
-  teams: Array<{ teamId: string; name: string }>;
+  teams: Array<{ teamId: string; name: string; membershipIds?: string[] }>;
 }
 
 export interface TaskMemberOption {

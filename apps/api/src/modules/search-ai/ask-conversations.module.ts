@@ -72,6 +72,19 @@ export class AskConversationsService {
     return { conversations, redactedTurns };
   }
 
+  /**
+   * The last questions of one conversation that AI answered, for a question that goes on with it. An answer that used something
+   * this person may not open any more is left out as a whole, as in the list.
+   */
+  async before(auth: AuthenticatedRequestContext, id: string, upTo: string | undefined): Promise<Array<{ query: string; answer: string; evidence: Turn['evidence'] }>> {
+    const actor = this.policy.toActorContext(auth);
+    const stored = (await this.db.query<{ turns: Turn[] }>(`SELECT turns FROM ask_conversations WHERE id = $1 AND account_id = $2 AND org_id = $3`, [id, actor.accountId, actor.orgId])).rows[0]?.turns ?? [];
+    const at = stored.findIndex((turn) => turn.id === upTo);
+    const turns = (at < 0 ? stored : stored.slice(0, at)).filter((turn) => turn.answer).slice(-3);
+    const canOpen = await this.accessCheck(auth, turns);
+    return turns.filter((turn) => turn.evidence.every(canOpen)).map((turn) => ({ query: turn.query, answer: turn.answer!, evidence: turn.evidence }));
+  }
+
   private async accessCheck(auth: AuthenticatedRequestContext, turns: Turn[]) {
     const actor = this.policy.toActorContext(auth);
     const evidence = turns.flatMap((turn) => turn.evidence);

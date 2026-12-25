@@ -85,5 +85,12 @@ export function useSavedConversations({ ready, isOffline, threads, setThreads }:
     await webApiClient.deleteAskConversation(id).catch(() => undefined);
   }, []);
 
-  return { reload, remove };
+  /** A question that goes on with a conversation is answered from what the server has of it, so that comes first. */
+  const saveNow = useCallback(async (thread: ConversationThread) => {
+    const saved = toSaved(thread), text = JSON.stringify(saved);
+    if (!saved.turns.length || stored.current.get(thread.id) === text) return;
+    await webApiClient.saveAskConversation(thread.id, saved).then(() => { stored.current.set(thread.id, text); }, () => undefined);
+  }, []);
+
+  return { reload, remove, saveNow };
 }

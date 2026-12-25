@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
     "@cwos/api-contracts": "0.1.0",
     "@cwos/desktop-contracts": "0.1.0",
     "@cwos/domain": "0.1.0",

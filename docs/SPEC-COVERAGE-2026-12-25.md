@@ -4,7 +4,7 @@ Both specifications were read from the first line to the last and compared with 
 
 ## Product Specification
 
-30 of 39 parts are built, 5 are built and wait for an account from outside, 4 are partly built.
+31 of 39 parts are built, 8 are built and wait for an account from outside.
 
 | Part | What | State | Note |
 | --- | --- | --- | --- |
@@ -30,27 +30,27 @@ Both specifications were read from the first line to the last and compared with 
 | 8.5 | Dashboard | Built |  |
 | 8.6 | Projects page, Archive, Trash | Built |  |
 | 9 | Notes | Built |  |
-| 10, 11 | Library of the studio | Partly | A Member opens the original file. Only the storage itself can make it read-only |
+| 10, 11 | Library of the studio | Built | A Member opens a copy for reading since today |
 | 12 | Library of a Project | Built | Who described a file since today |
 | 13 | Documents | Built | Search by name and inside files since today |
 | 14 | Files of a Project | Built | Own order of columns and number of files since today |
 | 15 | File engine | Built | Undo of a move and honest large folders since today |
 | 16 | Tasks | Built |  |
-| 17 | Schedule, invitations, reminders | Partly | Guests answer on a web page. An answer pressed in Gmail or Outlook does not come back by itself: that needs a mailbox that receives |
+| 17 | Schedule, invitations, reminders | Built, waits for an account | Guests answer on a web page. An answer pressed in Gmail or Outlook comes back since today, once the email service receives mail |
 | 18 | Meetings | Built |  |
 | 20 | Notifications and reminders | Built, waits for an account | Emails need an email service |
-| 21 | Search and AI | Partly | Search is complete since today. AI was never tried with the real service, and each question stands alone |
+| 21 | Search and AI | Built, waits for an account | Follow-up questions since today. AI was never tried with the real service |
 | 22 | Permissions | Built |  |
 | 23 | Offline and desktop | Built |  |
 | 24 | Trash, archive, history | Built |  |
 | 25 | Export | Built |  |
 | 26 | Storage and other services | Built, waits for an account | Google Drive, OneDrive and Dropbox sign-in need a registration. The folder on the computer works without |
 | 2026-12-16 | Chat | Built |  |
-| 2026-12-24, 14 | Phone app | Partly | It shows the web app. Android is built in CI, iOS never. Google and Microsoft sign-in inside it are open |
+| 2026-12-24, 14 | Phone app | Built, waits for an account | It shows the web app. Android and iPhone are built in CI. Never tried on a real phone. An iPhone needs an Apple Developer account |
 
 ## UX Specification
 
-23 of 27 parts are built, 1 are built and wait for an account from outside, 3 are partly built.
+24 of 27 parts are built, 3 are built and wait for an account from outside.
 
 | Part | What | State | Note |
 | --- | --- | --- | --- |
@@ -65,19 +65,19 @@ Both specifications were read from the first line to the last and compared with 
 | 21 | Project and Dashboard | Built |  |
 | 22 | Read-only, offline, phone sizes | Built |  |
 | 24 | Tasks | Built |  |
-| 25 | Schedule | Partly | Answers from Gmail or Outlook, see Product 17 |
+| 25 | Schedule | Built, waits for an account | Answers from Gmail or Outlook, see Product 17 |
 | 26 | Meetings | Built |  |
 | 27 | Pin | Built |  |
 | 29, 30 | Files | Built |  |
 | 31 | Notes | Built |  |
 | 32 | Documents | Built | Search since today |
 | 33 | Sources and recovery | Built |  |
-| 34 | Libraries | Partly | Read-only opening, see Product 11 |
+| 34 | Libraries | Built | Read-only opening, see Product 11 |
 | 35, 36 | People, Teams, access | Built |  |
 | 37 | Contacts | Built |  |
 | 39 | Profile | Built |  |
 | 41 | Before Home | Built, waits for an account | Needs Auth0 and email |
-| 42 | Search and AI | Partly | Follow-up questions, see Product 21 |
+| 42 | Search and AI | Built, waits for an account | Follow-up questions, see Product 21 |
 | 43 | Help | Built |  |
 | 45 | Export | Built |  |
 | Amendments 1 to 61 | What the owner changed | Built |  |

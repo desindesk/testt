@@ -31,6 +31,7 @@ describe('Phase 10 Native — Organisation Library Master Protection, Copy-First
     const orgLibRoot = await makeTempDir('cwos-p10-orglib-');
     const projALibRoot = await makeTempDir('cwos-p10-projalib-');
     const projBLibRoot = await makeTempDir('cwos-p10-projblib-');
+    const readingRoot = await makeTempDir('cwos-p10-reading-');
     const masterFile = path.join(orgLibRoot, 'StandardDetail.dwg');
     await fs.writeFile(masterFile, 'MASTER-DETAIL-BYTES', 'utf8');
 
@@ -72,12 +73,15 @@ describe('Phase 10 Native — Organisation Library Master Protection, Copy-First
     ]);
 
     let nextFolderToSelect = orgLibRoot;
+    const openedPaths: string[] = [];
+    const openMaster = async () => ipc.dispatch(DESKTOP_IPC_CHANNELS.OPEN_VERIFIED_SOURCE, { senderOriginUrl: trustedOrigin }, { sourceIdentityId: masterEntry.sourceIdentityId, contextId: orgId });
     const worker = new UtilityWorkerCoordinator();
     const registry = new SourceCapabilityRegistry(worker);
     const fileOps = new FileOperationsBroker(registry, store, { utilityWorker: worker });
     const ipc = new DesktopIpcBroker([trustedOrigin], store, registry, fileOps, {
       promptFolderSelection: async () => ({ cancelled: false, folderPath: nextFolderToSelect }),
-      openPathWithOs: async () => ({ opened: true })
+      openPathWithOs: async (opened) => { openedPaths.push(opened); return { opened: true }; },
+      readingFolder: () => readingRoot
     });
 
     // Connect Organisation Library root
@@ -124,6 +128,9 @@ describe('Phase 10 Native — Organisation Library Master Protection, Copy-First
     )) as { entries: Array<{ primaryInclusionId: string; sourceIdentityId: string; displayName: string }> };
     const masterEntry = orgEntries.entries.find((e) => e.displayName === 'StandardDetail.dwg')!;
     expect(masterEntry).toBeTruthy();
+    // Who manages the Library opens the real file.
+    expect(await openMaster()).toEqual({ opened: true });
+    expect(path.dirname(openedPaths[0]!)).toBe(orgLibRoot);
 
     // Switch session to ordinary Member (who holds Project Edit on Project A & Project B!)
     store.unlockSession({
@@ -140,6 +147,12 @@ describe('Phase 10 Native — Organisation Library Master Protection, Copy-First
       { projectId: projectA, effectiveAccess: 'edit', provenance: 'explicit_direct_grant' },
       { projectId: projectB, effectiveAccess: 'edit', provenance: 'explicit_direct_grant' }
     ]);
+    // Everyone else gets a copy that cannot be written, because this computer would let them change the real file.
+    expect(await openMaster()).toEqual({ opened: true, readingCopy: true });
+    expect(openedPaths[1]).toContain(readingRoot);
+    expect(path.basename(openedPaths[1]!)).toBe('StandardDetail.dwg');
+    expect(await fs.readFile(openedPaths[1]!)).toEqual(await fs.readFile(openedPaths[0]!));
+    expect((await fs.stat(openedPaths[1]!)).mode & 0o222).toBe(0);
 
     // 1. Ordinary Member CANNOT rename, cut, move, or delete Organisation Library master
     await expect(
