@@ -86,6 +86,7 @@ export const FloatingAISearch: React.FC<FloatingAISearchProps> = ({
       ) : open ? (
         <section
           aria-label="Floating AI and Search"
+          className="cw-ai-panel"
           data-testid="floating-ai-search-panel"
           style={{
             position: 'fixed',

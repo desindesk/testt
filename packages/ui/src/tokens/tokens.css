@@ -546,6 +546,12 @@ body,
 }
 
 
+/* What is scrolled into view, by a key or a link, stops below the header and not behind it. */
+html:has(.cw-shell-header) { scroll-padding-top: calc(var(--cw-header-height) + 50px); }
+@media (min-width: 1141px) { html:has(.cw-shell-header) { scroll-padding-top: calc(var(--cw-header-height) + 8px); } }
+/* Room to scroll what lies under the open AI panel out from under it, also on a short page. */
+body:has(.cw-ai-panel) .cw-main-workspace { padding-bottom: min(600px, calc(100dvh - 60px)); }
+
 .cw-main-workspace:has(.cw-bottom-composer-bar) > :first-child {
   padding-bottom: 92px;
 }
