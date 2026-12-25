@@ -53,7 +53,8 @@ import {
   ScheduleItemSummary,
   ScheduleViewPreferences,
   evaluateOwnerExpiryReminder,
-  sanitizeProtectedDeepLinkPath
+  sanitizeProtectedDeepLinkPath,
+  stripRichTextToPlainText
 } from '@cwos/domain';
 import {
   AppearanceSwitcher,
@@ -3523,6 +3524,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       scope={scope}
       currentProjectId={proj?.id}
       currentProjectName={proj?.name}
+      viewerMembershipId={membershipId}
       canCreate={
         orgLifecycle !== 'restricted' &&
         (scope === 'my_work' ||
@@ -3547,6 +3549,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         setActiveMeetingWorkspace((current) => (current?.meeting.id !== meetingId ? current : {
           ...current, ...(docKind === 'agenda' ? { agendaHtml: contentHtml, agendaRevision: saved.revision } : { minutesHtml: contentHtml, minutesRevision: saved.revision })
         }));
+        if (docKind === 'minutes') {
+          const written = Boolean(stripRichTextToPlainText(contentHtml).trim());
+          const mark = (list: ScheduleItemSummary[]) => list.map((m) => (m.id === meetingId ? { ...m, hasMinutes: written } : m));
+          setMeetingsPast(mark); setMeetingsUpcoming(mark);
+        }
         return saved;
       }}
       onCreateTaskFromLine={async (meetingId, input) => {
@@ -4577,8 +4584,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   };
   goUp.current = (route.view === 'project' || route.view === 'workspace') && route.folder && openFolders.length ? () => setRoute({ ...route, item: undefined, folder: openFolders.at(-2)?.id })
     : route.view === 'projects_browser' && route.folder ? () => setRoute({ view: 'projects_browser', folder: subsections.find((x) => x.id === route.folder)?.sectionId }) : undefined;
-  const noteOpen = route.view === 'project' && route.destination === 'notes' && !route.dashboardOpen && !route.ask && Boolean(route.item);
-  const pageNav: PageNavProps = { onBack: noteOpen ? undefined : () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onUp: goUp.current, path: pagePath };
+  /** A Note and a Meeting have their own way back, to their list. */
+  const recordOpen = !route.ask && ((route.view === 'project' && (route.destination === 'notes' || route.destination === 'project_meetings') && !route.dashboardOpen && Boolean(route.item)) || (route.view === 'my_work' && route.section === 'meetings' && Boolean(route.item)));
+  const pageNav: PageNavProps = { onBack: recordOpen ? undefined : () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onUp: goUp.current, path: pagePath };
   /** Opens a folder of the files on screen. Null is the top. */
   const openFilesAt = (folder: string | null) => {
     if (route.view === 'project' || route.view === 'workspace') setRoute({ ...route, item: undefined, folder: folder ?? undefined });

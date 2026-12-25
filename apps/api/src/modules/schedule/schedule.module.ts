@@ -89,6 +89,7 @@ interface RawScheduleRow {
   status: ScheduleItemStatus;
   description: string;
   agenda_text: string;
+  has_minutes: boolean;
   location: string;
   link_url: string;
   is_org_wide: boolean;
@@ -112,6 +113,9 @@ const horizonDate = () => new Date(Date.now() + SERIES_HORIZON_DAYS * 86_400_000
 const shiftDate = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 const normaliseRule = (rule: RecurrenceRule | null) => rule && rule.frequency !== 'never'
   ? [rule.frequency, rule.interval, [...(rule.byWeekday ?? [])].sort(), rule.endKind, rule.endKind === 'until' ? rule.untilDate : null, rule.endKind === 'count' ? rule.count : null] : null;
+
+/** An editor leaves empty paragraphs behind, and those are not Minutes. */
+const HAS_MINUTES = `regexp_replace(s.minutes_text, '<[^>]*>|&nbsp;|[[:space:]]', '', 'g') <> '' AS has_minutes`;
 
 interface ItemWhen { startsAt: string; endsAt: string; isAllDay: boolean; allDayStartDate: string | null; allDayEndDate: string | null }
 
@@ -371,6 +375,7 @@ export class ScheduleService {
         status: r.status,
         description: r.description,
         agendaText: r.agenda_text,
+        hasMinutes: r.has_minutes,
         location: r.location,
         linkUrl: r.link_url,
         // Omit inaccessible Project relationship completely (Product §17)
@@ -408,7 +413,7 @@ export class ScheduleService {
               oa.canonical_email AS organizer_email, om.state AS organizer_state,
               s.starts_at::text, s.ends_at::text, s.is_all_day,
               s.all_day_start_date::text, s.all_day_end_date::text, s.timezone,
-              s.status, s.description, s.agenda_text, s.location, s.link_url, s.is_org_wide,
+              s.status, s.description, s.agenda_text, ${HAS_MINUTES}, s.location, s.link_url, s.is_org_wide,
               s.recurrence_rule, s.series_id, s.occurrence_date::text,
               s.ical_uid, s.ical_sequence, s.communication_revision::text, s.last_sent_revision::text,
               s.lifecycle, s.row_revision::text
@@ -435,7 +440,7 @@ export class ScheduleService {
               oa.canonical_email AS organizer_email, om.state AS organizer_state,
               s.starts_at::text, s.ends_at::text, s.is_all_day,
               s.all_day_start_date::text, s.all_day_end_date::text, s.timezone,
-              s.status, s.description, s.agenda_text, s.location, s.link_url, s.is_org_wide,
+              s.status, s.description, s.agenda_text, ${HAS_MINUTES}, s.location, s.link_url, s.is_org_wide,
               s.recurrence_rule, s.series_id, s.occurrence_date::text,
               s.ical_uid, s.ical_sequence, s.communication_revision::text, s.last_sent_revision::text,
               s.lifecycle, s.row_revision::text
@@ -489,7 +494,7 @@ export class ScheduleService {
               oa.canonical_email AS organizer_email, om.state AS organizer_state,
               s.starts_at::text, s.ends_at::text, s.is_all_day,
               s.all_day_start_date::text, s.all_day_end_date::text, s.timezone,
-              s.status, s.description, s.agenda_text, s.location, s.link_url, s.is_org_wide,
+              s.status, s.description, s.agenda_text, ${HAS_MINUTES}, s.location, s.link_url, s.is_org_wide,
               s.recurrence_rule, s.series_id, s.occurrence_date::text,
               s.ical_uid, s.ical_sequence, s.communication_revision::text, s.last_sent_revision::text,
               s.lifecycle, s.row_revision::text

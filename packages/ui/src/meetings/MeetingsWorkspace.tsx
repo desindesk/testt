@@ -16,7 +16,7 @@ import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
 import { formatDate, formatDateTime, localDateTime } from '../components/dateTime';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { EmptyState, SemanticBanner } from '../components/DesignSystemPrimitives';
+import { EmptyState, SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
 import { ViewPanel, ViewSelect } from '../components/ViewPanel';
@@ -29,9 +29,9 @@ import { RichTextEditor, RichTextView } from '../projects/RichTextEditor';
 import { ItemSupport } from '../schedule/ItemSupport';
 import { ScheduleEditor } from '../schedule/ScheduleEditor';
 import { RecentlyDeletedDialog, ReferencePickerDialog, ScheduleActionDialog, SendReviewDialog, type PendingAction } from '../schedule/ScheduleDialogs';
-import { ParticipantList, RsvpButtons, deleteScheduleItem, describeWhen, linkOf, removalActions } from '../schedule/ScheduleItemDetails';
+import { ParticipantList, RsvpButtons, deleteScheduleItem, describeWhen, linkOf, owedText, removalActions, sendLabel } from '../schedule/ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from '../schedule/scheduleActions';
-import { Input, Checkbox } from 'antd';
+import { Alert, Input, Checkbox } from 'antd';
 import { usePinItem } from '../components/PinRecords';
 
 export interface MeetingWorkspaceData {
@@ -65,6 +65,8 @@ export interface MeetingsWorkspaceProps {
   scope: 'my_work' | 'project';
   currentProjectId?: string;
   currentProjectName?: string;
+  /** Who is reading, so the list can say "You". */
+  viewerMembershipId: string | null;
   canCreate: boolean;
   isRestricted: boolean;
   upcoming: ScheduleItemSummary[];
@@ -164,6 +166,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   scope,
   currentProjectId,
   currentProjectName,
+  viewerMembershipId,
   canCreate,
   isRestricted,
   upcoming,
@@ -245,7 +248,11 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     const { meeting } = activeMeeting;
     const mayEdit = meeting.permissions.canEdit && !isRestricted;
     const removal = removalActions(meeting, actions, (action) => { if (action === 'trash') void onSelectMeeting(null); });
+    const over = Date.parse(meeting.endsAt) < Date.now();
+    const maySend = !isRestricted && meeting.permissions.canSendInvitations && meeting.hasPendingSend;
     const meetingActions = [
+      // After the Meeting it is seldom what somebody came for.
+      ...(maySend && over ? [{ id: 'send', label: sendLabel(meeting), onSelect: () => setSending(true) }] : []),
       { id: 'copy-link', label: 'Copy link', onSelect: () => void onCopyLink(meeting.id).then(() => showToast('Link copied. It opens only for people who can already see this Meeting.'), () => setErrorBanner('The link could not be copied.')) },
       ...(isRestricted ? [] : pinItem({ kind: 'meeting', id: meeting.id, projectId: meeting.projectId ?? null, label: meeting.title })),
       ...(!isRestricted ? [{ id: 'board', label: 'Add to Board', onSelect: () => onAddToBoard(meeting) }] : []),
@@ -273,9 +280,9 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           </Button>
           <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
             {mayEdit && meeting.status !== 'cancelled' && !editing ? <Button variant="secondary" onClick={() => setEditing(true)}>Edit details</Button> : null}
-            {!isRestricted && meeting.permissions.canSendInvitations && meeting.hasPendingSend ? (
+            {maySend && !over ? (
               <Button variant="primary" onClick={() => setSending(true)}>
-                Send…
+                {sendLabel(meeting)}
               </Button>
             ) : null}
             {onOpenInSchedule ? (
@@ -312,6 +319,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             {meeting.location ? <span>Location: {meeting.location}</span> : null}
             {meeting.linkUrl ? <span>Link: {linkOf(meeting.linkUrl)}</span> : null}
           </div>
+          {!over && !isRestricted && owedText(meeting) ? <Alert type="warning" showIcon data-testid="not-invited" title={owedText(meeting)} /> : null}
           <details style={{ fontSize: '13px' }}>
             <summary>Participants: {[meeting.organizerDisplayName, ...meeting.participants.filter((p) => p.role !== 'organizer').map((p) => p.displayName)].join(', ')}</summary>
             <ParticipantList item={meeting} />
@@ -337,11 +345,11 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
               key={`${meeting.id}-${activeTab}`} label={activeTab === 'agenda' ? 'Agenda' : 'Minutes'} placeholder={activeTab === 'agenda' ? MEETING_AGENDA_PLACEHOLDER : MEETING_MINUTES_PLACEHOLDER}
               html={activeTab === 'agenda' ? activeMeeting.agendaHtml : activeMeeting.minutesHtml} revision={activeTab === 'agenda' ? activeMeeting.agendaRevision : activeMeeting.minutesRevision}
               readOnly={!mayEdit} loadPeople={() => actions.loadPeople(meeting.id)} onSave={(html, revision, mentioned) => onSaveContent(meeting.id, activeTab, html, revision, mentioned)}
-              onMakeTask={activeTab === 'minutes' ? (line) => {
+              onMakeTask={(line) => {
                 const title = line.trim().slice(0, 300);
-                if (activeMeeting.relatedTasks.some((t) => t.title.trim().toLowerCase() === title.toLowerCase())) showToast(`“${title}” is already a Task of this Meeting.`);
+                if (title && activeMeeting.relatedTasks.some((t) => t.title.trim().toLowerCase() === title.toLowerCase())) showToast(`“${title}” is already a Task of this Meeting.`);
                 else setTaskLine(title);
-              } : undefined}
+              }}
             />
             {activeMeeting.conflictRevisions.filter((copy) => copy.docKind === activeTab).map((copy) => (
               <details key={copy.id} style={{ fontSize: '13px' }}>
@@ -349,7 +357,6 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
                 <RichTextView html={copy.contentHtml} />
               </details>
             ))}
-            {mayEdit ? <div><Button variant="ghost" onClick={() => setTabByMeeting((prev) => ({ ...prev, [meeting.id]: 'related_tasks' }))}>+ Create Task</Button></div> : null}
           </>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
@@ -376,7 +383,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             ) : null}
 
             {activeTasks.length === 0 ? (
-              <EmptyState title="No open Tasks" description="Type a title above, or select a line in Minutes and choose Make Task." />
+              <EmptyState title="No open Tasks" description="Type a title above, or place the cursor on a line in Agenda or Minutes and choose Make Task." />
             ) : (
               <table className="cw-tasks-table" style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid var(--cw-border-subtle)' }}>
                 <thead>
@@ -507,7 +514,13 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   }
 
   // Meetings List View (Upcoming nearest first, Past most recent first)
-  const renderRows = (list: ScheduleItemSummary[]) =>
+  const whoIsIn = (m: ScheduleItemSummary) => {
+    const people = [{ id: m.organizerMembershipId, name: m.organizerDisplayName }, ...m.participants.filter((p) => p.role !== 'organizer' && !p.viaTeam).map((p) => ({ id: p.membershipId, name: p.displayName }))];
+    const others = people.filter((p) => p.id !== viewerMembershipId);
+    const first = others.length < people.length ? 'You' : others.shift()!.name;
+    return !others.length ? (first === 'You' ? 'Only you' : first) : `${first} and ${others.length === 1 ? others[0]!.name : `${others.length} others`}`;
+  };
+  const renderRows = (list: ScheduleItemSummary[], past = false) =>
     list.map((m) => (
       <div
         key={m.id}
@@ -542,8 +555,10 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
               : ''}
           </div>
         </div>
-        <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-          {m.participants.length + 1} participant{m.participants.length === 0 ? '' : 's'}
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 8, fontSize: '12px', color: 'var(--cw-text-secondary)', overflowWrap: 'anywhere' }}>
+          {whoIsIn(m)}
+          {!past && !isRestricted && owedText(m) ? <StatusTag tone="warning">{sendLabel(m).startsWith('Send inv') ? 'Not invited yet' : 'Changes not sent'}</StatusTag> : null}
+          {past && m.hasMinutes === false && m.status !== 'cancelled' ? <StatusTag tone="neutral">No minutes yet</StatusTag> : null}
         </div>
       </div>
     ));
@@ -605,7 +620,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           {filteredPast.length === 0 ? (
             <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>No past Meetings.</div>
           ) : (
-            renderRows(filteredPast)
+            renderRows(filteredPast, true)
           )}
         </div>
       ) : null}

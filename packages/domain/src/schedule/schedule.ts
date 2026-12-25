@@ -66,6 +66,8 @@ export interface ScheduleItemSummary {
   status: ScheduleItemStatus;
   description: string;
   agendaText: string;
+  /** Whether anything is written in the Minutes. Missing in a copy kept from before this was known. */
+  hasMinutes?: boolean;
   location: string;
   linkUrl: string;
   projectId: string | null;

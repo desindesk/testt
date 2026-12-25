@@ -39,18 +39,18 @@ test('plans, edits, sends, deletes and restores an Event, and works with its fil
   await shot(page, info, '01-new-event');
   await panel.getByRole('button', { name: 'Save' }).click();
   await expect(panel).toContainText('Every week, 3 times');
-  await expect(panel).toContainText('Saved changes have not been sent.');
+  await expect(panel).toContainText('1 person has not been invited yet.');
   await page.getByTestId('calendar-view-agenda').click();
   await expect(page.getByTestId('calendar-agenda-view').getByText('Site walk')).toHaveCount(3);
 
   // Nothing leaves before the review.
-  await panel.getByRole('button', { name: 'Send…' }).click();
+  await panel.getByRole('button', { name: 'Send invitations…' }).click();
   await expect(page.getByTestId('send-review')).toContainText('New invitations');
   await expect(page.getByTestId('send-review')).toContainText('client@outside.test');
   await shot(page, info, '02-send-review');
   await page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByTestId('send-review')).toBeHidden();
-  await expect(panel.getByRole('button', { name: 'Send…' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Send invitations…' })).toHaveCount(0);
 
   // Reminder and a real file.
   await panel.getByRole('button', { name: 'Show more' }).click();

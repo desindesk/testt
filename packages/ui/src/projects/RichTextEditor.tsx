@@ -104,12 +104,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
       let block: Node | null = selection.anchorNode;
       while (block && block !== el && !(block instanceof HTMLElement && /^(P|DIV|LI|H[1-6]|BLOCKQUOTE)$/.test(block.tagName))) block = block.parentNode;
       lineRef.current = (chosen || (block === el ? selection.anchorNode.textContent : block?.textContent) || '').split('\n')[0]!.trim();
-      setHasLine(Boolean(lineRef.current));
     };
     document.addEventListener('selectionchange', remember);
     return () => document.removeEventListener('selectionchange', remember);
   }, [lineAction]);
-  const [hasLine, setHasLine] = useState(false);
 
   const emitCurrentHtml = () => {
     const el = editorRef.current;
@@ -295,7 +293,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             onClick={() => { editorRef.current?.focus(); const at = beforeCaret(); document.execCommand('insertText', false, at && at.caret && !/\s$/.test(at.node.data.slice(0, at.caret)) ? ' @' : '@'); watchMention(); }}>@ Mention</Button>
         ) : null}
         {lineAction ? (
-          <Button type="button" disabled={disabled || !hasLine} title={hasLine ? undefined : 'Place the cursor on a line first'} onMouseDown={(e) => e.preventDefault()}
+          <Button type="button" disabled={disabled} title="From the line with the cursor, or an empty one" onMouseDown={(e) => e.preventDefault()}
             onClick={() => lineAction.onRun(lineRef.current)}>{lineAction.label}</Button>
         ) : null}
       </div>
