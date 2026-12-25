@@ -2,7 +2,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { dayWords, ProjectDashboardView, type ProjectDashboardPayload } from '../../packages/ui/src';
+import { dayWords, placeTime, ProjectDashboardView, type ProjectDashboardPayload } from '../../packages/ui/src';
 
 afterEach(cleanup);
 beforeEach(() => localStorage.clear());
@@ -54,4 +54,8 @@ describe('Project Dashboard', () => {
     expect(event).toHaveBeenCalledWith('e');
     expect(dayWords('2027-01-12', new Date(2026, 11, 25))).toBe('on 12 Jan 2027');
   });
+});
+
+it('names the place of a time zone, also under its present name', () => {
+  expect(['Asia/Calcutta', 'America/Argentina/Buenos_Aires', 'UTC', 'Etc/GMT+3'].map((zone) => placeTime(zone, 'GMT'))).toEqual(['Kolkata time', 'Buenos Aires time', 'GMT', 'GMT']);
 });

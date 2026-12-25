@@ -197,7 +197,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'schedule_new',
     category: 'Tasks, Schedule and Meetings',
     title: 'Plan an Event, Meeting or Reminder',
-    summary: 'In Schedule choose New, then Event, Meeting or Reminder, or click an hour in the week. The form opens at the side, so you still see the calendar. When more than two things happen at once, a button such as +2 lists the others.',
+    summary: 'In Schedule choose New, then Event, Meeting or Reminder, or click an hour in the week. An Event is something at a time, such as a site visit. A Meeting also has an agenda and minutes. A Reminder only tells you. The line in the week shows the time now. The form opens at the side, so you still see the calendar. When more than two things happen at once, a button such as +2 lists the others.',
     pages: ['schedule', 'meetings']
   },
   {

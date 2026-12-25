@@ -1654,6 +1654,13 @@ body:has(.ant-float-btn) .cw-chat-composer {
 .cw-month .cw-cal-block { display: block; }
 /* A week needs readable days, so on small screens it scrolls inside its own frame. */
 @media (max-width: 900px) { .cw-week > * { min-width: 720px; } }
+/* With a mouse, + shows on the day under it. A free hour does the same, so seven of them are only noise. */
+@media (hover: hover) {
+  .cw-week-head .ant-btn { opacity: 0; }
+  .cw-week-head :is(:hover > .ant-btn, .ant-btn:focus-visible) { opacity: 1; }
+}
+.cw-week-now { position: absolute; inset-inline: 0; z-index: 2; height: 2px; background: var(--cw-selection); pointer-events: none; }
+.cw-week-now::before { content: ''; position: absolute; inset-inline-start: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: inherit; }
 
 /* ─── One side panel for every record (UX-128, UX-145) ─── */
 @keyframes cw-side-panel-in { from { opacity: 0; transform: translateX(16px); } }
@@ -2083,6 +2090,8 @@ span.cw-project-mark { display: grid !important; place-items: center; color: var
 .cw-sidebar-heading--link:hover { background: var(--cw-bg-hover); }
 .cw-sidebar-heading--link[aria-current='page'] { color: var(--cw-selection-text); }
 .cw-sidebar-heading--link:focus-visible { outline: 2px solid var(--cw-selection); }
+.cw-menu-panel .cw-shared-menu.ant-menu .ant-menu-item:has(.cw-menu-noted) { height: auto; padding-block: 6px; line-height: 1.4; }
+.cw-menu-noted small { display: block; color: var(--cw-text-secondary); font-size: 12px; white-space: normal; }
 .cw-menu-panel .cw-shared-menu.ant-menu .ant-menu-item-divider { margin-block: 4px; }
 @media (hover: none), (pointer: coarse) {
   .cw-view-group :is(.ant-radio-wrapper, .ant-checkbox-wrapper), .cw-overview-list button, .cw-group-row, .cw-project-row { min-height: 44px; }

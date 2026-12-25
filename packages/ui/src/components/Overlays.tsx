@@ -15,6 +15,8 @@ export interface MenuItem {
   clipboardShortcut?: 'C' | 'X' | 'V';
   /** Shown beside the label. The key itself is handled where the item is. */
   hint?: string;
+  /** What it does, under the label. For words that people mix up. */
+  note?: string;
   /** Used seldom, so it waits behind More… at the end of the menu. Its key works all the same. */
   seldom?: boolean;
   /** A line separates items of different groups. */
@@ -66,7 +68,7 @@ function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: Reac
     group = item.group;
     result.push({
       key: item.id,
-      label: item.label,
+      label: item.note ? <span className="cw-menu-noted">{item.label}<small>{item.note}</small></span> : item.label,
       icon: item.icon,
       danger: item.danger,
       disabled: item.disabled,
