@@ -264,7 +264,7 @@ export class OrganisationsService {
         [orgId, canonicalEmail]
       );
       if (activeExisting.rows.length > 0) {
-        throw new DomainError('CONFLICT', 'User is already an active Organisation Member');
+        throw new DomainError('CONFLICT', 'This person is already in your Organisation.');
       }
 
       const existingPending = await tx.query<{ id: string; expires_at: string }>(
@@ -982,7 +982,7 @@ export class OrganisationsService {
       throw new DomainError('NOT_FOUND', 'Former membership not found');
     }
     if (formerRes.rows[0]!.state !== 'former') {
-      throw new DomainError('CONFLICT', 'User is already an active Organisation Member');
+      throw new DomainError('CONFLICT', 'This person is already in your Organisation.');
     }
     return this.inviteMember(auth, orgId, { email: formerRes.rows[0]!.canonical_email });
   }

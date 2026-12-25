@@ -165,6 +165,8 @@ import {
   ProjectTeamWorkspace,
   ProjectsBrowserView,
   folderTrail,
+  Avatar,
+  Facts,
   libraryTrail,
   onlyLibraryFolder,
   leaveGuard,
@@ -3912,7 +3914,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const tipPage = route.view === 'my_work' ? (route.section === 'boards' && route.item ? '' : route.section)
     : route.view === 'projects_browser' ? 'projects'
     : route.view === 'project' ? (route.destination === 'work_space' && !route.dashboardOpen ? 'work_space' : '')
-    : route.view;
+    : route.view === 'contacts' && route.item ? '' : route.view;
   const tipsSeen = onboarding.state?.tipsSeen ?? [];
   const tipKey = onboarding.state?.enabled && !guideOpen && !aiOver && tipPage in PAGE_TIPS && !tipsSeen.includes(tipPage) ? tipPage : null;
   const closeTip = (key: string) => { if (!tipsSeen.includes(key)) onboarding.update({ tipsSeen: [...tipsSeen, key] }); };
@@ -4399,8 +4401,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }
         case 'library': return [{ label: 'Library', onOpen: onlyFolder ? undefined : () => setRoute({ view: 'library' }) }, ...openFolders.map(({ id, name }) => ({ label: name, onOpen: () => setRoute({ view: 'library', folder: id }) })), ...(onlyFolder ? last(onlyFolder.entry.displayName) : [])];
         case 'chat': return last('Chat');
-        case 'people': return [{ label: 'People', onOpen: () => setRoute({ view: 'people' }) }, ...last(route.list === 'teams' ? 'Teams' : 'Members')];
-        case 'contacts': return [{ label: 'Contacts', onOpen: () => setRoute({ view: 'contacts' }) }, ...last(route.list === 'companies' ? 'Companies' : 'People')];
+        case 'people': return [{ label: 'People', onOpen: () => setRoute({ view: 'people' }) }, ...last(route.list === 'teams' ? 'Teams' : route.list === 'manage' ? 'Manage Members' : 'Members')];
+        case 'contacts': return [{ label: 'Contacts', onOpen: () => setRoute({ view: 'contacts' }) }, { label: route.list === 'companies' ? 'Companies' : 'People', onOpen: () => setRoute({ view: 'contacts', list: route.list }) }, ...(route.item ? last((route.list === 'companies' ? selectedCompanyDetails?.company.name : selectedPersonDetails?.person.name) ?? 'Contact') : [])];
         case 'org_settings': return [{ label: 'Organisation Settings', onOpen: () => setRoute({ view: 'org_settings', tab: 'general' }) }, ...last({ general: 'Studio details', connections: 'Connections', billing: 'Subscription & Billing', management: 'Organisation Management' }[route.tab])];
         case 'profile': return [{ label: 'Settings', onOpen: () => setRoute({ view: 'profile', tab: 'preferences' }) }, ...last({ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts' }[route.tab])];
         case 'notifications': return last('Notifications');
@@ -6026,7 +6028,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }
         const safeTab = role !== 'owner' && route.tab === 'management' ? 'general' : route.tab;
         return (
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+          <section className="cw-settings-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
             <h1>{{ general: 'Studio details', connections: 'Connections', billing: 'Subscription & Billing', management: 'Organisation Management' }[safeTab]}</h1>
             {safeTab === 'general' ? (
               <>
@@ -6121,7 +6123,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 isDesktop={Boolean(desktopBridge)}
                 notice={accountNotice}
                 onStatus={setOrgBillingStatus}
-                onManageMembers={() => setRoute({ view: 'people' })}
+                onManageMembers={() => setRoute({ view: 'people', list: 'manage' })}
               />
             ) : (
               <OrganisationManagement
@@ -6152,6 +6154,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             list={route.list ?? 'members'}
             openId={route.item ?? null}
             onOpen={(list, id) => setRoute({ view: 'people', list, item: id ?? undefined })}
+            onMessage={chatClient ? async (accountId) => { const chat = await chatClient.api.create({ kind: 'direct', accountId }); setRoute({ view: 'chat', conversationId: chat.id }); } : undefined}
             actions={{
               listActiveMembers: (q) => webApiClient.listActiveMembers(q),
               getMemberDetails: (id) => webApiClient.getMemberDetails(id),
@@ -6189,7 +6192,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
       case 'profile':
         return (
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+          <section className="cw-settings-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
             <div
               style={{
                 display: 'flex',
@@ -6203,25 +6206,15 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             </div>
             {route.tab === 'info' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-                <section
-                  data-testid="profile-photo-section"
-                  style={{
-                    border: '1px solid var(--cw-border-subtle)',
-                    background: 'var(--cw-bg-surface)',
-                    borderRadius: 'var(--cw-radius-lg)',
-                    padding: 'var(--cw-space-5)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px'
-                  }}
-                >
-                  <strong style={{ fontSize: '15px' }}>Profile Photo</strong>
+                <section data-testid="profile-photo-section" className="cw-settings-card">
+                  <h2>Photo</h2>
                   <ImageAssetPicker
                     kind="avatar"
                     label="Profile Photo"
                     currentUrl={myProfile?.avatarUrl ?? null}
                     canEdit={!isOffline && orgLifecycle === 'active'}
-                    emptyHint="No profile photo set. Your initials appear in the global header."
+                    emptyHint="Your initials show until you choose a photo."
+                    emptyMark={<Avatar name={profileName || userEmail} size={56} />}
                     testIdPrefix="profile-avatar"
                     onSave={async (nextAvatarUrl) => {
                       const updated = await webApiClient.updateMyProfile({
@@ -6248,7 +6241,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   </div>
                 ) : null}
                 <StructuredFormWrapper
-                  title="Profile Information"
+                  title="About you"
                   editing={editingProfile}
                   saving={savingProfile}
                   canEdit={!isOffline && orgLifecycle === 'active'}
@@ -6290,9 +6283,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                           saveOfflineSessionHint({ ...existingHint, displayName: updated.displayName });
                         }
                         setEditingProfile(false);
+                        showToast('Your details are saved.');
                       })
                       .catch((err) => {
-                        setProfileError(err instanceof Error ? err.message : 'Unable to save profile.');
+                        setProfileError(err instanceof Error ? err.message : 'Your details could not be saved. Try again.');
                       })
                       .finally(() => setSavingProfile(false));
                   }}
@@ -6323,40 +6317,18 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                         onChange={(e) => setDraftPhone(e.target.value)}
                       />
                       <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                        <strong>Email:</strong> {userEmail} (managed in Account & Security)
+                        <strong>Email:</strong> {userEmail}. You change it in Account & Security.
                       </div>
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '14px' }}>
-                      <div><strong>Name:</strong> {profileName}</div>
-                      <div><strong>Designation:</strong> {profileDesignation || '—'}</div>
-                      <div><strong>Phone:</strong> {profilePhone || '—'}</div>
-                      <div><strong>Email:</strong> {userEmail}</div>
-                    </div>
+                    <Facts quiet rows={[['Name', profileName], ['Designation', profileDesignation], ['Phone', profilePhone], ['Email', userEmail]]} />
                   )}
                 </StructuredFormWrapper>
 
-                <section
-                  style={{
-                    border: '1px solid var(--cw-border-subtle)',
-                    background: 'var(--cw-bg-surface)',
-                    borderRadius: 'var(--cw-radius-lg)',
-                    padding: 'var(--cw-space-5)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
-                    fontSize: '14px'
-                  }}
-                >
-                  <strong style={{ fontSize: '15px' }}>Organisation Information (Read-only)</strong>
-                  <div><strong>Extension:</strong> {myProfile?.extension || '—'}</div>
-                  <div><strong>Employee ID:</strong> {myProfile?.employeeId || '—'}</div>
-                  <div>
-                    <strong>Teams:</strong>{' '}
-                    {myProfile && myProfile.teams.length > 0
-                      ? myProfile.teams.map((t) => t.name).join(', ')
-                      : 'None'}
-                  </div>
+                <section className="cw-settings-card">
+                  <h2>Set by your studio</h2>
+                  <p>An Admin or Owner changes these on the People page.</p>
+                  <Facts quiet rows={[['Extension', myProfile?.extension], ['Employee ID', myProfile?.employeeId], ['Teams', myProfile?.teams.map((t) => t.name).join(', ') || 'In no Team']]} />
                 </section>
               </div>
             ) : route.tab === 'notifications' ? (
@@ -6382,16 +6354,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       style={{ width: 'min(100%, 320px)', marginBottom: 'var(--cw-space-3)', padding: '6px 10px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-control)', background: 'var(--cw-bg-surface)', color: 'var(--cw-text-primary)', font: 'inherit' }}
                     />
                     {shortcutPreferenceError ? <p role="alert">Could not save this shortcut. Choose an available key and try again.</p> : null}
-                    {(Object.keys(workspaceShortcuts) as WorkspaceShortcut[]).filter((command) => {
+                    <div className="cw-keys">{(Object.keys(workspaceShortcuts) as WorkspaceShortcut[]).filter((command) => {
                       const needle = shortcutQuery.trim().toLowerCase();
                       return !needle || `${workspaceShortcuts[command].label} ${workspaceShortcuts[command].scope} ${workspaceShortcutLabel(command)}`.toLowerCase().includes(needle);
                     }).map((command) => (
-                      <div key={command} style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center', marginBottom: 'var(--cw-space-2)' }}>
-                        <label htmlFor={`shortcut-${command}`} style={{ minWidth: '240px' }}>{workspaceShortcuts[command].label}</label>
+                      <React.Fragment key={command}>
+                        <label htmlFor={`shortcut-${command}`}>{workspaceShortcuts[command].label}</label>
                         <ShortcutKeySelect command={command} value={currentShortcutKey(command) ?? ''} onChoose={chooseShortcutKey} />
-                        <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{workspaceShortcuts[command].scope}</span>
-                      </div>
-                    ))}
+                        <span>{workspaceShortcuts[command].scope}</span>
+                      </React.Fragment>
+                    ))}</div>
                     {(() => {
                       const needle = shortcutQuery.trim().toLowerCase();
                       const fixedMatches = fixedShortcuts.filter((shortcut) =>
@@ -6399,15 +6371,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       return fixedMatches.length ? (
                     <>
                     <h3 style={{ fontSize: '13px', margin: 'var(--cw-space-4) 0 var(--cw-space-2)' }}>Fixed keys</h3>
-                    <ul style={{ listStyle: 'none', margin: '0 0 var(--cw-space-3)', padding: 0, display: 'grid', gap: '6px', fontSize: '13px' }}>
+                    <div className="cw-keys" style={{ marginBottom: 'var(--cw-space-3)' }}>
                       {fixedMatches.map((shortcut) => (
-                        <li key={shortcut.label}>
-                          <strong style={{ fontWeight: 500 }}>{shortcut.label}</strong>{' '}
-                          <kbd>{/Mac/.test(navigator.platform) ? shortcut.mac : shortcut.windows}</kbd>
-                          <span style={{ color: 'var(--cw-text-secondary)' }}> · {shortcut.scope}</span>
-                        </li>
+                        <React.Fragment key={shortcut.label}>
+                          <span>{shortcut.label}</span><span><kbd>{/Mac/.test(navigator.platform) ? shortcut.mac : shortcut.windows}</kbd></span><span>{shortcut.scope}</span>
+                        </React.Fragment>
                       ))}
-                    </ul>
+                    </div>
                     </>
                       ) : null;
                     })()}
@@ -6429,10 +6399,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   }}
                   onRestart={restartGuide}
                 />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-                  <strong style={{ fontSize: '14px' }}>Appearance</strong>
+                <section className="cw-settings-card">
+                  <h2>Appearance</h2>
                   <AppearanceSwitcher value={appearance} onChange={setAppearance} />
-                </div>
+                </section>
                 {import.meta.env.DEV ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
                     <strong style={{ fontSize: '14px' }}>Development Demo Data</strong>
@@ -6453,11 +6423,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   </div>
                 ) : null}
                 {persistenceDiag ? (
-                  <ContextualState
-                    kind="partial"
-                    title="Offline work in this browser"
-                    message={persistenceDiag.indexedDbSupported ? persistenceDiag.limitationNote : 'This browser cannot keep offline work. Stay online, or use the desktop app.'}
-                  />
+                  <section className="cw-settings-card">
+                    <h2>Offline work in this browser</h2>
+                    <p>{persistenceDiag.indexedDbSupported ? persistenceDiag.limitationNote : 'This browser cannot keep offline work. Stay online, or use the desktop app.'}</p>
+                  </section>
                 ) : null}
               </div>
             ) : (
@@ -6534,7 +6503,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
       case 'help':
         return <HelpPage role={role} restricted={orgLifecycle === 'restricted'} topic={route.topic} onOpen={(topic) => setRoute({ view: 'help', topic })} onGo={setRoute}
-          guideDisabled={!onboarding.state || isOffline} onRestartGuide={restartGuide} />;
+          guideDisabled={!onboarding.state || isOffline} onRestartGuide={restartGuide} onAsk={isOffline ? undefined : (question) => void submitQuery(question)} />;
 
       case 'library': {
         const editableProjOptions = projects

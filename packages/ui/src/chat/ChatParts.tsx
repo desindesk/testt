@@ -16,8 +16,8 @@ export const initials = (name: string) => {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts.at(-1)![0] : parts[0]?.[1] ?? '')).toUpperCase() || '?';
 };
 
-export const Avatar: React.FC<{ name: string; size?: number }> = ({ name, size = 36 }) => (
-  <AntAvatar size={size} className="cw-chat-avatar" aria-hidden="true" style={{ backgroundColor: 'var(--cw-avatar-bg)', fontSize: size * 0.36, flexShrink: 0 }}>
+export const Avatar: React.FC<{ name: string; size?: number; photo?: string | null }> = ({ name, size = 36, photo }) => (
+  <AntAvatar size={size} src={photo || undefined} className="cw-chat-avatar" aria-hidden="true" style={{ backgroundColor: 'var(--cw-avatar-bg)', fontSize: size * 0.36, flexShrink: 0 }}>
     {initials(name)}
   </AntAvatar>
 );

@@ -221,7 +221,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         <Input
           type="search"
           aria-label="Search Project Contacts"
-          placeholder="Search by Name, Company, Designation, or Project Role…"
+          placeholder="Search by name, company or role"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           style={{ flex: '1 1 240px', fontSize: '13px' }}
@@ -389,7 +389,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
                 <>
                   <Input
                     type="text"
-                    placeholder="Designation (optional)"
+                    placeholder="Role, such as Contractor (optional)"
                     value={newDesignation}
                     onChange={(e) => setNewDesignation(e.target.value)}
                     

@@ -17,7 +17,7 @@ export type WorkspaceRoute = (
   | { view: 'chat'; conversationId?: string; messageId?: string | null }
   | { view: 'project'; origin?: 'my_work' | 'projects'; projectId: string; destination: ProjectDestination; dashboardOpen: boolean; item?: string; folder?: string }
   | { view: 'library'; item?: string; folder?: string }
-  | { view: 'people'; list?: 'members' | 'teams'; item?: string }
+  | { view: 'people'; list?: 'members' | 'teams' | 'manage'; item?: string }
   | { view: 'contacts'; list?: 'people' | 'companies'; item?: string }
   | { view: 'org_settings'; tab: OrgSettingsTab }
   | { view: 'profile'; tab: ProfileTab }
@@ -54,7 +54,7 @@ export function pathOfRoute(route: WorkspaceRoute): string {
       case 'projects_browser': return '/projects';
       case 'project': return route.dashboardOpen ? join('projects', route.projectId, 'dashboard') : join('projects', route.projectId, PROJECT_PATHS[route.destination], route.item);
       case 'chat': return join('chat', route.conversationId, route.conversationId ? route.messageId : null);
-      case 'people': return join('people', route.list === 'teams' ? 'teams' : null, route.item);
+      case 'people': return join('people', route.list === 'teams' || route.list === 'manage' ? route.list : null, route.item);
       case 'contacts': return join('contacts', route.list === 'companies' ? 'companies' : null, route.item);
       case 'org_settings': return join('org-settings', route.tab);
       case 'profile': return join('profile', route.tab);
@@ -93,7 +93,7 @@ export function routeOfPath(raw: string): WorkspaceRoute | null {
     }
     case 'chat': return { view: 'chat', conversationId: isId(a), messageId: isId(b) ?? null };
     case 'library': return { view: 'library', item: isId(a), ...(folder ? { folder } : {}) };
-    case 'people': return { view: 'people', list: a === 'teams' ? 'teams' : 'members', item: isId(a === 'teams' ? b : a) };
+    case 'people': return a === 'manage' ? { view: 'people', list: 'manage' } : { view: 'people', list: a === 'teams' ? 'teams' : 'members', item: isId(a === 'teams' ? b : a) };
     case 'contacts': return { view: 'contacts', list: a === 'companies' ? 'companies' : 'people', item: isId(a === 'companies' || a === 'people' ? b : a) };
     case 'org-settings': return { view: 'org_settings', tab: a === 'subscription-and-billing' ? 'billing' : ORG_TABS.find((id) => id === a) ?? 'general' };
     case 'profile': return { view: 'profile', tab: PROFILE_TABS.find((id) => id === a) ?? 'info' };

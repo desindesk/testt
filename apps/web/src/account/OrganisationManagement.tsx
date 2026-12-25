@@ -111,7 +111,8 @@ export const OrganisationManagement: React.FC<{
       {status ? <div data-testid="org-management-status"><SemanticBanner tone={status.tone} announce title={status.text} /></div> : null}
 
       <section style={settingsCard} aria-labelledby="own-list">
-        <h2 id="own-list" style={{ margin: 0, fontSize: '15px' }}>Organisation ownership</h2>
+        <h2 id="own-list" style={{ margin: 0, fontSize: '15px' }}>Owners</h2>
+        <p style={{ ...muted, margin: 0 }}>An Owner can do everything an Admin can, and also add other Owners. The person you choose has to accept.</p>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, width: '100%', display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
           {owners.map((owner) => (
             <li key={owner.membershipId} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>

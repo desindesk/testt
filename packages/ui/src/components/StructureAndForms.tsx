@@ -116,6 +116,13 @@ export const ContextualState: React.FC<{
  * Explicit Edit -> Save / Cancel, preserving uncommitted edits on failed Save,
  * and asking before the person leaves the page with unsaved changes.
  */
+/** What is known about one thing, each name beside its value. With `quiet`, a missing value says so; without it, the row is left out. */
+export const Facts: React.FC<{ rows: ReadonlyArray<readonly [string, React.ReactNode]>; quiet?: boolean; testId?: string }> = ({ rows, quiet, testId }) => (
+  <dl className="cw-facts" data-testid={testId}>
+    {rows.filter(([, value]) => quiet || value).map(([name, value]) => <React.Fragment key={name}><dt>{name}</dt><dd>{value || <span className="cw-quiet">Not set</span>}</dd></React.Fragment>)}
+  </dl>
+);
+
 export const StructuredFormWrapper: React.FC<{
   title: string;
   editing: boolean;

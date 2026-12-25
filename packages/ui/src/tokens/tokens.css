@@ -1581,6 +1581,43 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 [data-testid='search-results'] h3 span { font-weight: 400; color: var(--cw-text-secondary); }
 
 /* ─── Files: one list with one sticky heading and light folder rows (UX-106) ─── */
+/* ─── People, Contacts, Settings: one row of tools, facts, and cards of one width ─── */
+.cw-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cw-page-head > h1 { margin-inline-end: 4px; }
+.cw-page-head > .cw-find.ant-input-affix-wrapper { flex: 0 1 280px; }
+.cw-page-head > .cw-page-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+.cw-facts { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 13px; }
+.cw-facts > dt { color: var(--cw-text-secondary); }
+.cw-facts > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cw-facts > dd .ant-btn-link { height: auto; padding: 0; }
+.cw-person-list { border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); overflow: hidden; }
+.cw-person-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; box-sizing: border-box; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--cw-border-subtle); background: transparent; color: var(--cw-text-primary); font: inherit; font-size: 13px; text-align: start; }
+.cw-person-row:last-child { border-bottom: 0; }
+button.cw-person-row { cursor: pointer; }
+button.cw-person-row:hover { background: var(--cw-bg-hover); }
+button.cw-person-row:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: -2px; }
+.cw-person-row[data-open='true'] { background: var(--cw-selection-bg); }
+.cw-person-text { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.cw-person-text > strong { font-size: 14px; font-weight: 500; }
+.cw-person-text > span { color: var(--cw-text-secondary); font-size: 12px; }
+.cw-settings-page { max-width: 860px; }
+.cw-settings-card { display: flex; flex-direction: column; gap: 10px; padding: var(--cw-space-5); border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); font-size: 13px; }
+.cw-settings-card > h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.cw-settings-card > .ant-segmented { align-self: flex-start; }
+.cw-settings-card > p { margin: 0; color: var(--cw-text-secondary); }
+.cw-help-subjects { display: flex; flex-wrap: wrap; gap: 8px; }
+.cw-help-subjects > button { min-height: 34px; padding: 4px 14px; border: 1px solid var(--cw-border-separation); border-radius: 999px; background: var(--cw-bg-surface); color: var(--cw-text-primary); font: inherit; font-size: 13px; cursor: pointer; }
+.cw-help-subjects > button:hover { background: var(--cw-bg-hover); }
+.cw-help-subjects > button[aria-pressed='true'] { border-color: var(--cw-selection); background: var(--cw-selection-bg); color: var(--cw-selection-text); font-weight: 600; }
+.cw-help-subjects > button:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 2px; }
+.cw-keys { display: grid; grid-template-columns: minmax(180px, 280px) minmax(120px, auto) minmax(0, 1fr); align-items: center; gap: 8px 16px; font-size: 13px; }
+.cw-keys > span:nth-child(3n) { color: var(--cw-text-secondary); font-size: 12px; }
+@media (max-width: 768px) {
+  .cw-page-head > .cw-find.ant-input-affix-wrapper { flex: 1 1 100%; }
+  .cw-facts { grid-template-columns: minmax(84px, 110px) minmax(0, 1fr); }
+  .cw-keys { grid-template-columns: minmax(0, 1fr) auto; }
+  .cw-keys > span:nth-child(3n) { display: none; }
+}
 .cw-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cw-space-2); }
 .cw-ws-list { max-height: calc(100dvh - var(--cw-header-height) - 24px); overflow: auto; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); font-size: 13px; }
 /* Every row has one height, because a long list draws only the rows in view. */

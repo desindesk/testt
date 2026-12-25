@@ -51,7 +51,6 @@ export const PAGE_TIPS: Record<string, string> = {
   projects: 'Click the name or the picture of a Project to open it. Right-click it for more actions.',
   work_space: 'Set a Stage and progress beside each file. Your files stay in your own storage.',
   library: 'Library holds files the whole studio reuses, such as standards and templates.',
-  people: 'See who is in your studio and which Teams they belong to.',
   contacts: 'Keep clients, consultants and suppliers here. Contacts cannot sign in or see your Projects.',
   boards: 'Collect references and ideas on a Board. A Board is private until you share it.',
   tasks: 'Choose the circle beside a Task when it is done. Undo brings it back.',

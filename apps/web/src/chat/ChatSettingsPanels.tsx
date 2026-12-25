@@ -5,7 +5,7 @@ import { getChatOrgSettings, updateChatOrgSettings, type ChatClient, type ChatOr
 import { Select, Checkbox } from 'antd';
 
 const panel: React.CSSProperties = {
-  display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', padding: 'var(--cw-space-4)', fontSize: '13px',
+  display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', padding: 'var(--cw-space-5)', fontSize: '13px',
   border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-lg)', background: 'var(--cw-bg-surface)'
 };
 const row: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center' };

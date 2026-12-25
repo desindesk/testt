@@ -326,4 +326,5 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **Boards (page 11) and pins:** UX items 37 to 39. `freePlace.ts` finds the place of a new item. `tests/e2e/boards-page.spec.ts`.
 - **Chat (page 12):** UX items 40 to 42. `tests/e2e/chat-page.spec.ts`.
 - **Library (page 13):** UX items 43 to 45, over UX 34.2. `LibraryView.tsx` uses the parts of the Files page. `tests/e2e/library-page.spec.ts`.
-- **Next:** the walk goes on with People, Contacts, Settings and Help.
+- **People, Contacts, Settings, Help (pages 14 to 17):** UX items 46 to 49. `tests/e2e/people-settings-help.spec.ts`. The walk through all pages is complete.
+- **Next:** owner acceptance, and what needs accounts from outside (KNOWN-ISSUES).

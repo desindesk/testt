@@ -239,16 +239,35 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'contacts_reach',
     category: 'People and Contacts',
     title: 'Call or write to a Contact',
-    summary: 'Contacts shows the phone number and email in the list. Choose one to call or write, or the copy button beside it. Search also finds a number or a company.',
+    summary: 'Contacts shows the phone number and email in the list. Choose one to call or write, or the copy button beside it. Search also finds a number or a company. An open Contact has Edit, and Archive, Report duplicate and more under the three dots. Archive can be undone.',
     pages: ['contacts'],
     targetRoute: { view: 'contacts' },
     targetLabel: 'Open Contacts'
   },
   {
+    id: 'invite_people',
+    category: 'People and Contacts',
+    title: 'Invite people and write to them',
+    summary: 'Admins and Owners choose Invite Member on the People page. Put a comma between several addresses. Each person gets an email with a link and joins as a Member. Manage Members, Invitations shows who has not joined yet, and sends the email again. Choose a person in the list to see their phone, email and Teams, and choose Message to open a chat.',
+    pages: ['people'],
+    targetRoute: { view: 'people' },
+    targetLabel: 'Open People'
+  },
+  {
+    id: 'rename_studio',
+    category: 'Your account and settings',
+    title: 'Change the name or logo of your studio',
+    summary: 'Admins and Owners open Organisation Settings, Studio details, and choose Rename or Choose Logo. Everyone in the studio sees it at once. Contact details, Stages and the download of all data are on the same page.',
+    pages: ['org_settings'],
+    roles: ['owner', 'admin'],
+    targetRoute: { view: 'org_settings', tab: 'general' },
+    targetLabel: 'Open Studio details'
+  },
+  {
     id: 'people_permissions',
     category: 'People and Contacts',
     title: 'Roles, and access to Projects',
-    summary: 'A role (Member, Admin or Owner) is changed in People, Manage Members, in the menu of a person. It decides who runs the studio. Access to a Project is set in that Project, on its Team page.',
+    summary: 'Admins and Owners change a role in People, Manage Members, in the menu of a person, and Undo takes it back. Owners are added in Organisation Settings, Organisation Management. The list of People shows who is an Owner or Admin. A role decides who runs the studio. Access to a Project is set in that Project, on its Team page.',
     pages: ['people', 'team'],
     targetRoute: { view: 'people' },
     targetLabel: 'Open People'

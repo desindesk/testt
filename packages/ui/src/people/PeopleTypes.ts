@@ -195,9 +195,11 @@ export interface PeopleWorkspaceProps {
   currentUserRole: OrganisationRole;
   isOffline: boolean;
   /** The open list and record, from the address. */
-  list: 'members' | 'teams';
+  list: 'members' | 'teams' | 'manage';
   openId: string | null;
-  onOpen: (list: 'members' | 'teams', id: string | null) => void;
+  onOpen: (list: 'members' | 'teams' | 'manage', id: string | null) => void;
+  /** Opens the chat with this person. */
+  onMessage?: (accountId: string) => Promise<void>;
   actions: PeopleWorkspaceActions;
   onMyProfileUpdated?: (updated: MemberDetailsViewModel) => void;
 }

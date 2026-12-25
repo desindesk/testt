@@ -56,7 +56,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     const invPayload = (await invOutbox.json()) as { invitationToken: string };
 
     // Pending invitee must NOT appear in active Members directory yet
-    await page.getByTestId('back-to-people-btn').click();
+    await page.getByTestId('page-nav').getByRole('button', { name: 'People', exact: true }).click();
     await expect(
       page.locator('[data-testid^="member-row-"]').filter({ hasText: 'kiran.p2@atlas.test' })
     ).toHaveCount(0);
