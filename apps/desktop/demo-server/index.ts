@@ -22,7 +22,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { DatabaseService, JsonWebKeyWithKid, createConfiguredNestApp } from '@cwos/api';
-import { STUDIO_ORGS } from '../main/populate/studio-list';
+import { STUDIO_ORGS, uuid } from '../main/populate/studio-list';
 import { buildPopulatedAccounts, POPULATED_PASSWORD, seedStudioPopulateDatabase } from './studio-populate-seed';
 import { fillPopulatedStudios, type LinkedSample } from './studio-populate-fill';
 
@@ -376,6 +376,10 @@ export async function startLocalDemoServer(
   if (populated && !fs.existsSync(samplesFile)) {
     const names = new Map(buildPopulatedAccounts().map((p) => [p.email, users[p.email]!.userId]));
     const linked = await fillPopulatedStudios(apiUrl, (email, name) => issueToken(names.get(email)!, email, name), options.onProgress ?? (() => undefined));
+    // Everything was made just now. Real work lies further back in some Projects than in others.
+    const DAYS = [0, 1, 0, 3, 9, 1, 16, 0, 5, 2, 24, 12, 1, 40, 60, 0, 6, 2, 0, 13, 30, 0, 4, 1, 19];
+    for (const [i, days] of DAYS.entries()) for (const [table, column, own] of [['projects', 'updated_at', 'id'], ['continuity_task_records', 'updated_at', 'project_id'], ['project_notes', 'updated_at', 'project_id'], ['continuity_schedule_items', 'updated_at', 'project_id'], ['source_inclusions', 'modified_at_source', 'project_id'], ['section_file_contexts', 'updated_at', 'inclusion_id']] as const)
+      if (days) await db.query(`UPDATE ${table} SET ${column} = now() - make_interval(days => $2) WHERE ${own === 'inclusion_id' ? 'inclusion_id IN (SELECT id FROM source_inclusions WHERE project_id = $1)' : `${own} = $1`}`, [uuid('d0000001', i + 1), days]);
     // Written last: a studio that was filled only in part is made anew at the next start.
     fs.writeFileSync(samplesFile, JSON.stringify(linked), 'utf8');
   }

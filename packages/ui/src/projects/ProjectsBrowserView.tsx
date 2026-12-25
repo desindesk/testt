@@ -19,6 +19,7 @@ import { FilterChips, ViewPanel } from '../components/ViewPanel';
 import { ExplorerTile, FindField, FolderMark, FoldChoice, LayoutChoice, OpenButton, ShowChoice } from '../explorer/Explorer';
 import { ProjectMark } from '../explorer/ProjectMark';
 import type { ProjectFacts, ProjectsViewPreferences } from '../explorer/projectFacts';
+import { changedWords } from '../components/dateTime';
 import { EditProjectDialog } from './EditProjectDialog';
 import { STORAGE_NAMES } from './FileParts';
 import type { ProjectBrowserItem, ProjectLifecycleState, ProjectSectionModel, ProjectSubsectionModel } from './ProjectsTypes';
@@ -344,7 +345,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
   const facts1 = (project: ProjectBrowserItem) => {
     const storage = view.showStorage ? facts?.get(project.id)?.storage.map((kind) => STORAGE_NAMES[kind] ?? kind).join(', ') : undefined;
-    return { description: view.showDescription ? project.description || undefined : undefined, storage: storage || undefined };
+    const changedAt = project.lifecycle === 'trashed' ? null : facts?.get(project.id)?.changedAt;
+    return { description: view.showDescription ? project.description || undefined : undefined, storage: storage || undefined, changed: changedAt ? changedWords(changedAt) : undefined };
   };
   const waiting = (project: ProjectBrowserItem) => (project.syncState && project.syncState !== 'server_accepted' ? <span data-testid={`project-pending-sync-${project.id}`}><StatusPill tone="warning">Not sent yet</StatusPill></span> : null);
   const tools = (label: string, items: MenuItem[], pin?: ProjectBrowserItem) => (
@@ -363,7 +365,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const renderRow = (row: Row) => {
     if ('project' in row) {
       const { project, depth } = row;
-      const { description, storage } = facts1(project);
+      const { description, storage, changed } = facts1(project);
       return (
         <div key={project.id} role="row" aria-level={depth + 1} aria-selected={selected.includes(project.id)} className="cw-pinnable-row cw-project-row" data-row={project.id} data-testid={`project-row-${project.id}`} style={{ '--cw-depth': depth } as React.CSSProperties} {...projectEvents(project)}>
           <div role="gridcell" className="cw-project-main">
@@ -372,6 +374,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
             {waiting(project)}
           </div>
           {storage ? <div role="gridcell" className="cw-project-storage" data-testid={`project-storage-${project.id}`}>{storage}</div> : null}
+          {changed ? <div role="gridcell" className="cw-project-changed" data-testid={`project-changed-${project.id}`}>{changed}</div> : null}
           {tools(`More actions for ${project.name}`, projectMenu(project), project)}
         </div>
       );
@@ -393,9 +396,9 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const renderTile = (row: Row) => {
     if ('project' in row) {
       const { project } = row;
-      const { description, storage } = facts1(project);
+      const { description, storage, changed } = facts1(project);
       return <ExplorerTile key={project.id} id={project.id} kind="project" name={project.name} testId={`project-row-${project.id}`} selected={selected.includes(project.id)} icon={<ProjectMark name={project.name} url={project.thumbnailUrl} large />}
-        note={narrowed ? whereIs(project) : undefined} marks={waiting(project)} tools={tools(`More actions for ${project.name}`, projectMenu(project), project)}
+        note={narrowed ? whereIs(project) : changed} marks={waiting(project)} tools={tools(`More actions for ${project.name}`, projectMenu(project), project)}
         description={description ? <span title={description}>{description}</span> : undefined} storage={storage} {...projectEvents(project)} {...(project.lifecycle === 'trashed' ? {} : {
           onClick: (event: React.MouseEvent<HTMLDivElement>) => {
             // As in the list: the picture and the name open, the space around them chooses.

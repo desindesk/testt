@@ -34,3 +34,11 @@ export function dayWords(startsAt: string, now: Date): string {
   const words = away <= 0 ? 'today' : away === 1 ? 'tomorrow' : away > 6 ? `on ${formatDate(date)}` : `on ${day(date).toLocaleDateString('en-GB', { weekday: 'long' })}`;
   return allDay ? words : `${words}, ${formatTime(startsAt)}`;
 }
+
+/** "Changed today", "Changed yesterday", or the date. */
+export const changedWords = (at: string) => {
+  const day = localDateTime(at).slice(0, 10), now = new Date();
+  if (day === localDateTime(now).slice(0, 10)) return 'Changed today';
+  now.setDate(now.getDate() - 1);
+  return day === localDateTime(now).slice(0, 10) ? 'Changed yesterday' : `Changed ${formatDate(day)}`;
+};

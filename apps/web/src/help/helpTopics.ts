@@ -58,7 +58,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'project_facts',
     category: 'Projects and files',
     title: 'The Projects page',
-    summary: 'Projects stand in their Sections. Click the name or the picture of a Project to open it, and the arrow of a Section to fold it. Right-click a Project, or use its three dots, to pin, rename, change the cover, archive or move it to Trash. Description and Storage are off at first: turn them on under View. Renaming a Project does not rename its folder.',
+    summary: 'Projects stand in their Sections. Click the name or the picture of a Project to open it, and the arrow of a Section to fold it. Right-click a Project, or use its three dots, to pin, rename, change the cover, archive or move it to Trash. Each Project says when something in it last changed, such as a file, a Task or a Note. Description and Storage are off at first: turn them on under View. Renaming a Project does not rename its folder.',
     pages: ['projects']
   },
   {

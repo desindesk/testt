@@ -13,6 +13,15 @@ test('Projects: Sections are offered once, the last Projects are at hand, and a 
   await expect(page.getByRole('heading', { name: 'Birch Court' })).toBeVisible();
   await page.goto('/projects');
 
+  // Each Project says when it last changed. The name of a studio takes two lines before anything of it is cut.
+  await expect(page.getByTestId(`project-changed-${ids[0]}`)).toHaveText('Changed today');
+  const named = page.getByTestId('global-org-name');
+  await named.evaluate((node) => { node.textContent = 'Meridian Architecture Studio'; });
+  const cut = await named.evaluate((node) => [node.scrollHeight - node.clientHeight, node.scrollWidth - node.clientWidth]);
+  expect(Math.max(...cut)).toBeLessThanOrEqual(1);
+  expect(Math.round((await page.locator('.cw-shell-header').boundingBox())!.height)).toBe(64);
+  await named.evaluate((node) => { node.textContent = 'Page Studio'; });
+
   // Without Sections it says what they are for. Closing it is remembered.
   await expect(page.getByTestId('offer-sections')).toContainText('for example Residential or Interiors');
   await expect(page.getByTestId('recent-projects')).toHaveCount(0);

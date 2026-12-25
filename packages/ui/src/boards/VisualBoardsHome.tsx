@@ -13,7 +13,7 @@ import { ListStatus, type ListLoadState } from '../components/Loading';
 import { Dialog, PopoverMenu } from '../components/Overlays';
 import { showToast } from '../components/Toast';
 import { BoardsIcon } from '../components/Icons';
-import { formatDate, localDateTime } from '../components/dateTime';
+import { changedWords } from '../components/dateTime';
 import { BoardPicture } from './BoardPicture';
 import { ContextualState } from '../components/StructureAndForms';
 import { Input } from 'antd';
@@ -355,11 +355,4 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
   );
 };
 
-/** "Changed today", "Changed yesterday", or the date. */
-const changedWords = (at: string) => {
-  const day = localDateTime(at).slice(0, 10), now = new Date();
-  if (day === localDateTime(now).slice(0, 10)) return 'Changed today';
-  now.setDate(now.getDate() - 1);
-  return day === localDateTime(now).slice(0, 10) ? 'Changed yesterday' : `Changed ${formatDate(day)}`;
-};
 const searchHitsIsEmpty = (query: string) => query.trim() === '';

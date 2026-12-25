@@ -340,7 +340,7 @@ export class ProjectsService {
   async listProjectFacts(auth: AuthenticatedRequestContext) {
     const actor = this.policy.toActorContext(auth);
     const ids = (await this.listAccessibleProjects(auth)).projects.map((project) => project.id);
-    const [owners, files, storage] = await Promise.all([
+    const [owners, files, storage, changes] = await Promise.all([
       this.db.query<{ id: string; name: string }>(
         `SELECT p.id, a.display_name AS name FROM projects p
            JOIN memberships m ON m.id = p.creator_membership_id AND m.org_id = p.org_id
@@ -361,8 +361,19 @@ export class ProjectsService {
         `SELECT DISTINCT si.project_id, sc.provider_kind AS kind, sc.connection_state AS state
            FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
           WHERE si.org_id = $1 AND si.project_id = ANY($2::uuid[]) AND si.section_scope = 'work_space'
-            AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL`, [actor.orgId, ids])
+            AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL`, [actor.orgId, ids]),
+      // A file whose own date lies in the future counts as changed now.
+      this.db.query<{ id: string; changed_at: string }>(
+        `SELECT id, LEAST(now(), max(at))::text AS changed_at FROM (
+           SELECT id, updated_at AS at FROM projects WHERE org_id = $1 AND id = ANY($2::uuid[])
+           UNION ALL SELECT project_id, max(updated_at) FROM continuity_task_records WHERE org_id = $1 AND project_id = ANY($2::uuid[]) GROUP BY project_id
+           UNION ALL SELECT project_id, max(updated_at) FROM project_notes WHERE org_id = $1 AND project_id = ANY($2::uuid[]) GROUP BY project_id
+           UNION ALL SELECT project_id, max(updated_at) FROM continuity_schedule_items WHERE org_id = $1 AND project_id = ANY($2::uuid[]) GROUP BY project_id
+           UNION ALL SELECT si.project_id, max(GREATEST(si.modified_at_source, c.updated_at)) FROM source_inclusions si LEFT JOIN section_file_contexts c ON c.inclusion_id = si.id AND c.org_id = si.org_id
+                      WHERE si.org_id = $1 AND si.project_id = ANY($2::uuid[]) AND NOT si.hidden_from_section GROUP BY si.project_id) x
+          GROUP BY id`, [actor.orgId, ids])
     ]);
+    const changedOf = new Map(changes.rows.map((row) => [row.id, new Date(row.changed_at).toISOString()]));
     const ownerOf = new Map(owners.rows.map((row) => [row.id, row.name]));
     const filesOf = groupBy(files.rows, (row) => row.project_id);
     const storageOf = groupBy(storage.rows, (row) => row.project_id);
@@ -378,6 +389,7 @@ export class ProjectsService {
           files: rows.reduce((sum, row) => sum + row.count, 0),
           complete: rows.reduce((sum, row) => sum + (row.complete ? row.count : 0), 0),
           stages: [...stages].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+          changedAt: changedOf.get(projectId) ?? null,
           storage: [...new Set(places.map((row) => row.kind))].sort(),
           storageReady: places.every((row) => row.state === 'connected')
         };

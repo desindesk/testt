@@ -1307,8 +1307,8 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
 /* Ant Design wraps button content once more; that wrapper has to shrink too or the name runs under the navigation. */
 .cw-org-identity--link > span { display: flex; align-items: center; gap: inherit; min-width: 0; max-width: 100%; }
 .cw-org-logo { display: block; max-height: 38px; max-width: 44px; width: auto; height: auto; object-fit: contain; border-radius: 6px; flex-shrink: 0; }
-.cw-org-name { font-weight: 700; font-size: clamp(16px, 1.45vw, 22px); letter-spacing: -0.02em; line-height: 1.2; color: var(--cw-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* A long Organisation name shortens with an ellipsis (full name in its tooltip) so it never pushes the navigation under the header controls. */
+.cw-org-name { font-weight: 700; font-size: clamp(16px, 1.45vw, 22px); letter-spacing: -0.02em; line-height: 1.2; color: var(--cw-text-primary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; white-space: normal; text-align: start; }
+/* A long Organisation name takes two lines. Only a longer one than that is shortened, with the full name in its tooltip, so it never pushes the navigation away. */
 .cw-org-identity { flex: 0 1 auto; }
 .cw-org-name { max-width: clamp(120px, 20vw, 300px); }
 /* Without the navigation beside it (Home), the name may use the free space and only shortens when it truly runs out. */
@@ -1906,7 +1906,7 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 .cw-project-list { display: flex; flex-direction: column; gap: 2px; }
 .cw-group-row, .cw-project-row { position: relative; display: flex; align-items: center; gap: 8px; padding-inline: 8px 4px; border-radius: var(--cw-radius-md); cursor: default; user-select: none; transition: background-color var(--cw-motion-fast) var(--cw-ease); }
 .cw-group-row { min-height: 44px; }
-.cw-group-row[data-depth='0'] { background: color-mix(in srgb, var(--cw-text-secondary) 9%, transparent); }
+.cw-group-row[data-depth='0'] { background: color-mix(in srgb, var(--cw-text-secondary) 4%, transparent); }
 .cw-group-row[data-depth='0']:not(:first-child) { margin-top: 8px; }
 .cw-group-row:not([data-depth='0']) { min-height: 40px; margin-inline-start: 22px; }
 .cw-group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -1916,7 +1916,7 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 :is(.cw-project-row, .cw-group-row:not([data-depth='0']))::before { content: ''; position: absolute; inset-block: -2px 0; inset-inline-start: -3px; border-inline-start: 1px solid var(--cw-border-subtle); }
 .cw-project-row[aria-level='1']::before { content: none; }
 .cw-group-row:not([data-depth='0']):hover, .cw-project-row:hover { background: var(--cw-bg-hover); }
-.cw-group-row[data-depth='0']:hover { background: color-mix(in srgb, var(--cw-text-secondary) 14%, transparent); }
+.cw-group-row[data-depth='0']:hover { background: color-mix(in srgb, var(--cw-text-secondary) 8%, transparent); }
 .cw-group-row[data-depth][aria-selected='true'], .cw-project-row[aria-selected='true'] { background: var(--cw-selection-bg); }
 :is(.cw-group-row, .cw-project-row):focus-visible { outline: 2px solid var(--cw-selection); outline-offset: -2px; }
 :is(.cw-group-row, .cw-project-row):has([aria-expanded='true'].ant-btn:not(.cw-fold)) { z-index: var(--cw-z-popover); }
@@ -1928,6 +1928,8 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 .cw-project-names > .cw-project-open { width: fit-content; max-width: 100%; font-weight: 500; }
 .cw-project-names > .cw-project-open:hover { text-decoration: underline; }
 .cw-project-storage { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cw-text-secondary); font-size: 12px; }
+.cw-project-changed { flex: none; color: var(--cw-text-secondary); font-size: 12px; white-space: nowrap; }
+@media (max-width: 480px) { .cw-project-changed { display: none; } }
 .cw-project-row .cw-ws-tools, .cw-group-row .cw-ws-tools { flex: none; }
 .cw-project-open > .cw-project-mark { display: block; }
 .cw-project-mark { position: relative; flex: none; width: 56px; height: 36px; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-sm); background: var(--cw-bg-subtle); object-fit: cover; }
