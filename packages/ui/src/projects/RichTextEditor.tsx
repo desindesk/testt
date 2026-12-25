@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { sanitizeRichTextHtml, validateSafeRichTextUrl } from '@cwos/domain';
+import { BulletListIcon, NumberListIcon } from '../components/Icons';
 import { Button } from '../components/Button';
 import type { PersonChoice } from '../components/RemindWhom';
 import { Input } from 'antd';
@@ -225,25 +226,24 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           variant="ghost"
           type="button"
           disabled={disabled}
-          aria-label="Heading 2"
           onClick={() => applyCommand('formatBlock', '<h2>')}
         >
-          H2
+          Heading
         </Button>
         <Button
           variant="ghost"
           type="button"
           disabled={disabled}
-          aria-label="Heading 3"
           onClick={() => applyCommand('formatBlock', '<h3>')}
         >
-          H3
+          Small heading
         </Button>
         <Button
           variant="ghost"
           type="button"
           disabled={disabled}
           aria-label="Bold"
+          title="Bold"
           onClick={() => applyCommand('bold')}
         >
           <strong>B</strong>
@@ -253,6 +253,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           type="button"
           disabled={disabled}
           aria-label="Italic"
+          title="Italic"
           onClick={() => applyCommand('italic')}
         >
           <em>I</em>
@@ -262,18 +263,20 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           type="button"
           disabled={disabled}
           aria-label="Bulleted list"
+          title="Bulleted list"
           onClick={() => applyCommand('insertUnorderedList')}
         >
-          • List
+          <BulletListIcon />
         </Button>
         <Button
           variant="ghost"
           type="button"
           disabled={disabled}
           aria-label="Numbered list"
+          title="Numbered list"
           onClick={() => applyCommand('insertOrderedList')}
         >
-          1. List
+          <NumberListIcon />
         </Button>
         <Button
           variant="ghost"

@@ -4,7 +4,7 @@ import { Breadcrumb, Checkbox, Input, Select, Tree, type TreeDataNode } from 'an
 import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { CloseIcon, FolderIcon, SearchIcon } from '../components/Icons';
-import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { showToast } from '../components/Toast';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 
@@ -388,6 +388,28 @@ export function fileSizeText(bytes: number | null | undefined): string {
 
 /** This page in the desktop app, and where to get the app. A browser has it instead of the app itself. */
 export interface DesktopApp { link: string; download: string | null }
+
+/** What Documents are, beside the files people work on. */
+export const ABOUT_DOCUMENTS = 'Final papers: contracts, permits and approvals. Working drawings stay in Files.';
+
+/** Add files or a folder. In a browser it leads to the desktop app, so nobody meets a button that is off without a reason. */
+export const AddFilesButton: React.FC<{ testId: string; primary?: boolean; disabled?: boolean; onAddFiles: () => Promise<void>; onAddFolder: () => Promise<void>; more?: React.ComponentProps<typeof PopoverMenu>['items']; desktopApp?: DesktopApp }> = ({ testId, primary, disabled, onAddFiles, onAddFolder, more = [], desktopApp }) => {
+  const [asking, setAsking] = useState(false);
+  if (desktopApp) return (
+    <>
+      <Button variant={primary ? 'primary' : 'secondary'} data-testid={testId} onClick={() => setAsking(true)}>+ Add</Button>
+      {asking ? <DesktopOnlyDialog title="Add files in the desktop app" app={desktopApp} onClose={() => setAsking(false)}
+        text="A browser cannot reach the folders on your computer. Add them in the desktop app, and they show here too. Your files stay where they are." /> : null}
+    </>
+  );
+  return (
+    <PopoverMenu triggerLabel="+ Add" {...(primary ? { triggerVariant: 'primary' as const } : {})} triggerTestId={testId} align={primary ? 'start' : 'end'} disabled={disabled} ariaLabel="Add files or a folder" items={[
+      { id: 'add-files', label: 'Add Files', onSelect: () => void onAddFiles(), testId: 'documents-add-files-option' },
+      { id: 'add-folder', label: 'Add Folder', onSelect: () => void onAddFolder(), testId: 'documents-add-folder-option' },
+      ...more
+    ]} />
+  );
+};
 
 /** For what only the desktop app can do. It opens the same page there, and says what to do when nothing opens. */
 export const DesktopOnlyDialog: React.FC<{ title: string; text: string; app: DesktopApp; onClose: () => void }> = ({ title, text, app, onClose }) => (

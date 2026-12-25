@@ -9,6 +9,7 @@ import {
   ArrowUpOutlined,
   ColumnHeightOutlined,
   VerticalAlignMiddleOutlined,
+  OrderedListOutlined,
   UnorderedListOutlined,
   FilePdfOutlined,
   FileImageOutlined,
@@ -113,6 +114,8 @@ export const MailIcon = wrap(MailOutlined, 14);
 export const CopyIcon = wrap(CopyOutlined, 14);
 export const More = wrap(EllipsisOutlined, 18);
 export const Bell = wrap(BellOutlined, 18);
+export const BulletListIcon = wrap(UnorderedListOutlined, 16);
+export const NumberListIcon = wrap(OrderedListOutlined, 16);
 export const FolderIcon = wrap(FolderOutlined, 18);
 export const FileIcon = wrap(FileOutlined, 18);
 export const PictureIcon = wrap(PictureOutlined, 18);

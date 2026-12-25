@@ -5,7 +5,7 @@ import { showToast } from '../components/Toast';
 import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import { formatDateTime } from '../components/dateTime';
-import {
+import { ABOUT_DOCUMENTS, AddFilesButton, type DesktopApp,
   cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
@@ -55,6 +55,8 @@ export interface ProjectDocumentsBrowserProps {
   projectLifecycle: ProjectLifecycle;
   isOffline: boolean;
   hasDesktopCompanion: boolean;
+  /** Given in a browser: this page in the desktop app. */
+  desktopApp?: DesktopApp;
   entries: ProjectDocumentEntry[];
   connections: ProjectDocumentsConnectionItem[];
   preferences: ProjectDocumentsViewPreferences;
@@ -138,6 +140,7 @@ function availabilityLabel(state: ProjectDocumentEntry['availability']): {
 export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps> = ({
   loadState = 'ready',
   hasDesktopCompanion = false,
+  desktopApp,
   onReload,
   effectiveAccess,
   orgLifecycle,
@@ -723,13 +726,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       <div data-testid="documents-toolbar" className="cw-page-toolbar">
         {canEdit ? (
           <>
-            <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="documents-add-btn" align="start" disabled={isOffline || !hasDesktopCompanion}
-              ariaLabel={hasDesktopCompanion ? 'Add files or a folder' : 'Add files or a folder. Works in the desktop app'} items={[
-                { id: 'add-files', label: 'Add Files', onSelect: () => void onAddFiles(), testId: 'documents-add-files-option' },
-                { id: 'add-folder', label: 'Add Folder', onSelect: () => void onAddFolder(), testId: 'documents-add-folder-option' },
-                ...(phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: null }) }] : [])
-              ]} />
-            {phone ? null : <Button disabled={isOffline || !hasDesktopCompanion} data-testid="documents-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
+            <AddFilesButton primary testId="documents-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
+              more={phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: null }) }] : []} />
+            {phone || desktopApp ? null : <Button disabled={isOffline || !hasDesktopCompanion} data-testid="documents-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
           </>
         ) : null}
         <ViewPanel align="start" ariaLabel="Sort and show" testId="documents-view-btn">
@@ -797,7 +796,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         {entries.length === 0 && loadState !== 'ready' ? (
           <ListStatus state={loadState} label="Project Documents" columns={2} onRetry={onReload} />
         ) : displayedTree.length === 0 ? (
-          <ContextualState kind="empty" title="No Documents yet" message={`Contracts, permits and approvals of this Project show here.${canEdit && !hasDesktopCompanion ? ' Add them in the desktop app. A browser cannot reach folders on your computer.' : ''}`}
+          <ContextualState kind="empty" title="No Documents yet" message={ABOUT_DOCUMENTS}
             action={canEdit && !isOffline && hasDesktopCompanion ? <Button onClick={() => void onAddFolder()}>Add Folder</Button> : undefined} />
         ) : (
           displayedTree.map((node) => renderNode(node))

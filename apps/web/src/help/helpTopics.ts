@@ -99,14 +99,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'project_tabs',
     category: 'Projects and files',
     title: 'The tabs of a Project',
-    summary: 'Every Project has the same tabs in the same order: Files, Overview, Tasks, Meetings, Library and Schedule. They show what belongs to this Project only. Overview holds the description, Notes, Documents and key facts. More holds Team, Contacts and Export Project Data. In a narrow window the last tabs move under More. The Dashboard button beside the name shows what comes next, the Tasks, who is doing what and how far the files are.',
+    summary: 'Every Project has the same tabs in the same order: Files, Overview, Tasks, Meetings, Library and Schedule. They show what belongs to this Project only. Overview holds the description, Notes, Documents and key facts. Documents are the final papers, such as contracts, permits and approvals. Working drawings belong in Files. More holds Team, Contacts and Export Project Data. In a narrow window the last tabs move under More. The Dashboard button beside the name shows what comes next, the Tasks, who is doing what and how far the files are.',
     pages: ['work_space', 'about', 'notes', 'documents']
   },
   {
     id: 'keep_at_top',
     category: 'Projects and files',
     title: 'Keep the brief at the top',
-    summary: 'In Notes or Documents, open the menu of an item and choose Keep at top. It heads the list for everyone in the Project and is linked from About. Pin is different: it puts something in your own sidebar only.',
+    summary: 'In Notes or Documents, open the menu of an item and choose Keep at top. It heads the list for everyone in the Project and stands first on Overview. Pin is different: it puts something in your own sidebar only.',
     pages: ['about', 'notes', 'documents']
   },
   {

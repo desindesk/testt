@@ -37,6 +37,7 @@ import {
   SaveSyncStatus
 } from './OverviewTypes';
 import { RichTextEditor, RichTextView } from './RichTextEditor';
+import { ABOUT_DOCUMENTS, AddFilesButton } from './FileParts';
 import { Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 function saveStatusLabel(status: SaveSyncStatus, customMessage?: string | null): {
@@ -78,6 +79,9 @@ function saveStatusLabel(status: SaveSyncStatus, customMessage?: string | null):
  * Phase 08 — Project Overview Knowledge Base, About & Full Project Notes Experience.
  * Authority: Product §§8.1, 9, 13, 22.2–24; UX §§14.1, 20C, 21.3, 29, 31–32.
  */
+/** The beginning of a Note, to tell it from others. A long Note is not read whole for that. */
+const firstLine = (content: string) => stripRichTextToPlainText(content.slice(0, 2000).replace(/<[^>]*$/, '')).trim().split('\n')[0] ?? '';
+
 export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   page,
   openNoteId,
@@ -124,6 +128,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   attachmentActions,
   allDocumentsEntries,
   onOpenDocumentFile,
+  addDocuments,
   renderDocumentsBrowser,
   conflicts,
   onResolveConflict,
@@ -1314,9 +1319,12 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                               if (neighbour) moveNote(note.id, neighbour.id);
                             }} />
                         ) : null}
-                        <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={() => onOpenNote(note.id)}>
-                          {note.title}
-                        </AntButton>
+                        <span style={{ minWidth: 0 }}>
+                          <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={() => onOpenNote(note.id)}>
+                            {note.title}
+                          </AntButton>
+                          <span className="cw-note-line cw-note-line--row">{firstLine(note.content)}</span>
+                        </span>
                         {isKept('note', note.id) ? <StatusPill tone="neutral">Kept at top</StatusPill> : null}
                       </td>
                       {preferences.showCategory ? (
@@ -1403,6 +1411,17 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       <CustomPanels
         layoutKey="project_overview"
         panels={[
+          // Only when something was kept, and then first: it is what people look for.
+          ...(keptLinks.length ? [{ id: 'kept', label: 'Kept at top', content: (
+      <section aria-label="Kept at top" data-testid="about-kept" className="cw-dash-section">
+        <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 600 }}>Kept at top</h2>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {keptLinks.map((link) => (
+            <li key={link.id}><Button variant="ghost" onClick={link.open}>{link.kind === 'note' ? <FileTextOutlinedIcon size={14} /> : link.folder ? <FolderIcon size={14} /> : <FileIcon size={14} />} {link.label}</Button></li>
+          ))}
+        </ul>
+      </section>
+          ) }] : []),
           { id: 'about', label: 'About', content: (
       <section
         aria-label="About"
@@ -1425,7 +1444,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 {aboutStatusBadge.text}
               </StatusPill>
             ) : null}
-            {canEdit && !aboutEditing ? (
+            {canEdit && !aboutEditing && aboutPlainText.length > 0 ? (
               <Button
                 variant="secondary"
                 data-testid="about-edit-btn"
@@ -1460,14 +1479,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
             minHeightPx={150}
           />
         ) : aboutPlainText.length === 0 ? (
-          <p
-            data-testid="about-empty-placeholder"
-            style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}
-          >
-            {canEdit
-              ? 'Add a project brief, scope, or key context so your team has a shared reference.'
-              : 'No About summary has been added to this Project yet.'}
-          </p>
+          <div data-testid="about-empty-placeholder" className="cw-note" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
+            {canEdit ? 'What is this Project about? Everyone in it can read it here.' : 'Nobody has described this Project yet.'}
+            {canEdit ? <Button data-testid="about-write-btn" onClick={() => { setAboutDraft(aboutContent); setAboutEditing(true); }}>Write a description</Button> : null}
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
             <div
@@ -1507,7 +1522,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         {!notesHere.length && loadState !== 'ready' ? <ListStatus state={loadState} label="Notes" onRetry={onReload} />
           : !notesHere.length ? <p className="cw-note">{canEdit ? 'Write down decisions, site observations and briefs.' : 'No Notes yet.'}</p> : (
             <ul className="cw-overview-list" data-testid="overview-notes-preview-list">
-              {notesHere.slice(0, 5).map((note) => <li key={note.id}><button type="button" title={note.title} onClick={() => onOpenPage('notes', note.id)}><FileTextOutlinedIcon size={14} /><span>{note.title}</span><span className="cw-quiet">{formatSubduedDate(note.updatedAt)}</span></button></li>)}
+              {notesHere.slice(0, 5).map((note) => <li key={note.id}><button type="button" title={note.title} onClick={() => onOpenPage('notes', note.id)}><FileTextOutlinedIcon size={14} /><span>{note.title}<span className="cw-note-line">{firstLine(note.content)}</span></span><span className="cw-quiet">{formatSubduedDate(note.updatedAt)}</span></button></li>)}
             </ul>
           )}
       </section>
@@ -1515,9 +1530,10 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           { id: 'documents', label: 'Documents', content: (
       <section aria-label="Documents" data-testid="overview-section-documents" className="cw-dash-section">
         <div className="cw-overview-head"><h2>Documents{allDocumentsEntries.length ? <span className="cw-quiet"> {allDocumentsEntries.filter((d) => !d.isDirectory).length}</span> : null}</h2>
+          {canEdit && addDocuments ? <AddFilesButton testId="overview-documents-add-btn" {...addDocuments} /> : null}
           <Button variant="ghost" data-testid="overview-documents-view-all-btn" onClick={() => onOpenPage('documents')}>All Documents</Button></div>
         {!allDocumentsEntries.length && loadState !== 'ready' ? <ListStatus state={loadState} label="Documents" onRetry={onReload} />
-          : !allDocumentsEntries.length ? <p className="cw-note">{canEdit ? 'Add contracts, drawings and other formal files under All Documents.' : 'No Documents yet.'}</p> : (
+          : !allDocumentsEntries.length ? <p className="cw-note">{ABOUT_DOCUMENTS}</p> : (
             <ul className="cw-overview-list" data-testid="overview-documents-preview-list">
               {documentsHere.map((doc) => <li key={doc.inclusionId}><button type="button" title={doc.displayName} onClick={() => (doc.isDirectory ? onOpenPage('documents') : void onOpenDocumentFile(doc))}>{doc.isDirectory ? <FolderIcon size={14} /> : <FileIcon size={14} />}<span>{doc.displayName}</span></button></li>)}
             </ul>
@@ -1528,21 +1544,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       <section aria-label="Key facts" data-testid="about-facts" className="cw-dash-section">
         <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 600 }}>Key facts</h2>
         <dl className="cw-facts">{facts.map((fact) => <React.Fragment key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></React.Fragment>)}</dl>
-      </section>
-          ) },
-          { id: 'kept', label: 'Kept at top', content: (
-      <section aria-label="Kept at top" data-testid="about-kept" className="cw-dash-section">
-        <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 600 }}>Kept at top</h2>
-        {keptLinks.length === 0 ? (
-          <EmptyState title="Nothing kept yet" description="Choose Keep at top on the brief, the requirements or a tender paper. It then heads its list and shows here."
-            action={canEdit ? <Button onClick={() => onOpenPage('notes')}>Open Notes</Button> : undefined} />
-        ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {keptLinks.map((link) => (
-              <li key={link.id}><Button variant="ghost" onClick={link.open}>{link.kind === 'note' ? <FileTextOutlinedIcon size={14} /> : link.folder ? <FolderIcon size={14} /> : <FileIcon size={14} />} {link.label}</Button></li>
-            ))}
-          </ul>
-        )}
       </section>
           ) }
         ]}

@@ -1918,6 +1918,7 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 
 /* ─── Folders, Details and Tiles (Projects and Work Space) ─── */
 .cw-page-nav { display: flex; align-items: center; gap: 4px; min-width: 0; margin-block: -4px; margin-inline-start: -8px; font-size: 13px; }
+.cw-page-nav:not(:has(> .ant-btn)) { min-height: 32px; margin-inline-start: 0; }
 .cw-page-nav > .ant-btn { flex: none; color: var(--cw-text-secondary); }
 .cw-page-nav > .ant-breadcrumb { min-width: 0; overflow: hidden; }
 .cw-page-nav .ant-breadcrumb > ol { flex-wrap: nowrap; }
@@ -2072,6 +2073,9 @@ span.cw-project-mark { display: grid !important; place-items: center; color: var
 .cw-overview-head h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; }
 .cw-overview-list { margin: 0; padding: 0; list-style: none; }
 .cw-overview-list button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--cw-radius-sm); background: none; color: var(--cw-text-primary); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.cw-note-line { display: block; overflow: hidden; color: var(--cw-text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cw-note-line--row { max-width: min(52ch, 60vw); padding-inline: 16px; }
+.cw-overview-list button:has(.cw-note-line:not(:empty)) { padding-block: 5px; }
 .cw-overview-list button:hover { background: var(--cw-bg-hover); }
 .cw-overview-list button:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: -2px; }
 .cw-overview-list button > span:not(.cw-quiet, .anticon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

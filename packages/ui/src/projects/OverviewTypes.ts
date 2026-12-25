@@ -1,3 +1,4 @@
+import type { DesktopApp } from './FileParts';
 import type { ListLoadState } from '../components/Loading';
 import {
   NotesCategoryFilter,
@@ -165,6 +166,8 @@ export interface ProjectOverviewViewProps {
   // Documents Preview & Full Browser (Phase 09 inside Overview)
   allDocumentsEntries: OverviewDocumentPreviewItem[];
   onOpenDocumentFile: (entry: OverviewDocumentPreviewItem) => Promise<void> | void;
+  /** Missing while nothing can be added. */
+  addDocuments?: { onAddFiles: () => Promise<void>; onAddFolder: () => Promise<void>; desktopApp?: DesktopApp };
   renderDocumentsBrowser?: (ctx: {
     focusedFolderPath: string | null;
     onClearFocusedFolder: () => void;

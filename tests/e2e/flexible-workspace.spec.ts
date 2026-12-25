@@ -57,14 +57,14 @@ test('Project workspace: Files stays first, other panels move and resize by poin
   await page.getByRole('button', { name: 'Resize Notes height' }).focus();
   for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowDown');
 
-  // Move Kept at top to the top with the keyboard alternative to dragging.
-  await page.getByRole('button', { name: 'Move Kept at top' }).focus();
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowUp');
+  // Move Key facts to the top with the keyboard alternative to dragging.
+  await page.getByRole('button', { name: 'Move Key facts' }).focus();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowUp');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'Resize About width' })).toHaveCount(0);
 
   await expect.poll(async () => ((await (await page.request.get('/v1/preferences/layouts')).json()) as { layouts: Record<string, { order: string[]; spans?: Record<string, number>; heights?: Record<string, number> }> }).layouts.project_overview)
-    .toMatchObject({ order: ['kept', 'about', 'notes', 'documents', 'facts'], spans: { about: 4, notes: 8 } });
+    .toMatchObject({ order: ['facts', 'about', 'notes', 'documents'], spans: { about: 4, notes: 8 } });
   const saved = ((await (await page.request.get('/v1/preferences/layouts')).json()) as { layouts: Record<string, { heights?: Record<string, number> }> }).layouts.project_overview;
   expect(saved!.heights!.notes).toBeGreaterThanOrEqual(120);
 
@@ -74,7 +74,7 @@ test('Project workspace: Files stays first, other panels move and resize by poin
   await openTab(page, 'about');
   await expect(page.getByTestId('panel-about')).toHaveAttribute('data-span', '4');
   const order = await page.locator('[data-testid^="panel-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-  expect(order.slice(0, 3)).toEqual(['panel-kept', 'panel-about', 'panel-notes']);
+  expect(order.slice(0, 3)).toEqual(['panel-facts', 'panel-about', 'panel-notes']);
 
   // Narrow screens stack panels at full width whatever their saved size.
   await page.setViewportSize({ width: 600, height: 900 });

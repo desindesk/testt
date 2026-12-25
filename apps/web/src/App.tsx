@@ -4528,6 +4528,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     </div>
   ) : null;
   /** From the area to the open page, for the first row of every page. Names come from what is already on screen. */
+  /** In a browser: the Documents of a Project in the desktop app. */
+  const documentsInApp = (projectId: string) => (desktopBridge ? undefined : { link: `creativeworkos://open${pathOfRoute({ view: 'project', projectId, destination: 'documents', dashboardOpen: false })}`, download: appDownload });
   const pagePath = ((): PageNavProps['path'] => {
     const last = (label: string) => [{ label }];
     const steps = ((): PageNavProps['path'] => {
@@ -4575,7 +4577,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   };
   goUp.current = (route.view === 'project' || route.view === 'workspace') && route.folder && openFolders.length ? () => setRoute({ ...route, item: undefined, folder: openFolders.at(-2)?.id })
     : route.view === 'projects_browser' && route.folder ? () => setRoute({ view: 'projects_browser', folder: subsections.find((x) => x.id === route.folder)?.sectionId }) : undefined;
-  const pageNav: PageNavProps = { onBack: () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onUp: goUp.current, path: pagePath };
+  const noteOpen = route.view === 'project' && route.destination === 'notes' && !route.dashboardOpen && !route.ask && Boolean(route.item);
+  const pageNav: PageNavProps = { onBack: noteOpen ? undefined : () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onUp: goUp.current, path: pagePath };
   /** Opens a folder of the files on screen. Null is the top. */
   const openFilesAt = (folder: string | null) => {
     if (route.view === 'project' || route.view === 'workspace') setRoute({ ...route, item: undefined, folder: folder ?? undefined });
@@ -5946,6 +5949,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       });
                     }
                   }}
+                  addDocuments={isOffline ? undefined : { ...fileActions({ id: proj.id, scope: 'project_documents' }, projectDocumentsConnsByProj[proj.id] ?? []), desktopApp: documentsInApp(proj.id) }}
                   renderDocumentsBrowser={({ focusedFolderPath, onClearFocusedFolder }) => (
                     <ProjectDocumentsBrowserView
                       loadState={listState(`overview:${proj.id}`)}
@@ -5957,6 +5961,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       projectLifecycle={proj.lifecycle ?? 'active'}
                       isOffline={isOffline}
                       hasDesktopCompanion={Boolean(desktopBridge)}
+                      desktopApp={documentsInApp(proj.id)}
                       entries={projectDocumentsEntriesByProj[proj.id] ?? []}
                       connections={projectDocumentsConnsByProj[proj.id] ?? []}
                       preferences={projectDocumentsPrefs}
