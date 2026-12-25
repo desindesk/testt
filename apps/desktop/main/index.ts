@@ -38,11 +38,14 @@ import {
 import {
   EmbeddedLocalDemo,
   IS_LOCAL_DEMO_EDITION,
+  IS_POPULATE_EDITION,
   localDemoServerEnv,
   localDemoWindowTitle,
   startEmbeddedLocalDemo
 } from './local-demo';
 import { LocalSqliteStore } from './local-data/sqlite-store';
+import { choosePersonFolder, openStudio } from './populate/studio';
+import type { LinkedSampleFolder } from './populate/studio';
 import { FileOperationsBroker } from './operations/file-operations-broker';
 import { SourceCapabilityRegistry } from './source-registry/capability-registry';
 import { ProjectStorage } from './storage/project-storage';
@@ -217,29 +220,38 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   // Local Demo Edition: run the API and local sign-in inside the app instead of connecting to a server.
   let localDemo: EmbeddedLocalDemo | null = null;
+  let studio: Awaited<ReturnType<typeof openStudio>> = null;
   if (IS_LOCAL_DEMO_EDITION) {
     updateSplashStage('Preparing local workspace...');
-    try {
-      localDemo = await startEmbeddedLocalDemo({
+    const startHere = (dataFolder = userDataDir) => startEmbeddedLocalDemo({
         fork: (modulePath, args) =>
           utilityProcess.fork(modulePath, args, {
             serviceName: 'Creative Work OS Local Demo server',
             env: localDemoServerEnv()
           }),
         serverEntryPath: path.resolve(__dirname, '../demo-server/index.js'),
-        userDataDir,
-        webDistDir: rendererDistDir
+        userDataDir: dataFolder,
+        webDistDir: rendererDistDir,
+        onProgress: updateSplashStage
       });
+    try {
+      if (IS_POPULATE_EDITION) {
+        studio = await openStudio({ startHere, say: updateSplashStage, showSplash: (shown) => (shown ? splashWindow?.show() : splashWindow?.hide()) });
+        if (!studio) return app.quit();
+        localDemo = studio.here;
+      } else localDemo = await startHere();
     } catch (err) {
       dialog.showErrorBox(
-        'Creative Work OS Local Demo could not start',
-        `${err instanceof Error ? err.message : String(err)}\n\nYour demo data is kept in:\n${path.join(userDataDir, 'local-demo-data')}`
+        `${app.getName()} could not start`,
+        `${err instanceof Error ? err.message : String(err)}\n\nYour demo data is kept in:\n${userDataDir}`
       );
       app.quit();
       return;
     }
   }
-  const apiBaseUrl = localDemo
+  const apiBaseUrl = studio
+    ? studio.apiUrl
+    : localDemo
     ? localDemo.apiUrl
     : (process.env.CWOS_API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
   const desktopAuthClient: DesktopAuthBackendClient = {    async startPkce(input) {
@@ -367,6 +379,18 @@ async function bootstrapDesktopApp(): Promise<void> {
       await syncClient?.bootstrapAndApply().catch(() => undefined);
     }
     void publishProjectFolders();
+    if (studio) void linkSampleFolders(session.accountId, membership.orgId, studio.samples).catch(() => undefined);
+  };
+
+  /** Populate CWOS: every computer has the files of the studio, so what the lists show opens here as well. */
+  const linkSampleFolders = async (accountId: string, orgId: string, samples: Promise<LinkedSampleFolder[]>) => {
+    for (const sample of (await samples).filter((one) => one.orgId === orgId)) {
+      const session = localStore.isLocked() ? null : localStore.getActiveSession();
+      // Someone else signed in meanwhile.
+      if (session?.accountId !== accountId || session.orgId !== orgId) return;
+      if (!sourceRegistry.hasPlaceFor(sample.connectionId) && operationsBroker.mayRead(sample.contextId, sample.section))
+        await sourceRegistry.connectFolder({ contextId: sample.contextId, folderPath: sample.folder, providerKind: 'local_fs', sectionScope: sample.section, mapsConnectionId: sample.connectionId });
+    }
   };
 
   const desktopAuth = new DesktopAuthService({
@@ -633,7 +657,7 @@ async function bootstrapDesktopApp(): Promise<void> {
   }
   if (IS_LOCAL_DEMO_EDITION) {
     // Keep the edition visible: the page title would otherwise replace the window title.
-    mainWindow.setTitle(localDemoWindowTitle(localDemo?.webUrl ?? null));
+    mainWindow.setTitle(studio?.title ?? localDemoWindowTitle(localDemo?.webUrl ?? null));
     mainWindow.on('page-title-updated', (event) => event.preventDefault());
   }
 
@@ -683,6 +707,7 @@ async function bootstrapDesktopApp(): Promise<void> {
   let localDemoStopped = false;
   app.on('before-quit', (event) => {
     closeSplash();
+    studio?.close();
     if (localDemo && !localDemoStopped) {
       // Let the embedded database close cleanly first, then quit for real (this handler runs again).
       event.preventDefault();
@@ -717,11 +742,13 @@ async function bootstrapDesktopApp(): Promise<void> {
 if (typeof app !== 'undefined' && process.versions.electron && require.main === module) {
   // One window per data folder: a second start, for example from a link in the browser, goes to the open one. Two Local
   // Demo windows must also never open the same embedded database at once.
-  if (!app.requestSingleInstanceLock()) {
+  if (!(IS_POPULATE_EDITION ? choosePersonFolder() : app.requestSingleInstanceLock())) {
     app.quit();
   } else {
     if (app.isPackaged && !IS_LOCAL_DEMO_EDITION) app.setAsDefaultProtocolClient(APP_LINK_SCHEME);
     app.on('second-instance', (_event, args) => {
+      // Starting Populate CWOS once more opens one more window, for one more person.
+      if (IS_POPULATE_EDITION) return;
       const win = BrowserWindow.getAllWindows()[0];
       if (win) {
         if (win.isMinimized()) win.restore();

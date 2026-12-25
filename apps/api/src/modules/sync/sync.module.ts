@@ -2230,7 +2230,8 @@ export class SyncService {
         WHERE org_id = $1
           AND seq > $2
           AND (stream_scope = 'org_shared' OR owner_account_id = $3)
-        ORDER BY seq ASC
+        -- With the table named, or the text of the answer is sorted: 1, 10, 100, 2. A page then skips changes for good.
+        ORDER BY sync_change_log.seq ASC
         LIMIT $4`,
       [actor.orgId, sinceSeq, actor.accountId, limit + 1]
     );

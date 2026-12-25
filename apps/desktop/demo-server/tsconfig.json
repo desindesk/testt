@@ -2,8 +2,8 @@
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "rootDir": "."
+    "rootDir": ".."
   },
   "references": [{ "path": "../../api" }],
-  "include": ["index.ts"]
+  "include": ["*.ts", "../main/populate/sample-files.ts", "../main/populate/studio-list.ts"]
 }

@@ -441,6 +441,7 @@ export class SourceCapabilityRegistry {
     providerKind: 'local_fs' | 'nas_smb';
     sectionScope: BoundConnectionRecord['sectionScope'];
     needsPublishing?: boolean;
+    mapsConnectionId?: string;
   }): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
     return this.connectPath({
       contextId: params.contextId,
@@ -449,8 +450,14 @@ export class SourceCapabilityRegistry {
       sectionScope: params.sectionScope,
       scopeOwnership: 'organisation',
       isFolderRoot: true,
-      ...(params.needsPublishing ? { publication: { done: false } } : {})
+      ...(params.needsPublishing ? { publication: { done: false } } : {}),
+      ...(params.mapsConnectionId ? { mapsConnectionId: params.mapsConnectionId } : {})
     });
+  }
+
+  /** True when this computer has its own place for a folder the server knows by this id. */
+  hasPlaceFor(serverConnectionId: string): boolean {
+    return Array.from(this.connections.values()).some((conn) => conn.mapsConnectionId === serverConnectionId);
   }
 
   private async connectPath(

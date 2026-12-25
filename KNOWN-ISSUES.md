@@ -170,3 +170,6 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **A Library drawing that points to files beside it** does not find them when a Member opens it as a copy for reading.
 - **The phone app was never on a real phone.** Its sign-in was tested with a stand-in for the phone.
 - **Search inside files** reads up to 20 MB per file and for up to 20 seconds, and says how many files it did not read. In a sheet it finds words, not numbers.
+- **A desktop app used before 25 December 2026** may lack Projects, Sections or Notes that it missed then. It keeps its place in the change feed and does not ask again. Delete its folder in `%APPDATA%` once. Everything is on the server.
+- **A Note or an About changed on two computers at once:** the desktop app says that there are two versions. Choosing between them is only possible in a browser.
+- **Populate CWOS** has no encryption on the network, and its made-up people share one password. It was tried with several windows on one machine, not yet with two real computers.

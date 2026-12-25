@@ -7,6 +7,7 @@ import { AuthCard } from './auth/AuthCard';
 import { AuthTabs } from './auth/AuthTabs';
 import { SignInForm } from './auth/SignInForm';
 import { SignUpForm } from './auth/SignUpForm';
+import { DemoPeoplePicker, type DemoPeople } from './auth/DemoPeople';
 import { SocialLoginButtons } from './auth/SocialLoginButtons';
 import { SecurityFooter } from './auth/SecurityFooter';
 import { PasswordInput } from './auth/PasswordInput';
@@ -49,6 +50,8 @@ export interface AuthEntryViewProps {
   hasPreservedDeepLink?: boolean;
   errorMessage?: string | null;
   terms?: TermsDocumentLinks | null;
+  /** Set only by the server of a populated demo. */
+  demo?: DemoPeople | null;
 }
 
 export interface TermsDocumentLinks {
@@ -111,7 +114,7 @@ export const TermsAcceptanceView: React.FC<{
 /** Signing in and signing up are two states of one card. */
 export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
   mode, email, onEmailChange, onSwitchMode, onProviderContinue, onSubmitEmailSignIn, onSubmitEmailSignUp, onForgotPassword, onCancelPendingBrowserAuth, onBack,
-  awaitingBrowserAuth = false, submitting = false, isOffline = false, hasPreservedInvite = false, hasPreservedDeepLink = false, errorMessage = null, terms = null
+  awaitingBrowserAuth = false, submitting = false, isOffline = false, hasPreservedInvite = false, hasPreservedDeepLink = false, errorMessage = null, terms = null, demo = null
 }) => {
   const entry = { email, onEmailChange, submitting, isOffline, errorMessage };
   return (
@@ -127,6 +130,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
           {onCancelPendingBrowserAuth ? <Button variant="secondary" onClick={onCancelPendingBrowserAuth}>Cancel browser sign-in</Button> : null}
         </div>
       ) : (<>
+      {demo && mode === 'signin' ? <><DemoPeoplePicker demo={demo} disabled={submitting || isOffline} onChoose={(email, password) => void onSubmitEmailSignIn(email, password)} /><div className="cw-auth-or"><span>or with an email address</span></div></> : null}
       {mode === 'signin'
         ? <SignInForm {...entry} onSubmit={onSubmitEmailSignIn} onForgotPassword={onForgotPassword} />
         : <SignUpForm {...entry} onSubmit={onSubmitEmailSignUp} statement={(
@@ -134,7 +138,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
             <TermsLinks terms={terms} of={(a, b) => <>By creating an account or signing up with a provider below, you agree to our {a} and acknowledge our {b}.</>} />
           </p>
         )} />}
-      <SocialLoginButtons mode={mode} disabled={submitting || isOffline} onContinue={onProviderContinue} />
+      {demo ? null : <SocialLoginButtons mode={mode} disabled={submitting || isOffline} onContinue={onProviderContinue} />}
       </>)}
       <SecurityFooter onBack={onBack} />
     </>

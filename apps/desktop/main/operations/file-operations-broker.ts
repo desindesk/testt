@@ -266,6 +266,11 @@ export class FileOperationsBroker {
     return { name, bytes: new Uint8Array(await fs.readFile(verifiedPath)) };
   }
 
+  /** Whether the person signed in here may open what belongs to this place. */
+  mayRead(contextId: string, sectionScope: SectionScopeKind): boolean {
+    return this.resolveAccessForScope(contextId, sectionScope) !== 'none';
+  }
+
   async authorizeAndVerifyOpen(input: {
     sourceIdentityId: string;
     contextId: string;

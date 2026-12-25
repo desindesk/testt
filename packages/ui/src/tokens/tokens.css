@@ -1036,7 +1036,8 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
   background: var(--cw-bg-surface); color: var(--cw-text-primary); font: inherit; font-size: 13px;
 }
 .cw-chat-search:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 0; }
-.cw-chat-filters.ant-segmented { align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.cw-chat-filters.ant-segmented { align-self: flex-start; max-width: 100%; }
+.cw-chat-filters .ant-segmented-group { flex-wrap: wrap; }
 .cw-chat-filters .ant-segmented-item-label { padding-inline: 6px; font-size: 12px; }
 .cw-chat-filters b { margin-inline-start: 3px; color: var(--cw-selection-text, var(--cw-link)); font-weight: 600; }
 .cw-chat-scroll { flex: 1; min-height: 0; overflow-y: auto; }

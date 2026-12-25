@@ -236,6 +236,7 @@ import { ShortcutKeySelect } from './account/ShortcutKeySelect';
 import { BillingSettings } from './account/BillingSettings';
 import { ExportDialog, type ExportTarget } from './account/ExportDialog';
 import { OrganisationManagement, OwnershipRequests, PendingDeletion } from './account/OrganisationManagement';
+import type { DemoPeople } from '@cwos/ui';
 import { METHOD_NAMES, ReauthenticationProvider, type PendingProof, type SignInMethod } from './account/Reauthentication';
 import { useScheduleActions } from './schedule/useScheduleActions';
 import { useSavedConversations } from './ask/useSavedConversations';
@@ -1638,7 +1639,48 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     void probeBrowserPersistenceDiagnostics().then(setPersistenceDiag);
   }, []);
 
+  /** What this computer keeps, in the desktop app: Sections, Projects, and the Notes of everybody in them. */
+  const readDesktopStore = useCallback(async () => {
+    if (!desktopBridge) return;
+    await desktopBridge
+      .listLocalHierarchy()
+      .then((h) => {
+        setSections(h.sections);
+        setSubsections(h.subsections);
+      })
+      .catch(() => undefined);
+    await desktopBridge
+      .listLocalRecords()
+      .then((recs) => {
+        setSavedDrafts(recs.filter((r) => r.recordKind === 'project_note').map((r) => ({
+          key: r.recordId, accountId: '', orgId: '', id: r.recordId, projectId: r.projectId, recordKind: 'project_note', title: r.title, content: r.content, categoryId: r.categoryId ?? null,
+          lifecycle: r.lifecycle ?? 'active', rowRevision: r.rowRevision, syncState: r.syncState, updatedAt: r.updatedAt
+        })));
+        const localProjects: LocalProject[] = recs
+          .filter((r) => r.recordKind === 'project' && r.lifecycle !== 'trashed')
+          .map((r) => ({
+            id: r.recordId,
+            name: r.title,
+            sectionId: r.sectionId ?? null,
+            subsectionId: r.subsectionId ?? null,
+            thumbnailUrl: r.thumbnailUrl ?? null,
+            lifecycle: r.lifecycle ?? 'active',
+            rowRevision: r.rowRevision,
+            personallyInvolved: r.personallyInvolved ?? r.syncState !== 'server_accepted',
+            effectiveAccess: r.effectiveAccess ?? 'full',
+            syncState: r.syncState
+          }));
+        // The text of About comes with the Overview, so what is on screen stays.
+        if (localProjects.length > 0 || isOffline) setProjects((prev) => localProjects.map((p) => {
+          const shown = prev.find((one) => one.id === p.id);
+          return shown ? { ...p, aboutContent: shown.aboutContent, aboutRevision: shown.aboutRevision } : p;
+        }));
+      })
+      .catch(() => undefined);
+  }, [isOffline]);
+
   const hydrateFromBrowserStore = useCallback(async () => {
+    if (desktopBridge) return readDesktopStore();
     try {
       const state = await listBrowserDrafts();
       setSavedDrafts(state.records.filter((r) => r.recordKind !== 'project'));
@@ -1686,35 +1728,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       if (!isOffline) {
         await desktopBridge.syncNow().catch(() => undefined);
       }
-      await desktopBridge
-        .listLocalHierarchy()
-        .then((h) => {
-          setSections(h.sections);
-          setSubsections(h.subsections);
-        })
-        .catch(() => undefined);
-      await desktopBridge
-        .listLocalRecords()
-        .then((recs) => {
-          const localProjects: LocalProject[] = recs
-            .filter((r) => r.recordKind === 'project' && r.lifecycle !== 'trashed')
-            .map((r) => ({
-              id: r.recordId,
-              name: r.title,
-              sectionId: r.sectionId ?? null,
-              subsectionId: r.subsectionId ?? null,
-              thumbnailUrl: r.thumbnailUrl ?? null,
-              lifecycle: r.lifecycle ?? 'active',
-              rowRevision: r.rowRevision,
-              personallyInvolved: r.personallyInvolved ?? r.syncState !== 'server_accepted',
-              effectiveAccess: r.effectiveAccess ?? 'full',
-              syncState: r.syncState
-            }));
-          if (localProjects.length > 0 || isOffline) {
-            setProjects(localProjects);
-          }
-        })
-        .catch(() => undefined);
+      await readDesktopStore();
       await desktopBridge
         .getQuarantinedWorkSummary()
         .then((q) => {
@@ -1801,7 +1815,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
 
     await hydrateFromBrowserStore();
-  }, [desktopBridge, hydrateFromBrowserStore, isOffline]);
+  }, [desktopBridge, hydrateFromBrowserStore, isOffline, readDesktopStore]);
 
   const archiveProjectWithUndo = async (projectId: string) => {
     const name = projects.find((p) => p.id === projectId)?.name ?? 'Project';
@@ -2656,8 +2670,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   /** Where people get the desktop app, when this installation names a place. */
   const [appDownload, setAppDownload] = useState<string | null>(null);
   const [entryTerms, setEntryTerms] = useState<TermsDocument | null>(null);
+  const [demoPeople, setDemoPeople] = useState<DemoPeople | null>(null);
   useEffect(() => {
-    if (stage === 'entry') void webApiClient.getEntryConfig().then((r) => setEntryTerms(r.terms), () => undefined);
+    if (stage === 'entry') void webApiClient.getEntryConfig().then((r) => { setEntryTerms(r.terms); setDemoPeople(r.demo ?? null); }, () => undefined);
   }, [stage]);
   useEffect(() => {
     void webApiClient.getEntryConfig().then((r) => {
@@ -3643,6 +3658,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       });
       setAboutSaveStatus('saved_local');
       setAboutStatusMessage('Saved on this computer');
+      if (isOffline) return;
+      await syncWorkspaceState();
+      const kept = (await desktopBridge.listLocalRecords().catch(() => [])).find((r) => r.recordKind === 'project_about' && r.recordId === projectId);
+      if (kept?.syncState === 'conflict') setAboutSaveStatus('conflict');
+      else if (kept?.syncState === 'server_accepted') {
+        setAboutSaveStatus('synced');
+        setAboutStatusMessage(null);
+        // The next change builds on what the server has now.
+        await refreshProjectOverview(projectId);
+      }
       return;
     }
 
@@ -3710,6 +3735,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       });
       setNoteSaveStatus('saved_local');
       setNoteStatusMessage('Saved on this computer');
+      // Colleagues get it now, not when something else happens to be sent.
+      await syncWorkspaceState();
+      const kept = (await desktopBridge.listLocalRecords().catch(() => [])).find((r) => r.recordKind === 'project_note' && r.recordId === params.id);
+      if (kept?.syncState === 'server_accepted') { setNoteSaveStatus('synced'); setNoteStatusMessage(null); }
+      else if (kept?.syncState === 'conflict') setNoteSaveStatus('conflict');
       return {
         id: params.id,
         projectId: params.projectId,
@@ -3718,9 +3748,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         categoryId: params.categoryId,
         categoryName: catName,
         lifecycle: 'active',
-        rowRevision: params.baseRevision,
-        updatedAt: new Date().toISOString(),
-        syncState: 'pending_local'
+        rowRevision: kept?.rowRevision ?? params.baseRevision,
+        updatedAt: kept?.updatedAt ?? new Date().toISOString(),
+        syncState: kept?.syncState ?? 'pending_local'
       };
     }
 
@@ -3999,6 +4029,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             hasPreservedDeepLink={Boolean(pendingDeepLink)}
             errorMessage={authError}
             terms={entryTerms}
+            demo={demoPeople}
           />
         ) : stage === 'terms_required' ? (
           <TermsAcceptanceView

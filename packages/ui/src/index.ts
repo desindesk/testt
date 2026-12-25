@@ -36,6 +36,7 @@ export * from './projects/FlexibleWorkspaceTable';
 export * from './shell/NonHomeShell';
 export * from './shell/ProjectShell';
 export * from './pre-home/PreHomeFlow';
+export type { DemoPeople } from './pre-home/auth/DemoPeople';
 export * from './shell/FirstSignInGuide';
 export * from './people/PeopleTypes';
 export * from './people/PeopleWorkspace';

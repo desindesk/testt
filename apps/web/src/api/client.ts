@@ -40,7 +40,7 @@ import type {
   VisualBoardMeta,
   VisualBoardWorkspacePayload
 } from '@cwos/domain';
-import type { ProjectKeptItem, TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
+import type { DemoPeople, ProjectKeptItem, TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
 import {
   AcceptInvitationRequest,
   CreateOrganisationRequest,
@@ -251,7 +251,7 @@ export const webApiClient = {
     return apiFetch<Pick<WorkOverview, 'sections'>>('/v1/search/related', { method: 'POST', body: JSON.stringify(body), signal });
   },
 
-  getEntryConfig(): Promise<{ terms: TermsDocument; webAddress?: string | null; desktopDownload?: string | null }> {
+  getEntryConfig(): Promise<{ terms: TermsDocument; webAddress?: string | null; desktopDownload?: string | null; demo?: DemoPeople }> {
     return apiFetch('/v1/auth/entry-config', { method: 'GET' });
   },
 

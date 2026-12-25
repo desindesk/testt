@@ -1,7 +1,7 @@
 # Populated Studio QA Edition packaging: `npm run build && npm run package:desktop -- --edition=populate`.
-# Produces `creative os populate Setup 0.1.0.exe` and `win-unpacked/creative os populate.exe`.
+# Produces `Populate CWOS Setup 0.1.0.exe` and `win-unpacked/Populate CWOS.exe`.
 appId: com.creativeworkos.desktop.populate
-productName: creative os populate
+productName: Populate CWOS
 directories:
   app: .package/app
   output: release-populate
@@ -22,12 +22,12 @@ win:
       arch: [x64]
   signAndEditExecutable: true
 nsis:
-  oneClick: false
+  # One double click installs it and opens it, on every computer the same.
+  oneClick: true
   perMachine: false
-  allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: creative os populate
+  shortcutName: Populate CWOS
   deleteAppDataOnUninstall: false
-artifactName: creative os populate Setup ${version}.${ext}
+artifactName: Populate CWOS Setup ${version}.${ext}
 publish: null

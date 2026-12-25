@@ -181,6 +181,23 @@ jobs:
             installers.sha256
           retention-days: 30
           if-no-files-found: error
+      - name: Build Populate CWOS
+        run: npm run package:populate
+      - name: Use Populate CWOS as three people at once, on Windows
+        run: node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/populate-journey.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: populate-journey-windows
+          path: audit-output/POPULATE-CWOS
+          retention-days: 14
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: populate-cwos-installer
+          path: apps/desktop/release-populate/*Setup*.exe
+          retention-days: 14
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: creative-work-os-installer

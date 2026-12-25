@@ -757,7 +757,7 @@ export class LocalSqliteStore {
                 ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
                 ...(input.priority ? { priority: input.priority } : {})
               }
-            : { projectId: input.projectId, title: input.title, content: input.content };
+            : { projectId: input.projectId, title: input.title, content: input.content, ...(input.categoryId === undefined ? {} : { categoryId: input.categoryId }) };
 
     const payloadDigest = computePayloadDigest(payload);
     const envelope: SyncOperationEnvelope = {
@@ -784,6 +784,7 @@ export class LocalSqliteStore {
       projectId: input.projectId,
       sectionId: input.sectionId ?? null,
       subsectionId: input.subsectionId ?? null,
+      ...(input.recordKind === 'project_note' ? { categoryId: input.categoryId ?? null } : {}),
       dueDate: input.dueDate ?? null,
       priority: input.priority,
       status: input.status,
@@ -1338,6 +1339,7 @@ export class LocalSqliteStore {
         projectId?: string | null;
         sectionId?: string | null;
         subsectionId?: string | null;
+        categoryId?: string | null;
         dueDate?: string | null;
         priority?: 'none' | 'low' | 'medium' | 'high';
         summary?: TaskSummaryRecord;
@@ -1357,6 +1359,7 @@ export class LocalSqliteStore {
         content: dec.content,
         sectionId: dec.sectionId ?? null,
         subsectionId: dec.subsectionId ?? null,
+        ...(r.record_kind === 'project_note' ? { categoryId: dec.categoryId ?? null } : {}),
         dueDate: dec.dueDate ?? null,
         priority: dec.priority,
         status: dec.status,
@@ -2608,6 +2611,7 @@ export class LocalSqliteStore {
       title: String(payload.title ?? ''),
       content: String(payload.content ?? ''),
       projectId: payload.projectId ?? null,
+      categoryId: payload.categoryId ?? null,
       lifecycle: payload.lifecycle ?? 'active',
       contentRevisionId: payload.contentRevisionId ?? null
     };

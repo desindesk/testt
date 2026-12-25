@@ -561,6 +561,8 @@ export interface LocalRecordSummary {
   content: string;
   sectionId?: string | null;
   subsectionId?: string | null;
+  /** Notes only. */
+  categoryId?: string | null;
   dueDate?: string | null;
   priority?: 'none' | 'low' | 'medium' | 'high';
   status?: 'open' | 'in_progress' | 'completed' | 'cancelled';
