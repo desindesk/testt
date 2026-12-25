@@ -584,6 +584,7 @@ export class SearchAiService {
       physical_identity_id: string;
       project_id: string;
       display_name: string;
+      is_directory: boolean;
       relative_path: string;
       last_verified_at: string;
     }>(
@@ -591,6 +592,7 @@ export class SearchAiService {
               si.physical_identity_id,
               si.project_id,
               COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS display_name,
+              si.is_directory,
               si.relative_path,
               psi.last_verified_at::text
          FROM source_inclusions si
@@ -624,6 +626,7 @@ export class SearchAiService {
         physicalSourceIdentityId: doc.physical_identity_id as PhysicalSourceIdentityId,
         projectId: doc.project_id,
         sourceTitle: doc.display_name,
+        isFolder: doc.is_directory || undefined,
         sourceVersion: 'project_documents:v1',
         section: 'project_documents',
         path: doc.relative_path,
@@ -642,6 +645,7 @@ export class SearchAiService {
       project_id: string | null;
       section_scope: 'organisation_library' | 'project_library';
       display_name: string;
+      is_directory: boolean;
       description: string | null;
       relative_path: string;
       last_verified_at: string;
@@ -651,6 +655,7 @@ export class SearchAiService {
               si.project_id,
               si.section_scope,
               COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS display_name,
+              si.is_directory,
               sfc.description,
               si.relative_path,
               psi.last_verified_at::text
@@ -691,6 +696,7 @@ export class SearchAiService {
         physicalSourceIdentityId: lib.physical_identity_id as PhysicalSourceIdentityId,
         projectId: lib.project_id ?? undefined,
         sourceTitle: lib.display_name,
+        isFolder: lib.is_directory || undefined,
         sourceVersion: `${lib.section_scope}:v1`,
         section: lib.section_scope,
         indexedAt: new Date(lib.last_verified_at).toISOString(),
@@ -810,6 +816,7 @@ export class SearchAiService {
       physical_identity_id: string;
       project_id: string;
       display_name: string;
+      is_directory: boolean;
       reference_number: string | null;
       relative_path: string;
       last_verified_at: string;
@@ -818,6 +825,7 @@ export class SearchAiService {
               si.physical_identity_id,
               si.project_id,
               COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS display_name,
+              si.is_directory,
               sfc.reference_number,
               si.relative_path,
               psi.last_verified_at::text
@@ -856,6 +864,7 @@ export class SearchAiService {
         physicalSourceIdentityId: ws.physical_identity_id as PhysicalSourceIdentityId,
         projectId: ws.project_id,
         sourceTitle: ws.display_name,
+        isFolder: ws.is_directory || undefined,
         referenceNumber: ws.reference_number,
         sourceVersion: 'work_space:v1',
         section: 'work_space',
@@ -863,7 +872,7 @@ export class SearchAiService {
         indexedAt: new Date(ws.last_verified_at).toISOString(),
         coverageStatus: supported ? 'partial' : 'unsupported',
         authorizationCheckedAt: nowIso,
-        citableExcerptOrField: `File: ${ws.display_name}${ws.reference_number ? ` [Ref: ${ws.reference_number}]` : ''}`,
+        citableExcerptOrField: `${ws.is_directory ? 'Folder' : 'File'}: ${ws.display_name}${ws.reference_number ? ` [Ref: ${ws.reference_number}]` : ''}`,
         matchReason:
           ws.reference_number && ws.reference_number.toLowerCase() === input.query.trim().toLowerCase()
             ? 'Exact Reference Number match'

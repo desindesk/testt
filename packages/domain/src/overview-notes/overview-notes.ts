@@ -429,10 +429,10 @@ export function evaluateAttachmentCollaboratorWarning(params: {
   scopeOwnership?: 'personal' | 'organisation';
 }): string | null {
   if (params.providerKind === 'local_fs') {
-    return 'This file is on local device storage and may not be accessible to other Project collaborators.';
+    return 'This file is on your computer. Colleagues see its name, but may not be able to open it.';
   }
   if (params.scopeOwnership === 'personal') {
-    return 'This storage connection is personal; other Project collaborators may not have provider access to open this attachment.';
+    return 'This file is in your own storage. Colleagues see its name, but may not be able to open it.';
   }
   return null;
 }

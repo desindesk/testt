@@ -26,6 +26,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // 1. Register Owner -> Verify -> Create Org -> lands directly on the standalone Home
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('final.home@studio.test');
     await page.locator('#cw-auth-password').fill('FinalHome#2026!');
     await page.getByTestId('auth-email-submit').click();
@@ -466,6 +467,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     const ownerEmail = 'pintask.owner@studio.test';
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill(ownerEmail);
     await page.locator('#cw-auth-password').fill('PinTask#2026!');
     await page.getByTestId('auth-email-submit').click();

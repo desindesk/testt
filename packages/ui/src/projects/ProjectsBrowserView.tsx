@@ -477,7 +477,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         <ContextualState kind="unavailable" headingLevel={2} title="This Section is not here any more" message="It was removed or renamed. Its Projects are still in the list." action={<Button onClick={() => onOpenFolder?.(null)}>All Projects</Button>} />
       ) : empty ? (
         lifecycleFilter === 'active' ? (
-          <ContextualState kind="empty" title="No active Projects yet" message="Projects you can access in this Organisation will appear here."
+          <ContextualState kind="empty" title="No active Projects yet" message="A Project keeps the files, Tasks, Meetings and Notes of one job together. Every Project you can open shows here."
             action={canCreateProject && onOpenNewProject ? <Button variant="primary" onClick={onOpenNewProject}>+ New Project</Button> : undefined} />
         ) : (
           <ContextualState kind="empty" title={lifecycleFilter === 'archived' ? 'No archived Projects' : 'Trash is empty'}

@@ -12,6 +12,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // 1. Sign up & create Organisation as Owner ("Atelier Five")
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('phase05.owner@atelier.test');
     await page.locator('#cw-auth-password').fill('AtelierPhase05#2026');
     await page.getByTestId('auth-email-submit').click();

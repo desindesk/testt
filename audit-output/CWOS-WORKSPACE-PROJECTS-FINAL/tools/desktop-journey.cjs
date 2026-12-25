@@ -57,6 +57,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
 
     await step('Sign up, verify and make an Organisation', async () => {
       await page.getByTestId('entry-tab-signup').click();
+      await page.getByLabel('Full name').fill('Asha Rao');
       await page.getByLabel(/email/i).first().fill('asha@studio.test');
       await page.locator('input[type="password"]').first().fill('Courtyard-House-42');
       await page.getByTestId('auth-email-submit').click();
@@ -695,6 +696,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       assert.equal(await page.locator('.cw-shell-header').count(), 0);
       await field.fill('Courtyard');
       await page.getByTestId('suggest-record').first().waitFor();
+      await page.getByTestId('suggest-record').filter({ hasText: 'Folder · Courtyard House' }).waitFor(); // The real folder of the Project is not called a file.
       await shot('70-home-suggestions');
       await field.press('Enter');
       await mode('floating');

@@ -14,6 +14,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
 
     // 2. Switch to Sign up & create Email+Password account -> lands on Email Verification Required
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('founder.e2e@studio-north.test');
     await page.locator('#cw-auth-password').fill('StudioNorth#2026');
     await page.getByTestId('auth-email-submit').click();
@@ -215,7 +216,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByLabel(/^Email/i).fill('founder.e2e@studio-north.test');
     await page.locator('#cw-auth-password').fill('StudioNorth#2026');
     await page.getByTestId('auth-email-submit').click();
-    await expect(page.getByText(/different verified email address/i)).toBeVisible();
+    await expect(page.getByText(/sent to another email address/i)).toBeVisible();
 
     // Switch account -> sign in via Google OAuth PKCE redirect as invited email -> accept invitation!
     await page.getByTestId('switch-account-btn').click();

@@ -89,6 +89,7 @@ export interface SearchEvidence {
   citableExcerptOrField?: string | null;
   section?: 'work_space' | 'project_documents' | 'project_library' | 'organisation_library';
   startsAt?: string;
+  isFolder?: boolean;
   /** Folder path of a file, inside its Project folder. */
   path?: string | null;
   /** The real file behind it, by which the desktop app can read it. */

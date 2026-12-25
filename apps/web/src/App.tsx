@@ -10,7 +10,7 @@ import { readPreview } from './files/preview';
 import { runFileAction } from './api/runFileAction';
 import { fromServerFile, mergeSectionFiles, type SectionConnection, type SectionFile, type ServerSection } from './api/sectionFiles';
 import { AttachFromWorkspace } from './ask/AttachFromWorkspace';
-import { KIND_NAMES, rankResults, ResultIcon } from './ask/searchResults';
+import { kindName, rankResults, ResultIcon } from './ask/searchResults';
 import { currentShortcutKey, invokeWorkspaceShortcut, useAccountWorkspaceShortcuts, useTemporaryOverlay, useWorkspaceShortcut, fixedShortcuts, workspaceShortcutLabel, workspaceShortcuts, type WorkspaceShortcut } from '@cwos/ui';
 import {
   ConversationThread,
@@ -3901,7 +3901,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       const { evidence } = await webApiClient.queryWorkspace(query, inProject && at.view === 'project' ? at.projectId : undefined, false, signal);
       return rankResults(evidence, query).slice(0, 6).map((item) => ({
         id: item.sourceRecordId, title: item.sourceTitle ?? 'Untitled', icon: <ResultIcon item={item} />, open: () => openSearchResultRef.current(item),
-        about: [KIND_NAMES[item.sourceType ?? ''], item.projectId && item.sourceType !== 'project' ? projectNameRef.current(item.projectId) : undefined].filter(Boolean).join(' · ')
+        about: [kindName(item), item.projectId && item.sourceType !== 'project' ? projectNameRef.current(item.projectId) : undefined].filter(Boolean).join(' · ')
       }));
     }
   }), [askCapabilities, isOffline, aiReady]);
@@ -3916,7 +3916,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     : route.view === 'project' ? (route.destination === 'work_space' && !route.dashboardOpen ? 'work_space' : '')
     : route.view === 'contacts' && route.item ? '' : route.view;
   const tipsSeen = onboarding.state?.tipsSeen ?? [];
-  const tipKey = onboarding.state?.enabled && !guideOpen && !aiOver && tipPage in PAGE_TIPS && !tipsSeen.includes(tipPage) ? tipPage : null;
+  /** The offer of the guide stands on these pages. A tip waits until it is gone, so a new person meets one thing at a time. */
+  const guideOffered = (route.view === 'workspace' || route.view === 'projects_browser') && (onboarding.state?.guide === 'new' || onboarding.state?.guide === 'active');
+  const tipKey = onboarding.state?.enabled && !guideOffered && !guideOpen && !aiOver && tipPage in PAGE_TIPS && !tipsSeen.includes(tipPage) ? tipPage : null;
   const closeTip = (key: string) => { if (!tipsSeen.includes(key)) onboarding.update({ tipsSeen: [...tipsSeen, key] }); };
   const shownTip = useRef<string | null>(null);
   useEffect(() => {

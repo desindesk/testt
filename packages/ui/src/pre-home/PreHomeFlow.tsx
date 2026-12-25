@@ -175,10 +175,7 @@ export const EmailVerificationView: React.FC<{
             : 'Verify your email address'}
       </h1>
       <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-        Confirm your email first. Then you can make or join an Organisation.
-        {canonicalEmail && !canonicalEmail.endsWith('@unverified.invalid')
-          ? ` Current email: ${canonicalEmail}`
-          : ''}
+        {expiredOrInvalid ? 'Send yourself a new email, and open the link in it.' : <>We sent an email{canonicalEmail && !canonicalEmail.endsWith('@unverified.invalid') ? <> to <strong>{canonicalEmail}</strong></> : null}. Open the link in it, then come back here. It can take a minute, and it may be in the spam folder.</>}
       </p>
 
       {devVerificationCode ? (
@@ -230,47 +227,35 @@ export const EmailVerificationView: React.FC<{
         </div>
       ) : null}
 
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+        {/* One button leads on. When the link was no good, that is a new email. */}
+        {expiredOrInvalid ? null : (
+          <Button variant="primary" disabled={submitting || isOffline} data-testid="recheck-verification-btn" onClick={() => void onRecheck()}>I opened the link, continue</Button>
+        )}
+        <Button variant={expiredOrInvalid ? 'primary' : 'secondary'} disabled={submitting || isOffline} data-testid="resend-verification-btn" onClick={() => void onResend()}>Send the email again</Button>
+      </div>
       {onSubmitToken ? (
-        <form
+        <details className="cw-auth-details"><summary>The link does not open?</summary><form
           onSubmit={(e) => {
             e.preventDefault();
-            if (tokenInput.trim()) void onSubmitToken(tokenInput.trim());
+            const code = /[?&]verify=([^&\s]+)/.exec(tokenInput)?.[1];
+            if (tokenInput.trim()) void onSubmitToken(code ? decodeURIComponent(code) : tokenInput.trim());
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}
         >
           <TextField
-            label="Verification token"
+            label="Code from the email"
             value={tokenInput}
             onChange={(e) => setTokenInput(e.target.value)}
-            placeholder="Paste verification code from email link"
+            placeholder="Paste the code or the whole link"
           />
-          <Button type="submit" variant="primary" disabled={submitting || isOffline || !tokenInput.trim()}>
-            Verify email
+          <Button type="submit" variant="secondary" disabled={submitting || isOffline || !tokenInput.trim()}>
+            Use the code
           </Button>
-        </form>
+        </form></details>
       ) : null}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
-        <Button
-          variant="primary"
-          disabled={submitting || isOffline}
-          data-testid="resend-verification-btn"
-          onClick={() => void onResend()}
-        >
-          Resend verification email
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={submitting || isOffline}
-          data-testid="recheck-verification-btn"
-          onClick={() => void onRecheck()}
-        >
-          I&apos;ve verified — continue
-        </Button>
-        <Button variant="ghost" disabled={submitting} onClick={() => void onSignOut()}>
-          Sign out
-        </Button>
-      </div>
+      <div><Button variant="ghost" disabled={submitting} onClick={() => void onSignOut()}>Sign out</Button></div>
     </div>
   );
 };
@@ -310,7 +295,7 @@ export const PasswordRecoveryView: React.FC<{
       {mode === 'forgot' ? (
         <>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Enter your email to request password recovery for an email and password account. Did you sign up with Google, Microsoft or Apple? Then recover your account there.
+            Write your email, and we send you a link to choose a new password. Did you sign up with Google, Microsoft or Apple? Then you have no password here: sign in with that button.
           </p>
           {acknowledgedMessage ? (
             <div
@@ -340,7 +325,7 @@ export const PasswordRecoveryView: React.FC<{
                 </div>
               ) : null}
               <Button type="submit" variant="primary" disabled={submitting || isOffline} data-testid="forgot-submit-btn">
-                {submitting ? 'Submitting...' : 'Request password reset'}
+                {submitting ? 'Sending…' : 'Send the link'}
               </Button>
             </form>
           )}
@@ -366,7 +351,7 @@ export const PasswordRecoveryView: React.FC<{
             </div>
           ) : null}
           <Button type="submit" variant="primary" disabled={submitting || isOffline} data-testid="reset-password-submit">
-            {submitting ? 'Updating password...' : 'Reset password'}
+            {submitting ? 'Saving…' : 'Save new password'}
           </Button>
         </form>
       )}
@@ -404,6 +389,9 @@ export const CreateOrganisationView: React.FC<{
   errorMessage = null
 }) => {
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [ownStudio, setOwnStudio] = useState(false);
+  /** Someone who was invited joins. Making a studio of their own is a second, separate wish. */
+  const invited = pendingInvitations.length > 0 && !ownStudio;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -444,7 +432,7 @@ export const CreateOrganisationView: React.FC<{
             background: 'var(--cw-bg-subtle)'
           }}
         >
-          <h2 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Pending invitations</h2>
+          <h2 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>You are invited to</h2>
           {pendingInvitations.map((inv) => (
             <div
               key={inv.invitationId}
@@ -453,9 +441,6 @@ export const CreateOrganisationView: React.FC<{
             >
               <div>
                 <div style={{ fontSize: '14px', fontWeight: 500 }}>{inv.orgName}</div>
-                <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                  Invited email: {inv.invitedEmail}
-                </div>
               </div>
               <Button
                 variant="primary"
@@ -470,6 +455,8 @@ export const CreateOrganisationView: React.FC<{
         </section>
       ) : null}
 
+      {invited && errorMessage ? <div role="alert" className="cw-auth-alert">{errorMessage}</div> : null}
+      {invited ? <div><Button variant="ghost" data-testid="own-studio-btn" onClick={() => setOwnStudio(true)}>Make a studio of my own instead</Button></div> : (
       <form onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }} noValidate>
         <TextField
           label="What is your studio called?"
@@ -503,9 +490,10 @@ export const CreateOrganisationView: React.FC<{
           disabled={submitting || isOffline}
           data-testid="create-org-submit"
         >
-          {submitting ? 'Creating Organisation...' : 'Create Organisation'}
+          {submitting ? 'Creating Organisation…' : 'Create Organisation'}
         </Button>
       </form>
+      )}
 
       {pendingInvitations.length ? null : (
         <p data-testid="join-instead" style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
@@ -562,10 +550,10 @@ export const InvitationAcceptanceView: React.FC<{
         : status === 'identity_mismatch'
           ? 'Sign in with the invited account'
           : status === 'already_active_other_org'
-            ? 'Active Organisation conflict'
+            ? 'You are in another Organisation'
             : status === 'unavailable'
               ? 'Invitation unavailable'
-              : 'Organisation invitation'}
+              : 'You are invited'}
     </h1>
 
     <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>{message}</p>
@@ -583,10 +571,10 @@ export const InvitationAcceptanceView: React.FC<{
           <strong>Organisation:</strong> {orgName}
         </div>
         <div>
-          <strong>Verified email:</strong> {invitedEmail}
+          <strong>Email:</strong> {invitedEmail}
         </div>
         <div style={{ color: 'var(--cw-text-secondary)', marginTop: '4px' }}>
-          You will join as Member.
+          You join as a Member.
         </div>
       </div>
     ) : null}
@@ -620,7 +608,7 @@ export const InvitationAcceptanceView: React.FC<{
           data-testid="accept-invitation-btn"
           onClick={() => void onAccept()}
         >
-          {submitting ? 'Joining...' : 'Accept Invitation'}
+          {submitting ? 'Joining…' : 'Accept Invitation'}
         </Button>
       ) : null}
 
@@ -631,7 +619,7 @@ export const InvitationAcceptanceView: React.FC<{
           data-testid="switch-account-btn"
           onClick={() => void onSwitchAccount()}
         >
-          Sign out / Switch account
+          Use another account
         </Button>
       ) : null}
 

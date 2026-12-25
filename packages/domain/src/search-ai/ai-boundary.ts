@@ -39,6 +39,8 @@ export interface SearchEvidenceRecord {
   citableExcerptOrField: string | null;
   /** Where a file is listed, so it can be opened there. */
   section?: 'work_space' | 'project_documents' | 'project_library' | 'organisation_library';
+  /** A folder, which is listed among the files. */
+  isFolder?: boolean;
   /** Folder path of a file, inside its Project folder. */
   path?: string | null;
   /** An instant, or a plain date for all day. Shown in the reader's own time zone. */

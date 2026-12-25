@@ -34,7 +34,7 @@ describe('Move to a folder (UX-103)', () => {
   it('says what happens between two kinds of storage, and passes that on as the approval', async () => {
     const { onSubmit } = open();
     fireEvent.click(screen.getByText('Studio NAS'));
-    expect(screen.getByText('These folders are on different storage. CWOS copies the file, checks it, then deletes the original.')).toBeTruthy();
+    expect(screen.getByText('These folders are on different storage. The app copies the file, checks it, then deletes the original.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Move to Studio NAS' }));
     await waitFor(() => expect(onSubmit.mock.calls[0]![1]).toMatchObject({ crossProviderApproved: true }));
   });

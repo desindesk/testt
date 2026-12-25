@@ -146,7 +146,7 @@ export const TransferDialog: React.FC<{
           options={[{ value: 'keep_both', label: 'Keep both' }, { value: 'skip', label: folder ? 'Skip it' : 'Skip this file' }, ...(folder ? [] : [{ value: 'replace' as const, label: 'Replace the file that is there' }])]} />
       </label>
       {collision === 'replace' ? <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)}>Replace it. The old file cannot be brought back from here.</Checkbox> : null}
-      {other ? <p className="cw-note">These folders are on different storage. {operation === 'move' ? `CWOS copies the ${folder ? 'folder' : 'file'}, checks it, then deletes the original.` : `CWOS copies the ${folder ? 'folder' : 'file'} and checks it.`}</p> : null}
+      {other ? <p className="cw-note">These folders are on different storage. {operation === 'move' ? `The app copies the ${folder ? 'folder' : 'file'}, checks it, then deletes the original.` : `The app copies the ${folder ? 'folder' : 'file'} and checks it.`}</p> : null}
       {error ? <p role="alert" className="cw-error-text">{error}</p> : null}
       <div className="cw-dialog-actions">
         <Button disabled={busy} onClick={onClose}>Cancel</Button>

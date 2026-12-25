@@ -30,7 +30,7 @@ const MANAGER_STEPS: GuideStep[] = [
   { destination: 'projects', title: 'Create a Project', text: 'Choose New Project, type a name and choose where to save it. The desktop app makes a real folder on your computer.', target: 'new-project-button' },
   WORK_SPACE_STEP,
   { destination: 'tasks', title: 'Create a Task', text: 'Choose New Task to note what needs doing, who does it and when it is due.', target: 'new-task-btn' },
-  { destination: 'people', title: 'Invite people', text: 'Choose Manage Members, then invite people by email.', target: 'manage-members-btn' },
+  { destination: 'people', title: 'Invite people', text: 'Choose Invite Member and type their email. They get a link to join your studio.', target: 'invite-member-btn' },
   { destination: 'storage', title: 'Add storage if you need it', text: 'Local Disk is ready to use. A network drive or cloud folder is optional, and you can connect it here at any time.', target: 'storage-local-disk' }
 ];
 

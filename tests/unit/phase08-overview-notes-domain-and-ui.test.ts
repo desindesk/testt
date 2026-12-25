@@ -399,10 +399,10 @@ describe('Phase 08 Unit — Overview, About, Project Notes & Documents Preview D
 
   describe('Attachment collaborator warning (Product §9; UX §31.3)', () => {
     it('warns for local device storage and personal connections without blocking shared org connections', () => {
-      expect(evaluateAttachmentCollaboratorWarning({ providerKind: 'local_fs' })).toContain('local device storage');
+      expect(evaluateAttachmentCollaboratorWarning({ providerKind: 'local_fs' })).toContain('on your computer. Colleagues see its name, but may not be able to open it');
       expect(
         evaluateAttachmentCollaboratorWarning({ providerKind: 'google_drive', scopeOwnership: 'personal' })
-      ).toContain('personal');
+      ).toContain('in your own storage. Colleagues see its name, but may not be able to open it');
       expect(
         evaluateAttachmentCollaboratorWarning({ providerKind: 'nas_smb', scopeOwnership: 'organisation' })
       ).toBeNull();

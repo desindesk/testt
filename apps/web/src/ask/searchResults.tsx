@@ -12,13 +12,15 @@ const GROUP_OF: Record<string, ResultGroup> = {
 export const groupOf = (item: SearchEvidence): ResultGroup => GROUP_OF[item.sourceType ?? ''] ?? 'Other';
 
 const ICONS: Record<ResultGroup, typeof FolderIcon> = { Projects: FolderIcon, Files: FileIcon, Notes: FileTextOutlinedIcon, Tasks: TasksIcon, 'Meetings and Events': ScheduleIcon, Reminders: ScheduleIcon, People: ProfileIcon, Boards: BoardsIcon, Other: SearchIcon };
-export const ResultIcon: React.FC<{ item: SearchEvidence }> = ({ item }) => { const Icon = ICONS[groupOf(item)]; return <Icon size={16} />; };
+export const ResultIcon: React.FC<{ item: SearchEvidence }> = ({ item }) => { const Icon = item.isFolder ? FolderIcon : ICONS[groupOf(item)]; return <Icon size={16} />; };
 
 /** What a found record is, in one word. */
-export const KIND_NAMES: Record<string, string> = {
+const KIND_NAMES: Record<string, string> = {
   project: 'Project', project_about: 'Project description', project_note: 'Note', note_attachment: 'File of a Note', task: 'Task', meeting: 'Meeting', event: 'Event', reminder: 'Reminder', file_metadata: 'File', file_content: 'File',
   member: 'Member', team: 'Team', person_contact: 'Contact', company_contact: 'Company', personal_board: 'Board'
 };
+
+export const kindName = (item: SearchEvidence) => (item.isFolder ? 'Folder' : KIND_NAMES[item.sourceType ?? '']);
 
 /** How closely the name fits the words: the whole name, its start, every word in it, or only somewhere in the record. */
 export function matchScore(item: SearchEvidence, query: string): number {

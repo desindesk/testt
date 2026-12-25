@@ -4,6 +4,7 @@ import { openModule, chooseOption, chosenIn, acceptTerms, openSelectOptions } fr
 async function signUpOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/');
   await page.getByTestId('entry-tab-signup').click();
+  await page.getByLabel('Full name').fill('Nora Lind');
   await page.getByLabel(/^Email/i).fill(email);
   await page.locator('#cw-auth-password').fill('TasksPhase12#2026');
   await page.getByTestId('auth-email-submit').click();

@@ -13,6 +13,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // 1. Sign up & create Organisation
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('phase07.owner@studio.test');
     await page.locator('#cw-auth-password').fill('StudioPhase07#2026');
     await page.getByTestId('auth-email-submit').click();

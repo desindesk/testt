@@ -530,7 +530,7 @@ export class OrganisationsService {
     if (!auth || !auth.emailVerified) {
       return {
         status: 'requires_auth',
-        message: 'Sign in or create an account with your invited verified email address to continue.'
+        message: 'A studio wants to work with you here. Sign in, or sign up with the email address this invitation was sent to.'
       };
     }
 
@@ -538,7 +538,7 @@ export class OrganisationsService {
       return {
         status: 'identity_mismatch',
         signedInEmail: auth.canonicalEmail,
-        message: 'This invitation belongs to a different verified email address. Sign out or switch accounts to authenticate with the invited address.'
+        message: 'This invitation was sent to another email address. Sign in with the account of that address.'
       };
     }
 
@@ -557,7 +557,7 @@ export class OrganisationsService {
         orgId: inv.org_id,
         orgName: inv.org_name,
         invitedEmail: inv.invited_email,
-        message: 'Your account already belongs to another active Organisation. Leave your current Organisation before accepting a new invitation.'
+        message: 'One account belongs to one Organisation. Leave the one you are in first, then open this invitation again.'
       };
     }
 

@@ -2025,6 +2025,7 @@ span.cw-project-mark { display: grid !important; place-items: center; color: var
 .cw-auth-terms a { color: var(--cw-auth-blue); }
 .cw-auth-note { color: var(--cw-text-secondary); font-size: 12px; }
 .cw-auth-error { color: var(--cw-status-danger-text); font-size: 12px; }
+.cw-auth-details > summary { margin-bottom: 8px; color: var(--cw-text-secondary); font-size: 13px; cursor: pointer; }
 .cw-auth-alert { padding: 8px 10px; border: 1px solid var(--cw-status-danger-border); border-radius: 4px; background: var(--cw-status-danger-bg); color: var(--cw-status-danger-text); }
 .cw-auth-tip { margin: 0; padding: 8px 10px; border-radius: 4px; background: var(--cw-bg-subtle); color: var(--cw-text-secondary); font-size: 12px; }
 .cw-auth-tip p { margin: 0 0 8px; }

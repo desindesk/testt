@@ -19,13 +19,15 @@ export const SignUpForm: React.FC<EntryFormProps & { onSubmit: (details: SignUpD
   const [name, setName] = useState('');
   const [updates, setUpdates] = useState(false);
   // Creating the account is the agreement. The statement above the button says so, and the server records which version was shown.
-  const entry = useEntryForm(props, true, (email, password) => onSubmit({ email, password, displayName: name.trim() || undefined, termsAccepted: true, privacyAcknowledged: true, marketingOptIn: updates }));
+  const entry = useEntryForm(props, true, (email, password) => onSubmit({ email, password, displayName: name.trim(), termsAccepted: true, privacyAcknowledged: true, marketingOptIn: updates }), name);
   const off = submitting || isOffline;
   return (
     <form ref={entry.form} className="cw-auth-form" noValidate onSubmit={(event) => void entry.submit(event)}>
       <div className="cw-auth-field">
-        <div className="cw-auth-label"><label htmlFor="cw-auth-name">Full name</label></div>
-        <Input id="cw-auth-name" placeholder="Enter your name" autoComplete="name" maxLength={120} value={name} disabled={off} onChange={(event) => setName(event.target.value)} />
+        <div className="cw-auth-label"><label htmlFor="cw-auth-name">Full name<span aria-hidden="true"> *</span></label></div>
+        <Input id="cw-auth-name" placeholder="Enter your name" autoComplete="name" maxLength={120} value={name} disabled={off} required status={entry.wrong.name ? 'error' : undefined}
+          aria-invalid={entry.wrong.name ? true : undefined} aria-describedby={entry.wrong.name ? 'cw-auth-name-note' : undefined} onChange={(event) => { setName(event.target.value); entry.clear('name'); }} />
+        {entry.wrong.name ? <span id="cw-auth-name-note" role="alert" className="cw-auth-error">{entry.wrong.name}</span> : null}
       </div>
       <EmailInput value={props.email} onChange={entry.setEmail} disabled={off} error={entry.wrong.email} />
       <PasswordInput isNew value={entry.password} onChange={entry.setPassword} disabled={off} error={entry.wrong.password} />

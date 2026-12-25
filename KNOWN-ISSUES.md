@@ -166,3 +166,4 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **The CWOS AI logo is a placeholder** (`data-placeholder-logo` in `AiSearchWindow.tsx`).
 - **Sign in with Apple** needs an Apple connection in the identity service. It was tested with the stand-in identity service only.
 - **Not checked:** answers of the real AI service, a screen reader, a real phone.
+- **New Project in a browser needs the desktop app.** Without a download address in the settings of the server, a new owner is only told to ask whoever set Creative Work OS up.

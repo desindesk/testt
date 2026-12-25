@@ -14,6 +14,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     // 1. Founder signs up, verifies email, creates Timber Studio
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('founder.p3@timber.test');
     await page.locator('#cw-auth-password').fill('TimberStudio#2026');
     await page.getByTestId('auth-email-submit').click();
@@ -226,6 +227,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
 
     // Account B in same browser profile sees ZERO Account A Projects/Notes in IndexedDB or workspace (SYNC-07)
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('other.p3@timber.test');
     await page.locator('#cw-auth-password').fill('OtherStudio#2026');
     await page.getByTestId('auth-email-submit').click();
@@ -247,6 +249,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
 
     await mPage.goto('/');
     await mPage.getByTestId('entry-tab-signup').click();
+    await mPage.getByLabel('Full name').fill('Nora Lind');
     await mPage.getByLabel(/^Email/i).fill('mobile.p3@timber.test');
     await mPage.locator('#cw-auth-password').fill('MobileStudio#2026');
     await mPage.getByTestId('auth-email-submit').click();

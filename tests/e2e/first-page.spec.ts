@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { persona } from './adaptive-ui-helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { persona, post, startOwner } from './adaptive-ui-helpers';
 
 test('Signing up needs no box to tick, and says what is wrong beside each field', async ({ page, request }) => {
   await page.goto('/');
@@ -13,7 +13,11 @@ test('Signing up needs no box to tick, and says what is wrong beside each field'
   await expect(page.getByText('At least 8 characters')).toBeVisible();
 
   await page.getByTestId('auth-email-submit').click();
-  await expect(page.getByRole('alert')).toHaveText(['Enter your email.', 'Choose a password.']);
+  await expect(page.getByRole('alert')).toHaveText(['Enter your name.', 'Enter your email.', 'Choose a password.']);
+  await expect(page.getByLabel('Full name')).toBeFocused();
+  await page.getByLabel('Full name').fill('Asha Rao');
+  await expect(page.getByRole('alert')).toHaveCount(2);
+  await page.getByTestId('auth-email-submit').click();
   await expect(page.getByLabel('Email')).toBeFocused();
   await page.getByLabel('Email').fill('asha@studio');
   await page.locator('#cw-auth-password').fill('abc');
@@ -43,6 +47,52 @@ test('Signing up needs no box to tick, and says what is wrong beside each field'
   await page.getByLabel('What is your studio called?').fill('Rao Architects');
   await page.getByTestId('create-org-submit').click();
   await expect(page.getByTestId('home-workspace')).toBeVisible();
+});
+
+test('A colleague who was invited joins the studio, with one thing to do on each page', async ({ page, browser, request }, info) => {
+  const shot = async (on: Page, name: string) => { if (process.env.WALK) { await on.waitForTimeout(400); await on.screenshot({ path: `${process.env.WALK}/${name}.png` }); } };
+  await startOwner(page, request, 'asha@invite.test', 'Asha Rao', 'Nila Architects');
+  // The guide and a tip never stand on a page together, and the guide points at the button that is there.
+  await page.goto('/projects');
+  await expect(page.getByTestId('home-guide-offer')).toBeVisible();
+  await expect(page.getByTestId('page-tip')).toHaveCount(0);
+  await page.getByTestId('guide-skip-btn').click();
+  await expect(page.getByTestId('page-tip')).toBeVisible();
+
+  const { activeOrganisation } = (await (await page.request.get('/v1/orgs/current')).json()) as { activeOrganisation: { orgId: string } };
+  await post(page, `/v1/orgs/${activeOrganisation.orgId}/invite`, { email: 'mano@invite.test' });
+  const token = async (topic: string) => (await (await request.get(`/__test/outbox-latest?topic=${topic}&recipient=mano%40invite.test`)).json()) as { invitationToken: string; verificationToken: string };
+  const mano = await (await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 1280, height: 800 } })).newPage();
+  await mano.goto(`/?invite=${encodeURIComponent((await token('send_org_invitation')).invitationToken)}`);
+  await expect(mano.getByRole('heading', { name: 'You are invited' })).toBeVisible();
+  await shot(mano, 'T1-invited');
+  await mano.getByTestId('invite-signup-btn').click();
+  await mano.getByLabel('Full name').fill('Mano Iyer');
+  await mano.getByLabel(/^Email/).fill('mano@invite.test');
+  await mano.locator('#cw-auth-password').fill('ManoStudio#2026');
+  await mano.getByTestId('auth-email-submit').click();
+  await expect(mano.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
+  await expect(mano.getByText('We sent an email to mano@invite.test.')).toBeVisible();
+  await shot(mano, 'T2-verify');
+  // The whole link can be pasted when it does not open.
+  await expect(mano.getByLabel('Code from the email')).toBeHidden();
+  await mano.getByText('The link does not open?').click();
+  await mano.getByLabel('Code from the email').fill(`https://studio.test/?verify=${encodeURIComponent((await token('send_email_verification')).verificationToken)}&from=mail`);
+  await mano.getByRole('button', { name: 'Use the code' }).click();
+  await expect(mano.getByRole('heading', { name: /^(Join Nila Architects|Get started)$/ })).toBeVisible();
+
+  // Opened anew, without the link: the invitation is all there is, and a studio of one's own is a separate wish.
+  await mano.goto('/');
+  await expect(mano.getByRole('heading', { name: 'Get started' })).toBeVisible();
+  await expect(mano.getByText('Nila Architects')).toBeVisible();
+  await expect(mano.getByLabel('What is your studio called?')).toHaveCount(0);
+  await shot(mano, 'T3-join');
+  await mano.getByTestId('own-studio-btn').click();
+  await expect(mano.getByLabel('What is your studio called?')).toBeVisible();
+  await mano.locator('[data-testid^="accept-pending-invite-"]').click();
+  await expect(mano.getByTestId('home-workspace')).toBeVisible();
+  await expect(mano.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), Mano\.$/);
+  await shot(mano, 'T4-home');
 });
 
 test('The card before the workspace: one dark look on every screen, and Apple beside Google and Microsoft', async ({ page, request }) => {

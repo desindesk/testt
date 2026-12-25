@@ -15,6 +15,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     // 1. Register Founder (Owner) -> Verify Email -> Name-only Create Organisation ("Atelier North")
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('phase04.owner@atelier.test');
     await page.locator('#cw-auth-password').fill('AtelierPhase04#2026');
     await page.getByTestId('auth-email-submit').click();

@@ -52,6 +52,7 @@ async function capture(
 async function signUpStudioOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/?theme=minimal');
   await page.getByTestId('entry-tab-signup').click();
+  await page.getByLabel('Full name').fill('Nora Lind');
   await page.getByLabel(/^Email/i).fill(email);
   await page.locator('#cw-auth-password').fill('Equilibrium#2026!');
   await capture(page, '01-prehome-signup-light.png', {

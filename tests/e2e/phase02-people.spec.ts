@@ -12,6 +12,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     // 1. Founder creates Studio Atlas Architects
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('founder.p2@atlas.test');
     await page.locator('#cw-auth-password').fill('AtlasStudio#2026');
     await page.getByTestId('auth-email-submit').click();
@@ -67,6 +68,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     try {
       await memberPage.goto(`/?invite=${encodeURIComponent(invPayload.invitationToken)}`);
       await memberPage.getByTestId('invite-signup-btn').click();
+      await memberPage.getByLabel('Full name').fill('Nora Lind');
       await memberPage.getByLabel(/^Email/i).fill('kiran.p2@atlas.test');
       await memberPage.locator('#cw-auth-password').fill('KiranAtlas#2026');
       await memberPage.getByTestId('auth-email-submit').click();

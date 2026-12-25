@@ -54,7 +54,9 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   // Escape closes the card. Another browser finds the same step on the server.
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
-  await expect(page.getByTestId('page-tip')).toBeVisible();
+  // One thing at a time: while the guide is offered again, the tip of the page waits.
+  await expect(page.getByTestId('home-guide-offer')).toBeVisible();
+  await expect(page.getByTestId('page-tip')).toHaveCount(0);
   await page.reload();
   await page.getByTestId('global-nav-my_work').click();
   await expect(page.getByTestId('home-guide-offer')).toContainText('step 2 of 5');

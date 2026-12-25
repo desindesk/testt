@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, Dialog, formatDateTime, ListStatus, type ComposerRecord, type ListLoadState } from '@cwos/ui';
 import { Checkbox, Input, Select } from 'antd';
 import { webApiClient, type SearchEvidence } from '../api/client';
-import { groupOf, KIND_NAMES, RESULT_GROUPS, ResultIcon, type ResultGroup } from './searchResults';
+import { groupOf, kindName, RESULT_GROUPS, ResultIcon, type ResultGroup } from './searchResults';
 
 const ATTACHABLE = new Set(['project', 'project_note', 'task', 'meeting', 'event', 'reminder', 'file_metadata', 'person_contact', 'company_contact', 'member', 'team', 'personal_board']);
 const MOST = 10;
@@ -26,7 +26,7 @@ export function AttachFromWorkspace({ projectName, onAttach, onClose }: {
       () => { if (!reading.signal.aborted) setState('error'); }), find ? 200 : 0);
     return () => { window.clearTimeout(timer); reading.abort(); };
   }, [find, attempt]);
-  const about = (item: SearchEvidence) => [KIND_NAMES[item.sourceType ?? ''], item.projectId && item.sourceType !== 'project' ? projectName(item.projectId) : undefined, item.startsAt ? formatDateTime(item.startsAt) : undefined].filter(Boolean).join(' · ');
+  const about = (item: SearchEvidence) => [kindName(item), item.projectId && item.sourceType !== 'project' ? projectName(item.projectId) : undefined, item.startsAt ? formatDateTime(item.startsAt) : undefined].filter(Boolean).join(' · ');
   const visible = items.filter((item) => group === 'all' || groupOf(item) === group);
   return (
     <Dialog open title="Attach from Workspace" onClose={onClose}>
