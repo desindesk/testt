@@ -91,7 +91,7 @@ Native Project file pins are device-local and are shown only when the source can
 - **No published Terms or Privacy Policy exist.** Until the three `CWOS_TERMS_*` and `CWOS_PRIVACY_URL` settings are filled, people accept version `draft` and the screen says the text is not published. `npm run doctor` reports this as an error for production. Setting a real version asks everyone once more.
 - **The phone app has no terms screen.** The server refuses its workspace requests until the person accepts in the web or desktop app.
 - **AI use:** a request that times out is not counted, although the provider may still charge for it. Use before migration 0024 was never recorded.
-- **Dark mode, long pages:** the top bar is slightly see-through, so scrolled content shows behind it. `--cw-bg-daylight` is a transparent colour in Dark.
+- ~~**Dark mode, long pages:** the top bar is slightly see-through.~~ Fixed 2026-12-25.
 - **Dark mode:** white on the blue main button is 3.5:1 and white counts are 4.2:1, both Ant Design values (UX-017).
 
 ## Built-in Local Disk (UX-101) · 2026-12-23
@@ -124,16 +124,16 @@ Full list: [20-REMAINING-ISSUES.md](docs/ux-upgrade/2026-12-24-0441/20-REMAINING
 - **Links from a browser into the desktop app were not tried on Windows.** The Local Demo does not register them.
 - **Two native tests cannot pass in a Linux container as administrator**: the system keyring and the read-only folder. They are unchanged.
 - **The floating AI button can cover a row until the page is scrolled** (UX-137, option A, chosen by the owner).
-- **Moving a real file has no Undo.**
+- ~~**Moving a real file has no Undo.**~~ Added 2026-12-25 for moves inside one storage. A move between two storages has none.
 
 ## Projects and Work Space · 2026-12-24
 
 Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-ISSUES.md).
 
 - **The specification text still describes My Projects in the sidebar.** It needs a dated amendment by the owner.
-- **The desktop app reads at most 10,000 items from a local folder and 2,000 from a cloud folder,** and the page does not say when it stops there.
+- **The desktop app reads at most 10,000 items from a local folder and 2,000 from a cloud folder.** Since 2026-12-25 the page says so.
 - **A file has no owner and a Project has no lead in the data,** so no such value is shown.
-- **The browser button does not ask before it leaves a dialog** in the middle of the page. Side panels ask.
+- ~~**The browser button does not ask before it leaves a dialog** in the middle of the page.~~ It asks.
 
 ## Workspace, Projects and Project Work Space · 2026-12-24
 
@@ -141,7 +141,7 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **The size of Windows tiles was not compared** with Explorer side by side.
 - ~~**Specifications are behind.**~~ Amended on 2026-12-24.
 - ~~**A folder cannot be copied** with Add to Projects.~~ Fixed 2026-12-24.
-- **Dialogs in the middle of the page** do not ask on the browser's Back button.
+- ~~**Dialogs in the middle of the page** do not ask on the browser's Back button.~~ They ask.
 - ~~**What a person removes in a browser** stays listed in the desktop app.~~ Fixed 2026-12-24.
 - **Two people who add the same shared folder separately** in one Project are two entries. Find it on this one avoids that.
 - **Folders added inside a Project before 24 December 2026** in the desktop app must be added once more to show in a browser.

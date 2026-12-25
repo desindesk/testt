@@ -7,8 +7,8 @@ PASS  Hide leaves the real file, and Undo shows it again (UX-109)
 PASS  Delete from Storage asks first, and Cancel changes nothing (UX-152)
 PASS  Gallery shows one real folder at a time, and Back returns to the same place
 PASS  Cut in one folder and paste in another moves the real file
-      read from the disk and shown after 1616 ms
-      folder opened after 118 ms, 36 rows drawn
+      read from the disk and shown after 1809 ms
+      folder opened after 137 ms, 36 rows drawn
 PASS  A folder with 700 files shows all of them
 PASS  Storage that goes away is named, and the list stays
 PASS  A link from a browser moves the open app to that page (UX-111)

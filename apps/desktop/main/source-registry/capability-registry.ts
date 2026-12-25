@@ -74,6 +74,8 @@ export interface BoundConnectionRecord {
   connectedAt?: string;
   state: DesktopSourceStatus['state'];
   diagnosticMessage?: string;
+  /** The last reading stopped before the end, because the folder holds too much. */
+  partlyRead?: boolean;
   /** The registration on the server that this folder stands for, when a colleague added it on another computer. */
   mapsConnectionId?: string;
   /** Set for folders and files the server should know about. Holds how far that got. */
@@ -716,6 +718,7 @@ export class SourceCapabilityRegistry {
     providerKind: CloudStorageProviderKind
   ): Promise<{
     entries: Array<ObservedFileEntry & { cloudObjectId: string }>;
+    partlyRead?: boolean;
     unavailableCode?: string;
     unavailableReason?: string;
   }> {
@@ -789,7 +792,7 @@ export class SourceCapabilityRegistry {
         }
       }
     }
-    return { entries: discovered };
+    return { entries: discovered, partlyRead: discovered.length >= maxEntries };
   }
 
   async observeConnection(
@@ -802,6 +805,7 @@ export class SourceCapabilityRegistry {
 
     let scanEntries: ObservedFileEntry[] = [];
     let cloudObjectIdByEntry: Map<ObservedFileEntry, string> | undefined;
+    let partlyRead = false;
     let unavailableReason: string | undefined;
     let unavailableCode: string | undefined;
 
@@ -809,6 +813,7 @@ export class SourceCapabilityRegistry {
       try {
         const cloudScan = await this.scanCloudConnection(conn, conn.providerKind);
         scanEntries = cloudScan.entries;
+        partlyRead = cloudScan.partlyRead ?? false;
         cloudObjectIdByEntry = new Map(cloudScan.entries.map((e) => [e, e.cloudObjectId]));
         unavailableReason = cloudScan.unavailableReason;
         unavailableCode = cloudScan.unavailableCode;
@@ -827,6 +832,7 @@ export class SourceCapabilityRegistry {
             providerKind: conn.providerKind
           });
       scanEntries = scan.entries;
+      partlyRead = scan.truncated;
       unavailableReason = scan.unavailableReason;
       unavailableCode = scan.unavailableCode;
     }
@@ -883,6 +889,10 @@ export class SourceCapabilityRegistry {
     const nextEntries = new Map<string, BoundConnectionEntry>();
     let ambiguousCount = 0;
     const seen = indexObserved(scanEntries);
+    const readPaths = partlyRead ? new Set(scanEntries.map((e) => e.relativePath)) : null;
+    /** A reading that stopped early says nothing about what it did not reach. That file is gone only when it is not in its place any more. */
+    const notReached = async (item: BoundConnectionEntry) => Boolean(readPaths && !readPaths.has(item.entry.relativePath) &&
+      (this.isCloudKind(conn.providerKind) || (await fs.access(item.fullPath).then(() => true, () => false))));
 
     // Step A: Reconcile prior entries for rename, ambiguous swap, or deletion
     for (const [identityId, priorItem] of priorEntries) {
@@ -900,6 +910,8 @@ export class SourceCapabilityRegistry {
         const inc = this.inclusions.get(priorItem.inclusionId);
         if (inc) inc.availability = 'identity_ambiguous';
         this.derivedIndexCache.delete(identityId);
+      } else if (matchRes.status === 'absent' && (await notReached(priorItem))) {
+        nextEntries.set(identityId, priorItem);
       } else if (matchRes.status === 'absent') {
         const updatedItem: BoundConnectionEntry = {
           ...priorItem,
@@ -973,6 +985,7 @@ export class SourceCapabilityRegistry {
     }
 
     conn.entriesByIdentityId = nextEntries;
+    conn.partlyRead = partlyRead;
     conn.diagnosticMessage = undefined;
     conn.state = ambiguousCount > 0 ? 'identity_ambiguous' : 'connected';
     this.onConnectionChanged?.(connectionId);
@@ -1331,6 +1344,7 @@ export class SourceCapabilityRegistry {
         entryCount: conn.entriesByIdentityId.size,
         ...(conn.mapsConnectionId || conn.publication?.serverConnectionId ? { serverConnectionId: conn.mapsConnectionId ?? conn.publication!.serverConnectionId } : {}),
         ...(conn.publication?.withdrawn ? { withdrawn: true } : {}),
+        ...(conn.partlyRead ? { partlyRead: true } : {}),
         lastCheckedAt: conn.lastCheckedAt,
         ...(conn.createdAt ? { createdAt: conn.createdAt } : {}),
         ...(conn.connectedAt ? { connectedAt: conn.connectedAt } : {}),

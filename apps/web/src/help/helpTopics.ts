@@ -148,7 +148,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'hide_or_delete',
     category: 'Projects and files',
     title: 'Hide, Remove or Delete from Storage',
-    summary: 'Hide takes a file out of the list for everyone, and the file stays in your storage. Undo follows at once, and Hidden items, under More, brings it back later. Remove takes away the link only. Delete from Storage removes the real file, so it needs Full Access and asks first.',
+    summary: 'Hide takes a file out of the list for everyone, and the file stays in your storage. Undo follows at once, and Hidden items, under More, brings it back later. Remove takes away the link only. After Move, Undo or Ctrl+Z puts the real file back where it was, as long as it stayed in the same storage. Delete from Storage removes the real file, so it needs Full Access and asks first.',
     pages: ['work_space']
   },
   {

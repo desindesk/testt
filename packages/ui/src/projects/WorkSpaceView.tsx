@@ -26,7 +26,7 @@ import {
 } from '../explorer/Explorer';
 import { DRAW_ALL, useRowHeight, useWindowRows } from '../explorer/useWindowRows';
 import {
-  canPreview, cleanPath, DeleteFileDialog, DesktopOnlyDialog, type DesktopApp, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, folderPlaces, FilePreview, fileSizeText, freeName, NameEditor, NewFolderDialog, OpenElsewhereDialog, SourcesDialog, STORAGE_NAMES, TransferDialog,
+  canPreview, cleanPath, DeleteFileDialog, DesktopOnlyDialog, type DesktopApp, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, folderPlaces, FilePreview, fileSizeText, freeName, NameEditor, NewFolderDialog, OpenElsewhereDialog, SourcesDialog, STORAGE_NAMES, PartlyReadNote, toastMoved, TransferDialog,
   type FileFailure, type FilePlace, type TransferOptions
 } from './FileParts';
 import { InlineStageEditor, type InlineStageConfiguration } from './InlineStageEditor';
@@ -85,7 +85,8 @@ export interface WorkSpaceViewProps {
   onRenameEntry: (entry: WorkSpaceEntryItem, nextName: string) => Promise<void>;
   onDeleteFromStorage: (entry: WorkSpaceEntryItem) => Promise<void>;
   onSetClipboard: (intent: 'cut' | 'copy', entry: WorkSpaceEntryItem) => void;
-  onPasteIntoFolder: (targetFolder: WorkSpaceEntryItem) => Promise<void>;
+  /** True when it is done. What went wrong is said on the page. */
+  onPasteIntoFolder: (targetFolder: WorkSpaceEntryItem) => Promise<boolean>;
   /** Moves or copies one real file. Call onFilesChanged once after the last one. Throws when it failed. */
   onTransferFile: (operation: 'move' | 'copy', file: WorkSpaceEntryItem, place: FilePlace, options: TransferOptions) => Promise<void>;
   onFilesChanged: () => Promise<void>;
@@ -609,7 +610,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         add('change', 'cut', 'Cut', <MoveIcon size={14} />, () => onSetClipboard('cut', entry), { clipboardShortcut: 'X' });
         add('change', 'copy-clip', 'Copy', <CopyIcon size={14} />, () => onSetClipboard('copy', entry), { clipboardShortcut: 'C' });
       }
-      if (!file && clipboardItem) add('change', 'paste', `Paste “${clipboardItem.displayName}”`, <CopyIcon size={14} />, () => void onPasteIntoFolder(entry), { clipboardShortcut: 'V' });
+      if (!file && clipboardItem) add('change', 'paste', `Paste “${clipboardItem.displayName}”`, <CopyIcon size={14} />, () => void pasteInto(entry), { clipboardShortcut: 'V' });
     }
     if (file && canEditWorkSpace && !phone) {
       add('facts', 'set-stage', 'Set Stage…', <StageIcon size={14} />, () => openPicker(entry, 'stage'));
@@ -872,7 +873,13 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       storage={shows('storage') ? STORAGE_NAMES[entry.providerKind] : undefined} {...fileEvents(entry)} />
   );
 
-  const fileDrop = useFileDrop<WorkSpaceEntryItem>((operation, file, folder) => onTransferFile(operation, file, placeOf(folder), { collisionPolicy: 'keep_both' }), setProblem, onFilesChanged);
+  const moveBack = (file: WorkSpaceEntryItem, place: FilePlace) => onTransferFile('move', file, place, { collisionPolicy: 'keep_both' });
+  const sayMoved = (files: WorkSpaceEntryItem[], folder: WorkSpaceEntryItem) => toastMoved(files, placeOf(folder), folderPlaces(entries, connections, (entry) => entry.sourceIdentityId), moveBack, onFilesChanged);
+  const pasteInto = async (folder: WorkSpaceEntryItem) => {
+    const cut = clipboardItem?.intent === 'cut' ? entries.find((entry) => entry.sourceIdentityId === clipboardItem.sourceIdentityId) : undefined;
+    if ((await onPasteIntoFolder(folder)) && cut) sayMoved([cut], folder);
+  };
+  const fileDrop = useFileDrop<WorkSpaceEntryItem>((operation, file, folder) => onTransferFile(operation, file, placeOf(folder), { collisionPolicy: 'keep_both' }), setProblem, onFilesChanged, (files, folder) => sayMoved(files, folder));
   /** Dragging a selected file takes the whole selection. */
   const dragSelection = (entry: WorkSpaceEntryItem) => (selected.includes(entry.inclusionId) ? entries.filter((item) => selected.includes(item.inclusionId) && isReachable(item)) : [entry]);
 
@@ -1054,6 +1061,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
         </div>
       ) : null}
 
+      <PartlyReadNote sources={connections} />
       {unreachable.length ? (
         <Alert type="warning" showIcon data-testid="ws-storage-warning" title={`${unreachable.map((conn) => `“${conn.displayName}”`).join(', ')} cannot be reached now`}
           description="The files are listed as they were last seen. They open again when this storage is back." action={onReload ? <Button onClick={onReload}>Try again</Button> : undefined} />
@@ -1125,7 +1133,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             const mac = /Mac/.test(navigator.platform);
             if (!event.defaultPrevented && pasteHere && clipboardItem && canChangeFiles && (mac ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'v' && (event.target as HTMLElement).matches('[data-row]')) {
               event.preventDefault();
-              void onPasteIntoFolder(pasteHere);
+              void pasteInto(pasteHere);
               return;
             }
             if (!event.defaultPrevented && (mac ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') { event.preventDefault(); openSearch(); return; }
@@ -1217,7 +1225,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           onPickElsewhere={(name) => onCreateFolder({ folderName: name, pickNewRootPath: true })} />
       ) : null}
       {transfer ? (
-        <TransferDialog operation={transfer.operation} files={transfer.files} places={places} onNewFolder={makeFolder} onClose={() => setTransfer(null)}
+        <TransferDialog operation={transfer.operation} files={transfer.files} places={places} onNewFolder={makeFolder} onMoveBack={moveBack} onMovedBack={onFilesChanged} onClose={() => setTransfer(null)}
           onSubmit={async (place, options) => {
             setProblem(null);
             const failed = await eachFile(transfer.files, (file) => onTransferFile(transfer.operation, file, place, options));

@@ -92,6 +92,8 @@ export interface WorkSpaceConnectionSummary {
   /** Where the folder is on this computer, in the desktop app only. */
   storageLocationLabel?: string | null;
   diagnosticMessage?: string;
+  /** It holds more than the app reads, so the list is not complete. */
+  partlyRead?: boolean;
 }
 
 export interface WorkSpaceApprovedStage {

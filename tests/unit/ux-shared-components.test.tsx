@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FileProblems, SidePanel, ToastHost, TransferDialog, eachFile, fileSizeText, isReachable, folderPlaces, hideToast, showToast, useRowKeys, type FilePlace } from '@cwos/ui';
+import { FileProblems, PartlyReadNote, SidePanel, toastMoved, ToastHost, TransferDialog, eachFile, fileSizeText, isReachable, folderPlaces, hideToast, showToast, useRowKeys, type FilePlace } from '@cwos/ui';
 
 afterEach(() => { cleanup(); act(() => hideToast()); vi.useRealTimers(); });
 
@@ -124,5 +124,34 @@ describe('Side panel and messages (UX-120, UX-122)', () => {
     act(() => showToast('Saved'));
     act(() => { vi.advanceTimersByTime(5_100); });
     expect(screen.queryByTestId('toast')).toBeNull();
+  });
+});
+
+describe('Undo after moving real files, and very large folders', () => {
+  const places = [{ connectionId: 'a', path: '', name: 'Studio' }, { connectionId: 'a', path: 'Brief', identityId: 'brief', name: 'Brief' }, { connectionId: 'b', path: '', name: 'Archive' }];
+  const files = [{ displayName: 'Plan.dwg', connectionId: 'a', relativePath: 'Plan.dwg' }, { displayName: 'Note.pdf', connectionId: 'a', relativePath: 'Brief\\Note.pdf' }];
+
+  it('moves each file back to its own folder, and says which one could not go back', async () => {
+    const move = vi.fn(async (file: { displayName: string }, _place: FilePlace) => { if (file.displayName === 'Note.pdf') throw new Error('Your storage did not allow this.'); });
+    render(<ToastHost />);
+    act(() => toastMoved(files, { connectionId: 'a', name: 'Issued' }, places, move));
+    expect(screen.getByText('2 files moved to Issued')).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })); });
+    expect(move.mock.calls.map(([file, place]) => [file.displayName, place.path])).toEqual([['Plan.dwg', ''], ['Note.pdf', 'Brief']]);
+    expect(screen.getByText('Not moved back: Note.pdf. Your storage did not allow this.')).toBeTruthy();
+  });
+
+  it('offers no way back between two storages', () => {
+    render(<ToastHost />);
+    act(() => toastMoved(files, { connectionId: 'b', name: 'Archive' }, places, vi.fn(async () => undefined)));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('says that a very large folder is not listed to the end', () => {
+    const large = { connectionId: 'a', displayName: 'Photos', entryCount: 10_000, state: 'connected' };
+    const { rerender } = render(<PartlyReadNote sources={[large]} />);
+    expect(screen.queryByTestId('partly-read-note')).toBeNull();
+    rerender(<PartlyReadNote sources={[{ ...large, partlyRead: true }]} />);
+    expect(screen.getByTestId('partly-read-note').textContent).toContain('“Photos” is too large to list to the end');
   });
 });

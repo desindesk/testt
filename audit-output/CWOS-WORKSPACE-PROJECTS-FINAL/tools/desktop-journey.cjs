@@ -110,6 +110,17 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       assert.deepEqual(fs.readdirSync(path.join(project, '01 Brief')), ['Brief.pdf']);
       assert.equal(fs.readFileSync(path.join(project, '04 Design Development/A-101.dwg'), 'utf8'), 'content of 01 Brief/A-101.dwg');
       await shot('06-moved');
+      // Undo moves the real files back, and moving them again works as before.
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await page.getByText('2 files moved back').waitFor({ timeout: 30_000 });
+      assert.deepEqual(fs.readdirSync(path.join(project, '01 Brief')).sort(), ['A-101.dwg', 'A-102.dwg', 'Brief.pdf']);
+      assert.deepEqual(fs.readdirSync(path.join(project, '04 Design Development')), ['Sketches']);
+      await row('A-101.dwg').click(spot);
+      await row('A-102.dwg').click({ ...spot, modifiers: ['Control'] });
+      await page.getByTestId('selection-bar').getByRole('button', { name: 'Move', exact: true }).click();
+      await dialog.getByText('04 Design Development').click();
+      await dialog.getByRole('button', { name: 'Move to 04 Design Development' }).click();
+      await dialog.waitFor({ state: 'hidden', timeout: 30_000 });
     });
     await step('Copy keeps both, New Folder inside the dialog, and Rename change the real files', async () => {
       await row('Brief.pdf').click({ ...spot, button: 'right' });
@@ -177,6 +188,12 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await row('A-102.dwg').waitFor();
       assert.ok(fs.existsSync(path.join(project, '04 Design Development/Issued/A-102.dwg')));
       assert.ok(!fs.existsSync(path.join(project, '04 Design Development/A-102.dwg')));
+      // Ctrl+Z takes it back, as in the file manager.
+      await page.getByText('“A-102.dwg” moved to Issued').waitFor();
+      await page.keyboard.press('Control+z');
+      await page.getByText('“A-102.dwg” moved back').waitFor({ timeout: 30_000 });
+      assert.ok(fs.existsSync(path.join(project, '04 Design Development/A-102.dwg')));
+      assert.ok(!fs.existsSync(path.join(project, '04 Design Development/Issued/A-102.dwg')));
     });
     await step(`A folder with ${COUNT} files shows all of them`, async () => {
       fs.mkdirSync(path.join(project, '09 Photos'));

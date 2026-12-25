@@ -40,6 +40,8 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     // Lighter than behind a dialog: Home stays recognisable behind the AI & Search window.
     '--cw-ai-dim': isDark ? token.colorBgMask : `color-mix(in srgb, ${COLOR_FOUNDATION.carbon.base} 14%, transparent)`,
     '--cw-bg-subtle': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.sectionHover,
+    // The page scrolls behind the header, so in Dark it may not be a see-through colour.
+    '--cw-bg-header': isDark ? token.colorBgContainer : COLOR_FOUNDATION.neutral.daylight,
     '--cw-bg-daylight': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.daylight,
     '--cw-surface-daylight': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.daylight,
     '--cw-surface-section': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.sectionHover,

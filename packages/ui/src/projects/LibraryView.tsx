@@ -8,7 +8,7 @@ import { ColumnHeads, ExplorerTile, FileTypeIcon, FindField, FolderMark, LayoutC
 import { formatDateTime } from '../components/dateTime';
 import {
   AddFilesButton, cleanPath, DeleteFileDialog, DesktopOnlyDialog, eachFile, ELSEWHERE, FileDetails, FilePicture, FilePreview, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog,
-  OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog, type DesktopApp, type FileFailure, type FilePlace
+  OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog, type DesktopApp, type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon } from '../components/Icons';
 import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
@@ -392,7 +392,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         id: 'paste-here', group: 'change', label: `Paste “${clipboard.entry.displayName}”`,
         onSelect: () => {
           void onMoveOrCopyEntry({ operation: clipboard.intent === 'cut' ? 'move' : 'copy', entry: clipboard.entry, destinationConnectionId: entry.connectionId, destinationFolderId: entry.physicalIdentityId, targetName: clipboard.entry.displayName, collisionPolicy: 'keep_both' })
-            .then(() => { setClipboard(null); return onClearClipboard?.(); })
+            .then(() => { if (clipboard.intent === 'cut') sayMoved([clipboard.entry], entry); setClipboard(null); return onClearClipboard?.(); })
             .catch((error: unknown) => setFeedbackError(error instanceof Error ? error.message : 'That did not work. Try again.'));
         }
       }] : []),
@@ -435,10 +435,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   };
 
   const canDragFiles = canManageSection && !isOffline && hasDesktopCompanion;
+  const moveBack = (entry: LibraryEntry, place: FilePlace) => onMoveOrCopyEntry({
+    operation: 'move', entry, destinationConnectionId: place.connectionId, destinationFolderId: place.identityId, targetName: entry.displayName, collisionPolicy: 'keep_both'
+  });
+  const sayMoved = (files: LibraryEntry[], folder: LibraryEntry) => toastMoved(files, placeOf(folder), folderPlaces(entries, connections, (e) => e.physicalIdentityId), moveBack);
   const fileDrop = useFileDrop<LibraryEntry>((operation, entry, folder) => onMoveOrCopyEntry({
     operation, entry, destinationConnectionId: folder.connectionId, destinationFolderId: folder.physicalIdentityId,
     targetName: entry.displayName, collisionPolicy: 'keep_both'
-  }), setFeedbackError);
+  }), setFeedbackError, undefined, (files, folder) => sayMoved(files, folder));
   /** Dragging a selected item takes the whole selection. */
   const dragSelection = (entry: LibraryEntry) =>
     selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && isReachable(item)) : [entry];
@@ -595,6 +599,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       </div>
       {scope === 'project_library' ? <p className="cw-note" style={{ margin: 0 }}>Only for this Project. What the whole studio reuses is in Library, in the top bar.</p> : null}
 
+      <PartlyReadNote sources={connections} />
       <FileProblems message={feedbackError} failures={failures} onDismiss={() => { setFeedbackError(null); setFailures(null); }} />
 
       {needsAttentionActive ? (
@@ -735,7 +740,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {newFolder ? <NewFolderDialog places={places} parent={newFolder.parent ? placeOf(newFolder.parent) : null} onCreate={makeFolder} onClose={() => setNewFolder(null)} /> : null}
       {renameTarget ? <RenameDialog name={renameTarget.displayName} onRename={(targetName) => onRenameEntry({ entry: renameTarget, targetName, collisionPolicy: 'keep_both' })} onClose={() => setRenameTarget(null)} /> : null}
       {transfer ? (
-        <TransferDialog operation={transfer.operation} files={transfer.files} places={places} onNewFolder={makeFolder} onClose={() => setTransfer(null)}
+        <TransferDialog operation={transfer.operation} files={transfer.files} places={places} onNewFolder={makeFolder} onMoveBack={moveBack} onClose={() => setTransfer(null)}
           onSubmit={async (place, options) => {
             const failed = await eachFile(transfer.files, (entry) => onMoveOrCopyEntry({ operation: transfer.operation, entry, destinationConnectionId: place.connectionId, destinationFolderId: place.identityId, targetName: entry.displayName, ...options }));
             setFailures(failed.length ? { total: transfer.files.length, list: failed } : null);

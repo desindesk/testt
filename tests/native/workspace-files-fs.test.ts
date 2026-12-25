@@ -10,6 +10,7 @@ import { LocalSqliteStore } from '../../apps/desktop/main/local-data/sqlite-stor
 import { FileOperationsBroker } from '../../apps/desktop/main/operations/file-operations-broker';
 import { SourceCapabilityRegistry } from '../../apps/desktop/main/source-registry/capability-registry';
 import { ProjectStorage } from '../../apps/desktop/main/storage/project-storage';
+import { scanDirectoryBounded, type ScanOptions } from '../../apps/desktop/utility/scanning/scanner';
 
 const ORG = crypto.randomUUID(), ME = crypto.randomUUID(), OTHER = crypto.randomUUID(), DEVICE = crypto.randomUUID();
 const VILLA = crypto.randomUUID(), TOWER = crypto.randomUUID();
@@ -56,6 +57,28 @@ describe('Workspace files and Add to Projects on real folders', () => {
     (await send<{ entries: Array<{ primaryInclusionId: string; sourceIdentityId: string; connectionId: string; displayName: string }> }>(DESKTOP_IPC_CHANNELS.LIST_SOURCE_ENTRIES, { contextId, sectionScope })).entries;
   const add = (input: AddSourceToProjectInput) => send<{ status: string; connectionId: string; inclusionId: string }>(DESKTOP_IPC_CHANNELS.ADD_SOURCE_TO_PROJECT, input);
   const names = (rows: Array<{ displayName: string }>) => rows.map((row) => row.displayName).sort();
+
+  it('says when a folder is too large to read to the end, and never calls a file deleted that it did not reach', async () => {
+    let most = 100;
+    const large = new SourceCapabilityRegistry({ scanBounded: (options: ScanOptions) => scanDirectoryBounded({ ...options, maxEntries: most }) } as never);
+    const { connectionId } = await large.connectFolder({ contextId: VILLA, folderPath: folder, providerKind: 'local_fs', sectionScope: 'work_space' });
+    const listed = () => large.listFolderContents(connectionId).map((item) => item.relativePath).sort();
+    const partly = () => large.listConnections({ contextId: VILLA, sectionScope: 'work_space' })[0]!.partlyRead;
+    expect(listed()).toEqual(['Brief.txt', 'Stone', 'Stone/Granite.txt']);
+    expect(partly()).toBeUndefined();
+
+    most = 1;
+    await large.observeConnection(connectionId);
+    expect(partly()).toBe(true);
+    expect(listed()).toEqual(['Brief.txt', 'Stone', 'Stone/Granite.txt']);
+    // What is really gone from the disk is gone, whether the reading got that far or not.
+    await fs.rm(path.join(folder, 'Brief.txt'));
+    await large.observeConnection(connectionId);
+    expect(listed()).toEqual(['Stone', 'Stone/Granite.txt']);
+    most = 100;
+    await large.observeConnection(connectionId);
+    expect(partly()).toBeUndefined();
+  });
 
   it('takes a file out, keeps it out when the folder is read again and after a restart, and brings it back with its details', async () => {
     await register(folder, VILLA, 'work_space');

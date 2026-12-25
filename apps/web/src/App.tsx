@@ -4927,14 +4927,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   return failed;
                 }}
                 onPasteIntoFolder={async (targetFolder) => {
-                  if (!workSpaceClipboard) return;
+                  if (!workSpaceClipboard) return false;
                   const srcEntry = workSpaceEntries.find(
                     (e) => e.sourceIdentityId === workSpaceClipboard.sourceIdentityId
                   );
-                  if (!srcEntry) return;
+                  if (!srcEntry) return false;
                   if (!desktopBridge) {
                     setWorkSpaceActionError('Files are pasted in the desktop app.');
-                    return;
+                    return false;
                   }
                   try {
                     await runFileAction(desktopBridge, {
@@ -4949,8 +4949,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     });
                     if (workSpaceClipboard.intent === 'cut') setWorkSpaceClipboard(null);
                     await refreshProjectWorkSpace(files.id);
+                    return true;
                   } catch (err) {
-                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Paste failed');
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'It could not be pasted. Try again.');
+                    return false;
                   }
                 }}
                 onSetVisibility={(entry, hidden) => actions.onSetVisibility(entry.inclusionId, hidden)}

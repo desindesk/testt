@@ -25,7 +25,7 @@ export interface SectionFile {
   /** In a folder on another computer. Its name and details are known, the file itself cannot be reached here. */
   elsewhere?: true;
 }
-export interface SectionConnection extends ServerConnection { serverConnectionId?: string; storageLocationLabel?: string | null; diagnosticMessage?: string; connectedAt?: string; elsewhere?: true;
+export interface SectionConnection extends ServerConnection { serverConnectionId?: string; storageLocationLabel?: string | null; diagnosticMessage?: string; partlyRead?: boolean; connectedAt?: string; elsewhere?: true;
   /** Disconnected in a browser, while the folder here is as before. Connecting it again needs no folder dialog. */
   offOnlyOnServer?: true }
 export interface DetailToSend { inclusionId: string; localId: string; displayName: string; baseFieldRevisions: Record<string, number>; patch: Partial<Record<Detail, string | null>> }
@@ -101,7 +101,7 @@ export function mergeSectionFiles(input: { entries: DesktopSourceEntrySummary[];
     connections: [
       ...input.connections.map((c): SectionConnection => ({
         connectionId: c.connectionId, serverConnectionId: c.serverConnectionId, providerKind: c.providerKind, displayName: c.displayName, state: isOff(c) ? 'disconnected' : c.state, entryCount: c.entryCount,
-        isFolderRoot: c.isFolderRoot, disconnectedAt: null, storageLocationLabel: c.storageLocationLabel ?? null, diagnosticMessage: c.diagnosticMessage, connectedAt: c.connectedAt, ...(isOff(c) && c.state !== 'disconnected' ? { offOnlyOnServer: true as const } : {})
+        isFolderRoot: c.isFolderRoot, disconnectedAt: null, storageLocationLabel: c.storageLocationLabel ?? null, diagnosticMessage: c.diagnosticMessage, partlyRead: c.partlyRead, connectedAt: c.connectedAt, ...(isOff(c) && c.state !== 'disconnected' ? { offOnlyOnServer: true as const } : {})
       })),
       ...(server?.connections ?? []).filter((c) => !known.has(c.connectionId)).map((c): SectionConnection => ({ ...c, serverConnectionId: c.connectionId, elsewhere: true }))
     ],

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Breadcrumb, Checkbox, Input, Select, Tree, type InputRef, type TreeDataNode } from 'antd';
+import { Alert, Breadcrumb, Checkbox, Input, Select, Tree, type InputRef, type TreeDataNode } from 'antd';
 import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { CloseIcon, FolderIcon, SearchIcon } from '../components/Icons';
@@ -93,16 +93,46 @@ const trailOf = (places: FilePlace[], place: FilePlace): FilePlace[] => {
 
 export interface TransferOptions { collisionPolicy: 'keep_both' | 'skip' | 'replace'; confirmReplace?: boolean; crossProviderApproved?: boolean }
 
+/** Says so when a folder is too large to list to the end. A list that just stops would look complete. */
+export const PartlyReadNote: React.FC<{ sources: Array<{ connectionId: string; displayName: string; entryCount: number; state: string; partlyRead?: boolean }> }> = ({ sources }) => {
+  const large = sources.filter((source) => source.partlyRead && source.state !== 'disconnected');
+  return large.length ? (
+    <Alert type="info" showIcon data-testid="partly-read-note" title={`${large.map((source) => `“${source.displayName}”`).join(', ')} is too large to list to the end`}
+      description={`${large.map((source) => source.entryCount.toLocaleString()).join(' and ')} files and folders of it are listed. To see others, add the folder inside it that you work in.`} />
+  ) : null;
+};
+
+interface MovedFile { displayName: string; connectionId: string; relativePath: string; isDirectory?: boolean }
+
+/**
+ * Says that real files were moved, with Undo that moves them back to where they were.
+ * Between two storages the original is gone, so there is no way back to offer.
+ */
+export function toastMoved<T extends MovedFile>(files: T[], to: Pick<FilePlace, 'connectionId' | 'name'>, places: FilePlace[], move: (file: T, place: FilePlace) => Promise<unknown>, done?: () => unknown) {
+  const what = files.length === 1 ? `“${files[0]!.displayName}”` : `${files.length} ${files.some((f) => f.isDirectory) ? 'items' : 'files'}`;
+  const homes = new Map(files.map((f) => [f, places.find((p) => placeKey(p) === `${f.connectionId}::${parentOf(cleanPath(f.relativePath))}`)]));
+  const undo = async () => {
+    const failed = await eachFile(files, (file) => move(file, homes.get(file)!));
+    await done?.();
+    showToast(failed.length ? `Not moved back: ${failed.map((f) => f.name).join(', ')}. ${failed[0]!.reason}` : `${what} moved back`);
+  };
+  showToast(`${what} moved to ${to.name}`, files.every((f) => homes.get(f) && f.connectionId === to.connectionId) ? undo : undefined);
+}
+
 /** Move to and Copy to: the real folder tree, with the button naming the chosen folder (UX-103). */
-export const TransferDialog: React.FC<{
+interface TransferDialogProps<T extends MovedFile> {
   operation: 'move' | 'copy';
-  files: Array<{ displayName: string; connectionId: string; relativePath: string; isDirectory?: boolean }>;
+  files: T[];
   places: FilePlace[];
   onNewFolder: (parent: FilePlace, name: string) => Promise<void>;
   /** Resolves with the files that failed and why. */
   onSubmit: (place: FilePlace, options: TransferOptions) => Promise<FileFailure[]>;
+  /** Moves one file, for Undo. */
+  onMoveBack?: (file: T, place: FilePlace) => Promise<unknown>;
+  onMovedBack?: () => unknown;
   onClose: () => void;
-}> = ({ operation, files, places, onNewFolder, onSubmit, onClose }) => {
+}
+export const TransferDialog = <T extends MovedFile>({ operation, files, places, onNewFolder, onSubmit, onMoveBack, onMovedBack, onClose }: TransferDialogProps<T>) => {
   const first = files[0]!;
   const home = `${first.connectionId}::${parentOf(cleanPath(first.relativePath))}`;
   const [target, setTarget] = useState(() => (places.some((p) => placeKey(p) === home) ? home : ''));
@@ -155,7 +185,9 @@ export const TransferDialog: React.FC<{
           setError('');
           onSubmit(place!, { collisionPolicy: collision, confirmReplace: collision === 'replace' ? confirmed : undefined, crossProviderApproved: other || undefined }).then((failed) => {
             onClose();
-            if (failed.length < files.length) showToast(`${files.length - failed.length === 1 && files.length === 1 ? what : `${files.length - failed.length} ${folder ? 'items' : 'files'}`} ${operation === 'move' ? 'moved' : 'copied'} to ${place!.name}`);
+            // A file that was replaced cannot come back, so that move has no Undo.
+            if (operation === 'move' && onMoveBack && !failed.length && collision !== 'replace') toastMoved(files, place!, places, onMoveBack, onMovedBack);
+            else if (failed.length < files.length) showToast(`${files.length - failed.length === 1 && files.length === 1 ? what : `${files.length - failed.length} ${folder ? 'items' : 'files'}`} ${operation === 'move' ? 'moved' : 'copied'} to ${place!.name}`);
           }, fail).finally(() => setBusy(false));
         }}>{busy ? 'Working…' : already ? 'Already in this folder' : inside ? 'Not into itself' : place ? `${verb} to ${place.name}` : verb}</Button>
       </div>

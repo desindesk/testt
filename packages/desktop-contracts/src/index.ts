@@ -479,6 +479,8 @@ export interface DesktopSourceConnectionSummary {
   serverConnectionId?: string;
   /** The server was told that it is disconnected, and not yet that it is back. */
   withdrawn?: boolean;
+  /** It holds more than the app reads, so the list is not complete. */
+  partlyRead?: boolean;
   /** Where the folder is on this computer. Never sent to the server. */
   storageLocationLabel?: string;
   lastCheckedAt: string;
