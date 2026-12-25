@@ -2077,6 +2077,10 @@ span.cw-project-mark { display: grid !important; place-items: center; color: var
 /* Below the field and outside its box. It takes no room, so nothing moves when it comes or goes. */
 .cw-home-resume.ant-btn { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); height: 26px; font-size: 13px; }
 .cw-home-ask + .cw-home-dock { margin-top: 24px; }
+.cw-home-account { position: absolute; top: 16px; right: 20px; }
+.cw-profile-circle { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; transition: background-color var(--cw-motion-fast) var(--cw-ease); }
+.cw-profile-circle:hover, .cw-profile-circle[aria-expanded="true"] { background: var(--cw-sidebar-item-selected-bg); }
+.cw-profile-circle:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 2px; }
 .cw-home-customize.ant-btn { position: absolute; right: 20px; bottom: 20px; width: 36px; height: 36px; color: var(--cw-text-secondary); }
 .cw-home-choices { display: flex; flex-direction: column; margin: 0; padding: 0; max-height: min(52vh, 460px); overflow-y: auto; list-style: none; }
 .cw-home-choices li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 6px; border-radius: 6px; }

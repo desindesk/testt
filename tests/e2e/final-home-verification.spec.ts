@@ -80,9 +80,12 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     const navButtons = page.getByRole('navigation', { name: 'Primary' }).getByRole('button');
     await expect(navButtons).toHaveCount(0);
     await expect(page.locator('.cw-sidebar')).toHaveCount(0);
-    await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button')).toHaveText([
+    await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button')).toHaveCount(6);
+    await expect(page.locator('.cw-home-dest > span:last-child')).toHaveText([
       'Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'
     ]);
+    // One notification is unread, as the bell says inside the workspace.
+    await expect(page.getByRole('button', { name: 'Workspace, 1 unread notification', exact: true })).toBeVisible();
 
     // Inside the workspace: header navigation order & active Indigo treatment, sidebar order with Chat, Pin absent initially
     await page.getByTestId('home-dest-my_work').click();

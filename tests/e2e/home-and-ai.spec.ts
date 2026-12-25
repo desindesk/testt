@@ -77,13 +77,45 @@ test('Home holds six shortcuts and nothing else, and each person chooses their o
   await expect(member.getByTestId('suggest-record')).toHaveCount(0);
   const listed = await member.request.post('/v1/search/attachable', { data: { query: '' }, headers: { origin: info.project.use.baseURL! } });
   expect(await listed.text()).not.toContain('Secret');
+  // What waits is counted on Workspace, where the bell is. On Notifications, when the person put that on Home.
+  await expect(member.getByTestId('home-unread').locator('.ant-badge-count')).toHaveCount(0);
+  const { members } = (await (await page.request.get('/v1/people/members')).json()) as { members: Array<{ membershipId: string; displayName: string }> };
+  const at = new Date(Date.now() + 86_400_000).toISOString();
+  const { item } = await post<{ item: { id: string } }>(page, '/v1/schedule', { itemKind: 'event', title: 'Site walk', startsAt: at, endsAt: new Date(Date.parse(at) + 3_600_000).toISOString(), participants: [{ kind: 'member', membershipId: members.find((m) => m.displayName === 'Ben Das')!.membershipId, role: 'required' }] });
+  await post(page, `/v1/schedule/${item.id}/send`, { operationId: crypto.randomUUID() });
+  await member.goto('/');
+  await expect(member.locator('.ant-badge-count')).toHaveCount(1);
+  const unread = Number(/\d+/.exec((await dock(member).filter({ hasText: 'Workspace' }).getAttribute('aria-label', { timeout: 10_000 })) ?? '')?.[0]);
+  expect(unread).toBeGreaterThan(0);
+  await expect(member.getByRole('button', { name: new RegExp(`^Workspace, ${unread} unread notifications?$`) })).toBeVisible();
+  await shot(member, 'H6-unread');
+  await member.getByTestId('customize-home').click();
+  await member.getByRole('dialog', { name: 'Customize Home' }).getByRole('checkbox', { name: 'Notifications' }).click();
+  await member.getByRole('dialog', { name: 'Customize Home' }).getByRole('button', { name: 'Save' }).click();
+  await expect(member.getByRole('button', { name: new RegExp(`^Notifications, ${unread} unread`) })).toBeVisible();
+  await expect(member.getByRole('button', { name: 'Workspace', exact: true })).toBeVisible();
+
+  // The photo at the top right is the person's own menu, on Home as well.
+  const me = member.getByRole('button', { name: 'Account menu for Ben Das' });
+  const circle = (await me.boundingBox())!;
+  expect([circle.width, circle.height]).toEqual([40, 40]);
+  expect(circle.x + circle.width).toBeGreaterThan(member.viewportSize()!.width - 40);
+  await me.click();
+  await expect(member.getByRole('menuitem')).toHaveText(['My Profile', 'Settings', 'Help & Guides', 'Sign Out']);
+  await member.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await shot(member, 'H7-menu');
+  await member.setViewportSize({ width: 390, height: 844 });
+  await shot(member, 'H8-phone');
+  await member.getByRole('menuitem', { name: 'Sign Out' }).click();
+  await expect(member.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await other.close();
 
   await page.goto('/');
   await page.getByTestId('customize-home').click();
   await choose.getByRole('button', { name: 'Reset' }).click();
   await choose.getByRole('button', { name: 'Save' }).click();
-  await expect(dock(page)).toHaveText(SIX);
+  await expect(dock(page)).toHaveCount(SIX.length);
+  await expect(page.locator('.cw-home-dest > span:last-child')).toHaveText(SIX);
 });
 
 test('Suggestions come while typing, follow the keyboard, and never hold up what is typed', async ({ page, request }) => {

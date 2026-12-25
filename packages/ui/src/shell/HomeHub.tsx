@@ -8,7 +8,8 @@ import { AskSearchComposer } from './AskSearchComposer';
 import type { ComposerDraft } from './composerServices';
 import { CustomizeHomeDialog } from './CustomizeHome';
 import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
-import { Button, Tooltip } from 'antd';
+import { Badge, Button, Tooltip } from 'antd';
+import { ProfileMenu, type ProfileMenuProps } from './ProfileMenu';
 
 export type HomeDestination =
   | 'my_work' | 'projects' | 'library' | 'people' | 'contacts' | 'org_settings'
@@ -28,6 +29,8 @@ export interface HomeHubProps {
   onSubmit: (query: string, draft: ComposerDraft) => void;
   /** Set while a conversation is minimized. After Close there is nothing to go back to, so it is left out. */
   onResume?: () => void;
+  unreadNotifications?: number;
+  account?: Omit<ProfileMenuProps, 'compact'>;
 }
 
 function isEmailLikeOrInvalidGreetingName(candidate: string, userEmail?: string | null): boolean {
@@ -143,10 +146,11 @@ export const homeShortcutsFor = (role: OrganisationRole): HomeShortcut[] => HOME
 
 /**
  * Home (owner, 2026-12-25): the Organisation's name, a greeting, one field for questions and searches, and the shortcuts a
- * person chose. No header, sidebar, widgets, cards or lists.
+ * person chose. No header, sidebar, widgets, cards or lists. Two things tell of the rest: the person's photo with their menu, and
+ * the number of unread notifications, on the way that leads to them.
  */
 export const HomeHub: React.FC<HomeHubProps> = ({
-  role, orgName, orgLifecycle, preferredDisplayName, userDisplayName, userEmail, now, isOffline, onNavigate, onReviewSubscription, onSubmit, onResume
+  role, orgName, orgLifecycle, preferredDisplayName, userDisplayName, userEmail, now, isOffline, onNavigate, onReviewSubscription, onSubmit, onResume, unreadNotifications = 0, account
 }) => {
   useShortcutHints();
   const [clockTick, setClockTick] = useState<Date>(() => now ?? new Date());
@@ -161,8 +165,12 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const { layout, editable } = usePanelLayout('home', shortcuts);
   const shown = layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => shortcuts.find((shortcut) => shortcut.id === id)!);
 
+  // A person who put Notifications on Home sees the number there. For everybody else the bell is behind Workspace.
+  const counted = shown.some(({ id }) => id === 'notifications') ? 'notifications' : 'my_work';
+
   return (
     <main className="cw-home-stage" data-testid="home-workspace">
+      {account ? <div className="cw-home-account"><ProfileMenu {...account} compact /></div> : null}
       <div className="cw-home-group">
         {orgLifecycle === 'restricted' ? (
           <div data-testid="restricted-home-banner" style={{ width: '100%', maxWidth: 640 }}>
@@ -181,8 +189,8 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
         <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={shown.length}>
           {shown.map(({ id, label, about }) => (
-            <Button type="text" key={id} className="cw-home-dest" data-testid={`home-dest-${id}`} title={`${about}\n${DESTINATION_COMMANDS[id] ? withShortcutHint(label, DESTINATION_COMMANDS[id]!) : label}`} onClick={() => onNavigate(id)}>
-              <span className="cw-home-tile-icon" aria-hidden="true"><DestinationIcon kind={id} size={22} /></span>
+            <Button type="text" key={id} className="cw-home-dest" aria-label={id === counted && unreadNotifications > 0 ? `${label}, ${unreadNotifications} unread ${unreadNotifications === 1 ? 'notification' : 'notifications'}` : undefined} data-testid={`home-dest-${id}`} title={`${about}\n${DESTINATION_COMMANDS[id] ? withShortcutHint(label, DESTINATION_COMMANDS[id]!) : label}`} onClick={() => onNavigate(id)}>
+              <Badge count={id === counted ? unreadNotifications : 0} overflowCount={99} size="small" data-testid="home-unread" title=""><span className="cw-home-tile-icon" aria-hidden="true"><DestinationIcon kind={id} size={22} /></span></Badge>
               <span>{label}</span>
             </Button>
           ))}

@@ -6752,6 +6752,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       ? activePinId
       : null;
 
+  /** The person's own menu, in the header and on Home. */
+  const accountMenu = {
+    userDisplayName: profileName, userProviderIdentity: profileProviderIdentity, userEmail, userAvatarUrl: myProfile?.avatarUrl, appearance, onChangeAppearance: setAppearance,
+    onOpenProfile: () => setRoute({ view: 'profile', tab: 'info' }), onOpenSettings: () => setRoute({ view: 'profile', tab: 'preferences' }),
+    onOpenHelp: () => setRoute({ view: 'help' }), onSignOut: () => void handleSignOut()
+  };
+
   return (
     <OpenHelpContext.Provider value={openHelpTopic}>
     <LayoutContext.Provider value={layoutStore}>
@@ -6771,7 +6778,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       {route.view === 'home' ? null : <GlobalHeader
         orgName={orgName ?? ''}
         orgLogoUrl={orgLogoUrl}
-        userAvatarUrl={myProfile?.avatarUrl}
         activeTopNav={activeTopNav}
         onNavigateTopNav={(dest) => {
           setActivePinId(null);
@@ -6787,18 +6793,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         unreadNotificationsCount={unreadCount}
         notificationsOpen={notificationsOpen}
         onOpenNotifications={() => setNotificationsOpen((prev) => !prev)}
-        userDisplayName={profileName}
-        userProviderIdentity={profileProviderIdentity}
-        userEmail={userEmail}
         userRole={role}
         orgLifecycle={orgLifecycle}
-        onOpenProfile={() => setRoute({ view: 'profile', tab: 'info' })}
-        onOpenSettings={() => setRoute({ view: 'profile', tab: 'preferences' })}
+        {...accountMenu}
         onOpenPageHelp={() => setRoute({ view: 'help', topic: helpPageOf(route) })}
-        appearance={appearance}
-        onChangeAppearance={setAppearance}
-        onOpenHelp={() => setRoute({ view: 'help' })}
-        onSignOut={() => void handleSignOut()}
         sidebarOpen={sidebarOpen}
         onToggleMobileSidebar={toggleSidebar}
       />}
@@ -6831,6 +6829,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
               onSubmit={submitQuery}
               onResume={ai.mode === 'minimized' ? () => moveAi({ type: 'resume', ...aiPlace }) : undefined}
+              unreadNotifications={unreadCount}
+              account={accountMenu}
             />
       ) : (
       <NonHomeShell
