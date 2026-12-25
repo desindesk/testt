@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from 'antd';
-import { formatTime, localDateTime } from '../components/dateTime';
+import { formatDate, formatTime, localDateTime } from '../components/dateTime';
 
 export interface HomeDay {
   tasksToday: number;
@@ -9,13 +9,13 @@ export interface HomeDay {
   next: { id: string; title: string; startsAt: string; kind: 'event' | 'meeting' } | null;
 }
 
-/** "today, 11:00", "tomorrow, 11:00" or "on Monday, 11:00". */
+/** "today, 11:00", "tomorrow, 11:00" or "on Monday, 11:00". From a week on, the date. */
 export function dayWords(startsAt: string, now: Date): string {
   const day = (at: string) => new Date(`${at}T00:00`);
   const allDay = startsAt.length === 10;
   const date = allDay ? startsAt : localDateTime(startsAt).slice(0, 10);
   const away = Math.round((day(date).getTime() - day(localDateTime(now).slice(0, 10)).getTime()) / 86_400_000);
-  const words = away <= 0 ? 'today' : away === 1 ? 'tomorrow' : `on ${day(date).toLocaleDateString('en-GB', { weekday: 'long' })}`;
+  const words = away <= 0 ? 'today' : away === 1 ? 'tomorrow' : away > 6 ? `on ${formatDate(date)}` : `on ${day(date).toLocaleDateString('en-GB', { weekday: 'long' })}`;
   return allDay ? words : `${words}, ${formatTime(startsAt)}`;
 }
 

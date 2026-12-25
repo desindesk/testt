@@ -5654,6 +5654,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     setRoute({ ...route, dashboardOpen: false, destination: 'project_schedule', item: undefined, folder: undefined })
                   }
                   onOpenMeeting={(meetingId) => openMeeting(meetingId, proj.id)}
+                  onOpenEvent={(eventId) => openScheduleItem(eventId, proj.id)}
+                  onAddFiles={canCaptureInProject ? () => setRoute({ ...route, dashboardOpen: false, destination: 'work_space', item: undefined, folder: undefined }) : undefined}
+                  onAddTask={canCaptureInProject ? () => startCapture('createTask', captureDestination('project_tasks', 'tasks')) : undefined}
+                  onPlanMeeting={canCaptureInProject && !isOffline ? () => startCapture('createMeeting', captureDestination('project_meetings', 'meetings')) : undefined}
                   onOpenWorkSpace={() => setRoute({ ...route, dashboardOpen: false, destination: 'work_space', item: undefined, folder: undefined })}
                   onDrillDownWorkSpace={(filter) => {
                     setTemporaryDashboardFilter(filter as { progress?: '__UNSET__' | 'Not Started' | 'In Progress' | 'Nearly Complete' | 'Complete'; stage?: string }); // view maps Not set → '__UNSET__'

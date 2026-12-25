@@ -18,14 +18,14 @@ test('Dashboard numbers open exactly those Tasks, a deleted Task comes back, and
   await page.reload();
   await openProject(page, projectId);
   await page.getByTestId('project-dashboard-button').click();
-  await page.getByRole('button', { name: 'Hide chart' }).first().click();
+  await page.getByRole('button', { name: 'Hide charts' }).click();
   await page.getByRole('button', { name: '1 overdue' }).click();
   await expect(page.getByText('Late drawings')).toBeVisible();
   await expect(page.getByText('Later work')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByText('Later work')).toBeVisible();
   await page.getByTestId('project-dashboard-button').click();
-  await expect(page.getByRole('button', { name: 'Show chart' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Show charts' })).toHaveCount(1);
   await openTab(page, 'project_tasks');
 
   await page.getByText('Late drawings').click();

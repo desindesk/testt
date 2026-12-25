@@ -37,7 +37,7 @@ export class ProjectDashboardService {
     const todayIso = effectiveNowIso.slice(0, 10);
 
     // Load independent sections concurrently
-    const [tasksRes, scheduleRes, teamCountRes, wsFilesRes, wsConnRes] = await Promise.all([
+    const [tasksRes, scheduleRes, teamCountRes, wsFilesRes, wsConnRes, stagesRes] = await Promise.all([
       this.tasksService.listProjectTasks(auth, projectId, false),
       this.scheduleService.listProjectSchedule(auth, projectId, false),
       // Distinct Project Team Members (explicit Project Team + live linked Organisation Teams;
@@ -83,6 +83,10 @@ export class ProjectDashboardService {
           WHERE si.org_id = $1 AND si.project_id = $2
             AND si.section_scope = 'work_space' AND si.disconnected_at IS NULL`,
         [actor.orgId, projectId]
+      ),
+      // Inactive Stages too: a file can still have one, and the colours of the others must not move.
+      this.db.query<{ label: string; previous_labels: string[] }>(
+        'SELECT label, previous_labels FROM org_work_space_stages WHERE org_id = $1 ORDER BY sort_order, label', [actor.orgId]
       )
     ]);
 
@@ -101,6 +105,8 @@ export class ProjectDashboardService {
       'Not set': 0
     };
     const stageCounts = new Map<string, number>();
+    // A renamed Stage stays one Stage, also for files that were given it before.
+    const stageNow = new Map(stagesRes.rows.flatMap((s) => s.previous_labels.map((old) => [old, s.label] as const)));
 
     for (const f of wsFilesRes.rows) {
       // section_file_contexts.progress stores the display vocabulary (CHECK constraint, migration 0002).
@@ -108,11 +114,15 @@ export class ProjectDashboardService {
       const key = p in progressCounts && p !== 'Not set' ? p : 'Not set';
       progressCounts[key] = (progressCounts[key] ?? 0) + 1;
 
-      const stage = f.stage_name?.trim() || 'Not set';
+      const given = f.stage_name?.trim() || 'Not set';
+      const stage = stageNow.get(given) ?? given;
       stageCounts.set(stage, (stageCounts.get(stage) ?? 0) + 1);
     }
 
-    const stageBuckets = Array.from(stageCounts.entries()).map(([label, count]) => ({ label, count }));
+    // In the order the studio gave its Stages, then any it no longer has, and Not set last.
+    const known = stagesRes.rows.map((s) => s.label);
+    const others = [...stageCounts.keys()].filter((label) => label !== 'Not set' && !known.includes(label)).sort();
+    const stageBuckets = [...known, ...others, 'Not set'].flatMap((label, position) => (stageCounts.has(label) ? [{ label, count: stageCounts.get(label)!, position }] : []));
     const progressBuckets = Object.entries(progressCounts).map(([label, count]) => ({ label, count }));
     const chartType = resolveDashboardChartType(stageBuckets.length);
 

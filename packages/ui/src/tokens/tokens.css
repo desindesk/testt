@@ -590,6 +590,13 @@ body,
   font-size: 13px;
 }
 
+.cw-dash-row { width: 100%; font-family: inherit; color: var(--cw-text-primary); text-align: start; cursor: pointer; }
+.cw-dash-row:hover { background: var(--cw-bg-hover); }
+.cw-dash-row:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 1px; }
+.cw-dash-row-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.cw-dash-row-end { flex: none; margin-inline-start: auto; color: var(--cw-text-secondary); }
+.cw-dash-start { display: flex; flex-wrap: wrap; gap: var(--cw-space-2); margin-top: var(--cw-space-3); }
+
 .cw-dash-metric-dot {
   display: inline-block;
   width: 8px;
@@ -1405,6 +1412,11 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
 .cw-panels[data-editing="true"] .cw-panel-collapse { top: 48px; inset-inline-start: 14px; }
 .cw-panel-collapsed { padding: 14px 16px 14px 34px; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); font-size: 14px; font-weight: 600; }
 .cw-sidebar { position: relative; }
+/* It stays in view while a long page scrolls. Under 1140px the menu of the header has a row of its own. */
+@media (min-width: 769px) {
+  .cw-sidebar { --cw-under-header: var(--cw-header-height); position: sticky; top: var(--cw-under-header); align-self: flex-start; height: calc(100dvh - var(--cw-under-header)); box-sizing: border-box; }
+}
+@media (min-width: 769px) and (max-width: 1140px) { .cw-sidebar { --cw-under-header: calc(var(--cw-header-height) + 42px); } }
 .cw-sidebar-resize { position: absolute; inset: 0 0 0 auto; width: 6px; cursor: col-resize; touch-action: none; z-index: 2; }
 .cw-sidebar-resize:hover, .cw-sidebar-resize:focus-visible { background: var(--cw-border-strong); outline: none; }
 @media (max-width: 900px) {

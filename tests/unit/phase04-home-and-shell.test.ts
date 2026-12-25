@@ -314,7 +314,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(nonHomeDashboardMode).not.toContain('cw-bottom-composer-bar');
     expect(nonHomeDashboardMode).not.toContain('Work Space view');
     expect(nonHomeDashboardMode).toContain('Up Next');
-    expect(nonHomeDashboardMode).toContain('Responsibility');
+    expect(nonHomeDashboardMode).toContain('Who is doing what');
     expect(nonHomeDashboardMode).not.toContain('cw-dash-section--');
     // The tabs stay beside the Dashboard, and its button shows that it is open (UX-118).
     expect(nonHomeDashboardMode).toContain('aria-label="Project destinations"');

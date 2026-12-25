@@ -99,7 +99,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'project_tabs',
     category: 'Projects and files',
     title: 'The tabs of a Project',
-    summary: 'Every Project has the same tabs in the same order: Files, Overview, Tasks, Meetings, Library and Schedule. They show what belongs to this Project only. Overview holds the description, Notes, Documents and key facts. More holds Team, Contacts and Export Project Data. In a narrow window the last tabs move under More. The Dashboard button beside the name shows the figures of the Project.',
+    summary: 'Every Project has the same tabs in the same order: Files, Overview, Tasks, Meetings, Library and Schedule. They show what belongs to this Project only. Overview holds the description, Notes, Documents and key facts. More holds Team, Contacts and Export Project Data. In a narrow window the last tabs move under More. The Dashboard button beside the name shows what comes next, the Tasks, who is doing what and how far the files are.',
     pages: ['work_space', 'about', 'notes', 'documents']
   },
   {
