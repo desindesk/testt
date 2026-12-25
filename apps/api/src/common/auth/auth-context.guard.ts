@@ -112,7 +112,7 @@ export function createPkceAuthorizationRequest(params: {
   clientId: string;
   redirectUri: string;
   audience?: string;
-  connection?: 'google-oauth2' | 'windowslive' | 'Username-Password-Authentication';
+  connection?: 'google-oauth2' | 'windowslive' | 'apple' | 'Username-Password-Authentication';
   screenHint?: 'signup' | 'login';
   authorizeEndpoint?: string;
   promptLogin?: boolean;

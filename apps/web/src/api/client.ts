@@ -2743,7 +2743,7 @@ export const webApiClient = {
   },
 
   /** The session itself carries the confirmation, so the assertion only marks a deliberate request. */
-  linkSignInMethod(method: { newProviderCode: ProviderProof; providerKind: 'google' | 'microsoft' } | { newPassword: string }) {
+  linkSignInMethod(method: { newProviderCode: ProviderProof; providerKind: 'google' | 'microsoft' | 'apple' } | { newPassword: string }) {
     return apiFetch<{ linked: true }>('/v1/auth/link-method', {
       method: 'POST', body: JSON.stringify({ ...method, reauthAssertion: 'session', explicitUserConfirmation: true })
     });

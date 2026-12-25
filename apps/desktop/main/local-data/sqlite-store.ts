@@ -324,6 +324,12 @@ export class LocalSqliteStore {
         updated_at TEXT NOT NULL,
         PRIMARY KEY (account_id, org_id, record_kind, record_id)
       );
+      CREATE TABLE IF NOT EXISTS local_forgotten_sources (
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        connection_id TEXT NOT NULL,
+        PRIMARY KEY (account_id, org_id, connection_id)
+      );
       CREATE TABLE IF NOT EXISTS local_last_seen (
         account_id TEXT NOT NULL,
         org_id TEXT NOT NULL,
@@ -3140,8 +3146,24 @@ export class LocalSqliteStore {
     return urls.reduce((count, url) => count + Number(gone.run(session.accountId, session.orgId, pageKey(url)).changes), 0);
   }
 
+  /** Folders whose details were deleted here, by the id the server gave them, until the server has deleted its own. */
+  rememberForgotten(connectionId: string): void {
+    const session = this.getActiveSession();
+    this.db.prepare(`INSERT OR IGNORE INTO local_forgotten_sources (account_id, org_id, connection_id) VALUES (?, ?, ?)`).run(session.accountId, session.orgId, connectionId);
+  }
+
+  listForgotten(): string[] {
+    const session = this.getActiveSession();
+    return (this.db.prepare(`SELECT connection_id FROM local_forgotten_sources WHERE account_id = ? AND org_id = ?`).all(session.accountId, session.orgId) as Array<{ connection_id: string }>).map((row) => row.connection_id);
+  }
+
+  serverForgot(connectionId: string): void {
+    const session = this.getActiveSession();
+    this.db.prepare(`DELETE FROM local_forgotten_sources WHERE account_id = ? AND org_id = ? AND connection_id = ?`).run(session.accountId, session.orgId, connectionId);
+  }
+
   /** Registered folders ('source') and folders a person authorised ('location'). They never leave this device. */
-  saveStorageRecord(kind: 'source' | 'location' | 'forgotten', recordId: string, payload: object): void {
+  saveStorageRecord(kind: 'source' | 'location', recordId: string, payload: object): void {
     const { session, key } = this.getSessionKey();
     const encrypted = encryptPayloadAesGcm(key, `storage:${session.accountId}:${kind}:${recordId}`, JSON.stringify(payload));
     this.db
@@ -3155,14 +3177,14 @@ export class LocalSqliteStore {
       .run(session.accountId, session.orgId, kind, recordId, encrypted, new Date().toISOString());
   }
 
-  deleteStorageRecord(kind: 'source' | 'location' | 'forgotten', recordId: string): void {
+  deleteStorageRecord(kind: 'source' | 'location', recordId: string): void {
     const { session } = this.getSessionKey();
     this.db
       .prepare(`DELETE FROM local_storage_records WHERE account_id = ? AND org_id = ? AND record_kind = ? AND record_id = ?`)
       .run(session.accountId, session.orgId, kind, recordId);
   }
 
-  listStorageRecords<T>(kind: 'source' | 'location' | 'forgotten'): T[] {
+  listStorageRecords<T>(kind: 'source' | 'location'): T[] {
     const { session, key } = this.getSessionKey();
     const rows = this.db
       .prepare(

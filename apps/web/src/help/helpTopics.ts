@@ -103,6 +103,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     pages: ['work_space', 'about', 'notes', 'documents']
   },
   {
+    id: 'manage_sources',
+    category: 'Projects and files',
+    title: 'Disconnect, reconnect or forget a folder',
+    summary: 'In Files, Documents, Library or Workspace open the three dots and choose Manage Sources. Disconnect hides the files of a folder and keeps what was written about them. Reconnect brings back the same folder, and asks for it only when it is no longer there. Delete its details makes the app forget the folder for everyone, with descriptions, Stages and Progress. Your real files are never touched.',
+    pages: ['work_space', 'documents', 'library']
+  },
+  {
+    id: 'folders_in_the_list',
+    category: 'Projects and files',
+    title: 'Make, rename and delete folders',
+    summary: 'In the desktop app right-click a folder and choose New Folder, Rename or Delete from Storage. Write the name in the list: Enter keeps it, Escape does not. The change is made in the real folder on your computer. Deleting asks first.',
+    pages: ['work_space', 'workspace']
+  },
+  {
     id: 'keep_at_top',
     category: 'Projects and files',
     title: 'Keep the brief at the top',

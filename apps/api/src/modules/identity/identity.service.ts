@@ -82,13 +82,15 @@ function sha256Hex(raw: string): string {
 }
 
 function mapMethodToConnection(
-  provider: 'google' | 'microsoft' | 'email'
-): 'google-oauth2' | 'windowslive' | 'Username-Password-Authentication' {
+  provider: 'google' | 'microsoft' | 'apple' | 'email'
+): 'google-oauth2' | 'windowslive' | 'apple' | 'Username-Password-Authentication' {
   switch (provider) {
     case 'google':
       return 'google-oauth2';
     case 'microsoft':
       return 'windowslive';
+    case 'apple':
+      return 'apple';
     case 'email':
       return 'Username-Password-Authentication';
   }
@@ -110,6 +112,7 @@ function mapConnectionOrIssuerToKind(
   ) {
     return 'microsoft';
   }
+  if (subject.startsWith('apple|') || issuer.includes('appleid.apple.com')) return 'apple';
   return 'email_password';
 }
 
@@ -195,7 +198,7 @@ export class IdentityService {
     return {
       auth0Configured: cfg.configured,
       domain: cfg.configured ? cfg.domain : null,
-      connections: ['google', 'microsoft', 'email'] as const,
+      connections: ['google', 'microsoft', 'apple', 'email'] as const,
       /** Where people open this installation in a browser. The desktop app uses it for the links someone copies. */
       webAddress: process.env.WEB_ORIGIN?.split(',')[0]?.trim().replace(/\/+$/, '') || null,
       /** Where people get the desktop app. Browsers offer it only when it is set. */
@@ -949,7 +952,7 @@ export class IdentityService {
       identities.find((row) => row.provider_kind === primaryMethod && row.provider_kind !== 'email_password') ??
       identities.find((row) => row.provider_kind !== 'email_password');
     if (!external) return null;
-    const providerLabel = external.provider_kind === 'google' ? 'Google' : 'Microsoft';
+    const providerLabel = external.provider_kind === 'google' ? 'Google' : external.provider_kind === 'apple' ? 'Apple' : 'Microsoft';
     const handle = external.verified_provider_email?.trim() || external.provider_subject.trim();
     return handle ? `${providerLabel} (${handle})` : `${providerLabel} account`;
   }

@@ -40,7 +40,7 @@ export interface CapacitorSecureVaultPort {
 
 export interface MobileBackendAuthGateway {
   startPkce(input: {
-    provider: 'google' | 'microsoft';
+    provider: 'google' | 'microsoft' | 'apple';
     mode: AuthEntryIntent;
     redirectUri: string;
     codeChallenge: string;
@@ -211,7 +211,7 @@ export class MobileAuthService {
   }
 
   async startProviderSignIn(params: {
-    method: 'google' | 'microsoft';
+    method: 'google' | 'microsoft' | 'apple';
     mode: AuthEntryIntent;
     deepLinkPath?: string | null;
     inviteToken?: string | null;

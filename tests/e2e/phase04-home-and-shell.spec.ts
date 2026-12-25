@@ -350,7 +350,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     // Sign out clears personal Ask / Search sessionStorage cleanly
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Sign Out' }).click();
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     const residualThreadKeys = await page.evaluate(() =>
       Object.keys(sessionStorage).filter((k) => k.startsWith('cwos_ask_threads_v1:'))
     );

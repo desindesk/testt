@@ -15,7 +15,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await shot(page, info, '01-terms-light');
   await expect(page.getByTestId('terms-acceptance-view')).toContainText('By continuing, you accept the Terms and Conditions');
   await page.getByTestId('terms-decline-btn').click();
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   expect((await page.request.get('/v1/auth/bootstrap')).status()).toBe(401);
 
   // The next sign in asks again. Reloading does not get around it.

@@ -48,7 +48,7 @@ describe('Project folders on the server (UX-101)', () => {
     const store = {
       onSessionLocked: () => undefined, isLocked: () => false,
       getActiveSession: () => ({ accountId: 'a', orgId, deviceId: crypto.randomUUID() }),
-      saveStorageRecord: () => undefined, deleteStorageRecord: () => undefined, listStorageRecords: () => [],
+      saveStorageRecord: () => undefined, deleteStorageRecord: () => undefined, listStorageRecords: () => [], listForgotten: () => [],
       listRecords: () => [{ recordKind: 'project', recordId: projectId, syncState: 'server_accepted' }]
     };
     const storage = new ProjectStorage(store as never, registry, async () => null);
@@ -91,7 +91,7 @@ describe('Project folders on the server (UX-101)', () => {
     const deviceId = crypto.randomUUID();
     const store = {
       onSessionLocked: () => undefined, isLocked: () => false, getActiveSession: () => ({ accountId: 'a', orgId, deviceId }),
-      saveStorageRecord: () => undefined, deleteStorageRecord: () => undefined, listStorageRecords: () => [],
+      saveStorageRecord: () => undefined, deleteStorageRecord: () => undefined, listStorageRecords: () => [], listForgotten: () => [],
       listRecords: () => [projectId, otherId].map((recordId) => ({ recordKind: 'project', recordId, syncState: 'server_accepted' }))
     };
     const storage = new ProjectStorage(store as never, registry, async () => null);
@@ -240,11 +240,12 @@ describe('Project folders on the server (UX-101)', () => {
       SELECT $1, $2, m.id, 1, 'edit' FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE m.org_id = $1 AND a.display_name = 'omar'`, [orgId, projectId]);
     const [shots, papers] = [path.join(folder, 'Screenshots'), path.join(folder, 'Papers')];
     for (const dir of [shots, papers]) { await fs.mkdir(dir); await fs.writeFile(path.join(dir, 'One.png'), dir); }
-    const kept = new Map<string, unknown>();
+    const kept = new Map<string, unknown>(), waiting = new Set<string>();
     const store = {
       onSessionLocked: () => undefined, isLocked: () => false, getActiveSession: () => ({ accountId: 'n', orgId, deviceId: crypto.randomUUID() }),
       saveStorageRecord: (kind: string, id: string, value: unknown) => kept.set(`${kind}:${id}`, value), deleteStorageRecord: (kind: string, id: string) => kept.delete(`${kind}:${id}`),
       listStorageRecords: (kind: string) => [...kept].filter(([key]) => key.startsWith(`${kind}:`)).map(([, value]) => value),
+      rememberForgotten: (id: string) => waiting.add(id), listForgotten: () => [...waiting], serverForgot: (id: string) => waiting.delete(id),
       listRecords: () => [{ recordKind: 'project', recordId: projectId, syncState: 'server_accepted' }]
     };
     const registry = new SourceCapabilityRegistry();
@@ -290,7 +291,7 @@ describe('Project folders on the server (UX-101)', () => {
     expect((await writer('POST', `/v1/sources/connections/${serverId}/forget`)).status).toBe(403);
     storage.forgetSource(connectionId);
     await publish();
-    expect([...kept.keys()]).toEqual([]);
+    expect([...kept.keys(), ...waiting]).toEqual([]);
     const left = async (table: string, column: string, id: string) => (await db.query(`SELECT 1 FROM ${table} WHERE ${column} = $1`, [id])).rows.length;
     expect(await Promise.all([left('storage_connections', 'id', serverId), left('source_inclusions', 'connection_id', serverId), left('section_file_contexts', 'inclusion_id', one)])).toEqual([0, 0, 0]);
     expect((await listed()).connections).toEqual([]);

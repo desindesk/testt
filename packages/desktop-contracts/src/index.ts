@@ -655,7 +655,7 @@ export interface QuarantinedWorkSummary {  count: number;
 }
 
 export const StartDesktopAuthInputSchema = z.object({
-  provider: z.enum(['google', 'microsoft', 'email']),
+  provider: z.enum(['google', 'microsoft', 'apple', 'email']),
   mode: z.enum(['signin', 'signup']).default('signin'),
   deepLinkPath: z
     .string()
@@ -669,7 +669,7 @@ export const StartDesktopAuthInputSchema = z.object({
 });
 /** Confirms the signed-in person, or adds a sign-in method, through the system browser. The session never changes. */
 export const ProveDesktopIdentityInputSchema = z.object({
-  provider: z.enum(['google', 'microsoft']),
+  provider: z.enum(['google', 'microsoft', 'apple']),
   purpose: z.enum(['reauthenticate', 'link'])
 }).strict();
 export type ProveDesktopIdentityInput = z.infer<typeof ProveDesktopIdentityInputSchema>;

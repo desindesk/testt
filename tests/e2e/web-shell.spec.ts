@@ -9,7 +9,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
   }) => {
     // 1. Unauthenticated visit renders calm Entry screen (NO workspace chrome or confidential Org data)
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await expect(page.getByTestId('global-org-identity')).toHaveCount(0);
 
     // 2. Switch to Sign up & create Email+Password account -> lands on Email Verification Required
@@ -150,9 +150,9 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     // 5. Sign out clears IndexedDB, revokes session, and prevents reload restoration
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
     const idbCountAfterSignOut = await page.evaluate(async () => {
       return new Promise<number>((resolve) => {
@@ -214,7 +214,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
 
     // Switch account -> sign in via Google OAuth PKCE redirect as invited email -> accept invitation!
     await page.getByTestId('switch-account-btn').click();
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
     await request.post('/__test/set-oauth-persona', {
       data: {

@@ -2038,19 +2038,22 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   /** The place whose files are on screen. An answer for another place comes too late and is dropped. */
   const openFilesId = useRef<string | null>(null);
+  /** Only the newest answer counts. An older one can arrive late, and would take back what was just written. */
+  const filesRead = useRef(0);
   const refreshProjectWorkSpace = useCallback(
     async (contextId: string, incHidden = workSpaceIncludeHidden) => {
+      const read = (filesRead.current += 1);
       setWorkSpaceLoading(true);
       setWorkSpaceActionError(null);
-      const open = () => openFilesId.current === contextId;
+      const open = () => openFilesId.current === contextId && filesRead.current === read;
       try {
-        const read = await readFiles(contextId, incHidden);
+        const found = await readFiles(contextId, incHidden);
         if (!open()) return;
-        setWorkSpaceEntries(read.entries);
-        setWorkSpaceConnections(read.connections);
-        if (read.stages) setWorkSpaceApprovedStages(read.stages);
-        setFolderElsewhere(read.elsewhere);
-        if (read.toSend.length && !isOffline) void sendDetails(contextId, read.toSend).then((sent) => { if (sent && open()) void refreshWorkSpaceRef.current(contextId); });
+        setWorkSpaceEntries(found.entries);
+        setWorkSpaceConnections(found.connections);
+        if (found.stages) setWorkSpaceApprovedStages(found.stages);
+        setFolderElsewhere(found.elsewhere);
+        if (found.toSend.length && !isOffline) void sendDetails(contextId, found.toSend).then((sent) => { if (sent && openFilesId.current === contextId) void refreshWorkSpaceRef.current(contextId); });
         setNotLoadedOffline(false);
       } catch (err) {
         if (!open()) return;
@@ -2815,7 +2818,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       );
       window.location.assign(challenge.authorizationUrl);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google and Microsoft sign-in cannot be reached now.');
+      setAuthError(err instanceof Error ? err.message : 'Signing in with Google, Microsoft or Apple cannot be reached now.');
       setSubmitting(false);
     }
   };
@@ -4036,6 +4039,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   }
                 : undefined
             }
+            onBack={authMode === 'signup' ? () => { setAuthError(null); setAuthMode('signin'); } : window.history.length > 1 && !desktopBridge ? () => window.history.back() : undefined}
             awaitingBrowserAuth={awaitingBrowserAuth}
             submitting={submitting}
             isOffline={isOffline}
@@ -5030,6 +5034,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       collisionPolicy: 'keep_both',
                       confirmDeleteFromStorage: true
                     });
+                    showToast(`“${entry.displayName}” is deleted from your storage.`);
                     await refreshProjectWorkSpace(files.id);
                   } catch (err) {
                     setWorkSpaceActionError(err instanceof Error ? err.message : 'Delete failed');

@@ -623,7 +623,9 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     }
     if (canDeleteStorage && canChangeThis && !registeredFolder) add('delete', 'delete-storage', 'Delete from Storage…', <DeleteIcon size={14} />, () => setDeleting(entry), { danger: true });
     const often = area === 'workspace' ? OFTEN : OFTEN_IN_PROJECT;
-    return items.map((item) => (often.has(item.id) && (item.id !== 'toggle-hide' || entry.hiddenFromSection) ? item : { ...item, seldom: true }));
+    // A folder is made, renamed and deleted from its menu, as people know it from their computer.
+    const ofFolder = (id: string) => !file && (id === 'new-subfolder' || id === 'delete-storage');
+    return items.map((item) => (ofFolder(item.id) || (often.has(item.id)) && (item.id !== 'toggle-hide' || entry.hiddenFromSection) ? item : { ...item, seldom: true }));
   };
   const copyPath = (path: string) => { navigator.clipboard.writeText(path).then(() => showToast('Path copied'), () => setProblem('The path could not be copied.')); };
   const removeEntry = async (entry: WorkSpaceEntryItem) => {
@@ -1025,7 +1027,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           { id: 'refresh', label: 'Refresh', icon: <RefreshIcon size={14} />, disabled: !onReload, onSelect: () => onReload?.() },
           ...(hasDesktopCompanion ? [{ id: 'open-current', group: 'folder', label: `Open Current Folder in ${FILE_MANAGER}`, icon: <ExternalSquare size={14} />, disabled: !current?.folderEntry, onSelect: () => void onShowInFolder(current!.folderEntry!) }] : []),
           { id: 'copy-current', group: 'folder', label: 'Copy Folder Path', icon: <CopyIcon size={14} />, disabled: !current?.folderEntry?.storageLocationLabel, onSelect: () => copyPath(current!.folderEntry!.storageLocationLabel!) },
-          { id: 'manage-storage', group: 'storage', label: 'Manage Connected Storage', icon: <StorageIcon size={14} />, onSelect: () => setManageSourcesOpen(true) },
+          { id: 'manage-storage', group: 'storage', label: 'Manage Sources', icon: <StorageIcon size={14} />, onSelect: () => setManageSourcesOpen(true) },
           ...(canEditWorkSpace ? [
             ...(area === 'workspace' ? [] : [{ id: 'show-hidden', group: 'hidden', label: includeHidden ? 'Do Not Show Hidden Items' : 'Show Hidden Items', icon: <PreviewIcon size={14} />, onSelect: () => onToggleIncludeHidden(!includeHidden) }]),
             { id: 'restore-hidden', group: 'hidden', label: 'Restore Hidden Items…', icon: <HideIcon size={14} />, disabled: isOffline, onSelect: () => { setRestoring({ showedBefore: includeHidden }); if (!includeHidden) onToggleIncludeHidden(true); } }

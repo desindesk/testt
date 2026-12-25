@@ -991,7 +991,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <Checkbox checked={preferences.showDescriptions} onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })}>Descriptions</Checkbox>
           {canManageSection ? <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReload(e.target.checked); }}>Hidden items</Checkbox> : null}
         </ViewPanel>
-        {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Folders shown here', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+        {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
       </div>
 
       <FileProblems message={feedbackError} failures={failures} onDismiss={() => { setFeedbackError(null); setFailures(null); }} />

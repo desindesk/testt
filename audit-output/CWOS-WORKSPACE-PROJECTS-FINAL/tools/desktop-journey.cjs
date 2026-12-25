@@ -59,7 +59,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await page.getByTestId('entry-tab-signup').click();
       await page.getByLabel(/email/i).first().fill('asha@studio.test');
       await page.locator('input[type="password"]').first().fill('Courtyard-House-42');
-      await page.getByRole('button', { name: /^(Sign up|Create account|Continue)/i }).last().click();
+      await page.getByTestId('auth-email-submit').click();
       await page.getByRole('button', { name: /Verify now/ }).click();
       const org = page.getByLabel(/Organisation|Studio/i).first();
       await org.fill('Studio Meridian');
@@ -563,7 +563,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     });
     const quay = path.join(studio, 'Quay House'), shots = path.join(work, 'Screenshots'), reference = path.join(work, 'Reference');
     const sources = page.getByRole('dialog', { name: 'Folders shown in Files' });
-    const openSources = async () => { await page.getByTestId('ws-more').click(); await page.getByRole('menuitem', { name: 'Folders shown here' }).click(); await sources.waitFor(); };
+    const openSources = async () => { await page.getByTestId('ws-more').click(); await page.getByRole('menuitem', { name: 'Manage Sources' }).click(); await sources.waitFor(); };
     const source = (name) => sources.locator('li').filter({ hasText: name });
     const noPicker = () => electron.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => { throw new Error('The folder was asked for again'); }; });
     const say = (text) => page.getByTestId('toast').getByText(text).waitFor({ timeout: 30_000 });
@@ -595,7 +595,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await pick('folder', [shots]);
       await page.getByRole('menuitem', { name: /^Add Folder/ }).click();
       await say('Nothing was copied or moved');
-      await page.getByRole('button', { name: 'Expand Screenshots' }).click();
+      await row('View.txt').waitFor({ timeout: 30_000 });
       await row('View.txt').locator('[data-col="description"] button').click();
       await page.keyboard.type('Morning light'); await page.keyboard.press('Enter');
       await row('Morning light').waitFor();

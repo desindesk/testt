@@ -740,7 +740,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             </>
           ) : null}
         </ViewPanel>
-        {canEdit ? <PopoverMenu triggerLabel="⋯" ariaLabel="Documents actions" items={[{ id: 'manage-sources', label: 'Folders shown here', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+        {canEdit ? <PopoverMenu triggerLabel="⋯" ariaLabel="Documents actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
       </div>
 
       {/* Pending Clipboard Indicator (Cut/Copy without altering original) */}

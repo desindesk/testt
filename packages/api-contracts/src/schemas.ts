@@ -20,10 +20,10 @@ export const HealthResponseSchema = z.object({
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 // Identity, Authentication & Pre-Home (Phase 01)
-export const AuthEntryMethodSchema = z.enum(['google', 'microsoft', 'email']);
+export const AuthEntryMethodSchema = z.enum(['google', 'microsoft', 'apple', 'email']);
 export type AuthEntryMethodDto = z.infer<typeof AuthEntryMethodSchema>;
 
-export const AuthProviderKindSchema = z.enum(['email_password', 'google', 'microsoft']);
+export const AuthProviderKindSchema = z.enum(['email_password', 'google', 'microsoft', 'apple']);
 export type AuthProviderKindDto = z.infer<typeof AuthProviderKindSchema>;
 
 export const PendingInvitationSummarySchema = z.object({

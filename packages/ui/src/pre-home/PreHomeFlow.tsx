@@ -1,11 +1,16 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { AuthEntryIntent, AuthEntryMethod, LIFECYCLE_CONSTANTS } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { GoogleIcon, MicrosoftIcon } from '../components/Icons';
-import { StatusPill, TextField } from '../components/InputsAndPills';
-import { SegmentedControl } from '../components/SegmentedControl';
+import { TextField } from '../components/InputsAndPills';
 import { ContextualState } from '../components/StructureAndForms';
-import { Checkbox, Input, Button as AntButton } from 'antd';
+import { AuthCard } from './auth/AuthCard';
+import { AuthTabs } from './auth/AuthTabs';
+import { SignInForm } from './auth/SignInForm';
+import { SignUpForm } from './auth/SignUpForm';
+import { SocialLoginButtons } from './auth/SocialLoginButtons';
+import { SecurityFooter } from './auth/SecurityFooter';
+import { PasswordInput } from './auth/PasswordInput';
+import { EmailInput } from './auth/EmailInput';
 
 export interface PreHomePendingInviteItem {
   invitationId: string;
@@ -15,57 +20,8 @@ export interface PreHomePendingInviteItem {
   expiresAt: string;
 }
 
-export interface PreHomeShellProps {
-  isOffline?: boolean;
-  children: React.ReactNode;
-}
-
-/**
- * Calm, neutral Pre-Home layout distinct from authenticated Workspace chrome.
- * Exposes ZERO workspace navigation headers, sidebars, or confidential Organisation data.
- */
-export const PreHomeShell: React.FC<PreHomeShellProps> = ({ isOffline, children }) => (
-  <div
-    style={{
-      minHeight: '100vh',
-      background: 'var(--cw-bg-canvas)',
-      color: 'var(--cw-text-primary)',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 'var(--cw-space-6)'
-    }}
-  >
-    <main
-      aria-label="Creative Work OS Entry"
-      style={{
-        width: '100%',
-        maxWidth: '440px',
-        background: 'var(--cw-bg-surface)',
-        border: '1px solid var(--cw-border-subtle)',
-        borderRadius: 'var(--cw-radius-lg)',
-        boxShadow: 'var(--cw-shadow-sm)',
-        padding: 'var(--cw-space-6)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--cw-space-4)'
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
-        <span style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-0.01em' }}>
-          Creative Work OS
-        </span>
-        {isOffline ? (
-          <StatusPill tone="warning">
-            <span data-testid="prehome-offline-badge">Offline</span>
-          </StatusPill>
-        ) : null}
-      </div>
-      {children}
-    </main>
-  </div>
-);
+/** The dark card, with nothing of the workspace in it. */
+export const PreHomeShell = AuthCard;
 
 export interface AuthEntryViewProps {
   mode: AuthEntryIntent;
@@ -84,6 +40,8 @@ export interface AuthEntryViewProps {
   }) => Promise<void>;
   onForgotPassword: () => void;
   onCancelPendingBrowserAuth?: () => void;
+  /** Missing where nothing lies behind this page. */
+  onBack?: () => void;
   awaitingBrowserAuth?: boolean;
   submitting?: boolean;
   isOffline?: boolean;
@@ -98,14 +56,15 @@ export interface TermsDocumentLinks {
   privacyUrl: string | null;
 }
 
-/** Continuing is the agreement, so there is no box to tick (owner, 2026-12-24). Shown wherever an account can be made. */
-const TermsStatement: React.FC<{ terms?: TermsDocumentLinks | null }> = ({ terms }) => {
+/** The two documents a person agrees to. Where this installation has not published them, the link says so. */
+const TermsLinks: React.FC<{ terms?: TermsDocumentLinks | null; of: (terms: React.ReactNode, privacy: React.ReactNode) => React.ReactNode }> = ({ terms, of }) => {
+  const [missing, setMissing] = useState(false);
   const document = (label: string, url?: string | null) =>
-    url ? <a href={url} target="_blank" rel="noopener noreferrer">{label}</a> : label;
+    url ? <a href={url} target="_blank" rel="noopener noreferrer">{label}</a> : <button type="button" className="cw-auth-link" onClick={() => setMissing(true)}>{label}</button>;
   return (
     <>
-      By continuing, you accept the {document('Terms and Conditions', terms?.termsUrl)} and acknowledge the{' '}
-      {document('Privacy Policy', terms?.privacyUrl)}.
+      {of(document('Terms and Conditions', terms?.termsUrl), document('Privacy Policy', terms?.privacyUrl))}
+      {missing ? <span role="status" data-testid="terms-not-published" style={{ display: 'block', marginTop: 4 }}>The full text is not published in this version of the app.</span> : null}
     </>
   );
 };
@@ -132,12 +91,7 @@ export const TermsAcceptanceView: React.FC<{
     >
       <h1>Before you start</h1>
       <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>You are signed in as {canonicalEmail}.</p>
-      <p style={{ margin: 0, fontSize: '13px' }}><TermsStatement terms={terms} /></p>
-      {terms?.termsUrl && terms.privacyUrl ? null : (
-        <p data-testid="terms-not-published" style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-          The full text is not published in this version of the app.
-        </p>
-      )}
+      <p style={{ margin: 0, fontSize: '13px' }}><TermsLinks terms={terms} of={(a, b) => <>By continuing, you accept the {a} and acknowledge the {b}.</>} /></p>
       {isOffline ? <p role="status" style={{ margin: 0, fontSize: '13px' }}>Connect to the internet to continue.</p> : null}
       {errorMessage ? (
         <div id="cw-terms-error" role="alert" style={{ fontSize: '13px', color: 'var(--cw-status-danger-text)' }}>{errorMessage}</div>
@@ -154,268 +108,35 @@ export const TermsAcceptanceView: React.FC<{
   );
 };
 
+/** Signing in and signing up are two states of one card. */
 export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
-  mode,
-  email,
-  onEmailChange,
-  onSwitchMode,
-  onProviderContinue,
-  onSubmitEmailSignIn,
-  onSubmitEmailSignUp,
-  onForgotPassword,
-  onCancelPendingBrowserAuth,
-  awaitingBrowserAuth = false,
-  submitting = false,
-  isOffline = false,
-  hasPreservedInvite = false,
-  hasPreservedDeepLink = false,
-  errorMessage = null,
-  terms = null
+  mode, email, onEmailChange, onSwitchMode, onProviderContinue, onSubmitEmailSignIn, onSubmitEmailSignUp, onForgotPassword, onCancelPendingBrowserAuth, onBack,
+  awaitingBrowserAuth = false, submitting = false, isOffline = false, hasPreservedInvite = false, hasPreservedDeepLink = false, errorMessage = null, terms = null
 }) => {
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [marketingOptIn, setMarketingOptIn] = useState(false);
-  const [wrong, setWrong] = useState<{ email?: string; password?: string }>({});
-  const form = useRef<HTMLFormElement>(null);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitting || isOffline) return;
-
-    const trimmedEmail = email.trim();
-    // Every mistake at once, each beside its own field.
-    const found = {
-      ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail) ? {} : { email: trimmedEmail ? 'This is not a full email address, for example name@studio.com.' : 'Enter your email.' }),
-      ...(!password ? { password: mode === 'signin' ? 'Enter your password.' : 'Choose a password.' } : mode === 'signup' && password.length < 8 ? { password: 'Use at least 8 characters.' } : {})
-    };
-    setWrong(found);
-    if (found.email || found.password) {
-      form.current?.querySelector<HTMLElement>(found.email ? 'input[type="email"]' : '#cw-auth-password')?.focus();
-      return;
-    }
-    if (mode === 'signin') {
-      await onSubmitEmailSignIn(trimmedEmail, password);
-    } else {
-      await onSubmitEmailSignUp({
-        email: trimmedEmail,
-        password,
-        displayName: displayName.trim() || undefined,
-        termsAccepted: true,
-        privacyAcknowledged: true,
-        marketingOptIn
-      });
-    }
-  };
-
+  const entry = { email, onEmailChange, submitting, isOffline, errorMessage };
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-        Your studio’s Projects, files, Tasks and Meetings in one place. Your files stay in your own storage.
-      </p>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 'var(--cw-space-2)' }}>
-        <h1>
-          {mode === 'signin' ? 'Sign in' : 'Create your account'}
-        </h1>
-        <SegmentedControl
-          ariaLabel="Authentication mode"
-          value={mode}
-          onChange={(nextMode) => {
-            setWrong({});
-            onSwitchMode(nextMode);
-          }}
-          options={[
-            { id: 'signin', label: 'Sign in', testId: 'entry-tab-signin' },
-            { id: 'signup', label: 'Sign up', testId: 'entry-tab-signup' }
-          ]}
-        />
-      </div>
-
-      {hasPreservedInvite ? (
-        <div
-          data-testid="preserved-invite-notice"
-          style={{
-            padding: '8px 10px',
-            borderRadius: 'var(--cw-radius-md)',
-            background: 'var(--cw-bg-subtle)',
-            fontSize: '12px',
-            color: 'var(--cw-text-secondary)'
-          }}
-        >
-          Someone invited you. Use the email address the invitation was sent to.
-        </div>
-      ) : hasPreservedDeepLink ? (
-        <div
-          data-testid="preserved-deeplink-notice"
-          style={{
-            padding: '8px 10px',
-            borderRadius: 'var(--cw-radius-md)',
-            background: 'var(--cw-bg-subtle)',
-            fontSize: '12px',
-            color: 'var(--cw-text-secondary)'
-          }}
-        >
-          Sign in to open the page you were sent.
-        </div>
-      ) : null}
-
-      {isOffline ? (
-        <ContextualState
-          kind="unavailable"
-          title="You are offline"
-          message="Connect to the internet to sign in or sign up."
-        />
-      ) : null}
-
+    <>
+      <AuthTabs mode={mode} onChange={onSwitchMode} />
+      <h1>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h1>
+      {hasPreservedInvite ? <p className="cw-auth-tip" data-testid="preserved-invite-notice">Someone invited you. Use the email address the invitation was sent to.</p>
+        : hasPreservedDeepLink ? <p className="cw-auth-tip" data-testid="preserved-deeplink-notice">Sign in to open the page you were sent.</p> : null}
+      {isOffline ? <p className="cw-auth-tip" role="status">You are offline. Connect to the internet to sign in or sign up.</p> : null}
       {awaitingBrowserAuth ? (
-        <div
-          data-testid="awaiting-browser-auth"
-          style={{
-            padding: 'var(--cw-space-3)',
-            borderRadius: 'var(--cw-radius-md)',
-            border: '1px solid var(--cw-border-subtle)',
-            background: 'var(--cw-bg-subtle)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--cw-space-2)'
-          }}
-        >
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Finish signing in in your browser. This window then continues by itself.
-          </p>
-          {onCancelPendingBrowserAuth ? (
-            <div>
-              <Button variant="secondary" onClick={onCancelPendingBrowserAuth}>
-                Cancel browser sign-in
-              </Button>
-            </div>
-          ) : null}
+        <div className="cw-auth-tip" data-testid="awaiting-browser-auth">
+          <p>Finish signing in in your browser. This window then continues by itself.</p>
+          {onCancelPendingBrowserAuth ? <Button variant="secondary" onClick={onCancelPendingBrowserAuth}>Cancel browser sign-in</Button> : null}
         </div>
       ) : null}
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-        <Button
-          variant="secondary"
-          disabled={submitting || isOffline}
-          data-testid="auth-provider-google"
-          onClick={() => onProviderContinue('google')}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}><GoogleIcon size={16} />{mode === 'signin' ? 'Continue with Google' : 'Sign up with Google'}</span>
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={submitting || isOffline}
-          data-testid="auth-provider-microsoft"
-          onClick={() => onProviderContinue('microsoft')}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}><MicrosoftIcon size={16} />{mode === 'signin' ? 'Continue with Microsoft' : 'Sign up with Microsoft'}</span>
-        </Button>
-      </div>
-
-      <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-        {mode === 'signup' ? <span data-testid="signup-terms" style={{ color: 'var(--cw-text-secondary)' }}><TermsStatement terms={terms} />{' '}</span> : null}
-        We only see who you are, not your mail, calendar or storage.
-      </p>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', color: 'var(--cw-text-muted)', fontSize: '12px' }}>
-        <hr style={{ flex: 1, border: 0, borderTop: '1px solid var(--cw-border-subtle)' }} />
-        <span>or use email</span>
-        <hr style={{ flex: 1, border: 0, borderTop: '1px solid var(--cw-border-subtle)' }} />
-      </div>
-
-      <form ref={form} onSubmit={(e) => void handleSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }} noValidate>
-        {mode === 'signup' ? (
-          <TextField
-            label="Your name (optional)"
-            autoComplete="name"
-            maxLength={120}
-            value={displayName}
-            disabled={submitting || isOffline}
-            onChange={(e) => setDisplayName(e.target.value)}
-          />
-        ) : null}
-
-        <TextField
-          label="Email"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          disabled={submitting || isOffline}
-          error={wrong.email}
-          onChange={(e) => { onEmailChange(e.target.value); setWrong((now) => ({ ...now, email: undefined })); }}
-        />
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <label htmlFor="cw-auth-password" style={{ fontSize: '13px', fontWeight: 500 }}>
-              Password *
-            </label>
-            <AntButton type="text" aria-pressed={showPassword} onClick={() => setShowPassword((prev) => !prev)}>
-              {showPassword ? 'Hide' : 'Show'}
-            </AntButton>
-          </div>
-          <Input
-            id="cw-auth-password"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-            required
-            value={password}
-            disabled={submitting || isOffline}
-            status={wrong.password ? 'error' : undefined}
-            aria-invalid={wrong.password ? true : undefined}
-            aria-describedby={wrong.password || mode === 'signup' ? 'cw-auth-password-note' : undefined}
-            onChange={(e) => { setPassword(e.target.value); setWrong((now) => ({ ...now, password: undefined })); }}
-          />
-          {wrong.password ? <span id="cw-auth-password-note" role="alert" style={{ fontSize: '12px', color: 'var(--cw-status-danger-text)' }}>{wrong.password}</span>
-            : mode === 'signup' ? <span id="cw-auth-password-note" style={{ fontSize: '12px', color: 'var(--cw-text-muted)' }}>At least 8 characters</span> : null}
-        </div>
-
-        {mode === 'signup' ? (
-          <Checkbox data-testid="signup-marketing-checkbox" checked={marketingOptIn} disabled={submitting || isOffline} onChange={(e) => setMarketingOptIn(e.target.checked)} style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            Send me product news (optional)
-          </Checkbox>
-        ) : null}
-
-        {errorMessage ? (
-          <div
-            role="alert"
-            data-testid="auth-error-alert"
-            style={{
-              padding: '8px 10px',
-              borderRadius: 'var(--cw-radius-md)',
-              background: 'var(--cw-status-danger-bg)',
-              color: 'var(--cw-status-danger-text)',
-              border: '1px solid var(--cw-status-danger-border)',
-              fontSize: '13px'
-            }}
-          >
-            {errorMessage}
-          </div>
-        ) : null}
-
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={submitting || isOffline}
-          data-testid="auth-email-submit"
-        >
-          {submitting
-            ? mode === 'signin'
-              ? 'Signing in...'
-              : 'Creating account...'
-            : mode === 'signin'
-              ? 'Sign in'
-              : 'Create account'}
-        </Button>
-
-        {mode === 'signin' ? (
-          <AntButton type="link" disabled={submitting || isOffline} data-testid="forgot-password-link" onClick={onForgotPassword} style={{ alignSelf: 'flex-start', padding: 0 }}>
-            Forgot password?
-          </AntButton>
-        ) : null}
-      </form>
-    </div>
+      {mode === 'signin'
+        ? <SignInForm {...entry} onSubmit={onSubmitEmailSignIn} onForgotPassword={onForgotPassword} />
+        : <SignUpForm {...entry} onSubmit={onSubmitEmailSignUp} statement={(
+          <p className="cw-auth-terms" data-testid="signup-terms">
+            <TermsLinks terms={terms} of={(a, b) => <>By creating an account or signing up with a provider below, you agree to our {a} and acknowledge our {b}.</>} />
+          </p>
+        )} />}
+      <SocialLoginButtons mode={mode} disabled={submitting || isOffline} onContinue={onProviderContinue} />
+      <SecurityFooter onBack={onBack} />
+    </>
   );
 };
 
@@ -589,7 +310,7 @@ export const PasswordRecoveryView: React.FC<{
       {mode === 'forgot' ? (
         <>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Enter your email to request password recovery for an email and password account. Accounts using only Google or Microsoft sign-in recover through Google or Microsoft directly.
+            Enter your email to request password recovery for an email and password account. Did you sign up with Google, Microsoft or Apple? Then recover your account there.
           </p>
           {acknowledgedMessage ? (
             <div
@@ -612,13 +333,7 @@ export const PasswordRecoveryView: React.FC<{
               }}
               style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
             >
-              <TextField
-                label="Email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
+              <EmailInput value={email} onChange={setEmail} />
               {errorMessage ? (
                 <div role="alert" style={{ fontSize: '13px', color: 'var(--cw-status-danger-text)' }}>
                   {errorMessage}
@@ -644,14 +359,7 @@ export const PasswordRecoveryView: React.FC<{
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
         >
-          <TextField
-            label="New password"
-            type="password"
-            required
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            hint="At least 8 characters. Resetting your password preserves your Organisation access."
-          />
+          <PasswordInput isNew id="cw-auth-new-password" label="New password" value={newPassword} onChange={setNewPassword} />
           {errorMessage ? (
             <div role="alert" style={{ fontSize: '13px', color: 'var(--cw-status-danger-text)' }}>
               {errorMessage}

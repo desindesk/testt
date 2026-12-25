@@ -2121,3 +2121,44 @@ span.cw-project-mark { display: grid !important; place-items: center; color: var
   .cw-column-edge { display: none; }
   .cw-find.ant-input-affix-wrapper { flex: 1 1 100%; }
 }
+
+/* ─── The dark card before the workspace: signing in, signing up, a code, a new password, the studio's name ─── */
+.cw-auth { min-height: 100dvh; display: grid; place-items: center; box-sizing: border-box; padding: 24px 16px; background: var(--cw-bg-canvas); color: var(--cw-text-primary); color-scheme: dark; font-size: 13px; }
+.cw-auth-card { width: 100%; max-width: 390px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 26px; border: 1px solid var(--cw-border-subtle); border-radius: 7px; background: var(--cw-bg-surface); }
+.cw-auth-brand { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.cw-auth-card h1 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.3; text-align: center; }
+.cw-auth-tabs .ant-tabs-nav { margin: 0; }
+.cw-auth-tabs .ant-tabs-nav-list { width: 100%; }
+.cw-auth-tabs .ant-tabs-tab { flex: 1; justify-content: center; margin: 0 !important; padding: 8px 0 10px; font-size: 12px; font-weight: 600; }
+.cw-auth-tabs .ant-tabs-tab:not(.ant-tabs-tab-active) .ant-tabs-tab-btn { color: var(--cw-text-secondary); }
+.cw-auth-tabs .ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--cw-auth-blue) !important; }
+.cw-auth-form { display: flex; flex-direction: column; gap: 14px; }
+.cw-auth-field { display: flex; flex-direction: column; gap: 7px; }
+.cw-auth-label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; }
+.cw-auth-label label { font-weight: 700; }
+.cw-auth-link { padding: 0; border: 0; background: none; color: var(--cw-auth-blue); font: inherit; cursor: pointer; }
+.cw-auth-link:hover, .cw-auth-terms a:hover { text-decoration: underline; }
+.cw-auth-link:disabled { opacity: 0.5; cursor: default; }
+.cw-auth-eye, .cw-auth-back { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--cw-text-secondary); cursor: pointer; }
+.cw-auth :is(.cw-auth-link, .cw-auth-eye, .cw-auth-back):focus-visible { outline: 2px solid var(--cw-auth-blue); outline-offset: 1px; }
+.cw-auth-card .ant-checkbox-wrapper { color: var(--cw-text-secondary); font-size: 12px; }
+.cw-auth-terms { margin: 0; color: var(--cw-text-secondary); font-size: 11px; line-height: 1.7; }
+.cw-auth-terms a { color: var(--cw-auth-blue); }
+.cw-auth-note { color: var(--cw-text-secondary); font-size: 12px; }
+.cw-auth-error { color: var(--cw-status-danger-text); font-size: 12px; }
+.cw-auth-alert { padding: 8px 10px; border: 1px solid var(--cw-status-danger-border); border-radius: 4px; background: var(--cw-status-danger-bg); color: var(--cw-status-danger-text); }
+.cw-auth-tip { margin: 0; padding: 8px 10px; border-radius: 4px; background: var(--cw-bg-subtle); color: var(--cw-text-secondary); font-size: 12px; }
+.cw-auth-tip p { margin: 0 0 8px; }
+.cw-auth-or { display: flex; align-items: center; gap: 12px; color: var(--cw-text-secondary); font-size: 11px; }
+.cw-auth-or::before, .cw-auth-or::after { content: ''; flex: 1; border-top: 1px solid var(--cw-border-subtle); }
+.cw-auth-providers { display: flex; flex-direction: column; gap: 8px; }
+.cw-auth-providers .ant-btn { font-size: 12px; }
+.cw-auth-providers .anticon-google { color: var(--cw-auth-blue); }
+.cw-auth-footer { display: flex; flex-direction: column; gap: 12px; color: var(--cw-text-secondary); font-size: 11px; line-height: 1.6; }
+.cw-auth-footer p { display: flex; gap: 8px; margin: 0; }
+.cw-auth-footer p .anticon { align-self: flex-start; margin-top: 2px; }
+.cw-auth-back { align-self: flex-start; }
+.cw-auth-eye { min-height: 20px; }
+@media (pointer: coarse) { .cw-auth :is(.ant-btn, .ant-input, .ant-input-affix-wrapper) { min-height: 44px; } .cw-auth-eye, .cw-auth-back { min-width: 44px; min-height: 40px; } }
+@media (max-width: 480px) { .cw-auth-card { padding: 22px 18px; } }
+

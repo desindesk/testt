@@ -13,7 +13,7 @@ import { SafeStorageBackend } from './key-provider';
 
 export interface DesktopAuthBackendClient {
   startPkce(input: {
-    provider: 'google' | 'microsoft' | 'email';
+    provider: 'google' | 'microsoft' | 'apple' | 'email';
     mode: 'signin' | 'signup';
     redirectUri: string;
     deepLinkPath?: string;
@@ -50,7 +50,7 @@ export interface DesktopAuthBackendClient {
   /** Sends proof for the current session. It returns nothing the renderer could use. */
   proveIdentity(input: {
     purpose: 'reauthenticate' | 'link';
-    provider: 'google' | 'microsoft';
+    provider: 'google' | 'microsoft' | 'apple';
     code: string;
     codeVerifier: string;
     redirectUri: string;

@@ -994,6 +994,7 @@ export class FileOperationsBroker {
         await this.registry.observeConnection(pending.sourceConnectionId).catch(() => undefined);
       }
       await this.registry.observeConnection(pending.input.destinationConnectionId).catch(() => undefined);
+      if (pending.input.operation === 'delete_from_storage') await this.registry.forgetDeleted(pending.input.sourceIdentityId);
     }
     const made = finalState === 'confirmed' && outcome.destinationPath ? this.registry.findByPath(pending.input.destinationConnectionId, outcome.destinationPath) : undefined;
 

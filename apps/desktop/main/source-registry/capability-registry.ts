@@ -1093,6 +1093,28 @@ export class SourceCapabilityRegistry {
     return { removed: true, survivingInclusionCount: surviving.length };
   }
 
+  /**
+   * A person deleted this file or folder here, so its entry goes everywhere it was listed. One that disappears by itself
+   * stays in the list instead, because it may only have been moved.
+   */
+  async forgetDeleted(physicalIdentityId: string): Promise<void> {
+    for (const connectionId of [...(this.identityToConnections.get(physicalIdentityId) ?? [])]) {
+      await this.observeConnection(connectionId).catch(() => undefined);
+      const conn = this.connections.get(connectionId);
+      const entry = conn?.entriesByIdentityId.get(physicalIdentityId);
+      const inclusion = entry && this.inclusions.get(entry.inclusionId);
+      if (!conn || !inclusion || entry.availability !== 'physically_deleted') continue;
+      for (const one of this.withInside(inclusion)) {
+        conn.entriesByIdentityId.delete(one.physicalIdentityId);
+        this.inclusions.delete(one.inclusionId);
+        this.sectionMetadata.delete(one.inclusionId);
+        this.derivedIndexCache.delete(one.physicalIdentityId);
+        this.identityToConnections.get(one.physicalIdentityId)?.delete(connectionId);
+      }
+      this.onConnectionChanged?.(connectionId);
+    }
+  }
+
   /** An entry, and for a folder also what is inside it. */
   private withInside(inc: BoundInclusionState): BoundInclusionState[] {
     if (!this.physicalIdentities.get(inc.physicalIdentityId)?.isDirectory) return [inc];

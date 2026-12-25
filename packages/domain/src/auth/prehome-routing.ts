@@ -1,7 +1,7 @@
 import { OrganisationLifecycle, OrganisationRole } from '../types';
 
 export type AuthEntryIntent = 'signin' | 'signup';
-export type AuthEntryMethod = 'google' | 'microsoft' | 'email';
+export type AuthEntryMethod = 'google' | 'microsoft' | 'apple' | 'email';
 
 export type PreHomeRouteDestination =
   | 'entry'

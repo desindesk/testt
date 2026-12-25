@@ -76,7 +76,7 @@ import {
   TeamOutlined,
   UpOutlined,
   UserOutlined,
-  DisconnectOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, LinkOutlined, ScissorOutlined, ReloadOutlined, TagOutlined,
+  DisconnectOutlined, SafetyCertificateOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, LinkOutlined, ScissorOutlined, ReloadOutlined, TagOutlined,
   WindowsOutlined
 } from '@ant-design/icons';
 import type { CSSProperties, ComponentType, FC, SVGProps } from 'react';
@@ -148,6 +148,7 @@ export const SlidesFileIcon = wrap(FilePptOutlined, 18);
 export const TextFileIcon = wrap(FileTextOutlined, 18);
 export const ProjectTileIcon = wrap(ProjectOutlined, 16);
 export const DisconnectIcon = wrap(DisconnectOutlined, 14);
+export const ShieldIcon = wrap(SafetyCertificateOutlined, 14);
 export const HideIcon = wrap(EyeInvisibleOutlined, 14);
 export const PreviewIcon = wrap(EyeOutlined, 14);
 export const InfoIcon = wrap(InfoCircleOutlined, 14);

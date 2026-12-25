@@ -25,7 +25,7 @@ export interface MobileAppShellProps {
   orgLifecycle?: OrganisationLifecycle;
   isOffline?: boolean;
   unreadNotificationsCount?: number;
-  onStartProviderSignIn?: (method: 'google' | 'microsoft', mode: AuthEntryIntent) => Promise<void>;
+  onStartProviderSignIn?: (method: 'google' | 'microsoft' | 'apple', mode: AuthEntryIntent) => Promise<void>;
   onSignOut?: () => Promise<void>;
   onNavigate?: (destination: HomeDestination) => void;
   onOpenNotifications?: () => void;
@@ -102,7 +102,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             onEmailChange={setEmail}
             onSwitchMode={setMode}
             onProviderContinue={(method: AuthEntryMethod) => {
-              if ((method === 'google' || method === 'microsoft') && onStartProviderSignIn) {
+              if (method !== 'email' && onStartProviderSignIn) {
                 void onStartProviderSignIn(method, mode);
               }
             }}

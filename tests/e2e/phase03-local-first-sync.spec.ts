@@ -188,7 +188,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     // 7. SYNC-07: Sign out clears all IndexedDB offline stores + sessionStorage hint, and second user sees ZERO Account A data
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
     const idbCounts = await page.evaluate(async () => {
       return new Promise<number>((resolve) => {

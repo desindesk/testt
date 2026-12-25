@@ -170,10 +170,10 @@ export class ProjectStorage {
 
   /** Deletes what is known about a disconnected folder here, and remembers to ask the server for the same. */
   forgetSource(connectionId: string): { inclusionIds: string[] } {
-    const serverConnectionId = this.registry.getConnection(connectionId).publication?.serverConnectionId;
-    const forgotten = this.registry.forgetSource(connectionId);
-    if (serverConnectionId) this.store.saveStorageRecord('forgotten', serverConnectionId, { serverConnectionId });
-    return forgotten;
+    const { state, publication } = this.registry.getConnection(connectionId);
+    // Written down first, so the server is asked even when the app closes in between.
+    if (state === 'disconnected' && publication?.serverConnectionId) this.store.rememberForgotten(publication.serverConnectionId);
+    return this.registry.forgetSource(connectionId);
   }
 
   // --- Locations ---
@@ -494,12 +494,12 @@ export class ProjectStorage {
 
   private async publishOnce(request: PublishRequest): Promise<void> {
     if (this.store.isLocked() || this.restoredFor !== this.sessionKey()) return;
-    for (const { serverConnectionId } of this.store.listStorageRecords<{ serverConnectionId: string }>('forgotten')) {
+    for (const serverConnectionId of this.store.listForgotten()) {
       const place = `/v1/sources/connections/${serverConnectionId}`;
       const gone = (cause: { status?: number }) => { if (cause.status !== 404) throw cause; };
       await request(`${place}/disconnect`, { confirmDisconnect: true }).catch(gone)
         .then(() => request(`${place}/forget`, {}).catch(gone))
-        .then(() => this.store.deleteStorageRecord('forgotten', serverConnectionId), () => undefined);
+        .then(() => this.store.serverForgot(serverConnectionId), () => undefined);
     }
     const sources = this.registry.listPublications();
     if (!sources.length) return;
