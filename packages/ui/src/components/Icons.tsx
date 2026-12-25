@@ -26,6 +26,7 @@ import {
   MenuOutlined,
   PhoneOutlined,
   RetweetOutlined,
+  RollbackOutlined,
   WarningOutlined,
   CalendarOutlined,
   CheckSquareOutlined,
@@ -127,6 +128,7 @@ export const PinIcon = wrap(PushpinOutlined, 18);
 export const PinnedIcon = wrap(PushpinFilled, 18);
 export const DeleteIcon = wrap(DeleteOutlined, 18);
 export const SearchIcon = wrap(SearchOutlined, 18);
+export const ReplyIcon = wrap(RollbackOutlined, 18);
 export const SendIcon = wrap(SendOutlined, 18);
 export const PanelIcon = wrap(LayoutOutlined, 18);
 export const PlusIcon = wrap(PlusOutlined, 18);

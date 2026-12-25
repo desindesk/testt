@@ -310,7 +310,9 @@ test('Back is on every page, and asks before typed text is lost', async ({ page,
     ...['work-space', 'about', 'notes', 'documents', 'tasks', 'schedule', 'meetings', 'library', 'team', 'contacts', 'dashboard'].map((tab) => `/projects/${s.projectId}/${tab}`)]) {
     await page.goto(path);
     await expect(page.getByTestId('page-back'), path).toBeVisible();
-    await expect(nav(page).locator('[aria-current="page"]'), path).toBeVisible();
+    // Chat has one row at the top: its name stands beside Back, in place of a path (UX item 40).
+    if (path === '/chat') await expect(page.getByRole('heading', { level: 1, name: 'Chat' })).toBeVisible();
+    else await expect(nav(page).locator('[aria-current="page"]'), path).toBeVisible();
   }
   // Old links to My Projects open Projects.
   await page.goto('/my-work/my_projects');

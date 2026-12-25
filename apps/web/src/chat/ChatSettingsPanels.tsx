@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, ListStatus, type ChatSettings, type ListLoadState } from '@cwos/ui';
 import type { ChatNotifyMode } from '@cwos/domain';
 import { getChatOrgSettings, updateChatOrgSettings, type ChatClient, type ChatOrgSettings } from './chatClient';
@@ -63,13 +63,21 @@ export function ChatPreferences({ client }: { client: ChatClient }) {
 const RETENTION = [null, 90, 365, 730, 1825] as const;
 
 /** Organisation choices for Admins and Owners. The server enforces who may change them. */
-export function ChatOrgSettingsPanel({ readOnly }: { readOnly: boolean }) {
+export function ChatOrgSettingsPanel({ readOnly, reveal, onRevealed }: { readOnly: boolean; reveal: boolean; onRevealed: () => void }) {
   const { value, state, error, retry, update } = useSetting<ChatOrgSettings>(getChatOrgSettings, updateChatOrgSettings);
+  const section = useRef<HTMLElement>(null);
+  // Someone who came from Chat to turn uploads on sees that choice, not the top of the page.
+  useEffect(() => {
+    if (!reveal || !value) return;
+    section.current?.scrollIntoView({ block: 'center' });
+    section.current?.querySelector('input')?.focus({ preventScroll: true });
+    onRevealed();
+  }, [reveal, Boolean(value)]);
   const [pending, setPending] = useState<number | null | undefined>(undefined);
   const label = (days: number | null) => (days === null ? 'Keep until deleted' : days < 365 ? `${days} days` : `${days / 365} ${days === 365 ? 'year' : 'years'}`);
   const options = value && !RETENTION.includes(value.retentionDays as never) ? [...RETENTION, value.retentionDays] : [...RETENTION];
   return (
-    <section style={panel} aria-labelledby="chat-org-title">
+    <section ref={section} style={panel} aria-labelledby="chat-org-title">
       <h2 id="chat-org-title" style={{ margin: 0, fontSize: '14px' }}>Chat</h2>
       {!value ? <ListStatus state={state === 'ready' ? 'loading' : state} label="Chat settings" onRetry={retry} /> : (
         <>

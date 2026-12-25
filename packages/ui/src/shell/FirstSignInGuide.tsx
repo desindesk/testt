@@ -56,8 +56,7 @@ export const PAGE_TIPS: Record<string, string> = {
   boards: 'Collect references and ideas on a Board. A Board is private until you share it.',
   tasks: 'Choose the circle beside a Task when it is done. Undo brings it back.',
   schedule: 'Schedule shows Events and Meetings. Reminders come at the time you set.',
-  meetings: 'Write the agenda before a Meeting and the minutes after it, in one place.',
-  chat: 'Choose New to message a person, a group, a Project or a Team.'
+  meetings: 'Write the agenda before a Meeting and the minutes after it, in one place.'
 };
 
 /** One slot under the Home search: the offer, a way back into the guide, or the first Project line. Never two at once. */

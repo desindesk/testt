@@ -341,7 +341,7 @@ export class ChatService {
            LEFT JOIN chat_members s ON s.conversation_id = c.id AND s.account_id = $2
            JOIN chat_messages m ON m.conversation_id = c.id AND m.deleted_at IS NULL AND m.sender_account_id <> $2
             AND m.seq > GREATEST(COALESCE(s.last_read_seq, 0), COALESCE(s.visible_from_seq, 0))
-          WHERE c.org_id = $1 AND NOT COALESCE(s.muted, false) AND ${VISIBLE} LIMIT 100) u`,
+          WHERE c.org_id = $1 AND NOT COALESCE(s.muted, false) AND s.archived_at IS NULL AND ${VISIBLE} LIMIT 100) u`,
       [actor.orgId, actor.accountId, actor.membershipId, actor.activationGeneration, actor.role === 'admin' || actor.role === 'owner']
     );
     return { unread: Number(res.rows[0]?.n ?? 0) };
@@ -907,12 +907,15 @@ export class ChatService {
 
   async capabilities(auth: AuthenticatedRequestContext): Promise<ChatCapabilities> {
     const enabled = (await this.orgSettings(auth)).uploadsEnabled;
+    const { role } = this.member(auth);
+    const canTurnOn = this.files.configured && !enabled && (role === 'admin' || role === 'owner') && auth.activeMembership!.orgLifecycle === 'active';
     return {
       uploads: {
         enabled: this.files.configured && enabled,
         reason: !this.files.configured
           ? 'File storage for Chat is not set up for this workspace. You can still share Projects, Tasks, Meetings, Notes and files already in Creative Work OS.'
-          : enabled ? null : 'Uploading to Chat is off. An Owner or Admin can turn it on in Organisation Settings.',
+          : enabled ? null : canTurnOn ? 'Uploading to Chat is off for your studio.' : 'Uploading to Chat is off. Ask your Owner or Admin to turn it on.',
+        canTurnOn,
         maxBytes: this.files.maxBytes,
         accept: UPLOAD_ACCEPT
       },

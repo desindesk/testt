@@ -634,6 +634,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     [accountIdState, orgId, stage]
   );
   const [unreadChat, setUnreadChat] = useState(0);
+  const [showChatSettings, setShowChatSettings] = useState(false);
   const chatReachable = !isOffline;
   useEffect(() => {
     setUnreadChat(0);
@@ -5991,6 +5992,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             onSelect={(next) => setRoute({ view: 'chat', ...next })}
             onOpenProject={(projectId) => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'work_space', dashboardOpen: false })}
             onOpenRecord={openChatRecord}
+            onBack={() => goBack.current()}
+            onOpenUploadSettings={() => { setShowChatSettings(true); setRoute({ view: 'org_settings', tab: 'general' }); }}
           />
         ) : null;
 
@@ -6057,7 +6060,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onSaveStages={saveStudioStages}
               />
-              <ChatOrgSettingsPanel readOnly={isOffline || orgLifecycle !== 'active'} />
+              <ChatOrgSettingsPanel readOnly={isOffline || orgLifecycle !== 'active'} reveal={showChatSettings} onRevealed={() => setShowChatSettings(false)} />
               </>
             ) : safeTab === 'connections' ? (
               <StorageConnectionsPanel
@@ -6790,7 +6793,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           ]
         } : null}
         fill={route.view === 'chat' || boardOpen}
-        pageNav={boardOpen ? undefined : pageNav}
+        pageNav={boardOpen || route.view === 'chat' ? undefined : pageNav}
         activeSidebarSection={!effectiveActivePinId && route.view === 'my_work' ? route.section : null}
         onSelectSidebarSection={(section) => {
           setActivePinId(null);

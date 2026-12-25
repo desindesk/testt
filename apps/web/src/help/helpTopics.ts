@@ -441,7 +441,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Chat',
     title: 'Send messages in Chat',
     summary:
-      'Open Chat from the workspace sidebar, below Meetings, or press Alt+Shift+0 from any screen. Choose New to message one person, start a group, or open the conversation for a Project or Team you belong to. Press Enter to send and Shift+Enter for a new line. The count beside Chat shows messages you have not read. Chat is not shown on Home.',
+      'Open Chat from the workspace sidebar, below Meetings, or press Alt+Shift+0 from any screen. All chats are in one list, the newest first. All, People, Groups, Projects and Teams narrow it, and a number shows where something is unread. Choose New and click a name to write to that person, or start a group, or open the chat of a Project or Team you belong to. Right-click a chat and choose Pin to the top to keep it above the others with every filter. Archived chats are under the three dots beside New, and a new message brings one back. Press Enter to send and Shift+Enter for a new line. The count beside Chat shows messages you have not read. Chat is not shown on Home.',
     targetRoute: { view: 'chat' },
     targetLabel: 'Open Chat'
   },
@@ -451,7 +451,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Chat',
     title: 'Reply, edit, delete or link a message',
     summary:
-      'Right-click a message, or focus it and press Shift+F10, to reply, react, pin, copy a link, create a Task or delete it. You can edit your own messages for 24 hours. In an empty message box, press the Up arrow to edit your last message. A copied link opens the message only for people who can see that conversation.'
+      'Point at a message for a thumbs up, Reply and more. Right-click it, or focus it and press Shift+F10, to reply, forward, react, pin, copy a link, create a Task or delete it. You can edit your own messages for 24 hours. In an empty message box, press the Up arrow to edit your last message. A copied link opens the message only for people who can see that conversation.'
   },
   {
     id: 'chat_offline',
@@ -474,7 +474,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Chat',
     title: 'Send files in Chat',
     summary:
-      'Choose Add attachment, then Upload a file or Share from Creative Work OS. Uploads are off until an Organisation Admin or Owner turns on Allow file uploads in Chat in Organisation Settings. Unsupported file types are listed before you send, and you can remove them.'
+      'Choose Add attachment, then Upload a file or File, Task or Project from here. Uploads are off until an Organisation Admin or Owner turns on Allow file uploads in Chat in Organisation Settings. Unsupported file types are listed before you send, and you can remove them.'
   },
   {
     id: 'chat_notifications',

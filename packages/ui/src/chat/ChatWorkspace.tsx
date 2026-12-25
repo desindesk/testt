@@ -5,7 +5,7 @@ import {
   type ChatAttachment, type ChatCapabilities, type ChatConversation, type ChatMessage
 } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { ArrowLeft, PinnedIcon, PlusIcon } from '../components/Icons';
+import { ArrowLeft, PinnedIcon, PlusIcon, ReplyIcon } from '../components/Icons';
 import { ListStatus, LoadingRows } from '../components/Loading';
 import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, PopoverMenu, type MenuItem } from '../components/Overlays';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -34,7 +34,13 @@ export interface ChatWorkspaceProps {
   externalLinks: boolean;
   selected: { conversationId: string; messageId: string | null } | null;
   onSelect: (selection: { conversationId: string; messageId: string | null } | null) => void;
+  /** Leaves Chat. It stands beside the title, so Chat has one row at the top. */
+  onBack: () => void;
+  /** Where uploads are turned on. Used only for someone who may do that. */
+  onOpenUploadSettings: () => void;
   people: ChatDirectoryPerson[];
+  peopleState: 'loading' | 'ready' | 'error';
+  onRetryPeople: () => void;
   projects: ChatDirectoryItem[];
   teams: ChatDirectoryItem[];
   task: { members: TaskMemberOption[]; teams: TaskTeamOption[]; projects: TaskProjectOption[]; create: (input: TaskCreateInput) => Promise<void> };
@@ -46,6 +52,10 @@ export interface ChatWorkspaceProps {
 const sortConversations = (items: ChatConversation[]) =>
   [...items].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastMessageAt.localeCompare(a.lastMessageAt));
 const LONG_PRESS_MS = 500;
+type ChatFilter = 'all' | ChatConversation['kind'];
+const FILTERS: Array<{ id: ChatFilter; label: string }> = [
+  { id: 'all', label: 'All' }, { id: 'direct', label: 'People' }, { id: 'group', label: 'Groups' }, { id: 'project', label: 'Projects' }, { id: 'team', label: 'Teams' }
+];
 
 /** Opens a context menu by right click, keyboard or long press. */
 function useContextTrigger<T>(open: (target: T, x: number, y: number) => void) {
@@ -82,7 +92,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error' | 'offline'>('loading');
-  const [filter, setFilter] = useState<'direct' | 'team' | 'group' | 'project'>('direct');
+  const [filter, setFilter] = useState<ChatFilter>('all');
   const [archived, setArchived] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ conversations: ChatConversation[]; messages: ChatSearchResult[] } | null>(null);
@@ -149,7 +159,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   };
   const menuItems = (item: ChatConversation): MenuItem[] => [
     ...(item.unreadCount ? [{ id: 'read', label: 'Mark as read', onSelect: () => void api.acknowledge(item.id, { readSeq: item.lastSeq }).catch(() => undefined) }] : []),
-    { id: 'pin', label: item.pinned ? 'Unpin' : 'Pin', onSelect: () => change(item, { pinned: !item.pinned }) },
+    { id: 'pin', label: item.pinned ? 'Unpin' : 'Pin to the top', onSelect: () => change(item, { pinned: !item.pinned }) },
     { id: 'mute', label: item.muted ? 'Unmute' : 'Mute', onSelect: () => change(item, { muted: !item.muted }) },
     { id: 'archive', label: item.archived ? 'Unarchive' : 'Archive', onSelect: () => change(item, { archived: !item.archived }) }
   ];
@@ -158,13 +168,31 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   useWorkspaceShortcut('newConversation', !readOnly && !isOffline && !creating, () => setCreating(true));
   useWorkspaceShortcut('searchChat', true, () => { if (narrow) onSelect(null); requestAnimationFrame(() => searchInput.current?.focus()); });
 
-  const shown = (results?.conversations ?? conversations).filter((c) => searching || c.kind === filter);
+  const inFilter = (c: ChatConversation) => archived || filter === 'all' || c.kind === filter;
+  // What someone pinned is always there, whatever the filter.
+  const pinned = archived ? [] : conversations.filter((c) => c.pinned);
+  const recent = conversations.filter((c) => (archived || !c.pinned) && inFilter(c));
+  const none = loadState === 'ready' && conversations.length === 0 && !archived;
+  // shortcut: counts the conversations loaded so far, newest first; ask the server for a count by kind when studios have many.
+  const unread = (kind: ChatFilter) => conversations.reduce((sum, c) => sum + (!c.muted && (kind === 'all' || c.kind === kind) ? c.unreadCount : 0), 0);
   const loadMore = async () => {
     if (!cursor) return;
     const page = await api.conversations({ cursor, archived });
     setConversations((current) => sortConversations([...new Map([...current, ...page.conversations].map((c) => [c.id, c])).values()]));
     setCursor(page.nextCursor);
   };
+
+  // A filter is empty only when nothing older matches it either.
+  const lookFurther = loadState === 'ready' && !searching && recent.length === 0 && cursor;
+  useEffect(() => { if (lookFurther) void loadMore().catch(() => setError('More conversations could not be loaded.')); }, [lookFurther]);
+  const showArchived = (next: boolean) => { setConversations([]); setCursor(null); setArchived(next); };
+  const canStart = !readOnly && !isOffline;
+  const start = none ? (
+    <>
+      <p>No chats yet. Write to someone in your studio.</p>
+      {canStart ? <Button variant="primary" onClick={() => setCreating(true)}>Message a person</Button> : null}
+    </>
+  ) : null;
 
   const row = (item: ChatConversation) => (
     <button key={item.id} type="button" data-testid="chat-conversation" className="cw-chat-row cw-virtual-row" aria-current={item.id === selectedId ? 'true' : undefined}
@@ -188,27 +216,33 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
     <div className="cw-chat" data-testid="chat-workspace" data-view={narrow ? (open ? 'conversation' : 'list') : 'split'}>
       <aside className="cw-chat-list" aria-label="Conversations">
         <header>
-          <h1>Chat</h1>
-          <Button variant="primary" disabled={readOnly || isOffline} title={`New conversation (${workspaceShortcutLabel('newConversation')})`} onClick={() => setCreating(true)}>
-            <PlusIcon size={13} /> New
-          </Button>
+          <AntButton type="text" className="cw-icon-button" data-testid="page-back" aria-label={archived ? 'Back to all chats' : 'Back'} title={archived ? 'Back to all chats' : 'Back'} onClick={() => (archived ? showArchived(false) : props.onBack())}><ArrowLeft size={16} /></AntButton>
+          <h1>{archived ? 'Archived chats' : 'Chat'}</h1>
+          {!archived ? (
+            <>
+              <Button variant="primary" disabled={!canStart} title={`New conversation (${workspaceShortcutLabel('newConversation')})`} onClick={() => setCreating(true)}>
+                <PlusIcon size={13} /> New
+              </Button>
+              <PopoverMenu triggerLabel="⋯" ariaLabel="Chat options" items={[{ id: 'archived', label: 'Archived chats', onSelect: () => showArchived(true) }]} />
+            </>
+          ) : null}
         </header>
         <Input ref={(field) => { searchInput.current = field?.input ?? null; }} type="search" className="cw-chat-search" aria-label="Search conversations and messages" placeholder="Search conversations and messages"
           title={workspaceShortcutLabel('searchChat')} value={query} onChange={(e) => { setError(''); setQuery(e.target.value); }}
           onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }} />
-        {!searching ? (
-          <div className="cw-chat-filters">
-            <SegmentedControl mode="group" ariaLabel="Chat categories" value={filter} onChange={setFilter}
-              options={[{ id: 'direct', label: 'Members' }, { id: 'team', label: 'Teams' }, { id: 'group', label: 'Groups' }, { id: 'project', label: 'Projects' }]} />
-            <Button variant="ghost" aria-pressed={archived} onClick={() => setArchived(!archived)}>{archived ? 'Back' : 'Archived'}</Button>
-          </div>
+        {!searching && !archived && !none ? (
+          <SegmentedControl mode="group" size="sm" className="cw-chat-filters" ariaLabel="Show chats" value={filter} onChange={setFilter}
+            options={FILTERS.map(({ id, label }) => {
+              const count = unread(id);
+              return { id, ariaLabel: count ? `${label}, ${count} unread` : label, testId: `chat-filter-${id}`, label: <>{label}{count ? <b>{count > 99 ? '99+' : count}</b> : null}</> };
+            })} />
         ) : null}
         {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
         <div className="cw-chat-scroll">
           {searching ? results === null ? <LoadingRows label="Searching Chat" rowHeight={48} /> : (
             <>
-              {shown.length ? <h2>Conversations</h2> : null}
-              {shown.map(row)}
+              {results.conversations.length ? <h2>Conversations</h2> : null}
+              {results.conversations.map(row)}
               {results.messages.length ? <h2>Messages</h2> : null}
               {results.messages.map((hit) => (
                 <AntButton type="text" key={hit.messageId} className="cw-chat-row" data-testid="chat-search-hit" onClick={() => onSelect({ conversationId: hit.conversationId, messageId: hit.messageId })}>
@@ -218,14 +252,17 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
                   </span>
                 </AntButton>
               ))}
-              {!shown.length && !results.messages.length ? <p className="cw-menu-note">Nothing found.</p> : null}
+              {!results.conversations.length && !results.messages.length ? <p className="cw-menu-note">Nothing found.</p> : null}
             </>
           ) : conversations.length === 0 && loadState !== 'ready' ? (
             <ListStatus state={loadState} label="Conversations" rowHeight={48} onRetry={() => void load()} />
           ) : (
             <>
-              {shown.map(row)}
-              {shown.length === 0 ? <p className="cw-menu-note">{archived ? 'No archived conversations.' : 'No conversations in this category yet. Choose New to start one.'}</p> : null}
+              {pinned.length ? <section aria-label="Pinned chats"><h2>Pinned</h2>{pinned.map(row)}</section> : null}
+              {pinned.length && recent.length ? <h2>Recent</h2> : null}
+              {recent.map(row)}
+              {none ? narrow ? <div className="cw-chat-empty">{start}</div> : <p className="cw-menu-note">No chats yet.</p>
+                : recent.length === 0 && !cursor && (archived || filter !== 'all') ? <p className="cw-menu-note">{archived ? 'No archived chats.' : `No ${pinned.length ? 'other ' : ''}chats here yet. Choose New to start one.`}</p> : null}
               {cursor ? <Button variant="ghost" onClick={() => void loadMore().catch(() => setError('More conversations could not be loaded.'))}>Show more</Button> : null}
             </>
           )}
@@ -233,10 +270,10 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
       </aside>
       {open && open.id === selectedId ? (
         <ConversationPane key={open.id} {...props} conversation={open} messageId={selected?.messageId ?? null} capabilities={capabilities} listMenu={menuItems(open)} />
-      ) : !narrow ? <section className="cw-chat-empty"><p>Choose a conversation, or start a new one.</p></section> : null}
+      ) : !narrow ? <section className="cw-chat-empty">{start ?? (loadState === 'ready' ? <p>Choose a chat, or start a new one.</p> : null)}</section> : null}
       {menu ? <ContextMenu open x={menu.x} y={menu.y} ariaLabel={`Actions for ${menu.item.title}`} items={menuItems(menu.item)} onClose={() => setMenu(null)} /> : null}
       {creating ? (
-        <NewConversationDialog people={props.people.filter((p) => p.accountId !== props.currentAccountId)} projects={props.projects} teams={props.teams} onClose={() => setCreating(false)}
+        <NewConversationDialog peopleState={props.peopleState} onRetryPeople={props.onRetryPeople} people={props.people.filter((p) => p.accountId !== props.currentAccountId)} projects={props.projects} teams={props.teams} onClose={() => setCreating(false)}
           onCreate={async (input) => {
             const created = await api.create(input);
             setCreating(false);
@@ -260,7 +297,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
   capabilities: ChatCapabilities | null;
   listMenu: MenuItem[];
 }> = ({
-  api, currentAccountId, narrow, isOffline, externalLinks, onSelect, people, task, onOpenRecord, onOpenProject, onOpenLink,
+  api, currentAccountId, narrow, isOffline, externalLinks, onSelect, onOpenUploadSettings, people, task, onOpenRecord, onOpenProject, onOpenLink,
   conversation, messageId, capabilities, listMenu
 }) => {
   const timeline = useChatTimeline(api, conversation.id, messageId);
@@ -339,20 +376,21 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
     return [
       ...(write ? [{ id: 'reply', label: 'Reply', onSelect: () => { setEditing(null); setReplyTo(m); } }] : []),
       ...(write && mine.includes(m) ? [{ id: 'edit', label: 'Edit', onSelect: () => { setReplyTo(null); setEditing(m); } }] : []),
+      { id: 'forward', label: 'Forward…', disabled: isOffline, onSelect: () => setModal({ kind: 'forward', message: m }) },
       ...(m.body ? [{ id: 'copy', label: 'Copy text', onSelect: () => act(() => navigator.clipboard.writeText(m.body), 'The text could not be copied.') }] : []),
       { id: 'copy-link', label: 'Copy message link', onSelect: () => act(() => navigator.clipboard.writeText(api.link(conversation.id, m.id)), 'The link could not be copied.') },
-      { id: 'forward', label: 'Forward…', disabled: isOffline, onSelect: () => setModal({ kind: 'forward', message: m }) },
       ...(write ? [
-        { id: 'pin', label: m.pinned ? 'Unpin message' : 'Pin message', onSelect: () => act(async () => timeline.replace(await api.pin(conversation.id, m.id, !m.pinned)), 'The message could not be pinned.') },
-        { id: 'task', label: 'Create Task…', onSelect: () => setModal(toTask(m)) },
+        { id: 'task', label: 'Create Task…', group: 'work', onSelect: () => setModal(toTask(m)) },
         m.linkedProject
-          ? { id: 'unlink', label: 'Remove Project link', onSelect: () => act(async () => timeline.replace(await api.linkProject(conversation.id, m.id, null)), 'The link could not be removed.') }
-          : { id: 'link', label: 'Link to Project…', onSelect: () => setModal({ kind: 'link', message: m }) }
+          ? { id: 'unlink', label: 'Remove Project link', group: 'work', onSelect: () => act(async () => timeline.replace(await api.linkProject(conversation.id, m.id, null)), 'The link could not be removed.') }
+          : { id: 'link', label: 'Link to Project…', group: 'work', onSelect: () => setModal({ kind: 'link', message: m }) },
+        { id: 'pin', label: m.pinned ? 'Unpin message' : 'Pin message', group: 'keep', onSelect: () => act(async () => timeline.replace(await api.pin(conversation.id, m.id, !m.pinned)), 'The message could not be pinned.') }
       ] : []),
-      ...(capabilities?.aiAvailable ? [{ id: 'select', label: 'Select for AI…', onSelect: () => setPicking([m.id]) }] : []),
-      ...(write && (own || conversation.canManage) ? [{ id: 'delete', label: 'Delete…', danger: true, onSelect: () => setModal({ kind: 'delete', message: m }) }] : [])
+      ...(capabilities?.aiAvailable ? [{ id: 'select', label: 'Select for AI…', group: 'keep', onSelect: () => setPicking([m.id]) }] : []),
+      ...(write && (own || conversation.canManage) ? [{ id: 'delete', label: 'Delete…', danger: true, group: 'delete', onSelect: () => setModal({ kind: 'delete', message: m }) }] : [])
     ];
   };
+  const react = (m: ChatMessage, emoji: string) => act(async () => timeline.replace(await api.react(conversation.id, m.id, emoji, !m.reactions.some((r) => r.emoji === emoji && r.mine))), 'The reaction could not be saved.');
   const trigger = useContextTrigger<ChatMessage>((message, x, y) => { if (!message.deletedAt) setMenu({ message, x, y }); });
 
   const typingNames = timeline.typing.flatMap((id) => names.get(id) ?? []);
@@ -380,7 +418,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
         <button type="button" className="cw-chat-title" onClick={() => setModal({ kind: 'details' })} title="View details">
           <h2>{conversation.title}</h2>
           <small>{typingNames.length ? `${typingNames.slice(0, 2).join(' and ')} ${typingNames.length === 1 ? 'is' : 'are'} typing…`
-            : conversation.kind === 'direct' ? 'Direct message'
+            : conversation.kind === 'direct' ? ''
               : `${conversation.kind === 'project' ? 'Project' : conversation.kind === 'team' ? 'Team' : 'Group'}${participants.length ? ` · ${participants.length} ${participants.length === 1 ? 'person' : 'people'}` : ''}`}</small>
         </button>
         {conversation.projectId ? <Button onClick={() => onOpenProject(conversation.projectId!)}>Open Project</Button> : null}
@@ -434,7 +472,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
                     onChange={(e) => setPicking(e.target.checked ? [...picking, m.id] : picking.filter((id) => id !== m.id))} />
                 ) : null}
                 <div className="cw-chat-bubble">
-                  {first && !own ? <strong className="cw-chat-sender">{m.sender.displayName}</strong> : null}
+                  {first && !own && conversation.kind !== 'direct' ? <strong className="cw-chat-sender">{m.sender.displayName}</strong> : null}
                   {m.deletedAt ? <em>Message deleted</em> : (
                     <>
                       {m.isForwarded ? <small>Forwarded</small> : null}
@@ -467,11 +505,20 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
                 </div>
                 {m.reactions.length ? (
                   <div className="cw-chat-reactions">{m.reactions.map((r) => (
-                    <AntButton type="text" key={r.emoji} aria-pressed={r.mine} aria-label={`${r.emoji} ${r.count}`} disabled={!canPost || isOffline} onClick={() => act(async () => timeline.replace(await api.react(conversation.id, m.id, r.emoji, !r.mine)), 'The reaction could not be saved.')}>{r.emoji} {r.count}</AntButton>
+                    <AntButton type="text" key={r.emoji} aria-pressed={r.mine} aria-label={`${r.emoji} ${r.count}`} disabled={!canPost || isOffline} onClick={() => react(m, r.emoji)}>{r.emoji} {r.count}</AntButton>
                   ))}</div>
                 ) : null}
-                {!m.deletedAt ? (
-                  <AntButton type="text" className="cw-chat-more" aria-label="Message actions" aria-haspopup="menu" title="Message actions (Shift+F10)" onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); setMenu({ message: m, x: at.left, y: at.bottom }); }}>⋯</AntButton>
+                {!m.deletedAt && !picking ? (
+                  <span className="cw-chat-quick">
+                    {/* The menu and the R key do the same, so the Tab key does not stop at these. */}
+                    {canPost && !isOffline ? (
+                      <>
+                        <AntButton type="text" tabIndex={-1} aria-label="React 👍" title="👍" onClick={() => react(m, '👍')}>👍</AntButton>
+                        <AntButton type="text" tabIndex={-1} aria-label="Reply" title="Reply (R)" onClick={() => { setEditing(null); setReplyTo(m); }}><ReplyIcon size={14} /></AntButton>
+                      </>
+                    ) : null}
+                    <AntButton type="text" className="cw-chat-more" aria-label="Message actions" aria-haspopup="menu" title="Message actions (Shift+F10)" onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); setMenu({ message: m, x: at.left, y: at.bottom }); }}>⋯</AntButton>
+                  </span>
                 ) : null}
               </div>
             </React.Fragment>
@@ -492,6 +539,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
           replyTo={replyTo} editing={editing} references={references} dropped={dropped} onDroppedHandled={() => setDropped(null)}
           onRemoveReference={(item) => setReferences((current) => current.filter((r) => r !== item))}
           onShareRecord={() => setModal({ kind: 'share' })}
+          onOpenUploadSettings={onOpenUploadSettings}
           onCancelContext={() => { setReplyTo(null); setEditing(null); }}
           onSend={(draft) => { stuck.current = true; setReferences([]); api.send(conversation.id, draft); }}
           onSaveEdit={async (body, mentions) => timeline.replace(await api.edit(conversation.id, editing!.id, body, mentions))}
@@ -506,7 +554,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
               return <button key={emoji} type="button" role="menuitem" aria-label={`React ${emoji}`} aria-pressed={!active} onClick={() => {
                 const target = menu.message;
                 setMenu(null);
-                act(async () => timeline.replace(await api.react(conversation.id, target.id, emoji, active)), 'The reaction could not be saved.');
+                react(target, emoji);
               }}>{emoji}</button>;
             })}</div>
           ) : undefined} />
@@ -516,7 +564,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
           onClose={() => setModal(null)} onChanged={timeline.refreshPeople} onLeft={() => { setModal(null); onSelect(null); }} />
       ) : null}
       {modal?.kind === 'share' ? (
-        <RecordPickerDialog title="Share from Creative Work OS" api={api} onClose={() => setModal(null)} onPick={(item) => {
+        <RecordPickerDialog title="Share a file, Task or Project" api={api} onClose={() => setModal(null)} onPick={(item) => {
           setReferences((current) => (current.some((r) => r.id === item.id) ? current : [...current, item]));
           setModal(null);
         }} />

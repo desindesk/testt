@@ -10,7 +10,7 @@ const ChatWorkspace = lazy(() => import('@cwos/ui/chat').then((m) => ({ default:
 export type ChatSelection = { conversationId: string; messageId: string | null } | null;
 
 export function ChatDestination({
-  client, accountId, narrow, isOffline, orgLifecycle, desktop, projects, selected, onSelect, onOpenRecord, onOpenProject
+  client, accountId, narrow, isOffline, orgLifecycle, desktop, projects, selected, onSelect, onOpenRecord, onOpenProject, onBack, onOpenUploadSettings
 }: {
   client: ChatClient;
   accountId: string;
@@ -23,12 +23,19 @@ export function ChatDestination({
   onSelect: (next: ChatSelection) => void;
   onOpenRecord: (attachment: ChatAttachment) => void;
   onOpenProject: (projectId: string) => void;
+  onBack: () => void;
+  onOpenUploadSettings: () => void;
 }) {
   const [members, setMembers] = useState<Awaited<ReturnType<typeof webApiClient.listActiveMembers>>['members']>([]);
+  const [peopleState, setPeopleState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const loadPeople = () => {
+    setPeopleState('loading');
+    void webApiClient.listActiveMembers().then((r) => { setMembers(r.members); setPeopleState('ready'); }, () => setPeopleState('error'));
+  };
   const [teams, setTeams] = useState<Array<{ teamId: string; name: string }>>([]);
   useEffect(() => {
     if (isOffline) return;
-    void webApiClient.listActiveMembers().then((r) => setMembers(r.members), () => undefined);
+    loadPeople();
     void webApiClient.listTeams({}).then((r) => setTeams(r.teams), () => undefined);
   }, [isOffline]);
 
@@ -43,6 +50,10 @@ export function ChatDestination({
         externalLinks={!desktop}
         selected={selected}
         onSelect={onSelect}
+        onBack={onBack}
+        onOpenUploadSettings={onOpenUploadSettings}
+        peopleState={peopleState}
+        onRetryPeople={loadPeople}
         people={members.map((m) => ({ accountId: m.accountId, displayName: m.displayName || m.canonicalEmail, detail: m.designation ?? undefined }))}
         projects={projects.map((p) => ({ id: p.projectId, name: p.name }))}
         teams={teams.map((t) => ({ id: t.teamId, name: t.name }))}
