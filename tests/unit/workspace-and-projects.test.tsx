@@ -169,14 +169,40 @@ describe('Files outside Projects', () => {
   it('refuses a folder name that is taken, and makes the folder once', async () => {
     const { all } = files();
     fireEvent.keyDown(window, { key: 'N', ctrlKey: true, shiftKey: true });
-    const dialog = await screen.findByRole('dialog', { name: /New Folder/ });
-    fireEvent.change(within(dialog).getByLabelText('Folder name'), { target: { value: 'stone' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create Folder' }));
-    await screen.findByText(/already used in References/);
+    // It stands in the list at once, with its name ready to be written over.
+    const name = () => within(screen.getByTestId('ws-new-folder')).getByLabelText('Folder name') as HTMLInputElement;
+    expect(name().value).toBe('New Folder');
+    fireEvent.change(name(), { target: { value: 'stone' } });
+    fireEvent.keyDown(name(), { key: 'Enter' });
+    expect(screen.getByRole('alert').textContent).toContain('“stone” is already used here');
     expect(all.onCreateFolder).not.toHaveBeenCalled();
-    fireEvent.change(within(dialog).getByLabelText('Folder name'), { target: { value: 'Timber' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create Folder' }));
+    fireEvent.change(name(), { target: { value: 'Timber' } });
+    fireEvent.keyDown(name(), { key: 'Enter' });
     await waitFor(() => expect(all.onCreateFolder).toHaveBeenCalledTimes(1));
+    expect(all.onCreateFolder).toHaveBeenCalledWith(expect.objectContaining({ folderName: 'Timber' }));
+    await waitFor(() => expect(screen.queryByTestId('ws-new-folder')).toBeNull());
+    // Escape makes nothing.
+    fireEvent.keyDown(window, { key: 'N', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(name(), { key: 'Escape' });
+    expect(screen.queryByTestId('ws-new-folder')).toBeNull();
+    expect(all.onCreateFolder).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes a new name in its place, and keeps the old one with Escape or when nothing is written', async () => {
+    const onRenameEntry = vi.fn(nothing);
+    files({ onRenameEntry });
+    const start = () => { fireEvent.keyDown(document.querySelector('[data-row="id:Brief.txt"]')!, { key: 'F2' }); return screen.getByLabelText('New name') as HTMLInputElement; };
+    const field = start();
+    expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(['Brief.txt', 0, 5]);
+    fireEvent.change(field, { target: { value: ' ' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(screen.getByRole('alert').textContent).toBe('Type a name.');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.queryByLabelText('New name')).toBeNull();
+    expect(onRenameEntry).not.toHaveBeenCalled();
+    fireEvent.change(start(), { target: { value: 'Agreed brief.txt' } });
+    fireEvent.blur(screen.getByLabelText('New name'));
+    await waitFor(() => expect(onRenameEntry).toHaveBeenCalledWith(expect.objectContaining({ inclusionId: 'id:Brief.txt' }), 'Agreed brief.txt'));
   });
 });
 

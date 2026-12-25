@@ -308,7 +308,7 @@ async function bootstrapDesktopApp(): Promise<void> {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify(body)
       });
-      if (!res.ok) throw new Error(`Project folder registration refused (${res.status})`);
+      if (!res.ok) throw Object.assign(new Error(`Project folder registration refused (${res.status})`), { status: res.status });
       return (await res.json()) as Record<string, unknown>;
     });
   };

@@ -122,6 +122,7 @@ import {
   ProjectLocationFields,
   DEFAULT_PROJECT_LOCATION,
   effectiveProjectFolder,
+  newProjectNameOf,
   type ProjectLocationValue,
   type StorageOverviewData,
   OrgSettingsGeneralPanel,
@@ -4610,6 +4611,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   /** What a person can do with the files of a section. Documents and both Libraries share it, and Workspace and Project Work Space use its parts. */
   const fileActions = (place: FilesOnScreen, connections: SectionConnection[]) => {
     const reload = () => refreshSection(place);
+    const nameOfSource = (connectionId: string) => connections.find((c) => c.connectionId === connectionId)?.displayName ?? 'The folder';
     const run = async (action: Omit<Parameters<NonNullable<typeof desktopBridge>['prepareFileAction']>[0], 'sourceContextId'>) => {
       if (!desktopBridge) throw new Error('Files change in the desktop app.');
       return runFileAction(desktopBridge, { ...action, sourceContextId: place.id });
@@ -4691,18 +4693,34 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       },
       onDisconnectSource: async (connectionId: string) => {
         const here = desktopBridge && connections.some((c) => c.connectionId === connectionId && !c.elsewhere);
-        await (here ? desktopBridge!.disconnectSource({ connectionId, confirmDisconnect: true }) : webApiClient.disconnectSourceConnection(connectionId)).catch(sayProblem);
+        await (here ? desktopBridge!.disconnectSource({ connectionId, confirmDisconnect: true }) : webApiClient.disconnectSourceConnection(connectionId))
+          .then(() => showToast(`“${nameOfSource(connectionId)}” is disconnected. Its files stay in your storage, and its details are kept.`), sayProblem);
         await reload();
       },
+      /** Back to the folder it had. It is chosen again only when it is no longer there. */
       onReconnectSource: async (connectionId: string) => {
         const conn = connections.find((c) => c.connectionId === connectionId);
+        const name = nameOfSource(connectionId);
         try {
           if (desktopBridge && conn && !conn.elsewhere && !conn.offOnlyOnServer) {
-            const picked = await desktopBridge.selectSourceFolder(place.id);
-            if (picked.cancelled) return;
-            await desktopBridge.reconnectSource({ connectionId, selectionToken: picked.selectionToken });
+            if (!(await desktopBridge.reconnectSource({ connectionId })).reconnected) {
+              showToast(`“${name}” is not where it was. Choose where it is now.`);
+              const picked = await desktopBridge.selectSourceFolder(place.id);
+              if (picked.cancelled) return;
+              await desktopBridge.reconnectSource({ connectionId, selectionToken: picked.selectionToken });
+            }
           } else await webApiClient.reconnectSourceConnection(conn?.serverConnectionId ?? connectionId);
+          showToast(`“${name}” is connected again, with its details.`);
         } catch (cause) { sayProblem(cause); }
+        await reload();
+      },
+      onForgetSource: async (connectionId: string) => {
+        const conn = connections.find((c) => c.connectionId === connectionId);
+        const name = nameOfSource(connectionId);
+        // Disconnected in a browser: this computer has to follow before it can forget.
+        if (desktopBridge && conn?.offOnlyOnServer) await desktopBridge.disconnectSource({ connectionId, confirmDisconnect: true }).catch(() => undefined);
+        await (desktopBridge && conn && !conn.elsewhere ? desktopBridge.forgetSource({ connectionId }) : webApiClient.forgetSourceConnection(conn?.serverConnectionId ?? connectionId))
+          .then(() => showToast(`The details of “${name}” are deleted. The files stay in your storage.`), sayProblem);
         await reload();
       },
       onLocateSource: async (sourceIdentityId: string, confirmUseAsReplacement: boolean) => {
@@ -4710,12 +4728,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         if (!picked || picked.cancelled || !picked.tickets[0]) return;
         const { resolved } = await desktopBridge!.locateSource({ sourceIdentityId, selectionToken: picked.tickets[0].selectionToken, confirmUseAsReplacement });
         if (!resolved) showToast('That is a different file, so nothing was changed.');
-        await reload();
-      },
-      onDiscardDisconnectedMetadata: async (inclusionId: string) => {
-        const id = localId(inclusionId);
-        if (id) await desktopBridge!.discardSourceMetadata({ inclusionId: id, contextId: place.id }).catch(sayProblem);
-        else await webApiClient.discardInclusionMetadata(inclusionId).catch(sayProblem);
         await reload();
       },
       onSetClipboard: async (intent: 'cut' | 'copy', entry: LibraryEntry | ProjectDocumentEntry) => {
@@ -5111,9 +5123,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 }}
                 onDisconnectConnection={(conn) => actions.onDisconnectSource(conn.connectionId)}
                 onReconnectConnection={(conn) => actions.onReconnectSource(conn.connectionId)}
-                onDiscardConnectionMetadata={async (conn) => {
-                  for (const item of workSpaceEntries.filter((e) => e.connectionId === conn.connectionId)) await actions.onDiscardDisconnectedMetadata(item.inclusionId);
-                }}
+                onForgetConnection={(conn) => actions.onForgetSource(conn.connectionId)}
                 onLocateEntry={(entry) => actions.onLocateSource(entry.sourceIdentityId, false)}
                 onUpdateMetadata={async (entry, patch) => {
                   setWorkSpaceActionError(null);
@@ -7124,7 +7134,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           onSubmit={(e) => {
             e.preventDefault();
             const folder = effectiveProjectFolder(projectLocation, storageOverview);
-            const trimmed = newProjectName.trim();
+            const trimmed = newProjectNameOf(projectLocation, newProjectName);
             if (!desktopBridge || !trimmed || folder?.state !== 'connected' || orgLifecycle === 'restricted' || newProjectSubmitting) return;
             const id = newProjectDraftId;
             const sectionId = newProjectSectionId || null;
@@ -7166,17 +7176,19 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
         >
           {newProjectError ? <Alert type="error" showIcon role="alert" title={newProjectError} /> : null}
-          <TextField
-            label="Project name"
-            required
-            value={newProjectName}
-            onChange={(e) => setNewProjectName(e.target.value)}
-          />
           {desktopBridge ? (
             <ProjectLocationFields
               overview={storageOverview}
               value={projectLocation}
               projectName={newProjectName}
+              nameField={(
+                <TextField
+                  label="Project name"
+                  required
+                  value={newProjectName}
+                  onChange={(e) => setNewProjectName(e.target.value)}
+                />
+              )}
               busy={choosingFolder || newProjectSubmitting}
               onChange={(next) => { setProjectLocation(next); setNewProjectError(null); }}
               onChooseFolder={() => {
@@ -7189,8 +7201,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   })
                   .then((choice) => {
                     if (choice.cancelled) return;
-                    setProjectLocation((prev) => ({ ...prev, folder: choice.folder }));
-                    if (projectLocation.mode === 'use_existing') setNewProjectName((prev) => prev.trim() ? prev : choice.folder.name);
+                    // An answer for a choice that was changed meanwhile belongs nowhere.
+                    setProjectLocation((prev) => (prev.mode === projectLocation.mode && prev.storage === projectLocation.storage ? { ...prev, folder: choice.folder } : prev));
                   })
                   .catch((err) => setNewProjectError(err instanceof Error ? err.message : 'The folder could not be opened. Try again.'))
                   .finally(() => setChoosingFolder(false));
@@ -7249,7 +7261,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               type="submit"
               variant="primary"
               data-testid="confirm-new-project"
-              disabled={newProjectSubmitting || choosingFolder || !newProjectName.trim() || !desktopBridge || effectiveProjectFolder(projectLocation, storageOverview)?.state !== 'connected'}
+              disabled={newProjectSubmitting || choosingFolder || !newProjectNameOf(projectLocation, newProjectName) || !desktopBridge || effectiveProjectFolder(projectLocation, storageOverview)?.state !== 'connected'}
             >
               {newProjectSubmitting ? 'Creating…' : 'Create Project'}
             </Button>

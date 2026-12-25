@@ -1847,6 +1847,47 @@ export class SourcesService {
     return { reconnected: true, connectionId };
   }
 
+  /**
+   * Deletes what the app knows about a disconnected folder or file: its place, its contents, everything written about them and
+   * whatever pointed there. The files are in the customer's storage and stay. Adding the folder again starts afresh.
+   */
+  async forgetConnection(auth: AuthenticatedRequestContext, connectionId: string): Promise<{ forgotten: boolean; physicalFilesDeleted: false }> {
+    const actor = this.policy.toActorContext(auth);
+    const connection = await this.findConnection(auth, connectionId);
+    if (auth.activeMembership!.orgLifecycle !== 'active') throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so storage cannot be changed.');
+    await this.db.withTransaction(async (tx) => {
+      const state = (await tx.query<{ disconnected_at: string | null; provider_account_ref: string }>(
+        `SELECT disconnected_at::text, provider_account_ref FROM storage_connections WHERE id = $1 AND org_id = $2 FOR UPDATE`, [connectionId, actor.orgId])).rows[0];
+      if (!state) throw new DomainError('NOT_FOUND', 'Storage connection not found in current organisation');
+      if (!state.disconnected_at) throw new DomainError('PRECONDITION_FAILED', 'Disconnect the folder first. Its details can be deleted after that.');
+      const listed = (await tx.query<{ id: string; physical_identity_id: string; project_id: string | null; section_scope: SectionScopeKind }>(
+        `SELECT id, physical_identity_id, project_id, section_scope FROM source_inclusions WHERE connection_id = $1 AND org_id = $2`, [connectionId, actor.orgId])).rows;
+      // Everyone who uses a place loses what was written there, so the right is needed in each.
+      for (const place of new Map(listed.map((row) => [`${row.section_scope}:${row.project_id}`, row])).values()) {
+        if (place.project_id) await this.policy.assertProjectAction(tx, auth, place.project_id, 'discard_disconnected_metadata');
+        else await this.assertCanManageInclusion(auth, { ...place, owner_account_id: connection.owner_account_id });
+      }
+      if (!listed.length) await this.assertCanManageConnection(auth, connectionId);
+      const inclusions = listed.map((row) => row.id);
+      const gone = (table: string, column: string, ids: string[], also = '') => (ids.length ? tx.query(`DELETE FROM ${table} WHERE org_id = $1 AND ${column} = ANY($2::uuid[]) ${also}`, [actor.orgId, ids]) : null);
+      await gone('project_note_attachments', 'source_inclusion_id', inclusions);
+      await gone('section_file_contexts', 'inclusion_id', inclusions);
+      for (const table of ['user_pins', 'board_placements', 'project_kept_items', 'meeting_related_items']) await gone(table, 'target_id', inclusions);
+      await gone('source_inclusions', 'id', inclusions);
+      await gone('project_note_attachment_defaults', 'connection_id', [connectionId]);
+      // A cloud or network account of the Organisation is managed in Connections. Only the folder it showed is forgotten.
+      if (!listed.length || state.provider_account_ref === 'project-folder') {
+        for (const table of ['ai_source_consents', 'device_source_mappings']) await gone(table, 'connection_id', [connectionId]);
+        await gone('storage_connections', 'id', [connectionId]);
+      }
+      await gone('physical_source_identities', 'id', [...new Set(listed.map((row) => row.physical_identity_id))],
+        `AND NOT EXISTS (SELECT 1 FROM source_inclusions WHERE physical_identity_id = physical_source_identities.id) AND NOT EXISTS (SELECT 1 FROM schedule_attachments WHERE source_identity_id = physical_source_identities.id)
+         AND NOT EXISTS (SELECT 1 FROM project_note_attachments WHERE physical_identity_id = physical_source_identities.id)`);
+      await this.auditJobs.appendAudit(tx, { orgId: actor.orgId, actorAccountId: actor.accountId, targetKind: 'storage_connection', targetId: connectionId, action: 'source_connection_forgotten', metadata: { items: inclusions.length } });
+    });
+    return { forgotten: true, physicalFilesDeleted: false };
+  }
+
   async discardInclusionMetadata(auth: AuthenticatedRequestContext, inclusionId: string) {
     const actor = this.policy.toActorContext(auth);
     const incRes = await this.db.query<{
@@ -2464,6 +2505,11 @@ export class SourcesController {
     @Param('connectionId') connectionId: string
   ) {
     return this.sourcesService.reconnectConnection(auth, connectionId);
+  }
+
+  @Post('connections/:connectionId/forget')
+  forgetConnection(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('connectionId') connectionId: string) {
+    return this.sourcesService.forgetConnection(auth, connectionId);
   }
 
   @Post('identities')

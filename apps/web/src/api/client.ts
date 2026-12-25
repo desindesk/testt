@@ -1097,6 +1097,11 @@ export const webApiClient = {
     );
   },
 
+  /** Deletes what is known about a disconnected folder. The files stay in the storage. */
+  forgetSourceConnection(connectionId: string) {
+    return apiFetch<{ forgotten: boolean }>(`/v1/sources/connections/${encodeURIComponent(connectionId)}/forget`, { method: 'POST' });
+  },
+
   discardInclusionMetadata(inclusionId: string) {
     return apiFetch<{ discarded: boolean }>(
       `/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/metadata`,

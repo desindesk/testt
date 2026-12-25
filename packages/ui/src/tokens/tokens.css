@@ -1882,6 +1882,8 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-source-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; max-height: 340px; overflow: auto; }
 .cw-source-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--cw-border-subtle); }
 .cw-source-list li > div { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.cw-name-editor { position: relative; flex: 1; min-width: 0; max-width: 420px; }
+.cw-name-error { position: absolute; inset: calc(100% + 2px) auto auto 0; z-index: 5; padding: 4px 8px; border: 1px solid var(--cw-status-danger-border); border-radius: var(--cw-radius-sm); background: var(--cw-bg-surface); color: var(--cw-status-danger-text); font-size: 12px; white-space: normal; }
 .cw-source-list li span { display: block; color: var(--cw-text-secondary); font-size: 12px; }
 
 /* ─── Boards list, templates, tools and record picker (UX-130 to 132) ─── */

@@ -15,6 +15,7 @@ export const DESKTOP_IPC_CHANNELS = {
   REVOKE_CLOUD_PROVIDER: 'cwos:source:revoke-cloud',
   DISCONNECT_SOURCE: 'cwos:source:disconnect',
   RECONNECT_SOURCE: 'cwos:source:reconnect',
+  FORGET_SOURCE: 'cwos:source:forget',
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
   RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
   SHARE_SOURCES: 'cwos:source:share',
@@ -173,10 +174,13 @@ export const DisconnectSourceInputSchema = z.object({
   confirmDisconnect: z.boolean()
 });
 
+/** Without a selection it goes back to the folder it had. */
 export const ReconnectSourceInputSchema = z.object({
   connectionId: SafeNonEmptyIdSchema,
-  selectionToken: SafeNonEmptyIdSchema
+  selectionToken: SafeNonEmptyIdSchema.optional()
 });
+
+export const ForgetSourceInputSchema = z.object({ connectionId: SafeNonEmptyIdSchema });
 
 export const RemoveInclusionInputSchema = z.object({
   inclusionId: SafeNonEmptyIdSchema,
@@ -478,6 +482,8 @@ export interface DesktopSourceConnectionSummary {
   /** Where the folder is on this computer. Never sent to the server. */
   storageLocationLabel?: string;
   lastCheckedAt: string;
+  createdAt?: string;
+  connectedAt?: string;
   diagnosticMessage?: string;
 }
 
@@ -715,7 +721,10 @@ export interface CreativeWorkDesktopApi {
   connectCloudSource(input: ConnectCloudSourceInput): Promise<{ connectionId: string; inclusionId: string }>;
   revokeCloudProvider(input: { connectionId: string }): Promise<{ revoked: boolean; connectionId: string }>;
   disconnectSource(input: { connectionId: string; confirmDisconnect: boolean }): Promise<{ disconnected: boolean }>;
-  reconnectSource(input: { connectionId: string; selectionToken: string }): Promise<{ reconnected: boolean; state: DesktopSourceStatus['state'] }>;
+  /** `reconnected: false` means that the folder is not where it was, so the person has to choose it. */
+  reconnectSource(input: { connectionId: string; selectionToken?: string }): Promise<{ reconnected: boolean; state: DesktopSourceStatus['state'] }>;
+  /** Deletes what the app knows about a disconnected folder. The folder itself is not touched. */
+  forgetSource(input: { connectionId: string }): Promise<{ forgotten: boolean }>;
   removeInclusion(input: { inclusionId: string; contextId: string }): Promise<{ removed: boolean; survivingInclusionCount: number }>;
   restoreInclusion(input: { inclusionId: string; contextId: string }): Promise<{ restored: boolean }>;
   /** Tells the server about new files now, and resolves when it has them. */

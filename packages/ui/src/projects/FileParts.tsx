@@ -1,10 +1,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Breadcrumb, Checkbox, Input, Select, Tree, type TreeDataNode } from 'antd';
+import { Breadcrumb, Checkbox, Input, Select, Tree, type InputRef, type TreeDataNode } from 'antd';
 import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { CloseIcon, FolderIcon, SearchIcon } from '../components/Icons';
 import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { formatDateTime } from '../components/dateTime';
 import { showToast } from '../components/Toast';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 
@@ -14,7 +15,9 @@ export const STORAGE_NAMES: Record<string, string> = {
 };
 const STATE_NAMES: Record<string, string> = { connected: 'Connected', disconnected: 'Disconnected', reauth_required: 'Sign in again', unavailable: 'Cannot be reached' };
 
-export interface FileSource { connectionId: string; providerKind: string; displayName: string; state: string; isFolderRoot: boolean; disconnectedAt: string | null }
+export interface FileSource { connectionId: string; providerKind: string; displayName: string; state: string; isFolderRoot: boolean; disconnectedAt: string | null;
+  /** On this computer, in the desktop app only. */
+  storageLocationLabel?: string | null; connectedAt?: string }
 interface FolderLike { connectionId: string; isDirectory: boolean; relativePath: string; displayName: string; availability: string }
 export interface FilePlace { connectionId: string; /** Missing for the top folder of a source. */ identityId?: string; path: string; name: string }
 
@@ -210,6 +213,47 @@ export const NewFolderDialog: React.FC<{ places: FilePlace[]; parent?: FilePlace
   );
 };
 
+/** "New Folder", or "New Folder (2)" when that name is taken, as a file manager does it. */
+export const freeName = (taken: (name: string) => boolean, first = 'New Folder') => {
+  let name = first;
+  for (let n = 2; taken(name); n += 1) name = `${first} (${n})`;
+  return name;
+};
+
+/** A name that is written in its place in the list. Enter or a click elsewhere keeps it, Escape does not. */
+export const NameEditor: React.FC<{ label: string; name: string; folder: boolean; isTaken: (name: string) => boolean; /** The unchanged name counts as well: a new folder has none yet. */ always?: boolean; onSave: (name: string) => Promise<void>; onDone: () => void }> = ({ label, name, folder, isTaken, always, onSave, onDone }) => {
+  const [value, setValue] = useState(name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const over = useRef(false);
+  const field = useRef<InputRef>(null);
+  const next = value.trim();
+  const problem = !next ? 'Type a name.' : isTaken(next) ? `“${next}” is already used here. Choose another name.` : '';
+  const end = () => { over.current = true; onDone(); };
+  const save = (leaving: boolean) => {
+    if (over.current || busy) return;
+    if ((!always && next === name) || (leaving && problem)) { end(); return; }
+    if (problem) { setError(problem); return; }
+    setBusy(true);
+    onSave(next).then(end, (cause: unknown) => { setBusy(false); setError(cause instanceof Error ? cause.message : 'The name could not be saved. Try again.'); field.current?.focus(); });
+  };
+  const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+  return (
+    <span className="cw-name-editor" onClick={stop} onDoubleClick={stop} onContextMenu={stop}>
+      <Input ref={field} size="small" autoFocus aria-label={label} data-escape="self" data-testid="name-editor" value={value} readOnly={busy} status={error ? 'error' : undefined} aria-invalid={Boolean(error)}
+        // The ending of a file name is not marked, so typing does not lose it.
+        onFocus={(event) => { const dot = folder ? -1 : name.lastIndexOf('.'); event.target.setSelectionRange(0, dot > 0 ? dot : name.length); }}
+        onChange={(event) => { setValue(event.target.value); setError(''); }} onBlur={() => save(true)}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === 'Enter') { event.preventDefault(); save(false); }
+          else if (event.key === 'Escape') { event.preventDefault(); if (!busy) end(); }
+        }} />
+      {error ? <span role="alert" className="cw-name-error">{error}</span> : null}
+    </span>
+  );
+};
+
 export const RenameDialog: React.FC<{ name: string; onRename: (next: string) => Promise<void>; onClose: () => void }> = ({ name, onRename, onClose }) => {
   const [value, setValue] = useState(name);
   const [busy, setBusy] = useState(false);
@@ -274,7 +318,9 @@ export const SourcesDialog: React.FC<{
               const off = Boolean(source.disconnectedAt) || source.state === 'disconnected';
               return (
                 <li key={source.connectionId}>
-                  <div><strong>{source.displayName}</strong><span>{STORAGE_NAMES[source.providerKind] ?? 'Storage'} · {off ? 'Disconnected' : STATE_NAMES[source.state] ?? 'Cannot be reached'}</span></div>
+                  <div><strong>{source.displayName}</strong><span>{STORAGE_NAMES[source.providerKind] ?? 'Storage'} · {off ? 'Disconnected' : STATE_NAMES[source.state] ?? 'Cannot be reached'}</span>
+                    {source.storageLocationLabel ? <span className="cw-source-place">{source.storageLocationLabel}</span> : null}
+                    {source.connectedAt ? <span>Last connected {formatDateTime(source.connectedAt)}</span> : null}</div>
                   {!canEdit ? null : off ? (
                     <>
                       <Button onClick={() => void onReconnect(source)}>Reconnect</Button>
@@ -292,7 +338,7 @@ export const SourcesDialog: React.FC<{
         consequence={`Its files no longer show in ${section}${personal ? '' : ' or in Search, for everyone'}. The files stay in your storage, and their details come back when you reconnect.`}
         onCancel={() => setAsking(null)} onConfirm={() => { const { source } = asking!; setAsking(null); void onDisconnect(source); }} />
       <ConfirmDialog open={asking?.kind === 'forget'} title={`Delete the details of “${asking?.source.displayName ?? ''}”?`} confirmLabel="Delete details" destructive
-        consequence="Descriptions, Stages, Progress and reference numbers of its files are deleted for good. The files stay in your storage."
+        consequence="The app forgets this folder and everything written about its files: descriptions, Stages, Progress and reference numbers. Pins, Board places and attachments that point to them go too. You cannot undo this. The folder and its files stay in your storage."
         onCancel={() => setAsking(null)} onConfirm={() => { const { source } = asking!; setAsking(null); void onForget?.(source); }} />
     </>
   );

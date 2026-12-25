@@ -22,7 +22,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'create_project',
     category: 'Start here',
     title: 'Create your first Project',
-    summary: 'Open Projects and choose New Project. Type a name, choose where the folder goes and, if you like, a Section. In the desktop app Local Disk is ready at once, so nothing has to be connected first. A browser cannot make folders on your computer.',
+    summary: 'Open Projects and choose New Project. With Project folder, type a name and choose where the new folder goes. With Use existing folder, choose the folder, and the Project takes its name. A Section is optional. In the desktop app Local Disk is ready at once, so nothing has to be connected first. A browser cannot make folders on your computer.',
     pages: ['projects'],
     targetRoute: { view: 'projects_browser' },
     targetLabel: 'Open Projects'

@@ -30,6 +30,7 @@ const CHANNELS = {
   REVOKE_CLOUD_PROVIDER: 'cwos:source:revoke-cloud',
   DISCONNECT_SOURCE: 'cwos:source:disconnect',
   RECONNECT_SOURCE: 'cwos:source:reconnect',
+  FORGET_SOURCE: 'cwos:source:forget',
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
   RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
   SHARE_SOURCES: 'cwos:source:share',
@@ -107,8 +108,9 @@ const desktopApi: CreativeWorkDesktopApi = {
     invoke(CHANNELS.REVOKE_CLOUD_PROVIDER, input),
   disconnectSource: (input: { connectionId: string; confirmDisconnect: boolean }) =>
     invoke(CHANNELS.DISCONNECT_SOURCE, input),
-  reconnectSource: (input: { connectionId: string; selectionToken: string }) =>
+  reconnectSource: (input: { connectionId: string; selectionToken?: string }) =>
     invoke(CHANNELS.RECONNECT_SOURCE, input),
+  forgetSource: (input: { connectionId: string }) => invoke(CHANNELS.FORGET_SOURCE, input),
   removeInclusion: (input: { inclusionId: string; contextId: string }) =>
     invoke(CHANNELS.REMOVE_INCLUSION, input),
   restoreInclusion: (input: { inclusionId: string; contextId: string }) =>

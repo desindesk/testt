@@ -3141,7 +3141,7 @@ export class LocalSqliteStore {
   }
 
   /** Registered folders ('source') and folders a person authorised ('location'). They never leave this device. */
-  saveStorageRecord(kind: 'source' | 'location', recordId: string, payload: object): void {
+  saveStorageRecord(kind: 'source' | 'location' | 'forgotten', recordId: string, payload: object): void {
     const { session, key } = this.getSessionKey();
     const encrypted = encryptPayloadAesGcm(key, `storage:${session.accountId}:${kind}:${recordId}`, JSON.stringify(payload));
     this.db
@@ -3155,14 +3155,14 @@ export class LocalSqliteStore {
       .run(session.accountId, session.orgId, kind, recordId, encrypted, new Date().toISOString());
   }
 
-  deleteStorageRecord(kind: 'source' | 'location', recordId: string): void {
+  deleteStorageRecord(kind: 'source' | 'location' | 'forgotten', recordId: string): void {
     const { session } = this.getSessionKey();
     this.db
       .prepare(`DELETE FROM local_storage_records WHERE account_id = ? AND org_id = ? AND record_kind = ? AND record_id = ?`)
       .run(session.accountId, session.orgId, kind, recordId);
   }
 
-  listStorageRecords<T>(kind: 'source' | 'location'): T[] {
+  listStorageRecords<T>(kind: 'source' | 'location' | 'forgotten'): T[] {
     const { session, key } = this.getSessionKey();
     const rows = this.db
       .prepare(

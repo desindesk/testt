@@ -103,7 +103,7 @@ export interface LibraryViewProps {
   onDisconnectSource: (connectionId: string) => Promise<void>;
   onReconnectSource: (connectionId: string) => Promise<void>;
   onLocateSource: (sourceIdentityId: string, confirmUseAsReplacement: boolean) => Promise<void>;
-  onDiscardDisconnectedMetadata: (inclusionId: string) => Promise<void>;
+  onForgetSource: (connectionId: string) => Promise<void>;
   onSetClipboard?: (intent: 'cut' | 'copy', entry: LibraryEntry) => Promise<void> | void;
   onClearClipboard?: () => Promise<void> | void;
   pinnedEntryIds?: ReadonlySet<string>;
@@ -153,7 +153,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onDisconnectSource,
   onReconnectSource,
   onLocateSource,
-  onDiscardDisconnectedMetadata,
+  onForgetSource,
   onSetClipboard,
   onClearClipboard,
   pinnedEntryIds,
@@ -1219,9 +1219,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         onDeleteFromStorage(entry).catch((error: unknown) => setFeedbackError(error instanceof Error ? error.message : 'The file could not be deleted.'));
       }} />
       {manageSourcesOpen ? (
-        <SourcesDialog section={heading} sources={connections} canEdit={canManageSection && !isOffline} canForget={(source) => canFullDelete && entries.some((e) => e.connectionId === source.connectionId)} onClose={() => setManageSourcesOpen(false)}
+        <SourcesDialog section={heading} sources={connections} canEdit={canManageSection && !isOffline} canForget={() => canFullDelete} onClose={() => setManageSourcesOpen(false)}
           onDisconnect={(source) => onDisconnectSource(source.connectionId)} onReconnect={(source) => onReconnectSource(source.connectionId)}
-          onForget={(source) => onDiscardDisconnectedMetadata(entries.find((e) => e.connectionId === source.connectionId)!.inclusionId)} />
+          onForget={(source) => onForgetSource(source.connectionId)} />
       ) : null}
       {locateTarget ? <LocateDialog name={locateTarget.displayName} onLocate={(replace) => onLocateSource(locateTarget.physicalIdentityId, replace)} onClose={() => setLocateTarget(null)} /> : null}
       {elsewhere && appLink ? <OpenElsewhereDialog file={elsewhere} appLink={appLink(elsewhere)} onClose={() => setElsewhere(null)} /> : null}

@@ -139,6 +139,8 @@ export interface ExplorerTileProps extends Omit<React.HTMLAttributes<HTMLDivElem
   id: string;
   kind: 'folder' | 'file' | 'project';
   name: string;
+  /** Stands in for the name while someone writes it. */
+  nameEditor?: React.ReactNode;
   icon: React.ReactNode;
   marks?: React.ReactNode;
   tools?: React.ReactNode;
@@ -153,12 +155,12 @@ export interface ExplorerTileProps extends Omit<React.HTMLAttributes<HTMLDivElem
   testId?: string;
 }
 
-export const ExplorerTile: React.FC<ExplorerTileProps> = ({ id, kind, name, icon, marks, tools, note, description, stage, progress, storage, selected, faded, testId, ...rest }) => (
+export const ExplorerTile: React.FC<ExplorerTileProps> = ({ id, kind, name, nameEditor, icon, marks, tools, note, description, stage, progress, storage, selected, faded, testId, ...rest }) => (
   <div role="row" className="cw-pinnable-row cw-tile" data-kind={kind} data-row={id} data-hidden-item={faded || undefined} aria-selected={selected} data-testid={testId} {...rest}>
     <div role="gridcell" className="cw-tile-cell">
       <span className="cw-tile-icon">{icon}</span>
       <div className="cw-tile-title">
-        <strong title={name}>{name}</strong>
+        {nameEditor ?? <strong title={name}>{name}</strong>}
         {marks}
         {description ? <div className="cw-tile-text">{description}</div> : null}
         {note || storage ? <span className="cw-quiet">{note}{note && storage ? ' · ' : ''}{storage}</span> : null}

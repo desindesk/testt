@@ -168,6 +168,14 @@ export class ProjectStorage {
     })();
   }
 
+  /** Deletes what is known about a disconnected folder here, and remembers to ask the server for the same. */
+  forgetSource(connectionId: string): { inclusionIds: string[] } {
+    const serverConnectionId = this.registry.getConnection(connectionId).publication?.serverConnectionId;
+    const forgotten = this.registry.forgetSource(connectionId);
+    if (serverConnectionId) this.store.saveStorageRecord('forgotten', serverConnectionId, { serverConnectionId });
+    return forgotten;
+  }
+
   // --- Locations ---
 
   private saved(): SavedLocation[] {
@@ -486,6 +494,13 @@ export class ProjectStorage {
 
   private async publishOnce(request: PublishRequest): Promise<void> {
     if (this.store.isLocked() || this.restoredFor !== this.sessionKey()) return;
+    for (const { serverConnectionId } of this.store.listStorageRecords<{ serverConnectionId: string }>('forgotten')) {
+      const place = `/v1/sources/connections/${serverConnectionId}`;
+      const gone = (cause: { status?: number }) => { if (cause.status !== 404) throw cause; };
+      await request(`${place}/disconnect`, { confirmDisconnect: true }).catch(gone)
+        .then(() => request(`${place}/forget`, {}).catch(gone))
+        .then(() => this.store.deleteStorageRecord('forgotten', serverConnectionId), () => undefined);
+    }
     const sources = this.registry.listPublications();
     if (!sources.length) return;
     const session = this.sessionKey();
@@ -528,7 +543,11 @@ export class ProjectStorage {
       save({ done: true });
     }
     if (progress.withdrawn) {
-      await request(`${onServer()}/reconnect`, {});
+      await request(`${onServer()}/reconnect`, {}).catch((cause: { status?: number }) => {
+        // Its details were deleted in a browser meanwhile, so the server gets it as a new one.
+        if (cause.status === 404) save({ done: false, serverConnectionId: undefined, contents: undefined, withdrawn: undefined });
+        throw cause;
+      });
       save({ withdrawn: false });
     }
     // Storage that cannot be reached keeps its last known list.

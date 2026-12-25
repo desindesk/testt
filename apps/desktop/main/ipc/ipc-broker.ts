@@ -30,6 +30,7 @@ import {
   PrepareFileActionInputSchema,
   QuarantineOpInputSchema,
   ReconnectSourceInputSchema,
+  ForgetSourceInputSchema,
   RemoveInclusionInputSchema,
   RevokeCloudProviderInputSchema,
   SaveLocalDraftAndEnqueueInputSchema,
@@ -237,6 +238,16 @@ export class DesktopIpcBroker {
       const conn = this.sourceRegistry.getConnection(input.connectionId);
       this.operationsBroker.authorizeConnectSource(conn.contextId, conn.sectionScope);
       return this.sourceRegistry.reconnectConnection(input.connectionId, input.selectionToken);
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.FORGET_SOURCE, async (_caller, raw) => {
+      const input = ForgetSourceInputSchema.parse(raw);
+      const conn = this.sourceRegistry.getConnection(input.connectionId);
+      this.operationsBroker.authorizeForgetSource(conn.contextId, conn.sectionScope);
+      const { inclusionIds } = this.projectStorage ? this.projectStorage.forgetSource(input.connectionId) : this.sourceRegistry.forgetSource(input.connectionId);
+      for (const id of inclusionIds) this.localStore.deleteSectionSourceMetadata(id);
+      await this.afterSync?.();
+      return { forgotten: true };
     });
 
     /** Taking an entry out and bringing it back need the same right. */

@@ -217,6 +217,12 @@ export class FileOperationsBroker {
     }
   }
 
+  /** Deleting what was written about a whole folder needs the same right as for one file. */
+  authorizeForgetSource(contextId: string, sectionScope: SectionScopeKind): void {
+    if (this.localStore.getActiveSession().orgLifecycle !== 'active') throw new DomainError('FORBIDDEN', 'This Organisation is read-only.');
+    if (this.resolveAccessForScope(contextId, sectionScope) !== 'full') throw new DomainError('FORBIDDEN', 'Full access is needed to delete these details.');
+  }
+
   /** A file for its preview on this device. It passes the same checks as opening the file, and is sent nowhere. */
   async readForPreview(input: { sourceIdentityId: string; contextId: string }, thumbnailOf?: (verifiedPath: string) => Promise<string | null>): Promise<{ name: string; bytes?: Uint8Array; picture?: string }> {
     const verified = await this.authorizeAndVerifyOpen(input);

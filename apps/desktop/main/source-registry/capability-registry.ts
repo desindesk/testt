@@ -69,6 +69,9 @@ export interface BoundConnectionRecord {
   entriesByIdentityId: Map<string, BoundConnectionEntry>;
   lastCheckedAt: string;
   lastCheckpoint?: string;
+  /** When it was added, and when it was connected last. */
+  createdAt?: string;
+  connectedAt?: string;
   state: DesktopSourceStatus['state'];
   diagnosticMessage?: string;
   /** The registration on the server that this folder stands for, when a colleague added it on another computer. */
@@ -400,6 +403,9 @@ export class SourceCapabilityRegistry {
     const key = `${base.contextId}:${base.sectionScope}`;
     const before = this.registering.get(key) ?? Promise.resolve();
     const run = before.catch(() => undefined).then(async () => {
+      // The same folder that was disconnected here before comes back as itself, with its details, and never twice.
+      const before = [...this.connections.values()].find((conn) => conn.contextId === base.contextId && conn.sectionScope === base.sectionScope && conn.state === 'disconnected' && conn.isFolderRoot && base.isFolderRoot && sameFile(conn.rootPath, base.rootPath));
+      if (before && (await this.reconnectConnection(before.connectionId)).reconnected) return Object.assign({ ...before }, { rootInclusionId: before.connectionId, already: false });
       for (const conn of this.connections.values()) {
         if (conn.contextId !== base.contextId || conn.sectionScope !== base.sectionScope || conn.state === 'disconnected') continue;
         // A file chosen in the picker may also be in a registered folder: it then stays when that folder is disconnected.
@@ -449,11 +455,14 @@ export class SourceCapabilityRegistry {
     base: Pick<BoundConnectionRecord, 'contextId' | 'rootPath' | 'providerKind' | 'sectionScope' | 'scopeOwnership' | 'isFolderRoot' | 'publication' | 'mapsConnectionId'>
   ): Promise<BoundConnectionRecord & { rootInclusionId: string }> {
     const connectionId = crypto.randomUUID();
+    const now = new Date().toISOString();
     const record: BoundConnectionRecord = {
       ...base,
       connectionId,
       entriesByIdentityId: new Map(),
-      lastCheckedAt: new Date().toISOString(),
+      lastCheckedAt: now,
+      createdAt: now,
+      connectedAt: now,
       state: 'connected'
     };
 
@@ -505,6 +514,18 @@ export class SourceCapabilityRegistry {
     }
     this.connections.delete(connectionId);
     this.onConnectionChanged?.(connectionId);
+  }
+
+  /** Forgets a folder a person disconnected: its place, what was in it and everything written about it. Nothing on the disk changes. */
+  forgetSource(connectionId: string): { inclusionIds: string[] } {
+    const conn = this.getConnection(connectionId);
+    if (conn.state !== 'disconnected') throw new DomainError('PRECONDITION_FAILED', 'Disconnect the folder first. Its details can be deleted after that.');
+    const inclusionIds = [...conn.entriesByIdentityId.values()].map((entry) => entry.inclusionId);
+    const identities = [...conn.entriesByIdentityId.keys()];
+    this.forgetConnection(connectionId);
+    // An identity that no other place uses would let old details find their way to a file added later.
+    for (const id of identities) if (!this.identityToConnections.get(id)?.size) { this.physicalIdentities.delete(id); this.identityToConnections.delete(id); }
+    return { inclusionIds };
   }
 
   /** Nothing one account registered stays in memory for the next. */
@@ -1020,13 +1041,22 @@ export class SourceCapabilityRegistry {
 
   async reconnectConnection(
     connectionId: string,
-    selectionToken: string
+    selectionToken?: string
   ): Promise<{ reconnected: boolean; state: DesktopSourceStatus['state'] }> {
     const conn = this.getConnection(connectionId);
-    const ticket = this.consumeValidTicket(selectionToken, conn.contextId);
-    conn.rootPath = ticket.resolvedPath;
-    conn.providerKind = ticket.providerKind;
+    if (selectionToken) {
+      const ticket = this.consumeValidTicket(selectionToken, conn.contextId);
+      conn.rootPath = ticket.resolvedPath;
+      conn.providerKind = ticket.providerKind;
+    } else if (!this.isCloudKind(conn.providerKind)) {
+      const there = await fs.stat(conn.rootPath).catch(() => null);
+      if (!there || there.isDirectory() !== conn.isFolderRoot) return { reconnected: false, state: 'storage_unavailable' };
+    }
+    if ([...this.connections.values()].some((other) => other !== conn && other.contextId === conn.contextId && other.sectionScope === conn.sectionScope && other.isFolderRoot && other.state !== 'disconnected' && sameFile(other.rootPath, conn.rootPath))) {
+      throw new DomainError('PRECONDITION_FAILED', 'This folder already shows here. Delete the details of the disconnected one if you do not need them.');
+    }
     conn.state = 'connected';
+    conn.connectedAt = new Date().toISOString();
     for (const entry of conn.entriesByIdentityId.values()) {
       const inc = this.inclusions.get(entry.inclusionId);
       if (inc) inc.isDisconnected = Boolean(inc.removed);
@@ -1280,6 +1310,8 @@ export class SourceCapabilityRegistry {
         ...(conn.mapsConnectionId || conn.publication?.serverConnectionId ? { serverConnectionId: conn.mapsConnectionId ?? conn.publication!.serverConnectionId } : {}),
         ...(conn.publication?.withdrawn ? { withdrawn: true } : {}),
         lastCheckedAt: conn.lastCheckedAt,
+        ...(conn.createdAt ? { createdAt: conn.createdAt } : {}),
+        ...(conn.connectedAt ? { connectedAt: conn.connectedAt } : {}),
         ...(this.isCloudKind(conn.providerKind) ? {} : { storageLocationLabel: conn.rootPath }),
         diagnosticMessage: conn.diagnosticMessage
       });
