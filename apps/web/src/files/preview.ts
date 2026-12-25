@@ -46,6 +46,14 @@ export async function officePreview(bytes: Uint8Array, type: 'docx' | 'xlsx' | '
   const zip = await JSZip.loadAsync(bytes).catch(() => { throw new Error('This file cannot be shown here. Open it to see it.'); });
   const stored = zip.file(/^docProps\/thumbnail\.(jpe?g|png)$/i)[0];
   if (stored) return { picture: `data:image/${/png$/i.test(stored.name) ? 'png' : 'jpeg'};base64,${await stored.async('base64')}` };
+  const text = await officeText(bytes, type, TEXT_MOST, 60);
+  return text.trim() ? { text: text.slice(0, TEXT_MOST), note: 'Only the first text. Open the file to see how it looks.' } : { text: '', note: 'There is no text to show. Open the file to see it.' };
+}
+
+/** What is written in an Office file. With `rows` a sheet gives its first rows as they stand, otherwise every word of all sheets. */
+export async function officeText(bytes: Uint8Array, type: 'docx' | 'xlsx' | 'pptx', most: number, rows?: number): Promise<string> {
+  const { default: JSZip } = await import('jszip');
+  const zip = await JSZip.loadAsync(bytes);
   // shortcut: a part that unpacks to more than 20 MB is not read, raise it if real files need more.
   const read = async (name: string) => {
     const part = zip.file(name) as { async(kind: 'string'): Promise<string>; _data?: { uncompressedSize?: number } } | null;
@@ -54,15 +62,16 @@ export async function officePreview(bytes: Uint8Array, type: 'docx' | 'xlsx' | '
   const lines = (xml: string, end: string) => xml.split(end).map(xmlText).filter((line) => line.trim()).join('\n');
   let text = '';
   if (type === 'docx') text = lines(await read('word/document.xml'), '</w:p>');
-  for (let slide = 1; type === 'pptx' && text.length < TEXT_MOST && zip.file(`ppt/slides/slide${slide}.xml`); slide++) {
+  for (let slide = 1; type === 'pptx' && text.length < most && zip.file(`ppt/slides/slide${slide}.xml`); slide++) {
     text += `${slide > 1 ? '\n\n' : ''}Slide ${slide}\n${lines(await read(`ppt/slides/slide${slide}.xml`), '</a:p>')}`;
   }
   if (type === 'xlsx') {
     const shared = (await read('xl/sharedStrings.xml')).split('</si>').map(xmlText);
-    text = (await read('xl/worksheets/sheet1.xml')).split('</row>').slice(0, 60).map((row) => [...row.matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map(([, about, inner = '']) => {
+    if (!rows) return shared.join(' ');
+    text = (await read('xl/worksheets/sheet1.xml')).split('</row>').slice(0, rows).map((row) => [...row.matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map(([, about, inner = '']) => {
       const value = /<v>([^<]*)<\/v>/.exec(inner)?.[1];
       return /t="s"/.test(about!) ? shared[Number(value)] ?? '' : xmlText(value ?? inner);
     }).join('   ')).filter((row) => row.trim()).join('\n');
   }
-  return text.trim() ? { text: text.slice(0, TEXT_MOST), note: 'Only the first text. Open the file to see how it looks.' } : { text: '', note: 'There is no text to show. Open the file to see it.' };
+  return text;
 }

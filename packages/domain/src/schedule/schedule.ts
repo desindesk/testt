@@ -83,6 +83,8 @@ export interface ScheduleItemSummary {
   communicationRevision: number;
   lastSentRevision: number;
   hasPendingSend: boolean;
+  /** Someone it depends on has left. Only people who can do something about it are told. */
+  review?: 'organiser_left' | 'people_left';
   lifecycle: 'active' | 'archived' | 'trashed';
   rowRevision: number;
   participants: ScheduleParticipantView[];

@@ -59,6 +59,8 @@ export interface LibraryEntry {
   description: string | null;
   descriptionRowRevision: number;
   descriptionUpdatedAt: string | null;
+  /** Unknown for what was written before it was kept, or without a connection. */
+  descriptionUpdatedBy?: string | null;
 }
 
 export interface LibraryConnectionSummary {

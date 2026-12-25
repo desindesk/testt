@@ -167,3 +167,5 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **Sign in with Apple** needs an Apple connection in the identity service. It was tested with the stand-in identity service only.
 - **Not checked:** answers of the real AI service, a screen reader, a real phone.
 - **New Project in a browser needs the desktop app.** Without a download address in the settings of the server, a new owner is only told to ask whoever set Creative Work OS up.
+- **An answer pressed in Gmail or Outlook does not come back.** Guests answer on the web page of the invitation. Reading replies needs a mailbox that receives.
+- **Search inside files** reads up to 20 MB per file and for up to 20 seconds, and says how many files it did not read. In a sheet it finds words, not numbers.

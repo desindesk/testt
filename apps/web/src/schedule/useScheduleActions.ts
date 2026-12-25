@@ -35,6 +35,7 @@ export function useScheduleActions({ refresh, projectId, openReference }: {
       restore: async (id) => { await then(api.restoreScheduleItem(id)); },
       convertToMeeting: async (id) => { await then(api.convertEventToMeeting(id)); },
       undoConvert: async (id) => { await then(api.undoConvertToMeeting(id)); },
+      markReviewed: async (id) => { await then(api.markScheduleItemReviewed(id)); },
       takeOver: async (id) => { await then(api.takeOverOrganiser(id)); },
       loadPeople: async (id) => (await api.listSchedulePeople(id)).members,
       addReminder: async (id, reminder) => { await then(api.addScheduleReminder(id, reminder)); },

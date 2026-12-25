@@ -7,6 +7,7 @@ import { listAllSourceEntries } from './api/sourceEntries';
 import { ACCESS_PAGE, SERVER_AWAY, lastSeen } from './offline/lastSeen';
 import { findHelp } from './help/askHelp';
 import { readPreview } from './files/preview';
+import { createInsideReader, type FilesHere } from './files/insideFiles';
 import { runFileAction } from './api/runFileAction';
 import { fromServerFile, mergeSectionFiles, type SectionConnection, type SectionFile, type ServerSection } from './api/sectionFiles';
 import { AttachFromWorkspace } from './ask/AttachFromWorkspace';
@@ -655,6 +656,21 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const knownAuthority = React.useRef('');
   /** Goes up when this person's access may have changed, and makes the open lists read again. */
   const [accessVersion, setAccessVersion] = useState(0);
+  const insideReader = useMemo(() => (desktopBridge && accountIdState ? createInsideReader(desktopBridge) : null), [accountIdState]);
+  const findInside = async (query: string, projectId: string | undefined, signal: AbortSignal) => {
+    const ofProject = (id: string): FilesHere[] => (['work_space', 'project_documents', 'project_library'] as const).map((scope) => ({ contextId: id, scope, projectId: id }));
+    const places: FilesHere[] = projectId ? ofProject(projectId) : [
+      { contextId: accountIdState!, scope: 'personal_workspace' }, ...(orgId ? [{ contextId: orgId, scope: 'organisation_library' as const }] : []), ...projects.filter((p) => (p.lifecycle ?? 'active') === 'active').flatMap((p) => ofProject(p.id))
+    ];
+    const { found, read, unread } = await insideReader!(query, places, signal);
+    return {
+      reading: false, read, unread,
+      items: found.map(({ entry, place, snippet }): ConversationEvidenceItem => ({
+        sourceType: 'file_content', sourceRecordId: entry.primaryInclusionId, projectId: place.projectId, sourceTitle: entry.displayName, path: entry.relativePath, physicalSourceIdentityId: entry.sourceIdentityId,
+        section: place.scope === 'personal_workspace' || place.scope === 'note_attachment' ? undefined : place.scope, citableExcerptOrField: snippet
+      }))
+    };
+  };
   /** Answers one question. Fixed requests and Help come first, then AI where a service is set up, else a plain search. */
   const answerTurn = async (thread: Pick<ConversationThread, 'id' | 'scopeKey'>, turn: ConversationTurn, { files, explicit, before }: { files?: ComposerFile[]; /** The person pressed Ask AI. */ explicit?: boolean; /** What stood there, for a retry that brings nothing. */ before?: ConversationTurn } = {}) => {
     const { query, related, attached } = turn;
@@ -709,7 +725,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           : await webApiClient.queryWorkspace(query, projectId, turn.askRequested, controller.signal, turn.id, refs);
         patch = { answer: result.answer === NOT_ANSWERED ? 'I found nothing in your workspace that answers this. Try a name, or a word that stands in the record.' : result.answer, evidence: result.evidence, sections: undefined, notes: result.coverageLimitations };
       }
-      if (!controller.signal.aborted) settle({ ...patch, redacted: undefined, askedAt: new Date().toISOString() });
+      const look = insideReader && !related && direct?.kind !== 'overview' && !files?.length;
+      if (!controller.signal.aborted) {
+        settle({ ...patch, redacted: undefined, askedAt: new Date().toISOString(), inside: look ? { reading: true, items: [], read: 0, unread: 0 } : undefined });
+        // The results are there already. What stands inside files follows, read on this computer.
+        if (look) void findInside(query, projectId, controller.signal).then(
+          (inside) => updateTurn(thread.id, turn.id, { inside, notes: patch.notes?.filter((note) => !note.startsWith('Files were found by their name')) }),
+          () => updateTurn(thread.id, turn.id, { inside: undefined }));
+      }
       else settle(before ?? { status: 'cancelled' });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Workspace search is unavailable.';
@@ -2979,7 +3002,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       prefs, connections: read.connections,
       entries: read.files.map((file): LibraryEntry => ({
         ...file, sectionScope: scope, physicalIdentityId: file.sourceIdentityId, isDisconnected: false, description: file.isDirectory ? null : file.description,
-        descriptionRowRevision: file.rowRevision, descriptionUpdatedAt: file.updatedAt
+        descriptionRowRevision: file.rowRevision, descriptionUpdatedAt: file.updatedAt, descriptionUpdatedBy: file.updatedBy
       }))
     };
   }, [isOffline, readSection]);
@@ -3238,7 +3261,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       return;
     }
     const inProject = (destination: ProjectDestination, item?: string) => setRoute({ view: 'project', origin: 'projects', projectId: projectId!, destination, dashboardOpen: false, item });
-    if (sourceType === 'task') openTask(id, projectId);
+    if (sourceType === 'file_content' && item.physicalSourceIdentityId && desktopBridge) {
+      void desktopBridge.openVerifiedSource({ sourceIdentityId: item.physicalSourceIdentityId, contextId: projectId ?? (item.section === 'organisation_library' ? orgId! : accountIdState!) }).catch((cause: unknown) => showToast(cause instanceof Error ? cause.message : 'The file could not be opened.'));
+    } else if (sourceType === 'task') openTask(id, projectId);
     else if (sourceType === 'meeting') openMeeting(id, projectId);
     else if (sourceType === 'event') openScheduleItem(id, projectId);
     else if (sourceType === 'member' || sourceType === 'team') setRoute({ view: 'people', list: sourceType === 'team' ? 'teams' : 'members', item: id });
@@ -5828,6 +5853,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       projectLifecycle={proj.lifecycle ?? 'active'}
                       isOffline={isOffline}
                       hasDesktopCompanion={Boolean(desktopBridge)}
+                      onFindInside={insideReader ? async (query, signal) => new Set((await insideReader(query, [{ contextId: proj.id, scope: 'project_documents', projectId: proj.id }], signal)).found.map(({ entry }) => entry.sourceIdentityId)) : undefined}
                       desktopApp={documentsInApp(proj.id)}
                       entries={projectDocumentsEntriesByProj[proj.id] ?? []}
                       connections={projectDocumentsConnsByProj[proj.id] ?? []}

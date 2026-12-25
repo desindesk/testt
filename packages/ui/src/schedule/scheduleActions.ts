@@ -86,6 +86,8 @@ export interface ScheduleItemActions {
   restore: (itemId: string) => Promise<void>;
   convertToMeeting: (itemId: string) => Promise<void>;
   undoConvert: (itemId: string) => Promise<void>;
+  /** Nothing has to change after someone left. */
+  markReviewed: (itemId: string) => Promise<void>;
   takeOver: (itemId: string) => Promise<void>;
   /** People who can open the item, without the person who asks. */
   loadPeople: (itemId: string) => Promise<PersonChoice[]>;

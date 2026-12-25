@@ -353,13 +353,21 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
       }));
   }, [visibleItems]);
 
-  const openNewPopover = (kind: ScheduleItemKind, date?: string, hour?: number) => {
+  /** Hours of one day that are being marked with the mouse for something new. */
+  const [drawn, setDrawn] = useState<{ day: string; from: number; to: number } | null>(null);
+  useEffect(() => {
+    if (!drawn) return;
+    const drop = () => setDrawn(null);
+    window.addEventListener('pointerup', drop);
+    return () => window.removeEventListener('pointerup', drop);
+  }, [drawn]);
+  const openNewPopover = (kind: ScheduleItemKind, date?: string, hour?: number, hours = 1) => {
     setErrorBanner(null);
     onOpenItem(null);
     setActiveTab('calendar');
     // The next whole hour when no slot was chosen, and never past the end of the chosen day.
     const start = date ? `${date}T${String(hour ?? 9).padStart(2, '0')}:00` : wall(`${localDateTime(Date.now()).slice(0, 13)}:00`, 60);
-    setCreating({ kind, start, end: wall(start, 60) });
+    setCreating({ kind, start, end: wall(start, hours * 60) });
   };
 
   return (
@@ -828,6 +836,11 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                               <div
                                 key={`${dayIso}-${hour}`}
                                 {...hourTarget(dayIso, hour)}
+                                data-slot={`${dayIso}-${hour}`}
+                                data-drawn={drawn?.day === dayIso && hour >= Math.min(drawn.from, drawn.to) && hour <= Math.max(drawn.from, drawn.to) && drawn.from !== drawn.to ? '' : undefined}
+                                onPointerDown={(e) => { if (e.pointerType === 'mouse' && e.button === 0 && e.target === e.currentTarget && canCreate && !isRestricted) setDrawn({ day: dayIso, from: hour, to: hour }); }}
+                                onPointerEnter={() => { if (drawn) setDrawn({ ...drawn, to: hour }); }}
+                                onPointerUp={() => { if (drawn && drawn.from !== drawn.to) openNewPopover('event', drawn.day, Math.min(drawn.from, drawn.to), Math.abs(drawn.to - drawn.from) + 1); }}
                                 onClick={() => {
                                   if (canCreate && !isRestricted) {
                                     openNewPopover('event', dayIso, hour);

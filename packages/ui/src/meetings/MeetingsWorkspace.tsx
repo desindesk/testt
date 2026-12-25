@@ -29,7 +29,7 @@ import { RichTextEditor, RichTextView } from '../projects/RichTextEditor';
 import { ItemSupport } from '../schedule/ItemSupport';
 import { ScheduleEditor } from '../schedule/ScheduleEditor';
 import { RecentlyDeletedDialog, ReferencePickerDialog, ScheduleActionDialog, SendReviewDialog, type PendingAction } from '../schedule/ScheduleDialogs';
-import { ParticipantList, RsvpButtons, deleteScheduleItem, describeWhen, linkOf, owedText, removalActions, sendLabel } from '../schedule/ScheduleItemDetails';
+import { SomeoneLeft, ParticipantList, RsvpButtons, deleteScheduleItem, describeWhen, linkOf, owedText, removalActions, sendLabel } from '../schedule/ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from '../schedule/scheduleActions';
 import { Alert, Input, Checkbox } from 'antd';
 import { usePinItem } from '../components/PinRecords';
@@ -295,6 +295,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         </div>
 
         {errorBanner ? <SemanticBanner tone="error" announce title={errorBanner} /> : null}
+        {isRestricted ? null : <SomeoneLeft item={meeting} actions={actions} onError={setErrorBanner} />}
         {editing ? (
             <ScheduleEditor
               key={meeting.id} item={meeting} kind="meeting" start="" end="" people={people} projects={projects} canCreateOrgWide={false}

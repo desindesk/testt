@@ -40,6 +40,19 @@ export function owedText(item: ScheduleItemSummary): string | null {
   return `${who} not been invited yet.`;
 }
 
+/** Someone it depends on has left the studio. Nothing was cancelled or changed, so a person has to look at it. */
+export const SomeoneLeft: React.FC<{ item: ScheduleItemSummary; actions: Pick<ScheduleItemActions, 'takeOver' | 'markReviewed'>; onError: (message: string) => void }> = ({ item, actions, onError }) => {
+  if (!item.review) return null;
+  const run = (doing: Promise<void>) => void doing.catch((cause: unknown) => onError(messageOf(cause, 'That did not work. Try again.')));
+  return item.review === 'organiser_left' ? (
+    <Alert type="warning" showIcon data-testid="someone-left" title="The organiser has left the studio" description="It still takes place, and nobody was told anything. Someone has to take it over."
+      action={item.permissions.canTakeOverOrganiser ? <Button onClick={() => run(actions.takeOver(item.id))}>Become organiser</Button> : undefined} />
+  ) : (
+    <Alert type="warning" showIcon data-testid="someone-left" title="Someone who was needed here has left" description="Check who takes part. Nothing was changed, and nobody was told."
+      action={item.permissions.canEdit ? <Button onClick={() => run(actions.markReviewed(item.id))}>It is fine as it is</Button> : undefined} />
+  );
+};
+
 export function linkOf(url: string): React.ReactNode {
   return /^https?:\/\//i.test(url) ? <a href={url} target="_blank" rel="noreferrer noopener">{url}</a> : url;
 }
@@ -156,6 +169,7 @@ export const ScheduleItemDetails: React.FC<{
         {item.itemKind === 'meeting' && onOpenInMeetings ? <Button variant="secondary" onClick={onOpenInMeetings}>Open in Meetings</Button> : null}
         <Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>{expanded ? 'Show less' : 'Show more'}</Button>
       </div>
+      {isRestricted ? null : <SomeoneLeft item={item} actions={actions} onError={setError} />}
       {owedText(item) ? <Alert type="warning" showIcon title={owedText(item)} /> : null}
       {expanded ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '1px solid var(--cw-border-subtle)', paddingTop: '10px' }}>

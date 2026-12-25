@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { LearnMore } from '../components/LearnMore';
 import { Button } from '../components/Button';
 import { CloseIcon, ChevronIcon } from '../components/Icons';
 import { StatusPill, TextField } from '../components/InputsAndPills';
@@ -149,7 +150,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         <div>
           <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600 }}>Project Team</h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Who works on {projectName}, and what they may do.
+            Who works on {projectName}, and what they may do. <LearnMore topic="people_permissions" about="access" />
           </p>
         </div>
 

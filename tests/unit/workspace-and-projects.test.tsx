@@ -109,7 +109,7 @@ describe('Files outside Projects', () => {
     expect([...screen.getByTestId('ws-toolbar').querySelectorAll('button')].map((button) => button.dataset.testid)).toEqual(['ws-add', 'ws-new-folder-btn', 'ws-view', 'ws-more']);
     expect([...document.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['Name', 'Description', 'Stage', 'Progress', 'Actions']);
     fireEvent.click(screen.getByTestId('ws-view'));
-    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Description', 'Stage', 'Progress', 'Storage']);
+    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Description', 'Stage', 'Progress', 'Storage', 'Number of files in folders']);
     expect(document.body.textContent).not.toMatch(/REF-7|Availability|4\.8 MB|2026/);
   });
 
@@ -297,6 +297,6 @@ describe('Saved views', () => {
   it('start calm, keep each page apart, and drop what older versions saved', () => {
     expect(UserWorkSpacePreferencesSchema.parse({})).toMatchObject({ viewMode: 'details', showStorage: false, hiddenColumns: [], workspaceView: {}, projectsView: {} });
     expect(UserWorkSpacePreferencesSchema.parse({ sortBy: 'application', hiddenColumns: ['size', 'stage'], columnOrder: ['type'], showFolderCounts: false, workspaceView: { viewMode: 'tiles' }, projectsView: { viewMode: 'tiles', sortBy: 'owner', hiddenColumns: ['owner'] } }))
-      .toEqual({ viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: ['stage'], showStorage: false, columnWidths: {}, expandedFolderKeys: [], workspaceView: { viewMode: 'tiles' }, projectsView: { viewMode: 'tiles' } });
+      .toEqual({ viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: ['stage'], showStorage: false, columnWidths: {}, columnOrder: [], hideFolderCounts: false, expandedFolderKeys: [], workspaceView: { viewMode: 'tiles' }, projectsView: { viewMode: 'tiles' } });
   });
 });

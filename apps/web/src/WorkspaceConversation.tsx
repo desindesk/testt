@@ -48,6 +48,8 @@ export interface ConversationTurn {
   sections?: Array<{ label: string; total: number; items: ConversationEvidenceItem[] }>;
   /** What the search could not read. */
   notes?: string[];
+  /** Words found inside files of this computer. Kept in this window only: it is never saved or sent. */
+  inside?: { reading: boolean; items: ConversationEvidenceItem[]; read: number; unread: number };
   errorMessage?: string;
 }
 
@@ -115,7 +117,7 @@ export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurn
         const project = item.projectId && item.sourceType !== 'project' ? projectName(item.projectId) : undefined;
         const folder = item.path?.includes('/') ? item.path.slice(0, item.path.lastIndexOf('/')) : undefined;
         const place = [project, item.section ? SECTION_NAMES[item.section] : undefined, folder, item.startsAt ? startText(item.startsAt) : undefined].filter(Boolean).join(' / ');
-        const found = item.section ? '' : foundText(item);
+        const found = item.section && item.sourceType !== 'file_content' ? '' : foundText(item);
         return (
           <li key={item.sourceRecordId}>
             <ResultIcon item={item} />
@@ -126,7 +128,7 @@ export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurn
               {place ? <div className="cw-result-place">{place}</div> : null}
               {found ? <div className="cw-result-place">{found}</div> : null}
             </div>
-            {item.section && item.projectId ? <Button size="row" variant="ghost" onClick={() => onShowInProject(item)}>Show in Project</Button> : null}
+            {item.section && item.projectId && item.sourceType !== 'file_content' ? <Button size="row" variant="ghost" onClick={() => onShowInProject(item)}>Show in Project</Button> : null}
           </li>
         );
       })}
@@ -163,7 +165,7 @@ export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurn
     const sources = turn.evidence.filter((item) => cited.has(item.sourceRecordId));
     if (sources.length) return <section aria-label="Sources" data-testid="answer-sources"><h3>Sources</h3>{results(sources)}</section>;
     if (turn.evidence.length) return grouped(turn);
-    if (turn.redacted || turn.answer) return null;
+    if (turn.redacted || turn.answer || turn.inside?.items.length || turn.inside?.reading) return null;
     return (
       <div>
         <p style={{ margin: '0 0 8px' }}>Nothing matched these words in what you can open. Try a name or part of one. Search does not read Gmail or Outlook.</p>
@@ -172,6 +174,18 @@ export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurn
           <Button onClick={() => onGo('meetings_week')}>This week’s Meetings</Button>
         </div>
       </div>
+    );
+  };
+  const insideFiles = ({ inside, askRequested }: ConversationTurn) => {
+    if (!inside || (!inside.reading && !inside.items.length && (askRequested || inside.read + inside.unread === 0))) return null;
+    return (
+      <section aria-label="Inside files" data-testid="inside-files">
+        {inside.items.length ? <><h3>Inside files <span>{inside.items.length}</span></h3>{results(inside.items)}</> : null}
+        <p className="cw-note" style={{ margin: 0 }}>
+          {inside.reading ? <><LoadingSpinner size={12} label="" /> Looking inside the files on this computer…</>
+            : `${inside.items.length ? '' : 'The words stand in no file. '}Read on this computer: ${inside.read} ${inside.read === 1 ? 'file' : 'files'} with text.${inside.unread ? ` Not read: ${inside.unread}, because they are too large, locked or there was no time.` : ''} Drawings, pictures and files on network or cloud storage are found by name only.`}
+        </p>
+      </section>
     );
   };
   const copy = async (turn: ConversationTurn) => {
@@ -207,6 +221,7 @@ export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurn
                 {turn.status === 'saved' ? <p className="cw-turn-note" data-testid="saved-answer-note">{turn.redacted ? 'This answer was removed, because you no longer have access to something it used.' : `Answer from ${turn.askedAt ? formatDateTime(turn.askedAt) : 'an earlier visit'}. It may be out of date.`}</p> : null}
                 {turn.answer ? <AnswerText answer={turn.answer} sourceName={(id) => turn.evidence.find((item) => item.sourceRecordId === id)?.sourceTitle} onOpenSource={(id) => { const item = turn.evidence.find((known) => known.sourceRecordId === id); if (item) onOpenSource(item); }} /> : null}
                 {found(turn)}
+                {insideFiles(turn)}
                 {turn.notes?.map((note) => <p key={note} className="cw-note" data-testid="search-note" style={{ margin: 0 }}>{note}</p>)}
                 {turn.offerBrief ? <div><Button variant="secondary" disabled={offline || busy} onClick={() => onSubmit('Brief Me')}>Brief Me</Button></div> : null}
                 {turn.helpTopic ? <div><Button variant="secondary" onClick={() => onOpenHelp(turn.helpTopic!)}>Open in Help & Guides</Button></div> : null}

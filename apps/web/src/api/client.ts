@@ -2152,6 +2152,9 @@ export const webApiClient = {
     return apiFetch<{ item: ScheduleItemSummary }>(`/v1/schedule/${encodeURIComponent(itemId)}/undo-convert`, { method: 'POST', body: '{}' });
   },
 
+  markScheduleItemReviewed(itemId: string) {
+    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/reviewed`, { method: 'POST', body: '{}' });
+  },
   takeOverOrganiser(itemId: string) {
     return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/take-over-organiser`, { method: 'POST', body: '{}' });
   },

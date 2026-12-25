@@ -480,6 +480,9 @@ export const UserWorkSpacePreferencesSchema = z.object({
   /** Storage is off until a person asks for it. */
   showStorage: z.boolean().default(false),
   columnWidths: ColumnWidthsSchema.default({}),
+  /** The columns after the name, in the order this person wants. What is missing follows in the usual order. */
+  columnOrder: known(WorkSpaceColumnSchema).default([]),
+  hideFolderCounts: z.boolean().default(false),
   expandedFolderKeys: z.array(z.string().max(500)).default([]),
   /** The Workspace page outside Projects keeps its own choices. */
   workspaceView: z.object({
@@ -489,6 +492,8 @@ export const UserWorkSpacePreferencesSchema = z.object({
     hiddenColumns: known(WorkSpaceColumnSchema),
     showStorage: z.boolean(),
     columnWidths: ColumnWidthsSchema,
+    columnOrder: known(WorkSpaceColumnSchema),
+    hideFolderCounts: z.boolean(),
     expandedFolderKeys: z.array(z.string().max(500)).max(4000)
   }).partial().default({}),
   /** So does the Projects page. */

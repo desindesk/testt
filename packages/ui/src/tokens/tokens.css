@@ -1444,6 +1444,7 @@ body:has(.cw-ai-pill) .cw-chat-composer { padding-inline-end: 246px; }
   .cw-week-head .ant-btn { opacity: 0; }
   .cw-week-head :is(:hover > .ant-btn, .ant-btn:focus-visible) { opacity: 1; }
 }
+[data-drawn] { background: var(--cw-selection-bg); user-select: none; }
 .cw-week-now { position: absolute; inset-inline: 0; z-index: 2; height: 2px; background: var(--cw-selection); pointer-events: none; }
 .cw-week-now::before { content: ''; position: absolute; inset-inline-start: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: inherit; }
 

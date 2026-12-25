@@ -2059,8 +2059,8 @@ export class SyncService {
       };
       await tx.query(
         `INSERT INTO section_file_contexts (
-           org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now())
+           org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at, updated_by_account_id
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now(), $9)
          ON CONFLICT (inclusion_id) DO UPDATE SET
            description = EXCLUDED.description,
            stage = EXCLUDED.stage,
@@ -2068,7 +2068,7 @@ export class SyncService {
            reference_number = EXCLUDED.reference_number,
            row_revision = EXCLUDED.row_revision,
            field_revisions = EXCLUDED.field_revisions,
-           updated_at = now()`,
+           updated_at = now(), updated_by_account_id = EXCLUDED.updated_by_account_id`,
         [
           actor.orgId,
           op.recordId,
@@ -2077,7 +2077,8 @@ export class SyncService {
           resolvedState.progress,
           resolvedState.referenceNumber,
           nextRev,
-          JSON.stringify(resolvedState.fieldRevisions)
+          JSON.stringify(resolvedState.fieldRevisions),
+          actor.accountId
         ]
       );
       return {
@@ -2143,8 +2144,8 @@ export class SyncService {
     const merged = mergeRes.mergedState;
     await tx.query(
       `INSERT INTO section_file_contexts (
-         org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now())
+         org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at, updated_by_account_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now(), $9)
        ON CONFLICT (inclusion_id) DO UPDATE SET
          description = EXCLUDED.description,
          stage = EXCLUDED.stage,
@@ -2152,7 +2153,7 @@ export class SyncService {
          reference_number = EXCLUDED.reference_number,
          row_revision = EXCLUDED.row_revision,
          field_revisions = EXCLUDED.field_revisions,
-         updated_at = now()`,
+         updated_at = now(), updated_by_account_id = EXCLUDED.updated_by_account_id`,
       [
         actor.orgId,
         op.recordId,
@@ -2161,7 +2162,8 @@ export class SyncService {
         merged.progress,
         merged.referenceNumber,
         nextRev,
-        JSON.stringify(merged.fieldRevisions)
+        JSON.stringify(merged.fieldRevisions),
+        actor.accountId
       ]
     );
     return {

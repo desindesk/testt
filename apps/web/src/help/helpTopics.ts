@@ -264,6 +264,16 @@ export const HELP_TOPICS: HelpTopic[] = [
     targetLabel: 'Open Studio details'
   },
   {
+    id: 'primary_owner_gone',
+    category: 'Your account and settings',
+    title: 'The Primary Owner is not there any more',
+    summary: 'There is always one Primary Owner. Only they can remove other Owners, hand the place on or delete the Organisation, so nobody inside the app can take it from them, also not several Owners together. If they can still sign in, they choose Transfer in Organisation Settings, Organisation Management. If not, write to the service that runs Creative Work OS for you. It checks who you are and that the studio agrees, and this can take some days. Everything else in the studio goes on as usual.',
+    pages: ['org_settings'],
+    roles: ['owner'],
+    targetRoute: { view: 'org_settings', tab: 'management' },
+    targetLabel: 'Open Organisation Management'
+  },
+  {
     id: 'people_permissions',
     category: 'People and Contacts',
     title: 'Roles, and access to Projects',
@@ -297,7 +307,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'search_results',
     category: 'Search and AI',
     title: 'Read search results',
-    summary: 'The best match comes first, then Projects, Files, Notes, Tasks, Meetings, People and others. Choose the name to open that item. Show in Project takes you to its folder. The list is still there when you go back.',
+    summary: 'The best match comes first, then Projects, Files, Notes, Tasks, Meetings, People and others. Choose the name to open that item. Show in Project takes you to its folder. The desktop app also looks inside text, PDF, Word, Excel and PowerPoint files on this computer and shows the words around what it found. That text is read here and sent nowhere. In a browser, files are found by name.',
     pages: ['home', 'search']
   },
   {

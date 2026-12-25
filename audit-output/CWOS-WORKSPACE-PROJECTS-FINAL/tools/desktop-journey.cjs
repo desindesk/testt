@@ -456,6 +456,16 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       for (const name of ['Papers', 'Permits']) await unfold(name);
       await text('Planning permit.txt').waitFor();
       await shot('40-documents');
+      // The search finds a file by its name, and by what is written in it. It is read on this computer.
+      fs.writeFileSync(path.join(papers, 'Permits', 'Letter.txt'), 'The authority approves the courtyard wall up to three metres.');
+      await page.reload();
+      await text('Papers').waitFor();
+      await page.getByTestId('documents-search').fill('three metres');
+      await text('Letter.txt').waitFor({ timeout: 20_000 });
+      assert.equal(await text('Planning permit.txt').count(), 0);
+      await shot('40b-documents-search');
+      await page.getByTestId('documents-search').fill('');
+      for (const name of ['Papers', 'Permits']) if (!(await text('Planning permit.txt').count())) await unfold(name);
       await text('Planning permit.txt').click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Rename' }).click();
       await page.getByRole('dialog').getByRole('textbox').first().fill('Permit 2027.txt');
@@ -736,6 +746,18 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       assert.equal(await win.locator('.cw-turn').count(), 1);
       await page.getByTestId('ai-close').click();
       assert.equal(await page.getByTestId('home-resume-conversation-btn').count(), 0);
+      // Words that stand only inside a file: a text in Workspace and a PDF of a Project.
+      for (const [words, name] of [['sawn face', 'Granite.txt'], ['ground floor', 'Ground.pdf']]) {
+        await field.fill(words);
+        await field.press('Enter');
+        const inside = page.getByTestId('inside-files').last();
+        await inside.getByRole('button', { name }).waitFor({ timeout: 40_000 });
+        await inside.getByText('Read on this computer').waitFor({ timeout: 40_000 });
+        await shot(`74-inside-${name.split('.')[0].toLowerCase()}`);
+        await page.getByTestId('ai-close').click();
+      }
+      const kept = await page.evaluate(async () => JSON.stringify(await (await fetch('/v1/search/conversations')).json()));
+      assert.ok(!kept.includes('Dark granite'), 'What stands in a file must not reach the server');
       await page.getByTestId('home-dest-my_work').click();
       await page.getByTestId('sidebar-tasks').waitFor();
     });

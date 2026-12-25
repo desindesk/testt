@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Select } from 'antd';
 import type { ActiveMemberItem } from '@cwos/ui';
-import { Button, ConfirmDialog, SemanticBanner, formatDate } from '@cwos/ui';
+import { Button, ConfirmDialog, LearnMore, SemanticBanner, formatDate } from '@cwos/ui';
 import { webApiClient, type GovernanceSummary, type MyOwnershipRequest } from '../api/client';
 import { settingsCard } from './AccountSecurity';
 import { useReauthentication } from './Reauthentication';
@@ -135,7 +135,12 @@ export const OrganisationManagement: React.FC<{
           {choose(newOwner, setNewOwner, 'New Owner', isOwner)}
           <Button variant="secondary" disabled={disabled || !newOwner} onClick={() => setPending({ kind: 'add', membershipId: newOwner!, name: nameOf(newOwner!) })}>Add Owner</Button>
         </div>
-        {!isPrimaryOwner ? <Button variant="secondary" disabled={disabled} onClick={() => setPending({ kind: 'step-down' })}>Step Down as Owner</Button> : null}
+        {!isPrimaryOwner ? (
+          <>
+            <div style={muted}>Is the Primary Owner not there any more? Nobody inside the app can take over their place. <LearnMore topic="primary_owner_gone" about="a Primary Owner who is not there" /></div>
+            <div><Button variant="secondary" disabled={disabled} onClick={() => setPending({ kind: 'step-down' })}>Step Down as Owner</Button></div>
+          </>
+        ) : null}
       </section>
 
       {isPrimaryOwner ? (

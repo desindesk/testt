@@ -43,6 +43,19 @@ test('Schedule: the time now, where it is, what to choose, and days in words', a
   await expect(page.getByRole('dialog', { name: 'New Event' })).toBeVisible();
   await page.keyboard.press('Escape');
 
+  // Marking hours with the mouse makes something of that length.
+  const slot = (hour: number) => week.locator(`[data-slot$="-${hour}"]`).nth(2);
+  await slot(10).hover();
+  await page.mouse.down();
+  await slot(11).hover();
+  await slot(12).hover();
+  await expect(week.locator('[data-drawn]')).toHaveCount(3);
+  await page.mouse.up();
+  const drawn = page.getByRole('dialog', { name: 'New Event' });
+  await expect(drawn.getByLabel('Starts')).toHaveValue(/10:00/);
+  await expect(drawn.getByLabel('Ends')).toHaveValue(/13:00/);
+  await page.keyboard.press('Escape');
+
   for (const [title, day] of [['Client review', 0], ['Site visit', 1], ['Tender due', 40]] as const)
     await post(page, '/v1/schedule', { itemKind: 'event', title, startsAt: at(day, 11).toISOString(), endsAt: at(day, 12).toISOString() });
   await page.reload();

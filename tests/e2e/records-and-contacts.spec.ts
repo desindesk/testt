@@ -99,3 +99,20 @@ test('an Admin compares and merges a reported duplicate Contact', async ({ page,
   expect(people).toHaveLength(1);
   expect(people[0]).toMatchObject({ name: 'Ravi Kumar', designation: 'Site engineer', emails: ['ravi@one.test', 'ravi@two.test'] });
 });
+
+test('Project Contacts show several roles at once', async ({ page, request }) => {
+  await startOwner(page, request, 'roles.owner@links.test', 'Mira Nair', 'Role Studio');
+  const { projectId } = await seedProject(page, 'Courtyard House', []);
+  for (const [name, projectRole] of [['Ravi Kumar', 'Structure'], ['Lena Holm', 'Landscape'], ['Omar Said', 'Client']]) {
+    const { person } = await post<{ person: { id: string } }>(page, '/v1/contacts/people', { name });
+    await post(page, `/v1/projects/${projectId}/contacts`, { contactKind: 'person', contactId: person.id, projectRole });
+  }
+  await page.goto(`/projects/${projectId}/contacts`);
+  await expect(page.getByText('Omar Said')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Filter by Project Role' }).click();
+  for (const role of ['Structure', 'Landscape']) await page.locator('.ant-select-item-option', { hasText: role }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Omar Said')).toHaveCount(0);
+  await expect(page.getByText('Ravi Kumar')).toBeVisible();
+  await expect(page.getByText('Lena Holm')).toBeVisible();
+});

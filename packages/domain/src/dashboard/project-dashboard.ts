@@ -40,7 +40,7 @@ export interface DashboardResponsibilitySummary {
 
 export interface DashboardNeedsAttentionItem {
   id: string;
-  kind: 'unsent_invitation';
+  kind: 'unsent_invitation' | 'someone_left';
   title: string;
   summary: string;
   targetKind: 'schedule_item';
@@ -217,7 +217,7 @@ export function computeDashboardResponsibility(
 export function computeDashboardNeedsAttention(
   scheduleItems: readonly Pick<
     ScheduleItemSummary,
-    'id' | 'title' | 'status' | 'lifecycle' | 'hasPendingSend'
+    'id' | 'title' | 'status' | 'lifecycle' | 'hasPendingSend' | 'review'
   >[]
 ): DashboardNeedsAttentionItem[] {
   const out: DashboardNeedsAttentionItem[] = [];
@@ -229,6 +229,16 @@ export function computeDashboardNeedsAttention(
         kind: 'unsent_invitation',
         title: item.title,
         summary: 'Prepared invitation or update has not been sent',
+        targetKind: 'schedule_item',
+        targetId: item.id
+      });
+    }
+    if (item.review) {
+      out.push({
+        id: `left:${item.id}`,
+        kind: 'someone_left',
+        title: item.title,
+        summary: item.review === 'organiser_left' ? 'The organiser has left. Someone has to take it over.' : 'Someone who was needed has left',
         targetKind: 'schedule_item',
         targetId: item.id
       });

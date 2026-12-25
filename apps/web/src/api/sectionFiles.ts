@@ -8,7 +8,7 @@ export interface ServerFile {
   primaryInclusionId: string; physicalIdentityId: string; overlappingInclusionIds: string[]; connectionId: string; connectionDisplayName: string; providerKind: StorageProviderKind;
   relativePath: string; parentRelativePath: string; isDirectory: boolean; isFolderRoot: boolean; displayName: string; availability: SourceAvailabilityState; hiddenFromSection: boolean;
   detectedApplication?: string; fileSizeBytes: number | null; fileType?: string | null; lastModifiedAt: string | null; storageLocationLabel: string | null; pinned?: boolean;
-  contextMetadata?: ({ rowRevision: number; fieldRevisions?: Record<string, number>; updatedAt?: string | null } & Partial<Record<Detail, string | null>>) | null;
+  contextMetadata?: ({ rowRevision: number; fieldRevisions?: Record<string, number>; updatedAt?: string | null; updatedBy?: string | null } & Partial<Record<Detail, string | null>>) | null;
 }
 export interface ServerConnection { connectionId: string; providerKind: StorageProviderKind; displayName: string; state: string; entryCount: number; isFolderRoot: boolean; disconnectedAt: string | null }
 export interface ServerSection { entries: ServerFile[]; connections: ServerConnection[]; removedIds?: string[]; stageAliases?: Record<string, string> }
@@ -21,7 +21,7 @@ export interface SectionFile {
   sourceIdentityId: string; overlappingInclusionIds: string[]; connectionId: string; connectionDisplayName: string; providerKind: StorageProviderKind;
   relativePath: string; parentRelativePath: string; isDirectory: boolean; isFolderRoot: boolean; displayName: string; availability: SourceAvailabilityState; hiddenFromSection: boolean;
   detectedApplication: string; fileType: string | null; description: string | null; stage: string | null; progress: WorkSpaceProgress | null; referenceNumber: string | null;
-  rowRevision: number; fieldRevisions: Record<string, number>; updatedAt: string | null; fileSizeBytes: number | null; lastModifiedAt: string | null; storageLocationLabel: string | null; pinned: boolean;
+  rowRevision: number; fieldRevisions: Record<string, number>; updatedAt: string | null; updatedBy: string | null; fileSizeBytes: number | null; lastModifiedAt: string | null; storageLocationLabel: string | null; pinned: boolean;
   /** In a folder on another computer. Its name and details are known, the file itself cannot be reached here. */
   elsewhere?: true;
 }
@@ -41,7 +41,7 @@ export function fromServerFile(e: ServerFile): SectionFile {
     providerKind: e.providerKind, relativePath: e.relativePath, parentRelativePath: e.parentRelativePath, isDirectory: e.isDirectory, isFolderRoot: e.isFolderRoot, displayName: e.displayName,
     availability: e.availability, hiddenFromSection: e.hiddenFromSection, detectedApplication: e.detectedApplication ?? '', fileType: e.fileType ?? inferDocumentFileType(e.displayName, e.isDirectory),
     description: details?.description ?? null, stage: details?.stage ?? null, progress: (details?.progress ?? null) as WorkSpaceProgress | null, referenceNumber: details?.referenceNumber ?? null,
-    rowRevision: details?.rowRevision ?? 1, fieldRevisions: details?.fieldRevisions ?? FIRST, updatedAt: details?.updatedAt ?? null, fileSizeBytes: e.fileSizeBytes, lastModifiedAt: e.lastModifiedAt,
+    rowRevision: details?.rowRevision ?? 1, fieldRevisions: details?.fieldRevisions ?? FIRST, updatedAt: details?.updatedAt ?? null, updatedBy: details?.updatedBy ?? null, fileSizeBytes: e.fileSizeBytes, lastModifiedAt: e.lastModifiedAt,
     storageLocationLabel: e.storageLocationLabel, pinned: e.pinned ?? false
   };
 }
@@ -81,7 +81,7 @@ export function mergeSectionFiles(input: { entries: DesktopSourceEntrySummary[];
       isDirectory: e.isDirectory, isFolderRoot: e.isDirectory && !relativePath, displayName: e.displayName, availability: e.availability, hiddenFromSection: e.hiddenFromSection || Boolean(there?.hiddenFromSection),
       detectedApplication: e.detectedApplication ?? 'Other File', fileType: inferDocumentFileType(e.displayName, e.isDirectory), description: value('description'), stage: stage ? aliases[stage] ?? stage : null,
       progress: value('progress') as WorkSpaceProgress | null, referenceNumber: value('referenceNumber'), rowRevision: details?.rowRevision ?? e.rowRevision ?? 1, fieldRevisions: details?.fieldRevisions ?? e.fieldRevisions ?? FIRST,
-      updatedAt: details?.updatedAt ?? null, fileSizeBytes: e.sizeBytes ?? null, lastModifiedAt: e.lastModifiedAt ?? null, storageLocationLabel: e.storageLocationLabel ?? null, pinned: pinnedIds.has(inclusionId)
+      updatedAt: details?.updatedAt ?? null, updatedBy: details?.updatedBy ?? null, fileSizeBytes: e.sizeBytes ?? null, lastModifiedAt: e.lastModifiedAt ?? null, storageLocationLabel: e.storageLocationLabel ?? null, pinned: pinnedIds.has(inclusionId)
     }];
   };
 

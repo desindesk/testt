@@ -80,6 +80,7 @@ interface RawScheduleRow {
   organizer_display_name: string;
   organizer_email: string;
   organizer_state: string;
+  needs_review: boolean;
   starts_at: string;
   ends_at: string;
   is_all_day: boolean;
@@ -392,6 +393,8 @@ export class ScheduleService {
         communicationRevision: commRev,
         lastSentRevision: sentRev,
         hasPendingSend,
+        ...(r.needs_review && r.status !== 'cancelled' && Date.parse(r.ends_at) > Date.now() && (permissions.canEdit || permissions.canTakeOverOrganiser)
+          ? { review: r.organizer_state === 'active' ? 'people_left' as const : 'organiser_left' as const } : {}),
         lifecycle: r.lifecycle,
         rowRevision: Number(r.row_revision),
         participants,
@@ -410,7 +413,7 @@ export class ScheduleService {
       `SELECT s.id, s.org_id, s.project_id, p.name AS project_name, p.lifecycle AS project_lifecycle,
               s.title, s.item_kind, s.organizer_membership_id,
               COALESCE(NULLIF(btrim(oa.display_name), ''), oa.canonical_email) AS organizer_display_name,
-              oa.canonical_email AS organizer_email, om.state AS organizer_state,
+              oa.canonical_email AS organizer_email, om.state AS organizer_state, s.needs_review,
               s.starts_at::text, s.ends_at::text, s.is_all_day,
               s.all_day_start_date::text, s.all_day_end_date::text, s.timezone,
               s.status, s.description, s.agenda_text, ${HAS_MINUTES}, s.location, s.link_url, s.is_org_wide,
@@ -437,7 +440,7 @@ export class ScheduleService {
       `SELECT s.id, s.org_id, s.project_id, p.name AS project_name, p.lifecycle AS project_lifecycle,
               s.title, s.item_kind, s.organizer_membership_id,
               COALESCE(NULLIF(btrim(oa.display_name), ''), oa.canonical_email) AS organizer_display_name,
-              oa.canonical_email AS organizer_email, om.state AS organizer_state,
+              oa.canonical_email AS organizer_email, om.state AS organizer_state, s.needs_review,
               s.starts_at::text, s.ends_at::text, s.is_all_day,
               s.all_day_start_date::text, s.all_day_end_date::text, s.timezone,
               s.status, s.description, s.agenda_text, ${HAS_MINUTES}, s.location, s.link_url, s.is_org_wide,
@@ -491,7 +494,7 @@ export class ScheduleService {
       `SELECT s.id, s.org_id, s.project_id, p.name AS project_name, p.lifecycle AS project_lifecycle,
               s.title, s.item_kind, s.organizer_membership_id,
               COALESCE(NULLIF(btrim(oa.display_name), ''), oa.canonical_email) AS organizer_display_name,
-              oa.canonical_email AS organizer_email, om.state AS organizer_state,
+              oa.canonical_email AS organizer_email, om.state AS organizer_state, s.needs_review,
               s.starts_at::text, s.ends_at::text, s.is_all_day,
               s.all_day_start_date::text, s.all_day_end_date::text, s.timezone,
               s.status, s.description, s.agenda_text, ${HAS_MINUTES}, s.location, s.link_url, s.is_org_wide,
@@ -1438,6 +1441,16 @@ export class ScheduleService {
     return { busyMembershipIds: res.rows.map((r) => r.membership_id) };
   }
 
+  /** Someone who may edit it has looked: nobody else is needed after a person left. */
+  async markReviewed(auth: AuthenticatedRequestContext, itemId: string) {
+    const actor = this.assertActiveOrgMember(auth);
+    const { item } = await this.getItem(auth, itemId);
+    if (!item.permissions.canEdit) throw new DomainError('FORBIDDEN', 'You need the right to edit this.');
+    if (item.review === 'organiser_left') throw new DomainError('CONFLICT', 'It needs a new organiser first.');
+    await this.db.query(`UPDATE continuity_schedule_items SET needs_review = false, review_reason = NULL, row_revision = row_revision + 1, updated_at = now() WHERE id = $1 AND org_id = $2 AND needs_review`, [itemId, actor.orgId]);
+    return { id: itemId };
+  }
+
   async takeOverOrganiser(auth: AuthenticatedRequestContext, itemId: string) {
     const actor = this.assertActiveOrgMember(auth);
     return this.db.withTransaction(async (tx) => {
@@ -1449,7 +1462,7 @@ export class ScheduleService {
       }
       await tx.query(
         `UPDATE continuity_schedule_items
-            SET organizer_membership_id = $1, row_revision = row_revision + 1, updated_at = now()
+            SET organizer_membership_id = $1, needs_review = false, review_reason = NULL, row_revision = row_revision + 1, updated_at = now()
           WHERE id = $2 AND org_id = $3`,
         [actor.membershipId, itemId, actor.orgId]
       );
@@ -1662,6 +1675,11 @@ export class ScheduleController {
     @Query(new ZodValidationPipe(ScheduleScopeRequestSchema)) query: ScheduleScopeRequest
   ) {
     return this.scheduleService.trashItem(auth, itemId, query.recurrenceScope);
+  }
+
+  @Post(':itemId/reviewed')
+  reviewed(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('itemId') itemId: string) {
+    return this.scheduleService.markReviewed(auth, itemId);
   }
 
   @Post(':itemId/take-over-organiser')

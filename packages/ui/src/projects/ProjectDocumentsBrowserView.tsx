@@ -34,6 +34,7 @@ import { PopoverMenu } from '../components/Overlays';
 import { ContextualState } from '../components/StructureAndForms';
 import { PinToggle } from '../components/PinToggle';
 import { Checkbox, Button as AntButton } from 'antd';
+import { FindField } from '../explorer/Explorer';
 
 export interface ProjectDocumentsConnectionItem {
   connectionId: string;
@@ -56,6 +57,8 @@ export interface ProjectDocumentsBrowserProps {
   projectLifecycle: ProjectLifecycle;
   isOffline: boolean;
   hasDesktopCompanion: boolean;
+  /** In the desktop app: the files whose text has these words, by their physical identity. They are read on this computer. */
+  onFindInside?: (query: string, signal: AbortSignal) => Promise<Set<string>>;
   /** Given in a browser: this page in the desktop app. */
   desktopApp?: DesktopApp;
   entries: ProjectDocumentEntry[];
@@ -142,6 +145,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
   loadState = 'ready',
   hasDesktopCompanion = false,
   desktopApp,
+  onFindInside,
   onReload,
   effectiveAccess,
   orgLifecycle,
@@ -256,6 +260,31 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     }
   }, [focusedFolderPath, displayedTree]);
 
+  const [search, setSearch] = useState('');
+  const needle = search.trim().toLowerCase();
+  /** Files whose text has the words. Null while they are being read. */
+  const [insideIds, setInsideIds] = useState<Set<string> | null>(null);
+  const lookInside = useRef(onFindInside);
+  lookInside.current = onFindInside;
+  useEffect(() => {
+    setInsideIds(null);
+    if (needle.length < 2 || !lookInside.current) { setInsideIds(new Set()); return; }
+    const reading = new AbortController();
+    const timer = window.setTimeout(() => lookInside.current!(needle, reading.signal).then(setInsideIds, () => { if (!reading.signal.aborted) setInsideIds(new Set()); }), 400);
+    return () => { window.clearTimeout(timer); reading.abort(); };
+  }, [needle]);
+  /** Every file that fits, from all folders in one list. Its folder stands beside it. */
+  const foundNodes = useMemo(() => {
+    const words = needle.split(/\s+/).filter(Boolean), list: ProjectDocumentTreeNode[] = [];
+    const walk = (nodes: ProjectDocumentTreeNode[]) => nodes.forEach((node) => {
+      const name = node.entry.displayName.toLowerCase();
+      if (!node.entry.isDirectory && (words.every((word) => name.includes(word)) || insideIds?.has(node.entry.physicalIdentityId))) list.push({ ...node, depth: 0 });
+      walk(node.children);
+    });
+    if (words.length) walk(fullTree);
+    return list;
+  }, [needle, insideIds, fullTree]);
+
   // Flatten currently visible rows for Shift-click range selection
   const visibleFlatEntries = useMemo(() => {
     const flat: ProjectDocumentEntry[] = [];
@@ -267,9 +296,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         }
       }
     };
-    walk(displayedTree);
+    walk(needle ? foundNodes : displayedTree);
     return flat;
-  }, [displayedTree, expandedKeys]);
+  }, [displayedTree, expandedKeys, needle, foundNodes]);
 
   // Close right-click context menu on outside click or Escape
   const toggleFolder = (key: string) => {
@@ -635,6 +664,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
                 ({entry.connectionDisplayName})
               </span>
             ) : null}
+            {needle && entry.parentRelativePath ? <span className="cw-note" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.parentRelativePath}</span> : null}
             {keptIds?.has(entry.inclusionId) ? <StatusPill>At top</StatusPill> : null}
             {entry.hiddenFromSection ? <StatusPill tone="neutral">Hidden</StatusPill> : null}
             {avail ? <StatusPill tone={avail.tone}>{avail.label}</StatusPill> : null}
@@ -737,6 +767,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             {phone || desktopApp ? null : <Button disabled={isOffline || !hasDesktopCompanion} data-testid="documents-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
           </>
         ) : null}
+        <FindField label="Search Documents" testId="documents-search" value={search} onChange={setSearch} />
         <ViewPanel align="start" ariaLabel="Sort and show" testId="documents-view-btn">
           <ViewSelect label="Sort by" value={preferences.sortBy} onChange={(sortBy) => void onUpdatePreferences({ sortBy: sortBy as ProjectDocumentsSortOption })} options={[['name_asc', 'Name A to Z'], ['name_za', 'Name Z to A'], ['last_modified_desc', 'Newest change first']]} />
           {canEdit ? (
@@ -802,6 +833,11 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       >
         {entries.length === 0 && loadState !== 'ready' ? (
           <ListStatus state={loadState} label="Project Documents" columns={2} onRetry={onReload} />
+        ) : needle ? (
+          <>
+            <p role="status" className="cw-note cw-lib-found">{foundNodes.length === 1 ? '1 item' : `${foundNodes.length} items`} found{onFindInside ? (insideIds === null ? '. Looking inside the files…' : ' by name or by what is written inside') : ' by name'}</p>
+            {foundNodes.map((node) => renderNode(node))}
+          </>
         ) : displayedTree.length === 0 ? (
           <ContextualState kind="empty" title="No Documents yet" message={ABOUT_DOCUMENTS}
             action={canEdit && !isOffline && hasDesktopCompanion ? <Button onClick={() => void onAddFolder()}>Add Folder</Button> : undefined} />

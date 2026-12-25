@@ -174,6 +174,18 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('ws-colheader-stage')).toBeVisible();
   await expect(page.getByTestId('ws-colheader-storage')).toHaveCount(0);
+  // A person's own order of columns, by dragging or with the keyboard, is there again after a reload. The name stays first.
+  const heads = async () => (await page.getByRole('columnheader').allTextContents()).slice(0, 4);
+  const usual = await heads();
+  await page.getByTestId('ws-colheader-progress').getByRole('button').dragTo(page.getByTestId('ws-colheader-description'));
+  await expect.poll(heads).toEqual(['Name', 'Progress', 'Description', 'Stage']);
+  await page.getByTestId('ws-colheader-progress').getByRole('button').press('Alt+ArrowLeft');
+  await expect.poll(heads).toEqual(['Name', 'Progress', 'Description', 'Stage']);
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect.poll(heads).toEqual(['Name', 'Progress', 'Description', 'Stage']);
+  for (let step = 0; step < 2; step += 1) await page.getByTestId('ws-colheader-progress').getByRole('button').press('Alt+ArrowRight');
+  await expect.poll(heads).toEqual(usual);
 
   // Into a folder, choose a file, change the view: the folder and the choice stay.
   await folder(page, 'Floor Plans').dblclick();

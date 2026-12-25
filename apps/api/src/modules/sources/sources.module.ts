@@ -985,6 +985,7 @@ export class SourcesService {
       row_revision: string | null;
       field_revisions: Record<string, number> | null;
       description_updated_at: string | null;
+      description_updated_by: string | null;
     }>(
       `SELECT si.id AS inclusion_id, si.connection_id, sc.display_name AS connection_display_name,
               sc.provider_kind, si.physical_identity_id, si.is_folder_root,
@@ -995,7 +996,8 @@ export class SourcesService {
               si.modified_at_source::text, psi.last_verified_at::text,
               si.hidden_from_section, si.disconnected_at::text, sc.connection_state,
               sc.disconnected_at::text AS connection_disconnected_at,
-              sfc.description, sfc.row_revision::text, sfc.field_revisions, sfc.updated_at::text AS description_updated_at
+              sfc.description, sfc.row_revision::text, sfc.field_revisions, sfc.updated_at::text AS description_updated_at,
+              (SELECT a.display_name FROM accounts a WHERE a.id = sfc.updated_by_account_id) AS description_updated_by
          FROM source_inclusions si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
@@ -1092,7 +1094,8 @@ export class SourcesService {
               rowRevision: Number(r.row_revision ?? '1'),
               // Without it the next change of the same description would look like someone else's.
               ...(r.field_revisions ? { fieldRevisions: r.field_revisions } : {}),
-              updatedAt: r.description_updated_at
+              updatedAt: r.description_updated_at,
+              updatedBy: r.description_updated_by
             }
       };
     });
@@ -1395,6 +1398,8 @@ export class SourcesService {
       detected_application: string | null;
       row_revision: string | null;
       field_revisions: Record<string, number> | null;
+      details_updated_at: string | null;
+      details_updated_by: string | null;
       is_pinned: boolean;
     }>(
       `SELECT si.id AS inclusion_id, si.connection_id, sc.display_name AS connection_display_name,
@@ -1407,7 +1412,8 @@ export class SourcesService {
               si.hidden_from_section, si.disconnected_at::text, sc.connection_state,
               sc.disconnected_at::text AS connection_disconnected_at,
               sfc.description, sfc.stage, sfc.progress, sfc.reference_number,
-              sfc.detected_application, sfc.row_revision::text, sfc.field_revisions,
+              sfc.detected_application, sfc.row_revision::text, sfc.field_revisions, sfc.updated_at::text AS details_updated_at,
+              (SELECT a.display_name FROM accounts a WHERE a.id = sfc.updated_by_account_id) AS details_updated_by,
               EXISTS (
                 SELECT 1 FROM user_pins up
                  WHERE up.org_id = si.org_id AND up.owner_account_id = $4
@@ -1510,6 +1516,8 @@ export class SourcesService {
               stage: r.stage,
               progress: r.progress,
               referenceNumber: r.reference_number,
+              updatedAt: r.details_updated_at,
+              updatedBy: r.details_updated_by,
               rowRevision: Number(r.row_revision ?? '1'),
               fieldRevisions: r.field_revisions ?? {
                 description: 1,
@@ -1704,8 +1712,8 @@ export class SourcesService {
       await tx.query(
         `INSERT INTO section_file_contexts (
            org_id, inclusion_id, description, stage, progress, reference_number, detected_application,
-           row_revision, field_revisions, updated_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, now())
+           row_revision, field_revisions, updated_at, updated_by_account_id
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, now(), $10)
          ON CONFLICT (inclusion_id) DO UPDATE SET
            description = EXCLUDED.description,
            stage = EXCLUDED.stage,
@@ -1714,7 +1722,7 @@ export class SourcesService {
            detected_application = COALESCE(EXCLUDED.detected_application, section_file_contexts.detected_application),
            row_revision = EXCLUDED.row_revision,
            field_revisions = EXCLUDED.field_revisions,
-           updated_at = now()`,
+           updated_at = now(), updated_by_account_id = EXCLUDED.updated_by_account_id`,
         [
           actor.orgId,
           inclusionId,
@@ -1724,7 +1732,8 @@ export class SourcesService {
           nextState.referenceNumber,
           input.detectedApplication ?? cur?.detected_application ?? null,
           nextRev,
-          JSON.stringify(nextState.fieldRevisions)
+          JSON.stringify(nextState.fieldRevisions),
+          actor.accountId
         ]
       );
 

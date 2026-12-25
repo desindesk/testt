@@ -55,7 +55,8 @@ export class WorkOverviewService {
       });
       return this.answer(range, [
         ['Overdue', result.overdueAssigned.map(showTask)], ['Due in the next 7 days', result.dueWithinSevenDaysAssigned.map(showTask)],
-        ['Not assigned to anyone', result.unassignedProjectTasks.map(showTask)], ['Changes not sent', result.actionRequiredNativeExceptions.map((e) => showItem({ id: e.recordId }))]
+        ['Not assigned to anyone', result.unassignedProjectTasks.map(showTask)], ['Changes not sent', result.actionRequiredNativeExceptions.map((e) => showItem({ id: e.recordId }))],
+        ['Someone has left', items.filter((item) => item.review).map(showItem)]
       ]);
     }
     const briefing = computeDeterministicBriefing({

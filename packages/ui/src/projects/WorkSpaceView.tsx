@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button as AntButton, Input, Select } from 'antd';
+import { Alert, Button as AntButton, Checkbox, Input, Select } from 'antd';
 import { detectApplicationFromFileName, fileTypeOf, filterWorkSpaceFiles, sortWorkSpaceFiles } from '@cwos/domain';
 import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
@@ -410,7 +410,14 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const [dragWidth, setDragWidth] = useState<{ id: string; width: number } | null>(null);
   const widthOf = (id: string, first: number) => (dragWidth?.id === id ? dragWidth.width : preferences.columnWidths[id] ?? first);
   const shows = (id: WorkSpaceMetadataColumn) => (id === 'storage' ? preferences.showStorage : !preferences.hiddenColumns.includes(id));
-  const shownColumns = COLUMNS.filter((col) => shows(col.id));
+  const columnOrder = preferences.columnOrder ?? [];
+  const placeOfColumn = (id: WorkSpaceMetadataColumn) => { const at = columnOrder.indexOf(id); return at < 0 ? columnOrder.length + COLUMNS.findIndex((col) => col.id === id) : at; };
+  const shownColumns = COLUMNS.filter((col) => shows(col.id)).sort((a, b) => placeOfColumn(a.id) - placeOfColumn(b.id));
+  const moveColumn = (id: string, to: number) => {
+    const rest = shownColumns.map((col) => col.id).filter((col) => col !== id);
+    rest.splice(to, 0, id as WorkSpaceMetadataColumn);
+    onUpdatePreferences({ ...preferences, columnOrder: rest });
+  };
   /** Deep folders stop moving to the right at half of the column, so every name stays readable. */
   const indent = (depth: number) => Math.min(depth * 22, Math.round(widthOf('name', NAME_WIDTH) * 0.45));
   /** Free space goes to the name and the description, until a person sets a width. */
@@ -924,14 +931,14 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           {(node.folderEntry && nameEditor(node.folderEntry)) ?? <span title={node.displayName}>{node.displayName}</span>}
           {marks(node)}
         </div>
-        <div role="gridcell" className="cw-ws-count"><OpenButton name={node.displayName} onOpen={() => openFolder(node)} /><span data-testid={`ws-folder-counts-${node.key}`}>{countText(node)}</span></div>
+        <div role="gridcell" className="cw-ws-count"><OpenButton name={node.displayName} onOpen={() => openFolder(node)} />{preferences.hideFolderCounts ? null : <span data-testid={`ws-folder-counts-${node.key}`}>{countText(node)}</span>}</div>
         {node.folderEntry ? rowTools(node.folderEntry, `Folder actions for ${node.displayName}`) : <div role="gridcell" className="cw-ws-tools" />}
       </div>
     );
   };
   const renderFolderTile = (node: FolderNode) => (
     <ExplorerTile key={node.key} id={node.id} kind="folder" name={node.displayName} nameEditor={node.folderEntry ? nameEditor(node.folderEntry) : undefined} testId={`ws-folder-tile-${node.id}`} selected={selected.includes(node.id)} faded={node.hiddenFromSection} icon={<FolderMark size={40} />}
-      note={countText(node)} marks={marks(node)} tools={node.folderEntry ? rowTools(node.folderEntry, `Folder actions for ${node.displayName}`) : undefined} {...folderEvents(node)} />
+      note={preferences.hideFolderCounts ? '' : countText(node)} marks={marks(node)} tools={node.folderEntry ? rowTools(node.folderEntry, `Folder actions for ${node.displayName}`) : undefined} {...folderEvents(node)} />
   );
 
   const places = useMemo(() => (transfer || newFolder ? folderPlaces(entries, connections, (entry) => entry.sourceIdentityId) : []), [transfer, newFolder, entries, connections]);
@@ -1021,6 +1028,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           <ViewChoice heading="Order" value={preferences.sortDirection} options={[{ id: 'asc', label: 'Ascending', testId: 'sort-asc' }, { id: 'desc', label: 'Descending', testId: 'sort-desc' }]} onChange={(direction) => saveSort(preferences.sortBy, direction)} />
           <ShowChoice heading="Show" options={COLUMNS.map((col) => [col.id, col.label] as const)} shown={shows}
             onToggle={(id, on) => onUpdatePreferences(id === 'storage' ? { ...preferences, showStorage: on } : { ...preferences, hiddenColumns: on ? preferences.hiddenColumns.filter((col) => col !== id) : [...preferences.hiddenColumns, id] })} />
+          <Checkbox data-testid="show-counts" checked={!preferences.hideFolderCounts} onChange={(event) => onUpdatePreferences({ ...preferences, hideFolderCounts: !event.target.checked })}>Number of files in folders</Checkbox>
           {tiles || tree.keys.length === 0 ? null : <FoldChoice expanded={narrowed || allOpen} collapsed={narrowed || openKeys.has(foldedMark)} onExpand={() => saveOpen(tree.keys)} onCollapse={() => saveOpen([])} />}
           <div className="cw-view-group">
             <strong>Only files with</strong>
@@ -1152,6 +1160,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             <>
               <ColumnHeads testId="ws-column-header" template={gridTemplateColumns} sortBy={preferences.sortBy} direction={preferences.sortDirection} onSort={saveSort}
                 columns={[{ id: 'name', label: 'Name', sort: 'name', width: widthOf('name', NAME_WIDTH) }, ...shownColumns.map((col) => ({ ...col, width: widthOf(col.id, col.width) }))]}
+                onMove={moveColumn}
                 onWidth={(id, width, done) => { setDragWidth(done ? null : { id, width }); if (done) onUpdatePreferences({ ...preferences, columnWidths: { ...preferences.columnWidths, [id]: width } }); }} />
               <div ref={list.ref} role="presentation" className="cw-ws-body" style={{ paddingTop: list.before, paddingBottom: Math.max(0, list.after) }}>
                 {rows.slice(list.start, list.end).map((row) => ('draft' in row ? renderDraft(row.depth) : 'file' in row ? renderFileRow(row.file, row.depth) : renderFolderRow(row.folder, row.depth)))}

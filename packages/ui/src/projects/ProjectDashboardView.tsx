@@ -384,10 +384,13 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           ...(data.needsAttention.length > 0 ? [{ id: 'needs_attention', label: 'Needs Attention', required: true, content: (
         <div className="cw-dash-section">
           <h2 style={{ margin: '0 0 8px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-warning)' }}>Needs Attention</h2>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--cw-text-primary)' }}>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
             {data.needsAttention.map((ex) => (
               <li key={ex.id}>
-                <strong>{ex.title}</strong> — {ex.summary}
+                <button type="button" className="cw-dash-metric cw-dash-row" onClick={() => onOpenEvent?.(ex.targetId)}>
+                  <span className="cw-dash-row-name">{ex.title}</span>
+                  <span>{ex.summary}</span>
+                </button>
               </li>
             ))}
           </ul>

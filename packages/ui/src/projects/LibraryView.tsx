@@ -716,6 +716,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           }}
           rows={[
             ...(details.isDirectory ? [] : [['Description', getAllowedActions(details).includes('edit_description') ? descriptionCell(details, true) : details.description] as const]),
+            ...(details.description && details.descriptionUpdatedAt && details.descriptionUpdatedBy ? [['Described by', `${details.descriptionUpdatedBy}, ${formatDateTime(details.descriptionUpdatedAt)}`] as const] : []),
             ['Where it is', details.availability === 'permission_revoked' || details.availability === 'provider_permission_revoked' ? 'You cannot open this place' : details.storageLocationLabel ?? details.connectionDisplayName],
             ['Kind', details.isDirectory ? 'Folder' : details.fileType ?? inferDocumentFileType(details.displayName, false)],
             ...(details.isDirectory ? [['Holds', countText(nodeById.get(details.inclusionId))] as const] : [['Size', fileSizeText(details.fileSizeBytes)] as const]),

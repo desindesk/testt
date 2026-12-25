@@ -1,3 +1,4 @@
+import { LearnMore } from '../components/LearnMore';
 import { LoadingRows } from '../components/Loading';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../components/Button';
@@ -475,6 +476,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             <Tabs ariaLabel="Manage Members sections" items={[{ id: 'members', label: 'Members' }, { id: 'invitations', label: 'Invitations' }, { id: 'former', label: 'Former Members' }]}
               activeId={manageSubTab} onSelect={(id) => setManageSubTab(id as 'members' | 'invitations' | 'former')} />
             <FindField label="Search by name or email" value={manageSearch} onChange={setManageSearch} />
+            <LearnMore topic="invite_people" about="inviting people" />
             <span className="cw-page-head-end"><Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button></span>
           </>
         ) : (
