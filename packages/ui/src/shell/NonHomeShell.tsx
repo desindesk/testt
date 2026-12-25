@@ -6,8 +6,6 @@ import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { PinToggle } from '../components/PinToggle';
 import {
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   DestinationIcon,
   More,
   PanelIcon,
@@ -42,7 +40,6 @@ export interface MyWorkSidebarProps {
   onSelectSection: (section: MyWorkSection) => void;
   quickAccessPins?: QuickAccessPinItem[];
   activePinId?: string | null;
-  quickAccessStorageKey?: string;
   quickAccessRestricted?: boolean;
   onOpenQuickAccessItem?: (pin: QuickAccessPinItem) => void;
   onUnpinQuickAccessItem?: (pin: QuickAccessPinItem) => void;
@@ -82,7 +79,6 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
   onSelectSection,
   quickAccessPins = [],
   activePinId = null,
-  quickAccessStorageKey,
   quickAccessRestricted = false,
   onOpenQuickAccessItem,
   onUnpinQuickAccessItem,
@@ -98,44 +94,11 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
   chatUnread
 }) => {
   useShortcutHints();
-  const [quickAccessOpen, setQuickAccessOpen] = React.useState<boolean>(() => {
-    if (!quickAccessStorageKey) return true;
-    try {
-      const saved = localStorage.getItem(quickAccessStorageKey);
-      return saved === null ? true : saved !== 'false';
-    } catch {
-      return true;
-    }
-  });
   const [openMenuPinId, setOpenMenuPinId] = React.useState<string | null>(null);
   const [dragPinId, setDragPinId] = React.useState<string | null>(null);
   const [dragOverPinId, setDragOverPinId] = React.useState<string | null>(null);
   const menuContainerRef = React.useRef<HTMLDivElement>(null);
   const drawer = React.useRef<HTMLDialogElement>(null);
-
-  React.useEffect(() => {
-    if (!quickAccessStorageKey) return;
-    try {
-      const saved = localStorage.getItem(quickAccessStorageKey);
-      setQuickAccessOpen(saved === null ? true : saved !== 'false');
-    } catch {
-      setQuickAccessOpen(true);
-    }
-  }, [quickAccessStorageKey]);
-
-  const toggleQuickAccess = () => {
-    setQuickAccessOpen((prev) => {
-      const next = !prev;
-      if (quickAccessStorageKey) {
-        try {
-          localStorage.setItem(quickAccessStorageKey, String(next));
-        } catch {
-          /* ignore storage failures */
-        }
-      }
-      return next;
-    });
-  };
 
   useTemporaryOverlay(Boolean(openMenuPinId), {
     contains: (path) => menuContainerRef.current !== null && path.includes(menuContainerRef.current),
@@ -311,14 +274,9 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
         borderTop: '1px solid var(--cw-border-subtle)'
       }}
     >
-      {rail ? null : <Button type="text" data-testid="pin-section-toggle" aria-expanded={quickAccessOpen} onClick={toggleQuickAccess} style={{ textAlign: 'start', display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', letterSpacing: '0.02em' }}>
-        <span>Pin</span>
-        <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center' }}>
-          {quickAccessOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-        </span>
-      </Button>}
+      {/* What someone pinned is always there. It cannot be folded away (owner, 2026-12-25). */}
+      {rail ? null : <h2 className="cw-sidebar-heading" data-testid="pin-section-heading">Pin</h2>}
 
-      {quickAccessOpen || rail ? (
           <div
             role="list"
             aria-label="Pin"
@@ -546,7 +504,6 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
               );
             })}
           </div>
-      ) : null}
     </section>
     ) : null}
   </aside>
@@ -601,7 +558,6 @@ export interface NonHomeShellProps {
   onSelectSidebarSection: (section: MyWorkSection) => void;
   quickAccessPins?: QuickAccessPinItem[];
   activePinId?: string | null;
-  quickAccessStorageKey?: string;
   onOpenQuickAccessItem?: (pin: QuickAccessPinItem) => void;
   onUnpinQuickAccessItem?: (pin: QuickAccessPinItem) => void;
   onCopyQuickAccessLink?: (pin: QuickAccessPinItem) => void;
@@ -628,7 +584,6 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   onSelectSidebarSection,
   quickAccessPins,
   activePinId,
-  quickAccessStorageKey,
   onOpenQuickAccessItem,
   onUnpinQuickAccessItem,
   onCopyQuickAccessLink,
@@ -660,7 +615,6 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
         onSelectSection={onSelectSidebarSection}
         quickAccessPins={quickAccessPins}
         activePinId={activePinId}
-        quickAccessStorageKey={quickAccessStorageKey}
         quickAccessRestricted={orgLifecycle === 'restricted'}
         onOpenQuickAccessItem={onOpenQuickAccessItem}
         onUnpinQuickAccessItem={onUnpinQuickAccessItem}

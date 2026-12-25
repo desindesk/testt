@@ -278,7 +278,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(nonHomeWithPin).toContain('data-testid="sidebar-pin-section"');
     expect(nonHomeWithPin.indexOf('data-testid="sidebar-meetings"')).toBeLessThan(nonHomeWithPin.indexOf('data-testid="sidebar-chat"'));
     expect(nonHomeWithPin.indexOf('data-testid="sidebar-chat"')).toBeLessThan(nonHomeWithPin.indexOf('data-testid="sidebar-pin-section"'));
-    expect(nonHomeWithPin).toContain('<span>Pin</span>');
+    expect(nonHomeWithPin).toContain('data-testid="pin-section-heading">Pin<');
     expect(nonHomeWithPin).toContain('quick-access-unpin-btn-proj-1');
     expect(nonHomeWithPin).toContain('anticon-pushpin');
     expect(nonHomeWithPin).toContain('Harbor Pavilion');

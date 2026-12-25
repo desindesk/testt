@@ -323,4 +323,5 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **Header and pill:** Home, Workspace, Projects and Library, without More. The Ask or search pill (`AiSearchPill`) replaces the round button on every page but Home. Ctrl+K does nothing while someone types.
 - **Tests:** `tests/e2e/home-and-ai.spec.ts`, `tests/unit/ai-session.test.ts`, `tests/integration/ask-attachments-and-pins.test.ts`. The test server has a stand-in for the AI service that is off unless a test turns it on.
 - **Checked:** types, lint, 316 unit, 142 integration, 17 security tests, every browser suite, the packed desktop app. Pictures: `audit-output/HOME-AND-AI-2026-12-25`.
-- **Next:** the walk goes on with Boards, Chat, Library, People, Contacts, Settings and Help.
+- **Boards (page 11) and pins:** UX items 37 to 39. `freePlace.ts` finds the place of a new item. `tests/e2e/boards-page.spec.ts`.
+- **Next:** the walk goes on with Chat, Library, People, Contacts, Settings and Help.

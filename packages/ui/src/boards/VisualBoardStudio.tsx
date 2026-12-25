@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BoardBackgroundStyle,
   BoardCanvasItem,
@@ -16,8 +16,9 @@ import {
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { ArrowLeft, CloseIcon } from '../components/Icons';
-import { Dialog, PopoverMenu } from '../components/Overlays';
+import { Dialog, PopoverMenu, type MenuItem } from '../components/Overlays';
 import type { BoardPickerItem } from './BoardsWorkspace';
+import { freePlace, type Box } from './freePlace';
 import { RecordPicker } from './RecordPicker';
 import { showToast as showMessage } from '../components/Toast';
 import { STICKY_COLORS, VisualBoardCardRenderer } from './VisualBoardCardRenderer';
@@ -102,24 +103,24 @@ const TOOLBAR_ITEMS: Array<{
   defaultPayload: Record<string, unknown>;
 }> = [
   { kind: 'note', label: 'Note', icon: <FormOutlined />, defaultWidth: 260, defaultPayload: { title: '', content: '' } },
-  { kind: 'sticky_note', label: 'Sticky', icon: <SnippetsOutlined />, defaultWidth: 220, defaultPayload: { text: '', color: '#FFF4C4' } },
+  { kind: 'sticky_note', label: 'Coloured note', icon: <SnippetsOutlined />, defaultWidth: 220, defaultPayload: { text: '', color: '#FFF4C4' } },
   { kind: 'text', label: 'Text', icon: <FontSizeOutlined />, defaultWidth: 260, defaultPayload: { text: 'Heading', fontSize: 22, bold: true } },
-  { kind: 'todo_list', label: 'To-do', icon: <CheckSquareOutlined />, defaultWidth: 260, defaultPayload: { title: 'Checklist', items: [] } },
+  { kind: 'todo_list', label: 'Checklist', icon: <CheckSquareOutlined />, defaultWidth: 260, defaultPayload: { title: 'Checklist', items: [] } },
   { kind: 'column', label: 'Section', icon: <InsertRowRightOutlined />, defaultWidth: 300, defaultPayload: { title: 'Section', color: '#F7F8FA', collapsed: false } },
-  { kind: 'nested_board', label: 'Board', icon: <AppstoreOutlined />, defaultWidth: 240, defaultPayload: { title: 'New Sub-Board', coverColor: '#5046C8' } },
+  { kind: 'nested_board', label: 'Board inside', icon: <AppstoreOutlined />, defaultWidth: 240, defaultPayload: { title: 'New Sub-Board', coverColor: '#5046C8' } },
   { kind: 'connector', label: 'Arrow', icon: <RiseOutlined />, defaultWidth: 180, defaultPayload: {} },
   { kind: 'image', label: 'Image', icon: <PictureOutlined />, defaultWidth: 280, defaultPayload: { src: '', caption: '' } },
   { kind: 'file_ref', label: 'File', icon: <FileOutlined />, defaultWidth: 260, defaultPayload: { fileName: 'Drawing.dwg', sourcePath: 'Connected storage' } },
   { kind: 'folder_ref', label: 'Folder', icon: <FolderOutlined />, defaultWidth: 260, defaultPayload: { fileName: 'Project Folder', sourcePath: 'Connected folder' } },
-  { kind: 'link', label: 'Link', icon: <LinkOutlined />, defaultWidth: 270, defaultPayload: { url: 'https://', title: 'Reference Link' } },
-  { kind: 'swatch', label: 'Swatch', icon: <BgColorsOutlined />, defaultWidth: 200, defaultPayload: { hex: '#5046C8', name: 'Studio Indigo', description: '' } },
+  { kind: 'link', label: 'Web link', icon: <LinkOutlined />, defaultWidth: 270, defaultPayload: { url: 'https://', title: 'Reference Link' } },
+  { kind: 'swatch', label: 'Colour', icon: <BgColorsOutlined />, defaultWidth: 200, defaultPayload: { hex: '#5046C8', name: 'Studio Indigo', description: '' } },
   { kind: 'table', label: 'Table', icon: <TableOutlined />, defaultWidth: 440, defaultPayload: { title: 'Schedule / Budget', headers: ['Item', 'Qty', 'Rate', 'Total'], rows: [['Timber Cladding', '10', '120', '=B1*C1'], ['Total', '', '', '=SUM(D1:D1)']] } },
   { kind: 'drawing', label: 'Sketch', icon: <HighlightOutlined />, defaultWidth: 340, defaultHeight: 240, defaultPayload: { title: 'Concept Sketch', strokes: [] } },
   { kind: 'shape', label: 'Shape', icon: <BorderOutlined />, defaultWidth: 180, defaultHeight: 96, defaultPayload: { shapeType: 'rounded_rect', label: 'Zone', fillColor: '#F3F2FC', strokeColor: '#5046C8' } },
-  { kind: 'document', label: 'Doc', icon: <FileTextOutlined />, defaultWidth: 360, defaultPayload: { title: 'Brief Document', content: '' } },
+  { kind: 'document', label: 'Long text', icon: <FileTextOutlined />, defaultWidth: 360, defaultPayload: { title: 'Brief Document', content: '' } },
   { kind: 'video', label: 'Video', icon: <VideoCameraOutlined />, defaultWidth: 300, defaultPayload: { title: 'Video Reference', url: '' } },
   { kind: 'audio', label: 'Audio', icon: <SoundOutlined />, defaultWidth: 280, defaultPayload: { title: 'Audio Note', url: '' } },
-  { kind: 'map', label: 'Map', icon: <EnvironmentOutlined />, defaultWidth: 300, defaultPayload: { title: 'Site Pin', address: '', lat: 37.7955, lng: -122.3937 } },
+  { kind: 'map', label: 'Place', icon: <EnvironmentOutlined />, defaultWidth: 300, defaultPayload: { title: 'Site Pin', address: '', lat: 37.7955, lng: -122.3937 } },
   { kind: 'comment_pin', label: 'Comment', icon: <CommentOutlined />, defaultWidth: 220, defaultPayload: { text: '' } }
 ];
 
@@ -144,6 +145,14 @@ function getCardCenter(item: BoardCanvasItem): { x: number; y: number } {
 
 /** The five used most, beside Select. The others are under More (UX-131). */
 const MAIN_TOOLS: ToolKind[] = ['image', 'note', 'column', 'text'];
+/** The others, by what a person wants to do. */
+const MORE_TOOLS: Array<{ heading: string; kinds: ToolKind[] }> = [
+  { heading: 'Write', kinds: ['sticky_note', 'todo_list', 'document', 'comment_pin', 'table'] },
+  { heading: 'Files, links and Boards', kinds: ['file_ref', 'folder_ref', 'link', 'nested_board', 'video', 'audio', 'map'] },
+  { heading: 'Draw', kinds: ['connector', 'shape', 'drawing', 'swatch'] }
+];
+/** How tall an item is before it is drawn, near enough to find a free place for it. */
+const USUAL_HEIGHT: Partial<Record<BoardCanvasItemKind, number>> = { column: 170, table: 220, document: 190, image: 200, video: 200, map: 220, drawing: 240, todo_list: 150 };
 
 const ToolButton: React.FC<{ testId: string; label: string; icon: React.ReactNode; title?: string; pressed?: boolean; onClick: () => void; onDragStart?: (event: React.DragEvent<HTMLElement>) => void }> = ({ testId, label, icon, title, pressed, onClick, onDragStart }) => (
   <AntButton type="text" className="cw-board-tool" data-testid={testId} title={title} aria-pressed={pressed} draggable={Boolean(onDragStart)} onDragStart={onDragStart} onClick={onClick}>
@@ -255,6 +264,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
 
   // Search within Board
   const [boardSearch, setBoardSearch] = useState('');
+  const [finding, setFinding] = useState(false);
   // Unsorted quick capture
   const [unsortedQuickText, setUnsortedQuickText] = useState('');
   // Comments input
@@ -352,6 +362,26 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
     [viewport]
   );
 
+  /** What lies on the Board now, with its real height on the screen. */
+  const takenPlaces = (): Box[] => canvasItems.map((item) => {
+    const element = canvasWrapRef.current?.querySelector<HTMLElement>(`[data-testid="canvas-item-${item.id}"]`);
+    return { x: item.x, y: item.y, width: element?.offsetWidth ?? item.width, height: element?.offsetHeight ?? item.height ?? USUAL_HEIGHT[item.kind] ?? 120 };
+  });
+  /** A free place for something new, in view where there is one. `also` is what was added a moment ago. */
+  const placeFor = (kind: BoardCanvasItemKind, also: Box[] = [], width = TOOLBAR_ITEMS.find((tool) => tool.kind === kind)?.defaultWidth ?? 260): Box => {
+    const rect = canvasWrapRef.current?.getBoundingClientRect();
+    const size = { width, height: USUAL_HEIGHT[kind] ?? 120 };
+    const seen = { x: -viewport.x / viewport.zoom, y: -viewport.y / viewport.zoom, width: (rect?.width ?? 900) / viewport.zoom, height: ((rect?.height ?? 600) - 60) / viewport.zoom };
+    const at = freePlace([...takenPlaces(), ...also], size, seen);
+    // When the part on screen is full, the Board moves to where the new item is.
+    if (rect && (at.y + size.height > seen.y + seen.height || at.x < seen.x || at.x + size.width > seen.x + seen.width)) {
+      setViewport((v) => ({ ...v, x: Math.round(rect.width / 2 - (at.x + size.width / 2) * v.zoom), y: Math.round(rect.height / 2 - (at.y + size.height / 2) * v.zoom) }));
+    }
+    return { ...at, ...size };
+  };
+  const placeNow = useRef(placeFor);
+  placeNow.current = placeFor;
+
   const fitToContent = useCallback(() => {
     const rect = canvasWrapRef.current?.getBoundingClientRect();
     if (!rect || canvasItems.length === 0) {
@@ -411,15 +441,13 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
 
       if (kind === 'file_ref' && !overrides?.payload && onPickNativeFile) {
         const picked = await onPickNativeFile();
-        if (picked) {
-          payload = { fileName: picked.fileName, sourcePath: picked.sourcePath, sourceIdentityId: picked.sourceIdentityId };
-        }
+        if (!picked) return;
+        payload = { fileName: picked.fileName, sourcePath: picked.sourcePath, sourceIdentityId: picked.sourceIdentityId };
       }
       if (kind === 'folder_ref' && !overrides?.payload && onPickNativeFolder) {
         const picked = await onPickNativeFolder();
-        if (picked) {
-          payload = { fileName: picked.folderName, sourcePath: picked.sourcePath, sourceIdentityId: picked.sourceIdentityId };
-        }
+        if (!picked) return;
+        payload = { fileName: picked.folderName, sourcePath: picked.sourcePath, sourceIdentityId: picked.sourceIdentityId };
       }
 
       pushUndo(items);
@@ -599,7 +627,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         const reader = new FileReader();
         reader.onload = () => {
           if (typeof reader.result === 'string') {
-            void spawnItem('image', 180 - viewport.x, 140 - viewport.y, {
+            const at = placeNow.current('image');
+            void spawnItem('image', at.x, at.y, {
               payload: { src: reader.result, caption: imgFile.name }
             });
           }
@@ -611,7 +640,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
       if (!text) return;
       if (/^https?:\/\/\S+$/i.test(text)) {
         e.preventDefault();
-        void spawnItem('link', 180 - viewport.x, 140 - viewport.y, {
+        const at = placeNow.current('link');
+        void spawnItem('link', at.x, at.y, {
           payload: { url: text, title: text }
         });
       }
@@ -883,8 +913,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           }
           return;
         }
-        const offset = (canvasItems.length % 6) * 28;
-        void spawnItem(kind, Math.round((140 - viewport.x) / viewport.zoom) + offset, Math.round((100 - viewport.y) / viewport.zoom) + offset);
+        const at = placeFor(kind);
+        void spawnItem(kind, at.x, at.y);
   };
 
   // Search matches on current board
@@ -909,6 +939,83 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             backgroundPosition: `${viewport.x}px ${viewport.y}px`
           }
         : {};
+
+  const selectionBar = useRef<HTMLDivElement>(null);
+  // Beside what is chosen, above it where there is room. It lies on the Board, so nothing moves when it comes or goes.
+  useLayoutEffect(() => {
+    const bar = selectionBar.current, wrap = canvasWrapRef.current;
+    if (!bar || !wrap) return;
+    const area = wrap.getBoundingClientRect();
+    const chosen = selectedIds.flatMap((id) => { const box = wrap.querySelector(`[data-testid="canvas-item-${id}"]`)?.getBoundingClientRect(); return box ? [box] : []; });
+    let left = (area.width - bar.offsetWidth) / 2, top = 8;
+    if (chosen.length) {
+      const above = Math.min(...chosen.map((box) => box.top)) - area.top - bar.offsetHeight - 10, below = Math.max(...chosen.map((box) => box.bottom)) - area.top + 10;
+      left = (Math.min(...chosen.map((box) => box.left)) + Math.max(...chosen.map((box) => box.right))) / 2 - area.left - bar.offsetWidth / 2;
+      top = above >= 8 ? above : below + bar.offsetHeight <= area.height - 8 ? below : 8;
+    }
+    bar.style.left = `${Math.max(8, Math.min(left, area.width - bar.offsetWidth - 8))}px`;
+    bar.style.top = `${Math.max(8, Math.min(top, area.height - bar.offsetHeight - 8))}px`;
+  });
+
+  const saveCopy = (ending: string, mime: string, write: (board: VisualBoardWorkspacePayload) => string) => {
+    setExportOpen(false);
+    downloadBlob(`${workspace.board.name}.${ending}`, write({ ...workspace, items, connectors }), mime);
+    showToast('The copy is saved in your downloads');
+  };
+  const setBackground = (backgroundStyle: BoardBackgroundStyle) => void onUpdateBoardMeta(workspace.board.id, { backgroundStyle });
+  const toggleDrawer = (drawer: 'unsorted' | 'comments') => { setUnsortedOpen(drawer === 'unsorted' && !unsortedOpen); setCommentsOpen(drawer === 'comments' && !commentsOpen); };
+  /** What is not needed all the time waits here, so the Board keeps the room. */
+  const boardMenu: MenuItem[] = [
+    { id: 'find', label: 'Find on this Board…', onSelect: () => setFinding(true) },
+    { id: 'comments', label: `Comments (${workspace.comments.length})`, testId: 'board-comments-btn', onSelect: () => toggleDrawer('comments') },
+    { id: 'unsorted', label: `Set aside (${unsortedItems.length})`, testId: 'toggle-unsorted-btn', onSelect: () => toggleDrawer('unsorted') },
+    { id: 'present', label: 'Show full screen', group: 'show', testId: 'board-present-btn', onSelect: () => { setSelectedIds([]); setPresentationMode(true); } },
+    { id: 'export', label: 'Save a copy or print…', group: 'show', testId: 'board-export-btn', onSelect: () => setExportOpen(true) },
+    ...(canEdit ? [
+      { id: 'template', label: 'Save as template…', group: 'show', onSelect: () => setTemplateSaveOpen(true) },
+      ...([['dots', 'Dots'], ['grid', 'Grid'], ['plain', 'Plain']] as Array<[BoardBackgroundStyle, string]>).map(([id, label], index) => (
+        { id, label, group: 'background', heading: index ? undefined : 'Background', current: workspace.board.backgroundStyle === id, onSelect: () => setBackground(id) }))
+    ] : [])
+  ];
+  const one = selectedItems.length === 1 ? selectedItems[0]! : null;
+  const copyInSecondPlace = (item: BoardCanvasItem) => {
+    const syncId = item.syncedNoteGroupId ?? crypto.randomUUID();
+    const at = placeFor(item.kind, [], item.width);
+    void onUpdateItem(workspace.board.id, item.id, { syncedNoteGroupId: syncId });
+    void spawnItem(item.kind, at.x, at.y, { width: item.width, syncedNoteGroupId: syncId, payload: { ...item.payload } });
+    setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, syncedNoteGroupId: syncId } : x)));
+    showToast('The same Note is now here too. A change in one changes both.');
+  };
+  const setAside = (id: string) => {
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, inUnsorted: true, parentColumnId: null } : i)));
+    setSelectedIds([]);
+    void onUpdateItem(workspace.board.id, id, { inUnsorted: true, parentColumnId: null });
+    setCommentsOpen(false);
+    setUnsortedOpen(true);
+  };
+  const setLocked = (id: string, locked: boolean) => {
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, locked } : i)));
+    void onUpdateItem(workspace.board.id, id, { locked });
+  };
+  const oneMenu: MenuItem[] = one ? [
+    { id: 'front', label: 'Bring to the front', onSelect: () => void handleLayerChange('front') },
+    { id: 'back', label: 'Send to the back', onSelect: () => void handleLayerChange('back') },
+    { id: 'lock', label: one.locked ? 'Unlock' : 'Lock in place', onSelect: () => setLocked(one.id, !one.locked) },
+    ...(['note', 'text', 'document'].includes(one.kind) ? [{ id: 'synced', label: 'Show in a second place', note: 'A change in one changes both', group: 'move', onSelect: () => copyInSecondPlace(one) }] : []),
+    { id: 'aside', label: 'Set aside', note: 'Off the Board, kept for later', group: 'move', onSelect: () => setAside(one.id) },
+    ...(allBoards.length > 1 ? [{ id: 'move', label: 'Move to another Board…', group: 'move', onSelect: () => setMoveBoardOpen(true) }] : [])
+  ] : [];
+  const grouped = selectedItems.length > 1 && selectedItems.every((i) => i.groupId && i.groupId === selectedItems[0]!.groupId);
+  const toggleGroup = () => {
+    const nextGroupId = grouped ? null : crypto.randomUUID();
+    setItems((prev) => prev.map((i) => (selectedIds.includes(i.id) ? { ...i, groupId: nextGroupId } : i)));
+    void onBatchUpdateItems(workspace.board.id, selectedIds.map((id) => ({ id, groupId: nextGroupId })));
+  };
+  const changeArrow = (patch: Partial<BoardConnectorItem>) => {
+    const id = selectedConnector!.id;
+    setConnectors((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+    void onUpdateConnector(workspace.board.id, id, patch as Record<string, unknown>);
+  };
 
   const renderCardFrame = (item: BoardCanvasItem, inColumn = false) => {
     const isSel = selectedIds.includes(item.id);
@@ -1013,9 +1120,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           boxShadow:
             item.kind === 'text' || item.kind === 'shape' || item.kind === 'sticky_note'
               ? undefined
-              : isSel
-                ? '0 6px 20px var(--cw-selection-hover)'
-                : 'var(--cw-shadow-sm)',
+              : 'var(--cw-shadow-sm)',
           cursor: item.locked ? 'default' : inColumn ? 'grab' : 'move',
           userSelect: 'none'
         }}
@@ -1136,342 +1241,75 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
   return (
     <div
       data-testid="visual-board-studio"
-      style={{
-        position: presentationMode ? 'fixed' : 'relative',
-        inset: presentationMode ? 0 : undefined,
-        zIndex: presentationMode ? 90 : 1,
-        height: presentationMode ? '100vh' : 'calc(100vh - 118px)',
-        minHeight: '560px',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'var(--cw-bg-canvas)',
-        border: presentationMode ? 'none' : '1px solid var(--cw-border-subtle)',
-        borderRadius: presentationMode ? 0 : '12px',
-        overflow: 'hidden'
-      }}
+      className="cw-board-studio"
+      data-presenting={presentationMode || undefined}
     >
-      {/* Compact Board Header */}
-      <header
-        data-testid="visual-board-header"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-          padding: '8px 12px',
-          background: 'var(--cw-bg-surface)',
-          borderBottom: '1px solid var(--cw-border-subtle)',
-          zIndex: 20
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          {!presentationMode ? (
-            <Button variant="ghost" onClick={onBackToBoardsHome} data-testid="board-back-home">
-              <ArrowLeft size={14} /> Boards
-            </Button>
-          ) : (
-            <Button variant="secondary" onClick={() => setPresentationMode(false)} data-testid="exit-presentation">
-              Exit Presentation (Esc)
-            </Button>
-          )}
-          {workspace.breadcrumbs.length > 1 ? (
-            <nav aria-label="Board breadcrumbs" style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-              {workspace.breadcrumbs.slice(0, -1).map((bc) => (
-                <React.Fragment key={bc.id}>
-                  <AntButton type="text" onClick={() => onOpenBoard(bc.id)}>
-                    {bc.name}
-                  </AntButton>
-                  <span>/</span>
-                </React.Fragment>
-              ))}
-            </nav>
-          ) : null}
+      {/* One row, so the Board keeps the room */}
+      <header data-testid="visual-board-header" className="cw-board-header">
+        {presentationMode ? (
+          <Button variant="secondary" onClick={() => setPresentationMode(false)} data-testid="exit-presentation">Leave full screen (Esc)</Button>
+        ) : (
+          <Button variant="ghost" onClick={onBackToBoardsHome} data-testid="board-back-home" aria-label="Back to Boards" title="Back to Boards"><ArrowLeft size={14} /><span className="cw-board-wide">Boards</span></Button>
+        )}
+        {workspace.breadcrumbs.length > 1 ? (
+          <nav aria-label="Boards around this one" className="cw-board-wide">
+            {workspace.breadcrumbs.slice(0, -1).map((bc) => <React.Fragment key={bc.id}><AntButton type="text" size="small" onClick={() => onOpenBoard(bc.id)}>{bc.name}</AntButton><span aria-hidden="true">/</span></React.Fragment>)}
+          </nav>
+        ) : null}
+        <Input
+          type="text"
+          aria-label="Board name"
+          data-testid="visual-board-title-input"
+          className="cw-board-name"
+          readOnly={!canEdit || presentationMode}
+          value={boardName}
+          onChange={(e) => setBoardName(e.target.value)}
+          onBlur={() => {
+            if (canEdit && boardName.trim() && boardName.trim() !== workspace.board.name) {
+              void onUpdateBoardMeta(workspace.board.id, { name: boardName.trim() });
+            }
+          }}
+          variant="borderless"
+        />
+        {finding && !presentationMode ? (
           <Input
-            type="text"
-            aria-label="Board name"
-            data-testid="visual-board-title-input"
-            readOnly={!canEdit || presentationMode}
-            value={boardName}
-            onChange={(e) => setBoardName(e.target.value)}
-            onBlur={() => {
-              if (canEdit && boardName.trim() && boardName.trim() !== workspace.board.name) {
-                void onUpdateBoardMeta(workspace.board.id, { name: boardName.trim() });
-              }
+            type="search"
+            autoFocus
+            allowClear
+            className="cw-board-find"
+            data-escape="self"
+            aria-label="Find on this Board"
+            placeholder="Find on this Board"
+            value={boardSearch}
+            onChange={(e) => setBoardSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && searchMatches[0]) focusItem(searchMatches[0]);
+              if (e.key === 'Escape') { e.stopPropagation(); setBoardSearch(''); setFinding(false); }
             }}
-            variant="borderless" style={{ fontWeight: 700, fontSize: '15px', width: '200px' }}
           />
-          {workspace.board.sharingMode === 'shared' ? (
-            <span style={{ fontSize: '11px', padding: '2px 7px', borderRadius: '99px', background: 'var(--cw-success-bg)', color: 'var(--cw-success-text)', fontWeight: 600 }}>
-              Shared
-            </span>
-          ) : null}
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
-          {!presentationMode ? (
-            <>
-              <Input
-                type="search"
-                aria-label="Search this board"
-                placeholder="Search board…"
-                value={boardSearch}
-                onChange={(e) => setBoardSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && searchMatches[0]) focusItem(searchMatches[0]);
-                }}
-                style={{ width: '140px', fontSize: '12px' }}
-              />
-              <Button variant="ghost" disabled={!canEdit || undoStack.length === 0} onClick={() => void handleUndo()} title="Undo (Ctrl+Z)" aria-label="Undo">
-                <UndoOutlined />
-              </Button>
-              <Button variant="ghost" disabled={!canEdit || redoStack.length === 0} onClick={() => void handleRedo()} title="Redo (Ctrl+Y)" aria-label="Redo">
-                <RedoOutlined />
-              </Button>
-            </>
-          ) : null}
-
-          {/* Zoom Controls */}
-          <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--cw-border-subtle)', borderRadius: '6px', overflow: 'hidden' }}>
-            <AntButton type="text" aria-label="Zoom out" onClick={() => setViewport((v) => ({ ...v, zoom: Math.max(0.25, Number((v.zoom - 0.15).toFixed(2))) }))}>−</AntButton>
-            <AntButton type="text" aria-label="Reset zoom to 100%" onClick={() => setViewport((v) => ({ ...v, zoom: 1 }))} style={{ minWidth: '42px' }}>{Math.round(viewport.zoom * 100)}%</AntButton>
-            <AntButton type="text" aria-label="Zoom in" onClick={() => setViewport((v) => ({ ...v, zoom: Math.min(2.5, Number((v.zoom + 0.15).toFixed(2))) }))}>+</AntButton>
-            <AntButton type="text" onClick={fitToContent}>Fit</AntButton>
+        ) : null}
+        {!presentationMode ? (
+          <div className="cw-board-actions">
+            {canEdit ? (
+              <>
+                <Button variant="ghost" disabled={undoStack.length === 0} onClick={() => void handleUndo()} title="Undo (Ctrl+Z)" aria-label="Undo"><UndoOutlined /></Button>
+                <Button variant="ghost" disabled={redoStack.length === 0} onClick={() => void handleRedo()} title="Redo (Ctrl+Y)" aria-label="Redo"><RedoOutlined /></Button>
+              </>
+            ) : null}
+            <Button variant="secondary" onClick={() => setShareOpen(true)} data-testid="board-share-btn">{workspace.board.sharingMode === 'shared' ? 'Shared' : 'Share'}</Button>
+            <PopoverMenu triggerLabel="⋯" ariaLabel="Board options" triggerTestId="board-menu" items={boardMenu} />
           </div>
-
-          {!presentationMode ? (
-            <>
-              <Button
-                variant={unsortedOpen ? 'primary' : 'secondary'}
-                data-testid="toggle-unsorted-btn"
-                onClick={() => {
-                  setUnsortedOpen((o) => !o);
-                  setCommentsOpen(false);
-                }}
-              >
-                Unsorted ({unsortedItems.length})
-              </Button>
-              <Button
-                variant={commentsOpen ? 'primary' : 'secondary'}
-                onClick={() => {
-                  setCommentsOpen((o) => !o);
-                  setUnsortedOpen(false);
-                }}
-              >
-                Comments ({workspace.comments.length})
-              </Button>
-              <Button variant="secondary" onClick={() => setShareOpen(true)} data-testid="board-share-btn">
-                Share
-              </Button>
-              <Button variant="secondary" onClick={() => setExportOpen((o) => !o)} data-testid="board-export-btn">
-                Export
-              </Button>
-              <Button variant="secondary" onClick={() => setPresentationMode(true)} data-testid="board-present-btn">
-                Present
-              </Button>
-              {canEdit ? (
-                <Button variant="ghost" onClick={() => setTemplateSaveOpen(true)} title="Save layout as reusable template">
-                  Save Template
-                </Button>
-              ) : null}
-            </>
-          ) : null}
-        </div>
+        ) : null}
       </header>
 
-      {/* Contextual Editing Toolbar (visible ONLY when objects or a connector are selected) */}
-      {!presentationMode && canEdit && (selectedItems.length > 0 || selectedConnector) ? (
-        <div
-          data-testid="visual-board-context-toolbar"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            background: 'var(--cw-bg-subtle)',
-            borderBottom: '1px solid var(--cw-border-subtle)',
-            fontSize: '12px',
-            zIndex: 18
-          }}
-        >
-          {selectedConnector ? (
-            <>
-              <strong>Connector:</strong>
-              {(['straight', 'curved', 'elbow'] as const).map((ct) => (
-                <Button
-                  key={ct}
-                  variant={selectedConnector.curveType === ct ? 'primary' : 'secondary'}
-                  onClick={() => {
-                    setConnectors((prev) => prev.map((c) => (c.id === selectedConnector.id ? { ...c, curveType: ct } : c)));
-                    void onUpdateConnector(workspace.board.id, selectedConnector.id, { curveType: ct });
-                  }}
-                >
-                  {ct}
-                </Button>
-              ))}
-              {(['solid', 'dashed', 'dotted'] as const).map((ls) => (
-                <Button
-                  key={ls}
-                  variant={selectedConnector.lineStyle === ls ? 'primary' : 'secondary'}
-                  onClick={() => {
-                    setConnectors((prev) => prev.map((c) => (c.id === selectedConnector.id ? { ...c, lineStyle: ls } : c)));
-                    void onUpdateConnector(workspace.board.id, selectedConnector.id, { lineStyle: ls });
-                  }}
-                >
-                  {ls}
-                </Button>
-              ))}
-              <Input
-                type="text"
-                placeholder="Arrow label…"
-                value={selectedConnector.label}
-                onChange={(e) => {
-                  const lbl = e.target.value;
-                  setConnectors((prev) => prev.map((c) => (c.id === selectedConnector.id ? { ...c, label: lbl } : c)));
-                  void onUpdateConnector(workspace.board.id, selectedConnector.id, { label: lbl });
-                }}
-                style={{ fontSize: '12px' }}
-              />
-              <Button variant="secondary" onClick={() => void handleDeleteSelected()}>
-                Delete Arrow
-              </Button>
-            </>
-          ) : selectedItems.length === 1 ? (
-            <>
-              <strong>{selectedItems[0]!.kind.replace(/_/g, ' ')}:</strong>
-              {selectedItems[0]!.kind === 'sticky_note' ? (
-                <div style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-                  {STICKY_COLORS.map((c) => (
-                    <button
-                      key={c.value}
-                      type="button"
-                      title={c.label}
-                      onClick={() => handleUpdatePayload(selectedItems[0]!.id, { color: c.value })}
-                      style={{
-                        width: '18px',
-                        height: '18px',
-                        borderRadius: '50%',
-                        border: selectedItems[0]!.payload.color === c.value ? '2px solid var(--cw-selection)' : '1px solid var(--cw-border-separation)',
-                        background: c.value,
-                        cursor: 'pointer'
-                      }}
-                    />
-                  ))}
-                </div>
-              ) : null}
-              {(selectedItems[0]!.kind === 'note' || selectedItems[0]!.kind === 'text' || selectedItems[0]!.kind === 'document') ? (
-                <>
-                  <Button variant="secondary" onClick={() => handleUpdatePayload(selectedItems[0]!.id, { bold: !selectedItems[0]!.payload.bold })}>
-                    <strong>B</strong>
-                  </Button>
-                  <Button variant="secondary" onClick={() => handleUpdatePayload(selectedItems[0]!.id, { italic: !selectedItems[0]!.payload.italic })}>
-                    <em>I</em>
-                  </Button>
-                  <Button variant="secondary" onClick={() => {
-                    const syncId = selectedItems[0]!.syncedNoteGroupId ?? crypto.randomUUID();
-                    void onUpdateItem(workspace.board.id, selectedItems[0]!.id, { syncedNoteGroupId: syncId });
-                    void spawnItem(selectedItems[0]!.kind, selectedItems[0]!.x + 36, selectedItems[0]!.y + 36, {
-                      width: selectedItems[0]!.width,
-                      syncedNoteGroupId: syncId,
-                      payload: { ...selectedItems[0]!.payload }
-                    });
-                    setItems((prev) => prev.map((x) => (x.id === selectedItems[0]!.id ? { ...x, syncedNoteGroupId: syncId } : x)));
-                    showToast('The same Note is now here too');
-                  }}>
-                    Create Synced Copy
-                  </Button>
-                </>
-              ) : null}
-              {selectedItems[0]!.kind === 'shape' ? (
-                <>
-                  {(['rounded_rect', 'rect', 'circle'] as const).map((st) => (
-                    <Button key={st} variant="secondary" onClick={() => handleUpdatePayload(selectedItems[0]!.id, { shapeType: st })}>
-                      {st === 'rounded_rect' ? 'Rounded' : st === 'rect' ? 'Square' : 'Circle'}
-                    </Button>
-                  ))}
-                </>
-              ) : null}
-              <Button variant="secondary" onClick={() => void handleLayerChange('front')}>Front</Button>
-              <Button variant="secondary" onClick={() => void handleLayerChange('back')}>Back</Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const nextLocked = !selectedItems[0]!.locked;
-                  setItems((prev) => prev.map((i) => (i.id === selectedItems[0]!.id ? { ...i, locked: nextLocked } : i)));
-                  void onUpdateItem(workspace.board.id, selectedItems[0]!.id, { locked: nextLocked });
-                }}
-              >
-                {selectedItems[0]!.locked ? 'Unlock' : 'Lock'}
-              </Button>
-              <Button variant="secondary" onClick={() => void handleDuplicateSelected()}>Duplicate</Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const id = selectedItems[0]!.id;
-                  setItems((prev) => prev.map((i) => (i.id === id ? { ...i, inUnsorted: true, parentColumnId: null } : i)));
-                  setSelectedIds([]);
-                  void onUpdateItem(workspace.board.id, id, { inUnsorted: true, parentColumnId: null });
-                  setUnsortedOpen(true);
-                }}
-              >
-                Send to Unsorted
-              </Button>
-              {allBoards.length > 1 ? (
-                <Button variant="secondary" onClick={() => setMoveBoardOpen(true)}>Move to Board…</Button>
-              ) : null}
-              <Button variant="secondary" onClick={() => void handleDeleteSelected()}>Remove</Button>
-            </>
-          ) : (
-            <>
-              <strong>{selectedItems.length} selected:</strong>
-              <Button variant="secondary" onClick={() => void applyAlignment('left')}>Align Left</Button>
-              <Button variant="secondary" onClick={() => void applyAlignment('center')}>Center</Button>
-              <Button variant="secondary" onClick={() => void applyAlignment('top')}>Align Top</Button>
-              {selectedItems.length >= 3 ? (
-                <>
-                  <Button variant="secondary" onClick={() => void applyDistribution('horizontal')}>Distribute H</Button>
-                  <Button variant="secondary" onClick={() => void applyDistribution('vertical')}>Distribute V</Button>
-                </>
-              ) : null}
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const alreadyGrouped = selectedItems.every((i) => i.groupId && i.groupId === selectedItems[0]!.groupId);
-                  const nextGroupId = alreadyGrouped ? null : crypto.randomUUID();
-                  setItems((prev) => prev.map((i) => (selectedIds.includes(i.id) ? { ...i, groupId: nextGroupId } : i)));
-                  void onBatchUpdateItems(workspace.board.id, selectedIds.map((id) => ({ id, groupId: nextGroupId })));
-                }}
-              >
-                {selectedItems.every((i) => i.groupId && i.groupId === selectedItems[0]!.groupId) ? 'Ungroup' : 'Group'}
-              </Button>
-              <Button variant="secondary" onClick={() => void handleGroupIntoColumn()}>Group into Column</Button>
-              <Button variant="secondary" onClick={() => void handleDeleteSelected()}>Remove Selected</Button>
-            </>
-          )}
-        </div>
-      ) : null}
-
       {/* Main Workspace Body: Left Creation Toolbar + Infinite Canvas + Optional Right Drawer */}
-      <div style={{ flex: 1, display: 'flex', minHeight: 0, position: 'relative' }}>
+      <div className="cw-board-body">
         {/* Left Vertical Milanote-Style Creation Toolbar */}
         {!presentationMode && canEdit ? (
           <aside
             aria-label="Board creation tools"
             data-testid="visual-board-toolbar"
             className="cw-board-tools"
-            style={{
-              width: '82px',
-              flexShrink: 0,
-              background: 'var(--cw-bg-surface)',
-              borderRight: '1px solid var(--cw-border-subtle)',
-              padding: '8px 6px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-              // Above the Board's own header, so the More tools are never cut off by it.
-              zIndex: 21
-            }}
           >
             <ToolButton testId="tool-select" label="Select" icon={<SelectOutlined />} pressed={!connectFromId} onClick={() => setConnectFromId(null)} />
             {onBrowseCwosRecords ? <ToolButton testId="tool-cwos-record" label="Add record" icon={<PlusCircleOutlined />} onClick={() => setCwosPickerOpen(true)} /> : null}
@@ -1480,7 +1318,10 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                 onDragStart={(e) => e.dataTransfer.setData('application/x-cwos-tool', tool.kind)} />
             ))}
             <PopoverMenu triggerLabel="More" align="start" ariaLabel="More tools" triggerTestId="tool-more"
-              items={TOOLBAR_ITEMS.filter((tool) => !MAIN_TOOLS.includes(tool.kind)).map((tool) => ({ id: tool.kind, label: tool.label, icon: tool.icon, testId: `tool-${tool.kind}`, onSelect: () => runTool(tool.kind) }))} />
+              items={MORE_TOOLS.flatMap(({ heading, kinds }) => kinds
+                // Only the desktop app can choose a file. In a browser Add record has the files that are here already.
+                .filter((kind) => (kind === 'file_ref' ? Boolean(onPickNativeFile) : kind === 'folder_ref' ? Boolean(onPickNativeFolder) : true))
+                .map((kind, index) => { const tool = TOOLBAR_ITEMS.find((t) => t.kind === kind)!; return { id: kind, label: tool.label, icon: tool.icon, group: heading, heading: index ? undefined : heading, testId: `tool-${kind}`, onSelect: () => runTool(kind) }; }))} />
           </aside>
         ) : null}
 
@@ -1502,9 +1343,9 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           }}
           onPointerDown={(e) => {
             setContextMenu(null);
-            setExportOpen(false);
-            if (e.button === 1 || (e.button === 0 && e.altKey)) {
-              e.preventDefault();
+            // A finger moves the Board. With a mouse that is the wheel, or Alt and drag.
+            if (e.button === 1 || (e.button === 0 && e.altKey) || e.pointerType === 'touch') {
+              if (e.pointerType === 'touch') { setSelectedIds([]); setSelectedConnectorId(null); } else e.preventDefault();
               setPanState({ startX: e.clientX, startY: e.clientY, origX: viewport.x, origY: viewport.y });
               return;
             }
@@ -1594,6 +1435,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             flex: 1,
             position: 'relative',
             overflow: 'hidden',
+            touchAction: 'none',
             backgroundColor: 'var(--cw-bg-subtle)',
             cursor: panState ? 'grabbing' : connectFromId ? 'crosshair' : 'default',
             ...bgPattern
@@ -1717,89 +1559,63 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             </div>
           ) : null}
 
-          {/* Background style switcher (bottom-left) */}
-          {!presentationMode && canEdit ? (
-            <div
-              style={{
-                position: 'absolute',
-                left: '12px',
-                bottom: '12px',
-                display: 'flex',
-                gap: '4px',
-                background: 'var(--cw-bg-surface)',
-                border: '1px solid var(--cw-border-subtle)',
-                borderRadius: '8px',
-                padding: '4px',
-                zIndex: 12
-              }}
-            >
-              {(['dots', 'grid', 'plain'] as BoardBackgroundStyle[]).map((bg) => (
-                <AntButton type="text" key={bg} onClick={() => void onUpdateBoardMeta(workspace.board.id, { backgroundStyle: bg })} style={{ textTransform: 'capitalize' }}>
-                  {bg}
-                </AntButton>
-              ))}
+          {/* What can be done with what is chosen */}
+          {!presentationMode && canEdit && (selectedItems.length > 0 || selectedConnector) ? (
+            <div ref={selectionBar} role="toolbar" aria-label="Chosen on the Board" data-testid="visual-board-context-toolbar" className="cw-board-selection" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+              {selectedConnector ? (
+                <>
+                  <PopoverMenu triggerLabel="Line" align="start" ariaLabel="Kind of line" items={[
+                    ...([['straight', 'Straight'], ['curved', 'Curved'], ['elbow', 'With corners']] as const).map(([curveType, label], i) => ({ id: curveType, label, group: 'shape', heading: i ? undefined : 'Shape', current: selectedConnector.curveType === curveType, onSelect: () => changeArrow({ curveType }) })),
+                    ...([['solid', 'Full'], ['dashed', 'Dashes'], ['dotted', 'Dots']] as const).map(([lineStyle, label], i) => ({ id: lineStyle, label, group: 'line', heading: i ? undefined : 'Line', current: selectedConnector.lineStyle === lineStyle, onSelect: () => changeArrow({ lineStyle }) }))
+                  ]} />
+                  <Input size="small" aria-label="Words on the arrow" placeholder="Words on the arrow" value={selectedConnector.label} style={{ width: 150 }} onChange={(e) => changeArrow({ label: e.target.value })} />
+                  <Button variant="ghost" onClick={() => void handleDeleteSelected()}>Remove</Button>
+                </>
+              ) : one ? (
+                <>
+                  {one.kind === 'sticky_note' ? STICKY_COLORS.map((c) => (
+                    <button key={c.value} type="button" className="cw-board-colour" title={c.label} aria-label={c.label} aria-pressed={one.payload.color === c.value} style={{ background: c.value }} onClick={() => handleUpdatePayload(one.id, { color: c.value })} />
+                  )) : null}
+                  {one.kind === 'note' || one.kind === 'text' || one.kind === 'document' ? (
+                    <>
+                      <Button variant="ghost" aria-label="Bold" title="Bold" aria-pressed={Boolean(one.payload.bold)} onClick={() => handleUpdatePayload(one.id, { bold: !one.payload.bold })}><strong>B</strong></Button>
+                      <Button variant="ghost" aria-label="Italic" title="Italic" aria-pressed={Boolean(one.payload.italic)} onClick={() => handleUpdatePayload(one.id, { italic: !one.payload.italic })}><em>I</em></Button>
+                    </>
+                  ) : null}
+                  {one.kind === 'shape' ? ([['rounded_rect', 'Rounded'], ['rect', 'Square'], ['circle', 'Circle']] as const).map(([shapeType, label]) => (
+                    <Button key={shapeType} variant="ghost" aria-pressed={one.payload.shapeType === shapeType} onClick={() => handleUpdatePayload(one.id, { shapeType })}>{label}</Button>
+                  )) : null}
+                  <Button variant="ghost" onClick={() => void handleDuplicateSelected()}>Duplicate</Button>
+                  <Button variant="ghost" onClick={() => void handleDeleteSelected()}>Remove</Button>
+                  <PopoverMenu triggerLabel="⋯" ariaLabel="More for this item" triggerTestId="board-selection-more" items={oneMenu} />
+                </>
+              ) : (
+                <>
+                  <span className="cw-board-count">{selectedItems.length} chosen</span>
+                  <PopoverMenu triggerLabel="Line up" align="start" ariaLabel="Line up" items={[
+                    { id: 'left', label: 'Along the left', onSelect: () => void applyAlignment('left') },
+                    { id: 'center', label: 'On one middle line', onSelect: () => void applyAlignment('center') },
+                    { id: 'top', label: 'Along the top', onSelect: () => void applyAlignment('top') },
+                    ...(selectedItems.length >= 3 ? [
+                      { id: 'across', label: 'Same space across', group: 'space', onSelect: () => void applyDistribution('horizontal') },
+                      { id: 'down', label: 'Same space down', group: 'space', onSelect: () => void applyDistribution('vertical') }
+                    ] : [])
+                  ]} />
+                  <Button variant="ghost" onClick={toggleGroup}>{grouped ? 'Ungroup' : 'Group'}</Button>
+                  <Button variant="ghost" onClick={() => void handleGroupIntoColumn()}>Put in a Section</Button>
+                  <Button variant="ghost" onClick={() => void handleDeleteSelected()}>Remove</Button>
+                </>
+              )}
             </div>
           ) : null}
 
-          {/* Export Dropdown Popover */}
-          {exportOpen ? (
-            <div
-              role="menu"
-              data-testid="board-export-menu"
-              style={{
-                position: 'absolute',
-                top: '8px',
-                right: '12px',
-                width: '210px',
-                background: 'var(--cw-bg-surface)',
-                border: '1px solid var(--cw-border-strong)',
-                borderRadius: '8px',
-                boxShadow: 'var(--cw-shadow-md)',
-                padding: '6px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-                zIndex: 40
-              }}
-            >
-              <Button variant="ghost" onClick={() => { setExportOpen(false); handleExportPng(); }}>
-                Export PNG Image
-              </Button>
-              <Button variant="ghost" onClick={() => { setExportOpen(false); window.print(); }}>
-                Print / Save as PDF
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setExportOpen(false);
-                  downloadBlob(`${workspace.board.name}.md`, exportBoardToMarkdown({ ...workspace, items, connectors }), 'text/markdown');
-                  showToast('Downloaded Markdown export');
-                }}
-              >
-                Export Markdown (.md)
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setExportOpen(false);
-                  downloadBlob(`${workspace.board.name}.txt`, exportBoardToPlainText({ ...workspace, items, connectors }), 'text/plain');
-                  showToast('Downloaded Plain Text export');
-                }}
-              >
-                Export Plain Text (.txt)
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setExportOpen(false);
-                  downloadBlob(`${workspace.board.name}.doc`, exportBoardToWordHtml({ ...workspace, items, connectors }), 'application/msword');
-                  showToast('Downloaded Word-compatible (.doc)');
-                }}
-              >
-                Export Word (.doc)
-              </Button>
-            </div>
-          ) : null}
+          {/* How near the Board is, bottom left */}
+          <div className="cw-board-zoom" role="group" aria-label="Zoom" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            <AntButton type="text" size="small" aria-label="Zoom out" onClick={() => setViewport((v) => ({ ...v, zoom: Math.max(0.25, Number((v.zoom - 0.15).toFixed(2))) }))}>−</AntButton>
+            <AntButton type="text" size="small" aria-label="Reset zoom to 100%" title="Back to 100%" onClick={() => setViewport((v) => ({ ...v, zoom: 1 }))} style={{ minWidth: 46 }}>{Math.round(viewport.zoom * 100)}%</AntButton>
+            <AntButton type="text" size="small" aria-label="Zoom in" onClick={() => setViewport((v) => ({ ...v, zoom: Math.min(2.5, Number((v.zoom + 0.15).toFixed(2))) }))}>+</AntButton>
+            <AntButton type="text" size="small" title="Show everything" onClick={fitToContent}>Fit</AntButton>
+          </div>
 
           {/* Toast feedback */}
           {toast ? (
@@ -1828,21 +1644,11 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         {!presentationMode && unsortedOpen ? (
           <aside
             data-testid="board-unsorted-drawer"
-            style={{
-              width: '290px',
-              flexShrink: 0,
-              background: 'var(--cw-bg-surface)',
-              borderLeft: '1px solid var(--cw-border-subtle)',
-              padding: '12px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-              overflowY: 'auto',
-              zIndex: 16
-            }}
+            aria-label="Set aside"
+            className="cw-board-drawer"
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <strong style={{ fontSize: '13.5px' }}>Unsorted ({unsortedItems.length})</strong>
+              <strong style={{ fontSize: '13.5px' }}>Set aside ({unsortedItems.length})</strong>
               <Button variant="ghost" aria-label="Close" onClick={() => setUnsortedOpen(false)}><CloseIcon size={14} /></Button>
             </div>
             {canEdit ? (
@@ -1864,7 +1670,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   type="text"
                   value={unsortedQuickText}
                   onChange={(e) => setUnsortedQuickText(e.target.value)}
-                  placeholder="Quick capture note or URL…"
+                  aria-label="A thought or a link" placeholder="A thought or a link"
                   style={{ flex: 1, fontSize: '12px' }}
                 />
                 <Button type="submit" variant="primary">Add</Button>
@@ -1872,7 +1678,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
             ) : null}
             {unsortedItems.length === 0 ? (
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-                Collect quick thoughts, links, and references here before arranging them on the canvas.
+                Things you want to keep, but not on the Board yet.
               </p>
             ) : (
               unsortedItems.map((u) => (
@@ -1898,13 +1704,12 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                       <Button
                         variant="secondary"
                         onClick={() => {
-                          const x = Math.round((460 - viewport.x) / viewport.zoom) + (canvasItems.length % 5) * 32;
-                          const y = Math.round((320 - viewport.y) / viewport.zoom) + (canvasItems.length % 4) * 28;
+                          const { x, y } = placeFor(u.kind, [], u.width);
                           setItems((prev) => prev.map((i) => (i.id === u.id ? { ...i, inUnsorted: false, x, y } : i)));
                           void onUpdateItem(workspace.board.id, u.id, { inUnsorted: false, x, y });
                         }}
                       >
-                        Place on Canvas
+                        Put on the Board
                       </Button>
                       <Button
                         variant="ghost"
@@ -1927,21 +1732,11 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
         {!presentationMode && commentsOpen ? (
           <aside
             data-testid="board-comments-drawer"
-            style={{
-              width: '310px',
-              flexShrink: 0,
-              background: 'var(--cw-bg-surface)',
-              borderLeft: '1px solid var(--cw-border-subtle)',
-              padding: '12px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-              overflowY: 'auto',
-              zIndex: 16
-            }}
+            aria-label="Comments"
+            className="cw-board-drawer"
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <strong style={{ fontSize: '13.5px' }}>Board Comments ({workspace.comments.length})</strong>
+              <strong style={{ fontSize: '13.5px' }}>Comments ({workspace.comments.length})</strong>
               <Button variant="ghost" aria-label="Close" onClick={() => setCommentsOpen(false)}><CloseIcon size={14} /></Button>
             </div>
             {canComment ? (
@@ -2032,18 +1827,18 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           {contextMenu.itemId ? (
             <>
               <Button variant="ghost" onClick={() => { setContextMenu(null); void handleDuplicateSelected(); }}>Duplicate</Button>
-              <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('front'); }}>Bring to Front</Button>
-              <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('back'); }}>Send to Back</Button>
-              <Button variant="ghost" onClick={() => { setContextMenu(null); setMoveBoardOpen(true); }}>Move to Board…</Button>
+              <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('front'); }}>Bring to the front</Button>
+              <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('back'); }}>Send to the back</Button>
+              <Button variant="ghost" onClick={() => { setContextMenu(null); setMoveBoardOpen(true); }}>Move to another Board…</Button>
               <Button variant="secondary" onClick={() => { setContextMenu(null); void handleDeleteSelected(); }}>Remove from Board</Button>
             </>
           ) : canEdit ? (
             <>
-              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('note', m.canvasX, m.canvasY); }}>Add Note here</Button>
-              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('sticky_note', m.canvasX, m.canvasY); }}>Add Sticky Note here</Button>
-              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('column', m.canvasX, m.canvasY); }}>Add Column here</Button>
-              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('nested_board', m.canvasX, m.canvasY); }}>Add Sub-Board here</Button>
-              <Button variant="ghost" onClick={() => { setContextMenu(null); fitToContent(); }}>Fit Canvas to Content</Button>
+              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('note', m.canvasX, m.canvasY); }}>Add a Note here</Button>
+              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('sticky_note', m.canvasX, m.canvasY); }}>Add a coloured note here</Button>
+              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('column', m.canvasX, m.canvasY); }}>Add a Section here</Button>
+              <Button variant="ghost" onClick={() => { const m = contextMenu; setContextMenu(null); void spawnItem('nested_board', m.canvasX, m.canvasY); }}>Add a Board inside here</Button>
+              <Button variant="ghost" onClick={() => { setContextMenu(null); fitToContent(); }}>Show everything</Button>
             </>
           ) : null}
         </div>
@@ -2108,15 +1903,27 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
 
       {cwosPickerOpen && onBrowseCwosRecords ? (
         <RecordPicker browse={onBrowseCwosRecords} onClose={() => setCwosPickerOpen(false)} onAdd={async (records) => {
-          // Side by side in rows of three, so none hides another.
-          for (const [n, record] of records.entries()) {
-            await spawnItem('cwos_record', Math.round((180 - viewport.x) / viewport.zoom) + (n % 3) * 290, Math.round((140 - viewport.y) / viewport.zoom) + Math.floor(n / 3) * 130, {
+          const added: Box[] = [];
+          for (const record of records) {
+            const at = placeFor('cwos_record', added);
+            added.push(at);
+            await spawnItem('cwos_record', at.x, at.y, {
               sourceTargetKind: record.targetKind, sourceTargetId: record.targetId, sourceProjectId: record.projectId, payload: { label: record.label, targetKind: record.targetKind }
             });
           }
           setCwosPickerOpen(false);
         }} />
       ) : null}
+
+      <Dialog open={exportOpen} title="Save a copy or print" description="The copy is saved on your computer. The Board stays as it is." onClose={() => setExportOpen(false)}>
+        <div data-testid="board-export-menu" className="cw-board-copies">
+          <Button variant="secondary" onClick={() => { setExportOpen(false); handleExportPng(); }}>Picture (.png)</Button>
+          <Button variant="secondary" onClick={() => { setExportOpen(false); window.setTimeout(() => window.print(), 300); }}>Print, or save as PDF</Button>
+          <Button variant="secondary" onClick={() => saveCopy('doc', 'application/msword', exportBoardToWordHtml)}>Word (.doc)</Button>
+          <Button variant="secondary" onClick={() => saveCopy('txt', 'text/plain', exportBoardToPlainText)}>Plain text (.txt)</Button>
+          <Button variant="secondary" onClick={() => saveCopy('md', 'text/markdown', exportBoardToMarkdown)}>Markdown (.md)</Button>
+        </div>
+      </Dialog>
 
       {/* Save as Template Modal */}
       <Dialog open={templateSaveOpen} title="Save Board as Template" description="Files and records are left out of the template." onClose={() => setTemplateSaveOpen(false)}>

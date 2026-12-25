@@ -6,7 +6,7 @@ import { getBrowserOfflineScope, lastSeenStore } from './indexedDbStore';
  * them in its encrypted store, a browser with the other work of this tab. Both belong to one account in one Organisation and
  * go when it signs out. Nothing here is ever sent back or changed.
  */
-const READABLE = /^\/v1\/(schedule|meetings|reminders|contacts|boards|visual-boards|sources|tasks|people\/members|teams|projects|preferences)(\/|\?|$)/;
+const READABLE = /^\/v1\/(schedule|meetings|reminders|contacts|boards|visual-boards|sources|tasks|people\/members|teams|projects|preferences|pins)(\/|\?|$)/;
 const NOT_KEPT = /\/(trash|search|picker-browse|impact|preview|disconnect-preview)(\/|\?|$)|[?&]q=[^&]/;
 export const isKept = (url: string) => READABLE.test(url) && !NOT_KEPT.test(url);
 

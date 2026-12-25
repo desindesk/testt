@@ -915,8 +915,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [userPins, setUserPins] = useState<QuickAccessPinItem[]>([]);
 
   const refreshQuickAccessPins = useCallback(async () => {
-    if (isOffline) return;
     try {
+      // Without a connection this is what the device saw last, so pins do not vanish from the sidebar.
       const res = await webApiClient.listPersonalPins();
       setUserPins(
         res.pins.map((p) => ({
@@ -934,7 +934,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     } catch {
       // Preserve existing state on transient fetch error
     }
-  }, [isOffline]);
+  }, []);
 
   const pinnedProjectIds = useMemo(
     () => new Set(userPins.filter((p) => p.targetKind === 'project').map((p) => p.targetId)),
@@ -3898,7 +3898,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   })), [threads]);
 
   // A tip belongs to the page that is open. It is done once closed, or once the person moves on.
-  const tipPage = route.view === 'my_work' ? route.section
+  const tipPage = route.view === 'my_work' ? (route.section === 'boards' && route.item ? '' : route.section)
     : route.view === 'projects_browser' ? 'projects'
     : route.view === 'project' ? (route.destination === 'work_space' && !route.dashboardOpen ? 'work_space' : '')
     : route.view;
@@ -4414,6 +4414,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     : route.view === 'projects_browser' && route.folder ? () => setRoute({ view: 'projects_browser', folder: subsections.find((x) => x.id === route.folder)?.sectionId }) : undefined;
   /** A Note and a Meeting have their own way back, to their list. */
   const recordOpen = ((route.view === 'project' && (route.destination === 'notes' || route.destination === 'project_meetings') && !route.dashboardOpen && Boolean(route.item)) || (route.view === 'my_work' && route.section === 'meetings' && Boolean(route.item)));
+  /** An open Board fills the page. It has its own name and way back. */
+  const boardOpen = route.view === 'my_work' && route.section === 'boards' && Boolean(activeVisualBoard);
   const pageNav: PageNavProps = { onBack: recordOpen ? undefined : () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onUp: goUp.current, path: pagePath };
   /** Opens a folder of the files on screen. Null is the top. */
   const openFilesAt = (folder: string | null) => {
@@ -6787,8 +6789,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             { label: 'Help', items: [{ id: 'help', label: 'Help & Guides', active: route.view === 'help', onSelect: () => setRoute({ view: 'help' }) }] }
           ]
         } : null}
-        fill={route.view === 'chat'}
-        pageNav={pageNav}
+        fill={route.view === 'chat' || boardOpen}
+        pageNav={boardOpen ? undefined : pageNav}
         activeSidebarSection={!effectiveActivePinId && route.view === 'my_work' ? route.section : null}
         onSelectSidebarSection={(section) => {
           setActivePinId(null);
@@ -6798,7 +6800,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         workspaceActive={!effectiveActivePinId && route.view === 'workspace'}
         quickAccessPins={userPins}
         activePinId={effectiveActivePinId}
-        quickAccessStorageKey={membershipId ? `cwos-quick-access-${membershipId}` : undefined}
         onOpenQuickAccessItem={(pin) => void handleOpenQuickAccessItem(pin)}
         onUnpinQuickAccessItem={(pin) => void handleUnpinQuickAccessItem(pin)}
         onCopyQuickAccessLink={handleCopyQuickAccessLink}

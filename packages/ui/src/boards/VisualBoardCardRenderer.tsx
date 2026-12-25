@@ -1065,10 +1065,10 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                     + Note
                   </Button>
                   <Button onClick={() => onAddCardInColumn(item.id, 'sticky_note')} style={{ flex: 1 }}>
-                    + Sticky
+                    + Coloured
                   </Button>
                   <Button onClick={() => onAddCardInColumn(item.id, 'todo_list')} style={{ flex: 1 }}>
-                    + To-do
+                    + Checklist
                   </Button>
                 </div>
               ) : null}

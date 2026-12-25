@@ -1124,6 +1124,7 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
 .cw-chat-people small { display: block; color: var(--cw-text-secondary); }
 @media (max-width: 1140px) {
   .cw-main-workspace--fill { height: calc(100dvh - var(--cw-header-height) - 42px); }
+  .cw-nonhome-body.cw-nonhome-body:has(.cw-main-workspace--fill) { min-height: 0; }
 }
 @media (max-width: 768px) {
   .cw-chat-message { max-width: 90%; }
@@ -1672,7 +1673,44 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-record-list .ant-checkbox-wrapper { padding: 7px 0; border-bottom: 1px solid var(--cw-border-subtle); }
 .cw-record-list p { margin: 8px 0; color: var(--cw-text-secondary); }
 .cw-project-reach { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; }
+/* An open Board fills the page: one row above it, the tools beside it, and the rest is the Board. */
+.cw-board-studio { display: flex; flex: 1 1 0; flex-direction: column; height: 100%; min-height: 0; background: var(--cw-bg-canvas); overflow: hidden; }
+.cw-board-studio[data-presenting] { position: fixed; inset: 0; z-index: 90; }
+.cw-board-header { display: flex; align-items: center; gap: 6px; flex-shrink: 0; height: 48px; padding: 0 12px 0 8px; border-bottom: 1px solid var(--cw-border-subtle); background: var(--cw-bg-surface); }
+.cw-board-header nav { display: flex; align-items: center; min-width: 0; color: var(--cw-text-secondary); }
+.cw-board-name.ant-input { flex: 1 1 0; min-width: 60px; font-size: 15px; font-weight: 600; text-overflow: ellipsis; }
+.cw-board-find.ant-input-affix-wrapper { flex: 0 1 220px; min-width: 90px; }
+.cw-board-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-inline-start: auto; }
+.cw-board-body { position: relative; display: flex; flex: 1; min-height: 0; }
+/* Above the header of the Board, so More is never cut off by it. */
+.cw-board-tools { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; width: 82px; box-sizing: border-box; padding: 8px 6px; border-inline-end: 1px solid var(--cw-border-subtle); background: var(--cw-bg-surface); overflow-y: auto; z-index: 21; }
 .cw-board-tools .cw-shared-menu.ant-menu { display: grid; grid-template-columns: 1fr 1fr; }
+.cw-board-tools .cw-shared-menu.ant-menu::before, .cw-board-tools .cw-shared-menu.ant-menu::after { display: none; }
+.cw-board-tools .ant-menu-item-divider, .cw-board-tools .ant-menu-item-group { grid-column: 1 / -1; }
+.cw-board-tools .cw-menu-panel { min-width: 300px; }
+.cw-shared-menu .ant-menu-item-group-title { padding: 4px 12px 2px; font-size: 12px; }
+.cw-board-selection { position: absolute; z-index: 1000; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 16px); box-sizing: border-box; padding: 3px; border: 1px solid var(--cw-border-strong); border-radius: var(--cw-radius-md); background: var(--cw-bg-elevated); box-shadow: var(--cw-shadow-md); white-space: nowrap; }
+.cw-board-selection .ant-btn[aria-pressed='true'] { background: var(--cw-selection-bg); }
+.cw-board-count { padding: 0 8px; color: var(--cw-text-secondary); font-size: 13px; }
+.cw-board-colour { width: 20px; height: 20px; margin: 0 2px; border: 1px solid var(--cw-border-separation); border-radius: 50%; cursor: pointer; }
+.cw-board-colour[aria-pressed='true'] { outline: 2px solid var(--cw-selection); outline-offset: 1px; }
+.cw-board-zoom { position: absolute; left: 12px; bottom: 24px; z-index: 12; display: inline-flex; align-items: center; height: 34px; padding: 0 3px; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-md); background: var(--cw-bg-surface); }
+.cw-board-drawer { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; width: 300px; box-sizing: border-box; padding: 12px 12px 76px; border-inline-start: 1px solid var(--cw-border-subtle); background: var(--cw-bg-surface); overflow-y: auto; z-index: 16; }
+.cw-board-copies { display: flex; flex-direction: column; gap: 8px; }
+.cw-board-copies .ant-btn { justify-content: flex-start; }
+@media (max-width: 768px) {
+  .cw-board-wide { display: none !important; }
+  /* The name needs the room. */
+  .cw-board-actions .ant-btn[aria-label='Redo'] { display: none; }
+  .cw-board-body { flex-direction: column-reverse; }
+  /* The tools are one row under the thumb. */
+  .cw-board-tools { flex-direction: row; width: auto; padding: 4px max(4px, env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--cw-border-subtle); overflow: auto hidden; }
+  .cw-board-tools > * { flex: 0 0 auto; min-width: 60px; }
+  .cw-board-zoom { bottom: 12px; }
+  .cw-board-drawer { position: absolute; inset: 0 0 0 auto; z-index: 22; width: min(320px, 100%); }
+  .cw-board-selection { overflow-x: auto; }
+  body:has(.cw-board-tools) .cw-ai-pill { inset-block-end: calc(76px + env(safe-area-inset-bottom)); }
+}
 
 /* ─── At least 44 px for a finger (UX-149) ─── */
 @media (hover: none), (pointer: coarse) {

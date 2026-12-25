@@ -79,7 +79,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'pin_anything',
     category: 'Finding your way',
     title: 'Pin what you use often',
-    summary: 'Choose Pin in the menu of a Project, folder, file, Task, Note, Document, Board, Meeting or Library file. It then shows under Pin in the sidebar. Pins are yours only and follow your account. Drag them to change their order. A Pin disappears when you may no longer open the item. Unpin never deletes anything.',
+    summary: 'Choose Pin in the menu of a Project, folder, file, Task, Note, Document, Board, Meeting or Library file. It then shows under Pin in the sidebar, and stays in its own list as well. The sidebar always shows your pins, also when it is closed or you have no connection. Pins are yours only and follow your account. Drag them to change their order. A Pin disappears when you may no longer open the item. Unpin never deletes anything.',
     pages: ['projects', 'work_space', 'workspace', 'tasks']
   },
   {
@@ -232,7 +232,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'boards_tools',
     category: 'Tasks, Schedule and Meetings',
     title: 'Work on a Board',
-    summary: 'Select, Add record, Image, Note, Section and Text are always visible, and More tools has the others. You can drop images and files on the Board. Add record lets you tick several records and add them together. A card of a Project file shows its Progress, and a card of a Task its Status. Choose another value on the card to change the file or Task itself, if you may edit it there. A record never gives anyone access to it.',
+    summary: 'Select, Add record, Image, Note, Section and Text are always visible, and More has the others, sorted by what they are for. A new item goes to a free place. Click an item to see what you can do with it. The three dots of the Board have Find, Comments, Set aside, full screen, a copy or print, and the background. On a phone move the Board with one finger. You can drop images and files on the Board. Add record lets you tick several records and add them together. A card of a Project file shows its Progress, and a card of a Task its Status. Choose another value on the card to change the file or Task itself, if you may edit it there. A record never gives anyone access to it.',
     pages: ['boards']
   },
   {

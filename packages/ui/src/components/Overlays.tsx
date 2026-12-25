@@ -21,6 +21,8 @@ export interface MenuItem {
   seldom?: boolean;
   /** A line separates items of different groups. */
   group?: string;
+  /** A title above the first item of its group. */
+  heading?: string;
   /** The Delete key runs this item. Use it only for a removal that is safe or that asks before acting. */
   deleteShortcut?: boolean;
   testId?: string;
@@ -66,6 +68,7 @@ function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: Reac
     const hint = shortcutHint(item);
     if (result.length && item.group !== group) result.push({ type: 'divider', key: `before-${item.id}` });
     group = item.group;
+    if (item.heading) result.push({ type: 'group', key: `heading-${item.id}`, label: item.heading });
     result.push({
       key: item.id,
       label: item.note ? <span className="cw-menu-noted">{item.label}<small>{item.note}</small></span> : item.label,
