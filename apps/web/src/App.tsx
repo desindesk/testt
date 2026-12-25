@@ -91,7 +91,7 @@ import {
   CreateOrganisationView,
   Dialog,
   EmailVerificationView,
-  GlobalHeader,
+  FolderIcon,
   HomeHub,
   DesktopOnlyDialog,
   ImageAssetPicker,
@@ -239,7 +239,7 @@ import { OrganisationManagement, OwnershipRequests, PendingDeletion } from './ac
 import { METHOD_NAMES, ReauthenticationProvider, type PendingProof, type SignInMethod } from './account/Reauthentication';
 import { useScheduleActions } from './schedule/useScheduleActions';
 import { useSavedConversations } from './ask/useSavedConversations';
-import { Alert, App as AntApp, Select, Input } from 'antd';
+import { Alert, App as AntApp, Segmented, Select, Input } from 'antd';
 
 type PreHomeStage =
   | 'loading'
@@ -364,7 +364,7 @@ interface FilesPlace { id: string; projectId: string | null; name: string; scope
 /** The same page and file in the desktop app. It carries identifiers only, never a name or a path. */
 const NO_LIBRARY: LibraryEntry[] = [];
 const appLink = (route: WorkspaceRoute) => (entry: { inclusionId: string }) =>
-  `creativeworkos://open${pathOfRoute({ ...route, folder: undefined, ...(route.view === 'project' || route.view === 'library' || route.view === 'workspace' ? { item: entry.inclusionId } : {}) } as WorkspaceRoute)}`;
+  `creativeworkos://open${pathOfRoute({ ...route, folder: undefined, ...(route.view === 'project' || route.view === 'library' || route.view === 'workspace' || route.view === 'others' ? { item: entry.inclusionId } : {}) } as WorkspaceRoute)}`;
 
 /** The parts of an address after `?` that name a place in the app: the open folder. */
 function pathOfSearch(url: URL): string {
@@ -906,6 +906,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [subsections, setSubsections] = useState<HierarchySubsectionItem[]>([]);
   const [projectsLifecycleFilter, setProjectsLifecycleFilter] =
     useState<ProjectLifecycleState>('active');
+  const [workspaceSearchQuery, setWorkspaceSearchQuery] = useState('');
+  const [projectsSearchQuery, setProjectsSearchQuery] = useState('');
   const [projectTeamData, setProjectTeamData] = useState<ProjectTeamViewData | null>(null);
   const [projectTeamLoading, setProjectTeamLoading] = useState(false);
   const [projectTeamError, setProjectTeamError] = useState<string | null>(null);
@@ -921,6 +923,24 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [notLoadedOffline, setNotLoadedOffline] = useState(false);
   const [projectFacts, setProjectFacts] = useState<ReadonlyMap<string, ProjectFacts>>();
   const [addingToProjects, setAddingToProjects] = useState<WorkSpaceEntryItem[] | null>(null);
+  const [convertingToProject, setConvertingToProject] = useState<WorkSpaceEntryItem[] | null>(null);
+  const [convertProjectName, setConvertProjectName] = useState('');
+  const [convertSectionId, setConvertSectionId] = useState('');
+  const [convertSubsectionId, setConvertSubsectionId] = useState('');
+  const [convertSubmitting, setConvertSubmitting] = useState(false);
+  const [convertError, setConvertError] = useState<string | null>(null);
+  const openConvertToProject = useCallback((entries: WorkSpaceEntryItem[]) => {
+    const first = entries[0];
+    const baseName = first
+      ? (first.isDirectory ? first.displayName : first.displayName.replace(/\.[^.]+$/, ''))
+      : '';
+    setConvertProjectName(baseName.trim());
+    setConvertSectionId('');
+    setConvertSubsectionId('');
+    setConvertError(null);
+    setConvertSubmitting(false);
+    setConvertingToProject(entries);
+  }, []);
   const [addingFromWorkspace, setAddingFromWorkspace] = useState<{ projectId: string; name: string } | null>(null);
   const [addingFromStorage, setAddingFromStorage] = useState<FilesPlace | null>(null);
   /** The Projects opened last on this device by this account, newest first. */
@@ -1257,7 +1277,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   useWorkspaceShortcut(
     'createProject',
-    stage === 'workspace' && route.view === 'projects_browser' && orgLifecycle !== 'restricted' &&
+    stage === 'workspace' && (route.view === 'projects_browser' || route.view === 'workspace') && orgLifecycle !== 'restricted' &&
       !newProjectOpen && !aiOver && !notificationsOpen,
     openNewProjectDialog
   );
@@ -1999,7 +2019,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   );
 
   useEffect(() => {
-    const place = stage !== 'workspace' ? null : route.view === 'workspace' ? accountIdState : route.view === 'project' ? route.projectId : null;
+    const place = stage !== 'workspace' ? null : route.view === 'workspace' || route.view === 'others' ? accountIdState : route.view === 'project' ? route.projectId : null;
     if (openFilesId.current !== place) {
       // Nothing of one place shows in the next, not even for a moment.
       openFilesId.current = place;
@@ -2045,7 +2065,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }, [accountIdState, orgId, openProjectId]);
 
   useEffect(() => {
-    if (stage !== 'workspace' || route.view !== 'projects_browser' || isOffline) return;
+    if (stage !== 'workspace' || (route.view !== 'projects_browser' && route.view !== 'workspace') || isOffline) return;
     let current = true;
     webApiClient.getProjectFacts().then(({ facts }) => { if (current) setProjectFacts(new Map(facts.map((fact) => [fact.projectId, fact]))); }, () => undefined);
     return () => { current = false; };
@@ -3052,7 +3072,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   // Files change outside Creative Work OS, so the folders on screen are read again when the page opens and when the person returns to the window.
   const openSection = useMemo((): FilesOnScreen | null => {
     if (stage !== 'workspace') return null;
-    if (route.view === 'workspace') return accountIdState ? { id: accountIdState, scope: 'personal_workspace' } : null;
+    if (route.view === 'workspace' || route.view === 'others') return accountIdState ? { id: accountIdState, scope: 'personal_workspace' } : null;
     if (route.view === 'library') return orgId ? { id: orgId, scope: 'organisation_library' } : null;
     if (route.view !== 'project' || route.dashboardOpen) return null;
     const scope = route.destination === 'work_space' ? 'work_space' : route.destination === 'documents' || route.destination === 'about' ? 'project_documents' : route.destination === 'project_library' ? 'project_library' : null;
@@ -3829,7 +3849,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const libraryHere = route.view === 'library' ? { folder: route.folder, item: route.item, entries: orgLibraryEntries }
     : route.view === 'project' && route.destination === 'project_library' && !route.dashboardOpen ? { folder: route.folder, item: route.item, entries: projectLibraryEntriesByProj[route.projectId] ?? NO_LIBRARY } : null;
   const libraryTree = useMemo(() => buildLibraryTree(libraryHere?.entries ?? NO_LIBRARY, 'name_asc', Boolean(libraryHere?.folder)), [libraryHere?.entries, Boolean(libraryHere?.folder)]);
-  const openFolders = (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen) || route.view === 'workspace' ? folderTrail(workSpaceEntries, workSpaceConnections, route.folder)
+  const openFolders = (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen) || route.view === 'workspace' || route.view === 'others' ? folderTrail(workSpaceEntries, workSpaceConnections, route.folder)
     : libraryHere ? libraryTrail(libraryTree, libraryHere).map((node) => ({ id: node.entry.inclusionId, name: node.entry.displayName })) : [];
   /** The one folder of a Library, open without a click. It is named in the path, and is no step of its own for Back. */
   const onlyFolder = libraryHere && !openFolders.length ? onlyLibraryFolder(libraryTree) : undefined;
@@ -4227,28 +4247,27 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     );
   }
 
-  const activeTopNav =
-    route.view === 'home'
-      ? 'home'
-      : route.view === 'workspace' || route.view === 'my_work' || route.view === 'chat' || (route.view === 'project' && route.origin === 'my_work')
-        ? 'my_work'
-        : route.view === 'projects_browser' || route.view === 'project'
-          ? 'projects'
-          : route.view === 'library'
-            ? 'library'
-            : route.view === 'people'
-              ? 'people'
-              : route.view === 'contacts'
-                ? 'contacts'
-                : route.view === 'org_settings'
-                  ? 'org_settings'
-                  : undefined;
-
   const currentProjectId = route.view === 'project' ? route.projectId : undefined;
+  const aiWelcomeContext = {
+    area: (
+      route.view === 'home' ? 'home'
+        : route.view === 'workspace' ? 'workspace'
+          : route.view === 'others' ? 'others'
+            : route.view === 'projects_browser' ? 'projects'
+              : route.view === 'project' ? 'project'
+                : route.view === 'my_work' ? route.section
+                  : route.view === 'chat' ? 'chat'
+                    : route.view === 'library' ? 'library'
+                      : 'other'
+    ) as 'home' | 'workspace' | 'others' | 'projects' | 'project' | 'tasks' | 'schedule' | 'meetings' | 'boards' | 'chat' | 'library' | 'other',
+    projectName: currentProjectId ? projectNameOf(currentProjectId) : undefined,
+    activeProjectsCount: browserProjects.filter((p) => (p.lifecycle ?? 'active') === 'active').length
+  };
   const conversation = (
     <WorkspaceConversation
       thread={activeThread}
       about={projectNameOf((activeThread ? projectOfThread(activeThread) : currentProjectId) ?? '')}
+      context={aiWelcomeContext}
       offline={isOffline}
       aiReady={aiReady}
       onPin={(pinned) => setThreads((prev) => prev.map((thread) => (thread.id === ai.conversationId ? { ...thread, pinned } : thread)))}
@@ -4419,21 +4438,23 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     const last = (label: string) => [{ label }];
     const steps = ((): PageNavProps['path'] => {
       switch (route.view) {
-        case 'workspace': return [{ label: 'Workspace', onOpen: () => setRoute({ view: 'workspace' }) }, ...openFolders.map(({ id, name }) => ({ label: name, onOpen: () => setRoute({ view: 'workspace', folder: id }) }))];
-        case 'my_work': return [{ label: 'Workspace', onOpen: () => setRoute({ view: 'workspace' }) }, { label: { boards: 'Boards', tasks: 'Tasks', schedule: 'Schedule', meetings: 'Meetings' }[route.section], onOpen: () => setRoute({ view: 'my_work', section: route.section }) }];
+        case 'workspace': return openFolders.map(({ id, name }) => ({ label: name, onOpen: () => setRoute({ view: 'workspace', folder: id }) }));
+        case 'others': return [{ label: 'My Work', onOpen: () => setRoute({ view: 'workspace' }) }, { label: 'Others', onOpen: () => setRoute({ view: 'others' }) }, ...openFolders.map(({ id, name }) => ({ label: name, onOpen: () => setRoute({ view: 'others', folder: id }) }))];
+        case 'my_work': return [{ label: 'My Work', onOpen: () => setRoute({ view: 'workspace' }) }, { label: { boards: 'Boards', tasks: 'Tasks', schedule: 'Schedule', meetings: 'Meetings' }[route.section], onOpen: () => setRoute({ view: 'my_work', section: route.section }) }];
         case 'projects_browser': {
           const sub = subsections.find((x) => x.id === route.folder);
           const sec = sections.find((x) => x.id === (sub?.sectionId ?? route.folder));
-          return [{ label: 'Projects', onOpen: () => setRoute({ view: 'projects_browser' }) }, ...(sec ? [{ label: sec.name, onOpen: () => setRoute({ view: 'projects_browser', folder: sec.id }) }] : []), ...(sub ? [{ label: sub.name }] : [])];
+          return [...(sec ? [{ label: sec.name, onOpen: () => setRoute({ view: 'projects_browser', folder: sec.id }) }] : []), ...(sub ? [{ label: sub.name }] : [])];
         }
         case 'project': {
           const project = projects.find((x) => x.id === route.projectId);
+          const ws = { label: 'My Work', onOpen: () => setRoute({ view: 'workspace' }) };
           const all = { label: 'Projects', onOpen: () => setRoute({ view: 'projects_browser' }) };
-          if (!project || project.lifecycle === 'trashed') return [all, { label: 'Not available' }];
+          if (!project || project.lifecycle === 'trashed') return [ws, all, { label: 'Not available' }];
           const open = (extra: { destination?: ProjectDestination; folder?: string }) => () => setRoute({ view: 'project', origin: 'projects', projectId: project.id, destination: 'work_space', dashboardOpen: false, ...extra });
           const tab = { label: projectTabLabel(route.destination), onOpen: onlyFolder ? undefined : open({ destination: projectTabOf(route.destination) }) };
           const part = route.destination === 'notes' ? [{ label: 'Notes', onOpen: open({ destination: 'notes' }) }] : route.destination === 'documents' ? last('Documents') : [];
-          return [all, { label: project.name, onOpen: open({}) }, ...(route.dashboardOpen ? last('Dashboard') : [tab, ...part, ...(route.destination === 'work_space' ? (openFolders.length > 1 && openFolders[0]!.name === project.name ? openFolders.slice(1) : openFolders).map(({ id, name }) => ({ label: name, onOpen: open({ folder: id }) })) : []),
+          return [ws, all, { label: project.name, onOpen: open({}) }, ...(route.dashboardOpen ? last('Dashboard') : [tab, ...part, ...(route.destination === 'work_space' ? (openFolders.length > 1 && openFolders[0]!.name === project.name ? openFolders.slice(1) : openFolders).map(({ id, name }) => ({ label: name, onOpen: open({ folder: id }) })) : []),
             ...(libraryHere ? [...openFolders.map(({ id, name }) => ({ label: name, onOpen: open({ destination: 'project_library', folder: id }) })), ...(onlyFolder ? last(onlyFolder.entry.displayName) : [])] : [])])];
         }
         case 'library': return [{ label: 'Library', onOpen: onlyFolder ? undefined : () => setRoute({ view: 'library' }) }, ...openFolders.map(({ id, name }) => ({ label: name, onOpen: () => setRoute({ view: 'library', folder: id }) })), ...(onlyFolder ? last(onlyFolder.entry.displayName) : [])];
@@ -4461,16 +4482,22 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     };
     if (leaveGuard.ask) leaveGuard.ask(leave); else leave();
   };
-  goUp.current = (route.view === 'project' || route.view === 'workspace' || route.view === 'library') && (route.folder || libraryHere) && openFolders.length ? () => setRoute({ ...route, item: undefined, folder: openFolders.at(-2)?.id })
+  goUp.current = (route.view === 'project' || route.view === 'workspace' || route.view === 'others' || route.view === 'library') && (route.folder || libraryHere) && openFolders.length ? () => setRoute({ ...route, item: undefined, folder: openFolders.at(-2)?.id })
     : route.view === 'projects_browser' && route.folder ? () => setRoute({ view: 'projects_browser', folder: subsections.find((x) => x.id === route.folder)?.sectionId }) : undefined;
   /** A Note and a Meeting have their own way back, to their list. */
   const recordOpen = ((route.view === 'project' && (route.destination === 'notes' || route.destination === 'project_meetings') && !route.dashboardOpen && Boolean(route.item)) || (route.view === 'my_work' && route.section === 'meetings' && Boolean(route.item)));
   /** An open Board fills the page. It has its own name and way back. */
   const boardOpen = route.view === 'my_work' && route.section === 'boards' && Boolean(activeVisualBoard);
-  const pageNav: PageNavProps = { onBack: recordOpen ? undefined : () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onUp: goUp.current, path: pagePath };
+  const pageNav: PageNavProps = {
+    onBack: recordOpen ? undefined : () => goBack.current(),
+    onForward: recordOpen ? undefined : () => window.history.forward(),
+    backTitle: historyAt() > 0 ? undefined : 'Back to the page above',
+    onUp: goUp.current,
+    path: pagePath
+  };
   /** Opens a folder of the files on screen. Null is the top. */
   const openFilesAt = (folder: string | null) => {
-    if (route.view === 'project' || route.view === 'workspace' || route.view === 'library') setRoute({ ...route, item: undefined, folder: folder ?? undefined });
+    if (route.view === 'project' || route.view === 'workspace' || route.view === 'others' || route.view === 'library') setRoute({ ...route, item: undefined, folder: folder ?? undefined });
   };
   const sayProblem = (cause: unknown) => showToast(cause instanceof Error ? cause.message : 'That did not work. Try again.');
   /** A colleague added this folder on another computer. The person says where the same folder is here. */
@@ -4806,12 +4833,25 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   });
 
   /** One Explorer for a Project's files and for the person's own files outside Projects. */
-  const renderFiles = (files: FilesPlace) => {
+  const renderFiles = (
+    files: FilesPlace,
+    options?: {
+      toolbarExtra?: React.ReactNode;
+      beforeContent?: React.ReactNode;
+      filesHeading?: string;
+    }
+  ) => {
     const actions = fileActions(files, workSpaceConnections);
     return (
               <WorkSpaceView
                 key={files.id}
                 area={files.projectId ? 'project' : 'workspace'}
+                toolbarExtra={options?.toolbarExtra}
+                beforeContent={options?.beforeContent}
+                filesHeading={options?.filesHeading}
+                searchQuery={workspaceSearchQuery}
+                onSearchQueryChange={setWorkspaceSearchQuery}
+                hideToolbarSearch
                 projectId={files.id}
                 projectName={files.name}
                 effectiveAccess={files.access}
@@ -4829,11 +4869,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 notLoadedOffline={notLoadedOffline && isOffline && !desktopBridge}
                 onReload={() => void readFoldersAgain(files.id, files.scope).then(() => refreshProjectWorkSpace(files.id))}
                 onAddToProjects={(items) => setAddingToProjects(items)}
+                onConvertToProject={!files.projectId ? openConvertToProject : undefined}
                 onAddFromWorkspace={files.projectId ? () => setAddingFromWorkspace({ projectId: files.projectId!, name: files.name }) : undefined}
                 onAddFromStorage={desktopBridge ? () => setAddingFromStorage(files) : undefined}
                 onReadFile={desktopBridge ? (entry) => readPreview(desktopBridge, { sourceIdentityId: entry.sourceIdentityId, contextId: files.id }) : undefined}
                 onCopyLink={(entry) => {
-                  copyLink(pathOfRoute({ ...(files.projectId ? { view: 'project' as const, projectId: files.projectId, destination: 'work_space' as const, dashboardOpen: false } : { view: 'workspace' as const }), ...(entry.isDirectory ? { folder: entry.inclusionId } : { item: entry.inclusionId }) }));
+                  copyLink(pathOfRoute({ ...(files.projectId ? { view: 'project' as const, projectId: files.projectId, destination: 'work_space' as const, dashboardOpen: false } : route.view === 'others' ? { view: 'others' as const } : { view: 'workspace' as const }), ...(entry.isDirectory ? { folder: entry.inclusionId } : { item: entry.inclusionId }) }));
                 }}
                 onAddToBoard={(entry) => setBoardRecord({ targetKind: 'source_inclusion', targetId: entry.inclusionId, label: entry.displayName, projectId: files.projectId })}
                 approvedStages={workSpaceApprovedStages}
@@ -5143,13 +5184,253 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         />
       );
     }
+    const renderMyWorkTabs = (active: 'Projects' | 'Others' | 'All') => (
+      <div style={{ width: '260px', maxWidth: '100%', flexShrink: 0 }}>
+        <Segmented<string>
+          block
+          className="cw-my-work-segmented"
+          aria-label="My Work view"
+          options={['Projects', 'Others', 'All']}
+          value={active}
+          onChange={(value) => {
+            if (value === 'Projects') setRoute({ view: 'projects_browser' });
+            else if (value === 'Others') setRoute({ view: 'others' });
+            else setRoute({ view: 'workspace' });
+          }}
+        />
+      </div>
+    );
+    const renderProjectsBrowser = () => (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+        {projectActionError ? (
+          <div
+            role="alert"
+            style={{
+              padding: '8px 12px',
+              borderRadius: 'var(--cw-radius-md)',
+              border: '1px solid var(--cw-status-danger-border)',
+              background: 'var(--cw-status-danger-bg)',
+              color: 'var(--cw-status-danger-text)',
+              fontSize: '13px'
+            }}
+          >
+            {projectActionError}
+          </div>
+        ) : null}
+        <ProjectsBrowserView
+          toolbarStart={renderMyWorkTabs('Projects')}
+          searchQuery={projectsSearchQuery}
+          onSearchQueryChange={setProjectsSearchQuery}
+          hideToolbarSearch
+          loadState={listState('projects')}
+          onReload={() => void syncWorkspaceState()}
+          projects={browserProjects}
+          sections={sections}
+          subsections={subsections}
+          facts={projectFacts}
+          view={workSpacePreferences.projectsView}
+          onChangeView={(patch) => handleUpdateWorkSpacePreferences({ ...workSpacePreferences, projectsView: { ...workSpacePreferences.projectsView, ...patch } })}
+          folderId={route.view === 'projects_browser' ? route.folder ?? null : null}
+          onOpenFolder={(folder) => setRoute({ view: 'projects_browser', ...(folder ? { folder } : {}) })}
+          lifecycleFilter={projectsLifecycleFilter}
+          onChangeLifecycleFilter={setProjectsLifecycleFilter}
+          canCreateProject={orgLifecycle !== 'restricted'}
+          canManageHierarchy={(role === 'admin' || role === 'owner') && !isOffline}
+          readOnlyOrg={orgLifecycle === 'restricted' || isOffline}
+          isOffline={isOffline}
+          onOpenNewProject={openNewProjectDialog}
+          recentProjectIds={recentProjectIds}
+          pinnedProjectIds={pinnedProjectIds}
+          onTogglePinProject={(projectId, projectName, currentlyPinned) =>
+            handleToggleQuickAccessPin({
+              targetKind: 'project',
+              targetId: projectId,
+              projectId,
+              label: projectName,
+              currentlyPinned
+            })
+          }
+          onOpenProject={(projectId) =>
+            setRoute({
+              view: 'project',
+              origin: 'projects',
+              projectId,
+              destination: 'work_space',
+              dashboardOpen: false
+            })
+          }
+          onCreateSection={(name) =>
+            webApiClient
+              .createProjectSection(name)
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to create Section');
+              })
+          }
+          onRenameSection={(sectionId, name, expectedRevision) =>
+            webApiClient
+              .updateProjectSection(sectionId, { name, expectedRevision })
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Section');
+              })
+          }
+          onDeleteSection={(sectionId) =>
+            webApiClient
+              .deleteProjectSection(sectionId)
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Section');
+              })
+          }
+          onCreateSubsection={(sectionId, name) =>
+            webApiClient
+              .createProjectSubsection(sectionId, name)
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to create Subsection');
+              })
+          }
+          onRenameSubsection={(subsectionId, name, expectedRevision) =>
+            webApiClient
+              .updateProjectSubsection(subsectionId, { name, expectedRevision })
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Subsection');
+              })
+          }
+          onDeleteSubsection={(subsectionId) =>
+            webApiClient
+              .deleteProjectSubsection(subsectionId)
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Subsection');
+              })
+          }
+          onReorderHierarchy={(payload) =>
+            webApiClient
+              .reorderProjectHierarchy(payload)
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to reorder hierarchy');
+              })
+          }
+          onMoveProject={(projectId, sectionId, subsectionId, expectedHierarchyRevision) =>
+            webApiClient
+              .moveProjectHierarchy(projectId, {
+                sectionId,
+                subsectionId,
+                expectedHierarchyRevision
+              })
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to move Project');
+              })
+          }
+          onArchiveProject={(projectId) => setArchiveTargetId(projectId)}
+          onExportProject={(projectId, label) => setExportTarget({ scope: 'project', projectId, label })}
+          onCopyProjectLink={copyProjectLink}
+          onUpdateProject={async (projectId, patch) => {
+            await webApiClient.updateProjectDetails(projectId, patch);
+            await syncWorkspaceState();
+            showToast(patch.name ? 'Project renamed' : patch.coverUrl ? 'Cover changed' : 'Cover removed');
+          }}
+          onEditProjectInformation={(projectId) => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'about', dashboardOpen: false })}
+          onAddProjectToBoard={(projectId, label) => setBoardRecord({ targetKind: 'project', targetId: projectId, label, projectId })}
+          onTrashProject={(projectId) =>
+            webApiClient
+              .trashProject(projectId)
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to delete Project');
+              })
+          }
+          onRestoreProject={(projectId) =>
+            webApiClient
+              .restoreProject(projectId)
+              .then(() => syncWorkspaceState())
+              .catch((err) => {
+                setProjectActionError(err instanceof Error ? err.message : 'Unable to restore Project');
+              })
+          }
+        />
+      </div>
+    );
     switch (route.view) {
       case 'notifications': return notificationList(false);
-      case 'workspace':
+      case 'workspace': {
+        const wsNeedle = workspaceSearchQuery.trim().toLowerCase();
+        const activeProjects = browserProjects.filter((p) => (p.lifecycle ?? 'active') === 'active' && (!wsNeedle || p.name.toLowerCase().includes(wsNeedle)));
+        const allProjectsSection = (
+          <section aria-label="Projects" data-testid="my-work-all-projects" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', marginTop: '4px', paddingBottom: 'var(--cw-space-3)', borderBottom: '1px solid var(--cw-border-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
+                Projects{activeProjects.length > 0 ? ` (${activeProjects.length})` : ''}
+              </h2>
+              {orgLifecycle !== 'restricted' ? (
+                <Button variant="secondary" data-testid="my-work-new-project" onClick={openNewProjectDialog}>+ New Project</Button>
+              ) : null}
+            </div>
+            {activeProjects.length > 0 ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 'var(--cw-space-2)' }}>
+                {activeProjects.map((project) => (
+                  <button
+                    key={project.id}
+                    type="button"
+                    data-testid={`my-work-project-${project.id}`}
+                    onClick={() => setRoute({ view: 'project', origin: 'projects', projectId: project.id, destination: 'work_space', dashboardOpen: false })}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--cw-radius-md)',
+                      border: '1px solid var(--cw-border-subtle)',
+                      background: 'var(--cw-bg-surface)',
+                      color: 'var(--cw-text-primary)',
+                      textAlign: 'left',
+                      font: 'inherit',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <span style={{ color: 'var(--cw-text-secondary)', display: 'inline-flex', flexShrink: 0 }} aria-hidden="true"><FolderIcon size={17} /></span>
+                    <span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13.5px', fontWeight: 500 }}>{project.name}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="cw-note" style={{ margin: 0 }}>No active Projects yet. Create a new Project or convert a folder from Others into a Project.</p>
+            )}
+          </section>
+        );
         return accountIdState ? (
           <div className="cw-project-page">
-            <div><h1>Workspace</h1><p className="cw-note">Your own files. Only you see them here.</p></div>
-            {renderFiles({ id: accountIdState, projectId: null, name: 'Workspace', scope: 'personal_workspace', access: orgLifecycle === 'active' ? 'full' : 'view', lifecycle: 'active' })}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <h1 style={{ margin: 0 }}>My Work</h1>
+              <p className="cw-note" style={{ margin: 0 }}>All your Projects and other files &amp; folders in one place.</p>
+            </div>
+            {renderFiles(
+              { id: accountIdState, projectId: null, name: 'My Work', scope: 'personal_workspace', access: orgLifecycle === 'active' ? 'full' : 'view', lifecycle: 'active' },
+              {
+                toolbarExtra: renderMyWorkTabs('All'),
+                beforeContent: allProjectsSection,
+                filesHeading: 'Others'
+              }
+            )}
+          </div>
+        ) : null;
+      }
+      case 'others':
+        return accountIdState ? (
+          <div className="cw-project-page" data-testid="others-page">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <h1 style={{ margin: 0 }}>Others</h1>
+              <p className="cw-note" style={{ margin: 0 }}>Files and folders outside Projects. Work with them here, or convert any file or folder into a Project.</p>
+            </div>
+            {renderFiles(
+              { id: accountIdState, projectId: null, name: 'Others', scope: 'personal_workspace', access: orgLifecycle === 'active' ? 'full' : 'view', lifecycle: 'active' },
+              { toolbarExtra: renderMyWorkTabs('Others') }
+            )}
           </div>
         ) : null;
       case 'my_work':
@@ -5371,158 +5652,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         );
 
       case 'projects_browser':
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-            {projectActionError ? (
-              <div
-                role="alert"
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: 'var(--cw-radius-md)',
-                  border: '1px solid var(--cw-status-danger-border)',
-                  background: 'var(--cw-status-danger-bg)',
-                  color: 'var(--cw-status-danger-text)',
-                  fontSize: '13px'
-                }}
-              >
-                {projectActionError}
-              </div>
-            ) : null}
-            <ProjectsBrowserView
-              loadState={listState('projects')}
-              onReload={() => void syncWorkspaceState()}
-              projects={browserProjects}
-              sections={sections}
-              subsections={subsections}
-              facts={projectFacts}
-              view={workSpacePreferences.projectsView}
-              onChangeView={(patch) => handleUpdateWorkSpacePreferences({ ...workSpacePreferences, projectsView: { ...workSpacePreferences.projectsView, ...patch } })}
-              folderId={route.folder ?? null}
-              onOpenFolder={(folder) => setRoute({ view: 'projects_browser', ...(folder ? { folder } : {}) })}
-              lifecycleFilter={projectsLifecycleFilter}
-              onChangeLifecycleFilter={setProjectsLifecycleFilter}
-              canCreateProject={orgLifecycle !== 'restricted'}
-              canManageHierarchy={(role === 'admin' || role === 'owner') && !isOffline}
-              readOnlyOrg={orgLifecycle === 'restricted' || isOffline}
-              isOffline={isOffline}
-              onOpenNewProject={openNewProjectDialog}
-              recentProjectIds={recentProjectIds}
-              pinnedProjectIds={pinnedProjectIds}
-              onTogglePinProject={(projectId, projectName, currentlyPinned) =>
-                handleToggleQuickAccessPin({
-                  targetKind: 'project',
-                  targetId: projectId,
-                  projectId,
-                  label: projectName,
-                  currentlyPinned
-                })
-              }
-              onOpenProject={(projectId) =>
-                setRoute({
-                  view: 'project',
-                  origin: 'projects',
-                  projectId,
-                  destination: 'work_space',
-                  dashboardOpen: false
-                })
-              }
-              onCreateSection={(name) =>
-                webApiClient
-                  .createProjectSection(name)
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to create Section');
-                  })
-              }
-              onRenameSection={(sectionId, name, expectedRevision) =>
-                webApiClient
-                  .updateProjectSection(sectionId, { name, expectedRevision })
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Section');
-                  })
-              }
-              onDeleteSection={(sectionId) =>
-                webApiClient
-                  .deleteProjectSection(sectionId)
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Section');
-                  })
-              }
-              onCreateSubsection={(sectionId, name) =>
-                webApiClient
-                  .createProjectSubsection(sectionId, name)
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to create Subsection');
-                  })
-              }
-              onRenameSubsection={(subsectionId, name, expectedRevision) =>
-                webApiClient
-                  .updateProjectSubsection(subsectionId, { name, expectedRevision })
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to rename Subsection');
-                  })
-              }
-              onDeleteSubsection={(subsectionId) =>
-                webApiClient
-                  .deleteProjectSubsection(subsectionId)
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to remove Subsection');
-                  })
-              }
-              onReorderHierarchy={(payload) =>
-                webApiClient
-                  .reorderProjectHierarchy(payload)
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to reorder hierarchy');
-                  })
-              }
-              onMoveProject={(projectId, sectionId, subsectionId, expectedHierarchyRevision) =>
-                webApiClient
-                  .moveProjectHierarchy(projectId, {
-                    sectionId,
-                    subsectionId,
-                    expectedHierarchyRevision
-                  })
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to move Project');
-                  })
-              }
-              onArchiveProject={(projectId) => setArchiveTargetId(projectId)}
-              onExportProject={(projectId, label) => setExportTarget({ scope: 'project', projectId, label })}
-              onCopyProjectLink={copyProjectLink}
-              onUpdateProject={async (projectId, patch) => {
-                await webApiClient.updateProjectDetails(projectId, patch);
-                await syncWorkspaceState();
-                showToast(patch.name ? 'Project renamed' : patch.coverUrl ? 'Cover changed' : 'Cover removed');
-              }}
-              onEditProjectInformation={(projectId) => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'about', dashboardOpen: false })}
-              onAddProjectToBoard={(projectId, label) => setBoardRecord({ targetKind: 'project', targetId: projectId, label, projectId })}
-              onTrashProject={(projectId) =>
-                webApiClient
-                  .trashProject(projectId)
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to delete Project');
-                  })
-              }
-              onRestoreProject={(projectId) =>
-                webApiClient
-                  .restoreProject(projectId)
-                  .then(() => syncWorkspaceState())
-                  .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to restore Project');
-                  })
-              }
-            />
-          </div>
-        );
+        return renderProjectsBrowser();
 
       case 'project': {
         const proj = projects.find((p) => p.id === route.projectId)!;
@@ -6735,43 +6865,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     >
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <ToastHost />
-      {/* Home has no header (owner, 2026-12-25). What lies under the open window cannot be used until it is closed or minimized. */}
+      {/* Header bar removed: Org identity sits at top-left of sidebar, and Help & Notifications sit at top-right. */}
       <div style={{ display: 'contents' }} inert={aiOver}>
-      {route.view === 'home' ? null : <GlobalHeader
-        orgName={orgName ?? ''}
-        orgLogoUrl={orgLogoUrl}
-        userAvatarUrl={myProfile?.avatarUrl}
-        activeTopNav={activeTopNav}
-        onNavigateTopNav={(dest) => {
-          setActivePinId(null);
-          if (dest === 'home') setRoute({ view: 'home' });
-          if (dest === 'my_work') setRoute({ view: 'workspace' });
-          if (dest === 'projects') setRoute({ view: 'projects_browser' });
-          if (dest === 'library') setRoute({ view: 'library' });
-          if (dest === 'people') setRoute({ view: 'people' });
-          if (dest === 'contacts') setRoute({ view: 'contacts' });
-          if (dest === 'org_settings') setRoute({ view: 'org_settings', tab: 'general' });
-        }}
-        isOffline={isOffline}
-        unreadNotificationsCount={unreadCount}
-        notificationsOpen={notificationsOpen}
-        onOpenNotifications={() => setNotificationsOpen((prev) => !prev)}
-        userDisplayName={profileName}
-        userProviderIdentity={profileProviderIdentity}
-        userEmail={userEmail}
-        userRole={role}
-        orgLifecycle={orgLifecycle}
-        onOpenProfile={() => setRoute({ view: 'profile', tab: 'info' })}
-        onOpenSettings={() => setRoute({ view: 'profile', tab: 'preferences' })}
-        onOpenPageHelp={() => setRoute({ view: 'help', topic: helpPageOf(route) })}
-        appearance={appearance}
-        onChangeAppearance={setAppearance}
-        onOpenHelp={() => setRoute({ view: 'help' })}
-        onSignOut={() => void handleSignOut()}
-        sidebarOpen={sidebarOpen}
-        onToggleMobileSidebar={toggleSidebar}
-      />}
-
       {notificationsOpen && (
         <div className="cw-panel" ref={panel} role="dialog" aria-label="Notifications">
           {notificationList(true)}
@@ -6803,6 +6898,17 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             />
       ) : (
       <NonHomeShell
+        orgName={orgName ?? ''}
+        orgLogoUrl={orgLogoUrl}
+        onOpenSearch={() => {
+          if (mobile) setDrawerOpen(false);
+          moveAi(ai.mode === 'minimized' ? { type: 'resume', ...aiPlace } : { type: 'open', ...aiPlace });
+        }}
+        isOffline={isOffline}
+        unreadNotificationsCount={unreadCount}
+        notificationsOpen={notificationsOpen}
+        onOpenNotifications={() => setNotificationsOpen((prev) => !prev)}
+        onOpenPageHelp={() => setRoute({ view: 'help', topic: helpPageOf(route) })}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={toggleSidebar}
         mobile={mobile}
@@ -6819,14 +6925,48 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           ]
         } : null}
         fill={route.view === 'chat' || boardOpen}
+        hideTopBar={route.view === 'chat'}
         pageNav={boardOpen || route.view === 'chat' ? undefined : pageNav}
+        headerSearch={
+          route.view === 'projects_browser'
+            ? {
+                value: projectsSearchQuery,
+                onChange: setProjectsSearchQuery,
+                placeholder: 'Search Projects',
+                testId: 'projects-search'
+              }
+            : route.view === 'workspace' || route.view === 'others' || (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen)
+              ? {
+                  value: workspaceSearchQuery,
+                  onChange: setWorkspaceSearchQuery,
+                  placeholder: 'Search files and folders',
+                  testId: 'ws-search'
+                }
+              : null
+        }
         activeSidebarSection={!effectiveActivePinId && route.view === 'my_work' ? route.section : null}
         onSelectSidebarSection={(section) => {
           setActivePinId(null);
           setRoute({ view: 'my_work', section });
         }}
-        onOpenWorkspace={() => { setActivePinId(null); setRoute({ view: 'workspace' }); }}
-        workspaceActive={!effectiveActivePinId && route.view === 'workspace'}
+        onOpenHome={() => {
+          setActivePinId(null);
+          if (mobile) setDrawerOpen(false);
+          setRoute({ view: 'home' });
+        }}
+        homeActive={false}
+        onOpenWorkspace={() => {
+          setActivePinId(null);
+          if (mobile) setDrawerOpen(false);
+          setRoute({ view: 'workspace' });
+        }}
+        workspaceActive={!effectiveActivePinId && (route.view === 'workspace' || route.view === 'others' || route.view === 'projects_browser' || route.view === 'project')}
+        onOpenLibrary={() => {
+          setActivePinId(null);
+          if (mobile) setDrawerOpen(false);
+          setRoute({ view: 'library' });
+        }}
+        libraryActive={!effectiveActivePinId && route.view === 'library'}
         quickAccessPins={userPins}
         activePinId={effectiveActivePinId}
         onOpenQuickAccessItem={(pin) => void handleOpenQuickAccessItem(pin)}
@@ -6843,6 +6983,36 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }}
         chatActive={route.view === 'chat'}
         chatUnread={unreadChat}
+        account={{
+          userAvatarUrl: myProfile?.avatarUrl,
+          userDisplayName: profileName,
+          userProviderIdentity: profileProviderIdentity,
+          userEmail,
+          userSubtitle: role.charAt(0).toUpperCase() + role.slice(1),
+          onOpenProfile: () => {
+            if (mobile) setDrawerOpen(false);
+            setRoute({ view: 'profile', tab: 'info' });
+          },
+          onOpenSettings: () => {
+            if (mobile) setDrawerOpen(false);
+            setRoute({ view: 'profile', tab: 'preferences' });
+          },
+          onOpenOrgSettings:
+            role === 'owner' || role === 'admin'
+              ? () => {
+                  setActivePinId(null);
+                  if (mobile) setDrawerOpen(false);
+                  setRoute({ view: 'org_settings', tab: 'general' });
+                }
+              : undefined,
+          appearance,
+          onChangeAppearance: setAppearance,
+          onOpenHelp: () => {
+            if (mobile) setDrawerOpen(false);
+            setRoute({ view: 'help' });
+          },
+          onSignOut: () => void handleSignOut()
+        }}
       >
         {route.view === 'workspace' || route.view === 'projects_browser' ? guideOffer : null}
         {tipKey ? <PageTip text={PAGE_TIPS[tipKey]!} onClose={() => closeTip(tipKey)} /> : null}
@@ -6879,8 +7049,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         onMaximize={() => moveAi({ type: 'maximize' })}
         onRestore={() => moveAi({ type: 'restore', ...aiPlace })}
         onClose={closeAi}
-        onGoHome={() => { if (route.view === 'home') moveAi({ type: 'minimize' }); else setRoute({ view: 'home' }); }}
-        onGoWorkspace={() => { if (route.view === 'workspace') moveAi({ type: 'page_changed', ...aiPlace }); else setRoute({ view: 'workspace' }); }}
+        onGoHome={route.view === 'home' ? () => moveAi({ type: 'minimize' }) : undefined}
+        onGoWorkspace={route.view === 'home' ? () => setRoute({ view: 'workspace' }) : undefined}
         composer={(
           <AskSearchComposer key={ai.conversationId} variant="bottom" draftKey={ai.conversationId} generating={Boolean(activeThread?.turns.some((turn) => turn.status === 'loading'))}
             onStop={() => answering.current.get(ai.conversationId)?.abort()} onSubmit={(query, draft) => submitQuery(query, draft, { inWindow: true })} />
@@ -6908,6 +7078,81 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           loadPlaces={async (projectId) => { const { entries, connections } = await readFiles(projectId, false); return folderPlaces(entries, connections, (entry) => entry.sourceIdentityId); }}
           onAdd={(items, projectIds) => addToProjects(items, projectIds, openFilesId.current!)} onCopy={(items, projectId, place, options) => copyToProject(items, projectId, place, options, openFilesId.current!)} />
       ) : null}
+      <Dialog
+        open={Boolean(convertingToProject)}
+        title="Convert to Project"
+        description="Creates a new Project and brings the selected files and folders into it."
+        onClose={() => { if (!convertSubmitting) setConvertingToProject(null); }}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = convertProjectName.trim();
+            if (!trimmed || !convertingToProject || !accountIdState || convertSubmitting || isOffline || orgLifecycle === 'restricted') return;
+            setConvertSubmitting(true);
+            setConvertError(null);
+            void (async () => {
+              try {
+                const created = await webApiClient.createProject({
+                  idempotencyKey: crypto.randomUUID(),
+                  name: trimmed,
+                  ...(convertSectionId ? { sectionId: convertSectionId } : {}),
+                  ...(convertSectionId && convertSubsectionId ? { subsectionId: convertSubsectionId } : {})
+                });
+                const problems = await addToProjects(convertingToProject, [created.projectId], accountIdState);
+                await syncWorkspaceState();
+                setConvertingToProject(null);
+                showToast(
+                  problems.length
+                    ? `Created Project “${trimmed}”, but ${problems.length} item${problems.length === 1 ? '' : 's'} could not be linked.`
+                    : `Converted to Project “${trimmed}”`
+                );
+                setRoute({ view: 'project', origin: 'projects', projectId: created.projectId, destination: 'work_space', dashboardOpen: false });
+              } catch (err) {
+                setConvertError(err instanceof Error ? err.message : 'Unable to convert to Project. Try again.');
+              } finally {
+                setConvertSubmitting(false);
+              }
+            })();
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
+        >
+          {convertError ? <Alert type="error" showIcon role="alert" title={convertError} /> : null}
+          <TextField
+            label="Project name"
+            required
+            value={convertProjectName}
+            onChange={(e) => setConvertProjectName(e.target.value)}
+          />
+          {sections.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label style={{ fontSize: '13px', fontWeight: 500, color: 'var(--cw-text-primary)' }}>Section (optional)</label>
+              <Select
+                allowClear
+                placeholder="No Section"
+                value={convertSectionId || undefined}
+                onChange={(val) => { setConvertSectionId(val ?? ''); setConvertSubsectionId(''); }}
+                options={sections.map((s) => ({ value: s.id, label: s.name }))}
+              />
+              {convertSectionId && subsections.some((sub) => sub.sectionId === convertSectionId) ? (
+                <Select
+                  allowClear
+                  placeholder="No Subsection"
+                  value={convertSubsectionId || undefined}
+                  onChange={(val) => setConvertSubsectionId(val ?? '')}
+                  options={subsections.filter((sub) => sub.sectionId === convertSectionId).map((sub) => ({ value: sub.id, label: sub.name }))}
+                />
+              ) : null}
+            </div>
+          ) : null}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
+            <Button variant="secondary" disabled={convertSubmitting} onClick={() => setConvertingToProject(null)}>Cancel</Button>
+            <Button type="submit" variant="primary" data-testid="confirm-convert-project" disabled={convertSubmitting || !convertProjectName.trim() || isOffline || orgLifecycle === 'restricted'}>
+              {convertSubmitting ? 'Converting…' : 'Convert to Project'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
       {copyingFromLibrary ? (
         <AddToProjectsDialog items={copyingFromLibrary.entries.map((entry) => ({ ...entry, sourceIdentityId: entry.physicalIdentityId }))} copyTo={copyingFromLibrary.destination === 'work_space' ? 'Files' : 'Library'}
           copyInto={copyingFromLibrary.from.scope === 'organisation_library' ? { options: ['Files', 'Library'], onChange: (part) => setCopyingFromLibrary({ ...copyingFromLibrary, destination: part === 'Library' ? 'project_library' : 'work_space' }) } : undefined}

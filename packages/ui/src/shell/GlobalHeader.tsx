@@ -1,9 +1,10 @@
-import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
+import { useShortcutHints, withShortcutHint } from '../components/workspaceShortcuts';
 import type { AppearanceMode } from '../design-system/appearance';
 import React from 'react';
 import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
-import { BellIcon, ChevronDown, ChevronUp, HelpIcon, MenuIcon, MonitorIcon, MoonIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
-import { PopoverMenu } from '../components/Overlays';
+import { BellIcon, ChevronRight, DestinationIcon, HelpIcon, MenuIcon, MonitorIcon, MoonIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
+import { anchorPanelStart, anchorPanelEnd } from '../components/anchorPanel';
+import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { StatusPill } from '../components/InputsAndPills';
 import { Avatar, Badge, Button, Tooltip } from 'antd';
 
@@ -37,6 +38,7 @@ export interface GlobalHeaderProps {
   orgLifecycle: OrganisationLifecycle;
   onOpenProfile: () => void;
   onOpenSettings?: () => void;
+  onOpenOrgSettings?: () => void;
   appearance?: AppearanceMode;
   onChangeAppearance?: (mode: AppearanceMode) => void;
   onOpenHelp: () => void;
@@ -73,36 +75,197 @@ function initialsFrom(label: string, email: string): string {
   return alnum.slice(0, 2).toUpperCase() || 'CW';
 }
 
-const TOP_NAV_COMMANDS: Partial<Record<TopNavDestination, WorkspaceShortcut>> = {
-  home: 'goHome', my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary'
+export interface AccountMenuProps {
+  userAvatarUrl?: string | null;
+  userDisplayName: string;
+  userProviderIdentity?: string | null;
+  userEmail: string;
+  userSubtitle?: string;
+  onOpenProfile: () => void;
+  onOpenSettings?: () => void;
+  onOpenOrgSettings?: () => void;
+  appearance?: AppearanceMode;
+  onChangeAppearance?: (mode: AppearanceMode) => void;
+  onOpenHelp: () => void;
+  onSignOut: () => void;
+  align?: 'start' | 'end';
+  inSidebar?: boolean;
+}
+
+export const AccountMenu: React.FC<AccountMenuProps> = ({
+  userAvatarUrl,
+  userDisplayName,
+  userProviderIdentity,
+  userEmail,
+  userSubtitle,
+  onOpenProfile,
+  onOpenSettings,
+  onOpenOrgSettings,
+  appearance,
+  onChangeAppearance,
+  onOpenHelp,
+  onSignOut,
+  align = 'start',
+  inSidebar = false
+}) => {
+  const [open, setOpen] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
+  const subtitle = (userSubtitle ?? '').trim() || (userEmail && userEmail !== label ? userEmail : '');
+
+  useTemporaryOverlay(open, {
+    contains: (path) => containerRef.current !== null && path.includes(containerRef.current),
+    dismiss: (reason) => {
+      if (reason === 'escape') triggerRef.current?.focus();
+      setOpen(false);
+    }
+  });
+
+  const choose = (fn: () => void) => {
+    setOpen(false);
+    fn();
+  };
+
+  return (
+    <div ref={containerRef} className="cw-account-menu-root">
+      <button
+        ref={triggerRef}
+        type="button"
+        className="cw-profile-trigger cw-account-trigger"
+        aria-label={`Account menu for ${label}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={label}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <Avatar
+          size={32}
+          src={userAvatarUrl || undefined}
+          style={{
+            backgroundColor: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)',
+            fontSize: '12px',
+            fontWeight: 600,
+            flexShrink: 0
+          }}
+        >
+          {!userAvatarUrl ? initialsFrom(label, userEmail) : null}
+        </Avatar>
+        <span className={inSidebar ? 'cw-sidebar-account-meta cw-account-trigger-text' : 'cw-user-name-label cw-account-trigger-text'}>
+          <span className="cw-account-trigger-name">{label}</span>
+          {subtitle ? <span className="cw-account-trigger-sub">{subtitle}</span> : null}
+        </span>
+      </button>
+
+      {open ? (
+        <div
+          ref={align === 'start' ? anchorPanelStart : anchorPanelEnd}
+          role="menu"
+          aria-label={`Account menu for ${label}`}
+          className="cw-account-popover"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="cw-account-popover-header"
+            data-testid="account-menu-identity"
+            onClick={() => choose(onOpenProfile)}
+          >
+            <Avatar
+              size={34}
+              src={userAvatarUrl || undefined}
+              style={{
+                backgroundColor: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)',
+                fontSize: '13px',
+                fontWeight: 600,
+                flexShrink: 0
+              }}
+            >
+              {!userAvatarUrl ? initialsFrom(label, userEmail) : null}
+            </Avatar>
+            <span className="cw-account-trigger-text">
+              <span className="cw-account-popover-name">{label}</span>
+              {subtitle ? <span className="cw-account-trigger-sub">{subtitle}</span> : null}
+            </span>
+            <span className="cw-account-chevron" aria-hidden="true"><ChevronRight size={13} /></span>
+          </button>
+
+          <div className="cw-account-divider" role="separator" />
+
+          <div className="cw-account-group">
+            <button type="button" role="menuitem" className="cw-account-item" onClick={() => choose(onOpenProfile)}>
+              <span className="cw-account-item-icon" aria-hidden="true"><ProfileIcon size={17} /></span>
+              <span className="cw-account-item-label">Profile</span>
+            </button>
+            {onOpenSettings ? (
+              <button type="button" role="menuitem" className="cw-account-item" onClick={() => choose(onOpenSettings)}>
+                <span className="cw-account-item-icon" aria-hidden="true"><ProfileSettingsIcon size={17} /></span>
+                <span className="cw-account-item-label">Settings</span>
+              </button>
+            ) : null}
+            {onOpenOrgSettings ? (
+              <button type="button" role="menuitem" className="cw-account-item" data-testid="account-org-settings" onClick={() => choose(onOpenOrgSettings)}>
+                <span className="cw-account-item-icon" aria-hidden="true"><DestinationIcon kind="org_settings" size={17} /></span>
+                <span className="cw-account-item-label">Organisation Settings</span>
+              </button>
+            ) : null}
+            {onChangeAppearance ? (
+              <div className="cw-account-theme-row" role="group" aria-label="Theme">
+                <span className="cw-account-item-icon" aria-hidden="true"><SunIcon size={17} /></span>
+                <span className="cw-account-item-label">Theme</span>
+                <div className="cw-account-theme-pills">
+                  {([
+                    ['light', 'Light', SunIcon], ['dark', 'Dark', MoonIcon], ['system', 'System', MonitorIcon]
+                  ] as const).map(([mode, title, Icon]) => (
+                    <button
+                      className="cw-profile-theme-button"
+                      key={mode}
+                      type="button"
+                      role="menuitemradio"
+                      aria-label={title}
+                      aria-checked={appearance === mode}
+                      title={title}
+                      onClick={() => onChangeAppearance(mode)}
+                    >
+                      <Icon size={14} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="cw-account-divider" role="separator" />
+
+          <div className="cw-account-group">
+            <button type="button" role="menuitem" className="cw-account-item" onClick={() => choose(onOpenHelp)}>
+              <span className="cw-account-item-icon" aria-hidden="true"><HelpIcon size={17} /></span>
+              <span className="cw-account-item-label">Help</span>
+              <span className="cw-account-chevron" aria-hidden="true"><ChevronRight size={13} /></span>
+            </button>
+            <button type="button" role="menuitem" className="cw-account-item" onClick={() => choose(onSignOut)}>
+              <span className="cw-account-item-icon" aria-hidden="true"><SignOutIcon size={17} /></span>
+              <span className="cw-account-item-label">Log out</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 };
 
-/** The four places of the header (owner, 2026-12-25). People, Contacts and Organisation Settings are reached from Home. */
-const TOP_NAV_ITEMS: Array<{ id: TopNavDestination; label: string }> = [
-  { id: 'home', label: 'Home' },
-  { id: 'my_work', label: 'Workspace' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'library', label: 'Library' }
-];
+/** Primary navigation items now live in the sidebar (MyWorkSidebar). */
 
 export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   orgName,
   orgLogoUrl,
   showPersistentTopNav = true,
-  activeTopNav,
   onNavigateTopNav,
   isOffline,
   unreadNotificationsCount,
   notificationsOpen = false,
   onOpenNotifications,
-  userAvatarUrl,
-  userDisplayName,
-  userProviderIdentity,
-  userEmail,
-  onOpenProfile, onOpenSettings, appearance, onChangeAppearance,
-  onOpenHelp,
   onOpenPageHelp,
-  onSignOut,
   sidebarOpen = false,
   onToggleMobileSidebar
 }) => {
@@ -111,7 +274,6 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   const [logoFailed, setLogoFailed] = React.useState(false);
   React.useEffect(() => setLogoFailed(false), [orgLogoUrl]);
   const badgeText = unreadNotificationsCount > 99 ? '99+' : String(unreadNotificationsCount);
-  const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
   return (
     <header className="cw-shell-header" data-sidebar-open={showPersistentTopNav && sidebarOpen ? 'true' : 'false'}>
       <div className="cw-header-left">
@@ -141,19 +303,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           );
         })()}
 
-        {/* Persistent global navigation: text-only, role-based visibility, Indigo pill selection */}
-        {showPersistentTopNav ? (
-          <nav aria-label="Primary" className="cw-header-nav">
-            {TOP_NAV_ITEMS.map((item) => {
-              const isActive = activeTopNav === item.id;
-              return (
-                <Button type="text" key={item.id} className="cw-header-nav-btn" data-testid={`global-nav-${item.id}`} title={TOP_NAV_COMMANDS[item.id] ? withShortcutHint(item.label, TOP_NAV_COMMANDS[item.id]!) : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => onNavigateTopNav?.(item.id)}>
-                  {item.label}
-                </Button>
-              );
-            })}
-          </nav>
-        ) : null}
+        {/* Primary navigation now lives in the left sidebar. */}
       </div>
 
       {/* Right shell: conditional Offline -> Notifications -> User Identity */}
@@ -181,74 +331,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           </Button>
         </Tooltip>
 
-        <PopoverMenu
-          ariaLabel={`Account menu for ${label}`}
-          triggerClassName="cw-profile-trigger"
-          triggerTitle={label}
-          menuWidth={272}
-          inlineAfter={onChangeAppearance ? {
-            id: onOpenSettings ? 'settings' : 'profile',
-            content: (
-              <div className="cw-profile-theme" role="group" aria-label="Theme">
-                <span>Theme</span>
-                {([
-                  ['light', 'Light', SunIcon], ['dark', 'Dark', MoonIcon], ['system', 'System', MonitorIcon]
-                ] as const).map(([mode, title, Icon]) => (
-                  <button className="cw-profile-theme-button" key={mode} type="button" role="menuitemradio" aria-label={title}
-                    aria-checked={appearance === mode} title={title} onClick={() => onChangeAppearance(mode)}>
-                    <Icon />
-                  </button>
-                ))}
-              </div>
-            )
-          } : undefined}
-          header={
-            <div data-testid="account-menu-identity" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-primary)', overflowWrap: 'anywhere' }}>{label}</span>
-              {userEmail && userEmail !== label ? (
-                <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', wordBreak: 'break-word' }}>
-                  {userEmail}
-                </span>
-              ) : null}
-            </div>
-          }
-          triggerLabel={(open) => (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-              <Avatar
-                size={28}
-                src={userAvatarUrl || undefined}
-                style={{
-                  backgroundColor: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  flexShrink: 0
-                }}
-              >
-                {!userAvatarUrl ? initialsFrom(label, userEmail) : null}
-              </Avatar>
-              <span
-                className="cw-user-name-label"
-                style={{
-                  fontSize: '13px',
-                  fontWeight: 500,
-                  maxWidth: '180px',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {label}
-              </span>
-              {open ? <ChevronUp /> : <ChevronDown />}
-            </span>
-          )}
-          items={[
-            { id: 'profile', label: 'My Profile', icon: <ProfileIcon />, onSelect: onOpenProfile },
-            ...(onOpenSettings ? [{ id: 'settings', label: 'Settings', icon: <ProfileSettingsIcon />, onSelect: onOpenSettings }] : []),
-            { id: 'help', label: 'Help & Guides', icon: <HelpIcon />, onSelect: onOpenHelp },
-            { id: 'sign_out', label: 'Sign Out', icon: <SignOutIcon />, onSelect: onSignOut }
-          ]}
-        />
+        {/* Account menu now lives at the bottom of the left sidebar. */}
       </div>
     </header>
   );

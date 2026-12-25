@@ -118,11 +118,9 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   const activeTopNav =
     view === 'home'
       ? 'home'
-      : view === 'my_work'
+      : view === 'my_work' || view === 'projects'
         ? 'my_work'
-        : view === 'projects'
-          ? 'projects'
-          : view === 'library'
+        : view === 'library'
             ? 'library'
             : view === 'people'
               ? 'people'
@@ -189,6 +187,56 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         onSelectSidebarSection={() => {
           setDrawerOpen(false);
           setView('my_work');
+        }}
+        onOpenHome={() => {
+          setDrawerOpen(false);
+          setView('home');
+        }}
+        homeActive={view === 'home'}
+        onOpenWorkspace={() => {
+          setDrawerOpen(false);
+          onNavigate?.('my_work');
+          setView('my_work');
+        }}
+        workspaceActive={view === 'my_work' || view === 'projects'}
+        onOpenLibrary={() => {
+          setDrawerOpen(false);
+          onNavigate?.('library');
+          setView('library');
+        }}
+        libraryActive={view === 'library'}
+        account={{
+          userDisplayName,
+          userProviderIdentity,
+          userEmail,
+          userSubtitle: userRole.charAt(0).toUpperCase() + userRole.slice(1),
+          appearance,
+          onChangeAppearance: setAppearance,
+          onOpenProfile: () => {
+            onOpenProfile?.();
+            setDrawerOpen(false);
+            setView('profile');
+          },
+          onOpenOrgSettings:
+            userRole === 'owner' || userRole === 'admin'
+              ? () => {
+                  setDrawerOpen(false);
+                  onNavigate?.('org_settings');
+                  setView('org_settings');
+                }
+              : undefined,
+          onOpenHelp: () => {
+            onOpenHelp?.();
+            setDrawerOpen(false);
+            setView('help');
+          },
+          onSignOut: () => {
+            if (onSignOut) {
+              void onSignOut().then(() => setSignedIn(false));
+            } else {
+              setSignedIn(false);
+            }
+          }
         }}
         orgLifecycle={orgLifecycle}
         role={userRole}

@@ -229,6 +229,7 @@ export const ChevronIcon: FC<{ expanded?: boolean; size?: number }> = ({ expande
 
 export const DestinationIcon: FC<{
   kind:
+    | 'home'
     | 'my_work'
     | 'projects'
     | 'library'
@@ -249,6 +250,8 @@ export const DestinationIcon: FC<{
 }> = ({ kind, size = 22 }) => {
   const style: CSSProperties = { fontSize: size };
   switch (kind) {
+    case 'home':
+      return <HomeOutlined style={style} aria-hidden="true" />;
     case 'my_work':
       return <LaptopOutlined style={style} aria-hidden="true" />;
     case 'projects':

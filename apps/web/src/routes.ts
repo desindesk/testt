@@ -12,6 +12,7 @@ export type WorkspaceRoute = (
   | { view: 'home' }
   /** The person's own files outside Projects. */
   | { view: 'workspace'; item?: string; folder?: string }
+  | { view: 'others'; item?: string; folder?: string }
   | { view: 'my_work'; section: MyWorkSection; item?: string }
   | { view: 'projects_browser'; folder?: string }
   | { view: 'chat'; conversationId?: string; messageId?: string | null }
@@ -51,6 +52,7 @@ export function pathOfRoute(route: WorkspaceRoute): string {
       case 'home': return '/';
       case 'my_work': return join('my-work', route.section, route.item);
       case 'workspace': return join('workspace', route.item);
+      case 'others': return join('workspace', 'others', route.item);
       case 'projects_browser': return '/projects';
       case 'project': return route.dashboardOpen ? join('projects', route.projectId, 'dashboard') : join('projects', route.projectId, PROJECT_PATHS[route.destination], route.item);
       case 'chat': return join('chat', route.conversationId, route.conversationId ? route.messageId : null);
@@ -63,7 +65,7 @@ export function pathOfRoute(route: WorkspaceRoute): string {
       default: return join(route.view);
     }
   })();
-  const folder = route.view === 'projects_browser' || route.view === 'workspace' || route.view === 'library' || (route.view === 'project' && FOLDER_TABS.includes(route.destination) && !route.dashboardOpen) ? route.folder : undefined;
+  const folder = route.view === 'projects_browser' || route.view === 'workspace' || route.view === 'others' || route.view === 'library' || (route.view === 'project' && FOLDER_TABS.includes(route.destination) && !route.dashboardOpen) ? route.folder : undefined;
   return [path, [folder && `folder=${encodeURIComponent(folder)}`].filter(Boolean).join('&')].filter(Boolean).join('?');
 }
 
@@ -76,7 +78,8 @@ export function routeOfPath(raw: string): WorkspaceRoute | null {
   const folder = isId(url.searchParams.get('folder') ?? undefined);
   switch (area.toLowerCase()) {
     case '': case 'home': return { view: 'home' };
-    case 'workspace': return { view: 'workspace', item: isId(a), ...(folder ? { folder } : {}) };
+    case 'workspace': return a?.toLowerCase() === 'others' ? { view: 'others', item: isId(b), ...(folder ? { folder } : {}) } : { view: 'workspace', item: isId(a), ...(folder ? { folder } : {}) };
+    case 'others': return { view: 'others', item: isId(a), ...(folder ? { folder } : {}) };
     case 'pinned': return { view: 'projects_browser' };
     case 'my-work': {
       // My Projects was a second list of the same Projects. Its links open Projects.

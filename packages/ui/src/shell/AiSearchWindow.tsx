@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Input, Tooltip } from 'antd';
-import { ArrowLeft, ArrowRight, CloseIcon, MaximizeIcon, MinimizeIcon, PanelIcon, PlusIcon, RestoreIcon, SearchIcon, Sparkle } from '../components/Icons';
+import { ArrowLeft, ArrowRight, ChatIcon, ChevronDown, MaximizeIcon, PlusIcon, RestoreIcon, SearchIcon, Sparkle } from '../components/Icons';
 import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
 import { NameEditor } from '../projects/FileParts';
 import type { AiMode } from './aiSession';
@@ -25,9 +25,9 @@ export interface AiSearchWindowProps {
   onMinimize: () => void;
   onMaximize: () => void;
   onRestore: () => void;
-  onClose: () => void;
-  onGoHome: () => void;
-  onGoWorkspace: () => void;
+  onClose?: () => void;
+  onGoHome?: () => void;
+  onGoWorkspace?: () => void;
   /** The conversation, and the field for the next question. */
   children: React.ReactNode;
   composer: React.ReactNode;
@@ -42,7 +42,7 @@ const IconButton: React.FC<{ label: string; icon: React.ReactNode; onClick: () =
  * maximizing the window never touches what is said or still being written in it.
  */
 export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
-  mode, conversations, activeId, onOpen, onNew, onRename, onPin, onDelete, onMinimize, onMaximize, onRestore, onClose, onGoHome, onGoWorkspace, children, composer
+  mode, conversations, activeId, onOpen, onNew, onRename, onPin, onDelete, onMinimize, onMaximize, onRestore, onGoHome, onGoWorkspace, children, composer
 }) => {
   const frame = useRef<HTMLElement>(null);
   const shown = mode === 'floating' || mode === 'docked' || mode === 'maximized';
@@ -93,6 +93,8 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
   const wanted = find.trim().toLowerCase();
   const listed = useMemo(() => (wanted ? conversations.filter((item) => `${item.title}\n${item.text}`.toLowerCase().includes(wanted)) : conversations), [conversations, wanted]);
   const pinned = listed.filter((item) => item.pinned), others = listed.filter((item) => !item.pinned);
+  const activeConversation = conversations.find((item) => item.id === activeId);
+  const headerTitle = activeConversation?.title?.trim() || 'New AI chat';
 
   if (!shown) return null;
 
@@ -116,20 +118,58 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
       {over ? <div className="cw-ai-backdrop" data-testid="ai-backdrop" aria-hidden="true" onClick={onMinimize} /> : null}
       {/* Beside a page it is a part of the page, so the page keeps its keys. */}
       <section ref={frame} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined} aria-label="AI & Search" className="cw-ai-window" data-testid="ai-search-window" data-mode={mode} data-wide={wide || undefined}>
-        <header className="cw-ai-header">
-          <div>
-            <h2>AI &amp; Search</h2>
-            <IconButton label="Search conversations" testId="ai-search-conversations" pressed={searching && side} icon={<SearchIcon size={15} />} onClick={() => { if (searching && side) { setSearching(false); setFind(''); } else { setSearching(true); setSide(true); } }} />
-            <IconButton label={side ? 'Hide conversations' : 'Show conversations'} testId="ai-toggle-sidebar" icon={<PanelIcon size={15} />} onClick={() => { setSide(!side); setSearching(false); setFind(''); }} />
+        <header className="cw-ai-header" data-has-nav={Boolean(onGoHome || onGoWorkspace) || undefined}>
+          <div className="cw-ai-header-left">
+            <button
+              type="button"
+              className="cw-ai-title-trigger"
+              data-testid="ai-toggle-sidebar"
+              aria-expanded={side}
+              aria-label={side ? 'Hide conversations' : 'Show conversations'}
+              onClick={() => { setSide(!side); setSearching(false); setFind(''); }}
+            >
+              <span className="cw-ai-avatar" aria-hidden="true"><Sparkle size={13} /></span>
+              <span className="cw-ai-title-text">{headerTitle}</span>
+              <ChevronDown size={12} />
+            </button>
           </div>
-          <nav aria-label="Leave AI & Search">
-            <Button type="text" data-testid="ai-go-home" aria-label="To Home" title="To Home" onClick={onGoHome}><ArrowLeft size={13} /><span>To Home</span></Button>
-            <Button type="text" data-testid="ai-go-workspace" aria-label="To Workspace" title="To Workspace" onClick={onGoWorkspace}><span>To Workspace</span><ArrowRight size={13} /></Button>
-          </nav>
-          <div>
-            <IconButton label="Minimize" testId="ai-minimize" icon={<MinimizeIcon size={14} />} onClick={onMinimize} />
-            {mode === 'maximized' ? <IconButton label="Restore" testId="ai-restore" icon={<RestoreIcon size={14} />} onClick={onRestore} /> : <IconButton label="Maximize" testId="ai-maximize" icon={<MaximizeIcon size={14} />} onClick={onMaximize} />}
-            <IconButton label="Close" testId="ai-close" icon={<CloseIcon size={14} />} onClick={onClose} />
+          {(onGoHome || onGoWorkspace) ? (
+            <nav className="cw-ai-header-center" aria-label="Leave AI & Search">
+              {onGoHome ? (
+                <Button type="text" data-testid="ai-go-home" aria-label="Go to Home" title="Go to Home" onClick={onGoHome}>
+                  <ArrowLeft size={13} />
+                  <span>Go to Home</span>
+                </Button>
+              ) : null}
+              {onGoWorkspace ? (
+                <Button type="text" data-testid="ai-go-workspace" aria-label="Go to My Work" title="Go to My Work" onClick={onGoWorkspace}>
+                  <span>Go to My Work</span>
+                  <ArrowRight size={13} />
+                </Button>
+              ) : null}
+            </nav>
+          ) : null}
+          <div className="cw-ai-header-actions">
+            <IconButton label="New AI chat" testId="ai-new-chat-header" icon={<ChatIcon size={16} />} onClick={() => { onNew(); if (!wide) setSide(false); }} />
+            <PopoverMenu
+              triggerLabel="⋯"
+              triggerTestId="ai-more-menu"
+              align="end"
+              menuWidth={210}
+              ariaLabel="AI chat options"
+              items={[
+                { id: 'search', label: 'Search conversations', icon: <SearchIcon size={14} />, onSelect: () => { setSearching(true); setSide(true); } },
+                ...(mode === 'maximized'
+                  ? [{ id: 'restore', label: 'Dock to side', icon: <RestoreIcon size={14} />, onSelect: onRestore }]
+                  : [{ id: 'maximize', label: 'Full screen', icon: <MaximizeIcon size={14} />, onSelect: onMaximize }])
+              ]}
+            />
+            <IconButton
+              label="Hide panel"
+              testId="ai-minimize"
+              icon={<span aria-hidden="true" style={{ fontSize: 16, lineHeight: 1, fontWeight: 500 }}>»</span>}
+              onClick={onMinimize}
+            />
           </div>
         </header>
         <div className="cw-ai-body">

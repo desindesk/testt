@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Button, CopyIcon, formatDate, formatDateTime, LoadingSpinner, PinIcon, PinnedIcon, RetryIcon, SemanticBanner, showToast, Sparkle } from '@cwos/ui';
+import { BoardsIcon, Button, ChatIcon, CopyIcon, FolderIcon, formatDate, formatDateTime, LoadingSpinner, PdfFileIcon, PinIcon, PinnedIcon, ProfileSettingsIcon, RetryIcon, ScheduleIcon, SearchIcon, SemanticBanner, showToast, Sparkle, TasksIcon } from '@cwos/ui';
 import { Button as AntButton, Tooltip } from 'antd';
 import { stripRichTextToPlainText } from '@cwos/domain';
 import { AnswerText, citedIds, withoutCitations } from './ask/AnswerText';
@@ -76,10 +76,96 @@ const ActionIcon: React.FC<{ label: string; icon: React.ReactNode; pressed?: boo
   <Tooltip title={label}><AntButton type="text" size="small" className="cw-icon-button" aria-label={label} aria-pressed={pressed} disabled={disabled} icon={icon} onClick={onClick} /></Tooltip>
 );
 
-export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurnAi, onRetryTurn, onOpenSource, onSubmit, onOpenHelp, onGo, aiReady, onShowInProject, projectName }: {
+export interface AiWelcomeContext {
+  area: 'home' | 'workspace' | 'others' | 'projects' | 'project' | 'tasks' | 'schedule' | 'meetings' | 'boards' | 'chat' | 'library' | 'other';
+  projectName?: string;
+  activeProjectsCount?: number;
+}
+
+interface StarterPrompt {
+  id: string;
+  label: string;
+  badge?: string;
+  icon: React.ReactNode;
+  action: 'submit' | 'focus' | 'attach';
+  query?: string;
+}
+
+function buildContextualStarters(ctx?: AiWelcomeContext): StarterPrompt[] {
+  const area = ctx?.area ?? 'other';
+  const project = ctx?.projectName?.trim();
+  const count = ctx?.activeProjectsCount ?? 0;
+
+  if (area === 'project' && project) {
+    return [
+      { id: 'proj-summary', label: `Summarise ${project}`, badge: 'Live', icon: <FolderIcon size={16} />, action: 'submit', query: `Brief me on ${project}` },
+      { id: 'proj-attention', label: `What needs attention in ${project}?`, icon: <TasksIcon size={16} />, action: 'submit', query: `What needs attention in ${project}?` },
+      { id: 'proj-files', label: `Analyze PDFs or drawings`, icon: <PdfFileIcon size={16} />, action: 'attach' },
+      { id: 'proj-search', label: `Search inside ${project}`, icon: <SearchIcon size={16} />, action: 'focus' }
+    ];
+  }
+  if (area === 'projects') {
+    return [
+      { id: 'projects-brief', label: count > 0 ? `Brief me on ${count} active ${count === 1 ? 'project' : 'projects'}` : 'Brief me on my workspace', badge: count > 0 ? String(count) : undefined, icon: <FolderIcon size={16} />, action: 'submit', query: 'Brief Me' },
+      { id: 'projects-attention', label: 'What needs attention across projects?', icon: <TasksIcon size={16} />, action: 'submit', query: 'What needs attention?' },
+      { id: 'projects-search', label: 'Search projects and folders', icon: <SearchIcon size={16} />, action: 'focus' },
+      { id: 'projects-files', label: 'Analyze PDFs or images', icon: <PdfFileIcon size={16} />, action: 'attach' }
+    ];
+  }
+  if (area === 'tasks') {
+    return [
+      { id: 'tasks-today', label: 'Show tasks due today & overdue', badge: 'Live', icon: <TasksIcon size={16} />, action: 'submit', query: 'What needs attention?' },
+      { id: 'tasks-schedule', label: 'Schedule a task', badge: 'New', icon: <ScheduleIcon size={16} />, action: 'submit', query: 'Schedule a task' },
+      { id: 'tasks-brief', label: 'Brief me on my workload', icon: <ProfileSettingsIcon size={16} />, action: 'submit', query: 'Brief Me' },
+      { id: 'tasks-search', label: 'Search tasks', icon: <SearchIcon size={16} />, action: 'focus' }
+    ];
+  }
+  if (area === 'schedule' || area === 'meetings') {
+    return [
+      { id: 'sched-week', label: "Summarise this week's meetings", badge: 'Live', icon: <ScheduleIcon size={16} />, action: 'submit', query: "This week's meetings" },
+      { id: 'sched-remind', label: 'Set a reminder', badge: 'New', icon: <TasksIcon size={16} />, action: 'submit', query: 'Remind me tomorrow' },
+      { id: 'sched-brief', label: 'Brief me for today', icon: <ProfileSettingsIcon size={16} />, action: 'submit', query: 'Brief Me' },
+      { id: 'sched-search', label: 'Search events & agendas', icon: <SearchIcon size={16} />, action: 'focus' }
+    ];
+  }
+  if (area === 'boards') {
+    return [
+      { id: 'boards-brief', label: 'Brief me on active work', icon: <BoardsIcon size={16} />, action: 'submit', query: 'Brief Me' },
+      { id: 'boards-task', label: 'Schedule a task', badge: 'New', icon: <ScheduleIcon size={16} />, action: 'submit', query: 'Schedule a task' },
+      { id: 'boards-attach', label: 'Analyze PDFs or images', icon: <PdfFileIcon size={16} />, action: 'attach' },
+      { id: 'boards-search', label: 'Search boards & pins', icon: <SearchIcon size={16} />, action: 'focus' }
+    ];
+  }
+  if (area === 'chat') {
+    return [
+      { id: 'chat-attention', label: 'What needs my attention?', badge: 'Live', icon: <ChatIcon size={16} />, action: 'submit', query: 'What needs attention?' },
+      { id: 'chat-brief', label: 'Brief me on today', icon: <ProfileSettingsIcon size={16} />, action: 'submit', query: 'Brief Me' },
+      { id: 'chat-task', label: 'Schedule a follow-up task', badge: 'New', icon: <ScheduleIcon size={16} />, action: 'submit', query: 'Schedule a task' },
+      { id: 'chat-search', label: 'Search messages & files', icon: <SearchIcon size={16} />, action: 'focus' }
+    ];
+  }
+  if (area === 'library') {
+    return [
+      { id: 'lib-search', label: 'Search library standards & files', icon: <SearchIcon size={16} />, action: 'focus' },
+      { id: 'lib-pdf', label: 'Analyze PDFs or images', icon: <PdfFileIcon size={16} />, action: 'attach' },
+      { id: 'lib-brief', label: 'Brief me on my workspace', icon: <ProfileSettingsIcon size={16} />, action: 'submit', query: 'Brief Me' },
+      { id: 'lib-attention', label: 'What needs my attention?', icon: <TasksIcon size={16} />, action: 'submit', query: 'What needs attention?' }
+    ];
+  }
+  return [
+    { id: 'ws-task', label: 'Schedule a task', badge: 'New', icon: <ScheduleIcon size={16} />, action: 'submit', query: 'Schedule a task' },
+    { id: 'ws-search', label: 'Search for anything', icon: <SearchIcon size={16} />, action: 'focus' },
+    { id: 'ws-pdf', label: 'Analyze PDFs or images', icon: <PdfFileIcon size={16} />, action: 'attach' },
+    { id: 'ws-attention', label: 'What needs my attention?', icon: <ProfileSettingsIcon size={16} />, action: 'submit', query: 'What needs attention?' }
+  ];
+}
+
+export function WorkspaceConversation({ thread, about, context, offline, onPin, onAskTurnAi, onRetryTurn, onOpenSource, onSubmit, onOpenHelp, onGo, aiReady, onShowInProject, projectName }: {
   thread: ConversationThread | null;
   /** The Project a conversation is limited to. */
   about?: string;
+  /** Current page context so empty-state suggestions automatically update as you navigate. */
+  context?: AiWelcomeContext;
   offline: boolean;
   onPin: (pinned: boolean) => void;
   onAskTurnAi: (turn: ConversationTurn) => void;
@@ -194,11 +280,37 @@ export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurn
     try { await navigator.clipboard.writeText(text || 'Nothing was found.'); showToast('Copied'); } catch { showToast('This could not be copied. Mark the text and copy it.'); }
   };
   const busy = Boolean(thread?.turns.some((turn) => turn.status === 'loading'));
+  const starters = buildContextualStarters(context);
+
+  const runStarter = (item: StarterPrompt) => {
+    if (item.action === 'submit' && item.query) {
+      onSubmit(item.query);
+    } else if (item.action === 'attach') {
+      const attachBtn = document.querySelector<HTMLButtonElement>('.cw-ai-window [data-testid="composer-attach"]');
+      if (attachBtn) attachBtn.click();
+      else document.querySelector<HTMLTextAreaElement>('.cw-ai-window textarea')?.focus();
+    } else {
+      document.querySelector<HTMLTextAreaElement>('.cw-ai-window textarea')?.focus();
+    }
+  };
 
   return (
     <div ref={list} className="cw-conversation" role="region" tabIndex={0} aria-label={thread?.title ?? 'New chat'} data-testid="ask-search-conversation">
       {!thread?.turns.length ? (
-        <p className="cw-conversation-empty">{aiReady ? 'Ask a question, or type words to find something' : 'Type words to find something'}{about ? `. This conversation is about ${about} only.` : ' in your workspace.'}</p>
+        <div className="cw-ai-welcome" data-testid="ai-welcome" key={context?.area ?? 'default'}>
+          <div className="cw-ai-welcome-avatar" aria-hidden="true"><Sparkle size={22} /></div>
+          <h3 className="cw-ai-welcome-title">How can I help you today?</h3>
+          {about ? <p className="cw-turn-note" style={{ margin: 0 }}>Scoped to {about}</p> : null}
+          <div className="cw-ai-starter-list">
+            {starters.map((item) => (
+              <button key={item.id} type="button" className="cw-ai-starter-btn" onClick={() => runStarter(item)}>
+                <span className="cw-ai-starter-icon" aria-hidden="true">{item.icon}</span>
+                <span>{item.label}</span>
+                {item.badge ? <span className="cw-ai-new-badge">{item.badge}</span> : null}
+              </button>
+            ))}
+          </div>
+        </div>
       ) : <>{about ? <p className="cw-turn-note">Only about {about}</p> : null}{thread.turns.map((turn) => (
         <article key={turn.id} className="cw-turn">
           <div className="cw-turn-question">

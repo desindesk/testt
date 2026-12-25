@@ -4,7 +4,7 @@ import { AttachmentChip, fileSize, useImagePreview } from '../chat/ChatParts';
 import { anchorPanelStart } from '../components/anchorPanel';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { useWorkspaceShortcut } from '../components/workspaceShortcuts';
-import { ArrowRight, PlusIcon, SearchIcon, Sparkle, StopIcon } from '../components/Icons';
+import { ArrowRight, ArrowUpIcon, PlusIcon, SearchIcon, Sparkle, StopIcon } from '../components/Icons';
 import { attachmentDetail, ComposerServicesContext, EMPTY_DRAFT, type ComposerDraft, type ComposerFile, type ComposerSuggestion } from './composerServices';
 
 export interface AskSearchComposerProps {
@@ -157,29 +157,61 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, d
         </>
       ) : null}
       {notice ? <p role="alert" className="cw-composer-note">{notice}</p> : null}
-      <div className="cw-composer-row">
-        <div ref={attachMenu} style={{ position: 'relative', flexShrink: 0 }}>
-          <AntButton type="text" className="cw-icon-button" data-testid="composer-attach" aria-label="Attach" title="Attach" aria-haspopup="menu" aria-expanded={attachOpen} icon={<PlusIcon size={16} />} onClick={() => setAttachOpen(!attachOpen)} />
-          {attachOpen ? (
-            <div ref={anchorPanelStart} role="menu" aria-label="Attach" className="cw-menu-panel">
-              <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openFilePicker}>Add files and photos</button>
-              <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openWorkspacePicker}>Attach from Workspace</button>
-              {attachments?.enabled ? null : <p className="cw-menu-note" data-testid="attach-reason">{attachments?.reason ?? 'Connect to the internet to attach something.'}</p>}
+      {variant === 'bottom' ? (
+        <>
+          <Input.TextArea variant="borderless" ref={(input) => { field.current = input?.resizableTextArea?.textArea ?? null; }} rows={2} maxLength={400} className="cw-composer-input" value={text}
+            placeholder="Ask AI or search..." aria-label={label} aria-autocomplete="list" aria-controls={suggesting ? listId : undefined} aria-activedescendant={marked >= 0 ? `${listId}-${marked}` : undefined}
+            onChange={(event) => { setDraft({ text: event.target.value }); setListOpen(true); }} onKeyDown={onKeyDown}
+            onPaste={(event) => {
+              if (!event.clipboardData.files.length) return;
+              event.preventDefault();
+              fromDevice([...event.clipboardData.files].map((f) => (/^image\.\w+$/.test(f.name) ? new File([f], `Screenshot ${new Date().toLocaleTimeString().replace(/:/g, '-')}.${f.type.split('/')[1]}`, { type: f.type }) : f)));
+            }} />
+          <div className="cw-composer-footer">
+            <div className="cw-composer-footer-left">
+              <div ref={attachMenu} style={{ position: 'relative', flexShrink: 0 }}>
+                <AntButton type="text" className="cw-icon-button" data-testid="composer-attach" aria-label="Attach" title="Attach" aria-haspopup="menu" aria-expanded={attachOpen} icon={<PlusIcon size={16} />} onClick={() => setAttachOpen(!attachOpen)} />
+                {attachOpen ? (
+                  <div ref={anchorPanelStart} role="menu" aria-label="Attach" className="cw-menu-panel">
+                    <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openFilePicker}>Add files and photos</button>
+                    <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openWorkspacePicker}>Attach from Workspace</button>
+                    {attachments?.enabled ? null : <p className="cw-menu-note" data-testid="attach-reason">{attachments?.reason ?? 'Connect to the internet to attach something.'}</p>}
+                  </div>
+                ) : null}
+                <input ref={fileInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" data-testid="composer-file-input" accept={attachments?.accept.join(',')} onChange={(event) => { fromDevice([...(event.target.files ?? [])]); event.target.value = ''; }} />
+              </div>
             </div>
-          ) : null}
-          <input ref={fileInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" data-testid="composer-file-input" accept={attachments?.accept.join(',')} onChange={(event) => { fromDevice([...(event.target.files ?? [])]); event.target.value = ''; }} />
+            <div className="cw-composer-footer-right">
+              {generating ? <AntButton type="text" className="cw-composer-send" data-testid="ask-search-stop-btn" aria-label="Stop" title="Stop" icon={<StopIcon size={14} />} onClick={onStop} />
+                : <AntButton type="text" className="cw-composer-send" data-testid="ask-search-send-btn" aria-label="Send" title="Send" disabled={!query} icon={<ArrowUpIcon size={14} />} onClick={submit} />}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="cw-composer-row">
+          <div ref={attachMenu} style={{ position: 'relative', flexShrink: 0 }}>
+            <AntButton type="text" className="cw-icon-button" data-testid="composer-attach" aria-label="Attach" title="Attach" aria-haspopup="menu" aria-expanded={attachOpen} icon={<PlusIcon size={16} />} onClick={() => setAttachOpen(!attachOpen)} />
+            {attachOpen ? (
+              <div ref={anchorPanelStart} role="menu" aria-label="Attach" className="cw-menu-panel">
+                <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openFilePicker}>Add files and photos</button>
+                <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openWorkspacePicker}>Attach from Workspace</button>
+                {attachments?.enabled ? null : <p className="cw-menu-note" data-testid="attach-reason">{attachments?.reason ?? 'Connect to the internet to attach something.'}</p>}
+              </div>
+            ) : null}
+            <input ref={fileInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" data-testid="composer-file-input" accept={attachments?.accept.join(',')} onChange={(event) => { fromDevice([...(event.target.files ?? [])]); event.target.value = ''; }} />
+          </div>
+          <Input.TextArea variant="borderless" ref={(input) => { field.current = input?.resizableTextArea?.textArea ?? null; }} rows={1} maxLength={400} className="cw-composer-input" value={text}
+            placeholder="Ask or search your workspace..." aria-label={label} aria-autocomplete="list" aria-controls={suggesting ? listId : undefined} aria-activedescendant={marked >= 0 ? `${listId}-${marked}` : undefined}
+            onChange={(event) => { setDraft({ text: event.target.value }); setListOpen(true); }} onKeyDown={onKeyDown}
+            onPaste={(event) => {
+              if (!event.clipboardData.files.length) return;
+              event.preventDefault();
+              fromDevice([...event.clipboardData.files].map((f) => (/^image\.\w+$/.test(f.name) ? new File([f], `Screenshot ${new Date().toLocaleTimeString().replace(/:/g, '-')}.${f.type.split('/')[1]}`, { type: f.type }) : f)));
+            }} />
+          {generating ? <AntButton type="text" className="cw-composer-send" data-testid="ask-search-stop-btn" aria-label="Stop" title="Stop" icon={<StopIcon size={16} />} onClick={onStop} />
+            : <AntButton type="text" className="cw-composer-send" data-testid="ask-search-send-btn" aria-label="Send" title="Send" disabled={!query} icon={<ArrowRight size={16} />} onClick={submit} />}
         </div>
-        <Input.TextArea variant="borderless" ref={(input) => { field.current = input?.resizableTextArea?.textArea ?? null; }} rows={1} maxLength={400} className="cw-composer-input" value={text}
-          placeholder="Ask or search your workspace..." aria-label={label} aria-autocomplete="list" aria-controls={suggesting ? listId : undefined} aria-activedescendant={marked >= 0 ? `${listId}-${marked}` : undefined}
-          onChange={(event) => { setDraft({ text: event.target.value }); setListOpen(true); }} onKeyDown={onKeyDown}
-          onPaste={(event) => {
-            if (!event.clipboardData.files.length) return;
-            event.preventDefault();
-            fromDevice([...event.clipboardData.files].map((f) => (/^image\.\w+$/.test(f.name) ? new File([f], `Screenshot ${new Date().toLocaleTimeString().replace(/:/g, '-')}.${f.type.split('/')[1]}`, { type: f.type }) : f)));
-          }} />
-        {generating ? <AntButton type="text" className="cw-composer-send" data-testid="ask-search-stop-btn" aria-label="Stop" title="Stop" icon={<StopIcon size={16} />} onClick={onStop} />
-          : <AntButton type="text" className="cw-composer-send" data-testid="ask-search-send-btn" aria-label="Send" title="Send" disabled={!query} icon={<ArrowRight size={16} />} onClick={submit} />}
-      </div>
+      )}
       {suggesting ? (
         <div className="cw-suggest-anchor">
           <ul ref={anchorPanelStart} id={listId} role="listbox" aria-label="Suggestions" className="cw-suggestions" style={{ width: form.current?.offsetWidth }} data-testid="ask-suggestions" onMouseDown={(event) => event.preventDefault()}>

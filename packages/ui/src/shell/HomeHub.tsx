@@ -122,8 +122,7 @@ interface HomeShortcut extends PanelDefinition { id: HomeDestination; about: str
 
 /** Every place Home can lead to. The first six stand there until a person chooses otherwise. Chat stays in the sidebar. */
 const HOME_SHORTCUTS: HomeShortcut[] = [
-  { id: 'my_work', label: 'Workspace', about: 'Your own files, Tasks and Schedule' },
-  { id: 'projects', label: 'Projects', about: 'The work of your studio, with its files and people' },
+  { id: 'my_work', label: 'My Work', about: 'Your Projects, own files, Tasks and Schedule' },
   { id: 'library', label: 'Library', about: 'Files the whole studio uses again' },
   { id: 'people', label: 'People', about: 'Who works here, and in which Team' },
   { id: 'contacts', label: 'Contacts', about: 'Clients, consultants and suppliers' },
@@ -159,7 +158,10 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
   const shortcuts = homeShortcutsFor(role);
   const { layout, editable } = usePanelLayout('home', shortcuts);
-  const shown = layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => shortcuts.find((shortcut) => shortcut.id === id)!);
+  const shown = layout.order
+    .filter((id) => !layout.hidden.includes(id))
+    .map((id) => shortcuts.find((shortcut) => shortcut.id === id))
+    .filter((shortcut): shortcut is HomeShortcut => Boolean(shortcut));
 
   return (
     <main className="cw-home-stage" data-testid="home-workspace">

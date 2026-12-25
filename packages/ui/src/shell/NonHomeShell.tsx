@@ -6,15 +6,22 @@ import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { PinToggle } from '../components/PinToggle';
 import {
   ArrowLeft,
+  BellIcon,
   DestinationIcon,
+  HelpIcon,
   More,
   PanelIcon,
   QuickAccessObjectIcon
 } from '../components/Icons';
+import { MenuFoldOutlined, MenuUnfoldOutlined, SearchOutlined } from '@ant-design/icons';
+import { StatusPill } from '../components/InputsAndPills';
 import { AskSearchComposer } from './AskSearchComposer';
+import { AccountMenu, type AccountMenuProps } from './GlobalHeader';
 import { PageNav, type PageNavProps } from './PageNav';
 import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
-import { Badge, Button, Layout, Tooltip } from 'antd';
+import { Badge, Button, Input, Layout, Menu, Tooltip, theme, type MenuProps } from 'antd';
+
+const { Header, Sider, Content } = Layout;
 
 export type MyWorkSection =
   | 'boards'
@@ -48,13 +55,26 @@ export interface MyWorkSidebarProps {
   onToggleCollapse?: () => void;
   onClose?: () => void;
   mobile?: boolean;
-  /** The heading leads to the person's own files. */
+  /** Organisation identity shown at the top-left of the sidebar. */
+  orgName?: string;
+  orgLogoUrl?: string | null;
+  /** Opens workspace search / AI above Home. */
+  onOpenSearch?: () => void;
+  /** Primary navigation items in the sidebar. */
+  onOpenHome?: () => void;
+  homeActive?: boolean;
+  /** Leads to My Work (personal files + Projects/Others). */
   onOpenWorkspace?: () => void;
   workspaceActive?: boolean;
+  /** Library sits in the sidebar. Omit to hide it. */
+  onOpenLibrary?: () => void;
+  libraryActive?: boolean;
   /** Chat sits below Meetings and above Pin. Omit to hide it. */
   onOpenChat?: () => void;
   chatActive?: boolean;
   chatUnread?: number;
+  /** Account menu pinned at the bottom of the sidebar. */
+  account?: AccountMenuProps;
 }
 
 const MY_WORK_SIDEBAR_ORDER: Array<{ id: MyWorkSection; label: string }> = [
@@ -84,17 +104,27 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
   onUnpinQuickAccessItem,
   onCopyQuickAccessLink,
   onReorderQuickAccess,
-  onToggleCollapse,
+  onToggleCollapse: _onToggleCollapse,
   onClose,
   mobile,
+  orgName,
+  orgLogoUrl,
+  onOpenSearch: _onOpenSearch,
+  onOpenHome,
+  homeActive,
   onOpenWorkspace,
   workspaceActive,
+  onOpenLibrary,
+  libraryActive,
   onOpenChat,
   chatActive,
-  chatUnread
+  chatUnread,
+  account
 }) => {
   useShortcutHints();
   const [openMenuPinId, setOpenMenuPinId] = React.useState<string | null>(null);
+  const [logoFailed, setLogoFailed] = React.useState(false);
+  React.useEffect(() => setLogoFailed(false), [orgLogoUrl]);
   const [dragPinId, setDragPinId] = React.useState<string | null>(null);
   const [dragOverPinId, setDragOverPinId] = React.useState<string | null>(null);
   const menuContainerRef = React.useRef<HTMLDivElement>(null);
@@ -176,91 +206,159 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
     } catch { /* optional preference */ }
   };
 
-  /** Closed on a computer, the sidebar stays as a narrow row of icons with their names on hover. */
+  /** Closed on a computer, the sidebar collapses to Ant Design's 80px icon rail. */
   const rail = !mobile && !open;
-  const named = (name: string, button: React.ReactElement) => (rail ? <Tooltip title={name} placement="right">{button}</Tooltip> : button);
-  const sidebar = (
-  <aside
-    className="cw-sidebar"
-    style={!mobile && open && width ? { width } : undefined}
-    data-open={open ? 'true' : 'false'}
-    aria-hidden={mobile && !open ? true : undefined}
-    aria-label="Workspace sidebar"
-  >
-    {!mobile && open ? (
-      <div className="cw-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabIndex={0}
-        aria-valuemin={180} aria-valuemax={360} aria-valuenow={width ?? SIDEBAR_DEFAULT} title="Drag to resize. Double-click to reset."
-        onDoubleClick={() => changeWidth(null)}
-        onKeyDown={(event) => {
-          const step = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
-          if (!step) return;
-          event.preventDefault();
-          changeWidth(clampSidebar((width ?? SIDEBAR_DEFAULT) + step));
-        }}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          event.preventDefault();
-          const handle = event.currentTarget;
-          const left = handle.parentElement!.getBoundingClientRect().left;
-          let latest = width;
-          handle.setPointerCapture(event.pointerId);
-          const move = (e: PointerEvent) => { latest = clampSidebar(e.clientX - left); setWidth(latest); };
-          const stop = () => {
-            handle.removeEventListener('pointermove', move);
-            handle.removeEventListener('pointerup', stop);
-            handle.removeEventListener('pointercancel', stop);
-            changeWidth(latest);
-          };
-          handle.addEventListener('pointermove', move);
-          handle.addEventListener('pointerup', stop);
-          handle.addEventListener('pointercancel', stop);
-        }} />
-    ) : null}
-    <div className="cw-sidebar-header">
-      {onOpenWorkspace ? <button type="button" className="cw-sidebar-heading cw-sidebar-heading--link" data-testid="sidebar-workspace" aria-current={workspaceActive ? 'page' : undefined} title={withShortcutHint('Workspace', 'goMyWork')} onClick={onOpenWorkspace}>Workspace</button> : <span className="cw-sidebar-heading">Workspace</span>}
-      {mobile ? (
-        <Button type="text" className="cw-sidebar-toggle-btn" aria-label="Close navigation" onClick={onClose}>
-          <PanelIcon size={16} />
-        </Button>
-      ) : onToggleCollapse ? (
-        <Tooltip placement={rail ? 'right' : 'top'} title={`${rail ? 'Expand' : 'Collapse'} sidebar (${SIDEBAR_KEY})`}>
-          <Button type="text" className="cw-sidebar-toggle-btn" data-testid={rail ? 'sidebar-expand-btn' : 'sidebar-collapse-btn'} aria-expanded={open} onClick={onToggleCollapse}>
-            <PanelIcon size={16} />
-            <span className="cw-sr-only">{rail ? 'Expand Workspace sidebar' : 'Collapse Workspace sidebar'}</span>
-          </Button>
-        </Tooltip>
-      ) : null}
-    </div>
-    <nav aria-label="Workspace sections" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      {MY_WORK_SIDEBAR_ORDER.map((item) => {
-        const isActive = activeSection === item.id;
-        return (
-          <React.Fragment key={item.id}>
-            {named(item.label, (
-              <Button type="text" className="cw-sidebar-nav-btn" data-testid={`sidebar-${item.id}`} title={rail ? undefined : withShortcutHint(item.label, SECTION_COMMANDS[item.id])} aria-label={rail ? item.label : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => onSelectSection(item.id)}>
-                <span aria-hidden="true" className="cw-sidebar-nav-icon">
-                  <DestinationIcon kind={item.id} size={16} />
-                </span>
-                <span>{item.label}</span>
-              </Button>
-            ))}
-          </React.Fragment>
-        );
-      })}
-      {onOpenChat ? (
-        named('Chat', (
-        <Button type="text" className="cw-sidebar-nav-btn" data-testid="sidebar-chat" title={rail ? undefined : withShortcutHint('Chat', 'goChat')} aria-current={chatActive ? 'page' : undefined} aria-label={chatUnread ? `Chat, ${chatUnread > 99 ? '99+' : chatUnread} unread` : rail ? 'Chat' : undefined} onClick={onOpenChat}>
-          <span aria-hidden="true" className="cw-sidebar-nav-icon">
-            <DestinationIcon kind="chat" size={16} />
-          </span>
+  const orgTitle = (orgName ?? '').trim() || 'Creative Work OS';
+  const orgInitial = orgTitle.slice(0, 1).toUpperCase();
+
+  const selectedMenuKeys: string[] = [];
+  if (homeActive) selectedMenuKeys.push('home');
+  else if (workspaceActive) selectedMenuKeys.push('workspace');
+  else if (libraryActive) selectedMenuKeys.push('library');
+  else if (activeSection) selectedMenuKeys.push(activeSection);
+  else if (chatActive) selectedMenuKeys.push('chat');
+
+  const menuItems: MenuProps['items'] = [];
+  if (onOpenHome) {
+    menuItems.push({
+      key: 'home',
+      icon: <DestinationIcon kind="home" size={16} />,
+      label: <span data-testid="sidebar-home">Home</span>,
+      title: withShortcutHint('Home', 'goHome'),
+      onClick: onOpenHome
+    });
+  }
+  if (onOpenWorkspace) {
+    menuItems.push({
+      key: 'workspace',
+      icon: <DestinationIcon kind="my_work" size={16} />,
+      label: <span data-testid="sidebar-workspace">My Work</span>,
+      title: withShortcutHint('My Work', 'goMyWork'),
+      onClick: onOpenWorkspace
+    });
+  }
+  if (onOpenLibrary) {
+    menuItems.push({
+      key: 'library',
+      icon: <DestinationIcon kind="library" size={16} />,
+      label: <span data-testid="sidebar-library">Library</span>,
+      title: withShortcutHint('Library', 'goLibrary'),
+      onClick: onOpenLibrary
+    });
+  }
+  for (const item of MY_WORK_SIDEBAR_ORDER) {
+    menuItems.push({
+      key: item.id,
+      icon: <DestinationIcon kind={item.id} size={16} />,
+      label: <span data-testid={`sidebar-${item.id}`}>{item.label}</span>,
+      title: withShortcutHint(item.label, SECTION_COMMANDS[item.id]),
+      onClick: () => {
+        onSelectSection(item.id);
+        if (mobile) onClose?.();
+      }
+    });
+  }
+  if (onOpenChat) {
+    menuItems.push({
+      key: 'chat',
+      icon: (
+        <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+          <DestinationIcon kind="chat" size={16} />
+          {rail && chatUnread ? (
+            <Badge dot status="processing" style={{ position: 'absolute', top: -2, right: -4 }} />
+          ) : null}
+        </span>
+      ),
+      label: (
+        <span data-testid="sidebar-chat" style={{ display: 'inline-flex', alignItems: 'center', width: '100%', gap: '8px' }}>
           <span>Chat</span>
-          {chatUnread ? (
+          {!rail && chatUnread ? (
             <Badge count={chatUnread} overflowCount={99} size="small" className="cw-sidebar-badge" data-testid="chat-unread-badge" />
           ) : null}
-        </Button>
-        ))
+        </span>
+      ),
+      title: withShortcutHint('Chat', 'goChat'),
+      onClick: onOpenChat
+    });
+  }
+
+  const brandBlock = (() => {
+    const brandContent = (
+      <>
+        {orgLogoUrl && !logoFailed ? (
+          <img src={orgLogoUrl} alt="" data-testid="global-org-logo" className="cw-org-logo" onError={() => setLogoFailed(true)} />
+        ) : rail ? (
+          <span className="cw-sider-logo-monogram" aria-hidden="true">{orgInitial}</span>
+        ) : null}
+        {rail ? null : <span data-testid="global-org-name" className="cw-sider-logo-name" title={orgTitle}>{orgTitle}</span>}
+      </>
+    );
+    const trigger = onOpenHome ? (
+      <button
+        type="button"
+        data-testid="global-org-identity"
+        className="cw-sider-logo"
+        aria-label={`${orgTitle}, Home`}
+        title={rail ? undefined : withShortcutHint('Home', 'goHome')}
+        onClick={onOpenHome}
+      >
+        {brandContent}
+      </button>
+    ) : (
+      <div data-testid="global-org-identity" className="cw-sider-logo">{brandContent}</div>
+    );
+    return rail ? <Tooltip title={orgTitle} placement="right">{trigger}</Tooltip> : trigger;
+  })();
+
+  const siderInner = (
+    <>
+      {!mobile && open ? (
+        <div className="cw-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabIndex={0}
+          aria-valuemin={180} aria-valuemax={360} aria-valuenow={width ?? SIDEBAR_DEFAULT} title="Drag to resize. Double-click to reset."
+          onDoubleClick={() => changeWidth(null)}
+          onKeyDown={(event) => {
+            const step = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
+            if (!step) return;
+            event.preventDefault();
+            changeWidth(clampSidebar((width ?? SIDEBAR_DEFAULT) + step));
+          }}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            const handle = event.currentTarget;
+            const left = handle.parentElement!.getBoundingClientRect().left;
+            let latest = width;
+            handle.setPointerCapture(event.pointerId);
+            const move = (e: PointerEvent) => { latest = clampSidebar(e.clientX - left); setWidth(latest); };
+            const stop = () => {
+              handle.removeEventListener('pointermove', move);
+              handle.removeEventListener('pointerup', stop);
+              handle.removeEventListener('pointercancel', stop);
+              changeWidth(latest);
+            };
+            handle.addEventListener('pointermove', move);
+            handle.addEventListener('pointerup', stop);
+            handle.addEventListener('pointercancel', stop);
+          }} />
       ) : null}
-    </nav>
+
+      <div className="cw-sider-top">
+        {brandBlock}
+        {mobile ? (
+          <Button type="text" className="cw-sider-close-btn" aria-label="Close navigation" onClick={onClose}>
+            <PanelIcon size={16} />
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="cw-sidebar-scroll">
+        <Menu
+          theme="light"
+          mode="inline"
+          className="cw-sider-menu"
+          selectedKeys={selectedMenuKeys}
+          items={menuItems}
+        />
 
     {/* Conditional Sidebar Pin section (Product §5.1, UX §27): rendered ONLY when >= 1 pin exists */}
     {quickAccessPins.length > 0 ? (
@@ -270,7 +368,7 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
       ref={menuContainerRef}
       style={{
         marginTop: '14px',
-        paddingTop: '12px',
+        padding: '12px 12px 0',
         borderTop: '1px solid var(--cw-border-subtle)'
       }}
     >
@@ -344,17 +442,19 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                         size={14}
                       />
                     </span>
-                    <span
-                      style={{
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        flex: 1,
-                        minWidth: 0
-                      }}
-                    >
-                      {pin.label}
-                    </span>
+                    {rail ? null : (
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          flex: 1,
+                          minWidth: 0
+                        }}
+                      >
+                        {pin.label}
+                      </span>
+                    )}
                   </Button>
 
                   <div className="cw-sidebar-qa-actions">
@@ -506,10 +606,47 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
           </div>
     </section>
     ) : null}
-  </aside>
+      </div>
+
+      {account ? (
+        <div className="cw-sidebar-footer" data-testid="sidebar-account-footer">
+          <AccountMenu {...account} align="start" inSidebar />
+        </div>
+      ) : null}
+    </>
   );
-  return mobile ? <dialog className="cw-drawer" ref={drawer} aria-label="Personal navigation"
-    onCancel={onClose} onClick={e => { if (e.target === drawer.current) onClose?.(); }}>{sidebar}</dialog> : sidebar;
+
+  if (mobile) {
+    return (
+      <dialog
+        className="cw-drawer"
+        ref={drawer}
+        aria-label="Personal navigation"
+        onCancel={onClose}
+        onClick={(e) => { if (e.target === drawer.current) onClose?.(); }}
+      >
+        <aside className="cw-antd-sider cw-antd-sider--mobile" data-open={open ? 'true' : 'false'} aria-hidden={!open ? true : undefined} aria-label="Workspace sidebar">
+          {siderInner}
+        </aside>
+      </dialog>
+    );
+  }
+
+  return (
+    <Sider
+      trigger={null}
+      collapsible
+      collapsed={!open}
+      width={width ?? SIDEBAR_DEFAULT}
+      collapsedWidth={80}
+      theme="light"
+      className="cw-antd-sider"
+      data-open={open ? 'true' : 'false'}
+      aria-label="Workspace sidebar"
+    >
+      {siderInner}
+    </Sider>
+  );
 };
 
 export interface SettingsMenuProps {
@@ -518,40 +655,121 @@ export interface SettingsMenuProps {
   backLabel: string;
   onBack: () => void;
   groups: Array<{ label?: string; items: Array<{ id: string; label: string; active: boolean; onSelect: () => void }> }>;
+  orgName?: string;
+  orgLogoUrl?: string | null;
+  onOpenHome?: () => void;
+  account?: AccountMenuProps;
 }
 
 /** Settings, Profile and Help have their own menu instead of the Workspace sidebar (UX-114). */
-const SettingsMenu: React.FC<SettingsMenuProps> = ({ title, backLabel, onBack, groups }) => {
+const SettingsMenu: React.FC<SettingsMenuProps & { collapsed?: boolean; mobile?: boolean }> = ({
+  title, backLabel, onBack, groups, orgName, orgLogoUrl, onOpenHome, account, collapsed = false, mobile = false
+}) => {
   const nav = React.useRef<HTMLElement>(null);
+  const [logoFailed, setLogoFailed] = React.useState(false);
+  React.useEffect(() => setLogoFailed(false), [orgLogoUrl]);
   const open = groups.flatMap((group) => group.items).find((item) => item.active)?.id;
   // On a phone the menu is one row that scrolls sideways, so the open page is brought into view.
   React.useEffect(() => { nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [open]);
-  return (
-  <aside className="cw-sidebar cw-settings-menu" data-open="true" aria-label={`${title} menu`}>
-    <Button type="text" className="cw-sidebar-nav-btn" data-testid="settings-back" onClick={onBack}><ArrowLeft size={14} /><span>{backLabel}</span></Button>
-    <nav ref={nav} aria-label={title}>
-      {groups.map((group, index) => (
-        <div key={group.label ?? index}>
-          {group.label ? <h2 className="cw-sidebar-heading">{group.label}</h2> : null}
-          {group.items.map((item) => (
-            <Button key={item.id} type="text" className="cw-sidebar-nav-btn" data-testid={`settings-${item.id}`} aria-current={item.active ? 'page' : undefined} onClick={item.onSelect}>{item.label}</Button>
+  const name = (orgName ?? '').trim() || 'Creative Work OS';
+  const orgInitial = name.slice(0, 1).toUpperCase();
+
+  if (mobile) {
+    return (
+      <aside className="cw-sidebar cw-settings-menu" data-open="true" aria-label={`${title} menu`}>
+        <Button type="text" className="cw-sidebar-nav-btn" data-testid="settings-back" onClick={onBack}><ArrowLeft size={14} /><span>{backLabel}</span></Button>
+        <nav ref={nav} aria-label={title}>
+          {groups.map((group, index) => (
+            <div key={group.label ?? index}>
+              {group.label ? <h2 className="cw-sidebar-heading">{group.label}</h2> : null}
+              {group.items.map((item) => (
+                <Button key={item.id} type="text" className="cw-sidebar-nav-btn" data-testid={`settings-${item.id}`} aria-current={item.active ? 'page' : undefined} onClick={item.onSelect}>{item.label}</Button>
+              ))}
+            </div>
           ))}
+        </nav>
+      </aside>
+    );
+  }
+
+  const settingsMenuItems: MenuProps['items'] = groups.map((group, idx) => ({
+    type: 'group' as const,
+    key: group.label ?? `group-${idx}`,
+    label: collapsed ? null : group.label,
+    children: group.items.map((item) => ({
+      key: item.id,
+      label: <span data-testid={`settings-${item.id}`}>{item.label}</span>,
+      onClick: item.onSelect
+    }))
+  }));
+
+  return (
+    <Sider
+      trigger={null}
+      collapsible
+      collapsed={collapsed}
+      width={SIDEBAR_DEFAULT}
+      collapsedWidth={80}
+      theme="light"
+      className="cw-antd-sider"
+      data-open={collapsed ? 'false' : 'true'}
+      aria-label={`${title} menu`}
+    >
+      <div className="cw-sider-top">
+        {onOpenHome ? (
+          <button type="button" data-testid="global-org-identity" className="cw-sider-logo" aria-label={`${name}, Home`} title={withShortcutHint('Home', 'goHome')} onClick={onOpenHome}>
+            {orgLogoUrl && !logoFailed ? <img src={orgLogoUrl} alt="" data-testid="global-org-logo" className="cw-org-logo" onError={() => setLogoFailed(true)} /> : collapsed ? <span className="cw-sider-logo-monogram">{orgInitial}</span> : null}
+            {collapsed ? null : <span data-testid="global-org-name" className="cw-sider-logo-name" title={name}>{name}</span>}
+          </button>
+        ) : (
+          <div data-testid="global-org-identity" className="cw-sider-logo">
+            {orgLogoUrl && !logoFailed ? <img src={orgLogoUrl} alt="" data-testid="global-org-logo" className="cw-org-logo" onError={() => setLogoFailed(true)} /> : collapsed ? <span className="cw-sider-logo-monogram">{orgInitial}</span> : null}
+            {collapsed ? null : <span data-testid="global-org-name" className="cw-sider-logo-name" title={name}>{name}</span>}
+          </div>
+        )}
+      </div>
+      <div className="cw-sidebar-scroll">
+        <button type="button" className="cw-sider-back-btn" data-testid="settings-back" onClick={onBack} style={collapsed ? { width: 44, marginInline: 'auto', paddingInline: 0, justifyContent: 'center' } : undefined}>
+          <ArrowLeft size={14} />
+          {collapsed ? null : <span className="cw-sidebar-search-label">{backLabel}</span>}
+        </button>
+        <Menu
+          theme="light"
+          mode="inline"
+          className="cw-sider-menu"
+          selectedKeys={open ? [open] : []}
+          items={settingsMenuItems}
+        />
+      </div>
+      {account ? (
+        <div className="cw-sidebar-footer" data-testid="sidebar-account-footer">
+          <AccountMenu {...account} align="start" inSidebar />
         </div>
-      ))}
-    </nav>
-  </aside>
+      ) : null}
+    </Sider>
   );
 };
+
+export interface HeaderSearchProps {
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+  testId?: string;
+}
 
 export interface NonHomeShellProps {
   /** Back, Up and the path, at the head of every page. */
   pageNav?: PageNavProps;
+  /** Optional Ant Design search input rendered in the header beside Back/Forward. */
+  headerSearch?: HeaderSearchProps | null;
   /** Set on settings pages. The Workspace sidebar is then not shown. */
   settingsMenu?: SettingsMenuProps | null;
   sidebarOpen: boolean;
   mobile?: boolean;
   /** The content fills the area and scrolls inside itself, as Chat does. */
   fill?: boolean;
+  /** Hides the top-right utility bar (e.g. on Chat). */
+  hideTopBar?: boolean;
   onToggleSidebar: () => void;
   onCloseSidebar?: () => void;
   activeSidebarSection: MyWorkSection | null;
@@ -565,11 +783,24 @@ export interface NonHomeShellProps {
   orgLifecycle: OrganisationLifecycle;
   role: OrganisationRole;
   onReviewSubscription?: () => void;
+  orgName?: string;
+  orgLogoUrl?: string | null;
+  onOpenSearch?: () => void;
+  isOffline?: boolean;
+  unreadNotificationsCount?: number;
+  notificationsOpen?: boolean;
+  onOpenNotifications?: () => void;
+  onOpenPageHelp?: () => void;
+  onOpenHome?: () => void;
+  homeActive?: boolean;
   onOpenWorkspace?: () => void;
   workspaceActive?: boolean;
+  onOpenLibrary?: () => void;
+  libraryActive?: boolean;
   onOpenChat?: () => void;
   chatActive?: boolean;
   chatUnread?: number;
+  account?: AccountMenuProps;
   isHome?: boolean;
   /** Shows a field for questions under the page, where there is no AI & Search window. */
   onSubmitAskSearch?: (query: string) => void;
@@ -577,7 +808,7 @@ export interface NonHomeShellProps {
 }
 
 export const NonHomeShell: React.FC<NonHomeShellProps> = ({
-  pageNav, settingsMenu, sidebarOpen, mobile, fill,
+  pageNav, headerSearch, settingsMenu, sidebarOpen, mobile, fill, hideTopBar = false,
   onToggleSidebar,
   onCloseSidebar,
   activeSidebarSection,
@@ -591,75 +822,214 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   orgLifecycle,
   role,
   onReviewSubscription,
+  orgName,
+  orgLogoUrl,
+  onOpenSearch,
+  isOffline = false,
+  unreadNotificationsCount = 0,
+  notificationsOpen = false,
+  onOpenNotifications,
+  onOpenPageHelp,
+  onOpenHome,
+  homeActive,
   onOpenWorkspace,
   workspaceActive,
+  onOpenLibrary,
+  libraryActive,
   onOpenChat,
   chatActive,
   chatUnread,
+  account,
   isHome = false,
   onSubmitAskSearch,
   children
 }) => {
   const isAdminOrOwner = role === 'admin' || role === 'owner';
+  const badgeText = unreadNotificationsCount > 99 ? '99+' : String(unreadNotificationsCount);
+  const showTopActions = !hideTopBar && Boolean(isOffline || onOpenPageHelp || onOpenNotifications);
+  const {
+    token: { colorBgContainer, borderRadiusLG }
+  } = theme.useToken();
 
   return (
     <Layout className="cw-nonhome-body" hasSider>
-      {settingsMenu && !mobile ? <SettingsMenu {...settingsMenu} /> : <MyWorkSidebar
-        open={sidebarOpen}
-        mobile={mobile}
-        onToggleCollapse={onToggleSidebar}
-        onClose={onCloseSidebar ?? (() => {
-          if (sidebarOpen) onToggleSidebar();
-        })}
-        activeSection={activeSidebarSection}
-        onSelectSection={onSelectSidebarSection}
-        quickAccessPins={quickAccessPins}
-        activePinId={activePinId}
-        quickAccessRestricted={orgLifecycle === 'restricted'}
-        onOpenQuickAccessItem={onOpenQuickAccessItem}
-        onUnpinQuickAccessItem={onUnpinQuickAccessItem}
-        onCopyQuickAccessLink={onCopyQuickAccessLink}
-        onReorderQuickAccess={onReorderQuickAccess}
-        onOpenWorkspace={onOpenWorkspace}
-        workspaceActive={workspaceActive}
-        onOpenChat={onOpenChat}
-        chatActive={chatActive}
-        chatUnread={chatUnread}
-      />}
+      {settingsMenu && !mobile ? (
+        <SettingsMenu
+          {...settingsMenu}
+          collapsed={!sidebarOpen}
+          orgName={orgName}
+          orgLogoUrl={orgLogoUrl}
+          onOpenHome={onOpenHome}
+          account={account}
+        />
+      ) : (
+        <MyWorkSidebar
+          open={sidebarOpen}
+          mobile={mobile}
+          orgName={orgName}
+          orgLogoUrl={orgLogoUrl}
+          onOpenSearch={onOpenSearch}
+          onToggleCollapse={onToggleSidebar}
+          onClose={onCloseSidebar ?? (() => {
+            if (sidebarOpen) onToggleSidebar();
+          })}
+          activeSection={activeSidebarSection}
+          onSelectSection={onSelectSidebarSection}
+          quickAccessPins={quickAccessPins}
+          activePinId={activePinId}
+          quickAccessRestricted={orgLifecycle === 'restricted'}
+          onOpenQuickAccessItem={onOpenQuickAccessItem}
+          onUnpinQuickAccessItem={onUnpinQuickAccessItem}
+          onCopyQuickAccessLink={onCopyQuickAccessLink}
+          onReorderQuickAccess={onReorderQuickAccess}
+          onOpenHome={onOpenHome}
+          homeActive={homeActive}
+          onOpenWorkspace={onOpenWorkspace}
+          workspaceActive={workspaceActive}
+          onOpenLibrary={onOpenLibrary}
+          libraryActive={libraryActive}
+          onOpenChat={onOpenChat}
+          chatActive={chatActive}
+          chatUnread={chatUnread}
+          account={account}
+        />
+      )}
 
-      <main
-        className={`cw-main-workspace${isHome ? ' cw-main-workspace--home' : ''}${fill ? ' cw-main-workspace--fill' : ''}`}
+      <Layout
+        className={`cw-main-workspace cw-antd-main-layout${isHome ? ' cw-main-workspace--home' : ''}${fill ? ' cw-main-workspace--fill' : ''}`}
         data-sidebar-open={sidebarOpen ? 'true' : 'false'}
       >
         {isHome ? (
           children
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-            {orgLifecycle === 'restricted' ? (
-              <div data-testid="restricted-nonhome-banner">
-                <SemanticBanner
-                  tone="advisory"
-                  announce
-                  title="This organisation is read-only. You can still view and search existing work."
-                  action={
-                    isAdminOrOwner && onReviewSubscription ? (
-                      <Button type="text" onClick={onReviewSubscription}>
-                        Review subscription
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              </div>
+          <>
+            {!hideTopBar || mobile ? (
+              <Header
+                className="cw-antd-header"
+                style={{
+                  padding: '0 16px 0 0',
+                  background: colorBgContainer,
+                  height: 64,
+                  lineHeight: 'normal',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  position: 'sticky',
+                  top: 0,
+                  zIndex: 20
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                  <Tooltip title={`${sidebarOpen ? 'Collapse' : 'Expand'} sidebar (${SIDEBAR_KEY})`}>
+                    <Button
+                      type="text"
+                      data-testid={sidebarOpen ? 'sidebar-collapse-btn' : 'sidebar-expand-btn'}
+                      aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                      aria-expanded={sidebarOpen}
+                      icon={sidebarOpen ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
+                      onClick={onToggleSidebar}
+                      style={{
+                        fontSize: '16px',
+                        width: 64,
+                        height: 64,
+                        borderRadius: 0,
+                        flexShrink: 0
+                      }}
+                    />
+                  </Tooltip>
+                  {!hideTopBar && pageNav ? <PageNav {...pageNav} /> : null}
+                  {!hideTopBar && headerSearch ? (
+                    <Input
+                      allowClear
+                      className="cw-header-search"
+                      prefix={<SearchOutlined style={{ color: 'var(--cw-text-muted)' }} />}
+                      placeholder={headerSearch.placeholder}
+                      aria-label={headerSearch.placeholder}
+                      value={headerSearch.value}
+                      onChange={(e) => headerSearch.onChange(e.target.value)}
+                      data-testid={headerSearch.testId ?? 'header-search'}
+                    />
+                  ) : null}
+                </div>
+
+                {showTopActions ? (
+                  <div className="cw-top-actions">
+                    {isOffline ? (
+                      <div data-testid="global-offline-indicator">
+                        <Tooltip title="You see what this device loaded last. Changes to Tasks, Notes and file details are sent when you are connected again."><StatusPill tone="warning">Offline</StatusPill></Tooltip>
+                      </div>
+                    ) : null}
+                    {onOpenPageHelp ? (
+                      <Tooltip title="Help for this page">
+                        <Button type="text" data-testid="page-help" aria-label="Help for this page" onClick={onOpenPageHelp} style={{ width: 34 }}><HelpIcon size={17} /></Button>
+                      </Tooltip>
+                    ) : null}
+                    {onOpenNotifications ? (
+                      <Tooltip title={notificationsOpen ? null : withShortcutHint('Notifications', 'openNotifications')}>
+                        <Button type="text" data-testid="global-notifications-button" aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-label={
+                            unreadNotificationsCount > 0
+                              ? `Notifications (${badgeText} unread)`
+                              : 'Notifications'
+                          } onClick={onOpenNotifications} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '34px' }}>
+                          <Badge count={unreadNotificationsCount} overflowCount={99} size="small" data-testid={unreadNotificationsCount > 0 ? 'global-notifications-badge' : undefined}>
+                            <BellIcon size={18} />
+                          </Badge>
+                        </Button>
+                      </Tooltip>
+                    ) : null}
+                  </div>
+                ) : null}
+              </Header>
             ) : null}
 
-            {settingsMenu && mobile ? <SettingsMenu {...settingsMenu} /> : null}
-            {pageNav ? <PageNav {...pageNav} /> : null}
-            {children}
-          </div>
-        )}
+            <Content
+              className={fill ? 'cw-antd-content cw-antd-content--fill' : 'cw-antd-content'}
+              style={fill ? {
+                margin: hideTopBar ? 0 : '16px',
+                padding: 0,
+                minHeight: 0,
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                background: colorBgContainer,
+                borderRadius: hideTopBar ? 0 : borderRadiusLG
+              } : {
+                margin: '24px 16px',
+                padding: 24,
+                minHeight: 280,
+                background: colorBgContainer,
+                borderRadius: borderRadiusLG
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', ...(fill ? { flex: 1, minHeight: 0 } : {}) }}>
+                {orgLifecycle === 'restricted' ? (
+                  <div data-testid="restricted-nonhome-banner">
+                    <SemanticBanner
+                      tone="advisory"
+                      announce
+                      title="This organisation is read-only. You can still view and search existing work."
+                      action={
+                        isAdminOrOwner && onReviewSubscription ? (
+                          <Button type="text" onClick={onReviewSubscription}>
+                            Review subscription
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  </div>
+                ) : null}
 
-        {onSubmitAskSearch && !isHome ? <div className="cw-bottom-composer-bar"><AskSearchComposer variant="bottom" onSubmit={onSubmitAskSearch} /></div> : null}
-      </main>
+                {settingsMenu && mobile ? <SettingsMenu {...settingsMenu} mobile orgName={orgName} orgLogoUrl={orgLogoUrl} onOpenHome={onOpenHome} /> : null}
+                {children}
+              </div>
+
+              {onSubmitAskSearch && !isHome ? <div className="cw-bottom-composer-bar"><AskSearchComposer variant="bottom" onSubmit={onSubmitAskSearch} /></div> : null}
+            </Content>
+          </>
+        )}
+      </Layout>
     </Layout>
   );
 };
