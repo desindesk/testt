@@ -26,9 +26,11 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await page.getByLabel('What is your studio called?').fill('Guide Studio');
   await page.getByTestId('create-org-submit').click();
 
-  // Home offers the guide. The first Project line waits its turn.
+  // Home stays quiet. The guide is offered on the first page someone opens.
+  await expect(page.getByTestId('home-workspace')).toBeVisible();
+  await expect(page.getByTestId('home-guide-offer')).toHaveCount(0);
+  await page.getByTestId('home-dest-my_work').click();
   await expect(page.getByTestId('home-guide-offer')).toBeVisible();
-  await expect(page.getByTestId('home-first-project')).toHaveCount(0);
   await shot(page, info, '02-home-offer');
   await page.getByTestId('guide-start-btn').click();
 
@@ -54,7 +56,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await expect(card).toHaveCount(0);
   await expect(page.getByTestId('page-tip')).toBeVisible();
   await page.reload();
-  await page.getByTestId('global-nav-home').click();
+  await page.getByTestId('global-nav-my_work').click();
   await expect(page.getByTestId('home-guide-offer')).toContainText('step 2 of 5');
   await page.getByTestId('guide-start-btn').click();
   for (const title of ['Create a Task', 'Invite people', 'Add storage if you need it']) {
@@ -65,12 +67,12 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await next.click();
   await expect(card).toHaveCount(0);
 
-  // With the guide done and no Project yet, only the one quiet line shows.
-  await page.getByTestId('global-nav-home').click();
-  await expect(page.getByTestId('home-first-project')).toBeVisible();
+  // With the guide done it is offered no more, and the first Project is one click away.
+  await page.getByTestId('global-nav-my_work').click();
+  await expect(page.getByTestId('sidebar-tasks')).toBeVisible();
   await expect(page.getByTestId('home-guide-offer')).toHaveCount(0);
-  await shot(page, info, '05-home-first-project');
-  await page.getByTestId('home-first-project').click();
+  await page.getByTestId('global-nav-projects').click();
+  await page.getByTestId('new-project-button').click();
   await expect(page.getByRole('dialog', { name: 'New Project' })).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -121,5 +123,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await page.getByRole('menuitem', { name: 'Sign Out' }).click();
   await page.getByTestId('auth-provider-google').click();
   await expect(page.getByTestId('home-workspace')).toBeVisible();
+  await page.getByTestId('home-dest-my_work').click();
+  await expect(page.getByTestId('sidebar-tasks')).toBeVisible();
   await expect(page.getByTestId('home-guide-offer')).toHaveCount(0);
 });

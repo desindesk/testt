@@ -310,3 +310,16 @@ Branch `DOIT`. Every section was checked by its words and controls in the code, 
 - **Words:** the Project Team page, sign-in and search in plain words. Library and Documents say why files cannot be added in a browser.
 - **Checked:** types, lint, 299 unit, 138 integration, and the browser tests of the changed pages, with the new `unsaved-text.spec.ts`. CI runs the whole suite and the packaged app on Windows.
 - **Local Demo installer:** SHA-256 `1e78437676f738bb921930bacf9295092d800e29ad29e2b42a3476d869a94b9e`, not signed.
+
+## Walk through the pages, and five requests of the owner · 2026-12-25
+
+Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Projects, Files, Dashboard, Overview, Tasks, Schedule, Meetings). Then, over earlier decisions where they differ (UX items 25 to 34, Product items 17 to 19):
+
+- **New Project:** the kind of folder is chosen first, and only its fields show.
+- **Manage Sources and folders:** Disconnect keeps everything, Reconnect finds the same folder, Delete its details forgets it on every device. New Folder and Rename in the list, on the real disk. Desktop journey 40 of 40, with Home and the AI window (`19-ELECTRON`).
+- **Sign in and sign up:** one dark card in Ant Design (`packages/ui/src/pre-home/auth/`), with Apple beside Google and Microsoft (migration 0031).
+- **Home:** name, greeting, field, own shortcuts (`CustomizeHome.tsx`, layout key `home`). No header.
+- **AI & Search:** one window (`AiSearchWindow.tsx`), one state machine (`aiSession.ts`), one field (`AskSearchComposer.tsx`). Conversations live in `App.tsx` above the pages. The floating panel, the AI page and an unused window that kept its own copy of conversations are gone. Suggestions while typing, Attach from Workspace (`POST /v1/search/attachable`, `attached` in `ask` and `ask-files`), pinned conversations (migration 0032), questions answered from the records their words stand in.
+- **Tests:** `tests/e2e/home-and-ai.spec.ts`, `tests/unit/ai-session.test.ts`, `tests/integration/ask-attachments-and-pins.test.ts`. The test server has a stand-in for the AI service that is off unless a test turns it on.
+- **Checked:** types, lint, 316 unit, 142 integration, 17 security tests, every browser suite, the packed desktop app. Pictures: `audit-output/HOME-AND-AI-2026-12-25`.
+- **Next:** the walk goes on with Boards, Chat, Library, People, Contacts, Settings and Help.

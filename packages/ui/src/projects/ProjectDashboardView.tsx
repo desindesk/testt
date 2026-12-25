@@ -7,9 +7,9 @@ import {
   DashboardTasksMetrics,
   DashboardUpNextItem
 } from '@cwos/domain';
-import { formatDateTime } from '../components/dateTime';
+import { dayWords, formatDateTime } from '../components/dateTime';
+import type { ComposerDraft } from '../shell/composerServices';
 import { FolderIcon, MeetingsIcon, TasksIcon } from '../components/Icons';
-import { dayWords } from '../shell/HomeDayLine';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { AskSearchComposer } from '../shell/AskSearchComposer';
 import { Button as AntButton } from 'antd';
@@ -41,7 +41,7 @@ export interface ProjectDashboardViewProps {
   isOffline?: boolean;
   /** Where this account's hidden charts are remembered. */
   chartsKey: string;
-  onSubmitAskQuery?: (query: string) => void;
+  onSubmitAskQuery?: (query: string, draft: ComposerDraft) => void;
   onOpenSchedule?: () => void;
   onOpenWorkSpace?: () => void;
   onOpenMeeting?: (meetingId: string) => void;
@@ -243,10 +243,8 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
       {/* 1. Project Ask / Search */}
       <AskSearchComposer
         variant="dashboard"
-        aiAvailable={!isOffline}
-        onSubmitQuery={(q) => {
-          onSubmitAskQuery?.(q);
-        }}
+        draftKey={`dashboard:${data.projectId}`}
+        onSubmit={(query, draft) => onSubmitAskQuery?.(query, draft)}
       />
 
       {empty ? (

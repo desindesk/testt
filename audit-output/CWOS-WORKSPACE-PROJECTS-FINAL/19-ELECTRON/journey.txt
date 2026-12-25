@@ -7,8 +7,8 @@ PASS  Hide leaves the real file, and Undo shows it again (UX-109)
 PASS  Delete from Storage asks first, and Cancel changes nothing (UX-152)
 PASS  Gallery shows one real folder at a time, and Back returns to the same place
 PASS  Cut in one folder and paste in another moves the real file
-      read from the disk and shown after 1591 ms
-      folder opened after 104 ms, 36 rows drawn
+      read from the disk and shown after 1783 ms
+      folder opened after 118 ms, 36 rows drawn
 PASS  A folder with 700 files shows all of them
 PASS  Storage that goes away is named, and the list stays
 PASS  A link from a browser moves the open app to that page (UX-111)
@@ -36,6 +36,7 @@ PASS  New Project with an existing folder asks for no name and takes the one of 
 PASS  Connect, disconnect, reconnect: the same folder comes back with its details, and is not asked for
 PASS  Delete its details forgets the folder and nothing on the disk, and another folder starts afresh
 PASS  Folders like in Windows: make, name, open, nest, rename and delete, on the disk
+PASS  Home and AI & Search in the desktop window: float, dock, maximize, minimize, resume, close
 PASS  Projects page on the desktop
 PASS  Without the server the app opens again and still shows Schedule, Contacts, Library and Documents
 PASS  No page errors

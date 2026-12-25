@@ -134,7 +134,9 @@ describe('Order of files', () => {
 describe('The address of a folder', () => {
   const [p, f] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
   it('leads back to the same folder and holds no name', () => {
-    for (const path of [`/workspace?folder=${f}`, `/workspace/${f}`, `/projects?folder=${f}`, `/projects/${p}/work-space?folder=${f}`, `/projects/${p}/work-space?folder=${f}&ask`]) expect(pathOfRoute(routeOfPath(path)!)).toBe(path);
+    for (const path of [`/workspace?folder=${f}`, `/workspace/${f}`, `/projects?folder=${f}`, `/projects/${p}/work-space?folder=${f}`]) expect(pathOfRoute(routeOfPath(path)!)).toBe(path);
+    // A link from before the AI & Search window still opens its page.
+    expect(pathOfRoute(routeOfPath(`/projects/${p}/work-space?folder=${f}&ask`)!)).toBe(`/projects/${p}/work-space?folder=${f}`);
     expect(pathOfRoute(routeOfPath(`/projects/${p}/work-space?folder=../../etc`)!)).toBe(`/projects/${p}/work-space`);
     expect(pathOfRoute(routeOfPath(`/projects/${p}/notes?folder=${f}`)!)).toBe(`/projects/${p}/notes`);
     expect(routeOfPath('/my-work/my_projects')).toEqual({ view: 'projects_browser' });

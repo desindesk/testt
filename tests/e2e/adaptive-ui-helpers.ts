@@ -94,7 +94,7 @@ export async function seedProject(page: Page, name: string, files: string[]) {
 export async function openModule(page: Page, id: 'my_work' | 'projects' | 'library' | 'people' | 'contacts' | 'org_settings') {
   const fromHome = page.getByTestId(`home-dest-${id}`);
   const fromTop = page.getByTestId(`global-nav-${id}`);
-  await fromHome.or(page.getByTestId('global-nav-home')).or(page.getByRole('button', { name: 'Back to Home' })).first().waitFor({ state: 'attached' });
+  await fromHome.or(page.getByTestId('global-nav-home')).first().waitFor({ state: 'attached' });
   if (await fromTop.isVisible()) return fromTop.click();
   // People, Contacts and Organisation Settings are under More (UX-113).
   if (await page.getByTestId('global-nav-more').isVisible()) { await page.getByTestId('global-nav-more').click(); return fromTop.click(); }
@@ -140,13 +140,20 @@ export async function openSidebar(page: Page, id: 'boards' | 'tasks' | 'schedule
   await clickSidebar(page, `sidebar-${id}`);
 }
 
+/** Home has no header, so the account menu, Notifications and Help are reached from a page of the workspace. */
+export async function enterWorkspace(page: Page) {
+  await page.getByTestId('home-workspace').or(page.getByTestId('global-nav-home')).first().waitFor({ state: 'attached' });
+  if (await page.getByTestId('home-workspace').isVisible()) await page.getByTestId('home-dest-my_work').click();
+  await page.getByTestId('global-nav-home').waitFor({ state: 'attached' });
+}
+
 /** Back to the standalone Home from wherever the page is. */
 export async function goHome(page: Page) {
-  const back = page.getByRole('button', { name: 'Back to Home' });
-  await page.getByTestId('home-workspace').or(page.getByTestId('global-nav-home')).or(back).first().waitFor({ state: 'attached' });
+  await page.getByTestId('home-workspace').or(page.getByTestId('global-nav-home')).first().waitFor({ state: 'attached' });
+  // The AI & Search window lies over Home, so Home cannot be used before it is closed.
+  if (await page.getByTestId('ai-search-window').isVisible()) await page.getByTestId('ai-close').click();
   if (await page.getByTestId('home-workspace').isVisible()) return;
-  if (await back.isVisible() && !(await page.getByTestId('global-nav-home').isVisible())) await back.click();
-  else await page.getByTestId('global-nav-home').click();
+  await page.getByTestId('global-nav-home').click();
   await page.getByTestId('home-workspace').waitFor();
 }
 

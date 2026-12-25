@@ -28,6 +28,7 @@ export function usePanelLayout(key: string, panels: PanelDefinition[]) {
     layout,
     editable: store !== null,
     customised: Boolean(store?.layouts[key]),
+    save,
     toggle,
     move: (id: string, to: number) => save({ ...layout, order: moveItem(layout.order, layout.order.indexOf(id), to) }),
     /** Sets a panel's width; the older half-width setting no longer applies to it. */

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
+import { enterWorkspace, openTab, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 import { writeNote } from './project-notes';
 
 test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitations & Final Home Shell E2E', () => {
@@ -38,8 +38,8 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByLabel('What is your studio called?').fill('Studio North');
     await page.getByTestId('create-org-submit').click();
 
-    // 4. Enters the standalone Home: header, greeting, composer and module row; no sidebar or workspace tabs
-    await expect(page.getByTestId('global-org-name')).toBeVisible();
+    // 4. Enters the standalone Home: name, greeting, composer and module row; no sidebar or workspace tabs
+    await expect(page.getByTestId('global-org-name')).toHaveText('Studio North');
     await expect(page.getByRole('heading', { name: /^Home$/i })).toHaveCount(0);
     const primary = page.getByRole('navigation', { name: 'Primary' });
     const dock = page.getByRole('navigation', { name: 'Workspace destinations' });
@@ -49,7 +49,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     const memberNav = ['Workspace', 'Projects', 'Library', 'People', 'Contacts'];
     await expect(dock.getByRole('button')).toHaveText(ownerNav);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
-    await expect(page.getByPlaceholder('Search Projects, files, notes and people')).toBeVisible();
+    await expect(page.getByPlaceholder('Ask or search your workspace...')).toBeVisible();
 
     for (const [name, width] of [['desktop', 1280], ['tablet', 820], ['mobile', 375]] as const) {
       await page.setViewportSize({ width, height: 800 });
@@ -84,11 +84,11 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     const composer = page.getByRole('search').getByRole('textbox');
     await composer.fill('material selection');
     await composer.press('Enter');
-    await expect(page.getByTestId('home-greeting')).toHaveCount(0);
-    await expect(composer).toHaveCount(1);
-    await expect(page.getByText(/^Nothing matched these words/)).toBeVisible();
-    await page.getByRole('button', { name: 'New conversation' }).click();
-    await page.getByRole('button', { name: 'Back to Home' }).click();
+    await expect(page.getByTestId('ai-search-window')).toContainText('Nothing matched these words');
+    await page.getByTestId('ai-new-chat').click();
+    await expect(page.getByTestId('ask-search-conversation')).toContainText('Type words to find something');
+    await page.getByTestId('ai-close').click();
+    await dock.getByRole('button', { name: 'Workspace' }).click();
     await page.getByTestId('global-notifications-button').click();
     await expect(page.getByRole('radiogroup', { name: 'Notification filter' }).getByText('Unread', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'View All Notifications' }).click();
@@ -115,17 +115,19 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     // The tabs stay, so the way back is where it always is (UX-118).
     await expect(page.getByRole('navigation', { name: 'Project destinations' })).toBeVisible();
     await expect(page.getByTestId('project-dashboard-button')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByPlaceholder('Search this Project')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Ask or search this Project' })).toBeVisible();
     const dashSearch = page.getByRole('search').getByRole('textbox');
     await expect(dashSearch).toHaveCount(1);
     await dashSearch.fill('materials');
     await dashSearch.press('Enter');
     await expect(page.getByText(/^Nothing matched these words/)).toBeVisible();
-    await page.getByRole('button', { name: 'Back to Harbour Gallery' }).click();
+    await expect(page.getByTestId('ai-search-window')).toHaveAttribute('data-mode', 'docked');
+    await page.getByTestId('ai-close').click();
     await openTab(page, 'notes');
     await writeNote(page, 'Facade Material Note', 'Terracotta rainscreen panel', 'Saved');
 
     // Profile dirty guard -> Cancel -> Discard
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     await page.getByRole('button', { name: 'Edit' }).click();
@@ -148,6 +150,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     const invPayload = (await invOutboxRes.json()) as { invitationToken: string };
 
     // 5. Sign out clears IndexedDB, revokes session, and prevents reload restoration
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
@@ -195,9 +198,11 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByTestId('auth-email-submit').click();
     await expect(page.getByTestId('deep-link-unavailable-view')).toBeVisible();
     await page.getByTestId('deeplink-go-home-btn').click();
-    await expect(page.getByTestId('global-org-name')).toBeVisible();
+    await expect(page.getByTestId('global-org-name')).toHaveText('Studio North');
 
     // Sign out again and test Invitation Arrival -> Mismatch -> Switch Account -> Google PKCE -> Accept!
+    await page.getByTestId('home-dest-my_work').click();
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
 
@@ -232,7 +237,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await page.getByTestId('accept-invitation-btn').click();
 
     // Member joins Studio North -> enters Home without Org Settings visibility!
-    await expect(page.getByTestId('global-org-name')).toBeVisible();
+    await expect(page.getByTestId('global-org-name')).toHaveText('Studio North');
     await expect(page.getByTestId('home-dest-my_work')).toBeVisible();
     await expect(page.getByTestId('home-dest-org_settings')).toHaveCount(0);
   });

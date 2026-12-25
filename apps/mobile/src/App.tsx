@@ -197,7 +197,6 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           setView('billing');
         }}
         isHome={view === 'home'}
-        hideBottomAskSearch={view === 'home'}
         onSubmitAskSearch={(query) => {
           onSubmitAskSearch?.(query);
           setPendingQuery(query);
@@ -208,11 +207,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           <HomeHub
             role={userRole}
             orgName={orgName}
-            orgLogoUrl={orgLogoUrl}
             orgLifecycle={orgLifecycle}
             userDisplayName={userDisplayName}
             userEmail={userEmail}
-            aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
+            isOffline={isOffline}
             onNavigate={(dest) => {
               onNavigate?.(dest);
               setView(dest);
@@ -222,7 +220,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
               setDrawerOpen(false);
               setView('billing');
             }}
-            onSubmitAskSearch={(query) => {
+            onSubmit={(query) => {
               onSubmitAskSearch?.(query);
               setPendingQuery(query);
               setView('ask_search');

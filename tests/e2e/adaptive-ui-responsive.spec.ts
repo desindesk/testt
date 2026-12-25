@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { openTab, LONG_NAME, LONG_STAGE, openModule, openProject, post, scanLayout, seedProject, shot, startOwner, goHome, openSidebar, openChat } from './adaptive-ui-helpers';
+import { enterWorkspace, openTab, LONG_NAME, LONG_STAGE, openModule, openProject, post, scanLayout, seedProject, shot, startOwner, goHome, openSidebar, openChat } from './adaptive-ui-helpers';
 
 // 844x390 is a phone in landscape; 640x400 is a 1280x800 window at 200% zoom.
 const SIZES = [
@@ -36,6 +36,7 @@ test('Every destination fits every target width', async ({ page, request }, info
   const sidebar = (id: 'boards' | 'tasks' | 'schedule' | 'meetings') => async () => { await openSidebar(page, id); };
   const inProject = (go?: () => Promise<void>) => async () => { await openProject(page, projectId); await go?.(); };
   const account = (item: string) => async () => {
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/ }).click();
     await page.getByRole('menuitem', { name: item }).click();
   };
@@ -53,7 +54,7 @@ test('Every destination fits every target width', async ({ page, request }, info
       await nav('home')();
       await page.getByRole('textbox', { name: 'Ask or search workspace' }).fill('Maritime');
       await page.keyboard.press('Enter');
-      await page.locator('.cw-answer-card').getByText(/Maritime Museum/).last().waitFor();
+      await page.locator('.cw-turn').getByText(/Maritime Museum/).last().waitFor();
     }
   };
   const rows: Array<Record<string, unknown>> = [];

@@ -4,7 +4,7 @@ export type OrgSettingsTab = 'general' | 'connections' | 'billing' | 'management
 export type ProfileTab = 'info' | 'security' | 'preferences' | 'notifications' | 'shortcuts';
 
 /**
- * Every page and open record of the workspace. `item` is the open record, `ask` the AI & Search conversation on top of
+ * Every page and open record of the workspace. `item` is the open record of
  * the page, `folder` the open folder, Section or Subsection. The address holds identifiers only, never a name, a folder or a question. Access is checked again by the
  * server whenever something is opened.
  */
@@ -23,7 +23,7 @@ export type WorkspaceRoute = (
   | { view: 'profile'; tab: ProfileTab }
   | { view: 'notifications' }
   | { view: 'help'; topic?: string }
-) & { ask?: boolean };
+);
 
 const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const isId = (value: string | undefined) => (value && new RegExp(`^${ID}$`, 'i').test(value) ? value : undefined);
@@ -46,7 +46,7 @@ export function pathOfRoute(route: WorkspaceRoute): string {
   const join = (...parts: Array<string | null | undefined>) => `/${parts.filter(Boolean).map((part) => encodeURIComponent(part!)).join('/')}`;
   const path = (() => {
     switch (route.view) {
-      case 'home': return route.ask ? '/home' : '/';
+      case 'home': return '/';
       case 'my_work': return join('my-work', route.section, route.item);
       case 'workspace': return join('workspace', route.item);
       case 'projects_browser': return '/projects';
@@ -62,7 +62,7 @@ export function pathOfRoute(route: WorkspaceRoute): string {
     }
   })();
   const folder = route.view === 'projects_browser' || route.view === 'workspace' || (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen) ? route.folder : undefined;
-  return [path, [folder && `folder=${encodeURIComponent(folder)}`, route.ask && 'ask'].filter(Boolean).join('&')].filter(Boolean).join('?');
+  return [path, [folder && `folder=${encodeURIComponent(folder)}`].filter(Boolean).join('&')].filter(Boolean).join('?');
 }
 
 /** Null when the address names nothing in the app. */
@@ -71,33 +71,32 @@ export function routeOfPath(raw: string): WorkspaceRoute | null {
   const [area = '', a, b, c] = url.pathname.split('/').filter(Boolean).map((part) => {
     try { return decodeURIComponent(part); } catch { return ''; }
   });
-  const ask = url.searchParams.has('ask') ? { ask: true } : {};
   const folder = isId(url.searchParams.get('folder') ?? undefined);
   switch (area.toLowerCase()) {
-    case '': case 'home': return { view: 'home', ...ask };
-    case 'workspace': return { view: 'workspace', item: isId(a), ...(folder ? { folder } : {}), ...ask };
+    case '': case 'home': return { view: 'home' };
+    case 'workspace': return { view: 'workspace', item: isId(a), ...(folder ? { folder } : {}) };
     case 'pinned': return { view: 'projects_browser' };
     case 'my-work': {
       // My Projects was a second list of the same Projects. Its links open Projects.
-      if (a?.toLowerCase() === 'my_projects') return { view: 'projects_browser', ...ask };
+      if (a?.toLowerCase() === 'my_projects') return { view: 'projects_browser' };
       const section = SECTIONS.find((id) => id === a?.toLowerCase()) ?? 'tasks';
-      return { view: 'my_work', section, item: isId(b), ...ask };
+      return { view: 'my_work', section, item: isId(b) };
     }
     case 'projects': {
       const projectId = isId(a);
-      if (!projectId) return { view: 'projects_browser', ...(folder ? { folder } : {}), ...ask };
+      if (!projectId) return { view: 'projects_browser', ...(folder ? { folder } : {}) };
       const place = b?.toLowerCase() ?? '';
       const destination = (Object.keys(PROJECT_PATHS) as ProjectDestination[]).find((id) => PROJECT_PATHS[id] === place) ?? OLD_PROJECT_PATHS[place] ?? 'work_space';
-      return { view: 'project', origin: 'projects', projectId, destination, dashboardOpen: place === 'dashboard', item: isId(c), ...(folder && destination === 'work_space' ? { folder } : {}), ...ask };
+      return { view: 'project', origin: 'projects', projectId, destination, dashboardOpen: place === 'dashboard', item: isId(c), ...(folder && destination === 'work_space' ? { folder } : {}) };
     }
     case 'chat': return { view: 'chat', conversationId: isId(a), messageId: isId(b) ?? null };
-    case 'library': return { view: 'library', item: isId(a), ...ask };
-    case 'people': return { view: 'people', list: a === 'teams' ? 'teams' : 'members', item: isId(a === 'teams' ? b : a), ...ask };
-    case 'contacts': return { view: 'contacts', list: a === 'companies' ? 'companies' : 'people', item: isId(a === 'companies' || a === 'people' ? b : a), ...ask };
-    case 'org-settings': return { view: 'org_settings', tab: a === 'subscription-and-billing' ? 'billing' : ORG_TABS.find((id) => id === a) ?? 'general', ...ask };
-    case 'profile': return { view: 'profile', tab: PROFILE_TABS.find((id) => id === a) ?? 'info', ...ask };
-    case 'notifications': return { view: 'notifications', ...ask };
-    case 'help': return { view: 'help', topic: a && /^[a-z0-9_-]{1,60}$/i.test(a) ? a : undefined, ...ask };
+    case 'library': return { view: 'library', item: isId(a) };
+    case 'people': return { view: 'people', list: a === 'teams' ? 'teams' : 'members', item: isId(a === 'teams' ? b : a) };
+    case 'contacts': return { view: 'contacts', list: a === 'companies' ? 'companies' : 'people', item: isId(a === 'companies' || a === 'people' ? b : a) };
+    case 'org-settings': return { view: 'org_settings', tab: a === 'subscription-and-billing' ? 'billing' : ORG_TABS.find((id) => id === a) ?? 'general' };
+    case 'profile': return { view: 'profile', tab: PROFILE_TABS.find((id) => id === a) ?? 'info' };
+    case 'notifications': return { view: 'notifications' };
+    case 'help': return { view: 'help', topic: a && /^[a-z0-9_-]{1,60}$/i.test(a) ? a : undefined };
     default: return null;
   }
 }
@@ -112,7 +111,6 @@ export const isSettingsRoute = (route: WorkspaceRoute): boolean => ['profile', '
 
 /** The page name the ? button gives to Help. */
 export function helpPageOf(route: WorkspaceRoute): string {
-  if (route.ask) return 'search';
   if (route.view === 'my_work') return route.section;
   if (route.view === 'project') return route.dashboardOpen ? 'dashboard' : route.destination.replace('project_', '');
   if (route.view === 'profile') return { info: 'security', security: 'security', preferences: 'preferences', notifications: 'notifications_settings', shortcuts: 'shortcuts' }[route.tab];

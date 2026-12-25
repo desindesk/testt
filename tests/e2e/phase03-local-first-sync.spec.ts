@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab, openModule, createAndOpenProject } from './adaptive-ui-helpers';
+import { enterWorkspace, openTab, openModule, createAndOpenProject } from './adaptive-ui-helpers';
 import { computePayloadDigest } from '@cwos/sync-contracts';
 import { expectStoredNote, noteRow, writeNote } from './project-notes';
 
@@ -186,6 +186,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     expect(resolvedNote?.content).toBe('Browser Offline Conflict Draft');
 
     // 7. SYNC-07: Sign out clears all IndexedDB offline stores + sessionStorage hint, and second user sees ZERO Account A data
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();

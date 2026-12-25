@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { COLOR_FOUNDATION, SEMANTIC_COLOR_TOKENS } from '../../packages/ui/src/design-system/colorFoundation';
-import { openSettings, CLEAR, cssColour, DARK_PRIMARY_BG, DARK_TEXT, TEXT_SECONDARY, PRIMARY_TEXT, SELECTED_BG, openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
+import { enterWorkspace, openSettings, CLEAR, cssColour, DARK_PRIMARY_BG, DARK_TEXT, TEXT_SECONDARY, PRIMARY_TEXT, SELECTED_BG, openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -45,6 +45,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.locator('.cw-header-left img, .cw-header-left svg')).toHaveCount(0);
 
     // Update display name so greeting uses real authenticated display name
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     await page.getByRole('button', { name: 'Edit' }).click();
@@ -71,7 +72,8 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
       }
     });
     await page.reload();
-    await expect(page.getByTestId('global-notifications-badge')).toHaveText('1');
+    await expect(page.getByTestId('global-org-name')).toBeVisible();
+    await expect(page.locator('.cw-shell-header')).toHaveCount(0);
 
     // Standalone Home: no workspace tabs or sidebar; the module row in its approved order
     const navButtons = page.getByRole('navigation', { name: 'Primary' }).getByRole('button');
@@ -83,6 +85,8 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Inside the workspace: header navigation order & active Indigo treatment, sidebar order with Chat, Pin absent initially
     await page.getByTestId('home-dest-my_work').click();
+    await expect(page.getByTestId('global-notifications-badge')).toHaveText('1');
+    expect(Math.round((await page.locator('.cw-shell-header').boundingBox())!.height)).toBe(64);
     await expect(navButtons).toHaveText(['Home', 'Workspace', 'Projects', 'Library', 'More']);
     await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText([
@@ -119,20 +123,17 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Verify exact layout proportions at 1200x740
     const metricsExpanded = await page.evaluate(() => {
-      const header = document.querySelector('.cw-shell-header')!.getBoundingClientRect();
       const main = document.querySelector('.cw-home-stage')!.getBoundingClientRect();
       const composer = document.querySelector('[data-testid="ask-search-composer-home"]')!.getBoundingClientRect();
       const sendBtn = document.querySelector('[data-testid="ask-search-send-btn"]')!;
       const sendCs = getComputedStyle(sendBtn);
       const sendBox = sendBtn.getBoundingClientRect();
-      const sendIcon = sendBtn.querySelector('.anticon-send');
-      const arrowRightCount = sendBtn.querySelectorAll('.anticon-arrow-right').length;
+      const sendIcon = sendBtn.querySelector('.anticon-arrow-right');
       const dock = document.querySelector('.cw-home-dock')!.getBoundingClientRect();
       const greeting = document.querySelector('[data-testid="home-greeting"]')!.getBoundingClientRect();
       const mainCenter = main.left + main.width / 2;
       const composerCenter = composer.left + composer.width / 2;
       return {
-        headerHeight: Math.round(header.height),
         mainWidth: Math.round(main.width),
         orderOk: greeting.bottom <= composer.top && composer.bottom <= dock.top,
         dockCenterDeltaPx: Math.abs(mainCenter - (dock.left + dock.width / 2)),
@@ -146,30 +147,27 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
         sendRadius: sendCs.borderRadius,
         sendDisabledBg: sendCs.backgroundColor,
         sendDisabledColor: sendCs.color,
-        hasSendOutlined: Boolean(sendIcon),
+        hasArrow: Boolean(sendIcon),
         sendIconFontSize: sendIcon ? getComputedStyle(sendIcon).fontSize : null,
-        arrowRightCount,
         overflowX: document.documentElement.scrollWidth > window.innerWidth + 2
       };
     });
 
-    expect.soft(metricsExpanded.headerHeight).toBe(64);
     // Home uses the full window width: no sidebar takes space from it.
     expect.soft(metricsExpanded.mainWidth).toBe(1200);
     expect.soft(metricsExpanded.orderOk).toBe(true);
     expect.soft(metricsExpanded.dockCenterDeltaPx).toBeLessThanOrEqual(2);
     expect.soft(metricsExpanded.mainBg).toBe('rgb(250, 250, 252)');
-    expect.soft(metricsExpanded.composerWidth).toBe(730);
-    expect.soft(metricsExpanded.composerHeight).toBe(64);
-    expect.soft(metricsExpanded.composerBorderRadius).toBe('11px');
+    expect.soft(metricsExpanded.composerWidth).toBe(480);
+    expect.soft(metricsExpanded.composerHeight).toBe(46);
+    expect.soft(metricsExpanded.composerBorderRadius).toBe('12px');
     expect.soft(metricsExpanded.centerDeltaPx).toBeLessThanOrEqual(2);
-    expect.soft(metricsExpanded.sendWidth).toBe(36);
-    expect.soft(metricsExpanded.sendHeight).toBe(36);
+    expect.soft(metricsExpanded.sendWidth).toBe(34);
+    expect.soft(metricsExpanded.sendHeight).toBe(34);
     expect.soft(metricsExpanded.sendDisabledBg).toBe(CLEAR);
     expect.soft(metricsExpanded.sendDisabledColor).toBe('rgb(162, 169, 184)');
-    expect.soft(metricsExpanded.hasSendOutlined).toBe(true);
-    expect.soft(metricsExpanded.sendIconFontSize).toBe('18px');
-    expect.soft(metricsExpanded.arrowRightCount).toBe(0);
+    expect.soft(metricsExpanded.hasArrow).toBe(true);
+    expect.soft(metricsExpanded.sendIconFontSize).toBe('16px');
     expect.soft(metricsExpanded.overflowX).toBe(false);
 
     // Empty AI input & Pin absent screenshots (also light appearance baseline)
@@ -221,7 +219,6 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
 
     // An Organisation logo change shows up in the header without sign-out.
-    await goHome(page);
     await request.post('/__test/update-org-identity', {
       data: {
         orgId,
@@ -242,6 +239,8 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     expect(headerLogo.height).toBeLessThanOrEqual(38);
     expect(headerLogo.objectFit).toBe('contain');
     expect(headerLogo.filter).toBe('none');
+    await goHome(page);
+    await expect(page.getByTestId('global-org-name')).toHaveText('Testing');
     await expect(page.getByTestId('home-org-logo')).toHaveCount(0);
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01-final-home.png') });
@@ -277,11 +276,11 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(sendBtn).toHaveCSS('color', 'rgb(255, 255, 255)');
     await page.mouse.up();
 
-    // Ask / Search opens its conversation on Home's own page (no sidebar) -> Back to Home restores minimal Home
+    // Ask / Search opens its window over Home, and minimizing it leaves Home as it was
     await expect(page.getByTestId('ask-search-conversation')).toBeVisible();
     await expect(page.getByLabel('Workspace sidebar')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Back to Home' }).click();
+    await page.getByTestId('ai-minimize').click();
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByTestId('ask-search-conversation')).toHaveCount(0);
 
@@ -338,7 +337,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await openModule(page, 'projects');
     await page.getByTestId(`project-name-${proj1Id}`).click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open AI and Search' })).toBeVisible();
+    await expect(page.getByTestId('floating-ai-search-launcher')).toBeVisible();
 
     // 3. Verify Boards, Tasks, Schedule, Meetings each receive exact selected background / text / 400 selection
     for (const secId of ['boards', 'tasks', 'schedule', 'meetings'] as const) {
@@ -378,9 +377,9 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await pinVillaBtn.click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
 
-    // Part B: Project Dashboard cards have neutral borders (no coloured top accent lines) + SendOutlined composer
+    // Part B: Project Dashboard cards have neutral borders (no coloured top accent lines) + the shared composer
     await page.getByTestId('project-dashboard-button').click();
-    await expect(page.locator('[data-testid="ask-search-composer-dashboard"] [data-testid="ask-search-send-btn"] .anticon-send')).toBeVisible();
+    await expect(page.locator('[data-testid="ask-search-composer-dashboard"] [data-testid="ask-search-send-btn"] .anticon-arrow-right')).toBeVisible();
     const dashBorders = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.cw-dash-section, .cw-metric-card.ant-card')];
       return cards.map((el) => {
@@ -419,6 +418,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(activeTab).toHaveAttribute('aria-selected', 'false');
 
     // Switch to Dark appearance -> verify Dark mode on Home & capture screenshot
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     await openSettings(page, 'preferences');
@@ -618,6 +618,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await memberContext.close();
 
     // Dark appearance verification on Tasks + Pinned sidebar + Delete Task menu
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     await openSettings(page, 'preferences');

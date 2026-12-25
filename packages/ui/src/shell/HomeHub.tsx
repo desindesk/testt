@@ -1,41 +1,33 @@
 import React, { useEffect, useState } from 'react';
-import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
+import type { OrganisationLifecycle, OrganisationRole, PanelDefinition } from '@cwos/domain';
+import { usePanelLayout } from '../components/CustomPanels';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
-import { DestinationIcon } from '../components/Icons';
+import { DestinationIcon, EditIcon } from '../components/Icons';
+import { StatusPill } from '../components/InputsAndPills';
 import { AskSearchComposer } from './AskSearchComposer';
+import type { ComposerDraft } from './composerServices';
+import { CustomizeHomeDialog } from './CustomizeHome';
 import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
-import { Button } from 'antd';
+import { Button, Tooltip } from 'antd';
 
 export type HomeDestination =
-  | 'my_work'
-  | 'projects'
-  | 'library'
-  | 'chat'
-  | 'people'
-  | 'contacts'
-  | 'settings'
-  | 'org_settings';
+  | 'my_work' | 'projects' | 'library' | 'people' | 'contacts' | 'org_settings'
+  | 'boards' | 'tasks' | 'schedule' | 'meetings' | 'storage' | 'notifications' | 'settings' | 'help';
 
 export interface HomeHubProps {
   role: OrganisationRole;
   orgName?: string | null;
-  orgLogoUrl?: string | null;
   orgLifecycle: OrganisationLifecycle;
   preferredDisplayName?: string | null;
   userDisplayName?: string | null;
   userEmail?: string | null;
   now?: Date;
-  timeZone?: string;
-  aiAvailable?: boolean;
-  isSubmittingQuery?: boolean;
-  /** Opens a module from the Home destination row. */
+  isOffline?: boolean;
   onNavigate: (destination: HomeDestination) => void;
   onReviewSubscription?: () => void;
-  onSubmitAskSearch: (query: string) => void | Promise<void>;
-  recentThreadTitle?: string | null;
-  onResumeRecent?: () => void;
-  /** One quiet line or offer under the search field. */
-  belowSearch?: React.ReactNode;
+  onSubmit: (query: string, draft: ComposerDraft) => void;
+  /** Set while a conversation is minimized. After Close there is nothing to go back to, so it is left out. */
+  onResume?: () => void;
 }
 
 function isEmailLikeOrInvalidGreetingName(candidate: string, userEmail?: string | null): boolean {
@@ -122,115 +114,82 @@ export function computeTimeOfDayGreeting(
 }
 
 const DESTINATION_COMMANDS: Partial<Record<HomeDestination, WorkspaceShortcut>> = {
-  my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', chat: 'goChat', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings'
+  my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings',
+  boards: 'goBoards', tasks: 'goTasks', schedule: 'goSchedule', meetings: 'goMeetings', notifications: 'openNotifications'
 };
 
-/** What each place is for, shown when it is pointed at. */
-const ABOUT: Partial<Record<HomeDestination, string>> = {
-  my_work: 'Your own files, Tasks and Schedule', projects: 'The work of your studio, with its files and people', library: 'Files the whole studio uses again',
-  people: 'Who works here, and in which Team', contacts: 'Clients, consultants and suppliers', org_settings: 'Studio details, storage and subscription'
-};
+interface HomeShortcut extends PanelDefinition { id: HomeDestination; about: string; adminOnly?: boolean }
 
-const CORE_HOME_DESTINATIONS: Array<{ id: HomeDestination; label: string }> = [
-  { id: 'my_work', label: 'Workspace' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'library', label: 'Library' },
-  { id: 'people', label: 'People' },
-  { id: 'contacts', label: 'Contacts' }
+/** Every place Home can lead to. The first six stand there until a person chooses otherwise. Chat stays in the sidebar. */
+const HOME_SHORTCUTS: HomeShortcut[] = [
+  { id: 'my_work', label: 'Workspace', about: 'Your own files, Tasks and Schedule' },
+  { id: 'projects', label: 'Projects', about: 'The work of your studio, with its files and people' },
+  { id: 'library', label: 'Library', about: 'Files the whole studio uses again' },
+  { id: 'people', label: 'People', about: 'Who works here, and in which Team' },
+  { id: 'contacts', label: 'Contacts', about: 'Clients, consultants and suppliers' },
+  { id: 'org_settings', label: 'Organisation Settings', about: 'Studio details, storage and subscription', adminOnly: true },
+  { id: 'tasks', label: 'Tasks', about: 'What you have to do', defaultHidden: true },
+  { id: 'schedule', label: 'Schedule', about: 'Your Events, Meetings and Reminders', defaultHidden: true },
+  { id: 'meetings', label: 'Meetings', about: 'Agendas, minutes and what was decided', defaultHidden: true },
+  { id: 'boards', label: 'Boards', about: 'Ideas and things to sort, on a canvas', defaultHidden: true },
+  { id: 'storage', label: 'Storage & Connection', about: 'Where the files of the studio are', adminOnly: true, defaultHidden: true },
+  { id: 'notifications', label: 'Notifications', about: 'What changed for you', defaultHidden: true },
+  { id: 'settings', label: 'Settings', about: 'Your own preferences', defaultHidden: true },
+  { id: 'help', label: 'Help & Guides', about: 'How things are done here', defaultHidden: true }
 ];
 
-/** Adaptive Home shortcuts: Owner/Admin get Organisation Settings; Members get personal Settings. */
-export function homeDestinationsFor(role: OrganisationRole): Array<{ id: HomeDestination; label: string }> {
-  if (role === 'owner' || role === 'admin') {
-    return [...CORE_HOME_DESTINATIONS, { id: 'org_settings', label: 'Organisation Settings' }];
-  }
-  // A Member's own settings are in the account menu (UX §4).
-  return [...CORE_HOME_DESTINATIONS];
-}
+/** What this person may open. A place that needs a role is not even offered without it. */
+export const homeShortcutsFor = (role: OrganisationRole): HomeShortcut[] => HOME_SHORTCUTS.filter((shortcut) => !shortcut.adminOnly || role === 'owner' || role === 'admin');
 
 /**
- * Standalone Home landing page (authoritative layout, restored 2026-12-17):
- * centred greeting, AI & Search composer, then one row of module destinations.
- * No sidebar, no workspace tabs, no widgets, cards, statistics or feeds.
+ * Home (owner, 2026-12-25): the Organisation's name, a greeting, one field for questions and searches, and the shortcuts a
+ * person chose. No header, sidebar, widgets, cards or lists.
  */
 export const HomeHub: React.FC<HomeHubProps> = ({
-  role,
-  orgLifecycle,
-  preferredDisplayName,
-  userDisplayName,
-  userEmail,
-  now,
-  aiAvailable = true,
-  isSubmittingQuery = false,
-  onNavigate,
-  onReviewSubscription,
-  onSubmitAskSearch,
-  recentThreadTitle,
-  onResumeRecent,
-  belowSearch
+  role, orgName, orgLifecycle, preferredDisplayName, userDisplayName, userEmail, now, isOffline, onNavigate, onReviewSubscription, onSubmit, onResume
 }) => {
   useShortcutHints();
   const [clockTick, setClockTick] = useState<Date>(() => now ?? new Date());
-
+  const [customizing, setCustomizing] = useState(false);
   useEffect(() => {
-    if (now) {
-      setClockTick(now);
-      return;
-    }
+    if (now) { setClockTick(now); return; }
     const timer = window.setInterval(() => setClockTick(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, [now]);
 
-  const canSeeOrgSettings = role === 'admin' || role === 'owner';
-  const destinations = homeDestinationsFor(role);
-  const greeting = computeTimeOfDayGreeting({ preferredDisplayName, userDisplayName, userEmail }, now ?? clockTick);
+  const shortcuts = homeShortcutsFor(role);
+  const { layout, editable } = usePanelLayout('home', shortcuts);
+  const shown = layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => shortcuts.find((shortcut) => shortcut.id === id)!);
 
   return (
     <main className="cw-home-stage" data-testid="home-workspace">
       <div className="cw-home-group">
         {orgLifecycle === 'restricted' ? (
-          <div data-testid="restricted-home-banner" style={{ width: '100%', maxWidth: '840px' }}>
-            <SemanticBanner
-              tone="advisory"
-              announce
-              title="This organisation is read-only. You can still view and search existing work."
-              action={
-                canSeeOrgSettings && onReviewSubscription ? (
-                  <Button type="text" className="cw-link-button" onClick={onReviewSubscription}>
-                    Review subscription
-                  </Button>
-                ) : undefined
-              }
-            />
+          <div data-testid="restricted-home-banner" style={{ width: '100%', maxWidth: 640 }}>
+            <SemanticBanner tone="advisory" announce title="This organisation is read-only. You can still view and search existing work."
+              action={(role === 'admin' || role === 'owner') && onReviewSubscription ? <Button type="text" className="cw-link-button" onClick={onReviewSubscription}>Review subscription</Button> : undefined} />
           </div>
         ) : null}
-
-        <h1 className="cw-home-greeting" data-testid="home-greeting">
-          {greeting}
-        </h1>
-
-        <AskSearchComposer
-          variant="home"
-          aiAvailable={aiAvailable && orgLifecycle !== 'restricted'}
-          isSubmitting={isSubmittingQuery}
-          recentThreadTitle={recentThreadTitle}
-          onResumeRecent={onResumeRecent}
-          onSubmitQuery={onSubmitAskSearch}
-        />
-
-        {belowSearch}
-
-        <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={destinations.length}>
-          {destinations.map((dest) => (
-            <Button type="text" key={dest.id} className="cw-home-dest" data-testid={`home-dest-${dest.id}`} title={[ABOUT[dest.id], DESTINATION_COMMANDS[dest.id] ? withShortcutHint(dest.label, DESTINATION_COMMANDS[dest.id]!) : dest.label].filter(Boolean).join('\n')} onClick={() => onNavigate(dest.id)}>
-              <span className="cw-home-tile-icon" aria-hidden="true">
-                <DestinationIcon kind={dest.id} size={22} />
-              </span>
-              <span>{dest.label}</span>
+        <div className="cw-home-head">
+          <p className="cw-home-org" data-testid="global-org-name">{orgName?.trim() || 'Creative Work OS'}</p>
+          {isOffline ? <span data-testid="global-offline-indicator"><Tooltip title="You see what this device loaded last. Search needs a connection."><StatusPill tone="warning">Offline</StatusPill></Tooltip></span> : null}
+          <h1 className="cw-home-greeting" data-testid="home-greeting">{computeTimeOfDayGreeting({ preferredDisplayName, userDisplayName, userEmail }, now ?? clockTick)}</h1>
+        </div>
+        <div className="cw-home-ask">
+          <AskSearchComposer variant="home" draftKey="home" onSubmit={onSubmit} />
+          {onResume ? <Button type="link" className="cw-home-resume" data-testid="home-resume-conversation-btn" onClick={onResume}>Resume conversation</Button> : null}
+        </div>
+        <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={shown.length}>
+          {shown.map(({ id, label, about }) => (
+            <Button type="text" key={id} className="cw-home-dest" data-testid={`home-dest-${id}`} title={`${about}\n${DESTINATION_COMMANDS[id] ? withShortcutHint(label, DESTINATION_COMMANDS[id]!) : label}`} onClick={() => onNavigate(id)}>
+              <span className="cw-home-tile-icon" aria-hidden="true"><DestinationIcon kind={id} size={22} /></span>
+              <span>{label}</span>
             </Button>
           ))}
         </nav>
       </div>
+      {editable ? <Tooltip title="Customize Home"><Button type="text" className="cw-home-customize" aria-label="Customize Home" data-testid="customize-home" icon={<EditIcon size={16} />} onClick={() => setCustomizing(true)} /></Tooltip> : null}
+      {customizing ? <CustomizeHomeDialog shortcuts={shortcuts} onClose={() => setCustomizing(false)} /> : null}
     </main>
   );
 };

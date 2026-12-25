@@ -595,9 +595,6 @@ export interface NonHomeShellProps {
   mobile?: boolean;
   /** The content fills the area and scrolls inside itself, as Chat does. */
   fill?: boolean;
-  composerScope?: 'workspace' | 'project';
-  composerSubmitting?: boolean;
-  aiAvailable?: boolean;
   onToggleSidebar: () => void;
   onCloseSidebar?: () => void;
   activeSidebarSection: MyWorkSection | null;
@@ -618,13 +615,13 @@ export interface NonHomeShellProps {
   chatActive?: boolean;
   chatUnread?: number;
   isHome?: boolean;
-  hideBottomAskSearch?: boolean;
-  onSubmitAskSearch: (query: string) => void;
+  /** Shows a field for questions under the page, where there is no AI & Search window. */
+  onSubmitAskSearch?: (query: string) => void;
   children: React.ReactNode;
 }
 
 export const NonHomeShell: React.FC<NonHomeShellProps> = ({
-  pageNav, settingsMenu, sidebarOpen, mobile, fill, composerScope, composerSubmitting, aiAvailable,
+  pageNav, settingsMenu, sidebarOpen, mobile, fill,
   onToggleSidebar,
   onCloseSidebar,
   activeSidebarSection,
@@ -645,12 +642,10 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
   chatActive,
   chatUnread,
   isHome = false,
-  hideBottomAskSearch = false,
   onSubmitAskSearch,
   children
 }) => {
   const isAdminOrOwner = role === 'admin' || role === 'owner';
-  const showBottomComposer = !isHome && !hideBottomAskSearch;
 
   return (
     <Layout className="cw-nonhome-body" hasSider>
@@ -709,9 +704,7 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
           </div>
         )}
 
-        {showBottomComposer ? (
-          <AskSearchComposer variant="bottom" scope={composerScope} isSubmitting={composerSubmitting} aiAvailable={aiAvailable} onSubmitQuery={onSubmitAskSearch} />
-        ) : null}
+        {onSubmitAskSearch && !isHome ? <div className="cw-bottom-composer-bar"><AskSearchComposer variant="bottom" onSubmit={onSubmitAskSearch} /></div> : null}
       </main>
     </Layout>
   );

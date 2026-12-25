@@ -23,11 +23,14 @@ const TurnSchema = z.object({
   fileNames: z.array(z.string().max(300)).max(10).optional(),
   /** The app was not shown this answer. Saving the conversation must not replace the stored one with the gap. */
   redacted: z.boolean().optional(),
+  /** Records of the workspace the person attached to the question. */
+  attached: z.array(EvidenceSchema).max(10).optional(),
   evidence: z.array(EvidenceSchema).max(100)
 });
 export const SaveConversationSchema = z.object({
   scopeKey: z.string().min(1).max(200),
   title: z.string().trim().min(1).max(200),
+  pinned: z.boolean().default(false),
   turns: z.array(TurnSchema).max(100)
 });
 type SaveConversation = z.infer<typeof SaveConversationSchema>;
@@ -45,19 +48,21 @@ export class AskConversationsService {
 
   async list(auth: AuthenticatedRequestContext) {
     const actor = this.policy.toActorContext(auth);
-    const res = await this.db.query<{ id: string; scope_key: string; title: string; turns: Turn[]; updated_at: string }>(
-      `SELECT id, scope_key, title, turns, updated_at::text FROM ask_conversations
-        WHERE account_id = $1 AND org_id = $2 ORDER BY updated_at DESC LIMIT ${KEEP}`,
+    const res = await this.db.query<{ id: string; scope_key: string; title: string; pinned: boolean; turns: Turn[]; updated_at: string }>(
+      `SELECT id, scope_key, title, pinned, turns, updated_at::text FROM ask_conversations
+        WHERE account_id = $1 AND org_id = $2 ORDER BY pinned DESC, updated_at DESC LIMIT ${KEEP}`,
       [actor.accountId, actor.orgId]
     );
-    const canOpen = await this.accessCheck(auth, res.rows.flatMap((row) => row.turns));
+    const canOpen = await this.accessCheck(auth, res.rows.flatMap((row) => row.turns.flatMap((turn) => [turn, { ...turn, evidence: turn.attached ?? [] }])));
     let redactedTurns = 0;
     const conversations = res.rows.map((row) => ({
       id: row.id,
       scopeKey: row.scope_key,
       title: row.title,
+      pinned: row.pinned,
       updatedAt: new Date(row.updated_at).toISOString(),
-      turns: row.turns.map((turn) => {
+      turns: row.turns.map((stored) => {
+        const turn = stored.attached ? { ...stored, attached: stored.attached.filter(canOpen) } : stored;
         if (turn.evidence.every(canOpen)) return turn;
         redactedTurns += 1;
         // An answer can repeat a protected name in its own words, so the whole answer goes, not only the citation.
@@ -100,6 +105,7 @@ export class AskConversationsService {
       [actor.membershipId]);
     await keep(['personal_board'],
       `SELECT id FROM private_boards WHERE org_id = $1 AND id = ANY($2::uuid[]) AND owner_account_id = $3 AND lifecycle = 'active'`, [actor.accountId]);
+    await keep(['reminder'], `SELECT id FROM reminders WHERE org_id = $1 AND id = ANY($2::uuid[]) AND owner_account_id = $3 AND lifecycle = 'active'`, [actor.accountId]);
     // The rest is shared with every active Member while it exists.
     await keep(['member', 'team', 'person_contact', 'company_contact', 'file_metadata'],
       `SELECT id FROM memberships WHERE org_id = $1 AND id = ANY($2::uuid[]) AND state = 'active'
@@ -121,12 +127,14 @@ export class AskConversationsService {
       turns = turns.map((turn) => (turn.redacted ? stored.find((known) => known.id === turn.id) ?? { ...turn, redacted: undefined } : turn));
     }
     const res = await this.db.query<{ id: string }>(
-      `INSERT INTO ask_conversations (id, org_id, account_id, scope_key, title, turns)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb)
-       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, turns = EXCLUDED.turns, updated_at = now()
+      `INSERT INTO ask_conversations (id, org_id, account_id, scope_key, title, turns, pinned)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, turns = EXCLUDED.turns, pinned = EXCLUDED.pinned,
+         -- A new name or a pin does not make an old conversation a recent one.
+         updated_at = CASE WHEN ask_conversations.turns = EXCLUDED.turns THEN ask_conversations.updated_at ELSE now() END
          WHERE ask_conversations.account_id = $3 AND ask_conversations.org_id = $2
        RETURNING id`,
-      [id, actor.orgId, actor.accountId, input.scopeKey, input.title, JSON.stringify(turns)]
+      [id, actor.orgId, actor.accountId, input.scopeKey, input.title, JSON.stringify(turns), input.pinned]
     );
     if (!res.rows[0]) throw new DomainError('NOT_FOUND', 'Conversation not found');
     return { id };

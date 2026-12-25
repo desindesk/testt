@@ -37,6 +37,8 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-bg-surface': token.colorBgContainer,
     '--cw-bg-elevated': token.colorBgElevated,
     '--cw-bg-mask': token.colorBgMask,
+    // Lighter than behind a dialog: Home stays recognisable behind the AI & Search window.
+    '--cw-ai-dim': isDark ? token.colorBgMask : `color-mix(in srgb, ${COLOR_FOUNDATION.carbon.base} 14%, transparent)`,
     '--cw-bg-subtle': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.sectionHover,
     '--cw-bg-daylight': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.daylight,
     '--cw-surface-daylight': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.daylight,

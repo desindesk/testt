@@ -261,6 +261,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     pages: ['notifications']
   },
   {
+    id: 'ai_window',
+    category: 'Search and AI',
+    title: 'The AI & Search window',
+    summary: 'Over Home the window floats. On other pages it stands at the right, and you can go on working. Minimize hides it and keeps everything, also an answer that is being written. Resume conversation, under the field on Home, brings it back. Close ends it, and your next question starts a new conversation. Earlier ones stay in the list, where you can search, rename, pin and delete them.',
+    pages: ['home', 'search']
+  },
+  {
+    id: 'customize_home',
+    category: 'Finding your way',
+    title: 'Choose what is on your Home',
+    summary: 'On Home choose the pencil at the bottom right. Tick what you want there, drag to change the order, and choose Save. Reset brings back the first six. Only your own Home changes.',
+    pages: ['home']
+  },
+  {
     id: 'search_results',
     category: 'Search and AI',
     title: 'Read search results',
@@ -352,16 +366,16 @@ export const HELP_TOPICS: HelpTopic[] = [
   },
   {
     id: 'ask_search_suggestions',
-    pages: ['home', 'search'],
     category: 'Search and AI',
-    title: 'Search suggestions',
-    summary: 'While the search bar is empty it shows examples of what you can find, such as drawings, tasks, meetings and notes. They pause as soon as you click into it. Search looks for your words in names, notes and agendas, so type part of a file name or title.'
+    title: 'Suggestions while you type',
+    summary: 'While you type, the field shows up to six things that fit your words, with what they are and their Project. Choose one to open it, with the mouse or the arrow keys and Enter. The first line asks AI, or searches where no AI service is set up. Escape closes the list. Search looks for your words in names, notes and agendas.',
+    pages: ['home', 'search']
   },
   {
     id: 'search_processing',
     category: 'Search and AI',
-    title: 'Wait for, cancel or repeat a search',
-    summary: 'A short message shows whether the app is searching or preparing a response. Choose Cancel to stop waiting. If a search is stopped or fails, choose Search again or Try again.'
+    title: 'Stop or repeat an answer',
+    summary: 'While an answer is written you see Thinking and the seconds. Choose Stop to end it. Under an answer are three buttons: Copy response, Pin chat and Retry response. When something fails, choose Try again.'
   },
   {
     id: 'loading_sync_indicators',
@@ -518,9 +532,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'ai_attachments',
     category: 'Search and AI',
-    title: 'Attach files to AI & Search',
-    summary:
-      'Choose the paperclip in AI & Search, on Home, in a Project or in a conversation. Attach File and Attach Image add files from your device; in the Desktop app, Select from Project Files and Select from Library add files already in Creative Work OS that you may open. You can also drop files on the search bar or paste a screenshot. Each file shows its type, size and whether it is ready; remove any you do not want before sending. Types and sizes the AI service cannot take are listed with the reason and are not sent. Attached files are used only for that question and are not saved, and the bar names the AI provider that will receive them.'
+    title: 'Attach something to a question',
+    summary: 'Choose the plus beside the field. Add files and photos takes files from your computer, and you can also drop them or paste a screenshot. Attach from Workspace lets you choose Projects, Tasks, Notes, Meetings, files and more. A file the app cannot read goes along by its name and details only, and says so. What you attach is sent with that one question to the AI service named under it.',
+    pages: ['home', 'search']
   },
   ...fixedShortcuts.map((shortcut, index): HelpTopic => ({
     id: `fixed_shortcut_${index}`,

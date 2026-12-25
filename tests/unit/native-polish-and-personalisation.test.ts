@@ -10,8 +10,6 @@ import {
   HomeHub,
   computeTimeOfDayGreeting,
   dayWords,
-  HomeDayLine,
-  type HomeDay,
   formatHomeCurrentDate
 } from '@cwos/ui';
 import {
@@ -64,32 +62,27 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
         expect(computeTimeOfDayGreeting({ userDisplayName: name }, at)).toBe(`Good morning, ${first}.`);
     });
 
-    it('says what the day holds in one line, and nothing when it holds nothing', () => {
+    it('says when something is in the words people use', () => {
       const now = new Date(2026, 11, 14, 9, 15); // a Monday
       const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0).toISOString();
       expect([dayWords(at(14, 11), now), dayWords(at(15, 11), now), dayWords(at(18, 9), now), dayWords('2026-12-15', now)]).toEqual(['today, 11:00', 'tomorrow, 11:00', 'on Friday, 09:00', 'tomorrow']);
-      const line = (day: HomeDay | null) => renderToStaticMarkup(React.createElement(HomeDayLine, { day, now, onTasks: () => undefined, onOpenNext: () => undefined }));
-      expect(line(null)).toBe('');
-      expect(line({ tasksToday: 0, tasksOverdue: 0, next: null })).toBe('');
-      const text = line({ tasksToday: 2, tasksOverdue: 1, next: { id: 'm', title: 'Client review', startsAt: at(15, 11), kind: 'meeting' } }).replace(/<[^>]+>/g, '').replace(/\u00a0|&nbsp;/g, ' ');
-      expect(text).toBe('2 Tasks due today·1 Task overdue·Client review tomorrow, 11:00');
     });
 
-    it('keeps Organisation identity out of the standalone Home page body (it belongs to the header)', () => {
+    it('names the Organisation above the greeting, without a logo', () => {
       const home = renderToStaticMarkup(
         React.createElement(HomeHub, {
           role: 'owner',
           orgName: 'Studio Meridian Architects',
-          orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
           orgLifecycle: 'active',
           userDisplayName: 'Udhayakumar',
           now: new Date(2026, 11, 16, 9, 30),
           onNavigate: () => undefined,
-          onSubmitAskSearch: () => undefined
+          onSubmit: () => undefined
         })
       );
       expect(home).not.toContain('home-org-logo');
-      expect(home).not.toContain('Studio Meridian Architects');
+      expect(home.indexOf('Studio Meridian Architects')).toBeLessThan(home.indexOf('Good morning'));
+      expect(home).toContain('Studio Meridian Architects');
       expect(home).toContain('Good morning, Udhayakumar.');
     });
 
@@ -98,7 +91,7 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
       expect(formatHomeCurrentDate(new Date(2026, 0, 5, 9, 0))).toBe('Monday, 5 January');
     });
 
-    it('renders the greeting, composer and module row inside centred HomeHub without leaking org name or dashboard widgets', () => {
+    it('renders the greeting, composer and module row inside centred HomeHub without dashboard widgets', () => {
       const html = renderToStaticMarkup(
         React.createElement(HomeHub, {
           role: 'member',
@@ -106,14 +99,14 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
           userDisplayName: 'Arun Menon',
           now: new Date(2026, 11, 15, 9, 30),
           onNavigate: () => undefined,
-          onSubmitAskSearch: () => undefined
+          onSubmit: () => undefined
         })
       );
       expect(html).not.toContain('Tuesday, 15 December');
       expect(html).toContain('Good morning, Arun.');
       expect(html).toContain('cw-home-stage');
       expect(html).toContain('cw-home-group');
-      expect(html).toContain('Search Projects, files, notes and people');
+      expect(html).toContain('Ask or search your workspace...');
       expect(html).toContain('home-dest-my_work');
       // Members do not see Organisation Settings.
       expect(html).not.toContain('Organisation Settings');
@@ -126,14 +119,14 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
         const html = renderToStaticMarkup(
           React.createElement(AskSearchComposer, {
             variant,
-            onSubmitQuery: () => undefined
+            onSubmit: () => undefined
           })
         );
         expect(html).toContain('cw-composer');
         expect(html).toContain('aria-label="Send"');
         expect(html).toContain('data-testid="ask-search-send-btn"');
-        expect(html).toContain('anticon-send');
-        expect(html).not.toContain('anticon-arrow-right');
+        expect(html).toContain('anticon-arrow-right');
+        expect(html).not.toContain('anticon-send');
         expect(html).not.toContain('anticon-arrow-up');
         expect(html).toContain('disabled=""');
         expect(html).not.toContain('cw-spectral-edge');

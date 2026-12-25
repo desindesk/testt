@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { openTab, openModule } from './adaptive-ui-helpers';
+import { enterWorkspace, openTab, openModule } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -438,6 +438,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     });
     await page.keyboard.press('Escape');
 
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu for/i }).click();
     await capture(page, '14b-account-menu-light.png', {
       screenId: 'GLOBAL-AVATAR-MENU',
@@ -452,10 +453,10 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Ask / Search AI Conversation on Home (SpectralEdge + Violet spark + answer card)
     await page.goto('/');
-    const askInput = page.locator('.cw-composer input, .cw-composer textarea').first();
+    const askInput = page.locator('.cw-composer textarea').first();
     await askInput.fill('What timber specification is needed for Maritime Museum Pavilion?');
     await page.getByTestId('ask-search-send-btn').click();
-    await expect(page.locator('.cw-answer-card, [data-testid="ai-conversation"]').first()).toBeVisible({ timeout: 10_000 }).catch(() => {});
+    await expect(page.locator('.cw-turn').first()).toBeVisible({ timeout: 10_000 }).catch(() => {});
     await capture(page, '15-ai-conversation-light.png', {
       screenId: 'HOME-AI-CONVERSATION',
       module: 'Intelligence & Recovery',

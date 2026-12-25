@@ -15,8 +15,7 @@ describe('Addresses (UX-112)', () => {
     { view: 'home' }, { view: 'my_work', section: 'tasks' }, { view: 'my_work', section: 'boards', item: A }, { view: 'projects_browser' }, { view: 'library' }, { view: 'library', item: A },
     { view: 'project', origin: 'projects', projectId: A, destination: 'work_space', dashboardOpen: false }, { view: 'project', origin: 'projects', projectId: A, destination: 'project_tasks', dashboardOpen: false, item: B },
     { view: 'project', origin: 'projects', projectId: A, destination: 'work_space', dashboardOpen: true }, { view: 'people', list: 'teams', item: A }, { view: 'contacts', list: 'companies', item: A },
-    { view: 'chat', conversationId: A, messageId: B }, { view: 'org_settings', tab: 'billing' }, { view: 'profile', tab: 'shortcuts' }, { view: 'help', topic: 'tasks' }, { view: 'notifications' },
-    { view: 'my_work', section: 'tasks', ask: true }
+    { view: 'chat', conversationId: A, messageId: B }, { view: 'org_settings', tab: 'billing' }, { view: 'profile', tab: 'shortcuts' }, { view: 'help', topic: 'tasks' }, { view: 'notifications' }
   ];
   it.each(routes.map((route) => [pathOfRoute(route), route] as const))('%s leads back to the same page', (path, route) => {
     const back = routeOfPath(path)!;

@@ -1,99 +1,83 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useId, useRef, useState } from 'react';
+import { Button as AntButton, Input } from 'antd';
 import { AttachmentChip, fileSize, useImagePreview } from '../chat/ChatParts';
 import { anchorPanelStart } from '../components/anchorPanel';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
-import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
-import { acceptedImageTypes, attachmentDetail, ComposerAttachmentsContext, type ComposerFile } from './composerAttachments';
-import { Button } from '../components/Button';
-import { AttachIcon, SearchIcon, SendIcon, Sparkle } from '../components/Icons';
-import { LoadingSpinner } from '../components/Loading';
-import { Input, Button as AntButton } from 'antd';
+import { useWorkspaceShortcut } from '../components/workspaceShortcuts';
+import { ArrowRight, PlusIcon, SearchIcon, Sparkle, StopIcon } from '../components/Icons';
+import { attachmentDetail, ComposerServicesContext, EMPTY_DRAFT, type ComposerDraft, type ComposerFile, type ComposerSuggestion } from './composerServices';
 
 export interface AskSearchComposerProps {
   variant: 'home' | 'bottom' | 'dashboard';
-  /** Which suggestions apply. Defaults to the Project set on a Project Dashboard. */
-  scope?: 'workspace' | 'project';
-  aiAvailable?: boolean;
-  isSubmitting?: boolean;
-  recentThreadTitle?: string | null;
-  onResumeRecent?: () => void;
-  onSubmitQuery: (query: string) => void | Promise<void>;
+  /** Under this name the unsent question is kept while the person is elsewhere. */
+  draftKey?: string;
+  /** An answer is being written in this conversation, so the arrow becomes Stop. */
+  generating?: boolean;
+  onStop?: () => void;
+  onSubmit: (query: string, draft: ComposerDraft) => void;
 }
 
-// The hint promises questions only when an AI service is there to answer them (UX-136).
-const HINT = {
-  workspace: { ai: 'Ask anything or search your workspace…', search: 'Search Projects, files, notes and people' },
-  project: { ai: 'Ask or search this Project…', search: 'Search this Project' }
-};
-// Search matches words in names, notes and agendas. Keep these to lookups and overviews it can answer.
-const WORKSPACE_PROMPTS = [
-  'Find a drawing by file name…',
-  'Find a task by title…',
-  'Find a meeting by title or agenda…',
-  'Search your project notes…',
-  'Find a project document…',
-  'Search across your projects…',
-  'Brief Me',
-  'What Needs Attention?'
-];
-const PROJECT_PROMPTS = [
-  'Find a project drawing by name…',
-  'Find a project task…',
-  'Find a project meeting…',
-  'Search project notes…',
-  'Find a project document…'
-];
-
-/** The usual single row. It only gets its own box when attachments are listed above it. */
-const ComposerRow: React.FC<{ stacked: boolean; children: React.ReactNode }> = ({ stacked, children }) => (
-  <div className="cw-composer-row" data-stacked={stacked}>{children}</div>
+const FilePreview: React.FC<{ item: ComposerFile; onRemove: () => void }> = ({ item, onRemove }) => (
+  <AttachmentChip name={item.file.name} detail={attachmentDetail(item.file.name, fileSize(item.file.size), 'Ready')} previewUrl={useImagePreview(item.file)} onRemove={onRemove} />
 );
-
-const FilePreview: React.FC<{ item: ComposerFile; status: string; disabled: boolean; onRemove: () => void }> = ({ item, status, disabled, onRemove }) => (
-  <AttachmentChip name={item.file.name} detail={attachmentDetail(item.file.name, fileSize(item.file.size), status)}
-    previewUrl={useImagePreview(item.file)} onRemove={disabled ? undefined : onRemove} />
-);
+const SUGGEST_AFTER_MS = 180;
 
 /**
- * Shared neutral Ask / Search composer (Home, Non-Home bottom, Active Conversation, Project Dashboard).
- * - Calm white surface with neutral control border and accessible Indigo focus ring (no spectral glow or rainbow borders).
- * - Circular soft-Violet right-arrow Send icon button matching approved specification.
+ * The one field for questions and searches: on Home, on a Project Dashboard and in the AI & Search window.
+ * One line until there is more to show. What fits the typed words is offered while typing, and never stands in the way of it.
  */
-export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
-  variant,
-  scope = variant === 'dashboard' ? 'project' : 'workspace',
-  aiAvailable = true,
-  isSubmitting = false,
-  recentThreadTitle,
-  onResumeRecent,
-  onSubmitQuery
-}) => {
-  const [value, setValue] = useState('');
-  const [engaged, setEngaged] = useState(false);
-  const [localSubmitting, setLocalSubmitting] = useState(false);
-  const [promptIndex, setPromptIndex] = useState(0);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-  const attachments = useContext(ComposerAttachmentsContext);
-  const [files, setFiles] = useState<ComposerFile[]>([]);
-  const [fileNotice, setFileNotice] = useState('');
+export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, draftKey, generating = false, onStop, onSubmit }) => {
+  const services = useContext(ComposerServicesContext);
+  const attachments = services?.attachments ?? null;
+  const [draft, setDraftState] = useState<ComposerDraft>(() => (draftKey ? services?.drafts.get(draftKey) : undefined) ?? EMPTY_DRAFT);
+  const latest = useRef(draft);
+  const setDraft = (change: Partial<ComposerDraft> | ((now: ComposerDraft) => ComposerDraft)) => {
+    latest.current = typeof change === 'function' ? change(latest.current) : { ...latest.current, ...change };
+    // Written at once: sending can take this field off the page before it is drawn again.
+    if (draftKey) services?.drafts.set(draftKey, latest.current);
+    setDraftState(latest.current);
+  };
+  const { text, files, records } = draft;
+  const [notice, setNotice] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [found, setFound] = useState<ComposerSuggestion[]>([]);
+  const [listOpen, setListOpen] = useState(false);
+  /** The marked line of the list. None is marked until an arrow key is used, so Enter always sends what was typed. */
+  const [marked, setMarked] = useState(-1);
+  const listId = useId();
+  const field = useRef<HTMLTextAreaElement | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const imageInput = useRef<HTMLInputElement>(null);
   const attachMenu = useRef<HTMLDivElement>(null);
+  const query = text.trim();
+  const label = variant === 'dashboard' ? 'Ask or search this Project' : 'Ask or search workspace';
+  const attached = files.length + records.length > 0;
+  const suggesting = listOpen && query.length > 1 && !attached && Boolean(services);
+
   useTemporaryOverlay(attachOpen, {
     contains: (path) => attachMenu.current !== null && path.includes(attachMenu.current),
     dismiss: (reason) => { setAttachOpen(false); if (reason === 'escape') attachMenu.current?.querySelector('button')?.focus(); }
   });
+  useTemporaryOverlay(suggesting, { contains: (path) => form.current !== null && path.includes(form.current), dismiss: () => { setListOpen(false); setMarked(-1); } });
+
+  const suggest = services?.suggest;
+  useEffect(() => {
+    setMarked(-1);
+    if (!suggesting || !suggest) { setFound([]); return; }
+    const reading = new AbortController();
+    // Only the last words typed are looked up, and an answer that comes late is dropped.
+    const timer = window.setTimeout(() => suggest(query, variant === 'dashboard', reading.signal).then(
+      (list) => { if (!reading.signal.aborted) setFound(list); },
+      () => { if (!reading.signal.aborted) setFound([]); }), SUGGEST_AFTER_MS);
+    return () => { window.clearTimeout(timer); reading.abort(); };
+  }, [query, suggesting, suggest, variant]);
+
   const addFiles = (added: ComposerFile[]) => {
-    if (!attachments || added.length === 0) return;
-    if (!attachments.enabled) {
-      setFileNotice(attachments.reason ?? 'Attachments are unavailable.');
-      return;
-    }
+    if (!added.length) return;
+    if (!attachments?.enabled) { setNotice(attachments?.reason ?? 'Files cannot be attached right now.'); return; }
     const problems: string[] = [];
-    const next = [...files];
+    const next = [...latest.current.files];
     for (const item of added) {
       const { file } = item;
       const extension = `.${file.name.split('.').pop()?.toLowerCase()}`;
@@ -105,270 +89,111 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({
       else if (next.reduce((sum, f) => sum + f.file.size, file.size) > attachments.maxTotalBytes) { problems.push(`Attachments can be up to ${fileSize(attachments.maxTotalBytes)} in total.`); break; }
       else next.push(item);
     }
-    setFiles(next);
-    setFileNotice(problems.join(' '));
-    textareaRef.current?.focus();
+    setDraft((now) => ({ ...now, files: next }));
+    setNotice(problems.join(' '));
+    field.current?.focus();
   };
   const fromDevice = (list: Iterable<File>) => addFiles([...list].map((file) => ({ key: crypto.randomUUID(), file })));
   const openFilePicker = () => { setAttachOpen(false); fileInput.current?.click(); };
-  const openImagePicker = () => { setAttachOpen(false); imageInput.current?.click(); };
-  const imageTypes = attachments ? acceptedImageTypes(attachments.accept) : [];
-  const pickExisting = (source: 'project' | 'library') => {
-    if (!attachments?.pickFromWorkspace) return;
+  const openWorkspacePicker = () => {
     setAttachOpen(false);
-    // The picker shows its own reading progress and Cancel; chosen files arrive here once read.
-    attachments.pickFromWorkspace(source).then(addFiles, (error: unknown) =>
-      setFileNotice(error instanceof Error ? error.message : 'The file could not be read.'));
+    services?.attachFromWorkspace().then((chosen) => {
+      if (chosen.records.length) setDraft((now) => ({ ...now, records: [...now.records, ...chosen.records.filter((r) => !now.records.some((known) => known.id === r.id))].slice(0, 10) }));
+      addFiles(chosen.files);
+      field.current?.focus();
+    }, (error: unknown) => setNotice(error instanceof Error ? error.message : 'The file could not be read.'));
   };
   useWorkspaceShortcut('attachFile', Boolean(attachments?.enabled), openFilePicker);
 
-  const submitting = isSubmitting || localSubmitting;
-  const canSubmit = Boolean(value.trim()) && !submitting;
-
-  const suggestions = scope === 'project' ? PROJECT_PROMPTS : WORKSPACE_PROMPTS;
-  const defaultPlaceholder = HINT[scope][attachments?.enabled ? 'ai' : 'search'];
-  const rotate = aiAvailable && !engaged && !value && !submitting && files.length === 0;
-  const activePlaceholder = rotate && promptIndex > 0 ? suggestions[promptIndex - 1] ?? defaultPlaceholder : defaultPlaceholder;
   useEffect(() => {
-    const input = textareaRef.current;
-    if (!rotate || !input) return;
-    let visible = false;
-    let timer: number | undefined;
-    const update = () => {
-      window.clearInterval(timer);
-      if (visible && document.visibilityState === 'visible' && document.hasFocus()) {
-        timer = window.setInterval(() => {
-          if (document.activeElement !== input) setPromptIndex((index) => (index + 1) % (suggestions.length + 1));
-        }, 4000);
-      }
-    };
-    if (typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
-      update();
-    });
-    observer.observe(input);
-    document.addEventListener('visibilitychange', update);
-    window.addEventListener('focus', update);
-    window.addEventListener('blur', update);
-    return () => {
-      observer.disconnect();
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', update);
-      window.removeEventListener('focus', update);
-      window.removeEventListener('blur', update);
-    };
-  }, [rotate, suggestions]);
-  const permanentInputLabel =
-    scope === 'project' ? 'Ask or search this Project' : 'Ask or search workspace';
+    const element = field.current;
+    if (!element) return;
+    element.style.height = 'auto';
+    element.style.height = `${Math.min(element.scrollHeight, 132)}px`;
+  }, [text]);
 
-  const autoSizeTextarea = (el: HTMLTextAreaElement | null) => {
-    if (!el) return;
-    el.style.height = 'auto';
-    const maxHeight = variant === 'home' ? 112 : 84;
-    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
+  const submit = () => {
+    // Read from what was written last, so a second Enter in the same moment finds an empty field.
+    const now = latest.current, asked = now.text.trim();
+    if (!asked || generating) return;
+    setDraft(EMPTY_DRAFT);
+    onSubmit(asked, { ...now, text: asked });
+    setNotice(''); setFound([]); setListOpen(false);
   };
+  const open = (suggestion: ComposerSuggestion) => { setDraft(EMPTY_DRAFT); setListOpen(false); suggestion.open(); };
+  /** The first line asks. The records follow. */
+  const lines = suggesting ? found.length + 1 : 0;
+  const choose = (index: number) => { if (index === 0) submit(); else open(found[index - 1]!); };
 
-  useEffect(() => {
-    autoSizeTextarea(textareaRef.current);
-  }, [value, variant]);
-
-  const inFlight = useRef(false);
-  const submitCurrent = async () => {
-    const trimmed = value.trim();
-    if (!trimmed || submitting || inFlight.current) return;
-    inFlight.current = true;
-    setLocalSubmitting(true);
-    try {
-      if (files.length && attachments) attachments.submit(trimmed, files);
-      else await onSubmitQuery(trimmed);
-      setValue('');
-      setFiles([]);
-      setFileNotice('');
-      setEngaged(false);
-      if (textareaRef.current) {
-        textareaRef.current.style.height = 'auto';
-      }
-    } catch {
-      // Preserve entered text on recoverable failure
-    } finally {
-      inFlight.current = false;
-      setLocalSubmitting(false);
+  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (lines && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      setMarked((now) => (event.key === 'ArrowDown' ? (now + 1) % lines : (now <= 0 ? lines : now) - 1));
+    } else if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      if (lines && marked >= 0) choose(marked); else submit();
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void submitCurrent();
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void submitCurrent();
-    }
-  };
-
-  const formClass = [
-    'cw-composer',
-    variant === 'home' ? 'cw-composer--home' : 'cw-composer--compact',
-    variant === 'bottom' ? 'cw-bottom-composer-bar' : '',
-    files.length || fileNotice ? 'cw-composer-files' : ''
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-  const composerForm = (
-    <form
-      onSubmit={handleSubmit}
-      role="search"
-      aria-label={permanentInputLabel}
-      className={formClass}
-      data-testid={`ask-search-composer-${variant}`}
-      data-dragging={dragging || undefined}
-      onDragOver={(e) => {
-        if (!attachments || !e.dataTransfer.types.includes('Files')) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = attachments.enabled ? 'copy' : 'none';
-        setDragging(attachments.enabled);
+  return (
+    <form ref={form} role="search" aria-label={label} className={`cw-composer cw-composer--${variant}`} data-testid={`ask-search-composer-${variant}`} data-dragging={dragging || undefined}
+      onSubmit={(event) => { event.preventDefault(); submit(); }}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = attachments?.enabled ? 'copy' : 'none';
+        setDragging(Boolean(attachments?.enabled));
       }}
-      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
-      onDrop={(e) => {
-        if (!attachments || !e.dataTransfer.types.includes('Files')) return;
-        e.preventDefault();
-        setDragging(false);
-        fromDevice(e.dataTransfer.files);
-      }}
-    >
-      {files.length ? (
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={(event) => { if (!event.dataTransfer.types.includes('Files')) return; event.preventDefault(); setDragging(false); fromDevice(event.dataTransfer.files); }}>
+      {attached ? (
         <>
-          <div className="cw-attachment-list" aria-label="Attached files">
-            {files.map((item) => (
-              <FilePreview key={item.key} item={item} status={submitting ? 'Sending…' : 'Ready'} disabled={submitting}
-                onRemove={() => { setFiles((current) => current.filter((f) => f.key !== item.key)); setFileNotice(''); }} />
-            ))}
+          <div className="cw-attachment-list" aria-label="Attached to this question">
+            {files.map((item) => <FilePreview key={item.key} item={item} onRemove={() => { setDraft((now) => ({ ...now, files: now.files.filter((f) => f.key !== item.key) })); setNotice(''); }} />)}
+            {records.map((item) => <AttachmentChip key={item.id} name={item.name} detail={item.about} onRemove={() => setDraft((now) => ({ ...now, records: now.records.filter((r) => r.id !== item.id) }))} />)}
           </div>
-          <p className="cw-composer-note">
-            {files.length === 1 ? 'This file' : 'These files'} and your question will be sent to {attachments?.providerName} for an answer. Creative Work OS does not keep a copy.
-          </p>
+          <p className="cw-composer-note">What you attach is sent with your question to {attachments?.providerName} for an answer. Creative Work OS does not keep a copy of files.</p>
         </>
       ) : null}
-      {fileNotice ? <p role="alert" className="cw-composer-note">{fileNotice}</p> : null}
-      <ComposerRow stacked={files.length > 0 || Boolean(fileNotice)}>
-      {attachments?.enabled ? <Sparkle size={20} style={{ color: aiAvailable ? 'var(--cw-ai)' : 'var(--cw-text-secondary)', flexShrink: 0 }} />
-        : <SearchIcon size={20} style={{ color: 'var(--cw-text-secondary)', flexShrink: 0 }} />}
-      <div className={`cw-composer-input-wrap${rotate ? ' cw-composer-input-wrap--suggesting' : ''}`}>
-        {rotate ? <span key={activePlaceholder} aria-hidden="true" className="cw-composer-suggestion">{activePlaceholder}</span> : null}
-        <Input.TextArea
-          variant="borderless"
-          ref={(field) => { textareaRef.current = field?.resizableTextArea?.textArea ?? null; }}
-          rows={1}
-          maxLength={400}
-          className="cw-composer-input"
-          value={value}
-          disabled={submitting}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onFocus={() => setEngaged(true)}
-          onBlur={() => setEngaged(false)}
-          onPaste={(e) => {
-            if (!attachments || e.clipboardData.files.length === 0) return;
-            e.preventDefault();
-            fromDevice([...e.clipboardData.files].map((f) => (/^image\.\w+$/.test(f.name)
-              ? new File([f], `Screenshot ${new Date().toLocaleTimeString().replace(/:/g, '-')}.${f.type.split('/')[1]}`, { type: f.type }) : f)));
-          }}
-          placeholder={activePlaceholder}
-          aria-label={permanentInputLabel}
-        />
-      </div>
-      {attachments?.enabled ? (
+      {notice ? <p role="alert" className="cw-composer-note">{notice}</p> : null}
+      <div className="cw-composer-row">
         <div ref={attachMenu} style={{ position: 'relative', flexShrink: 0 }}>
-          <AntButton type="text" className="cw-icon-button" data-testid="composer-attach" aria-label="Attach files" disabled={submitting} title={`Attach files (${workspaceShortcutLabel('attachFile')})`} aria-haspopup="menu" aria-expanded={attachOpen} onClick={() => setAttachOpen(!attachOpen)}>
-            <AttachIcon />
-          </AntButton>
+          <AntButton type="text" className="cw-icon-button" data-testid="composer-attach" aria-label="Attach" title="Attach" aria-haspopup="menu" aria-expanded={attachOpen} icon={<PlusIcon size={16} />} onClick={() => setAttachOpen(!attachOpen)} />
           {attachOpen ? (
-            <div ref={anchorPanelStart} role="menu" aria-label="Attach files" className="cw-menu-panel">
-              <button type="button" role="menuitem" className="cw-menu-row" onClick={openFilePicker}>Attach File</button>
-              {imageTypes.length ? <button type="button" role="menuitem" className="cw-menu-row" onClick={openImagePicker}>Attach Image</button> : null}
-              {attachments.pickFromWorkspace ? (
-                <>
-                  <button type="button" role="menuitem" className="cw-menu-row" onClick={() => pickExisting('project')}>Select from Project Files</button>
-                  <button type="button" role="menuitem" className="cw-menu-row" onClick={() => pickExisting('library')}>Select from Library</button>
-                </>
-              ) : null}
+            <div ref={anchorPanelStart} role="menu" aria-label="Attach" className="cw-menu-panel">
+              <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openFilePicker}>Add files and photos</button>
+              <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openWorkspacePicker}>Attach from Workspace</button>
+              {attachments?.enabled ? null : <p className="cw-menu-note" data-testid="attach-reason">{attachments?.reason ?? 'Connect to the internet to attach something.'}</p>}
             </div>
           ) : null}
-          <input ref={fileInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" data-testid="composer-file-input" accept={attachments.accept.join(',')}
-            onChange={(e) => { fromDevice([...(e.target.files ?? [])]); e.target.value = ''; }} />
-          {imageTypes.length ? (
-            <input ref={imageInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" data-testid="composer-image-input" accept={imageTypes.join(',')}
-              onChange={(e) => { fromDevice([...(e.target.files ?? [])]); e.target.value = ''; }} />
-          ) : null}
+          <input ref={fileInput} type="file" multiple hidden tabIndex={-1} aria-hidden="true" data-testid="composer-file-input" accept={attachments?.accept.join(',')} onChange={(event) => { fromDevice([...(event.target.files ?? [])]); event.target.value = ''; }} />
+        </div>
+        <Input.TextArea variant="borderless" ref={(input) => { field.current = input?.resizableTextArea?.textArea ?? null; }} rows={1} maxLength={400} className="cw-composer-input" value={text}
+          placeholder="Ask or search your workspace..." aria-label={label} aria-autocomplete="list" aria-controls={suggesting ? listId : undefined} aria-activedescendant={marked >= 0 ? `${listId}-${marked}` : undefined}
+          onChange={(event) => { setDraft({ text: event.target.value }); setListOpen(true); }} onKeyDown={onKeyDown}
+          onPaste={(event) => {
+            if (!event.clipboardData.files.length) return;
+            event.preventDefault();
+            fromDevice([...event.clipboardData.files].map((f) => (/^image\.\w+$/.test(f.name) ? new File([f], `Screenshot ${new Date().toLocaleTimeString().replace(/:/g, '-')}.${f.type.split('/')[1]}`, { type: f.type }) : f)));
+          }} />
+        {generating ? <AntButton type="text" className="cw-composer-send" data-testid="ask-search-stop-btn" aria-label="Stop" title="Stop" icon={<StopIcon size={16} />} onClick={onStop} />
+          : <AntButton type="text" className="cw-composer-send" data-testid="ask-search-send-btn" aria-label="Send" title="Send" disabled={!query} icon={<ArrowRight size={16} />} onClick={submit} />}
+      </div>
+      {suggesting ? (
+        <div className="cw-suggest-anchor">
+          <ul ref={anchorPanelStart} id={listId} role="listbox" aria-label="Suggestions" className="cw-suggestions" style={{ width: form.current?.offsetWidth }} data-testid="ask-suggestions" onMouseDown={(event) => event.preventDefault()}>
+            <li id={`${listId}-0`} role="option" aria-selected={marked === 0} data-testid="suggest-ask" onMouseEnter={() => setMarked(-1)} onClick={submit}>
+              {services!.asks ? <Sparkle size={15} /> : <SearchIcon size={15} />}<span><strong>{services!.asks ? 'Ask AI' : 'Search for'}</strong> “{query}”</span>
+            </li>
+            {found.map((item, index) => (
+              <li key={item.id} id={`${listId}-${index + 1}`} role="option" aria-selected={marked === index + 1} data-testid="suggest-record" onMouseEnter={() => setMarked(-1)} onClick={() => open(item)}>
+                {item.icon}<span>{item.title}</span><small>{item.about}</small>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
-      <AntButton
-        type="text"
-        htmlType="button"
-        className="cw-composer-send"
-        data-testid="ask-search-send-btn"
-        aria-label="Send"
-        title="Send"
-        disabled={!canSubmit}
-        onClick={() => void submitCurrent()}
-      >
-        {submitting ? (
-          <LoadingSpinner size={15} label="Sending" />
-        ) : (
-          <SendIcon aria-hidden="true" style={{ fontSize: 18 }} />
-        )}
-      </AntButton>
-      </ComposerRow>
     </form>
   );
-
-  if (variant === 'home') {
-    return (
-      <div
-        style={{
-          position: 'relative',
-          width: '100%',
-          maxWidth: 'var(--cw-home-search-max-width, 730px)',
-          margin: '0 auto'
-        }}
-        onFocus={() => setEngaged(true)}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-            setEngaged(false);
-          }
-        }}
-      >
-        {composerForm}
-        {engaged && recentThreadTitle && onResumeRecent ? (
-          <div
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 8px)',
-              left: 0,
-              display: 'flex',
-              justifyContent: 'flex-start'
-            }}
-          >
-            <Button
-              variant="ghost"
-              data-testid="home-resume-conversation-btn"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                setEngaged(false);
-                onResumeRecent();
-              }}
-            >
-              Resume conversation: {recentThreadTitle}
-            </Button>
-          </div>
-        ) : null}
-      </div>
-    );
-  }
-
-  return composerForm;
 };

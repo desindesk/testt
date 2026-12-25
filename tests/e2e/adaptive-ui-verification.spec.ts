@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { CLEAR, DARK_TEXT, PRIMARY, PRIMARY_TEXT, SELECTED_BG, TEXT, LONG_NAME, LONG_STAGE, insideViewport, look, openModule, openProject, openSidebar, persona, post, seedProject, shot, startOwner, acceptTerms } from './adaptive-ui-helpers';
+import { enterWorkspace, CLEAR, DARK_TEXT, PRIMARY, PRIMARY_TEXT, SELECTED_BG, TEXT, LONG_NAME, LONG_STAGE, insideViewport, look, openModule, openProject, openSidebar, persona, post, seedProject, shot, startOwner, acceptTerms } from './adaptive-ui-helpers';
 
 test.use({ video: process.env.CWOS_E2E_VIDEO === '1' ? 'on' : 'off', viewport: { width: 1280, height: 800 } });
 
 test('Profile trigger, dropdown and inline Theme', async ({ page, request }, info) => {
   test.setTimeout(90_000);
   await startOwner(page, request, 'profile.owner@adaptive.test', LONG_NAME, 'Adaptive Profile');
+  await enterWorkspace(page);
   const trigger = page.getByRole('button', { name: /Account menu/ });
   const menu = page.getByRole('menu', { name: /Account menu/ });
   const bell = page.getByTestId('global-notifications-button');
@@ -65,7 +66,7 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   await shot(page, info, 'profile-4-dark');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByTestId('home-workspace')).toBeVisible();
+  await expect(trigger).toBeVisible();
   await trigger.click();
   await theme('System').click();
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -250,30 +251,11 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
   await startOwner(page, request, 'search.owner@adaptive.test', 'Search Owner', 'Adaptive Search');
   const { projectId } = await seedProject(page, 'Harbour Pavilion', ['Harbour-Plan.dwg']);
   await page.reload();
-  const suggestion = page.locator('.cw-composer-suggestion');
   const composer = page.getByTestId('ask-search-composer-home');
-  await expect(composer).toBeVisible();
-  await page.mouse.click(40, 700);
-  await page.waitForTimeout(600);
-  const box = await composer.boundingBox();
-  const seen = new Set<string>();
-  for (let i = 0; i < 12; i += 1) {
-    seen.add(await suggestion.innerText());
-    expect(await composer.boundingBox()).toEqual(box);
-    await page.waitForTimeout(1000);
-  }
-  expect(seen.size).toBeGreaterThanOrEqual(3);
-  await shot(page, info, 'search-1-suggestion');
   const input = composer.getByRole('textbox', { name: 'Ask or search workspace' });
-  await input.focus();
-  await expect(suggestion).toHaveCount(0);
-  const paused = await input.getAttribute('placeholder');
-  await page.waitForTimeout(4500);
-  expect(await input.getAttribute('placeholder')).toBe(paused);
-  await input.blur();
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(suggestion).toHaveCSS('animation-name', 'none');
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // One hint that does not move or change.
+  await expect(input).toHaveAttribute('placeholder', 'Ask or search your workspace...');
+  await shot(page, info, 'search-1-field');
 
   // Cancel ends the request, and a second search is not blocked by it.
   let hold = true;
@@ -283,40 +265,44 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
     if (hold) await new Promise((r) => setTimeout(r, 4000));
     await route.continue().catch(() => undefined);
   });
-  await input.fill('Harbour');
-  await input.evaluate((node: HTMLTextAreaElement) => { const form = node.form!; form.requestSubmit(); form.requestSubmit(); });
-  await expect(page.getByText('Searching your workspace…')).toBeVisible();
+  const conversation = page.getByTestId('ask-search-conversation');
+  // Two sends in one moment are one question. Suggestions were not asked for yet.
+  await input.evaluate((node: HTMLTextAreaElement) => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(node, 'Harbour');
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+    const form = node.form!; form.requestSubmit(); form.requestSubmit();
+  });
+  await expect(conversation.getByTestId('ai-thinking')).toContainText('Searching…');
   await shot(page, info, 'search-2-processing');
   expect(calls).toBe(1);
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(page.getByText('Stopped before results arrived.')).toBeVisible();
-  await expect(page.getByText('Searching your workspace…')).toHaveCount(0);
+  await expect(conversation.locator('.cw-turn')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(conversation).toContainText('Stopped before an answer arrived.');
+  await expect(page.getByTestId('ai-thinking')).toHaveCount(0);
   await shot(page, info, 'search-3-cancelled');
   hold = false;
-  await page.getByRole('button', { name: 'Search again' }).click();
-  await expect(page.getByText('Harbour Pavilion').first()).toBeVisible();
+  await conversation.getByRole('button', { name: 'Try again' }).click();
+  await expect(conversation.getByText('Harbour Pavilion').first()).toBeVisible();
 
   await page.unroute('**/v1/search');
   await page.route('**/v1/search', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Search is busy"}' }));
-  await input.fill('Harbour plan');
-  await input.press('Enter');
+  const next = page.getByTestId('ai-search-window').getByRole('textbox', { name: 'Ask or search workspace' });
+  await next.fill('Harbour plan');
+  await next.press('Enter');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await shot(page, info, 'search-4-error');
   await page.unroute('**/v1/search');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await page.getByTestId('ai-close').click();
 
-  // Project scope uses Project suggestions.
+  // In a Project a new conversation is about that Project, and says so.
   await openProject(page, projectId);
   await page.keyboard.press('Control+K');
-  await expect(page.getByRole('textbox', { name: 'Ask or search this Project' })).toBeFocused();
-  // Suggestions rotate only while nobody is typing.
-  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-  await page.mouse.move(700, 60);
-  await expect(suggestion).toHaveText(/^Find a project drawing/, { timeout: 9000 });
-  // The panel floats over the page until it is closed.
+  await expect(next).toBeFocused();
+  await expect(conversation).toContainText('about Harbour Pavilion');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('textbox', { name: 'Ask or search this Project' })).toHaveCount(0);
+  await expect(page.getByTestId('ai-search-window')).toHaveCount(0);
 
   // Slow lists show loading, then empty. Failures show Try again.
   await page.route('**/v1/**/meetings*', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
@@ -342,6 +328,7 @@ test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation
   });
   const page = await context.newPage();
   await startOwner(page, request, 'touch.owner@adaptive.test', LONG_NAME, 'Adaptive Touch');
+  await page.getByTestId('home-dest-my_work').tap();
   const menu = page.getByRole('menu', { name: /Account menu/ });
   const trigger = page.getByRole('button', { name: /Account menu/ });
   await expect(trigger).toHaveAccessibleName(`Account menu for ${LONG_NAME}`);
@@ -357,7 +344,6 @@ test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation
   await shot(page, info, 'touch-1-menu-dark');
   await page.touchscreen.tap(60, 700);
   await expect(menu).toHaveCount(0);
-  await page.getByTestId('home-dest-my_work').tap();
   await page.getByRole('button', { name: 'Toggle workspace navigation' }).tap();
   await expect(page.getByTestId('sidebar-tasks')).toBeVisible();
   await shot(page, info, 'touch-2-drawer');

@@ -76,7 +76,7 @@ import {
   TeamOutlined,
   UpOutlined,
   UserOutlined,
-  DisconnectOutlined, SafetyCertificateOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, LinkOutlined, ScissorOutlined, ReloadOutlined, TagOutlined,
+  BorderOutlined, DisconnectOutlined, MinusOutlined, SafetyCertificateOutlined, StopOutlined, SwitcherOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, LinkOutlined, ScissorOutlined, ReloadOutlined, TagOutlined,
   WindowsOutlined
 } from '@ant-design/icons';
 import type { CSSProperties, ComponentType, FC, SVGProps } from 'react';
@@ -148,6 +148,12 @@ export const SlidesFileIcon = wrap(FilePptOutlined, 18);
 export const TextFileIcon = wrap(FileTextOutlined, 18);
 export const ProjectTileIcon = wrap(ProjectOutlined, 16);
 export const DisconnectIcon = wrap(DisconnectOutlined, 14);
+/** The buttons of a window, as the computer draws them. */
+export const MinimizeIcon = wrap(MinusOutlined, 14);
+export const MaximizeIcon = wrap(BorderOutlined, 14);
+export const RestoreIcon = wrap(SwitcherOutlined, 14);
+export const StopIcon = wrap(StopOutlined, 16);
+export const RetryIcon = wrap(ReloadOutlined, 14);
 export const ShieldIcon = wrap(SafetyCertificateOutlined, 14);
 export const HideIcon = wrap(EyeInvisibleOutlined, 14);
 export const PreviewIcon = wrap(EyeOutlined, 14);
@@ -232,6 +238,8 @@ export const DestinationIcon: FC<{
     | 'meetings'
     | 'chat'
     | 'storage'
+    | 'notifications'
+    | 'help'
     | 'pinned';
   size?: number;
 }> = ({ kind, size = 22 }) => {
@@ -262,6 +270,10 @@ export const DestinationIcon: FC<{
       return <MessageOutlined style={style} aria-hidden="true" />;
     case 'storage':
       return <HddOutlined style={style} aria-hidden="true" />;
+    case 'notifications':
+      return <BellOutlined style={style} aria-hidden="true" />;
+    case 'help':
+      return <QuestionCircleOutlined style={style} aria-hidden="true" />;
     case 'pinned':
       return <PushpinOutlined style={style} aria-hidden="true" />;
   }

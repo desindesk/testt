@@ -65,12 +65,10 @@ export const HomeGuideSlot: React.FC<{
   onboarding: OnboardingState | null;
   guideOpen: boolean;
   stepCount: number;
-  canCreateFirstProject: boolean;
   onStart: () => void;
   onContinue: () => void;
   onSkip: () => void;
-  onCreateFirstProject: () => void;
-}> = ({ onboarding, guideOpen, stepCount, canCreateFirstProject, onStart, onContinue, onSkip, onCreateFirstProject }) => {
+}> = ({ onboarding, guideOpen, stepCount, onStart, onContinue, onSkip }) => {
   if (!onboarding || guideOpen) return null;
   const { enabled, guide, step } = onboarding;
   if (enabled && (guide === 'new' || guide === 'active')) {
@@ -87,9 +85,7 @@ export const HomeGuideSlot: React.FC<{
       </section>
     );
   }
-  return canCreateFirstProject ? (
-    <Button type="primary" size="large" data-testid="home-first-project" onClick={onCreateFirstProject}>Create your first Project</Button>
-  ) : null;
+  return null;
 };
 
 /** The open guide. It sits beside the page and never covers it with a mask, so work can go on underneath. */

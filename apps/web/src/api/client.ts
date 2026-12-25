@@ -91,7 +91,11 @@ export interface SearchEvidence {
   startsAt?: string;
   /** Folder path of a file, inside its Project folder. */
   path?: string | null;
+  /** The real file behind it, by which the desktop app can read it. */
+  physicalSourceIdentityId?: string;
 }
+/** A record attached to a question. The server reads it, the app only names it. */
+export interface AttachedRef { kind: string; id: string }
 export interface WorkOverview {
   from: string;
   to: string;
@@ -104,9 +108,10 @@ export interface SavedConversation {
   id: string;
   scopeKey: string;
   title: string;
+  pinned: boolean;
   updatedAt: string;
   turns: Array<{
-    id: string; query: string; askedAt?: string; answer?: string; fileNames?: string[]; redacted?: boolean;
+    id: string; query: string; askedAt?: string; answer?: string; fileNames?: string[]; redacted?: boolean; attached?: SearchEvidence[];
     evidence: SearchEvidence[];
   }>;
 }
@@ -200,12 +205,13 @@ export const webApiClient = {
     }>('/v1/search/capabilities');
   },
 
-  askWithFiles(query: string, projectId: string | undefined, files: Array<{ file: File; inclusionId?: string }>, signal: AbortSignal, requestId: string) {
+  askWithFiles(query: string, projectId: string | undefined, files: Array<{ file: File; inclusionId?: string }>, attached: AttachedRef[], signal: AbortSignal, requestId: string) {
     const data = new FormData();
     data.append('query', query);
     if (projectId) data.append('projectId', projectId);
     const sources = files.flatMap((f, index) => (f.inclusionId ? [{ index, inclusionId: f.inclusionId }] : []));
     data.append('requestId', requestId);
+    if (attached.length) data.append('attached', JSON.stringify(attached));
     if (sources.length) data.append('sources', JSON.stringify(sources));
     for (const { file } of files) data.append('files', file);
     return apiFetch<{
@@ -215,15 +221,20 @@ export const webApiClient = {
     }>('/v1/search/ask-files', { method: 'POST', body: data, signal });
   },
 
-  queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal, requestId?: string) {
+  queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal, requestId?: string, attached: AttachedRef[] = []) {
     return apiFetch<{
       answer?: string;
       coverageLimitations?: string[];
       evidence: SearchEvidence[];
     }>(
       ask ? '/v1/search/ask' : '/v1/search',
-      { method: 'POST', body: JSON.stringify({ query, projectId, requestId: ask ? requestId : undefined }), signal }
+      { method: 'POST', body: JSON.stringify({ query, projectId, requestId: ask ? requestId : undefined, ...(ask && attached.length ? { attached } : {}) }), signal }
     );
+  },
+
+  /** What this person can open and attach to a question. No words list the latest of each kind. */
+  listAttachable(query: string, signal: AbortSignal) {
+    return apiFetch<{ evidence: SearchEvidence[] }>('/v1/search/attachable', { method: 'POST', body: JSON.stringify({ query }), signal });
   },
 
   getWorkOverview(kind: 'brief' | 'attention', projectId: string | undefined, signal: AbortSignal) {

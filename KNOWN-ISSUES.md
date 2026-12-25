@@ -157,3 +157,12 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **The iOS project was never built.** It needs a Mac with Xcode.
 - **A reminder for others names people, not Teams.**
 - **The Terms and the Privacy Policy are drafts.** A lawyer has to complete them.
+
+## Home and AI & Search · 2026-12-25
+
+- **Each question stands alone.** The AI service gets the question and the records found for it, not the earlier questions of the conversation. "And the other one?" is not understood.
+- **Unsent text and attachments are kept in memory.** They survive going to other pages, Minimize and Close, but not a reload or closing the app.
+- **Files attached from the workspace are read only in the desktop app.** In a browser their name and details go along, and the chip says so.
+- **The CWOS AI logo is a placeholder** (`data-placeholder-logo` in `AiSearchWindow.tsx`).
+- **Sign in with Apple** needs an Apple connection in the identity service. It was tested with the stand-in identity service only.
+- **Not checked:** answers of the real AI service, a screen reader, a real phone.

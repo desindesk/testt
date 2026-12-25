@@ -17,6 +17,7 @@ export type SearchSourceType =
   | 'file_content'
   | 'meeting'
   | 'event'
+  | 'reminder'
   | 'member'
   | 'team'
   | 'person_contact'

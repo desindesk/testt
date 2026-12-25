@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeNote } from './project-notes';
-import { openSettings, openTab, SELECTED_BG, TEXT, goHome, openModule, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
+import { enterWorkspace, openSettings, openTab, SELECTED_BG, TEXT, goHome, openModule, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 
 const VALID_1X1_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -28,7 +28,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
 
     await page.getByLabel('What is your studio called?').fill('Atelier North');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-org-name')).toBeVisible();
+    await expect(page.getByTestId('global-org-name')).toHaveText('Atelier North');
 
     const orgRes = await page.request.get('/v1/orgs/current');
     const orgJson = (await orgRes.json()) as { activeOrganisation: { orgId: string } };
@@ -42,7 +42,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button'))
       .toHaveText(['Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings']);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
-    await expect(page.getByPlaceholder('Search Projects, files, notes and people')).toBeVisible();
+    await expect(page.getByPlaceholder('Ask or search your workspace...')).toBeVisible();
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
 
     // Desktop check
@@ -57,9 +57,10 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
 
     // Mobile 390x844: user name collapses while avatar stays visible; zero horizontal scroll
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('.cw-user-name-label')).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath('phase04-mobile-home.png') });
+    await enterWorkspace(page);
+    await expect(page.locator('.cw-user-name-label')).toBeHidden();
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // The complete Profile trigger keeps its outline while the menu is open.
@@ -200,7 +201,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
       }
     });
 
-    await goHome(page);
+    await enterWorkspace(page);
     await page.getByTestId('global-notifications-button').click();
     await expect(page.getByTestId('global-notifications-badge')).toHaveText('2');
 
@@ -227,25 +228,28 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await expect(page.getByTestId('ask-search-conversation')).toBeVisible();
     await expect(page.getByText(/does not read Gmail or Outlook/i)).toBeVisible();
 
-    await page.getByTestId('previous-conversations-panel').locator('summary').click();
-    await page.getByRole('button', { name: 'Rename' }).first().click();
-    await page.getByLabel(/Conversation title/i).fill('Client Approval Query');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('button', { name: 'Active: Client Approval Query' })).toBeVisible();
+    const ai = page.getByTestId('ai-search-window');
+    await page.getByRole('button', { name: 'Actions for external email approval' }).click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    await page.getByTestId('name-editor').fill('Client Approval Query');
+    await page.getByTestId('name-editor').press('Enter');
+    await expect(ai.getByRole('button', { name: 'Client Approval Query', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Back to Home' }).click();
+    await page.getByTestId('ai-minimize').click();
     await expect(page.getByTestId('home-greeting')).toBeVisible();
-    await page.getByRole('search').getByRole('textbox').focus();
-    await expect(page.getByTestId('home-resume-conversation-btn')).toContainText('Client Approval Query');
     await page.getByTestId('home-resume-conversation-btn').click();
     await expect(page.getByTestId('ask-search-conversation')).toBeVisible();
 
     // Restricted mode allows Search, blocks AI only when invoked
     await request.post('/__test/set-org-lifecycle', { data: { orgId, lifecycle: 'restricted' } });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await page.getByRole('button', { name: 'Ask about these results' }).first().click();
-    await expect(page.getByText(/AI cannot be used while this organisation is read-only/i)).toBeVisible();
-    await page.getByRole('button', { name: 'Back to Home' }).click();
+    await ai.getByRole('textbox', { name: 'Ask or search workspace' }).fill('Civic');
+    await ai.getByRole('textbox', { name: 'Ask or search workspace' }).press('Enter');
+    await expect(ai.getByTestId('search-results').last()).toContainText('Civic Pavilion');
+    // The server refuses AI as well, whatever the page offers.
+    const refused = await page.request.post('/v1/search/ask', { data: { query: 'Civic' }, headers: { origin: new URL(page.url()).origin } });
+    expect((await refused.json()) as { code?: string }).toMatchObject({ code: 'RESTRICTED_READ_ONLY' });
+    await page.getByTestId('ai-go-home').click();
     await expect(page.getByTestId('restricted-home-banner')).toContainText('Review subscription');
     // Offline + Restricted appear independently without disabling header destinations
     await page.context().setOffline(true);
@@ -258,6 +262,8 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
     // 8. Help & Guides searchable + Profile Preferences Appearance persistence across reload
+    await enterWorkspace(page);
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Help & Guides' }).click();
     await expect(page.getByRole('heading', { name: 'Help & Guides' })).toBeVisible();
@@ -272,6 +278,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.getByRole('button', { name: 'Open Chat' }).click();
     await expect(page.getByTestId('chat-workspace')).toBeVisible();
 
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'My Profile' }).click();
     await openSettings(page, 'preferences');
@@ -279,6 +286,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'My Profile' }).click();
     await openSettings(page, 'preferences');
@@ -310,9 +318,11 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await acceptTerms(memberPage);
     await memberPage.getByTestId('accept-invitation-btn').click();
     // Blank provider displayName falls back cleanly to provider identity in header menu!
-    await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
-    await expect(memberPage.locator('.cw-user-name-label')).toContainText('Google (live.member@atelier.test)');
+    await expect(memberPage.getByTestId('home-dest-my_work')).toBeVisible();
     await expect(memberPage.getByTestId('home-dest-org_settings')).toHaveCount(0);
+    await enterWorkspace(memberPage);
+    await expect(memberPage.locator('.cw-user-name-label')).toContainText('Google (live.member@atelier.test)');
+    await goHome(memberPage);
 
     // Owner promotes live.member to Admin via API -> Member sees Org Settings appear live without re-login!
     const membersRes = await page.request.get('/v1/people/manage/members');
@@ -348,6 +358,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await secondContext.close();
 
     // Sign out clears personal Ask / Search sessionStorage cleanly
+    await enterWorkspace(page);
     await page.getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Sign Out' }).click();
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();

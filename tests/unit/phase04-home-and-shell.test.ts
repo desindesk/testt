@@ -99,16 +99,16 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
       React.createElement(HomeHub, {
         role: 'owner',
         orgName: 'Atelier North',
-        orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
         orgLifecycle: 'active',
         userDisplayName: 'Google E2E User',
         now: fixedDate,
         onNavigate: () => undefined,
-        onSubmitAskSearch: () => undefined
+        onSubmit: () => undefined
       })
     );
 
-    // Organisation identity lives in the header; Home itself shows no logo or date line.
+    // The name of the Organisation, but no logo and no date.
+    expect(activeHome).toContain('Atelier North');
     expect(activeHome).not.toContain('data-testid="home-org-logo"');
     expect(activeHome).not.toContain('data-testid="home-date"');
     expect(activeHome).toContain('data-testid="home-greeting"');
@@ -134,7 +134,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         orgLifecycle: 'restricted',
         now: fixedDate,
         onReviewSubscription: () => undefined,
-        onSubmitAskSearch: () => undefined
+        onSubmit: () => undefined
       })
     );
     expect(restrictedMember).toContain('This organisation is read-only. You can still view and search existing work.');
@@ -146,7 +146,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         orgLifecycle: 'restricted',
         now: fixedDate,
         onReviewSubscription: () => undefined,
-        onSubmitAskSearch: () => undefined
+        onSubmit: () => undefined
       })
     );
     expect(restrictedOwner).toContain('This organisation is read-only. You can still view and search existing work.');
@@ -246,7 +246,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         userDisplayName: 'Member User',
         now: new Date(2026, 11, 15, 14, 0),
         onNavigate: () => undefined,
-        onSubmitAskSearch: () => undefined
+        onSubmit: () => undefined
       })
     );
     expect(standaloneHome).not.toContain('cw-sidebar');
@@ -293,9 +293,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
           activeSidebarSection: null,
           onSelectSidebarSection: () => undefined,
           orgLifecycle: 'active',
-          role: 'member',
-          hideBottomAskSearch: true,
-          onSubmitAskSearch: () => undefined
+          role: 'member'
         },
         React.createElement(
           ProjectShell,
@@ -381,7 +379,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         onSubmitQuery: () => undefined
       })
     );
-    expect(homeComposer).toContain('Search Projects, files, notes and people');
+    expect(homeComposer).toContain('Ask or search your workspace...');
 
     // ContextualState heading semantics remain opt-in so Resting Home stays heading-free
     const headingState = renderToStaticMarkup(

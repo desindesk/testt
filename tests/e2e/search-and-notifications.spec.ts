@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { acceptTerms, goHome, persona, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { enterWorkspace, acceptTerms, goHome, persona, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
 
 const at = (days: number, hour: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d.toISOString(); };
 const localDay = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -19,7 +19,9 @@ test('opens exactly what was found, and answers fixed requests without guessing'
   await post(page, '/v1/tasks', { title: 'Late survey', dueDate: localDay(-2) });
   await page.reload();
   const ask = async (text: string) => {
-    const input = page.getByRole('textbox', { name: /Ask or search/ }).first();
+    // The open window has its own field, and Home waits behind it.
+    const inWindow = page.getByTestId('ai-search-window').getByRole('textbox', { name: /Ask or search/ });
+    const input = (await inWindow.count()) ? inWindow : page.getByRole('textbox', { name: /Ask or search/ }).first();
     await input.fill(text);
     await input.press('Enter');
   };
@@ -62,8 +64,7 @@ test('opens exactly what was found, and answers fixed requests without guessing'
   await page.evaluate(() => sessionStorage.clear());
   await page.reload();
   await ask('Harbour');
-  await page.getByTestId('previous-conversations-panel').locator('summary').click();
-  await page.getByRole('button', { name: /^Resume:/ }).first().click();
+  await page.getByTestId('ai-conversation-row').nth(1).getByRole('button').first().click();
   await expect(page.getByTestId('saved-answer-note').first()).toContainText('It may be out of date.');
 });
 
@@ -88,6 +89,7 @@ test('an invitation in Notifications opens the item, where the person can answer
   });
   await post(page, `/v1/schedule/${item.id}/send`, { operationId: crypto.randomUUID() });
   await guest.reload();
+  await enterWorkspace(guest);
   await guest.getByRole('button', { name: /Notifications/ }).first().click();
   await guest.getByText('Invitation: Crane lift').click();
   const panel = guest.locator('.cw-side-panel');
@@ -104,7 +106,7 @@ test('Ask answers how to do something from Help, and Find related starts from th
   const ask = page.getByRole('textbox', { name: /ask|search/i }).first();
   await ask.fill('How do I create a Project?');
   await ask.press('Enter');
-  await expect(page.locator('main')).toContainText('Create your first Project');
+  await expect(page.getByTestId('ask-search-conversation')).toContainText('Create your first Project');
   await page.getByRole('button', { name: 'Open in Help & Guides' }).click();
   await expect(page).toHaveURL(/\/help\/create_project/);
 
@@ -114,6 +116,6 @@ test('Ask answers how to do something from Help, and Find related starts from th
   // No AI service is set up here, so a summary is not offered.
   await expect(page.getByRole('menuitem', { name: /Summarise/ })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Find related' }).click();
-  await expect(page.locator('main')).toContainText('Also has “kitchen” or “tiles”');
-  await expect(page.locator('main')).toContainText('Kitchen grout');
+  await expect(page.getByTestId('ask-search-conversation')).toContainText('Also has “kitchen” or “tiles”');
+  await expect(page.getByTestId('ask-search-conversation')).toContainText('Kitchen grout');
 });

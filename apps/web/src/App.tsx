@@ -9,11 +9,13 @@ import { findHelp } from './help/askHelp';
 import { readPreview } from './files/preview';
 import { runFileAction } from './api/runFileAction';
 import { fromServerFile, mergeSectionFiles, type SectionConnection, type SectionFile, type ServerSection } from './api/sectionFiles';
-import { WorkspaceFilePicker, type WorkspaceFileRequest } from './ask/WorkspaceFilePicker';
+import { AttachFromWorkspace } from './ask/AttachFromWorkspace';
+import { KIND_NAMES, rankResults, ResultIcon } from './ask/searchResults';
 import { currentShortcutKey, invokeWorkspaceShortcut, useAccountWorkspaceShortcuts, useTemporaryOverlay, useWorkspaceShortcut, fixedShortcuts, workspaceShortcutLabel, workspaceShortcuts, type WorkspaceShortcut } from '@cwos/ui';
 import {
   ConversationThread,
   ConversationTurn,
+  projectOfThread,
   WorkspaceConversation,
   type ConversationEvidenceItem
 } from './WorkspaceConversation';
@@ -68,7 +70,14 @@ import {
   PAGE_TIPS,
   PageTip,
   guideStepsFor,
-  FloatingAISearch,
+  AiSearchLauncher,
+  AiSearchWindow,
+  aiSessionReducer,
+  ComposerServicesContext,
+  EMPTY_DRAFT,
+  type ComposerDraft,
+  type ComposerRecord,
+  type ComposerServices,
   BillingStatusViewModel,
   BrandedBootstrapLoader,
   Button,
@@ -81,14 +90,11 @@ import {
   EmailVerificationView,
   GlobalHeader,
   HomeHub,
-  HomeDayLine,
-  type HomeDay,
   DesktopOnlyDialog,
   ImageAssetPicker,
   InvitationAcceptanceView,
   LibraryView,
   LoadingRows,
-  ComposerAttachmentsContext,
   LayoutContext,
   OpenHelpContext,
   PinContext,
@@ -110,7 +116,6 @@ import {
   formatDateTime,
   localDateTime,
   type SchedulePeople,
-  type ComposerAttachments,
   type ComposerFile,
   type ListLoadState,
   MemberDetailsViewModel,
@@ -340,13 +345,16 @@ type FileScope = 'work_space' | 'personal_workspace' | 'project_documents' | 'pr
 /** A section whose files are on screen: a Project, the person's account or the Organisation, and which list of it. */
 interface FilesOnScreen { id: string; scope: FileScope }
 type DetailPatch = { description?: string | null; stage?: string | null; progress?: WorkSpaceEntryItem['progress']; referenceNumber?: string | null };
+/** What the service says when the records it was given do not answer the question. */
+const NOT_ANSWERED = 'I cannot verify that from the available information.';
+
 interface FilesPlace { id: string; projectId: string | null; name: string; scope: 'work_space' | 'personal_workspace'; access: 'view' | 'edit' | 'full'; lifecycle: 'active' | 'archived' | 'trashed' }
 
 /** The same page and file in the desktop app. It carries identifiers only, never a name or a path. */
 const appLink = (route: WorkspaceRoute) => (entry: { inclusionId: string }) =>
-  `creativeworkos://open${pathOfRoute({ ...route, ask: undefined, folder: undefined, ...(route.view === 'project' || route.view === 'library' || route.view === 'workspace' ? { item: entry.inclusionId } : {}) } as WorkspaceRoute)}`;
+  `creativeworkos://open${pathOfRoute({ ...route, folder: undefined, ...(route.view === 'project' || route.view === 'library' || route.view === 'workspace' ? { item: entry.inclusionId } : {}) } as WorkspaceRoute)}`;
 
-/** The parts of an address after `?` that name a place in the app: the open folder and the conversation. */
+/** The parts of an address after `?` that name a place in the app: the open folder. */
 function pathOfSearch(url: URL): string {
   const route = routeOfPath(url.pathname + url.search);
   const at = route ? pathOfRoute(route).indexOf('?') : -1;
@@ -369,43 +377,6 @@ function routeOfPin(pin: QuickAccessPinItem): WorkspaceRoute {
   if (kind === 'project_document' || sectionScope === 'project_documents') return inProject('documents');
   if (kind === 'project_library_item' || sectionScope === 'project_library') return inProject('project_library');
   return inProject('work_space', place);
-}
-
-function getAskScopeKey(r: WorkspaceRoute): string {
-  if (r.view === 'project') return `project:${r.projectId}`;
-  if (r.view === 'my_work') return `my_work:${r.section}`;
-  return r.view;
-}
-
-function formatOriginBackLabel(r: WorkspaceRoute, projectName?: string): string {
-  switch (r.view) {
-    case 'home':
-      return 'Back to Home';
-    case 'my_work':
-      return 'Back to Workspace';
-    case 'workspace':
-      return 'Back to Workspace';
-    case 'projects_browser':
-      return 'Back to Projects';
-    case 'project':
-      return `Back to ${projectName ?? 'Project'}`;
-    case 'chat':
-      return 'Back to Chat';
-    case 'library':
-      return 'Back to Library';
-    case 'people':
-      return 'Back to People';
-    case 'contacts':
-      return 'Back to Contacts';
-    case 'org_settings':
-      return 'Back to Organisation Settings';
-    case 'profile':
-      return 'Back to Profile';
-    case 'notifications':
-      return 'Back to Notifications';
-    case 'help':
-      return 'Back to Help & Guides';
-  }
 }
 
 function getDesktopBridge(): CreativeWorkDesktopApi | null {
@@ -563,7 +534,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
     return 'system';
   });
-  const [floatingAiOpen, setFloatingAiOpen] = useState(false);
   const [storageOverview, setStorageOverview] = useState<StorageOverviewData | null>(null);
   const [projectLocation, setProjectLocation] = useState<ProjectLocationValue>(DEFAULT_PROJECT_LOCATION);
   const [choosingFolder, setChoosingFolder] = useState(false);
@@ -607,35 +577,33 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [leaveOrgError, setLeaveOrgError] = useState<string | null>(null);
   const [activePinId, setActivePinId] = useState<string | null>(null);
 
-  const askOpen = Boolean(route.ask);
   /** The page alone, so opening a record on it does not load its lists again. */
   const routePage = pageOfRoute(route);
 
-  const [threadsByScope, setThreadsByScope] = useState<Record<string, ConversationThread[]>>({});
-  const [activeThreadIdByScope, setActiveThreadIdByScope] = useState<Record<string, string | null>>({});
-  const scopeKey = getAskScopeKey(route);
-  const scopeThreads = threadsByScope[scopeKey] ?? [];
-  const activeThreadId = scopeKey in activeThreadIdByScope ? activeThreadIdByScope[scopeKey] : scopeThreads[0]?.id;
-  const activeThread = scopeThreads.find((t) => t.id === activeThreadId) ?? null;
-
-  const updateTurnInScope = useCallback(
-    (targetScopeKey: string, threadId: string, turnId: string, updater: (turn: ConversationTurn) => ConversationTurn) => {
-      setThreadsByScope((prev) => {
-        const list = prev[targetScopeKey] ?? [];
-        const updatedList = list.map((thread) =>
-          thread.id === threadId
-            ? {
-                ...thread,
-                updatedAt: new Date().toISOString(),
-                turns: thread.turns.map((turn) => (turn.id === turnId ? updater(turn) : turn))
-              }
-            : thread
-        );
-        return { ...prev, [targetScopeKey]: updatedList };
-      });
-    },
-    []
-  );
+  /** The one AI & Search window. It lives above the pages, so going from one to another changes nothing in it. */
+  const [ai, moveAi] = React.useReducer(aiSessionReducer, null, () => ({ mode: 'closed' as const, back: 'floating' as const, conversationId: crypto.randomUUID() }));
+  const aiPlace = { onHome: route.view === 'home', narrow: mobile };
+  /** It lies over the page, which waits underneath. */
+  const aiOver = ai.mode === 'floating' || ai.mode === 'maximized';
+  const [threads, setThreads] = useState<ConversationThread[]>([]);
+  const activeThread = threads.find((thread) => thread.id === ai.conversationId) ?? null;
+  /** Answers being written, by conversation. */
+  const answering = React.useRef(new Map<string, AbortController>());
+  /** The files of the latest question of a conversation, so it can be tried again. They are never saved. */
+  const turnFiles = React.useRef(new Map<string, { turnId: string; files: ComposerFile[] }>());
+  /** Unsent questions, by field or conversation. */
+  const drafts = React.useRef(new Map<string, ComposerDraft>());
+  const stopAnswers = () => { for (const controller of answering.current.values()) controller.abort(); answering.current.clear(); };
+  /** Another account or Organisation begins with nothing of this one. */
+  const forgetConversations = () => {
+    stopAnswers();
+    turnFiles.current.clear();
+    drafts.current.clear();
+    setThreads([]);
+    moveAi({ type: 'close', nextConversationId: crypto.randomUUID() });
+  };
+  const updateTurn = (threadId: string, turnId: string, patch: Partial<ConversationTurn>) => setThreads((prev) => prev.map((thread) => (thread.id === threadId
+    ? { ...thread, turns: thread.turns.map((turn) => (turn.id === turnId ? { ...turn, ...patch } : turn)) } : thread)));
 
   // One status per list. `scope` is the Project a shared list was last loaded for, so switching
   // Projects shows loading instead of the previous Project's records.
@@ -677,189 +645,121 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
   /** Opens the normal form with what the person wrote. Set further down, where the forms live. */
   const directRequestRef = React.useRef<(request: Extract<DirectRequest, { kind: 'reminder' | 'new_project' }>, projectId: string | null) => void>(() => undefined);
-  const searchGeneration = React.useRef(0);
-  const activeSearchControllerRef = React.useRef<AbortController | null>(null);
   const knownAuthority = React.useRef('');
   /** Goes up when this person's access may have changed, and makes the open lists read again. */
   const [accessVersion, setAccessVersion] = useState(0);
-  const runSearchForTurn = useCallback(
-    async (params: {
-      targetScopeKey: string;
-      threadId: string;
-      turnId: string;
-      query: string;
-      projectId?: string;
-      askRequested: boolean;
-      files?: ComposerFile[];
-      related?: { kind: string; id: string };
-    }) => {
-      const { targetScopeKey, threadId, turnId, query, projectId, askRequested, files, related } = params;
-      if (isOffline) {
-        updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
-          ...t,
-          askRequested,
-          status: 'offline'
-        }));
-        return;
-      }
-      if (askRequested && orgLifecycle === 'restricted') {
-        updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
-          ...t,
-          askRequested: true,
-          status: 'restricted_ai'
-        }));
-        return;
-      }
+  /** Answers one question. Fixed requests and Help come first, then AI where a service is set up, else a plain search. */
+  const answerTurn = async (thread: Pick<ConversationThread, 'id' | 'scopeKey'>, turn: ConversationTurn, { files, explicit, before }: { files?: ComposerFile[]; /** The person pressed Ask AI. */ explicit?: boolean; /** What stood there, for a retry that brings nothing. */ before?: ConversationTurn } = {}) => {
+    const { query, related, attached } = turn;
+    const projectId = projectOfThread(thread);
+    const settle = (patch: Partial<ConversationTurn>) => updateTurn(thread.id, turn.id, { status: 'ready', errorMessage: undefined, ...patch });
+    if (isOffline) { settle(before ?? { status: 'offline' }); return; }
+    if (explicit && orgLifecycle === 'restricted') { settle({ askRequested: true, status: 'restricted_ai' }); return; }
 
-      const today = localDateTime(Date.now()).slice(0, 10);
-      const direct = askRequested || related ? null : readDirectRequest(query, today);
-      const deferred = related ? { deferred: false } : detectDeferredAiCapability(query);
-      const help = askRequested || related || files?.length ? null : findHelp(query, role);
-      const settle = (patch: Partial<ConversationTurn>) => updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({ ...t, status: 'ready', errorMessage: undefined, ...patch }));
-      if (deferred.deferred && !files?.length) {
-        settle({ direct: true, offerBrief: true, answer: 'This is not available yet. Creative Work OS does not keep a history it could summarise reliably. Brief Me shows where things stand now.' });
-        return;
+    const plain = !explicit && !related && !files?.length && !attached?.length;
+    if (plain && detectDeferredAiCapability(query).deferred) {
+      settle({ direct: true, askRequested: false, offerBrief: true, answer: 'This is not available yet. Creative Work OS does not keep a history it could summarise reliably. Brief Me shows where things stand now.' });
+      return;
+    }
+    const help = plain ? findHelp(query, role) : null;
+    if (help) { settle({ direct: true, askRequested: false, answer: `${help.title}\n${help.summary}`, helpTopic: help.id }); return; }
+    const direct = plain ? readDirectRequest(query, localDateTime(Date.now()).slice(0, 10)) : null;
+    if (direct?.kind === 'reminder' || direct?.kind === 'new_project') {
+      if (orgLifecycle !== 'active') settle({ direct: true, askRequested: false, answer: 'Your Organisation is read-only, so nothing new can be created.' });
+      else {
+        settle({ direct: true, askRequested: false, answer: direct.kind === 'reminder' ? 'Check the reminder, then choose Save. Nothing is created until you do.' : 'Check the new Project, then choose Create. Nothing is created until you do.' });
+        // The form belongs to the page, so a window that covers the page steps aside.
+        if (liveRoute.current.view === 'home' || window.matchMedia('(max-width: 768px)').matches) moveAi({ type: 'minimize' });
+        directRequestRef.current(direct, projectId ?? null);
       }
-      if (help) {
-        settle({ direct: true, answer: `${help.title}\n${help.summary}`, helpTopic: help.id });
-        return;
-      }
-      if (direct?.kind === 'reminder' || direct?.kind === 'new_project') {
-        if (orgLifecycle !== 'active') settle({ direct: true, answer: 'Your Organisation is read-only, so nothing new can be created.' });
-        else {
-          settle({ direct: true, answer: direct.kind === 'reminder' ? 'Check the reminder, then choose Save. Nothing is created until you do.' : 'Check the new Project, then choose Create. Nothing is created until you do.' });
-          directRequestRef.current(direct, projectId ?? null);
-        }
-        return;
-      }
-
-      const generation = searchGeneration.current;
-      activeSearchControllerRef.current?.abort();
-      const controller = new AbortController();
-      activeSearchControllerRef.current = controller;
-      try {
-        if (related) {
-          const { sections } = await webApiClient.findRelated(related, controller.signal);
-          if (generation !== searchGeneration.current) return;
-          settle({
-            direct: true, sections, evidence: sections.flatMap((section) => section.items),
-            answer: sections.length ? 'Linked items come first. The others only share words with the title.' : 'Nothing is linked to it, and no other item shares the words of its title.'
-          });
-          return;
-        }
-        if (direct?.kind === 'overview') {
-          const overview = await webApiClient.getWorkOverview(direct.overview, projectId, controller.signal);
-          if (generation !== searchGeneration.current) return;
-          const span = `${formatDate(overview.from)} to ${formatDate(overview.to)}`;
-          settle({
-            direct: true, sections: overview.sections, evidence: overview.sections.flatMap((section) => section.items),
-            answer: overview.sections.length
-              ? `${projectId ? 'This Project' : 'Your work'}, ${span}. Taken from current Tasks, Events and Meetings${direct.overview === 'attention' ? ' by fixed rules' : ''}.`
-              : `No ${direct.overview === 'attention' ? 'overdue, upcoming or unsent items' : 'Tasks, Events or Meetings'} match for ${span}. This covers Tasks, Events and Meetings only.`
-          });
-          return;
-        }
-        const result = files?.length
-          ? await webApiClient.askWithFiles(query, projectId, files, controller.signal, turnId)
-          : await webApiClient.queryWorkspace(query, projectId, askRequested, controller.signal, turnId);
-        if (generation !== searchGeneration.current) return;
-        updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
-          ...t,
-          askRequested,
-          status: 'ready',
-          answer: result.answer ?? t.answer,
-          evidence: result.evidence,
-          sections: undefined,
-          notes: result.coverageLimitations,
-          errorMessage: undefined
-        }));
-      } catch (err) {
-        if (generation !== searchGeneration.current) return;
-        if (controller.signal.aborted) {
-          updateTurnInScope(targetScopeKey, threadId, turnId, (t) =>
-            t.status === 'loading' ? { ...t, askRequested, status: 'cancelled' } : t);
-          return;
-        }
-        if (err instanceof ApiClientError && err.code === 'RESTRICTED_READ_ONLY') {
-          updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
-            ...t,
-            askRequested: true,
-            status: 'restricted_ai'
-          }));
-          return;
-        }
-        updateTurnInScope(targetScopeKey, threadId, turnId, (t) => ({
-          ...t,
-          askRequested,
-          status: 'error',
-          errorMessage: err instanceof Error ? err.message : 'Workspace search is unavailable.'
-        }));
-      } finally {
-        if (activeSearchControllerRef.current === controller) {
-          activeSearchControllerRef.current = null;
-        }
-      }
-    },
-    [isOffline, orgLifecycle, role, updateTurnInScope]
-  );
-
-  /** Files for questions that are still open, so Try again can resend them. Gone on reload. */
-  const turnFiles = React.useRef(new Map<string, ComposerFile[]>());
-  const submitQuery = (q: string, files?: ComposerFile[], related?: { kind: string; id: string }) => {
-    const targetScopeKey = getAskScopeKey(route);
-    const projectId = route.view === 'project' ? route.projectId : undefined;
-    const turnId = crypto.randomUUID();
-    const newTurn: ConversationTurn = {
-      id: turnId,
-      query: q,
-      askedAt: new Date().toISOString(),
-      askRequested: Boolean(files?.length),
-      fileNames: files?.map((f) => f.file.name),
-      related,
-      status: isOffline ? 'offline' : 'loading',
-      evidence: []
-    };
-
-    let targetThreadId = askOpen ? (activeThreadIdByScope[targetScopeKey] ?? null) : null;
-    if (!targetThreadId) {
-      targetThreadId = crypto.randomUUID();
-      const createdThread: ConversationThread = {
-        id: targetThreadId,
-        title: q.length > 42 ? `${q.slice(0, 42)}…` : q,
-        scopeKey: targetScopeKey,
-        updatedAt: new Date().toISOString(),
-        turns: [newTurn]
-      };
-      setThreadsByScope((prev) => ({
-        ...prev,
-        [targetScopeKey]: [createdThread, ...(prev[targetScopeKey] ?? [])]
-      }));
-      setActiveThreadIdByScope((prev) => ({ ...prev, [targetScopeKey]: targetThreadId }));
-    } else {
-      setThreadsByScope((prev) => ({
-        ...prev,
-        [targetScopeKey]: (prev[targetScopeKey] ?? []).map((th) =>
-          th.id === targetThreadId
-            ? { ...th, updatedAt: new Date().toISOString(), turns: [...th.turns, newTurn] }
-            : th
-        )
-      }));
+      return;
     }
 
-    setAskOpen(true);
-    // Only the latest question can be retried with its files, which keeps them out of memory afterwards.
-    turnFiles.current.clear();
-    if (files?.length) turnFiles.current.set(turnId, files);
-    void runSearchForTurn({
-      targetScopeKey,
-      threadId: targetThreadId,
-      turnId,
-      query: q,
-      projectId,
-      askRequested: Boolean(files?.length),
-      files,
-      related
-    });
+    answering.current.get(thread.id)?.abort();
+    const controller = new AbortController();
+    answering.current.set(thread.id, controller);
+    try {
+      let patch: Partial<ConversationTurn>;
+      if (related) {
+        const { sections } = await webApiClient.findRelated(related, controller.signal);
+        patch = {
+          direct: true, sections, evidence: sections.flatMap((section) => section.items),
+          answer: sections.length ? 'Linked items come first. The others only share words with the title.' : 'Nothing is linked to it, and no other item shares the words of its title.'
+        };
+      } else if (direct?.kind === 'overview') {
+        const overview = await webApiClient.getWorkOverview(direct.overview, projectId, controller.signal);
+        const span = `${formatDate(overview.from)} to ${formatDate(overview.to)}`;
+        patch = {
+          direct: true, askRequested: false, sections: overview.sections, evidence: overview.sections.flatMap((section) => section.items),
+          answer: overview.sections.length
+            ? `${projectId ? 'This Project' : 'Your work'}, ${span}. Taken from current Tasks, Events and Meetings${direct.overview === 'attention' ? ' by fixed rules' : ''}.`
+            : `No ${direct.overview === 'attention' ? 'overdue, upcoming or unsent items' : 'Tasks, Events or Meetings'} match for ${span}. This covers Tasks, Events and Meetings only.`
+        };
+      } else {
+        const refs = (attached ?? []).map((item) => ({ kind: item.sourceType!, id: item.sourceRecordId }));
+        const result = files?.length
+          ? await webApiClient.askWithFiles(query, projectId, files, refs, controller.signal, turn.id)
+          : await webApiClient.queryWorkspace(query, projectId, turn.askRequested, controller.signal, turn.id, refs);
+        patch = { answer: result.answer === NOT_ANSWERED ? 'I found nothing in your workspace that answers this. Try a name, or a word that stands in the record.' : result.answer, evidence: result.evidence, sections: undefined, notes: result.coverageLimitations };
+      }
+      if (!controller.signal.aborted) settle({ ...patch, redacted: undefined, askedAt: new Date().toISOString() });
+      else settle(before ?? { status: 'cancelled' });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Workspace search is unavailable.';
+      if (controller.signal.aborted) settle(before ?? { status: 'cancelled' });
+      else if (err instanceof ApiClientError && err.code === 'RESTRICTED_READ_ONLY') settle({ askRequested: true, status: 'restricted_ai' });
+      else if (before) { settle(before); showToast(`${message} The earlier answer is still here.`); }
+      else settle({ status: 'error', errorMessage: message });
+    } finally {
+      if (answering.current.get(thread.id) === controller) answering.current.delete(thread.id);
+    }
+  };
+
+  /**
+   * Sends a question. From the window it goes on with the conversation that is open there. From a page it begins a new one,
+   * and so does the first question after Close.
+   */
+  const submitQuery = (q: string, draft: ComposerDraft = EMPTY_DRAFT, { related, inWindow }: { related?: { kind: string; id: string }; inWindow?: boolean } = {}) => {
+    const now = Date.now();
+    const id = inWindow || ai.mode === 'closed' ? ai.conversationId : crypto.randomUUID();
+    const known = inWindow ? activeThread : null;
+    const turn: ConversationTurn = {
+      id: crypto.randomUUID(), query: q, askedAt: new Date(now).toISOString(), startedAt: now, status: 'loading', evidence: [], related,
+      askRequested: !related && (aiReady || draft.files.length + draft.records.length > 0),
+      fileNames: draft.files.length ? draft.files.map((f) => f.file.name) : undefined,
+      attached: draft.records.length ? draft.records.map((r) => ({ sourceType: r.kind, sourceRecordId: r.id, sourceTitle: r.name, projectId: r.projectId })) : undefined
+    };
+    const thread: ConversationThread = known ? { ...known, updatedAt: turn.askedAt!, turns: [...known.turns, turn] }
+      : { id, title: q.length > 60 ? `${q.slice(0, 60)}…` : q, scopeKey: route.view === 'project' ? `project:${route.projectId}` : 'workspace', pinned: false, updatedAt: turn.askedAt!, turns: [turn] };
+    setThreads((prev) => [thread, ...prev.filter((other) => other.id !== id)]);
+    if (draft.files.length) turnFiles.current.set(id, { turnId: turn.id, files: draft.files }); else turnFiles.current.delete(id);
+    moveAi({ type: 'open', conversationId: id, ...aiPlace });
+    void answerTurn(thread, turn, { files: draft.files });
+  };
+  const retryTurn = (thread: ConversationThread, turn: ConversationTurn, explicit = false) => {
+    const kept = turnFiles.current.get(thread.id);
+    const files = kept?.turnId === turn.id ? kept.files : undefined;
+    if (turn.fileNames?.length && !files) { showToast('The files of this question are not kept. Attach them again and ask once more.'); return; }
+    const next: ConversationTurn = { ...turn, status: 'loading', startedAt: Date.now(), errorMessage: undefined, askRequested: explicit || (!turn.related && !turn.direct && aiReady) || turn.askRequested };
+    updateTurn(thread.id, turn.id, next);
+    void answerTurn(thread, next, { files, explicit, before: ['ready', 'saved', 'restricted_ai'].includes(turn.status) ? turn : undefined });
+  };
+  /** Close lets go of the conversation: an unfinished answer stops and attachments go. What was said, and unsent text, stays with it. */
+  const closeAi = () => {
+    const id = ai.conversationId, next = crypto.randomUUID(), text = drafts.current.get(id)?.text;
+    answering.current.get(id)?.abort();
+    turnFiles.current.delete(id);
+    drafts.current.delete(id);
+    if (text?.trim()) drafts.current.set(activeThread ? id : next, { ...EMPTY_DRAFT, text });
+    moveAi({ type: 'close', nextConversationId: next });
+  };
+  const deleteConversation = (id: string) => {
+    answering.current.get(id)?.abort();
+    turnFiles.current.delete(id);
+    drafts.current.delete(id);
+    void conversations.remove(id);
+    setThreads((prev) => prev.filter((thread) => thread.id !== id));
+    if (id === ai.conversationId) moveAi({ type: 'show', conversationId: crypto.randomUUID() });
   };
   const historyScope = React.useRef(crypto.randomUUID());
   /** How many pages of this app are before the open one. It survives a reload, because the browser keeps it with the page. */
@@ -880,6 +780,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     scrollByPath.current.set(pathOfRoute(liveRoute.current), window.scrollY);
     restoreScroll.current = pathOfRoute(next);
     if (pageOfRoute(next) !== pageOfRoute(liveRoute.current)) setTaskDrillDown(null);
+    // The window makes room for the page that was asked for.
+    if (pathOfRoute(next) !== pathOfRoute(liveRoute.current)) moveAi({ type: 'page_changed', onHome: next.view === 'home', narrow: window.matchMedia('(max-width: 768px)').matches });
     setDrawerOpen(false); setNotificationsOpen(false); setAccountNotice(null);
     liveRoute.current = next;
     updateRoute(next);
@@ -888,11 +790,10 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     // A click or key outside a form with unsaved text asks first. Saving, and buttons inside the form, never ask.
     const by = window.event;
     if (leaveGuard.ask && (by instanceof MouseEvent || by instanceof KeyboardEvent) && by.target instanceof Element && !by.target.closest('[data-unsaved]')
-      && pathOfRoute({ ...next, ask: undefined }) !== pathOfRoute({ ...liveRoute.current, ask: undefined })) {
+      && pathOfRoute(next) !== pathOfRoute(liveRoute.current)) {
       leaveGuard.ask(() => setRoute(next, how));
       return;
     }
-    activeSearchControllerRef.current?.abort();
     const path = pathOfRoute(next);
     const at = historyAt();
     if (replaceNext.current) how = 'replace';
@@ -907,12 +808,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const openItem = (item: string | null) => {
     const current = liveRoute.current;
     if (!('item' in current ? current.item ?? null : null) && !item) return;
-    setRoute({ ...current, item: item ?? undefined, ask: undefined } as WorkspaceRoute);
-  };
-  const setAskOpen = (open: boolean) => {
-    if (open === Boolean(liveRoute.current.ask)) return;
-    const { ask: _ask, ...page } = liveRoute.current;
-    setRoute(open ? { ...page, ask: true } : page);
+    setRoute({ ...current, item: item ?? undefined } as WorkspaceRoute);
   };
   useEffect(() => {
     if (stage !== 'workspace') return;
@@ -1325,7 +1221,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   useWorkspaceShortcut(
     'createProject',
     stage === 'workspace' && route.view === 'projects_browser' && orgLifecycle !== 'restricted' &&
-      !newProjectOpen && !askOpen && !notificationsOpen,
+      !newProjectOpen && !aiOver && !notificationsOpen,
     openNewProjectDialog
   );
 
@@ -1431,15 +1327,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     return () => window.removeEventListener('keydown', onKey);
   }, [stage, desktopBridge, openShortcutList]);
   useWorkspaceShortcut('focusSearch', stage === 'workspace' && !isOffline, () => {
-    const find = () => document.querySelector<HTMLElement>('[data-testid^="ask-search-composer-"] textarea');
+    const find = () => document.querySelector<HTMLElement>('.cw-ai-window .cw-composer textarea, [data-testid="ask-search-composer-home"] textarea');
     if (find()) return find()!.focus();
-    // The panel is closed on this page, so open it and then place the cursor.
-    setFloatingAiOpen(true);
-    requestAnimationFrame(() => requestAnimationFrame(() => find()?.focus()));
+    moveAi(ai.mode === 'minimized' ? { type: 'resume', ...aiPlace } : { type: 'open', ...aiPlace });
   });
 
   const [pendingCapture, setPendingCapture] = useState<{ command: WorkspaceShortcut; destination: WorkspaceRoute } | null>(null);
-  const canStartCapture = canNavigateByShortcut && !askOpen && orgLifecycle !== 'restricted';
+  const canStartCapture = canNavigateByShortcut && !aiOver && orgLifecycle !== 'restricted';
   const startCapture = (command: WorkspaceShortcut, destination: WorkspaceRoute) => {
     setPendingCapture({ command, destination });
     navigateByShortcut(destination);
@@ -1447,7 +1341,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const captureProjectRoute = route.view === 'project' ? route : null;
   const captureProject = captureProjectRoute && projects.find((project) => project.id === captureProjectRoute.projectId);
   const canCaptureInProject = stage === 'workspace' && orgLifecycle === 'active' &&
-    !askOpen && !notificationsOpen && !newProjectOpen && Boolean(captureProject &&
+    !aiOver && !notificationsOpen && !newProjectOpen && Boolean(captureProject &&
       (captureProject.lifecycle ?? 'active') === 'active' &&
       (captureProject.effectiveAccess === 'edit' || captureProject.effectiveAccess === 'full'));
   const captureDestination = (
@@ -1678,7 +1572,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }, [appearance, accountIdState]);
 
   const conversationsReady = Boolean(accountIdState && orgId && stage === 'workspace');
-  const conversations = useSavedConversations({ ready: conversationsReady, isOffline, threadsByScope, setThreadsByScope });
+  const conversations = useSavedConversations({ ready: conversationsReady, isOffline, threads, setThreads });
 
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
@@ -2355,7 +2249,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         const authority = [m.membershipId, m.activationGeneration, m.role, m.authorizationEpoch].join('/');
         const accessChanged = Boolean(knownAuthority.current && knownAuthority.current !== authority);
         if (accessChanged) {
-          searchGeneration.current++;
+          stopAnswers();
           // Access changed, so the server decides again which saved answers may still be shown.
           void conversations.reload();
           setConsolidatedNotices(null);
@@ -2412,7 +2306,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         if (active && request === latest && err instanceof ApiClientError && [401, 403].includes(err.statusCode)) {
           active = false;
           setStage('loading'); clearOfflineSessionHint();
-          setThreadsByScope({});
+          forgetConversations();
           if (desktopBridge) await desktopBridge.signOutDesktop().catch(() => undefined);
           await clearBrowserOfflineDataOnSignOut().catch(() => undefined);
           resetSession();
@@ -2921,8 +2815,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setProfileDesignation('');
       setProfilePhone('');
       setConsolidatedNotices(null);
-      setThreadsByScope({});
-      setActiveThreadIdByScope({});
+      forgetConversations();
       setUserPins([]);
       setActivePinId(null);
       updateRoute({ view: 'home' });
@@ -3924,10 +3817,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   submitQueryRef.current = submitQuery;
   const canSummarise = Boolean(askCapabilities?.enabled) && !isOffline;
   const recordTools = useMemo((): RecordTools => ({
-    ...(isOffline ? {} : { findRelated: ({ kind, id, title }) => submitQueryRef.current(`Find related: ${title}`.slice(0, 400), undefined, { kind, id }) }),
+    ...(isOffline ? {} : { findRelated: ({ kind, id, title }) => submitQueryRef.current(`Find related: ${title}`.slice(0, 400), undefined, { related: { kind, id } }) }),
     ...(canSummarise ? { summarise: setSummarising } : {})
   }), [isOffline, canSummarise]);
-  const [fileRequest, setFileRequest] = useState<WorkspaceFileRequest | null>(null);
+  /** Set while someone chooses what to attach. */
+  const [attaching, setAttaching] = useState<((chosen: { files: ComposerFile[]; records: ComposerRecord[] }) => void) | null>(null);
+  const aiReady = Boolean(askCapabilities?.enabled) && orgLifecycle === 'active' && !isOffline;
   useEffect(() => {
     if (stage !== 'workspace' || isOffline) return;
     void webApiClient.getSearchCapabilities().then((r) => setAskCapabilities(r.attachments), () => undefined);
@@ -3966,34 +3861,41 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     onboarding.update({ guide });
     setGuideOpen(false);
   };
-  // Read again on every visit to Home. When it cannot be read, Home simply has no line.
-  const [homeDay, setHomeDay] = useState<HomeDay | null>(null);
-  useEffect(() => {
-    if (stage !== 'workspace' || route.view !== 'home' || isOffline) { setHomeDay(null); return; }
-    const reading = new AbortController();
-    webApiClient.getWorkOverview('brief', undefined, reading.signal).then(({ sections }) => {
-      const part = (key: string) => sections.find((section) => section.key === key);
-      const next = [...part('today_schedule')?.items ?? [], ...part('next_schedule')?.items ?? []]
-        .filter((item) => item.startsAt && (item.startsAt.length === 10 || Date.parse(item.startsAt) > Date.now())).sort((a, b) => a.startsAt!.localeCompare(b.startsAt!))[0];
-      setHomeDay({
-        tasksToday: part('today_tasks')?.total ?? 0, tasksOverdue: part('overdue_tasks')?.total ?? 0,
-        next: next ? { id: next.sourceRecordId, title: next.sourceTitle ?? 'Untitled', startsAt: next.startsAt!, kind: next.sourceType === 'meeting' ? 'meeting' : 'event' } : null
-      });
-    }, () => undefined);
-    return () => reading.abort();
-  }, [stage, route.view, isOffline]);
-  const homeGuideSlot = (
+  const guideOffer = (
     <HomeGuideSlot
       onboarding={onboarding.state}
       guideOpen={guideOpen}
       stepCount={guideSteps.length}
-      canCreateFirstProject={role !== 'member' && orgLifecycle === 'active' && !isOffline && listState('projects') === 'ready' && projects.length === 0}
       onStart={() => { onboarding.update({ guide: 'active', step: 0 }); openGuideStep(0); }}
       onContinue={() => openGuideStep(onboarding.state?.step ?? 0)}
       onSkip={() => endGuide('skipped')}
-      onCreateFirstProject={() => { setRoute({ view: 'projects_browser' }); openNewProjectDialog(); }}
     />
   );
+
+  const openSearchResultRef = useRef(openSearchResult);
+  openSearchResultRef.current = openSearchResult;
+  const projectNameOf = (id: string) => projects.find((p) => p.id === id)?.name;
+  const projectNameRef = useRef(projectNameOf);
+  projectNameRef.current = projectNameOf;
+  const composerServices = useMemo((): ComposerServices => ({
+    attachments: askCapabilities && { ...askCapabilities, enabled: askCapabilities.enabled && !isOffline, reason: isOffline ? 'Connect to the internet to attach something.' : askCapabilities.reason },
+    asks: aiReady,
+    drafts: drafts.current,
+    attachFromWorkspace: () => new Promise((resolve) => setAttaching(() => resolve)),
+    suggest: async (query, inProject, signal) => {
+      if (isOffline) return [];
+      const at = liveRoute.current;
+      const { evidence } = await webApiClient.queryWorkspace(query, inProject && at.view === 'project' ? at.projectId : undefined, false, signal);
+      return rankResults(evidence, query).slice(0, 6).map((item) => ({
+        id: item.sourceRecordId, title: item.sourceTitle ?? 'Untitled', icon: <ResultIcon item={item} />, open: () => openSearchResultRef.current(item),
+        about: [KIND_NAMES[item.sourceType ?? ''], item.projectId && item.sourceType !== 'project' ? projectNameRef.current(item.projectId) : undefined].filter(Boolean).join(' · ')
+      }));
+    }
+  }), [askCapabilities, isOffline, aiReady]);
+
+  const aiConversations = useMemo(() => threads.filter((thread) => thread.turns.length).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((thread) => ({
+    id: thread.id, title: thread.title, pinned: thread.pinned, text: thread.turns.flatMap((turn) => [turn.query, turn.answer ?? '', ...turn.evidence.map((item) => item.sourceTitle ?? '')]).join('\n')
+  })), [threads]);
 
   // A tip belongs to the page that is open. It is done once closed, or once the person moves on.
   const tipPage = route.view === 'my_work' ? route.section
@@ -4001,7 +3903,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     : route.view === 'project' ? (route.destination === 'work_space' && !route.dashboardOpen ? 'work_space' : '')
     : route.view;
   const tipsSeen = onboarding.state?.tipsSeen ?? [];
-  const tipKey = onboarding.state?.enabled && !guideOpen && !askOpen && tipPage in PAGE_TIPS && !tipsSeen.includes(tipPage) ? tipPage : null;
+  const tipKey = onboarding.state?.enabled && !guideOpen && !aiOver && tipPage in PAGE_TIPS && !tipsSeen.includes(tipPage) ? tipPage : null;
   const closeTip = (key: string) => { if (!tipsSeen.includes(key)) onboarding.update({ tipsSeen: [...tipsSeen, key] }); };
   const shownTip = useRef<string | null>(null);
   useEffect(() => {
@@ -4292,99 +4194,20 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   ? 'org_settings'
                   : undefined;
 
-  const composerAttachments: ComposerAttachments | null = askCapabilities && {
-    ...askCapabilities,
-    enabled: askCapabilities.enabled && !isOffline,
-    reason: isOffline ? 'Connect to attach files.' : askCapabilities.reason,
-    pickFromWorkspace: desktopBridge && orgId
-      ? (source) => new Promise<ComposerFile[]>((resolve, reject) => setFileRequest({ resolve, reject, source }))
-      : undefined,
-    submit: (query, files) => submitQuery(query, files)
-  };
-
-  const isDashboard = route.view === 'project' && route.dashboardOpen;
-  const activeProjectRecord =
-    route.view === 'project' ? projects.find((p) => p.id === route.projectId) : undefined;
   const currentProjectId = route.view === 'project' ? route.projectId : undefined;
   const conversation = (
     <WorkspaceConversation
-      onOpenHelp={openHelpTopic}
-      key={scopeKey}
-      activeThread={activeThread}
-      threads={scopeThreads}
-      projectId={currentProjectId}
+      thread={activeThread}
+      about={projectNameOf((activeThread ? projectOfThread(activeThread) : currentProjectId) ?? '')}
       offline={isOffline}
-      restricted={orgLifecycle === 'restricted'}
-      backLabel={formatOriginBackLabel(route, activeProjectRecord?.name)}
-      onBack={() => {
-        activeSearchControllerRef.current?.abort();
-        setAskOpen(false);
-      }}
-      onCancelTurn={() => activeSearchControllerRef.current?.abort()}
-      onRetryTurn={(threadId, turn) => {
-        const files = turnFiles.current.get(turn.id);
-        if (turn.fileNames?.length && !files) {
-          updateTurnInScope(scopeKey, threadId, turn.id, (t) => ({ ...t, status: 'error', errorMessage: 'Attach the files again and ask once more.' }));
-          return;
-        }
-        updateTurnInScope(scopeKey, threadId, turn.id, (t) => ({ ...t, status: 'loading', errorMessage: undefined }));
-        void runSearchForTurn({
-          targetScopeKey: scopeKey,
-          threadId,
-          turnId: turn.id,
-          query: turn.query,
-          projectId: currentProjectId,
-          askRequested: turn.askRequested,
-          files,
-          related: turn.related
-        });
-      }}
-      onNew={() => {
-        setActiveThreadIdByScope((prev) => ({ ...prev, [scopeKey]: null }));
-        setAskOpen(true);
-      }}
-      onResumeThread={(threadId) => {
-        setActiveThreadIdByScope((prev) => ({ ...prev, [scopeKey]: threadId }));
-        setAskOpen(true);
-      }}
-      onRenameThread={(threadId, nextTitle) => {
-        setThreadsByScope((prev) => ({
-          ...prev,
-          [scopeKey]: (prev[scopeKey] ?? []).map((t) =>
-            t.id === threadId ? { ...t, title: nextTitle } : t
-          )
-        }));
-      }}
-      onDeleteThread={(threadId) => {
-        void conversations.remove(threadId);
-        setThreadsByScope((prev) => {
-          const remaining = (prev[scopeKey] ?? []).filter((t) => t.id !== threadId);
-          return { ...prev, [scopeKey]: remaining };
-        });
-        setActiveThreadIdByScope((prev) => ({
-          ...prev,
-          [scopeKey]: prev[scopeKey] === threadId ? null : prev[scopeKey] ?? null
-        }));
-      }}
-      onAskTurnAi={(threadId, turnId, query, scopeProjectId) => {
-        updateTurnInScope(scopeKey, threadId, turnId, (t) => ({
-          ...t,
-          askRequested: true,
-          status: 'loading'
-        }));
-        void runSearchForTurn({
-          targetScopeKey: scopeKey,
-          threadId,
-          turnId,
-          query,
-          projectId: scopeProjectId,
-          askRequested: true
-        });
-      }}
+      aiReady={aiReady}
+      onPin={(pinned) => setThreads((prev) => prev.map((thread) => (thread.id === ai.conversationId ? { ...thread, pinned } : thread)))}
+      onRetryTurn={(turn) => retryTurn(activeThread!, turn)}
+      onAskTurnAi={(turn) => retryTurn(activeThread!, turn, true)}
+      onOpenHelp={openHelpTopic}
       onOpenSource={openSearchResult}
-      onSubmit={submitQuery}
-      projectName={(id) => projects.find((p) => p.id === id)?.name}
-      aiReady={Boolean(askCapabilities?.enabled) || orgLifecycle === 'restricted'}
+      onSubmit={(query) => submitQuery(query, undefined, { inWindow: true })}
+      projectName={projectNameOf}
       onShowInProject={(item) => setRoute({ view: 'project', origin: 'projects', projectId: item.projectId!, dashboardOpen: false, item: item.sourceRecordId,
         destination: item.section === 'project_documents' ? 'documents' : item.section === 'project_library' ? 'project_library' : 'work_space' })}
       onGo={(place) => {
@@ -4573,7 +4396,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         default: return [];
       }
     })();
-    return route.ask ? [...steps, { label: 'AI & Search' }] : steps;
+    return steps;
   })();
   const parentStep = pagePath.slice(0, -1).reverse().find((step) => step.onOpen);
   goBack.current = () => {
@@ -4590,7 +4413,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   goUp.current = (route.view === 'project' || route.view === 'workspace') && route.folder && openFolders.length ? () => setRoute({ ...route, item: undefined, folder: openFolders.at(-2)?.id })
     : route.view === 'projects_browser' && route.folder ? () => setRoute({ view: 'projects_browser', folder: subsections.find((x) => x.id === route.folder)?.sectionId }) : undefined;
   /** A Note and a Meeting have their own way back, to their list. */
-  const recordOpen = !route.ask && ((route.view === 'project' && (route.destination === 'notes' || route.destination === 'project_meetings') && !route.dashboardOpen && Boolean(route.item)) || (route.view === 'my_work' && route.section === 'meetings' && Boolean(route.item)));
+  const recordOpen = ((route.view === 'project' && (route.destination === 'notes' || route.destination === 'project_meetings') && !route.dashboardOpen && Boolean(route.item)) || (route.view === 'my_work' && route.section === 'meetings' && Boolean(route.item)));
   const pageNav: PageNavProps = { onBack: recordOpen ? undefined : () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onUp: goUp.current, path: pagePath };
   /** Opens a folder of the files on screen. Null is the top. */
   const openFilesAt = (folder: string | null) => {
@@ -5261,7 +5084,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         />
       );
     }
-    if (askOpen && !isDashboard) return conversation;
     switch (route.view) {
       case 'notifications': return notificationList(false);
       case 'workspace':
@@ -5662,9 +5484,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               setRoute({ ...route, destination: dest, dashboardOpen: false, item: undefined, folder: undefined });
             }}
             dashboardContent={
-              askOpen ? (
-                conversation
-              ) : !projectDashboardData || projectDashboardData.projectId !== proj.id ? (
+              !projectDashboardData || projectDashboardData.projectId !== proj.id ? (
                 <div role="status" data-testid="project-dashboard-status" style={{ color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
                   {projectDashboardError ?? (isOffline ? 'Dashboard is unavailable offline until it has loaded once on this device.' : (
                     <LoadingRows label="Loading Dashboard" columns={2} rowHeight={56} />
@@ -6671,8 +6491,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                         }
                         setMyProfile(null);
                         setConsolidatedNotices(null);
-                        setThreadsByScope({});
-                        setActiveThreadIdByScope({});
+                        forgetConversations();
                         setRoute({ view: 'home' }, 'replace');
                         clearOfflineSessionHint();
 
@@ -6866,9 +6685,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
   };
 
-  const isSearchLoading = Boolean(
-    askOpen && activeThread?.turns.some((t) => t.status === 'loading')
-  );
   const effectiveActivePinId =
     route.view === 'library' || (route.view === 'project' && route.origin === 'my_work')
       ? activePinId
@@ -6879,7 +6695,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     <LayoutContext.Provider value={layoutStore}>
     <PinContext.Provider value={pinStore}>
     <RecordToolsProvider value={recordTools}>
-    <ComposerAttachmentsContext.Provider value={composerAttachments}>
+    <ComposerServicesContext.Provider value={composerServices}>
     <ReauthenticationProvider
       methods={signInMethods}
       desktop={desktopBridge}
@@ -6888,14 +6704,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     >
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <ToastHost />
-      <GlobalHeader
+      {/* Home has no header (owner, 2026-12-25). What lies under the open window cannot be used until it is closed or minimized. */}
+      <div style={{ display: 'contents' }} inert={aiOver}>
+      {route.view === 'home' ? null : <GlobalHeader
         orgName={orgName ?? ''}
         orgLogoUrl={orgLogoUrl}
         userAvatarUrl={myProfile?.avatarUrl}
-        showPersistentTopNav={route.view !== 'home'}
         activeTopNav={activeTopNav}
         onNavigateTopNav={(dest) => {
-          activeSearchControllerRef.current?.abort();
           setActivePinId(null);
           if (dest === 'home') setRoute({ view: 'home' });
           if (dest === 'my_work') setRoute({ view: 'workspace' });
@@ -6921,9 +6737,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         onChangeAppearance={setAppearance}
         onOpenHelp={() => setRoute({ view: 'help' })}
         onSignOut={() => void handleSignOut()}
-        sidebarOpen={route.view !== 'home' && sidebarOpen}
+        sidebarOpen={sidebarOpen}
         onToggleMobileSidebar={toggleSidebar}
-      />
+      />}
 
       {notificationsOpen && (
         <div className="cw-panel" ref={panel} role="dialog" aria-label="Notifications">
@@ -6932,67 +6748,28 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       )}
 
       {route.view === 'home' ? (
-          askOpen ? (
-            <main
-              className="cw-home-conversation"
-              style={{
-                maxWidth: '960px',
-                width: '100%',
-                margin: '0 auto',
-                padding: 'var(--cw-space-6) var(--cw-space-4)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--cw-space-4)'
-              }}
-            >
-              {conversation}
-              <AskSearchComposer
-                variant="home"
-                isSubmitting={isSearchLoading}
-                aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-                onSubmitQuery={submitQuery}
-              />
-            </main>
-          ) : (
             <HomeHub
               role={role}
               orgName={orgName}
-              orgLogoUrl={orgLogoUrl}
               orgLifecycle={orgLifecycle}
               preferredDisplayName={
                 (myProfile as { preferredDisplayName?: string | null } | null)?.preferredDisplayName ?? null
               }
               userDisplayName={myProfile?.displayName || profileName || bootstrap?.account?.displayName || null}
               userEmail={userEmail}
-              aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-              recentThreadTitle={scopeThreads[0]?.title ?? null}
-              onResumeRecent={
-                scopeThreads[0]
-                  ? () => {
-                      setActiveThreadIdByScope((prev) => ({ ...prev, home: scopeThreads[0]!.id }));
-                      setAskOpen(true);
-                    }
-                  : undefined
-              }
+              isOffline={isOffline}
               onNavigate={(dest) => {
                 if (dest === 'my_work') setRoute({ view: 'workspace' });
-                if (dest === 'projects') setRoute({ view: 'projects_browser' });
-                if (dest === 'library') setRoute({ view: 'library' });
-                if (dest === 'chat') setRoute({ view: 'chat' });
-                if (dest === 'people') setRoute({ view: 'people' });
-                if (dest === 'contacts') setRoute({ view: 'contacts' });
-                if (dest === 'org_settings' && (role === 'admin' || role === 'owner')) setRoute({ view: 'org_settings', tab: 'general' });
+                else if (dest === 'projects') setRoute({ view: 'projects_browser' });
+                else if (dest === 'tasks' || dest === 'schedule' || dest === 'meetings' || dest === 'boards') setRoute({ view: 'my_work', section: dest });
+                else if (dest === 'org_settings' || dest === 'storage') { if (role !== 'member') setRoute({ view: 'org_settings', tab: dest === 'storage' ? 'connections' : 'general' }); }
+                else if (dest === 'settings') setRoute({ view: 'profile', tab: 'preferences' });
+                else setRoute({ view: dest });
               }}
               onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
-              onSubmitAskSearch={submitQuery}
-              belowSearch={<>
-                <HomeDayLine day={homeDay}
-                  onTasks={(metric) => { setRoute({ view: 'my_work', section: 'tasks' }); setTaskDrillDown({ metric }); }}
-                  onOpenNext={(next) => setRoute({ view: 'my_work', section: next.kind === 'meeting' ? 'meetings' : 'schedule', item: next.id })} />
-                {homeGuideSlot}
-              </>}
+              onSubmit={submitQuery}
+              onResume={ai.mode === 'minimized' ? () => moveAi({ type: 'resume', ...aiPlace }) : undefined}
             />
-          )
       ) : (
       <NonHomeShell
         sidebarOpen={sidebarOpen}
@@ -7011,9 +6788,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           ]
         } : null}
         fill={route.view === 'chat'}
-        composerScope={route.view === 'project' ? 'project' : 'workspace'}
-        composerSubmitting={isSearchLoading}
-        aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
         pageNav={pageNav}
         activeSidebarSection={!effectiveActivePinId && route.view === 'my_work' ? route.section : null}
         onSelectSidebarSection={(section) => {
@@ -7033,16 +6807,14 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         role={role}
         onReviewSubscription={() => setRoute({ view: 'org_settings', tab: 'billing' })}
         onOpenChat={() => {
-          activeSearchControllerRef.current?.abort();
           setActivePinId(null);
           if (mobile) setDrawerOpen(false);
           setRoute({ view: 'chat' });
         }}
         chatActive={route.view === 'chat'}
         chatUnread={unreadChat}
-        hideBottomAskSearch={true}
-        onSubmitAskSearch={submitQuery}
       >
+        {route.view === 'workspace' || route.view === 'projects_browser' ? guideOffer : null}
         {tipKey ? <PageTip text={PAGE_TIPS[tipKey]!} onClose={() => closeTip(tipKey)} /> : null}
         {renderMainNonHomeContent()}
       </NonHomeShell>
@@ -7059,19 +6831,33 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         />
       ) : null}
 
-      {/* Home has its own AI & Search field, so the button would only repeat it there. */}
-      {route.view !== 'home' ? (
-        <FloatingAISearch
-          scope={route.view === 'project' ? 'project' : 'workspace'}
-          open={floatingAiOpen}
-          onOpenChange={setFloatingAiOpen}
-          mobile={mobile}
-          aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-          isSubmittingQuery={isSearchLoading}
-          conversationContent={conversation}
-          onSubmitAskSearch={submitQuery}
-        />
+      {route.view !== 'home' && (ai.mode === 'closed' || ai.mode === 'minimized') ? (
+        <AiSearchLauncher resume={ai.mode === 'minimized'} onOpen={() => moveAi(ai.mode === 'minimized' ? { type: 'resume', ...aiPlace } : { type: 'open', ...aiPlace })} />
       ) : null}
+      </div>
+
+      <AiSearchWindow
+        mode={ai.mode}
+        activeId={ai.conversationId}
+        conversations={aiConversations}
+        onOpen={(conversationId) => moveAi({ type: 'show', conversationId })}
+        onNew={() => { if (activeThread) moveAi({ type: 'show', conversationId: crypto.randomUUID() }); }}
+        onRename={(id, title) => setThreads((prev) => prev.map((thread) => (thread.id === id ? { ...thread, title } : thread)))}
+        onPin={(id, pinned) => setThreads((prev) => prev.map((thread) => (thread.id === id ? { ...thread, pinned } : thread)))}
+        onDelete={deleteConversation}
+        onMinimize={() => moveAi({ type: 'minimize' })}
+        onMaximize={() => moveAi({ type: 'maximize' })}
+        onRestore={() => moveAi({ type: 'restore', ...aiPlace })}
+        onClose={closeAi}
+        onGoHome={() => { if (route.view === 'home') moveAi({ type: 'minimize' }); else setRoute({ view: 'home' }); }}
+        onGoWorkspace={() => { if (route.view === 'workspace') moveAi({ type: 'page_changed', ...aiPlace }); else setRoute({ view: 'workspace' }); }}
+        composer={(
+          <AskSearchComposer key={ai.conversationId} variant="bottom" draftKey={ai.conversationId} generating={Boolean(activeThread?.turns.some((turn) => turn.status === 'loading'))}
+            onStop={() => answering.current.get(ai.conversationId)?.abort()} onSubmit={(query, draft) => submitQuery(query, draft, { inWindow: true })} />
+        )}
+      >
+        {conversation}
+      </AiSearchWindow>
 
       <ConfirmDialog
         open={archiveTargetId !== null}
@@ -7371,20 +7157,27 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           setRoute({ view: 'org_settings', tab: 'billing' });
         }}
       />
-      {fileRequest && desktopBridge && orgId && askCapabilities ? (
-        <WorkspaceFilePicker
-          bridge={desktopBridge}
-          orgId={orgId}
-          projects={taskProjects}
-          initialProjectId={route.view === 'project' ? route.projectId : null}
-          accept={askCapabilities.accept}
-          request={fileRequest}
-          onClose={() => setFileRequest(null)}
-        />
+      {attaching ? (
+        <AttachFromWorkspace projectName={projectNameOf} onClose={() => { attaching({ files: [], records: [] }); setAttaching(null); }}
+          onAttach={(records, items) => {
+            setAttaching(null);
+            void (async () => {
+              const files: ComposerFile[] = [], kept: ComposerRecord[] = [];
+              for (const [index, record] of records.entries()) {
+                const identity = items[index]!.physicalSourceIdentityId;
+                const readable = record.kind === 'file_metadata' && identity && desktopBridge && askCapabilities?.accept.includes(`.${record.name.split('.').pop()?.toLowerCase()}`);
+                // The desktop app reads the file itself. Anywhere else, or when it cannot, only its name and details go along, and the chip says so.
+                const read = readable ? await desktopBridge.readSourceForAttachment({ sourceIdentityId: identity, contextId: record.projectId ?? orgId! }).catch(() => null) : null;
+                if (read) files.push({ key: record.id, file: new File([new Uint8Array(read.bytes)], read.name) });
+                else kept.push(record.kind === 'file_metadata' ? { ...record, about: `Name and details only · ${record.about}` } : record);
+              }
+              attaching({ files, records: kept });
+            })();
+          }} />
       ) : null}
     </div>
     </ReauthenticationProvider>
-    </ComposerAttachmentsContext.Provider>
+    </ComposerServicesContext.Provider>
     </RecordToolsProvider>
     </PinContext.Provider>
     </LayoutContext.Provider>

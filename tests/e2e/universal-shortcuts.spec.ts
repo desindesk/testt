@@ -39,7 +39,9 @@ test('Universal shortcuts work from any screen and use the real actions', async 
   await page.keyboard.press('Alt+PageUp');
   await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Files$/ })).toBeVisible();
   await page.keyboard.press('Control+K');
-  await expect(page.locator(':focus')).toHaveAttribute('placeholder', /Project/);
+  await expect(page.getByTestId('ai-search-window').getByRole('textbox', { name: 'Ask or search workspace' })).toBeFocused();
+  await expect(page.getByTestId('ask-search-conversation')).toContainText(/about .+ only/);
+  await page.keyboard.press('Escape');
 
   // Delete on a focused Task moves it to Trash at once, because Undo brings it straight back (UX-122).
   await openTab(page, 'project_tasks');

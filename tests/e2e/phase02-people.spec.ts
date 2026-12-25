@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, openModule } from './adaptive-ui-helpers';
+import { enterWorkspace, openSettings, openModule } from './adaptive-ui-helpers';
 
 test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Members, Teams, Leave & Former Members E2E', () => {
   test('executes People directory, shared Member Details <-> Profile edits, Invitations, Roles, Teams impact/archive/restore, Offboarding -> Former Reinvite & Leave Organisation', async ({
@@ -82,6 +82,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
 
       // Kiran updates own Profile -> Profile Information (Single authoritative record!)
+      await enterWorkspace(memberPage);
       await memberPage.getByRole('button', { name: /Account menu/i }).click();
       await memberPage.getByRole('menuitem', { name: 'Profile' }).click();
       await memberPage.getByRole('button', { name: 'Edit' }).click();
@@ -169,6 +170,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       await memberPage.getByTestId('accept-invitation-btn').click();
       await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
 
+      await enterWorkspace(memberPage);
       await memberPage.getByRole('button', { name: /Account menu/i }).click();
       await memberPage.getByRole('menuitem', { name: 'Profile' }).click();
       await openSettings(memberPage, 'security');
