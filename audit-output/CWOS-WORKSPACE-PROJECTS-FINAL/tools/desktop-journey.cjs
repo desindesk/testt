@@ -614,11 +614,11 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await page.goto(url('/projects'));
       await page.getByTestId('new-project-button').click();
       const dialog = page.getByRole('dialog', { name: 'New Project' });
-      assert.equal(await dialog.getByLabel(/Project name/).count(), 1);
+      await dialog.getByLabel(/Project name/).waitFor();
       await dialog.getByText('Choose destination').waitFor();
       await shot('60-new-project');
       await dialog.getByText('Use existing folder', { exact: true }).click();
-      assert.equal(await dialog.getByLabel(/Project name/).count(), 0);
+      await dialog.getByLabel(/Project name/).waitFor({ state: 'detached' });
       await dialog.getByText('Choose the existing project folder to add from your storage.').waitFor();
       assert.ok(await dialog.getByRole('button', { name: 'Create Project' }).isDisabled());
       await pick('folder', [quay]);
