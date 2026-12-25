@@ -36,6 +36,8 @@ async function start(folder, choose) {
   }
   const page = await find(async (w) => w.url().startsWith('http://127.0.0.1'), 180_000);
   page.setDefaultTimeout(process.env.CI ? 45_000 : 20_000);
+  // SMALL=1 is the window of a small screen, as on the Windows runner of CI.
+  if (process.env.SMALL) await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1024, 690));
   return { electron, page, title: () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getTitle()).find((t) => t.includes('·')) ?? '') };
 }
 const signIn = async ({ page }, name) => {
@@ -95,7 +97,8 @@ const shot = async ({ page }, name) => { await page.waitForTimeout(700); await p
         }
       }
       // The list scrolls, and the page around it does not.
-      assert.deepEqual(await main.page.evaluate(() => { const list = document.querySelector('.cw-ws-list'); return [list.scrollHeight > list.clientHeight, document.documentElement.scrollHeight <= innerHeight]; }), [true, true]);
+      const fit = await main.page.evaluate(() => { const list = document.querySelector('.cw-ws-list'); return { listScrolls: list.scrollHeight > list.clientHeight, pageOver: document.documentElement.scrollHeight - innerHeight, window: `${innerWidth} x ${innerHeight}` }; });
+      assert.ok(fit.listScrolls && fit.pageOver <= 0, JSON.stringify(fit));
       await shot(main, '06-files-main');
       await shot(other, '07-files-other');
     });

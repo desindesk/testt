@@ -1134,6 +1134,7 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
 .cw-chat-people small { display: block; color: var(--cw-text-secondary); }
 @media (max-width: 1140px) {
   .cw-main-workspace--fill { height: calc(100dvh - var(--cw-header-height) - 42px); }
+  .cw-nonhome-body { min-height: calc(100dvh - var(--cw-header-height) - 42px); }
   .cw-nonhome-body.cw-nonhome-body:has(.cw-main-workspace--fill) { min-height: 0; }
 }
 @media (max-width: 768px) {

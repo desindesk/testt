@@ -261,6 +261,12 @@ test('Project Work Space: choosing several, menus, hiding with Undo, and folded 
   await page.goto(`/projects/${s.projectId}/work-space`);
   const [first, ground, roof] = ['First floor.dwg', 'Ground floor.dwg', 'Roof plan.pdf'].map((name) => file(page, s.items[`01 Drawings/Floor Plans/${name}`]!));
   await nameOf(first!).click();
+  // Only the list scrolls, also in the low window of a small laptop.
+  for (const [width, height] of [[1366, 768], [1366, 680], [1024, 670]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => { const list = document.querySelector('.cw-ws-list')!; return [list.scrollHeight > list.clientHeight, document.documentElement.scrollHeight - innerHeight]; }), `${width} x ${height}`).toEqual([true, 0]);
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
   // The Stage of a chosen row stands on its own ground, not on the colour of the row.
   const tagOf = (node: Element) => { const tag = getComputedStyle(node.querySelector('[data-col="stage"] .ant-tag')!).backgroundColor; return [tag, getComputedStyle(node).backgroundImage.includes(tag)]; };
   await expect(first!).toHaveAttribute('aria-selected', 'true');

@@ -990,10 +990,11 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     if (!box) return;
     if (tiles || phone) { box.style.maxHeight = ''; return; }
     const room = window.innerHeight - box.getBoundingClientRect().top - window.scrollY - 88;
-    box.style.maxHeight = `${Math.max(320, room)}px`;
+    // Three rows and the heading stay in any case. In a lower window than that the page scrolls too.
+    box.style.maxHeight = `${Math.max(160, room)}px`;
     // What the page keeps free below the list would make the page scroll as well. Then the list gives way, so only one of them scrolls.
     const over = document.documentElement.scrollHeight - window.innerHeight;
-    if (over > 0 && room - over >= 320) box.style.maxHeight = `${room - over}px`;
+    if (over > 0 && room - over >= 160) box.style.maxHeight = `${room - over}px`;
   };
   const fit = useRef(fitList);
   fit.current = fitList;
