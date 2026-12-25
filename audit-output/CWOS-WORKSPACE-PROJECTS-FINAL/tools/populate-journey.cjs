@@ -94,6 +94,8 @@ const shot = async ({ page }, name) => { await page.waitForTimeout(700); await p
           await person.page.reload(); await person.page.getByText('Design brief.docx').first().waitFor();
         }
       }
+      // The list scrolls, and the page around it does not.
+      assert.deepEqual(await main.page.evaluate(() => { const list = document.querySelector('.cw-ws-list'); return [list.scrollHeight > list.clientHeight, document.documentElement.scrollHeight <= innerHeight]; }), [true, true]);
       await shot(main, '06-files-main');
       await shot(other, '07-files-other');
     });

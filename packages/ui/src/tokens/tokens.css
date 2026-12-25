@@ -1854,6 +1854,8 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 .cw-progress { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; white-space: nowrap; }
 .cw-progress > span:first-child { display: inline-flex; flex: none; }
 .cw-progress .ant-progress { line-height: 1; }
+/* A chosen row has the colour of the tag. The tag keeps its own ground, so it still reads as one. */
+:is(.cw-ws-row, .cw-tile)[aria-selected='true'] .ant-tag.ant-tag-filled.ant-tag-processing { background: var(--cw-bg-surface); }
 .cw-ws-row [data-col='stage'] .ant-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 /* The Tiles view of Windows: a picture on the left, up to three short lines on the right, no frames until the pointer or a choice. */
 .cw-tiles { display: flex; flex-direction: column; gap: 4px; }

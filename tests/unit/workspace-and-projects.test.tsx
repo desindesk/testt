@@ -104,9 +104,10 @@ describe('Files outside Projects', () => {
     for (const label of ['Add to other Projects…', 'Rename', 'Move to…', 'Cut', 'Set Stage…', 'Hide', 'Remove from Project', 'Delete from Storage…']) expect(items, label).not.toContain(label);
   });
 
-  it('keeps the four Project tools in their order and shows no removed field', () => {
+  it('keeps the Project tools in their order, with search at the end, and shows no removed field', () => {
     files({ area: 'project', onAddFromWorkspace: vi.fn() });
-    expect([...screen.getByTestId('ws-toolbar').querySelectorAll('button')].map((button) => button.dataset.testid)).toEqual(['ws-add', 'ws-new-folder-btn', 'ws-view', 'ws-more']);
+    expect([...screen.getByTestId('ws-toolbar').querySelectorAll('button')].map((button) => button.dataset.testid).filter(Boolean)).toEqual(['ws-add', 'ws-new-folder-btn', 'ws-view', 'ws-more']);
+    expect(screen.getByTestId('ws-toolbar').lastElementChild!.contains(screen.getByTestId('ws-search'))).toBe(true);
     expect([...document.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['Name', 'Description', 'Stage', 'Progress', 'Actions']);
     fireEvent.click(screen.getByTestId('ws-view'));
     expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Description', 'Stage', 'Progress', 'Storage', 'Number of files in folders']);

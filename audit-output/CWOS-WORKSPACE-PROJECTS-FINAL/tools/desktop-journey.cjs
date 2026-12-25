@@ -397,8 +397,6 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await web2.goto(new URL('/projects', site).href);
       await web2.locator('[data-testid^="project-name-"]').filter({ hasText: 'Courtyard House' }).click();
       // Only the rows on screen are in the page, and this Project has hundreds.
-      await web2.getByTestId('ws-more').click();
-      await web2.getByRole('menuitem', { name: 'Search files and folders' }).click();
       await web2.getByTestId('ws-search').fill('granite');
       await inBrowser('Granite.txt').waitFor();
       await web2.screenshot({ path: path.join(out, '37-browser-shows-project.png') });

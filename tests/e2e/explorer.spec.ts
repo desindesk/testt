@@ -233,8 +233,11 @@ test('Project Work Space: real folders, the same place in both views, and dates 
 
   // Found files stand together, each with the place it is in. An empty folder says so.
   await nav(page).getByRole('button', { name: 'Files' }).click();
-  await page.getByTestId('ws-more').click();
-  await page.getByRole('menuitem', { name: 'Search files and folders' }).click();
+  // Search stands beside View here as well. Ctrl+F in the list goes to it.
+  const [more, find] = [(await page.getByTestId('ws-more').boundingBox())!, (await page.getByTestId('ws-search').boundingBox())!];
+  expect(Math.abs(more.y + more.height / 2 - (find.y + find.height / 2))).toBeLessThan(6);
+  await folder(page, '01 Drawings').click();
+  await page.keyboard.press('ControlOrMeta+f');
   await expect(page.getByTestId('ws-search')).toBeFocused();
   await page.getByTestId('ws-search').fill('plan');
   await expect(file(page, s.items['01 Drawings/Floor Plans/Roof plan.pdf']!)).toContainText('01 Drawings / Floor Plans');
@@ -258,6 +261,10 @@ test('Project Work Space: choosing several, menus, hiding with Undo, and folded 
   await page.goto(`/projects/${s.projectId}/work-space`);
   const [first, ground, roof] = ['First floor.dwg', 'Ground floor.dwg', 'Roof plan.pdf'].map((name) => file(page, s.items[`01 Drawings/Floor Plans/${name}`]!));
   await nameOf(first!).click();
+  // The Stage of a chosen row stands on its own ground, not on the colour of the row.
+  const tagOf = (node: Element) => { const tag = getComputedStyle(node.querySelector('[data-col="stage"] .ant-tag')!).backgroundColor; return [tag, getComputedStyle(node).backgroundImage.includes(tag)]; };
+  await expect(first!).toHaveAttribute('aria-selected', 'true');
+  expect(await first!.evaluate(tagOf)).toEqual(['rgb(255, 255, 255)', false]);
   await nameOf(roof!).click({ modifiers: ['Shift'] });
   const bar = page.getByTestId('selection-bar');
   await expect(bar).toContainText('3 selected');

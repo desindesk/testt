@@ -286,9 +286,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
   const [editingCell, setEditingCell] = useState<{ inclusionId: string; field: 'description' | 'referenceNumber'; value: string; inDetails?: boolean } | null>(null);
   const [addingOnDesktop, setAddingOnDesktop] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(area === 'workspace' || Boolean(search));
   const searchBox = useRef<HTMLDivElement | null>(null);
-  const openSearch = () => { setSearchOpen(true); window.setTimeout(() => searchBox.current?.querySelector('input')?.focus(), 30); };
+  const openSearch = () => searchBox.current?.querySelector('input')?.focus();
   const [restoring, setRestoring] = useState<{ showedBefore: boolean } | null>(null);
   /** A folder that was just made, to be marked once the list holds it. */
   const madeFolder = useRef<{ connectionId: string; path: string } | null>(null);
@@ -989,7 +988,12 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const fitList = () => {
     const box = listBox.current;
     if (!box) return;
-    box.style.maxHeight = !tiles && !phone ? `${Math.max(320, window.innerHeight - box.getBoundingClientRect().top - window.scrollY - 88)}px` : '';
+    if (tiles || phone) { box.style.maxHeight = ''; return; }
+    const room = window.innerHeight - box.getBoundingClientRect().top - window.scrollY - 88;
+    box.style.maxHeight = `${Math.max(320, room)}px`;
+    // What the page keeps free below the list would make the page scroll as well. Then the list gives way, so only one of them scrolls.
+    const over = document.documentElement.scrollHeight - window.innerHeight;
+    if (over > 0 && room - over >= 320) box.style.maxHeight = `${room - over}px`;
   };
   const fit = useRef(fitList);
   fit.current = fitList;
@@ -1038,7 +1042,6 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           <Button data-testid="reset-view" onClick={() => onUpdatePreferences({ ...(area === 'workspace' ? WORKSPACE_FILE_VIEW : DEFAULT_FILE_VIEW), expandedFolderKeys: otherKeys })}>Reset View</Button>
         </ViewPanel>
         <PopoverMenu triggerLabel="⋯" triggerTestId="ws-more" align="start" menuWidth={270} ariaLabel={`More ${areaName} actions`} items={[
-          ...(area === 'project' ? [{ id: 'search', label: 'Search files and folders', icon: <SearchIcon size={14} />, onSelect: openSearch }] : []),
           { id: 'refresh', label: 'Refresh', icon: <RefreshIcon size={14} />, disabled: !onReload, onSelect: () => onReload?.() },
           ...(hasDesktopCompanion ? [{ id: 'open-current', group: 'folder', label: `Open Current Folder in ${FILE_MANAGER}`, icon: <ExternalSquare size={14} />, disabled: !current?.folderEntry, onSelect: () => void onShowInFolder(current!.folderEntry!) }] : []),
           { id: 'copy-current', group: 'folder', label: 'Copy Folder Path', icon: <CopyIcon size={14} />, disabled: !current?.folderEntry?.storageLocationLabel, onSelect: () => copyPath(current!.folderEntry!.storageLocationLabel!) },
@@ -1048,7 +1051,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             { id: 'restore-hidden', group: 'hidden', label: 'Restore Hidden Items…', icon: <HideIcon size={14} />, disabled: isOffline, onSelect: () => { setRestoring({ showedBefore: includeHidden }); if (!includeHidden) onToggleIncludeHidden(true); } }
           ] : [])
         ]} />
-        {searchOpen ? <div ref={searchBox} className={area === 'workspace' ? 'cw-find-end' : undefined}><FindField label={inside ? `Search in ${inside.displayName}` : 'Search files and folders'} value={search} onChange={(next) => { setSearch(next); if (!next && area === 'project' && !document.activeElement?.closest('.cw-find')) setSearchOpen(false); }} testId="ws-search" /></div> : null}
+        <div ref={searchBox} className="cw-find-end"><FindField label={inside ? `Search in ${inside.displayName}` : 'Search files and folders'} value={search} onChange={setSearch} testId="ws-search" /></div>
       </div>
       <FilterChips chips={chips} onClear={clearFilters} />
 

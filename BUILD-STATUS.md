@@ -335,5 +335,6 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **Home:** the person's photo with their menu, and the number of unread notifications on Workspace (UX item 67).
 - **Workspace page:** My Files in the sidebar, no path on the page, search in one row (UX item 68).
 - **Projects page:** lighter Sections, when a Project last changed (`changedAt` in `/v1/projects/facts`), and the whole name of the Organisation in the header (UX items 69 and 70).
+- **Files of a Project:** search in view, one scroll, Stage readable in a chosen row (UX item 71).
 - **Populate CWOS:** one installer for several people on one network, see [docs/POPULATE-CWOS.md](docs/POPULATE-CWOS.md). Checked with three people at once (`populate-journey.cjs`, 9 steps). Filling it found two real faults, both fixed: the change feed was sorted as text, so a computer missed changes once a studio had more than a page of them, and the desktop app never showed the Notes of colleagues.
 - **Next:** the owner tries the installer, then the accounts. The owner wants Stripe, Auth0 and AI last.
