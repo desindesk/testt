@@ -262,7 +262,9 @@ describe('Visual Boards (Milanote-style Infinite Canvas) API Integration', () =>
       { kind: 'shape', x: 10, y: 20, width: 200, height: expect.any(Number), color: null },
       { kind: 'shape', x: 10, y: 20, width: 200, height: expect.any(Number), color: null }
     ]);
-    expect(text).not.toMatch(/secret fee|Confidential|evil|Hidden board|file_ref|nested_board/);
+    expect(text).not.toMatch(/secret fee|Confidential|evil/);
+    // The Board inside is this person's own, so it is in the list. The picture still does not say what it is.
+    expect(JSON.stringify(preview)).not.toMatch(/Hidden board|file_ref|nested_board/);
   });
 
   it('shows the Progress of files and the status of Tasks on a shared Board to each reader by their own access', async () => {
