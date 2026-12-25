@@ -35,10 +35,12 @@ export interface AddProblem extends FileFailure { project: string }
  * Add to Projects. The file stays where it is and the Project shows it too. A real copy is a second, separate choice, and
  * it goes to one real folder of one Project.
  */
-export const AddToProjectsDialog = <T extends AddableItem>({ items, projects, canCopy, copyTo, loadPlaces, onAdd, onCopy, onClose }: {
+export const AddToProjectsDialog = <T extends AddableItem>({ items, projects, canCopy, copyTo, copyInto, loadPlaces, onAdd, onCopy, onClose }: {
   items: T[];
   /** Library files are only ever copied. Names the part of the Project the copy goes to. */
   copyTo?: string;
+  /** Lets the person choose that part of the Project. */
+  copyInto?: { options: string[]; onChange: (part: string) => void };
   projects: ProjectChoice[];
   /** Real copies need the desktop app and storage that can be reached. */
   canCopy: boolean;
@@ -77,7 +79,7 @@ export const AddToProjectsDialog = <T extends AddableItem>({ items, projects, ca
     loadPlaces(copyProject).then((found) => { if (current) { setPlaces(found); if (found[0]) setTarget(`${found[0].connectionId}::${found[0].path}`); } },
       (cause: unknown) => { if (current) setPlaces({ failed: cause instanceof Error ? cause.message : 'The folders could not be read.' }); });
     return () => { current = false; };
-  }, [copyProject]);
+  }, [copyProject, copyTo]);
 
   const place = Array.isArray(places) ? places.find((p) => `${p.connectionId}::${p.path}` === target) : undefined;
   const ready = chosen.length > 0 && (mode === 'show' || Boolean(place));
@@ -109,6 +111,11 @@ export const AddToProjectsDialog = <T extends AddableItem>({ items, projects, ca
         ))}
         {!groups.some((group) => group.list.length) ? <p className="cw-note">{needle ? 'No Project has this name.' : 'You have no Project yet.'}</p> : null}
       </div>
+      {copyInto ? (
+        <Radio.Group aria-label="Where in the Project" value={copyTo} disabled={busy} onChange={(event) => { setProblems([]); copyInto.onChange(event.target.value as string); }}>
+          {copyInto.options.map((part) => <Radio key={part} value={part}>In {part}{part === 'Files' ? ', to work on it' : ', to keep as a reference'}</Radio>)}
+        </Radio.Group>
+      ) : null}
       {copyTo ? null : <Radio.Group aria-label="How to add" value={mode} disabled={busy} onChange={(event) => { setMode(event.target.value as 'show' | 'copy'); setChosen((ids) => ids.slice(0, event.target.value === 'copy' ? 1 : undefined)); setProblems([]); }} className="cw-add-modes">
         <Radio value="show">Show {items.length === 1 ? 'it' : 'them'} in the Project. {items.length === 1 ? 'The original stays' : 'The originals stay'} where {items.length === 1 ? 'it is' : 'they are'}.</Radio>
         <Radio value="copy" disabled={!canCopy}>Make a real copy in a Project folder{canCopy ? '' : ' (desktop app only)'}</Radio>

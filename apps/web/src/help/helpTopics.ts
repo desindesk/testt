@@ -390,6 +390,16 @@ export const HELP_TOPICS: HelpTopic[] = [
     summary: 'Click outside a menu or press Escape to close it. Unsaved Stage changes stay open until you choose Save or Cancel. Right-click a Task, file, folder or Project for its actions, or focus it and press Shift+F10. On touch devices use the visible actions button.'
   },
   {
+    id: 'library_use',
+    pages: ['library'],
+    category: 'Projects and files',
+    title: 'Library: files the whole studio reuses',
+    summary:
+      'Admins and Owners add folders with materials, details and templates. The files stay where they are. Open a folder with a double click, or a tap on a phone, and go back with the path at the top. Search looks at names, descriptions and folders. To use a file, choose Use in a Project in its menu, then the Project, Files or Library, and a folder. The desktop app makes a copy there, and the file in the Library stays as it is. The Library tab of a Project is only for that Project. The Gallery shows photos in the desktop app.',
+    targetRoute: { view: 'library' },
+    targetLabel: 'Open Library'
+  },
+  {
     id: 'platform_differences',
     pages: ['library'],
     category: 'Finding your way',

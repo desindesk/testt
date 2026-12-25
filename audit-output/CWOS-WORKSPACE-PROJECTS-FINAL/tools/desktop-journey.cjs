@@ -421,6 +421,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     fs.writeFileSync(path.join(papers, 'Permits', 'Planning permit.txt'), 'permit');
     fs.mkdirSync(masters);
     fs.writeFileSync(path.join(masters, 'Door detail.txt'), 'door');
+    fs.writeFileSync(path.join(masters, 'Oak.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
     const swatch = path.join(work, 'Oak swatch.txt');
     fs.writeFileSync(swatch, 'oak');
     const url = (place) => new URL(place, page.url()).href;
@@ -469,15 +470,23 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await unfold('Masters');
       await text('Door detail.txt').click({ button: 'right' });
       await shot('42-library');
-      await page.getByRole('menuitem', { name: 'Copy to the Files of a Project…' }).click();
+      await page.getByRole('menuitem', { name: 'Use in a Project…' }).click();
       const dialog = page.getByRole('dialog', { name: /to a Project$/ });
       await dialog.getByRole('checkbox', { name: /Courtyard House/ }).check();
+      assert.ok(await dialog.getByRole('radio', { name: /^In Files/ }).isChecked());
       await dialog.getByRole('tree').getByText('01 Brief', { exact: true }).click();
       await shot('43-copy-from-library');
       await dialog.getByRole('button', { name: 'Copy to Project' }).click();
       await dialog.waitFor({ state: 'hidden', timeout: 30_000 });
       assert.equal(fs.readFileSync(path.join(project, '01 Brief/Door detail.txt'), 'utf8'), 'door');
       assert.equal(fs.readFileSync(path.join(masters, 'Door detail.txt'), 'utf8'), 'door');
+      // The gallery shows the photo itself, read from the disk.
+      await page.getByTestId('library-view-btn').click();
+      await page.getByTestId('view-tiles').click();
+      await page.keyboard.press('Escape');
+      await page.locator('.cw-lib-card').filter({ hasText: 'Oak.png' }).getByTestId('file-picture').waitFor();
+      assert.ok(await page.getByTestId('file-picture').evaluate((img) => img.decode().then(() => img.naturalWidth > 0)));
+      await shot('42b-library-gallery');
     });
     await step('A Note: a copy is really saved in the Project folder before it is attached, and it opens', async () => {
       const quote = path.join(work, 'Door quote.txt'), survey = path.join(work, 'Survey.txt');

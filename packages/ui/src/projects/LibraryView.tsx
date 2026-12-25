@@ -3,13 +3,14 @@ import { useRowKeys } from '../components/useRowKeys';
 import { useNarrow } from '../components/useNarrow';
 import { showToast } from '../components/Toast';
 import { SelectionBar } from '../components/SelectionBar';
-import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
+import { ViewChoice, ViewHeading, ViewPanel } from '../components/ViewPanel';
+import { ColumnHeads, ExplorerTile, FileTypeIcon, FindField, FolderMark, LayoutChoice, OpenButton } from '../explorer/Explorer';
 import { formatDateTime } from '../components/dateTime';
 import {
-  cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog,
-  type FileFailure, type FilePlace
+  AddFilesButton, cleanPath, DeleteFileDialog, DesktopOnlyDialog, eachFile, ELSEWHERE, FileDetails, FilePicture, FilePreview, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog,
+  OpenElsewhereDialog, RenameDialog, SourcesDialog, TransferDialog, type DesktopApp, type FileFailure, type FilePlace
 } from './FileParts';
-import { ChevronIcon, FileIcon, FolderIcon, PictureIcon } from '../components/Icons';
+import { ChevronIcon } from '../components/Icons';
 import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -33,7 +34,6 @@ import {
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { SegmentedControl } from '../components/SegmentedControl';
 import { StatusPill } from '../components/InputsAndPills';
 import { ContextualState } from '../components/StructureAndForms';
 import { PopoverMenu } from '../components/Overlays';
@@ -63,8 +63,15 @@ export interface LibraryViewProps {
   onUpdatePreferences: (patch: Partial<LibraryViewPreferences>) => Promise<void> | void;
   onReload: (includeHidden: boolean) => Promise<void>;
   focusId?: string | null;
+  /** The open folder, from the address. Missing at the top. */
+  folderId?: string | null;
+  onOpenFolder: (folderId: string | null) => void;
   /** A link that opens this file in the desktop app. Given only in a browser. */
-  appLink?: (entry: LibraryEntry) => string;
+  appLink?: (entry: { inclusionId: string }) => string;
+  /** This page in the desktop app, for what a browser cannot do. Given only in a browser. */
+  desktopApp?: DesktopApp;
+  /** A look at the file, read on this device. Given only in the desktop app. */
+  onReadFile?: (entry: LibraryEntry) => Promise<{ bytes?: Uint8Array; picture?: string; text?: string; note?: string }>;
   onAddFiles: () => Promise<void>;
   onAddFolder: () => Promise<void>;
   onNewFolder: (input: {
@@ -77,8 +84,8 @@ export interface LibraryViewProps {
     entry: LibraryEntry;
     description: string;
   }) => Promise<void>;
-  /** Makes a separate copy in a folder of a Project. The file in the Library stays as it is. */
-  onCopyToProject?: (entry: LibraryEntry, destination: 'project_library' | 'work_space') => void;
+  /** Makes separate copies in a folder of a Project. The files in the Library stay as they are. */
+  onCopyToProject?: (entries: LibraryEntry[]) => void;
   onRenameEntry: (input: {
     entry: LibraryEntry;
     targetName: string;
@@ -110,16 +117,26 @@ export interface LibraryViewProps {
   onTogglePinEntry?: (entry: LibraryEntry, currentlyPinned: boolean) => Promise<void> | void;
 }
 
-function thumbnailBadge(displayName: string, isDirectory: boolean): React.ReactNode {
-  if (isDirectory) return <FolderIcon />;
-  const lower = displayName.toLowerCase();
-  if (/\.(png|jpe?g|webp|gif|svg|tif|tiff)$/.test(lower)) return <PictureIcon />;
-  if (/\.pdf$/.test(lower)) return 'PDF';
-  if (/\.(dwg|dxf|rvt|skp|3dm)$/.test(lower)) return 'CAD';
-  return <FileIcon />;
+/** From the top to the open folder. A link to a file or folder opens the folder that holds it. Empty at the top. */
+export function libraryTrail(tree: LibraryTreeNode[], place: { folder?: string | null; item?: string | null }): LibraryTreeNode[] {
+  const id = place.folder ?? place.item;
+  if (!id) return [];
+  const walk = (nodes: LibraryTreeNode[], above: LibraryTreeNode[]): LibraryTreeNode[] | null => {
+    for (const node of nodes) {
+      if (node.entry.inclusionId === id) return place.folder ? [...above, node] : above;
+      const found = walk(node.children, [...above, node]);
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(tree, []) ?? [];
 }
+/** A Library with one folder opens in it. A line for that folder alone would only be one more click. */
+export const onlyLibraryFolder = (tree: LibraryTreeNode[]) => (tree.length === 1 && tree[0]!.entry.isDirectory ? tree[0] : undefined);
 
-/** Library and Project Library: real folders, a picture and a description for each file, as a list or a gallery (UX-105 to 111). */
+const SORTS: Array<{ id: LibrarySortOption; label: string }> = [{ id: 'name_asc', label: 'Name A to Z' }, { id: 'name_za', label: 'Name Z to A' }, { id: 'date_modified', label: 'Newest change first' }, { id: 'file_type', label: 'Kind of file' }];
+
+/** Library and Project Library: the same Explorer as Files, with a description for each file and pictures in the gallery (UX items 43 to 45). */
 export const LibraryView: React.FC<LibraryViewProps> = ({
   loadState = 'ready',
   hasDesktopCompanion = false,
@@ -137,7 +154,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onUpdatePreferences,
   onReload,
   focusId,
+  folderId = null,
+  onOpenFolder,
   appLink,
+  desktopApp,
+  onReadFile,
   onAddFiles,
   onAddFolder,
   onNewFolder,
@@ -186,7 +207,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
-  const [editingDescId, setEditingDescId] = useState<string | null>(null);
+  /** `inDetails` tells the field in the details from the one in the row behind it. */
+  const [editingDesc, setEditingDesc] = useState<{ id: string; inDetails: boolean } | null>(null);
   const [editingDescValue, setEditingDescValue] = useState('');
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; entry: LibraryEntry } | null>(
     null
@@ -196,7 +218,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   );
 
   // Dialog states
-  const [detailsEntry, setDetailsEntry] = useState<LibraryEntry | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  /** What a browser cannot do, and the desktop app can. */
+  const [onDesktop, setOnDesktop] = useState<{ entry: LibraryEntry; what: 'use' | 'change' } | null>(null);
   const [newFolder, setNewFolder] = useState<{ parent: LibraryEntry | null } | null>(null);
   const [renameTarget, setRenameTarget] = useState<LibraryEntry | null>(null);
   const [transfer, setTransfer] = useState<{ operation: 'move' | 'copy'; files: LibraryEntry[] } | null>(null);
@@ -205,8 +229,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [manageSourcesOpen, setManageSourcesOpen] = useState(false);
   const [locateTarget, setLocateTarget] = useState<LibraryEntry | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const savedScrollYRef = useRef(0);
-
 
   const tree = useMemo(
     () => buildLibraryTree(entries, preferences.sortBy, includeHidden),
@@ -217,6 +239,31 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     () => (searchQuery.trim() ? searchLibraryEntries(entries, searchQuery) : []),
     [entries, searchQuery]
   );
+
+  const nodeById = useMemo(() => {
+    const all = new Map<string, LibraryTreeNode>();
+    const add = (nodes: LibraryTreeNode[]) => nodes.forEach((node) => { all.set(node.entry.inclusionId, node); add(node.children); });
+    add(tree);
+    return all;
+  }, [tree]);
+  const byId = (id: string | null | undefined) => (id ? nodeById.get(id)?.entry : undefined);
+  const inside = libraryTrail(tree, { folder: folderId, item: focusId }).at(-1) ?? onlyLibraryFolder(tree);
+  const missing = Boolean(folderId && !nodeById.has(folderId) && entries.length > 0);
+  const searching = Boolean(searchQuery.trim());
+  const gallery = preferences.layout === 'gallery';
+  /** What is on the screen, in order. In the list an unfolded folder shows what it holds, one step in. */
+  const rows = useMemo(() => {
+    const list: Array<{ entry: LibraryEntry; node?: LibraryTreeNode; depth: number }> = [];
+    if (searching) return searchResults.map((entry) => ({ entry, node: nodeById.get(entry.inclusionId), depth: 0 }));
+    const walk = (nodes: LibraryTreeNode[], depth: number) => nodes.forEach((node) => {
+      list.push({ entry: node.entry, node, depth });
+      if (node.entry.isDirectory && !gallery && expandedKeys.has(node.key)) walk(node.children, depth + 1);
+    });
+    walk(inside ? inside.children : tree, 0);
+    return list;
+  }, [searching, searchResults, nodeById, inside, tree, gallery, expandedKeys]);
+  const rowIds = rows.map((row) => row.entry.inclusionId);
+  const openFolder = (id: string | null) => { setSearchQuery(''); setSelectedIds(new Set()); onOpenFolder(id); };
 
   const needsAttention = useMemo(
     () => computeLibraryNeedsAttention(entries, connections),
@@ -230,13 +277,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }, [needsAttention.count, needsAttentionActive]);
 
   const toggleFolder = (key: string) => {
-    setExpandedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      void onUpdatePreferences({ expandedFolderKeys: Array.from(next) });
-      return next;
-    });
+    const next = new Set(expandedKeys);
+    if (!next.delete(key)) next.add(key);
+    setExpandedKeys(next);
+    void onUpdatePreferences({ expandedFolderKeys: [...next] });
   };
 
   const getAllowedActions = (entry: LibraryEntry): LibraryActionKind[] =>
@@ -270,19 +314,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           if (appLink) setElsewhere(entry); else await onOpenFile(entry);
           break;
         case 'details':
-          setDetailsEntry(entry);
-          break;
-        case 'edit_description':
-          if (!entry.isDirectory) {
-            setEditingDescId(entry.inclusionId);
-            setEditingDescValue(entry.description ?? '');
-          }
-          break;
-        case 'copy_to_project_library':
-          onCopyToProject?.(entry, 'project_library');
-          break;
-        case 'copy_to_work_space':
-          onCopyToProject?.(entry, 'work_space');
+          setDetailsId(entry.inclusionId);
           break;
         case 'rename':
           setRenameTarget(entry);
@@ -328,215 +360,79 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         entry.availability !== 'physically_deleted'
     );
 
-  const buildMenuItems = (entry: LibraryEntry) => {
+  /** The one menu of a file or folder. What is used often comes first, the rest waits behind More…. */
+  const useLabel = scope === 'organisation_library' ? 'Use in a Project…' : 'Copy to the Files of this Project…';
+  const canUse = (entry: LibraryEntry) => Boolean(onCopyToProject) && getAllowedActions(entry).includes('copy_to_work_space');
+  const useInProject = (files: LibraryEntry[]) => { if (desktopApp) setOnDesktop({ entry: files[0]!, what: 'use' }); else onCopyToProject!(files); };
+  const buildMenuItems = (entry: LibraryEntry): MenuItem[] => {
     /** The registered folder itself is disconnected, never moved or renamed from inside. */
     const isRegisteredFolder = entry.isDirectory && cleanPath(entry.relativePath) === '';
-    const allowed = getAllowedActions(entry).filter((action) => !isRegisteredFolder || !['rename', 'move', 'copy', 'cut'].includes(action));
-    const items: MenuItem[] = [];
-
-    if (allowed.includes('open')) {
-      items.push({ id: 'open', label: 'Open File', onSelect: () => void handleAction('open', entry) });
-    }
-    if (allowed.includes('details')) {
-      items.push({ id: 'details', label: 'Details', onSelect: () => void handleAction('details', entry) });
-    }
-    if (canPinEntry(entry) && onTogglePinEntry) {
-      const isPinned = Boolean(pinnedEntryIds?.has(entry.inclusionId));
-      items.push({
-        id: 'pin-toggle',
-        label: isPinned ? 'Unpin' : 'Pin',
+    const allowed = getAllowedActions(entry);
+    const can = (action: LibraryActionKind) => allowed.includes(action);
+    /** Real files change only where the storage is. */
+    const change = hasDesktopCompanion && !isRegisteredFolder;
+    const act = (action: LibraryActionKind) => () => void handleAction(action, entry);
+    const isPinned = Boolean(pinnedEntryIds?.has(entry.inclusionId));
+    return [
+      ...(entry.isDirectory ? [{ id: 'open', group: 'open', label: 'Open', hint: 'Enter', onSelect: () => openFolder(entry.inclusionId) }] : can('open') ? [{ id: 'open', group: 'open', label: 'Open', hint: 'Enter', onSelect: act('open') }] : []),
+      ...(canUse(entry) ? [{ id: 'use', group: 'open', label: useLabel, note: desktopApp ? 'In the desktop app' : undefined, onSelect: () => useInProject([entry]) }] : []),
+      ...(can('details') ? [{ id: 'details', group: 'open', label: 'Details', hint: entry.isDirectory ? undefined : 'Space', onSelect: act('details') }] : []),
+      ...(canPinEntry(entry) && onTogglePinEntry ? [{ id: 'pin-toggle', group: 'open', label: isPinned ? 'Unpin' : 'Pin', onSelect: () => void onTogglePinEntry(entry, isPinned) }] : []),
+      ...(change && can('rename') ? [{ id: 'rename', group: 'change', label: 'Rename', onSelect: act('rename') }] : []),
+      ...(entry.isDirectory && canManageSection && !isOffline && hasDesktopCompanion ? [{ id: 'new-sub', group: 'change', label: 'New Folder', onSelect: () => setNewFolder({ parent: entry }) }] : []),
+      ...(change && can('cut') ? [
+        { id: 'move', group: 'change', label: 'Move to…', seldom: true, onSelect: () => setTransfer({ operation: 'move', files: [entry] }) },
+        { id: 'cut', group: 'change', label: 'Cut', clipboardShortcut: 'X' as const, seldom: true, onSelect: act('cut') }
+      ] : []),
+      ...(change && can('copy') ? [
+        { id: 'copy-to', group: 'change', label: 'Copy to…', seldom: true, onSelect: () => setTransfer({ operation: 'copy', files: [entry] }) },
+        { id: 'copy', group: 'change', label: 'Copy', clipboardShortcut: 'C' as const, seldom: true, onSelect: act('copy') }
+      ] : []),
+      ...(entry.isDirectory && canManageSection && !isOffline && hasDesktopCompanion && clipboard ? [{
+        id: 'paste-here', group: 'change', label: `Paste “${clipboard.entry.displayName}”`,
         onSelect: () => {
-          setContextMenu(null);
-          void onTogglePinEntry(entry, isPinned);
+          void onMoveOrCopyEntry({ operation: clipboard.intent === 'cut' ? 'move' : 'copy', entry: clipboard.entry, destinationConnectionId: entry.connectionId, destinationFolderId: entry.physicalIdentityId, targetName: clipboard.entry.displayName, collisionPolicy: 'keep_both' })
+            .then(() => { setClipboard(null); return onClearClipboard?.(); })
+            .catch((error: unknown) => setFeedbackError(error instanceof Error ? error.message : 'That did not work. Try again.'));
         }
-      });
-    }
-    if (allowed.includes('copy_to_project_library') && onCopyToProject) {
-      items.push({
-        id: 'copy-proj-lib',
-        label: 'Copy to the Library of a Project…',
-        onSelect: () => void handleAction('copy_to_project_library', entry)
-      });
-    }
-    if (allowed.includes('copy_to_work_space') && onCopyToProject) {
-      items.push({
-        id: 'copy-ws',
-        label: 'Copy to the Files of a Project…',
-        onSelect: () => void handleAction('copy_to_work_space', entry)
-      });
-    }
-    if (allowed.includes('rename')) {
-      items.push({ id: 'rename', label: 'Rename', onSelect: () => void handleAction('rename', entry) });
-    }
-    if (allowed.includes('cut') && hasDesktopCompanion) items.push({ id: 'move', label: 'Move to…', onSelect: () => setTransfer({ operation: 'move', files: [entry] }) });
-    if (allowed.includes('copy') && hasDesktopCompanion) items.push({ id: 'copy-to', label: 'Copy to…', onSelect: () => setTransfer({ operation: 'copy', files: [entry] }) });
-    if (allowed.includes('cut')) {
-      items.push({ id: 'cut', label: 'Cut', clipboardShortcut: 'X', onSelect: () => void handleAction('cut', entry) });
-    }
-    if (allowed.includes('copy')) {
-      items.push({ id: 'copy', label: 'Copy', clipboardShortcut: 'C', onSelect: () => void handleAction('copy', entry) });
-    }
-    if (entry.isDirectory && canManageSection && !isOffline) {
-      items.push({
-        id: 'new-sub',
-        label: 'New Folder',
-        onSelect: () => {
-          setContextMenu(null);
-          setNewFolder({ parent: entry });
-        }
-      });
-      if (clipboard) {
-        items.push({
-          id: 'paste-here',
-          label: `Paste “${clipboard.entry.displayName}”`,
-          onSelect: async () => {
-            setContextMenu(null);
-            await onMoveOrCopyEntry({
-              operation: clipboard.intent === 'cut' ? 'move' : 'copy',
-              entry: clipboard.entry,
-              destinationConnectionId: entry.connectionId,
-              destinationFolderId: entry.physicalIdentityId,
-              targetName: clipboard.entry.displayName,
-              collisionPolicy: 'keep_both'
-            });
-            setClipboard(null);
-            await onClearClipboard?.();
-          }
-        });
-      }
-    }
-    if (allowed.includes('remove_from_library')) {
-      items.push({
-        id: 'remove',
-        label: removeLabel,
-        onSelect: () => void handleAction('remove_from_library', entry)
-      });
-    }
-    if (allowed.includes('hide_from_library')) {
-      items.push({
-        id: 'hide',
-        label: `Hide from ${heading}`,
-        onSelect: () => void handleAction('hide_from_library', entry)
-      });
-    }
-    if (allowed.includes('show_in_library')) {
-      items.push({
-        id: 'show',
-        label: `Show in ${heading}`,
-        onSelect: () => void handleAction('show_in_library', entry)
-      });
-    }
-    if (allowed.includes('delete_from_storage')) {
-      items.push({
-        id: 'delete-storage',
-        label: 'Delete from Storage…',
-        danger: true,
-        onSelect: () => void handleAction('delete_from_storage', entry)
-      });
-    }
-    return items;
-  };
-
-  const commitInlineDescription = async (entry: LibraryEntry) => {
-    const trimmed = editingDescValue.trim();
-    setEditingDescId(null);
-    if (entry.isDirectory) return;
-    if (trimmed !== (entry.description ?? '')) {
-      await onSaveDescription({ entry, description: trimmed });
-    }
+      }] : []),
+      ...(can('show_in_library') ? [{ id: 'show', group: 'list', label: 'Show again', onSelect: act('show_in_library') }] : []),
+      ...(can('hide_from_library') ? [{ id: 'hide', group: 'list', label: 'Hide for everyone', seldom: true, onSelect: act('hide_from_library') }] : []),
+      ...(can('remove_from_library') ? [{ id: 'remove', group: 'list', label: removeLabel, onSelect: act('remove_from_library') }] : []),
+      ...(desktopApp && can('rename') && !isRegisteredFolder ? [{ id: 'change-on-desktop', group: 'delete', label: 'Rename, move or delete…', note: 'In the desktop app', seldom: true, onSelect: () => setOnDesktop({ entry, what: 'change' }) }] : []),
+      ...(change && can('delete_from_storage') ? [{ id: 'delete-storage', group: 'delete', label: 'Delete from Storage…', danger: true, seldom: true, onSelect: act('delete_from_storage') }] : [])
+    ];
   };
 
   // A phone shows the name only. The description is one tap away in Details.
   const showDescriptions = preferences.showDescriptions && !phone;
-  const renderDescriptionCell = (entry: LibraryEntry) => {
-    // Folders NEVER have descriptions (Product §§11–12; UX §34.2)
-    if (entry.isDirectory || !preferences.showDescriptions) return null;
-    const canEditDesc = getAllowedActions(entry).includes('edit_description');
-
-    if (editingDescId === entry.inclusionId && canEditDesc) {
-      return (
-        <Input
-          type="text"
-          autoFocus
-          aria-label={`Edit description for ${entry.displayName}`}
-          data-testid={`library-desc-input-${entry.inclusionId}`}
-          value={editingDescValue}
-          onChange={(e) => setEditingDescValue(e.target.value)}
-          onBlur={() => void commitInlineDescription(entry)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              void commitInlineDescription(entry);
-            } else if (e.key === 'Escape') {
-              // Escape cancels unsaved inline editing
-              setEditingDescId(null);
-            }
-          }}
-          onClick={(e) => e.stopPropagation()}
-          style={{ width: '100%', fontSize: '13px' }}
-        />
-      );
-    }
-
+  const saveDescription = (entry: LibraryEntry) => {
+    const description = editingDescValue.trim();
+    setEditingDesc(null);
+    if (description !== (entry.description ?? '')) onSaveDescription({ entry, description }).catch((error: unknown) => setFeedbackError(error instanceof Error ? error.message : 'The description could not be saved. Try again.'));
+  };
+  /** Folders never have a description (Product §§11 and 12). */
+  const descriptionCell = (entry: LibraryEntry, inDetails = false) => {
+    const canEdit = getAllowedActions(entry).includes('edit_description');
+    if (!canEdit) return <span className="cw-ws-text" title={entry.description ?? undefined} data-testid={`library-desc-cell-${entry.inclusionId}`}>{entry.description}</span>;
+    if (editingDesc?.id === entry.inclusionId && editingDesc.inDetails === inDetails) return (
+      <Input autoFocus size="small" aria-label={`Edit description for ${entry.displayName}`} data-testid={`library-desc-input-${entry.inclusionId}`} value={editingDescValue}
+        onChange={(event) => setEditingDescValue(event.target.value)} onBlur={() => saveDescription(entry)} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => { event.stopPropagation(); if (event.key === 'Enter') saveDescription(entry); else if (event.key === 'Escape') setEditingDesc(null); }} />
+    );
     return (
-      <div
-        data-testid={`library-desc-cell-${entry.inclusionId}`}
-        onClick={(e) => {
-          if (!canEditDesc) return;
-          e.stopPropagation();
-          setEditingDescId(entry.inclusionId);
-          setEditingDescValue(entry.description ?? '');
-        }}
-        style={{
-          fontSize: '13px',
-          color: entry.description ? 'var(--cw-text-secondary)' : 'var(--cw-text-muted)',
-          cursor: canEditDesc ? 'text' : 'default',
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden'
-        }}
-      >
-        {entry.description || (canEditDesc ? 'Add description…' : '')}
-      </div>
+      <button type="button" className="cw-ws-text cw-ws-edit" data-empty={!entry.description} title={entry.description ?? undefined} data-testid={`library-desc-cell-${entry.inclusionId}`} onDoubleClick={(event) => event.stopPropagation()}
+        onClick={(event) => { event.stopPropagation(); setEditingDescValue(entry.description ?? ''); setEditingDesc({ id: entry.inclusionId, inDetails }); }}>{entry.description || 'Add description…'}</button>
     );
   };
 
-  const visibleSelectionIds = () => {
-    const ids: string[] = [];
-    const visit = (nodes: LibraryTreeNode[]) => {
-      for (const node of nodes) {
-        ids.push(node.entry.inclusionId);
-        if (node.entry.isDirectory && expandedKeys.has(node.key)) visit(node.children);
-      }
-    };
-    visit(tree);
-    return ids;
-  };
-
-  const selectLibraryRow = (event: React.MouseEvent<HTMLElement>, entry: LibraryEntry) => {
-    const id = entry.inclusionId;
-    if (event.shiftKey && lastSelectedId) {
-      const visible = visibleSelectionIds();
-      const start = visible.indexOf(lastSelectedId);
-      const end = visible.indexOf(id);
-      if (start >= 0 && end >= 0) {
-        setSelectedIds(new Set(visible.slice(Math.min(start, end), Math.max(start, end) + 1)));
-        return;
-      }
-    }
-    if (event.metaKey || event.ctrlKey || selecting) {
-      setSelectedIds((previous) => {
-        const next = new Set(previous);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      });
-    } else {
-      setSelectedIds(new Set([id]));
-    }
+  const chooseRow = (event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }, id: string) => {
+    const [a, b] = [rowIds.indexOf(lastSelectedId ?? ''), rowIds.indexOf(id)];
+    if (event.shiftKey && a >= 0 && b >= 0) { setSelectedIds(new Set(rowIds.slice(Math.min(a, b), Math.max(a, b) + 1))); return; }
+    if (event.metaKey || event.ctrlKey || selecting) setSelectedIds((previous) => { const next = new Set(previous); if (!next.delete(id)) next.add(id); return next; });
+    else setSelectedIds(new Set([id]));
     setLastSelectedId(id);
   };
-  const handleLibrarySelectionKey = (event: React.KeyboardEvent<HTMLElement>) =>
-    runSelectionShortcut(event, () => setSelectedIds(new Set(visibleSelectionIds())), () => setSelectedIds(new Set()));
 
   const canDragFiles = canManageSection && !isOffline && hasDesktopCompanion;
   const fileDrop = useFileDrop<LibraryEntry>((operation, entry, folder) => onMoveOrCopyEntry({
@@ -547,337 +443,98 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const dragSelection = (entry: LibraryEntry) =>
     selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && isReachable(item)) : [entry];
 
-  const renderTreeNodes = (nodes: LibraryTreeNode[]): React.ReactNode => {
-    const folders = nodes.filter((n) => n.entry.isDirectory);
-    const files = nodes.filter((n) => !n.entry.isDirectory);
-
+  const open = (entry: LibraryEntry) => { if (entry.isDirectory) openFolder(entry.inclusionId); else void handleAction('open', entry); };
+  /** What a row, a tile and a card answer to. */
+  const rowEvents = (entry: LibraryEntry, node?: LibraryTreeNode): React.HTMLAttributes<HTMLDivElement> => ({
+    ...fileDrop.source(canDragFiles && isReachable(entry), () => dragSelection(entry)),
+    ...(entry.isDirectory ? fileDrop.target(canDragFiles, entry) : {}),
+    ...(entry.isDirectory ? {} : longPress(entry)),
+    // On a phone there is no double click: a tap opens a folder, and shows the details of a file with Open in them.
+    onClick: (event) => { if (phone && !selecting) { if (entry.isDirectory) openFolder(entry.inclusionId); else setDetailsId(entry.inclusionId); } else chooseRow(event, entry.inclusionId); },
+    onDoubleClick: () => { if (!phone) open(entry); },
+    onContextMenu: (event) => {
+      event.preventDefault();
+      if (!selectedIds.has(entry.inclusionId)) setSelectedIds(new Set([entry.inclusionId]));
+      setContextMenu({ x: event.clientX, y: event.clientY, entry });
+    },
+    onKeyDown: (event) => {
+      if (event.target !== event.currentTarget || runSelectionShortcut(event, () => setSelectedIds(new Set(rowIds)), () => setSelectedIds(new Set()))) return;
+      if (runContextActionShortcut(event, () => buildMenuItems(entry), selectedIds.size <= 1)) return;
+      const anchor = contextMenuKeyboardAnchor(event);
+      if (anchor) { setContextMenu({ ...anchor, entry }); return; }
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'Enter') { event.preventDefault(); open(entry); }
+      else if (event.key === ' ') { event.preventDefault(); if (!entry.isDirectory) setDetailsId(entry.inclusionId); else if (node && !gallery && !searching) toggleFolder(node.key); }
+      else if (node && entry.isDirectory && !gallery && !searching && event.key === (expandedKeys.has(node.key) ? 'ArrowLeft' : 'ArrowRight')) { event.preventDefault(); toggleFolder(node.key); }
+    }
+  });
+  const rowProps = (entry: LibraryEntry, node?: LibraryTreeNode) => ({
+    'data-row': entry.inclusionId, 'data-testid': `library-${entry.isDirectory ? 'folder' : 'file'}-${entry.inclusionId}`, 'data-hidden-item': entry.hiddenFromSection || undefined, 'aria-selected': selectedIds.has(entry.inclusionId), ...rowEvents(entry, node)
+  });
+  const marks = (entry: LibraryEntry) => (
+    <>
+      {entry.hiddenFromSection ? <StatusPill>Hidden</StatusPill> : null}
+      {isReachable(entry) ? null : <StatusPill tone={entry.elsewhere ? 'neutral' : 'warning'}>{entry.elsewhere ? ELSEWHERE : 'Cannot be reached now'}</StatusPill>}
+    </>
+  );
+  const tools = (entry: LibraryEntry) => (
+    <div role={gallery ? undefined : 'gridcell'} className="cw-ws-tools" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+      {canPinEntry(entry) && onTogglePinEntry ? (
+        <PinToggle pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))} itemLabel={entry.displayName} visibility="reveal" testId={`library-pin-btn-${entry.inclusionId}`}
+          onToggle={() => onTogglePinEntry(entry, Boolean(pinnedEntryIds?.has(entry.inclusionId)))} />
+      ) : null}
+      <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${entry.displayName}`} items={buildMenuItems(entry)} />
+    </div>
+  );
+  /** Where a found item is, and which of two folders with one name this is. */
+  const whereIs = (entry: LibraryEntry) => [entry.connectionDisplayName, ...cleanPath(entry.relativePath).split('/').slice(0, -1)].filter((part) => part && part !== entry.displayName).join(' / ');
+  const countText = (node?: LibraryTreeNode) => {
+    const files = node?.children.filter((child) => !child.entry.isDirectory).length ?? 0, folders = (node?.children.length ?? 0) - files;
+    return [files ? `${files} ${files === 1 ? 'file' : 'files'}` : '', folders ? `${folders} ${folders === 1 ? 'folder' : 'folders'}` : ''].filter(Boolean).join(', ') || 'Empty folder';
+  };
+  const template = ['minmax(0, 3fr)', ...(showDescriptions ? ['minmax(0, 3fr)'] : []), ...(searching ? ['minmax(0, 2fr)'] : []), phone ? '48px' : '72px'].join(' ');
+  const renderRow = ({ entry, node, depth }: (typeof rows)[number]) => {
+    const indent = Math.min(depth * 22, 132);
+    const expanded = Boolean(node && !searching && expandedKeys.has(node.key));
+    if (entry.isDirectory) return (
+      <div key={entry.inclusionId} role="row" aria-level={depth + 1} aria-expanded={searching ? undefined : expanded} className="cw-pinnable-row cw-ws-folder cw-virtual-row" data-depth={Math.min(depth, 2)} {...rowProps(entry, node)}>
+        <div role="gridcell" className="cw-ws-name" style={{ '--cw-indent': `${indent}px`, paddingInlineStart: indent } as React.CSSProperties}>
+          {searching || !node ? <span className="cw-fold" /> : (
+            <AntButton type="text" size="small" className="cw-fold" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${entry.displayName}`} onClick={(event) => { event.stopPropagation(); toggleFolder(node.key); }} onDoubleClick={(event) => event.stopPropagation()}><ChevronIcon expanded={expanded} size={12} /></AntButton>
+          )}
+          <FolderMark />
+          <span title={entry.displayName}>{entry.displayName}</span>
+          {marks(entry)}
+        </div>
+        <div role="gridcell" className="cw-ws-count"><OpenButton name={entry.displayName} onOpen={() => openFolder(entry.inclusionId)} /><span>{searching || node?.hasDuplicateNameAtLevel ? whereIs(entry) || countText(node) : countText(node)}</span></div>
+        {tools(entry)}
+      </div>
+    );
     return (
-      <>
-        {folders.map((node) => {
-          const isExpanded = expandedKeys.has(node.key);
-          const menuItems = buildMenuItems(node.entry);
-          return (
-            <div key={node.key} data-testid={`library-folder-${node.entry.inclusionId}`}>
-              <div
-                className="cw-pinnable-row"
-                role="treeitem"
-                aria-expanded={isExpanded}
-                aria-level={node.depth + 1}
-                aria-label={node.entry.displayName}
-                data-row={node.entry.inclusionId}
-                aria-selected={selectedIds.has(node.entry.inclusionId)}
-                onClick={(event) => selectLibraryRow(event, node.entry)}
-                onDoubleClick={() => toggleFolder(node.key)}
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget || handleLibrarySelectionKey(event)) return;
-                  if (runContextActionShortcut(event, () => buildMenuItems(node.entry), selectedIds.size <= 1)) return;
-                  const anchor = contextMenuKeyboardAnchor(event);
-                  if (anchor) setContextMenu({ ...anchor, entry: node.entry });
-                  else if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); toggleFolder(node.key); }
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setContextMenu({ x: e.clientX, y: e.clientY, entry: node.entry });
-                }}
-                {...fileDrop.source(canDragFiles && isReachable(node.entry), () => dragSelection(node.entry))}
-                {...fileDrop.target(canDragFiles, node.entry)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '8px 10px',
-                  paddingLeft: `${10 + node.depth * 20}px`,
-                  borderRadius: 'var(--cw-radius-sm)',
-                  background: 'transparent',
-                  border: '1px solid transparent',
-                  cursor: 'pointer'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <AntButton type="text" aria-label={isExpanded ? `Collapse ${node.entry.displayName}` : `Expand ${node.entry.displayName}`} onClick={(e) => {
-                      e.stopPropagation();
-                      toggleFolder(node.key);
-                    }}>
-                    <ChevronIcon expanded={isExpanded} size={12} />
-                  </AntButton>
-                  <FolderIcon size={16} />
-                  <strong style={{ fontSize: '14px' }}>{node.entry.displayName}</strong>
-                  {!isReachable(node.entry) ? (
-                    <StatusPill tone={node.entry.elsewhere ? 'neutral' : 'warning'}>{node.entry.elsewhere ? ELSEWHERE : 'Last seen contents'}</StatusPill>
-                  ) : null}
-                </div>
-                <div
-                  style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {canPinEntry(node.entry) && onTogglePinEntry ? (
-                    <PinToggle
-                      pinned={Boolean(pinnedEntryIds?.has(node.entry.inclusionId))}
-                      itemLabel={node.entry.displayName}
-                      visibility="reveal"
-                      testId={`library-pin-btn-${node.entry.inclusionId}`}
-                      onToggle={() => onTogglePinEntry(node.entry, Boolean(pinnedEntryIds?.has(node.entry.inclusionId)))}
-                    />
-                  ) : null}
-                  {menuItems.length > 0 ? (
-                    <PopoverMenu
-                      triggerLabel="⋯"
-                      inRow
-                      ariaLabel={`Actions for ${node.entry.displayName}`}
-                      items={menuItems}
-                    />
-                  ) : null}
-                </div>
-              </div>
-              {isExpanded ? (
-                <div role="group">
-                  {node.children.length === 0 ? (
-                    <div
-                      style={{
-                        padding: '6px 10px',
-                        paddingLeft: `${36 + (node.depth + 1) * 20}px`,
-                        fontSize: '12px',
-                        color: 'var(--cw-text-secondary)'
-                      }}
-                    >
-                      Empty folder
-                    </div>
-                  ) : (
-                    renderTreeNodes(node.children)
-                  )}
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-
-        {/* Files: List view (default, ~44px thumbnail + Description) OR Gallery view (one predictable larger card size) */}
-        {files.length > 0 ? (
-          preferences.layout === 'gallery' ? (
-            <div
-              data-testid="library-gallery-grid"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-                gap: '12px',
-                padding: '8px 10px',
-                paddingLeft: `${10 + (files[0]?.depth ?? 0) * 20}px`
-              }}
-            >
-              {files.map((node) => {
-                const { entry } = node;
-                const isSelected = selectedIds.has(entry.inclusionId);
-                const menuItems = buildMenuItems(entry);
-                return (
-                  <div
-                    key={node.key}
-                    className="cw-pinnable-row cw-virtual-row"
-                    data-testid={`library-file-${entry.inclusionId}`}
-                    role="treeitem"
-                    aria-label={entry.displayName}
-                    aria-selected={isSelected}
-                    data-row={entry.inclusionId}
-                    {...fileDrop.source(canDragFiles && isReachable(entry), () => dragSelection(entry))}
-                    onClick={(event) => { if (phone && !selecting) setDetailsEntry(entry); else selectLibraryRow(event, entry); }}
-                  {...longPress(entry)}
-                    onDoubleClick={() => void handleAction('open', entry)}
-                    onKeyDown={(e) => {
-                      if (e.target !== e.currentTarget || handleLibrarySelectionKey(e)) return;
-                      if (runContextActionShortcut(e, () => buildMenuItems(entry), selectedIds.size <= 1)) return;
-                      const anchor = contextMenuKeyboardAnchor(e);
-                      if (anchor) {
-                        setContextMenu({ ...anchor, entry });
-                        return;
-                      }
-                      if (e.key === 'Enter') void handleAction('open', entry);
-                    else if (e.key === ' ') { e.preventDefault(); setDetailsEntry(entry); }
-                    }}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setContextMenu({ x: e.clientX, y: e.clientY, entry });
-                    }}
-                    style={{
-                      border: `1px solid ${isSelected ? 'var(--cw-accent-primary)' : 'var(--cw-border-subtle)'}`,
-                      borderRadius: 'var(--cw-radius-md)',
-                      padding: '10px',
-                      background: 'var(--cw-bg-canvas)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <div
-                      style={{
-                        height: '110px',
-                        borderRadius: 'var(--cw-radius-sm)',
-                        background: 'var(--cw-bg-subtle)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '26px',
-                        fontWeight: 600,
-                        color: 'var(--cw-text-secondary)'
-                      }}
-                    >
-                      {thumbnailBadge(entry.displayName, false)}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-                      <span
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: 500,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap'
-                        }}
-                      >
-                        {entry.displayName}
-                      </span>
-                      <div
-                        style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {canPinEntry(entry) && onTogglePinEntry ? (
-                          <PinToggle
-                            pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))}
-                            itemLabel={entry.displayName}
-                            visibility="reveal"
-                            testId={`library-pin-btn-${entry.inclusionId}`}
-                            onToggle={() => onTogglePinEntry(entry, Boolean(pinnedEntryIds?.has(entry.inclusionId)))}
-                          />
-                        ) : null}
-                        <PopoverMenu
-                          triggerLabel="⋯"
-                          inRow
-                          ariaLabel={`Actions for ${entry.displayName}`}
-                          items={menuItems}
-                        />
-                      </div>
-                    </div>
-                    {renderDescriptionCell(entry)}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            files.map((node) => {
-              const { entry } = node;
-              const isSelected = selectedIds.has(entry.inclusionId);
-              const menuItems = buildMenuItems(entry);
-              return (
-                <div
-                  key={node.key}
-                  className="cw-pinnable-row cw-virtual-row"
-                  data-testid={`library-file-${entry.inclusionId}`}
-                  role="treeitem"
-                  aria-level={node.depth + 1}
-                  aria-label={entry.displayName}
-                  aria-selected={isSelected}
-                  data-row={entry.inclusionId}
-                  {...fileDrop.source(canDragFiles && isReachable(entry), () => dragSelection(entry))}
-                  onClick={(event) => { if (phone && !selecting) setDetailsEntry(entry); else selectLibraryRow(event, entry); }}
-                  {...longPress(entry)}
-                  onDoubleClick={() => void handleAction('open', entry)}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget || handleLibrarySelectionKey(e)) return;
-                      if (runContextActionShortcut(e, () => buildMenuItems(entry), selectedIds.size <= 1)) return;
-                    const anchor = contextMenuKeyboardAnchor(e);
-                    if (anchor) {
-                      setContextMenu({ ...anchor, entry });
-                      return;
-                    }
-                    if (e.key === 'Enter') void handleAction('open', entry);
-                    else if (e.key === ' ') { e.preventDefault(); setDetailsEntry(entry); }
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setContextMenu({ x: e.clientX, y: e.clientY, entry });
-                  }}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: showDescriptions
-                      ? 'minmax(200px, 1.2fr) minmax(180px, 1.5fr) auto'
-                      : '1fr auto',
-                    alignItems: 'center',
-                    gap: '12px',
-                    padding: '8px 10px',
-                    paddingLeft: `${26 + node.depth * 20}px`,
-                    borderRadius: 'var(--cw-radius-sm)',
-                    background: isSelected ? 'var(--cw-selection-bg)' : 'transparent',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                    {/* Small ~44px thumbnail immediately beside actual filename */}
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        width: '44px',
-                        height: '44px',
-                        flexShrink: 0,
-                        borderRadius: 'var(--cw-radius-sm)',
-                        background: 'var(--cw-bg-subtle)',
-                        border: '1px solid var(--cw-border-subtle)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        color: 'var(--cw-text-secondary)'
-                      }}
-                    >
-                      {thumbnailBadge(entry.displayName, false)}
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontSize: '14px',
-                          fontWeight: 500,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap'
-                        }}
-                      >
-                        {entry.displayName}
-                      </div>
-                      {node.hasDuplicateNameAtLevel ? (
-                        <div style={{ fontSize: '11px', color: 'var(--cw-text-secondary)' }}>
-                          {entry.connectionDisplayName}
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                  {showDescriptions ? renderDescriptionCell(entry) : null}
-                  <div
-                    style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {canPinEntry(entry) && onTogglePinEntry ? (
-                      <PinToggle
-                        pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))}
-                        itemLabel={entry.displayName}
-                        visibility="reveal"
-                        testId={`library-pin-btn-${entry.inclusionId}`}
-                        onToggle={() => onTogglePinEntry(entry, Boolean(pinnedEntryIds?.has(entry.inclusionId)))}
-                      />
-                    ) : null}
-                    <PopoverMenu
-                      triggerLabel="⋯"
-                      inRow
-                      ariaLabel={`Actions for ${entry.displayName}`}
-                      items={menuItems}
-                    />
-                  </div>
-                </div>
-              );
-            })
-          )
-        ) : null}
-      </>
+      <div key={entry.inclusionId} role="row" aria-level={depth + 1} className="cw-pinnable-row cw-ws-row cw-virtual-row" style={{ gridTemplateColumns: template }} {...rowProps(entry, node)}>
+        <div role="gridcell" className="cw-ws-name" style={{ '--cw-indent': `${indent}px`, paddingInlineStart: indent + 28 } as React.CSSProperties}>
+          <FileTypeIcon name={entry.displayName} />
+          <span title={entry.displayName}>{entry.displayName}</span>
+          {node?.hasDuplicateNameAtLevel && !searching ? <small className="cw-quiet">{entry.connectionDisplayName}</small> : null}
+          {marks(entry)}
+        </div>
+        {showDescriptions ? <div role="gridcell">{descriptionCell(entry)}</div> : null}
+        {searching ? <div role="gridcell" className="cw-ws-text" title={whereIs(entry)}>{whereIs(entry)}</div> : null}
+        {tools(entry)}
+      </div>
     );
   };
-
+  const renderCard = ({ entry, node }: (typeof rows)[number]) => (
+    <div key={entry.inclusionId} role="row" className="cw-pinnable-row cw-virtual-row cw-lib-card" {...rowProps(entry, node)}>
+      <div role="gridcell">
+        <FilePicture name={entry.displayName} read={onReadFile && isReachable(entry) ? () => onReadFile(entry) : undefined}><FileTypeIcon name={entry.displayName} size={40} /></FilePicture>
+        <div className="cw-lib-card-name"><strong title={entry.displayName}>{entry.displayName}</strong>{tools(entry)}</div>
+        {marks(entry)}
+        {searching ? <span className="cw-quiet">{whereIs(entry)}</span> : null}
+        {preferences.showDescriptions ? descriptionCell(entry) : null}
+      </div>
+    </div>
+  );
 
   const press = useRef<number | undefined>(undefined);
   /** A long press starts choosing several files, as in the phone's own file app. */
@@ -890,25 +547,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     onTouchMove: () => window.clearTimeout(press.current), onTouchEnd: () => window.clearTimeout(press.current), onTouchCancel: () => window.clearTimeout(press.current)
   });
   useEffect(() => () => window.clearTimeout(press.current), []);
-  const keys = useRowKeys((row, event) => {
-    const id = row.dataset.row!;
-    if (event.shiftKey && lastSelectedId) {
-      const ids = visibleSelectionIds();
-      const [a, b] = [ids.indexOf(lastSelectedId), ids.indexOf(id)];
-      setSelectedIds(new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1)));
-    } else { setSelectedIds(new Set([id])); setLastSelectedId(id); }
-  });
+  const keys = useRowKeys((row, event) => chooseRow({ shiftKey: event.shiftKey, ctrlKey: false, metaKey: false }, row.dataset.row!), gallery);
   const shown = useRef<string | null>(null);
   useEffect(() => {
     if (!focusId || shown.current === focusId || !entries.some((e) => e.inclusionId === focusId)) return;
     shown.current = focusId;
-    const path: string[] = [];
-    const walk = (nodes: LibraryTreeNode[], above: string[]): boolean => nodes.some((n) => {
-      if (n.entry.inclusionId === focusId) { path.push(...above); return true; }
-      return walk(n.children, [...above, n.key]);
-    });
-    walk(tree, []);
-    setExpandedKeys((prev) => new Set([...prev, ...path]));
     setSelectedIds(new Set([focusId]));
     setLastSelectedId(focusId);
     window.setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(focusId)}"]`)?.scrollIntoView({ block: 'center' }), 60);
@@ -916,87 +559,44 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const places = useMemo(() => (transfer || newFolder ? folderPlaces(entries, connections, (e) => e.physicalIdentityId) : []), [transfer, newFolder, entries, connections]);
   const placeOf = (entry: LibraryEntry): FilePlace => ({ connectionId: entry.connectionId, identityId: entry.physicalIdentityId, path: entry.relativePath, name: entry.displayName });
   const makeFolder = (parent: FilePlace, name: string) => onNewFolder({ destinationConnectionId: parent.connectionId, parentIdentityId: parent.identityId, folderName: name });
-  const chosen = entries.filter((e) => selectedIds.has(e.inclusionId) && !e.isDirectory);
+  const chosen = rows.map((row) => row.entry).filter((e) => selectedIds.has(e.inclusionId) && !e.isDirectory);
   const allowedForAll = (action: LibraryActionKind) => chosen.every((e) => getAllowedActions(e).includes(action));
 
-  const menuEntry = contextMenu ? entries.find((entry) => entry.inclusionId === contextMenu.entry.inclusionId) : undefined;
+  const menuEntry = byId(contextMenu?.entry.inclusionId);
+  const details = byId(detailsId);
+  const Title = scope === 'organisation_library' ? 'h1' : 'h2';
 
   return (
     <div
       data-testid={scope === 'organisation_library' ? 'org-library-view' : 'project-library-view'}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-        {scope === 'organisation_library' ? <h1>{heading}</h1> : <h2 className="cw-page-title">{heading}</h2>}
-        {isOffline ? (
-          <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill>
-        ) : null}
-      </div>
-
-      {/* Search Library… + Conditional Needs Attention (n) */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 260px', maxWidth: '420px' }}>
-          <Input
-            type="search"
-            aria-label={`Search ${heading}`}
-            data-testid="library-search-input"
-            placeholder={`Search ${heading}`}
-            value={searchQuery}
-            onChange={(e) => {
-              if (!searchQuery && e.target.value && typeof window !== 'undefined') {
-                savedScrollYRef.current = window.scrollY;
-              }
-              setSearchQuery(e.target.value);
-              if (!e.target.value && typeof window !== 'undefined') {
-                setTimeout(() => window.scrollTo(0, savedScrollYRef.current), 0);
-              }
-            }}
-            style={{ width: '100%', fontSize: '13px' }}
-          />
-          {searchQuery ? (
-            <Button variant="ghost" onClick={() => setSearchQuery('')}>
-              Clear
-            </Button>
-          ) : null}
-        </div>
-
-        {/* Needs Attention (n) appears ONLY when actionable issues exist */}
-        {needsAttention.count > 0 ? (
-          <Button
-            variant={needsAttentionActive ? 'primary' : 'secondary'}
-            data-testid="library-needs-attention-btn"
-            onClick={() => setNeedsAttentionActive((v) => !v)}
-          >
-            Needs Attention ({needsAttention.count})
-          </Button>
-        ) : null}
-      </div>
-
-      <div className="cw-page-toolbar">
+      <div className="cw-page-toolbar cw-lib-head">
+        <Title className="cw-page-title">{heading}</Title>
+        <FindField label={`Search ${heading}`} testId="library-search-input" value={searchQuery} onChange={setSearchQuery} />
         {canManageSection ? (
-          <>
-            <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="library-add-btn" align="start" disabled={isOffline || !hasDesktopCompanion}
-              ariaLabel={hasDesktopCompanion ? 'Add files or a folder' : 'Add files or a folder. Works in the desktop app'} items={[
-                { id: 'add-files', label: 'Add Files', onSelect: () => void onAddFiles() },
-                { id: 'add-folder', label: 'Add Folder', onSelect: () => void onAddFolder() },
-                ...(phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: null }) }] : [])
-              ]} />
-            {phone ? null : <Button disabled={isOffline || !hasDesktopCompanion} data-testid="library-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
-          </>
+          <AddFilesButton primary testId="library-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
+            more={[{ id: 'new-folder', group: 'new', label: inside ? `New Folder in ${inside.entry.displayName}` : 'New Folder', onSelect: () => setNewFolder({ parent: inside && isReachable(inside.entry) ? inside.entry : null }) }]} />
         ) : null}
-        <ViewPanel align="start" ariaLabel="Layout, sort and show" testId="library-view-btn">
-          <SegmentedControl mode="group" ariaLabel="Library layout" value={preferences.layout} onChange={(layout) => void onUpdatePreferences({ layout })} options={[{ id: 'list', label: 'List' }, { id: 'gallery', label: 'Gallery' }]} />
-          <ViewSelect label="Sort by" value={preferences.sortBy} onChange={(sortBy) => void onUpdatePreferences({ sortBy: sortBy as LibrarySortOption })} options={[['name_asc', 'Name A to Z'], ['name_za', 'Name Z to A'], ['date_modified', 'Newest change first'], ['file_type', 'Kind of file']]} />
-          <ViewHeading>Show</ViewHeading>
-          <Checkbox checked={preferences.showDescriptions} onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })}>Descriptions</Checkbox>
-          {canManageSection ? <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReload(e.target.checked); }}>Hidden items</Checkbox> : null}
+        <ViewPanel plain align="start" ariaLabel="View" testId="library-view-btn">
+          <LayoutChoice value={gallery ? 'tiles' : 'details'} onChange={(mode) => void onUpdatePreferences({ layout: mode === 'tiles' ? 'gallery' : 'list' })} />
+          <ViewChoice heading="Sort" value={preferences.sortBy} options={SORTS.map((sort) => ({ ...sort, testId: `sort-${sort.id}` }))} onChange={(sortBy) => void onUpdatePreferences({ sortBy })} />
+          <div className="cw-view-group">
+            <ViewHeading>Show</ViewHeading>
+            <Checkbox checked={preferences.showDescriptions} onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })}>Descriptions</Checkbox>
+            {canManageSection ? <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReload(e.target.checked); }}>Hidden items</Checkbox> : null}
+          </div>
         </ViewPanel>
-        {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+        {canManageSection ? <PopoverMenu triggerLabel="⋯" align="start" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+        {needsAttention.count > 0 ? (
+          <Button variant={needsAttentionActive ? 'primary' : 'secondary'} data-testid="library-needs-attention-btn" onClick={() => setNeedsAttentionActive((v) => !v)}>Needs Attention ({needsAttention.count})</Button>
+        ) : null}
+        {isOffline ? <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill> : null}
       </div>
+      {scope === 'project_library' ? <p className="cw-note" style={{ margin: 0 }}>Only for this Project. What the whole studio reuses is in Library, in the top bar.</p> : null}
 
       <FileProblems message={feedbackError} failures={failures} onDismiss={() => { setFeedbackError(null); setFailures(null); }} />
 
-      {/* Main Content: Needs Attention Filter OR Search Results OR Continuous Real-Folder Hierarchy */}
       {needsAttentionActive ? (
         <div
           data-testid="library-needs-attention-panel"
@@ -1057,119 +657,42 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </div>
           ))}
         </div>
-      ) : searchQuery.trim() ? (
-        <div
-          data-testid="library-search-results"
-          style={{
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-lg)',
-            padding: 'var(--cw-space-4)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px'
-          }}
-        >
-          <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            {searchResults.length} matching {searchResults.length === 1 ? 'item' : 'items'} in {heading}
-          </div>
-          {searchResults.map((entry) => (
-            <div
-              key={entry.inclusionId}
-              onDoubleClick={() => void handleAction('open', entry)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                padding: '8px',
-                borderRadius: 'var(--cw-radius-sm)',
-                border: '1px solid var(--cw-border-subtle)'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: 'var(--cw-radius-sm)',
-                    background: 'var(--cw-bg-subtle)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '12px'
-                  }}
-                >
-                  {thumbnailBadge(entry.displayName, entry.isDirectory)}
-                </div>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: 500 }}>{entry.displayName}</div>
-                  {entry.description ? (
-                    <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{entry.description}</div>
-                  ) : null}
-                  {entry.storageLocationLabel ? (
-                    <div style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>
-                      {entry.storageLocationLabel}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-              {!entry.isDirectory ? (
-                <Button variant="ghost" onClick={() => void handleAction('open', entry)}>
-                  Open
-                </Button>
-              ) : null}
-            </div>
-          ))}
-        </div>
+      ) : entries.length === 0 && loadState !== 'ready' ? (
+        <ListStatus state={loadState} label="Library files" columns={2} onRetry={() => void onReload(false)} />
+      ) : tree.length === 0 ? (
+        <ContextualState kind="empty" title={`${heading} is empty`}
+          message={`${scope === 'organisation_library' ? 'Materials, details and templates for the whole studio show here. Everyone can use them in their Projects.' : 'References that belong to this Project show here.'}${canManageSection ? ' Your files stay where they are.' : ' An Admin or Owner adds them.'}`}
+          action={canManageSection && !isOffline && hasDesktopCompanion ? <Button onClick={() => void onAddFolder()}>Add Folder</Button> : undefined} />
+      ) : missing && !searching ? (
+        <ContextualState kind="unavailable" headingLevel={2} title="This folder is not here any more" message="It was moved, renamed or hidden, or you can no longer open it." action={<Button onClick={() => openFolder(null)}>Go to {heading}</Button>} />
       ) : (
-        <div
-          role="tree"
-          aria-multiselectable
-          aria-label={heading}
-          {...keys}
-          style={{
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-lg)',
-            padding: 'var(--cw-space-3)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '2px'
-          }}
-        >
-          {preferences.layout === 'list' && tree.length > 0 ? (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: showDescriptions
-                  ? 'minmax(200px, 1.2fr) minmax(180px, 1.5fr) auto'
-                  : '1fr auto',
-                padding: '6px 10px',
-                borderBottom: '1px solid var(--cw-border-subtle)',
-                fontSize: '12px',
-                fontWeight: 600,
-                color: 'var(--cw-text-secondary)'
-              }}
-            >
-              <span>Name</span>
-              {showDescriptions ? <span>Description</span> : null}
-              <span />
-            </div>
-          ) : null}
-          {fileDrop.dialog}
-          {entries.length === 0 && loadState !== 'ready' ? (
-            <ListStatus state={loadState} label="Library files" columns={2} onRetry={() => void onReload(false)} />
-          ) : tree.length === 0 ? (
-            <ContextualState kind="empty" title={`${heading} is empty`} message={`${scope === 'organisation_library' ? 'Materials, details and references for the whole studio show here.' : 'References that belong to this Project show here.'}${canManageSection && !hasDesktopCompanion ? ' Add them in the desktop app. A browser cannot reach folders on your computer.' : ''}`}
-              action={canManageSection && !isOffline && hasDesktopCompanion ? <Button onClick={() => void onAddFolder()}>Add Folder</Button> : undefined} />
+        <div className={gallery ? 'cw-tiles' : 'cw-ws-list cw-lib-list'} role={gallery ? 'grid' : 'treegrid'} aria-multiselectable aria-label={searching ? `Found in ${heading}` : inside ? `${inside.entry.displayName} files` : heading} {...keys}>
+          {searching ? <p role="status" className="cw-note cw-lib-found">{rows.length === 1 ? '1 item' : `${rows.length} items`} found in {heading}</p> : null}
+          {gallery ? (
+            <>
+              {rows.some((row) => row.entry.isDirectory) ? (
+                <div className="cw-tile-grid" role="presentation">
+                  {rows.filter((row) => row.entry.isDirectory).map(({ entry, node }) => (
+                    <ExplorerTile key={entry.inclusionId} id={entry.inclusionId} kind="folder" name={entry.displayName} icon={<FolderMark size={40} />} note={searching ? whereIs(entry) || countText(node) : countText(node)} marks={marks(entry)} tools={tools(entry)} {...rowProps(entry, node)} />
+                  ))}
+                </div>
+              ) : null}
+              <div className="cw-lib-cards" role="presentation" data-testid="library-gallery-grid">{rows.filter((row) => !row.entry.isDirectory).map(renderCard)}</div>
+            </>
           ) : (
-            renderTreeNodes(tree)
+            <>
+              {rows.length ? (
+                <ColumnHeads template={template} sortBy={preferences.sortBy === 'name_za' ? 'name_asc' : preferences.sortBy} direction={preferences.sortBy === 'name_za' ? 'desc' : 'asc'} onSort={(_by, direction) => void onUpdatePreferences({ sortBy: direction === 'desc' ? 'name_za' : 'name_asc' })}
+                  columns={[{ id: 'name', label: 'Name', sort: 'name_asc', width: 0 }, ...(showDescriptions ? [{ id: 'description', label: 'Description', width: 0 }] : []), ...(searching ? [{ id: 'place', label: 'Folder', width: 0 }] : [])]} />
+              ) : null}
+              {rows.map(renderRow)}
+            </>
           )}
+          {!rows.length ? <p className="cw-ws-none">{searching ? <>Nothing here matches. <Button variant="ghost" onClick={() => setSearchQuery('')}>Clear search</Button></> : 'This folder is empty.'}</p> : null}
         </div>
       )}
+      {fileDrop.dialog}
 
-      {/* Right-click context menu */}
       <ContextMenu
         open={Boolean(menuEntry)}
         ariaLabel="Library item actions"
@@ -1179,24 +702,31 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         onClose={() => setContextMenu(null)}
       />
 
-      {detailsEntry ? (
-        <FileDetails testId="library-details" rowId={detailsEntry.inclusionId} name={detailsEntry.displayName} onClose={() => setDetailsEntry(null)}
+      {details ? (
+        <FileDetails testId="library-details" rowId={details.inclusionId} name={details.displayName} onClose={() => { setDetailsId(null); setEditingDesc(null); }}
           onStep={(by) => {
-            const files = visibleSelectionIds().map((id) => entries.find((e) => e.inclusionId === id)!).filter((e) => !e.isDirectory);
-            const next = files[files.findIndex((e) => e.inclusionId === detailsEntry.inclusionId) + by];
-            if (next) { setDetailsEntry(next); setSelectedIds(new Set([next.inclusionId])); setLastSelectedId(next.inclusionId); }
+            const files = rows.map((row) => row.entry).filter((e) => !e.isDirectory);
+            const next = files[files.findIndex((e) => e.inclusionId === details.inclusionId) + by];
+            if (next) { setDetailsId(next.inclusionId); setSelectedIds(new Set([next.inclusionId])); setLastSelectedId(next.inclusionId); }
           }}
           rows={[
-            ['Description', detailsEntry.description],
-            ['Where it is', detailsEntry.availability === 'permission_revoked' || detailsEntry.availability === 'provider_permission_revoked' ? 'You cannot open this place' : detailsEntry.storageLocationLabel ?? detailsEntry.connectionDisplayName],
-            ['Kind', detailsEntry.fileType ?? inferDocumentFileType(detailsEntry.displayName, detailsEntry.isDirectory)],
-            ...(detailsEntry.isDirectory ? [] : [['Size', fileSizeText(detailsEntry.fileSizeBytes)] as const]),
-            ['Modified date', detailsEntry.lastModifiedAt ? formatDateTime(detailsEntry.lastModifiedAt) : 'Not known']
+            ...(details.isDirectory ? [] : [['Description', getAllowedActions(details).includes('edit_description') ? descriptionCell(details, true) : details.description] as const]),
+            ['Where it is', details.availability === 'permission_revoked' || details.availability === 'provider_permission_revoked' ? 'You cannot open this place' : details.storageLocationLabel ?? details.connectionDisplayName],
+            ['Kind', details.isDirectory ? 'Folder' : details.fileType ?? inferDocumentFileType(details.displayName, false)],
+            ...(details.isDirectory ? [['Holds', countText(nodeById.get(details.inclusionId))] as const] : [['Size', fileSizeText(details.fileSizeBytes)] as const]),
+            ['Modified date', details.lastModifiedAt ? formatDateTime(details.lastModifiedAt) : 'Not known']
           ]}
-          actions={getAllowedActions(detailsEntry).includes('open') ? <Button variant="primary" onClick={() => { const entry = detailsEntry; setDetailsEntry(null); void handleAction('open', entry); }}>Open File</Button> : undefined} />
+          preview={details.isDirectory ? undefined : <FilePreview key={details.inclusionId} name={details.displayName} read={onReadFile && isReachable(details) ? () => onReadFile(details) : undefined} />}
+          actions={
+            <>
+              {canUse(details) ? <Button onClick={() => { setDetailsId(null); useInProject([details]); }}>{scope === 'organisation_library' ? 'Use in a Project' : 'Copy to Files'}</Button> : null}
+              {details.isDirectory || getAllowedActions(details).includes('open') ? <Button variant="primary" onClick={() => { setDetailsId(null); open(details); }}>Open</Button> : null}
+            </>
+          } />
       ) : null}
       {chosen.length > 1 || (selecting && chosen.length) ? (
         <SelectionBar count={chosen.length} noun="file" onClear={() => { setSelectedIds(new Set()); setSelecting(false); }}>
+          {onCopyToProject && !desktopApp && chosen.every(canUse) ? <Button variant="primary" onClick={() => useInProject(chosen)}>{scope === 'organisation_library' ? 'Use in a Project' : 'Copy to Files'}</Button> : null}
           {hasDesktopCompanion && allowedForAll('cut') ? <Button onClick={() => setTransfer({ operation: 'move', files: chosen })}>Move</Button> : null}
           {hasDesktopCompanion && allowedForAll('copy') ? <Button onClick={() => setTransfer({ operation: 'copy', files: chosen })}>Copy</Button> : null}
           {allowedForAll('hide_from_library') ? <Button onClick={() => void setHidden(chosen, true)}>Hide</Button> : null}
@@ -1224,6 +754,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           onForget={(source) => onForgetSource(source.connectionId)} />
       ) : null}
       {locateTarget ? <LocateDialog name={locateTarget.displayName} onLocate={(replace) => onLocateSource(locateTarget.physicalIdentityId, replace)} onClose={() => setLocateTarget(null)} /> : null}
+      {onDesktop && desktopApp ? (
+        <DesktopOnlyDialog title={onDesktop.what === 'use' ? `Use “${onDesktop.entry.displayName}” in a Project` : `Change “${onDesktop.entry.displayName}”`} app={{ ...desktopApp, link: appLink?.(onDesktop.entry) ?? desktopApp.link }} onClose={() => setOnDesktop(null)}
+          text={onDesktop.what === 'use' ? 'The desktop app makes the copy, because a browser cannot reach your files. The file in the Library stays as it is.' : 'You rename, move and delete files in the desktop app. A browser cannot reach the files in your storage.'} />
+      ) : null}
       {elsewhere && appLink ? <OpenElsewhereDialog file={elsewhere} appLink={appLink(elsewhere)} onClose={() => setElsewhere(null)} /> : null}
     </div>
   );

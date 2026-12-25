@@ -58,6 +58,9 @@ test('Chat page: one list, pins on top, one click to start, actions on a message
   await say(page, benChat, 'Morning Ben, did the stone samples come?');
   await say(ben.page, benChat, 'Yes, three of them. The grey one is the closest to the drawing, and it costs a little less than the one we had in the first list, so I would take it.');
   await say(ben.page, benChat, 'I put them on your desk.');
+  // The open chat counts as read once the server knows. Only then does the count of the others mean something.
+  await expect(page.getByTestId('chat-message').filter({ hasText: 'on your desk' })).toBeVisible();
+  await expect.poll(async () => ((await (await page.request.get('/v1/chat/unread')).json()) as { unread: number }).unread).toBe(0);
   const project = await post<{ id: string }>(page, '/v1/chat/conversations', { kind: 'project', projectId });
   await say(ben.page, project.id, 'The ground floor plan is ready.');
   await say(gita.page, gitaChat, 'Can we move the site visit to 4 pm?');

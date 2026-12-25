@@ -37,6 +37,7 @@ import {
   DEFAULT_PROJECT_DOCUMENTS_PREFERENCES,
   LibraryConnectionSummary,
   LibraryEntry,
+  buildLibraryTree,
   LibraryViewPreferences,
   NotesViewPreferences,
   OrganisationLifecycle,
@@ -164,6 +165,8 @@ import {
   ProjectTeamWorkspace,
   ProjectsBrowserView,
   folderTrail,
+  libraryTrail,
+  onlyLibraryFolder,
   leaveGuard,
   type PageNavProps,
   type ProjectFacts,
@@ -351,6 +354,7 @@ const NOT_ANSWERED = 'I cannot verify that from the available information.';
 interface FilesPlace { id: string; projectId: string | null; name: string; scope: 'work_space' | 'personal_workspace'; access: 'view' | 'edit' | 'full'; lifecycle: 'active' | 'archived' | 'trashed' }
 
 /** The same page and file in the desktop app. It carries identifiers only, never a name or a path. */
+const NO_LIBRARY: LibraryEntry[] = [];
 const appLink = (route: WorkspaceRoute) => (entry: { inclusionId: string }) =>
   `creativeworkos://open${pathOfRoute({ ...route, folder: undefined, ...(route.view === 'project' || route.view === 'library' || route.view === 'workspace' ? { item: entry.inclusionId } : {}) } as WorkspaceRoute)}`;
 
@@ -3785,7 +3789,13 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     await hydrateFromBrowserStore();
   };
 
-  const openFolders = (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen) || route.view === 'workspace' ? folderTrail(workSpaceEntries, workSpaceConnections, route.folder) : [];
+  const libraryHere = route.view === 'library' ? { folder: route.folder, item: route.item, entries: orgLibraryEntries }
+    : route.view === 'project' && route.destination === 'project_library' && !route.dashboardOpen ? { folder: route.folder, item: route.item, entries: projectLibraryEntriesByProj[route.projectId] ?? NO_LIBRARY } : null;
+  const libraryTree = useMemo(() => buildLibraryTree(libraryHere?.entries ?? NO_LIBRARY, 'name_asc', Boolean(libraryHere?.folder)), [libraryHere?.entries, Boolean(libraryHere?.folder)]);
+  const openFolders = (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen) || route.view === 'workspace' ? folderTrail(workSpaceEntries, workSpaceConnections, route.folder)
+    : libraryHere ? libraryTrail(libraryTree, libraryHere).map((node) => ({ id: node.entry.inclusionId, name: node.entry.displayName })) : [];
+  /** The one folder of a Library, open without a click. It is named in the path, and is no step of its own for Back. */
+  const onlyFolder = libraryHere && !openFolders.length ? onlyLibraryFolder(libraryTree) : undefined;
 
   // Pre-Home surfaces (rendered BEFORE any authenticated workspace chrome or Org navigation!)
   const [layouts, setLayouts] = useState<LayoutStore['layouts']>({});
@@ -4382,11 +4392,12 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           const all = { label: 'Projects', onOpen: () => setRoute({ view: 'projects_browser' }) };
           if (!project || project.lifecycle === 'trashed') return [all, { label: 'Not available' }];
           const open = (extra: { destination?: ProjectDestination; folder?: string }) => () => setRoute({ view: 'project', origin: 'projects', projectId: project.id, destination: 'work_space', dashboardOpen: false, ...extra });
-          const tab = { label: projectTabLabel(route.destination), onOpen: open({ destination: projectTabOf(route.destination) }) };
+          const tab = { label: projectTabLabel(route.destination), onOpen: onlyFolder ? undefined : open({ destination: projectTabOf(route.destination) }) };
           const part = route.destination === 'notes' ? [{ label: 'Notes', onOpen: open({ destination: 'notes' }) }] : route.destination === 'documents' ? last('Documents') : [];
-          return [all, { label: project.name, onOpen: open({}) }, ...(route.dashboardOpen ? last('Dashboard') : [tab, ...part, ...(route.destination === 'work_space' ? (openFolders.length > 1 && openFolders[0]!.name === project.name ? openFolders.slice(1) : openFolders).map(({ id, name }) => ({ label: name, onOpen: open({ folder: id }) })) : [])])];
+          return [all, { label: project.name, onOpen: open({}) }, ...(route.dashboardOpen ? last('Dashboard') : [tab, ...part, ...(route.destination === 'work_space' ? (openFolders.length > 1 && openFolders[0]!.name === project.name ? openFolders.slice(1) : openFolders).map(({ id, name }) => ({ label: name, onOpen: open({ folder: id }) })) : []),
+            ...(libraryHere ? [...openFolders.map(({ id, name }) => ({ label: name, onOpen: open({ destination: 'project_library', folder: id }) })), ...(onlyFolder ? last(onlyFolder.entry.displayName) : [])] : [])])];
         }
-        case 'library': return [{ label: 'Library', onOpen: () => setRoute({ view: 'library' }) }];
+        case 'library': return [{ label: 'Library', onOpen: onlyFolder ? undefined : () => setRoute({ view: 'library' }) }, ...openFolders.map(({ id, name }) => ({ label: name, onOpen: () => setRoute({ view: 'library', folder: id }) })), ...(onlyFolder ? last(onlyFolder.entry.displayName) : [])];
         case 'chat': return last('Chat');
         case 'people': return [{ label: 'People', onOpen: () => setRoute({ view: 'people' }) }, ...last(route.list === 'teams' ? 'Teams' : 'Members')];
         case 'contacts': return [{ label: 'Contacts', onOpen: () => setRoute({ view: 'contacts' }) }, ...last(route.list === 'companies' ? 'Companies' : 'People')];
@@ -4411,7 +4422,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     };
     if (leaveGuard.ask) leaveGuard.ask(leave); else leave();
   };
-  goUp.current = (route.view === 'project' || route.view === 'workspace') && route.folder && openFolders.length ? () => setRoute({ ...route, item: undefined, folder: openFolders.at(-2)?.id })
+  goUp.current = (route.view === 'project' || route.view === 'workspace' || route.view === 'library') && (route.folder || libraryHere) && openFolders.length ? () => setRoute({ ...route, item: undefined, folder: openFolders.at(-2)?.id })
     : route.view === 'projects_browser' && route.folder ? () => setRoute({ view: 'projects_browser', folder: subsections.find((x) => x.id === route.folder)?.sectionId }) : undefined;
   /** A Note and a Meeting have their own way back, to their list. */
   const recordOpen = ((route.view === 'project' && (route.destination === 'notes' || route.destination === 'project_meetings') && !route.dashboardOpen && Boolean(route.item)) || (route.view === 'my_work' && route.section === 'meetings' && Boolean(route.item)));
@@ -4420,7 +4431,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const pageNav: PageNavProps = { onBack: recordOpen ? undefined : () => goBack.current(), backTitle: historyAt() > 0 ? undefined : 'Back to the page above', onUp: goUp.current, path: pagePath };
   /** Opens a folder of the files on screen. Null is the top. */
   const openFilesAt = (folder: string | null) => {
-    if (route.view === 'project' || route.view === 'workspace') setRoute({ ...route, item: undefined, folder: folder ?? undefined });
+    if (route.view === 'project' || route.view === 'workspace' || route.view === 'library') setRoute({ ...route, item: undefined, folder: folder ?? undefined });
   };
   const sayProblem = (cause: unknown) => showToast(cause instanceof Error ? cause.message : 'That did not work. Try again.');
   /** A colleague added this folder on another computer. The person says where the same folder is here. */
@@ -4667,12 +4678,16 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     return {
       ...actions,
       onSaveDescription: async ({ entry, description }: { entry: LibraryEntry; description: string }) => {
-        await actions.saveDetails({ inclusionId: entry.inclusionId, rowRevision: entry.descriptionRowRevision, fieldRevisions: (entry as unknown as SectionFile).fieldRevisions }, { description });
-        await refreshSection(place);
+        await actions.saveDetails({ inclusionId: entry.inclusionId, rowRevision: entry.descriptionRowRevision, fieldRevisions: (entry as unknown as SectionFile).fieldRevisions }, { description })
+          // Saved or not, the list shows what is there now.
+          .finally(() => refreshSection(place));
       },
-      onCopyToProject: (entry: LibraryEntry, destination: 'project_library' | 'work_space') => {
-        if (isHere(entry, place)) setCopyingFromLibrary({ entries: [entry], destination, from: place });
-      }
+      onCopyToProject: (entries: LibraryEntry[]) => {
+        if (entries.every((entry) => isHere(entry, place))) setCopyingFromLibrary({ entries, destination: 'work_space', from: place });
+      },
+      onReadFile: desktopBridge ? (entry: LibraryEntry) => readPreview(desktopBridge, { sourceIdentityId: entry.physicalIdentityId, contextId: place.id }) : undefined,
+      onOpenFolder: openFilesAt,
+      desktopApp: desktopBridge ? undefined : { link: `creativeworkos://open${pathOfRoute(route)}`, download: appDownload }
     };
   };
   /** Real copies of Library files in a folder of a Project. A description goes along into a Project Library, and is its own from then on. */
@@ -5880,6 +5895,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 projectId={proj.id}
                 title="Library"
                 focusId={route.item}
+                folderId={route.folder ?? null}
                 appLink={desktopBridge ? undefined : appLink(route)}
                 orgRole={role}
                 orgLifecycle={orgLifecycle}
@@ -6529,6 +6545,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           <LibraryView
             scope="organisation_library"
             focusId={route.view === 'library' ? route.item : undefined}
+            folderId={route.view === 'library' ? route.folder ?? null : null}
             appLink={desktopBridge ? undefined : appLink(route)}
             hasDesktopCompanion={Boolean(desktopBridge)}
             loadState={listState('library')}
@@ -6884,6 +6901,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       ) : null}
       {copyingFromLibrary ? (
         <AddToProjectsDialog items={copyingFromLibrary.entries.map((entry) => ({ ...entry, sourceIdentityId: entry.physicalIdentityId }))} copyTo={copyingFromLibrary.destination === 'work_space' ? 'Files' : 'Library'}
+          copyInto={copyingFromLibrary.from.scope === 'organisation_library' ? { options: ['Files', 'Library'], onChange: (part) => setCopyingFromLibrary({ ...copyingFromLibrary, destination: part === 'Library' ? 'project_library' : 'work_space' }) } : undefined}
           canCopy={Boolean(desktopBridge) && !isOffline} onClose={() => setCopyingFromLibrary(null)} projects={projectChoices(copyingFromLibrary.from.scope === 'project_library' ? (p) => p.id === copyingFromLibrary.from.id : undefined)}
           loadPlaces={async (projectId) => { const { files, connections } = await readSection(copyingFromLibrary.destination, projectId, false); return folderPlaces(files, connections, (file) => file.sourceIdentityId); }}
           onAdd={async () => []} onCopy={copyFromLibrary} />

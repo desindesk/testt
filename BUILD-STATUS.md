@@ -325,4 +325,5 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **Checked:** types, lint, 316 unit, 142 integration, 17 security tests, every browser suite, the packed desktop app. Pictures: `audit-output/HOME-AND-AI-2026-12-25`.
 - **Boards (page 11) and pins:** UX items 37 to 39. `freePlace.ts` finds the place of a new item. `tests/e2e/boards-page.spec.ts`.
 - **Chat (page 12):** UX items 40 to 42. `tests/e2e/chat-page.spec.ts`.
-- **Next:** the walk goes on with Library, People, Contacts, Settings and Help.
+- **Library (page 13):** UX items 43 to 45, over UX 34.2. `LibraryView.tsx` uses the parts of the Files page. `tests/e2e/library-page.spec.ts`.
+- **Next:** the walk goes on with People, Contacts, Settings and Help.

@@ -425,6 +425,38 @@ export const FilePreview: React.FC<{ name: string; read?: () => Promise<{ bytes?
   );
 };
 
+/** One picture at a time, so a folder of photos does not fill the memory at once. */
+let readingPictures: Promise<unknown> = Promise.resolve();
+/** The photo itself, read on this device when it comes into view. Anything else shows what is given for its type. */
+export const FilePicture: React.FC<{ name: string; read?: () => Promise<{ bytes?: Uint8Array; picture?: string }>; children: React.ReactNode }> = ({ name, read, children }) => {
+  const [picture, setPicture] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  const type = PICTURES[fileTypeOf(name)];
+  const reader = useRef(read);
+  reader.current = read;
+  const possible = Boolean(read && type);
+  useEffect(() => {
+    if (!possible || !box.current) return;
+    let current = true;
+    const watch = new IntersectionObserver((seen) => {
+      if (!seen.some((one) => one.isIntersecting)) return;
+      watch.disconnect();
+      // A photo that cannot be read keeps the sign of its type. Opening it says why.
+      readingPictures = readingPictures.then(async () => {
+        const answer = current ? await reader.current?.() : undefined;
+        if (!answer || !current) return;
+        if (answer.picture || !answer.bytes) { setPicture(answer.picture ?? ''); return; }
+        const load = new FileReader();
+        load.onload = () => { if (current) setPicture(String(load.result)); };
+        load.readAsDataURL(new Blob([answer.bytes as BlobPart], { type }));
+      }).catch(() => undefined);
+    }, { rootMargin: '200px' });
+    watch.observe(box.current);
+    return () => { current = false; watch.disconnect(); };
+  }, [possible, type, name]);
+  return <div ref={box} className="cw-lib-picture">{picture ? <img src={picture} alt="" decoding="async" data-testid="file-picture" /> : children}</div>;
+};
+
 export function fileSizeText(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || Number.isNaN(bytes)) return 'Not known';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

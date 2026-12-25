@@ -1626,7 +1626,34 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
   .cw-ws-row > [data-col]:not([data-col='stage'], [data-col='name']) { display: none; }
   .cw-ws-folder .cw-ws-tools { margin-inline-start: auto; }
   .cw-ws-tools .cw-pin-btn { display: none; }
+  /* Library has no Stage: the name, and where a found file is. */
+  .cw-lib-list .cw-ws-row { grid-template-columns: minmax(0, 1fr) 48px !important; }
+  .cw-lib-list .cw-ws-folder .cw-ws-tools { margin-inline-start: 0; }
+  .cw-lib-head > .cw-find.ant-input-affix-wrapper { flex: 1 1 100%; }
+  .cw-lib-list .cw-ws-row > .cw-ws-text, .cw-lib-list .cw-ws-head > [data-col='place'] { display: none; }
 }
+
+/* ─── Library: the list of Files with fewer columns, and photos in the gallery ─── */
+.cw-lib-head > .cw-page-title { margin-inline-end: 8px; }
+.cw-lib-head > .cw-find.ant-input-affix-wrapper { flex: 0 1 300px; }
+.cw-lib-list { max-height: none; overflow: visible; }
+.cw-lib-list > :last-child { border-bottom: 0; border-end-start-radius: var(--cw-radius-lg); border-end-end-radius: var(--cw-radius-lg); }
+.cw-lib-list > :first-child { border-start-start-radius: var(--cw-radius-lg); border-start-end-radius: var(--cw-radius-lg); }
+.cw-lib-list .cw-ws-row > .cw-ws-text { width: auto; }
+.cw-lib-found { margin: 0; padding: 8px 12px; }
+.cw-tiles > .cw-lib-found { padding-inline: 0; }
+.cw-lib-list span.cw-fold { flex: none; width: 24px; }
+.cw-lib-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 12px; padding-top: 8px; }
+.cw-lib-card { position: relative; min-width: 0; padding: 8px; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-md); background: var(--cw-bg-surface); font-size: 13px; cursor: default; user-select: none; }
+.cw-lib-card:hover { background: var(--cw-bg-hover); }
+.cw-lib-card[aria-selected='true'] { border-color: var(--cw-selection); background: var(--cw-selection-bg); }
+.cw-lib-card:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: -1px; }
+.cw-lib-card[data-hidden-item='true'] .cw-lib-picture { opacity: .62; }
+.cw-lib-picture { display: grid; place-items: center; height: 130px; border-radius: var(--cw-radius-sm); background: var(--cw-bg-subtle); overflow: hidden; }
+.cw-lib-picture > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cw-lib-card-name { display: flex; align-items: center; gap: 4px; min-height: 34px; }
+.cw-lib-card-name > strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.cw-lib-card:is(:hover, :focus-within) .cw-ws-edit[data-empty='true'] { color: var(--cw-text-secondary); }
 
 /* ─── File dialogs and the Details popover (UX-103, UX-107) ─── */
 .cw-folder-tree { display: flex; flex-direction: column; gap: var(--cw-space-2); }

@@ -16,7 +16,7 @@ export type WorkspaceRoute = (
   | { view: 'projects_browser'; folder?: string }
   | { view: 'chat'; conversationId?: string; messageId?: string | null }
   | { view: 'project'; origin?: 'my_work' | 'projects'; projectId: string; destination: ProjectDestination; dashboardOpen: boolean; item?: string; folder?: string }
-  | { view: 'library'; item?: string }
+  | { view: 'library'; item?: string; folder?: string }
   | { view: 'people'; list?: 'members' | 'teams'; item?: string }
   | { view: 'contacts'; list?: 'people' | 'companies'; item?: string }
   | { view: 'org_settings'; tab: OrgSettingsTab }
@@ -39,6 +39,8 @@ const OLD_PROJECT_PATHS: Record<string, ProjectDestination> = {
   'project-meetings': 'project_meetings', project_library: 'project_library', 'project-library': 'project_library'
 };
 const SECTIONS: MyWorkSection[] = ['boards', 'tasks', 'schedule', 'meetings'];
+/** The tabs of a Project whose folders have an address of their own. */
+const FOLDER_TABS: ProjectDestination[] = ['work_space', 'project_library'];
 const ORG_TABS: OrgSettingsTab[] = ['general', 'connections', 'billing', 'management'];
 const PROFILE_TABS: ProfileTab[] = ['info', 'security', 'preferences', 'notifications', 'shortcuts'];
 
@@ -61,7 +63,7 @@ export function pathOfRoute(route: WorkspaceRoute): string {
       default: return join(route.view);
     }
   })();
-  const folder = route.view === 'projects_browser' || route.view === 'workspace' || (route.view === 'project' && route.destination === 'work_space' && !route.dashboardOpen) ? route.folder : undefined;
+  const folder = route.view === 'projects_browser' || route.view === 'workspace' || route.view === 'library' || (route.view === 'project' && FOLDER_TABS.includes(route.destination) && !route.dashboardOpen) ? route.folder : undefined;
   return [path, [folder && `folder=${encodeURIComponent(folder)}`].filter(Boolean).join('&')].filter(Boolean).join('?');
 }
 
@@ -87,10 +89,10 @@ export function routeOfPath(raw: string): WorkspaceRoute | null {
       if (!projectId) return { view: 'projects_browser', ...(folder ? { folder } : {}) };
       const place = b?.toLowerCase() ?? '';
       const destination = (Object.keys(PROJECT_PATHS) as ProjectDestination[]).find((id) => PROJECT_PATHS[id] === place) ?? OLD_PROJECT_PATHS[place] ?? 'work_space';
-      return { view: 'project', origin: 'projects', projectId, destination, dashboardOpen: place === 'dashboard', item: isId(c), ...(folder && destination === 'work_space' ? { folder } : {}) };
+      return { view: 'project', origin: 'projects', projectId, destination, dashboardOpen: place === 'dashboard', item: isId(c), ...(folder && FOLDER_TABS.includes(destination) && place !== 'dashboard' ? { folder } : {}) };
     }
     case 'chat': return { view: 'chat', conversationId: isId(a), messageId: isId(b) ?? null };
-    case 'library': return { view: 'library', item: isId(a) };
+    case 'library': return { view: 'library', item: isId(a), ...(folder ? { folder } : {}) };
     case 'people': return { view: 'people', list: a === 'teams' ? 'teams' : 'members', item: isId(a === 'teams' ? b : a) };
     case 'contacts': return { view: 'contacts', list: a === 'companies' ? 'companies' : 'people', item: isId(a === 'companies' || a === 'people' ? b : a) };
     case 'org-settings': return { view: 'org_settings', tab: a === 'subscription-and-billing' ? 'billing' : ORG_TABS.find((id) => id === a) ?? 'general' };

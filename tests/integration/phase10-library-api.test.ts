@@ -238,6 +238,19 @@ describe('Phase 10 Integration — Organisation Library & Project Library API, M
     });
     expect(memberEditMasterDesc.status).toBe(403);
 
+    // The list says which version it shows, so the same person can change a description again and again.
+    for (const description of ['Second thought', 'Standard studio warm oak veneer']) {
+      const { entries } = (await (await req('/v1/sources/organisation-library', { headers: owner.headers })).json()) as { entries: Array<{ displayName: string; contextMetadata: { rowRevision: number; fieldRevisions: Record<string, number> } }> };
+      const { rowRevision, fieldRevisions } = entries.find((e) => e.displayName === 'OakVeneer.jpg')!.contextMetadata;
+      const again = (base: Record<string, number>) => req(`/v1/sources/inclusions/${masterInc.inclusionId}/metadata`, {
+        method: 'PATCH', headers: owner.headers, body: JSON.stringify({ description, expectedRevision: rowRevision, baseFieldRevisions: base })
+      });
+      const old = await again({ ...fieldRevisions, description: fieldRevisions.description! - 1 });
+      expect(old.status).toBe(409);
+      expect(((await old.json()) as { message: string }).message).toContain('Someone else changed the description at the same time.');
+      expect((await again(fieldRevisions)).status).toBe(200);
+    }
+
     // Member CAN browse Organisation Library & search master description
     const orgLibRes = await req('/v1/sources/organisation-library', { headers: member.headers });
     expect(orgLibRes.status).toBe(200);

@@ -259,7 +259,8 @@ export function buildLibraryTree(
 
 /**
  * Searches permitted filenames and file descriptions across the ENTIRE accessible current Library,
- * including items under collapsed folders (Product §§11–12; UX §34.2).
+ * including items under collapsed folders (Product §§11–12; UX §34.2). What lies in a folder with that name
+ * comes after what has the word itself.
  * Never leaks revoked, hidden, disconnected, or physically deleted items.
  */
 export function searchLibraryEntries(
@@ -268,6 +269,7 @@ export function searchLibraryEntries(
 ): LibraryEntry[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
+  const own = (e: LibraryEntry) => e.displayName.toLowerCase().includes(q) || (!e.isDirectory && Boolean(e.description?.toLowerCase().includes(q)));
   return entries
     .filter((e) => {
       if (
@@ -279,11 +281,9 @@ export function searchLibraryEntries(
       ) {
         return false;
       }
-      const nameMatch = e.displayName.toLowerCase().includes(q);
-      const descMatch = !e.isDirectory && Boolean(e.description?.toLowerCase().includes(q));
-      return nameMatch || descMatch;
+      return own(e) || e.relativePath.replace(/\\/g, '/').toLowerCase().split('/').slice(0, -1).some((folder) => folder.includes(q));
     })
-    .sort((a, b) => compareAlphaAsc(a.displayName, b.displayName));
+    .sort((a, b) => Number(own(b)) - Number(own(a)) || Number(b.isDirectory) - Number(a.isDirectory) || compareAlphaAsc(a.displayName, b.displayName));
 }
 
 /**

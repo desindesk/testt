@@ -50,8 +50,8 @@ export const ColumnHeads: React.FC<{
   sortBy: string;
   direction: SortDirection;
   onSort: (by: string, direction: SortDirection) => void;
-  /** `done` is false while the line is being dragged. */
-  onWidth: (id: string, width: number, done: boolean) => void;
+  /** `done` is false while the line is being dragged. Without it the widths are fixed. */
+  onWidth?: (id: string, width: number, done: boolean) => void;
   testId?: string;
 }> = ({ columns, template, sortBy, direction, onSort, onWidth, testId }) => {
   const clamp = (width: number) => Math.max(64, Math.min(600, Math.round(width)));
@@ -66,7 +66,7 @@ export const ColumnHeads: React.FC<{
                 <span>{column.label}</span>{sorted ? (direction === 'asc' ? <ArrowUpIcon size={11} /> : <ArrowDownIcon size={11} />) : null}
               </button>
             ) : <span title={column.hint}>{column.label}</span>}
-            <span className="cw-column-edge" role="separator" aria-orientation="vertical" aria-label={`${column.label} column width`} aria-valuemin={64} aria-valuemax={600} aria-valuenow={column.width} tabIndex={0} title="Drag to change the width"
+            {onWidth ? <span className="cw-column-edge" role="separator" aria-orientation="vertical" aria-label={`${column.label} column width`} aria-valuemin={64} aria-valuemax={600} aria-valuenow={column.width} tabIndex={0} title="Drag to change the width"
               onKeyDown={(event) => {
                 const by = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
                 if (!by) return;
@@ -87,7 +87,7 @@ export const ColumnHeads: React.FC<{
                   onWidth(column.id, width, true);
                 };
                 edge.addEventListener('pointermove', drag); edge.addEventListener('pointerup', stop); edge.addEventListener('pointercancel', stop);
-              }} />
+              }} /> : null}
           </div>
         );
       })}

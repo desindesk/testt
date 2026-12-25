@@ -983,6 +983,7 @@ export class SourcesService {
       connection_disconnected_at: string | null;
       description: string | null;
       row_revision: string | null;
+      field_revisions: Record<string, number> | null;
       description_updated_at: string | null;
     }>(
       `SELECT si.id AS inclusion_id, si.connection_id, sc.display_name AS connection_display_name,
@@ -994,7 +995,7 @@ export class SourcesService {
               si.modified_at_source::text, psi.last_verified_at::text,
               si.hidden_from_section, si.disconnected_at::text, sc.connection_state,
               sc.disconnected_at::text AS connection_disconnected_at,
-              sfc.description, sfc.row_revision::text, sfc.updated_at::text AS description_updated_at
+              sfc.description, sfc.row_revision::text, sfc.field_revisions, sfc.updated_at::text AS description_updated_at
          FROM source_inclusions si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
@@ -1089,6 +1090,8 @@ export class SourcesService {
           : {
               description: r.description,
               rowRevision: Number(r.row_revision ?? '1'),
+              // Without it the next change of the same description would look like someone else's.
+              ...(r.field_revisions ? { fieldRevisions: r.field_revisions } : {}),
               updatedAt: r.description_updated_at
             }
       };
@@ -1678,7 +1681,7 @@ export class SourcesService {
       if (merge.outcome === 'conflict') {
         throw new DomainError(
           'CONFLICT',
-          `Conflicting concurrent Work Space edits on: ${merge.conflictingFields.join(', ')}`,
+          `Someone else changed the ${merge.conflictingFields.map((field) => (field === 'referenceNumber' ? 'reference number' : field)).join(' and ')} at the same time. Look at it again, then save your change.`,
           {
             details: {
               conflictKind: 'work_space_metadata_conflict',
