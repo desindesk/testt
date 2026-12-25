@@ -61,7 +61,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await page.getByLabel(/email/i).first().fill('asha@studio.test');
       await page.locator('input[type="password"]').first().fill('Courtyard-House-42');
       await page.getByTestId('auth-email-submit').click();
-      await page.getByRole('button', { name: /Verify now/ }).click();
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
       const org = page.getByLabel(/Organisation|Studio/i).first();
       await org.fill('Studio Meridian');
       await page.getByRole('button', { name: /Create/ }).last().click();

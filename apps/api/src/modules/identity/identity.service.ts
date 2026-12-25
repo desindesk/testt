@@ -212,7 +212,7 @@ export class IdentityService {
     if (!cfg.configured) {
       throw new DomainError(
         'UNAUTHENTICATED',
-        'Sign-in with Google or Microsoft is not set up here.'
+        'Google, Microsoft and Apple are not set up here. Use your email address.'
       );
     }
 
@@ -807,7 +807,10 @@ export class IdentityService {
     const cfg = this.resolveAuth0ClientConfig();
     const neutral = {
       accepted: true as const,
-      message: 'If an account using email and password exists for that address, password recovery instructions have been sent.'
+      // The same words whether the address has an account or not.
+      message: process.env.NODE_ENV !== 'production' && !hasConfiguredExternalEmailProvider()
+        ? 'No email service is set up here, so no link can be sent.'
+        : 'If this address has an account with a password, an email with a link is on its way. It can take a minute, and it may be in the spam folder.'
     };
     if (!this.canUpdateProviderUser) {
       // Only the provider can change the password, so only the provider's own link is sent.

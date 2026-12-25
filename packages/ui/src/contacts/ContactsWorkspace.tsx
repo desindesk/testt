@@ -457,7 +457,8 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
         loadState !== 'ready' ? <ListStatus state={loadState} label="Contacts" rowHeight={44} onRetry={onReload} />
           : searchQuery.trim() ? <EmptyState title="No Contact matches" description={`Nothing found for “${searchQuery.trim()}”.`} action={<Button onClick={() => setSearchQuery('')}>Clear search</Button>} />
             : viewLifecycle === 'archived' ? <EmptyState title="No archived Contacts" description="Contacts you archive are kept here and can be restored." />
-              : <EmptyState title={activeTab === 'people' ? 'No people yet' : 'No Companies yet'} description={canMutate ? `Choose ${activeTab === 'people' ? '+ Add Person' : '+ Add Company'} to add the first one.` : 'Someone in your studio has to add them first.'}
+              : <EmptyState title={activeTab === 'people' ? 'No people yet' : 'No Companies yet'} description={canMutate ? activeTab === 'people' ? 'Clients, consultants and suppliers, with their phone and email.' : 'The firms your Contacts work for.' : 'Someone in your studio has to add them first.'}
+                  action={canMutate ? <Button variant="primary" onClick={() => (activeTab === 'people' ? openAddPerson() : openAddCompany())}>{activeTab === 'people' ? '+ Add Person' : '+ Add Company'}</Button> : undefined}
  />
       ) : (
         <div className="cw-contact-list">

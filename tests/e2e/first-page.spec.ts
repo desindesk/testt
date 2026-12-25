@@ -63,6 +63,8 @@ test('A colleague who was invited joins the studio, with one thing to do on each
   await post(page, `/v1/orgs/${activeOrganisation.orgId}/invite`, { email: 'mano@invite.test' });
   const token = async (topic: string) => (await (await request.get(`/__test/outbox-latest?topic=${topic}&recipient=mano%40invite.test`)).json()) as { invitationToken: string; verificationToken: string };
   const mano = await (await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 1280, height: 800 } })).newPage();
+  // Where an email service is set up the server never hands out the code, and the page is the one everybody gets.
+  await mano.route('**/v1/auth/**', async (route) => { const res = await route.fetch(); await route.fulfill({ response: res, body: (await res.text()).replace(/"devVerificationHint":\{[^}]*\}/g, '"devVerificationHint":null') }); });
   await mano.goto(`/?invite=${encodeURIComponent((await token('send_org_invitation')).invitationToken)}`);
   await expect(mano.getByRole('heading', { name: 'You are invited' })).toBeVisible();
   await shot(mano, 'T1-invited');
@@ -115,6 +117,15 @@ test('The card before the workspace: one dark look on every screen, and Apple be
     await shot(`Z1-signin-${name}`);
     await page.getByTestId('entry-tab-signup').click();
     await shot(`Z2-signup-${name}`);
+  }
+  // A low laptop window shows the whole card, also signing up.
+  await page.setViewportSize({ width: 1366, height: 660 });
+  for (const tab of ['signin', 'signup']) {
+    await page.getByTestId(`entry-tab-${tab}`).click();
+    await expect(page.locator('.cw-auth-providers .anticon')).toHaveCount(3);
+    await expect(page.getByTestId('auth-provider-apple')).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+    await shot(`Z2-low-${tab}`);
   }
   await page.getByRole('button', { name: 'Privacy Policy' }).click();
   await expect(page.getByTestId('terms-not-published')).toBeVisible();

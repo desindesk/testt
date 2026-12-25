@@ -126,7 +126,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
           <p>Finish signing in in your browser. This window then continues by itself.</p>
           {onCancelPendingBrowserAuth ? <Button variant="secondary" onClick={onCancelPendingBrowserAuth}>Cancel browser sign-in</Button> : null}
         </div>
-      ) : null}
+      ) : (<>
       {mode === 'signin'
         ? <SignInForm {...entry} onSubmit={onSubmitEmailSignIn} onForgotPassword={onForgotPassword} />
         : <SignUpForm {...entry} onSubmit={onSubmitEmailSignUp} statement={(
@@ -135,6 +135,7 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
           </p>
         )} />}
       <SocialLoginButtons mode={mode} disabled={submitting || isOffline} onContinue={onProviderContinue} />
+      </>)}
       <SecurityFooter onBack={onBack} />
     </>
   );
@@ -164,6 +165,8 @@ export const EmailVerificationView: React.FC<{
   onSignOut
 }) => {
   const [tokenInput, setTokenInput] = useState('');
+  // Without an email service, as in the Local Demo, the server hands the code to this page and nothing was sent.
+  const unsentCode = onSubmitToken ? devVerificationCode : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
@@ -175,39 +178,14 @@ export const EmailVerificationView: React.FC<{
             : 'Verify your email address'}
       </h1>
       <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-        {expiredOrInvalid ? 'Send yourself a new email, and open the link in it.' : <>We sent an email{canonicalEmail && !canonicalEmail.endsWith('@unverified.invalid') ? <> to <strong>{canonicalEmail}</strong></> : null}. Open the link in it, then come back here. It can take a minute, and it may be in the spam folder.</>}
+        {unsentCode ? 'No email service is set up here, so no email was sent. You can go on without it.' : expiredOrInvalid ? 'Send yourself a new email, and open the link in it.' : <>We sent an email{canonicalEmail && !canonicalEmail.endsWith('@unverified.invalid') ? <> to <strong>{canonicalEmail}</strong></> : null}. Open the link in it, then come back here. It can take a minute, and it may be in the spam folder.</>}
       </p>
 
-      {devVerificationCode ? (
-        <div
-          data-testid="dev-verification-hint"
-          style={{
-            padding: '10px 12px',
-            borderRadius: 'var(--cw-radius-md)',
-            border: '1px solid var(--cw-status-neutral-border)',
-            background: 'var(--cw-status-neutral-bg)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            fontSize: '12px'
-          }}
-        >
-          <strong>Local dev preview (no external email provider configured)</strong>
-          <code data-testid="dev-verification-code" style={{ wordBreak: 'break-all' }}>
-            {devVerificationCode}
-          </code>
-          {onSubmitToken ? (
-            <div>
-              <Button
-                variant="secondary"
-                disabled={submitting || isOffline}
-                data-testid="dev-verify-now-btn"
-                onClick={() => void onSubmitToken(devVerificationCode)}
-              >
-                Verify now (local dev)
-              </Button>
-            </div>
-          ) : null}
+      {unsentCode ? (
+        <div data-testid="dev-verification-hint" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+          <Button variant="primary" disabled={submitting || isOffline} data-testid="dev-verify-now-btn" onClick={() => void onSubmitToken!(unsentCode)}>Continue</Button>
+          <details className="cw-auth-details"><summary>Show the code</summary><code data-testid="dev-verification-code" style={{ fontSize: '12px', wordBreak: 'break-all' }}>{unsentCode}</code>
+            <div><Button variant="ghost" disabled={submitting || isOffline} data-testid="resend-verification-btn" onClick={() => void onResend()}>Make a new code</Button></div></details>
         </div>
       ) : null}
 
@@ -227,14 +205,14 @@ export const EmailVerificationView: React.FC<{
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+      {unsentCode ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
         {/* One button leads on. When the link was no good, that is a new email. */}
         {expiredOrInvalid ? null : (
           <Button variant="primary" disabled={submitting || isOffline} data-testid="recheck-verification-btn" onClick={() => void onRecheck()}>I opened the link, continue</Button>
         )}
         <Button variant={expiredOrInvalid ? 'primary' : 'secondary'} disabled={submitting || isOffline} data-testid="resend-verification-btn" onClick={() => void onResend()}>Send the email again</Button>
-      </div>
-      {onSubmitToken ? (
+      </div>}
+      {onSubmitToken && !unsentCode ? (
         <details className="cw-auth-details"><summary>The link does not open?</summary><form
           onSubmit={(e) => {
             e.preventDefault();
@@ -490,7 +468,7 @@ export const CreateOrganisationView: React.FC<{
           disabled={submitting || isOffline}
           data-testid="create-org-submit"
         >
-          {submitting ? 'Creating Organisation…' : 'Create Organisation'}
+          {submitting ? 'Creating your studio…' : 'Create studio'}
         </Button>
       </form>
       )}

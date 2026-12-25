@@ -331,4 +331,5 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **What needed no account from outside:** UX items 52 to 55. Emails (`apps/worker/src/email-layout.ts`), Undo after moving real files (`toastMoved`), large folders (`partlyRead`), a solid top bar in Dark, an app icon for Windows, macOS, Android, iOS and the browser tab. What the owner has to get for a release is in [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md).
 - **Both specifications read again from start to end:** [docs/SPEC-COVERAGE-2026-12-25.md](docs/SPEC-COVERAGE-2026-12-25.md). What was missing is built (UX items 56 to 61): `apps/web/src/files/insideFiles.ts`, the search on Documents, `SomeoneLeft`, migration 0033.
 - **The last open points of the specifications:** UX items 62 to 65, Product items 20 to 23. `email-replies.ts`, `AskConversationsService.before`, `copyForReading`, `whomChoices`, `phoneSignIn.ts`, and a CI job that builds the iPhone app for the simulator.
-- **Next:** the owner's walk as a new user, then the accounts. The owner wants Stripe, Auth0 and AI last.
+- **First pages as a new user:** UX item 66. Checked in the packed Local Demo as well.
+- **Next:** the owner tries the installer, then the accounts. The owner wants Stripe, Auth0 and AI last.

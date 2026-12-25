@@ -23,6 +23,8 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await expect(page.getByTestId('dev-verification-code')).toContainText('cwos_verify_');
 
     // Resend verification email updates dev code & consumes real verification link
+    await expect(page.getByText('no email was sent')).toBeVisible();
+    await page.getByText('Show the code').click();
     await page.getByTestId('resend-verification-btn').click();
     await expect(page.getByTestId('verification-status-message')).toBeVisible();
 

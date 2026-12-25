@@ -2,6 +2,7 @@
  * Every application icon, from the official @ant-design/icons 6.3.4 set only. No custom SVG icons.
  */
 import {
+  AppleFilled,
   AppstoreOutlined,
   ArrowDownOutlined,
   ArrowLeftOutlined,
@@ -183,6 +184,7 @@ export const ComputerIcon = wrap(DesktopOutlined, 20);
 export const NetworkIcon = wrap(ClusterOutlined, 20);
 export const GoogleIcon = wrap(GoogleOutlined, 20);
 export const MicrosoftIcon = wrap(WindowsOutlined, 20);
+export const AppleIcon = wrap(AppleFilled, 20);
 /** Ant Design has no OneDrive mark, so its plain cloud stands beside the name. */
 export const OneDriveIcon = wrap(CloudOutlined, 20);
 export const DropboxIcon = wrap(DropboxOutlined, 20);
