@@ -22,7 +22,9 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { DatabaseService, JsonWebKeyWithKid, createConfiguredNestApp } from '@cwos/api';
-import { seedStudioPopulateDatabase } from './studio-populate-seed';
+import { STUDIO_ORGS, uuid } from '../main/populate/studio-list';
+import { buildPopulatedAccounts, POPULATED_PASSWORD, seedStudioPopulateDatabase } from './studio-populate-seed';
+import { fillPopulatedStudios, type LinkedSample } from './studio-populate-fill';
 
 /** Fixed so the browser address stays the same between launches; a free port is used if it's taken. */
 export const LOCAL_DEMO_PREFERRED_PORT = 47321;
@@ -112,7 +114,7 @@ async function readBody(req: http.IncomingMessage): Promise<string> {
 
 export async function startLocalDemoServer(
   dataDir: string,
-  options: { webDistDir?: string; port?: number } = {}
+  options: { webDistDir?: string; port?: number; onProgress?: (text: string) => void } = {}
 ): Promise<{ apiUrl: string; webServed: boolean; close: () => Promise<void> }> {
   fs.mkdirSync(dataDir, { recursive: true });
   const usersFile = path.join(dataDir, 'local-users.json');
@@ -154,7 +156,9 @@ export async function startLocalDemoServer(
 
   const db = new DatabaseService();
   await db.init({ pgliteDataDir: path.join(dataDir, 'pgdata') });
-  if (process.env.CWOS_POPULATE_STUDIO === '1' || process.argv.includes('--populate')) {
+  const populated = process.env.CWOS_POPULATE_STUDIO === '1' || process.argv.includes('--populate');
+  const samplesFile = path.join(dataDir, 'sample-folders.json');
+  if (populated) {
     const seedRes = await seedStudioPopulateDatabase(db, dataDir);
     if (seedRes.seeded) {
       // The seed wrote its accounts after `users` was read, so load them before anyone signs in.
@@ -214,7 +218,7 @@ export async function startLocalDemoServer(
           }
         }
 
-        if (req.method !== 'POST') {
+        if (req.method !== 'POST' && req.method !== 'PATCH') {
           res.writeHead(404).end();
           return;
         }
@@ -329,6 +333,17 @@ export async function startLocalDemoServer(
     }
   });
 
+  if (populated) {
+    // The sign-in page of this edition lets a person choose who they are. The list is made-up people with one shared password.
+    const who = buildPopulatedAccounts().map(({ email, displayName, role, orgIndex }) => ({ email, name: displayName, role, studio: STUDIO_ORGS[orgIndex].name }));
+    nestApp.use('/v1/auth/entry-config', (_req: Request, res: Response, next: NextFunction) => {
+      const send = res.json.bind(res);
+      res.json = (body: object) => send({ ...body, demo: { password: POPULATED_PASSWORD, people: who } });
+      next();
+    });
+    nestApp.use('/v1/demo/folders', (_req: Request, res: Response) => { res.json({ folders: fs.existsSync(samplesFile) ? JSON.parse(fs.readFileSync(samplesFile, 'utf8')) as LinkedSample[] : [], people: buildPopulatedAccounts().map(({ index, displayName, orgIndex }) => ({ index, name: displayName, studio: orgIndex })) }); });
+  }
+
   // Serve the web app from the same origin as the API (registered before the API routes so "/" is the app).
   const webIndex = options.webDistDir ? path.join(options.webDistDir, 'index.html') : '';
   const webServed = Boolean(webIndex && fs.existsSync(webIndex));
@@ -358,6 +373,17 @@ export async function startLocalDemoServer(
   }
   const apiUrl = (await nestApp.getUrl()).replace('[::1]', '127.0.0.1').replace('localhost', '127.0.0.1');
 
+  if (populated && !fs.existsSync(samplesFile)) {
+    const names = new Map(buildPopulatedAccounts().map((p) => [p.email, users[p.email]!.userId]));
+    const linked = await fillPopulatedStudios(apiUrl, (email, name) => issueToken(names.get(email)!, email, name), options.onProgress ?? (() => undefined));
+    // Everything was made just now. Real work lies further back in some Projects than in others.
+    const DAYS = [0, 1, 0, 3, 9, 1, 16, 0, 5, 2, 24, 12, 1, 40, 60, 0, 6, 2, 0, 13, 30, 0, 4, 1, 19];
+    for (const [i, days] of DAYS.entries()) for (const [table, column, own] of [['projects', 'updated_at', 'id'], ['continuity_task_records', 'updated_at', 'project_id'], ['project_notes', 'updated_at', 'project_id'], ['continuity_schedule_items', 'updated_at', 'project_id'], ['source_inclusions', 'modified_at_source', 'project_id'], ['section_file_contexts', 'updated_at', 'inclusion_id']] as const)
+      if (days) await db.query(`UPDATE ${table} SET ${column} = now() - make_interval(days => $2) WHERE ${own === 'inclusion_id' ? 'inclusion_id IN (SELECT id FROM source_inclusions WHERE project_id = $1)' : `${own} = $1`}`, [uuid('d0000001', i + 1), days]);
+    // Written last: a studio that was filled only in part is made anew at the next start.
+    fs.writeFileSync(samplesFile, JSON.stringify(linked), 'utf8');
+  }
+
   return {
     apiUrl,
     webServed,
@@ -374,7 +400,10 @@ if (require.main === module || parentPort) {
     console.error('Usage: index.js <dataDir>');
     process.exit(2);
   }
-  startLocalDemoServer(dataDir, { webDistDir: process.argv[3], port: LOCAL_DEMO_PREFERRED_PORT })
+  const populate = process.argv.includes('--populate');
+  // A studio that was filled only in part, because the app was closed meanwhile, holds nothing of anyone. It is made anew.
+  if (populate && fs.existsSync(dataDir) && !fs.existsSync(path.join(dataDir, 'sample-folders.json'))) fs.rmSync(dataDir, { recursive: true, force: true });
+  startLocalDemoServer(dataDir, { webDistDir: process.argv[3], port: populate ? undefined : LOCAL_DEMO_PREFERRED_PORT, onProgress: (text) => parentPort?.postMessage({ type: 'progress', text }) })
     .then(({ apiUrl, webServed, close }) => {
       let closing = false;
       const shutdown = () => {

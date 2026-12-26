@@ -1,30 +1,27 @@
 import React from 'react';
-import { Breadcrumb } from 'antd';
 import { Button } from '../components/Button';
-import { ArrowLeft, ArrowUpIcon } from '../components/Icons';
+import { ArrowUpIcon } from '../components/Icons';
 
 export interface PageNavProps {
-  onBack: () => void;
-  /** Where Back leads when there is nothing before this page. */
-  backTitle?: string;
-  /** To the folder above. Shown only inside a folder. */
+  /** To the folder above. */
   onUp?: () => void;
-  /** From the area to the open page. The last one is where the person is. */
-  path: Array<{ label: string; onOpen?: () => void }>;
+  /** The open folder. In Others, every folder from the top down to it. Empty where no folder is open. */
+  trail: Array<{ label: string; onOpen?: () => void }>;
 }
 
 const MAC = /Mac/.test(typeof navigator === 'undefined' ? '' : navigator.platform);
 
-/** The same first row on every page. Back goes to what was open before, Up to the folder above, and a name to that place. */
-export const PageNav: React.FC<PageNavProps> = ({ onBack, backTitle, onUp, path }) => (
-  <div className="cw-page-nav" data-testid="page-nav">
-    <Button variant="ghost" data-testid="page-back" title={backTitle ?? `Back (${MAC ? 'Cmd+[' : 'Alt+Left'})`} onClick={onBack}><ArrowLeft size={14} /> Back</Button>
-    {onUp ? <Button variant="ghost" data-testid="page-up" aria-label="Up to the folder above" title={`Up (${MAC ? 'Cmd' : 'Alt'}+Up)`} onClick={onUp}><ArrowUpIcon size={14} /></Button> : null}
-    <Breadcrumb aria-label="Where you are" items={path.map((step, index) => ({
-      key: index,
-      title: step.onOpen && index < path.length - 1
-        ? <button type="button" className="cw-crumb" title={step.label} onClick={step.onOpen}>{step.label}</button>
-        : <span className="cw-crumb" title={step.label} aria-current={index === path.length - 1 ? 'page' : undefined}>{step.label}</span>
-    }))} />
-  </div>
-);
+/** Shown only inside a folder: the way up, and which folder this is. */
+export const PageNav: React.FC<PageNavProps> = ({ onUp, trail }) => (onUp || trail.length ? (
+  <nav className="cw-page-nav" data-testid="page-nav" aria-label="Open folder">
+    {onUp ? <Button variant="ghost" data-testid="page-up" aria-label="Up to the folder above" title={`Up (${MAC ? 'Cmd' : 'Alt'}+Up)`} onClick={onUp}><ArrowUpIcon size={14} /> Up</Button> : null}
+    {trail.map((step, index) => (
+      <React.Fragment key={index}>
+        {index ? <span aria-hidden="true">/</span> : null}
+        {step.onOpen && index < trail.length - 1
+          ? <button type="button" className="cw-crumb" title={step.label} onClick={step.onOpen}>{step.label}</button>
+          : <span className="cw-crumb" title={step.label} aria-current="page">{step.label}</span>}
+      </React.Fragment>
+    ))}
+  </nav>
+) : null);

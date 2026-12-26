@@ -340,7 +340,7 @@ export class ProjectsService {
   async listProjectFacts(auth: AuthenticatedRequestContext) {
     const actor = this.policy.toActorContext(auth);
     const ids = (await this.listAccessibleProjects(auth)).projects.map((project) => project.id);
-    const [owners, files, storage] = await Promise.all([
+    const [owners, files, storage, changes] = await Promise.all([
       this.db.query<{ id: string; name: string }>(
         `SELECT p.id, a.display_name AS name FROM projects p
            JOIN memberships m ON m.id = p.creator_membership_id AND m.org_id = p.org_id
@@ -361,8 +361,19 @@ export class ProjectsService {
         `SELECT DISTINCT si.project_id, sc.provider_kind AS kind, sc.connection_state AS state
            FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
           WHERE si.org_id = $1 AND si.project_id = ANY($2::uuid[]) AND si.section_scope = 'work_space'
-            AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL`, [actor.orgId, ids])
+            AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL`, [actor.orgId, ids]),
+      // A file whose own date lies in the future counts as changed now.
+      this.db.query<{ id: string; changed_at: string }>(
+        `SELECT id, LEAST(now(), max(at))::text AS changed_at FROM (
+           SELECT id, updated_at AS at FROM projects WHERE org_id = $1 AND id = ANY($2::uuid[])
+           UNION ALL SELECT project_id, max(updated_at) FROM continuity_task_records WHERE org_id = $1 AND project_id = ANY($2::uuid[]) GROUP BY project_id
+           UNION ALL SELECT project_id, max(updated_at) FROM project_notes WHERE org_id = $1 AND project_id = ANY($2::uuid[]) GROUP BY project_id
+           UNION ALL SELECT project_id, max(updated_at) FROM continuity_schedule_items WHERE org_id = $1 AND project_id = ANY($2::uuid[]) GROUP BY project_id
+           UNION ALL SELECT si.project_id, max(GREATEST(si.modified_at_source, c.updated_at)) FROM source_inclusions si LEFT JOIN section_file_contexts c ON c.inclusion_id = si.id AND c.org_id = si.org_id
+                      WHERE si.org_id = $1 AND si.project_id = ANY($2::uuid[]) AND NOT si.hidden_from_section GROUP BY si.project_id) x
+          GROUP BY id`, [actor.orgId, ids])
     ]);
+    const changedOf = new Map(changes.rows.map((row) => [row.id, new Date(row.changed_at).toISOString()]));
     const ownerOf = new Map(owners.rows.map((row) => [row.id, row.name]));
     const filesOf = groupBy(files.rows, (row) => row.project_id);
     const storageOf = groupBy(storage.rows, (row) => row.project_id);
@@ -378,6 +389,7 @@ export class ProjectsService {
           files: rows.reduce((sum, row) => sum + row.count, 0),
           complete: rows.reduce((sum, row) => sum + (row.complete ? row.count : 0), 0),
           stages: [...stages].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+          changedAt: changedOf.get(projectId) ?? null,
           storage: [...new Set(places.map((row) => row.kind))].sort(),
           storageReady: places.every((row) => row.state === 'connected')
         };
@@ -563,7 +575,7 @@ export class ProjectsService {
       const cur = existing.rows[0]!;
       const curRev = Number(cur.row_revision);
       if (input.expectedRevision !== undefined && input.expectedRevision !== curRev) {
-        throw new DomainError('CONFLICT', 'Project Section was modified concurrently');
+        throw new DomainError('CONFLICT', 'Someone else changed this Section meanwhile. Look again and try once more.');
       }
 
       const nextName = input.name !== undefined ? input.name.trim() : cur.name;
@@ -717,7 +729,7 @@ export class ProjectsService {
       const cur = existing.rows[0]!;
       const curRev = Number(cur.row_revision);
       if (input.expectedRevision !== undefined && input.expectedRevision !== curRev) {
-        throw new DomainError('CONFLICT', 'Project Subsection was modified concurrently');
+        throw new DomainError('CONFLICT', 'Someone else changed this Subsection meanwhile. Look again and try once more.');
       }
 
       const nextName = input.name !== undefined ? input.name.trim() : cur.name;
@@ -841,7 +853,7 @@ export class ProjectsService {
         input.expectedHierarchyRevision !== undefined &&
         input.expectedHierarchyRevision !== curHierarchyRev
       ) {
-        throw new DomainError('CONFLICT', 'Project hierarchy position changed concurrently');
+        throw new DomainError('CONFLICT', 'Someone else moved this Project meanwhile. Look again and try once more.');
       }
 
       if (input.sectionId) {
@@ -968,7 +980,7 @@ export class ProjectsService {
             conflictCopyId
           ]
         );
-        throw new DomainError('CONFLICT', 'Project About updated concurrently; conflicting draft preserved', {
+        throw new DomainError('CONFLICT', 'Someone else changed About meanwhile. Your text is kept.', {
           details: {
             conflictId,
             authoritativeRevision: curAboutRev,
@@ -1078,7 +1090,7 @@ export class ProjectsService {
         [targetMembershipId, actor.orgId]
       );
       if (memRes.rows.length === 0 || memRes.rows[0]!.state !== 'active') {
-        throw new DomainError('PRECONDITION_FAILED', 'Target membership must be active in this Organisation');
+        throw new DomainError('PRECONDITION_FAILED', 'This person is not a Member of the Organisation any more.');
       }
       const targetMem = memRes.rows[0]!;
       if (
@@ -1189,7 +1201,7 @@ export class ProjectsService {
         [teamId, actor.orgId]
       );
       if (teamRes.rows.length === 0 || teamRes.rows[0]!.archived_at !== null) {
-        throw new DomainError('PRECONDITION_FAILED', 'Active Organisation Team required');
+        throw new DomainError('PRECONDITION_FAILED', 'This Team is not active any more.');
       }
 
       await tx.query(
@@ -2068,12 +2080,16 @@ export class ProjectsService {
         previous_section_id: string | null;
         previous_subsection_id: string | null;
         lifecycle: string;
+        over: boolean;
       }>(
-        `SELECT name, section_id, subsection_id, previous_section_id, previous_subsection_id, lifecycle
+        `SELECT name, section_id, subsection_id, previous_section_id, previous_subsection_id, lifecycle,
+                lifecycle = 'trashed' AND trashed_at <= now() - interval '30 days' AS over
            FROM projects WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [projectId, actor.orgId]
       );
-      const current = currentRes.rows[0]!;
+      const current = currentRes.rows[0];
+      if (!current) throw new DomainError('NOT_FOUND', 'This Project no longer exists.');
+      if (current.over) throw new DomainError('CONFLICT', 'This Project was deleted more than 30 days ago and cannot be restored.');
 
       let nextSectionId = current.section_id;
       let nextSubsectionId = current.subsection_id;

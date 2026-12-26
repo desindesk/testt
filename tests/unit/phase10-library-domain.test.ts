@@ -93,6 +93,8 @@ describe('Phase 10 Unit — Organisation Library & Project Library Domain Rules'
 
     // Search matches filename AND file description across collapsed folders, excluding revoked items
     expect(searchLibraryEntries(entries, 'reception').map((e) => e.displayName)).toEqual(['OakVeneer.jpg']);
+    // A folder brings what lies in it, after the folder itself.
+    expect(searchLibraryEntries(entries, 'material').map((e) => e.displayName)).toEqual(['Materials', 'OakVeneer.jpg']);
     expect(searchLibraryEntries(entries, 'pendant').map((e) => e.displayName)).toEqual(['LightingCatalogue.pdf']);
     expect(searchLibraryEntries(entries, 'Secret')).toHaveLength(0);
   });

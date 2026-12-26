@@ -246,7 +246,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
         }}
       >
         <strong>Unavailable item</strong>
-        <div style={{ marginTop: '2px' }}>Access was revoked or the source is no longer available.</div>
+        <div style={{ marginTop: '2px' }}>You cannot open this any more, or it is gone.</div>
       </div>
     );
   }
@@ -316,7 +316,7 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
             />
             {item.syncedNoteGroupId ? (
               <span
-                title="Synced across multiple Board locations"
+                title="The same Note is on several Boards"
                 style={{
                   fontSize: '10px',
                   fontWeight: 600,
@@ -1065,10 +1065,10 @@ export const VisualBoardCardRenderer: React.FC<CardRendererProps> = ({
                     + Note
                   </Button>
                   <Button onClick={() => onAddCardInColumn(item.id, 'sticky_note')} style={{ flex: 1 }}>
-                    + Sticky
+                    + Coloured
                   </Button>
                   <Button onClick={() => onAddCardInColumn(item.id, 'todo_list')} style={{ flex: 1 }}>
-                    + To-do
+                    + Checklist
                   </Button>
                 </div>
               ) : null}

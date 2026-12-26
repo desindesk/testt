@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import type { ScheduleItemActions } from '@cwos/ui';
+import { whomChoices, type ScheduleItemActions } from '@cwos/ui';
 import { webApiClient } from '../api/client';
 
 /** Connects the Event and Meeting commands to the server. Every change is followed by a fresh read, never by a guess. */
@@ -35,7 +35,10 @@ export function useScheduleActions({ refresh, projectId, openReference }: {
       restore: async (id) => { await then(api.restoreScheduleItem(id)); },
       convertToMeeting: async (id) => { await then(api.convertEventToMeeting(id)); },
       undoConvert: async (id) => { await then(api.undoConvertToMeeting(id)); },
+      markReviewed: async (id) => { await then(api.markScheduleItemReviewed(id)); },
       takeOver: async (id) => { await then(api.takeOverOrganiser(id)); },
+      loadPeople: async (id) => (await api.listSchedulePeople(id)).members,
+      loadWhom: async (id) => { const { members, teams } = await api.listSchedulePeople(id); return whomChoices(members, teams); },
       addReminder: async (id, reminder) => { await then(api.addScheduleReminder(id, reminder)); },
       removeReminder: async (id, reminderId) => { await then(api.removeScheduleReminder(id, reminderId)); },
       findReferences: async (id, query, withEvents) => (await api.findItemReferences(id, query, withEvents)).items,

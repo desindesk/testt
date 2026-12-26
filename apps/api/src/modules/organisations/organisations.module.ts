@@ -39,7 +39,9 @@ import {
   asBrand,
   canChangeMemberRole,
   computeTrialNoticeSchedule,
-  normalizeCanonicalEmail
+  normalizeCanonicalEmail,
+  BILLING_BAND_NAMES,
+  evaluateBillingBand
 } from '@cwos/domain';
 import {
   AuthContextGuard,
@@ -48,8 +50,9 @@ import {
   OptionalAuthContextGuard,
   OptionalCurrentAuth
 } from '../../common/auth/auth-context.guard';
-import { DatabaseService } from '../../common/database/database.service';
+import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
+import { NotifyModule, NotifyService } from '../notifications/notify.module';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
 import {
   ContinuityReconciliationService,
@@ -69,7 +72,8 @@ export class OrganisationsService {
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
     private readonly auditJobs: AuditJobsService,
-    private readonly continuity: ContinuityReconciliationService
+    private readonly continuity: ContinuityReconciliationService,
+    private readonly notify: NotifyService
   ) {}
 
   /**
@@ -129,7 +133,7 @@ export class OrganisationsService {
     if (auth.activeMembership) {
       throw new DomainError(
         'SINGLE_ACTIVE_ORG_LIMIT',
-        'Account already holds an active Organisation membership in MVP',
+        'You belong to another Organisation already. Leave it first.',
         { details: { existingOrgId: auth.activeMembership.orgId } }
       );
     }
@@ -220,7 +224,7 @@ export class OrganisationsService {
         }
         throw new DomainError(
           'SINGLE_ACTIVE_ORG_LIMIT',
-          'Account already holds an active Organisation membership in MVP'
+          'You belong to another Organisation already. Leave it first.'
         );
       }
       throw err;
@@ -260,7 +264,7 @@ export class OrganisationsService {
         [orgId, canonicalEmail]
       );
       if (activeExisting.rows.length > 0) {
-        throw new DomainError('CONFLICT', 'User is already an active Organisation Member');
+        throw new DomainError('CONFLICT', 'This person is already in your Organisation.');
       }
 
       const existingPending = await tx.query<{ id: string; expires_at: string }>(
@@ -526,7 +530,7 @@ export class OrganisationsService {
     if (!auth || !auth.emailVerified) {
       return {
         status: 'requires_auth',
-        message: 'Sign in or create an account with your invited verified email address to continue.'
+        message: 'A studio wants to work with you here. Sign in, or sign up with the email address this invitation was sent to.'
       };
     }
 
@@ -534,7 +538,7 @@ export class OrganisationsService {
       return {
         status: 'identity_mismatch',
         signedInEmail: auth.canonicalEmail,
-        message: 'This invitation belongs to a different verified email address. Sign out or switch accounts to authenticate with the invited address.'
+        message: 'This invitation was sent to another email address. Sign in with the account of that address.'
       };
     }
 
@@ -553,7 +557,7 @@ export class OrganisationsService {
         orgId: inv.org_id,
         orgName: inv.org_name,
         invitedEmail: inv.invited_email,
-        message: 'Your account already belongs to another active Organisation. Leave your current Organisation before accepting a new invitation.'
+        message: 'One account belongs to one Organisation. Leave the one you are in first, then open this invitation again.'
       };
     }
 
@@ -748,6 +752,7 @@ export class OrganisationsService {
         action: prevMem.rows.length > 0 ? 'former_member_reactivated' : 'member_joined',
         metadata: { activationGeneration: nextGeneration }
       });
+      await this.tellAboutPlanSize(tx, inv.org_id);
 
       return {
         membershipId,
@@ -757,6 +762,20 @@ export class OrganisationsService {
         role: 'member' as const
       };
     });
+  }
+
+  /** Someone joined. When that makes the plan larger, the people who look after billing hear it now and not from the bill. */
+  private async tellAboutPlanSize(tx: SqlExecutor, orgId: string) {
+    const members = Number((await tx.query<{ count: string }>(`SELECT count(*)::text AS count FROM memberships WHERE org_id = $1 AND state = 'active'`, [orgId])).rows[0]!.count);
+    const now = evaluateBillingBand(members);
+    if (now.band === evaluateBillingBand(members - 1).band && now.band !== 'band_21_50') return;
+    const admins = await tx.query<{ id: string; account_id: string }>(`SELECT id, account_id FROM memberships WHERE org_id = $1 AND state = 'active' AND role IN ('admin', 'owner')`, [orgId]);
+    for (const admin of admins.rows) {
+      await this.notify.send(tx, {
+        orgId, membershipId: admin.id, accountId: admin.account_id, category: 'billing_expiry', dedupeKey: `plan-size:${orgId}:${members}:${new Date().toISOString().slice(0, 10)}`,
+        title: `Your plan size is now ${BILLING_BAND_NAMES[now.band]}`, body: `${members} people work in your Organisation. The next bill follows this number.`, targetKind: 'subscription'
+      });
+    }
   }
 
   async acceptInvitation(
@@ -804,7 +823,7 @@ export class OrganisationsService {
         }
         throw new DomainError(
           'VALIDATION_ERROR',
-          'Use Leave Organisation to end your own active membership'
+          'To end your own membership, choose Leave Organisation.'
         );
       }
 
@@ -963,7 +982,7 @@ export class OrganisationsService {
       throw new DomainError('NOT_FOUND', 'Former membership not found');
     }
     if (formerRes.rows[0]!.state !== 'former') {
-      throw new DomainError('CONFLICT', 'User is already an active Organisation Member');
+      throw new DomainError('CONFLICT', 'This person is already in your Organisation.');
     }
     return this.inviteMember(auth, orgId, { email: formerRes.rows[0]!.canonical_email });
   }
@@ -979,7 +998,7 @@ export class OrganisationsService {
   ): Promise<{ primaryOwnerMembershipId: string }> {
     this.policy.assertOrgAction(auth, orgId, 'transfer_primary_ownership');
     if (!input.reauthAssertion.trim()) {
-      throw new DomainError('REAUTH_REQUIRED', 'Fresh reauthentication assertion required');
+      throw new DomainError('REAUTH_REQUIRED', 'Confirm that it is you first.');
     }
 
     return this.db.withTransaction(async (tx) => {
@@ -1165,7 +1184,7 @@ export class InvitationsController {
 }
 
 @Module({
-  imports: [PolicyModule, AuditJobsModule, PeopleGovernanceSharedModule],
+  imports: [PolicyModule, AuditJobsModule, NotifyModule, PeopleGovernanceSharedModule],
   controllers: [OrganisationsController, InvitationsController, OwnershipGovernanceController],
   providers: [OrganisationsService, OwnershipGovernanceService],
   exports: [OrganisationsService, OwnershipGovernanceService]

@@ -85,8 +85,8 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<ProjectContactsSortOption>('name');
-  const [selectedRoleFilter, setSelectedRoleFilter] = useState<string>('');
-  const [selectedCompanyFilter, setSelectedCompanyFilter] = useState<string>('');
+  const [selectedRoleFilter, setSelectedRoleFilter] = useState<string[]>([]);
+  const [selectedCompanyFilter, setSelectedCompanyFilter] = useState<string[]>([]);
 
   // Add modal
   const [addModalKind, setAddModalKind] = useState<'person' | 'company' | null>(null);
@@ -104,14 +104,14 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
   const [editRoleValue, setEditRoleValue] = useState('');
 
   const allItems = useMemo(() => [...people, ...companies], [people, companies]);
-  const isFiltered = Boolean(searchQuery.trim() || selectedRoleFilter || selectedCompanyFilter);
+  const isFiltered = Boolean(searchQuery.trim() || selectedRoleFilter.length || selectedCompanyFilter.length);
 
   const filtered = useMemo(
     () =>
       filterAndSortProjectContacts(allItems, {
         query: searchQuery,
-        selectedRoles: selectedRoleFilter ? [selectedRoleFilter] : [],
-        selectedCompanyIds: selectedCompanyFilter ? [selectedCompanyFilter] : [],
+        selectedRoles: selectedRoleFilter,
+        selectedCompanyIds: selectedCompanyFilter,
         sortBy
       }),
     [allItems, searchQuery, selectedRoleFilter, selectedCompanyFilter, sortBy]
@@ -221,18 +221,21 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         <Input
           type="search"
           aria-label="Search Project Contacts"
-          placeholder="Search by Name, Company, Designation, or Project Role…"
+          placeholder="Search by name, company or role"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           style={{ flex: '1 1 240px', fontSize: '13px' }}
         />
         <Select
+          mode="multiple"
+          maxTagCount="responsive"
+          allowClear
+          placeholder="All Roles"
           aria-label="Filter by Project Role"
           value={selectedRoleFilter}
-          onChange={(value: string) => setSelectedRoleFilter(value)}
-          style={{ minWidth: 120 }}
+          onChange={(value: string[]) => setSelectedRoleFilter(value)}
+          style={{ minWidth: 150 }}
         >
-          <Select.Option value="">All Roles</Select.Option>
           {distinctRoles.map((r) => (
             <Select.Option key={r} value={r}>
               {r}
@@ -240,12 +243,16 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           ))}
         </Select>
         <Select
+          mode="multiple"
+          maxTagCount="responsive"
+          allowClear
+          optionFilterProp="children"
+          placeholder="All Companies"
           aria-label="Filter by Company"
           value={selectedCompanyFilter}
-          onChange={(value: string) => setSelectedCompanyFilter(value)}
-          style={{ minWidth: 120 }}
+          onChange={(value: string[]) => setSelectedCompanyFilter(value)}
+          style={{ minWidth: 170 }}
         >
-          <Select.Option value="">All Companies</Select.Option>
           {distinctCompanies.map(([id, name]) => (
             <Select.Option key={id} value={id}>
               {name}
@@ -389,7 +396,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
                 <>
                   <Input
                     type="text"
-                    placeholder="Designation (optional)"
+                    placeholder="Role, such as Contractor (optional)"
                     value={newDesignation}
                     onChange={(e) => setNewDesignation(e.target.value)}
                     

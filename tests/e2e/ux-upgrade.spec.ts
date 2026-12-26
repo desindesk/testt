@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { acceptTerms, openTab, persona, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
+import { openModule, acceptTerms, openTab, persona, post, seedProject, shot, startOwner } from './adaptive-ui-helpers';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const toast = (page: Page) => page.getByTestId('toast');
@@ -23,10 +23,8 @@ test('every page and open record has an address that survives a reload and Back 
   await expect(page).toHaveURL(new RegExp(`/my-work/tasks/${task.id}$`));
   await page.reload();
   await expect(page.getByTestId('task-detail').getByLabel('Task title')).toHaveValue('Order glass');
-  await page.getByTestId('global-nav-more').click();
-  await page.getByRole('menuitem', { name: 'Contacts' }).click();
-  await expect(page).toHaveURL(/\/contacts$/);
-  await expect(page.getByTestId('global-nav-more')).toContainText('More: Contacts');
+  await openModule(page, 'library');
+  await expect(page).toHaveURL(/\/library$/);
   await page.goBack();
   await expect(page.getByTestId('task-detail')).toBeVisible();
 
@@ -35,15 +33,15 @@ test('every page and open record has an address that survives a reload and Back 
   await page.goto(`/projects/${projectId}/notes`);
   await page.getByTestId('page-help').click();
   await expect(page.getByRole('heading', { name: 'Help for Notes' })).toBeVisible();
-  await expect(page.getByRole('complementary', { name: 'Workspace sidebar' })).toHaveCount(0);
+  await expect(page.getByTestId('sidebar-tasks')).toHaveCount(0);
   await page.getByTestId('settings-shortcuts').click();
   await expect(page).toHaveURL(/\/profile\/shortcuts$/);
   await page.getByTestId('settings-back').click();
   await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/notes$`));
   await page.keyboard.press('Control+Backslash');
-  await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
+  await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '64px');
   await page.keyboard.press('Control+Backslash');
-  await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
+  await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '220px');
 
   // An address that names nothing gives no private detail away.
   await page.goto(`/my-work/tasks/${crypto.randomUUID()}`);
@@ -104,7 +102,8 @@ test('files: keys, Details, several at once, Hide with Undo, and opening from a 
   await expect(fileRow(page, 'Brief.pdf')).toBeVisible();
 
   await fileRow(page, 'Brief.pdf').click({ ...spot, button: 'right' });
-  await page.getByRole('menuitem', { name: 'Hide', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'More…' }).click();
+  await page.getByRole('menuitem', { name: 'Hide for everyone' }).click();
   await expect(toast(page)).toContainText('Brief.pdf is hidden. The file stays in your storage.');
   await expect(page.locator('[data-row]').filter({ hasText: 'Brief.pdf' })).toHaveCount(0);
   await toast(page).getByRole('button', { name: 'Undo' }).click();
@@ -125,9 +124,8 @@ test('ten Tasks in a row, then several changed at once (UX-106, 119 to 122)', as
   const form = page.getByRole('dialog', { name: 'New Task' });
   await form.getByRole('combobox', { name: 'Project' }).click();
   await page.locator('.ant-select-item-option', { hasText: 'Harbour' }).click();
-  await form.getByRole('combobox', { name: 'Assignee' }).click();
-  await page.locator('.ant-select-item-option', { hasText: 'Asha Rao' }).click();
-  await page.keyboard.press('Escape');
+  // Made in Workspace, so it is already theirs.
+  await expect(form).toContainText('Asha Rao');
   for (let n = 1; n <= 10; n += 1) {
     await form.getByLabel('Title *').fill(`Check ${n}`);
     await form.getByRole('button', { name: 'Create and add another' }).click();

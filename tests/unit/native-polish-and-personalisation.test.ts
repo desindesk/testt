@@ -6,9 +6,9 @@ import {
   AppearanceSwitcher,
   AskSearchComposer,
   BrandedBootstrapLoader,
-  GlobalHeader,
   HomeHub,
   computeTimeOfDayGreeting,
+  dayWords,
   formatHomeCurrentDate
 } from '@cwos/ui';
 import {
@@ -55,21 +55,33 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
       ).toBe('Good morning.');
     });
 
-    it('keeps Organisation identity out of the standalone Home page body (it belongs to the header)', () => {
+    it('greets people by their first name, past initials and titles', () => {
+      const at = new Date(2026, 11, 14, 9, 15);
+      for (const [name, first] of [['Asha Rao', 'Asha'], ['Udhayakumar R', 'Udhayakumar'], ['S. Priya', 'Priya'], ['K.S. Ravi Kumar', 'Ravi'], ['Dr. Leela Menon', 'Leela'], ['Dr Leela', 'Leela'], ['ஆ. மீரா', 'மீரா'], ['Jo Park', 'Jo'], ['R.', 'R']] as const)
+        expect(computeTimeOfDayGreeting({ userDisplayName: name }, at)).toBe(`Good morning, ${first}.`);
+    });
+
+    it('says when something is in the words people use', () => {
+      const now = new Date(2026, 11, 14, 9, 15); // a Monday
+      const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0).toISOString();
+      expect([dayWords(at(14, 11), now), dayWords(at(15, 11), now), dayWords(at(18, 9), now), dayWords('2026-12-15', now)]).toEqual(['today, 11:00', 'tomorrow, 11:00', 'on Friday, 09:00', 'tomorrow']);
+    });
+
+    it('names the Organisation above the greeting, without a logo', () => {
       const home = renderToStaticMarkup(
         React.createElement(HomeHub, {
           role: 'owner',
           orgName: 'Studio Meridian Architects',
-          orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
           orgLifecycle: 'active',
           userDisplayName: 'Udhayakumar',
           now: new Date(2026, 11, 16, 9, 30),
           onNavigate: () => undefined,
-          onSubmitAskSearch: () => undefined
+          onSubmit: () => undefined
         })
       );
       expect(home).not.toContain('home-org-logo');
-      expect(home).not.toContain('Studio Meridian Architects');
+      expect(home.indexOf('Studio Meridian Architects')).toBeLessThan(home.indexOf('Good morning'));
+      expect(home).toContain('Studio Meridian Architects');
       expect(home).toContain('Good morning, Udhayakumar.');
     });
 
@@ -78,7 +90,7 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
       expect(formatHomeCurrentDate(new Date(2026, 0, 5, 9, 0))).toBe('Monday, 5 January');
     });
 
-    it('renders the greeting, composer and module row inside centred HomeHub without leaking org name or dashboard widgets', () => {
+    it('renders the greeting, composer and module row inside centred HomeHub without dashboard widgets', () => {
       const html = renderToStaticMarkup(
         React.createElement(HomeHub, {
           role: 'member',
@@ -86,14 +98,14 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
           userDisplayName: 'Arun Menon',
           now: new Date(2026, 11, 15, 9, 30),
           onNavigate: () => undefined,
-          onSubmitAskSearch: () => undefined
+          onSubmit: () => undefined
         })
       );
       expect(html).not.toContain('Tuesday, 15 December');
-      expect(html).toContain('Good morning, Arun Menon.');
+      expect(html).toContain('Good morning, Arun.');
       expect(html).toContain('cw-home-stage');
       expect(html).toContain('cw-home-group');
-      expect(html).toContain('Search Projects, files, notes and people');
+      expect(html).toContain('Ask or search your workspace...');
       expect(html).toContain('home-dest-my_work');
       // Members do not see Organisation Settings.
       expect(html).not.toContain('Organisation Settings');
@@ -106,48 +118,19 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
         const html = renderToStaticMarkup(
           React.createElement(AskSearchComposer, {
             variant,
-            onSubmitQuery: () => undefined
+            onSubmit: () => undefined
           })
         );
         expect(html).toContain('cw-composer');
         expect(html).toContain('aria-label="Send"');
         expect(html).toContain('data-testid="ask-search-send-btn"');
-        expect(html).toContain('anticon-send');
-        expect(html).not.toContain('anticon-arrow-right');
-        expect(html).not.toContain('anticon-arrow-up');
+        expect(html).toContain(variant === 'bottom' ? 'anticon-arrow-up' : 'anticon-arrow-right');
+        expect(html).not.toContain('anticon-send');
         expect(html).toContain('disabled=""');
         expect(html).not.toContain('cw-spectral-edge');
         expect(html).not.toContain('dd-search');
         expect(html).not.toContain('Ask / Search');
       }
-    });
-  });
-
-  describe('Global header text-only product branding & responsive layout', () => {
-    it('shows the Organisation logo beside the Organisation name in the header', () => {
-      const withOrgLogoProp = renderToStaticMarkup(
-        React.createElement(GlobalHeader, {
-          orgName: 'Studio Meridian Architects',
-          orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
-          showPersistentTopNav: false,
-          isOffline: false,
-          unreadNotificationsCount: 3,
-          onOpenNotifications: () => undefined,
-          userDisplayName: 'Arun Menon',
-          userEmail: 'arun@meridian.test',
-          userRole: 'owner',
-          orgLifecycle: 'active',
-          onOpenProfile: () => undefined,
-          onOpenHelp: () => undefined,
-          onSignOut: () => undefined
-        })
-      );
-      expect(withOrgLogoProp).toContain('data-testid="global-org-identity"');
-      expect(withOrgLogoProp).toContain('Studio Meridian Architects');
-      expect(withOrgLogoProp).toContain('data-testid="global-org-logo"');
-      expect(withOrgLogoProp).toContain('cw-org-logo');
-      expect(withOrgLogoProp).not.toContain('>Creative Work OS<');
-      expect(withOrgLogoProp).toContain('>3<');
     });
   });
 

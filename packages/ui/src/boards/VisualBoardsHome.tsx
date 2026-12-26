@@ -13,6 +13,7 @@ import { ListStatus, type ListLoadState } from '../components/Loading';
 import { Dialog, PopoverMenu } from '../components/Overlays';
 import { showToast } from '../components/Toast';
 import { BoardsIcon } from '../components/Icons';
+import { changedWords } from '../components/dateTime';
 import { BoardPicture } from './BoardPicture';
 import { ContextualState } from '../components/StructureAndForms';
 import { Input } from 'antd';
@@ -254,7 +255,8 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                   {movable ? <MoveHandle label={b.name} drag={drag.source(true, () => [b.id])} onMove={(delta) => reorder(b.id, ownRootIds.indexOf(b.id) + delta)} /> : null}
                   <div>
                     <strong>{b.name}</strong>
-                    <span>{[`${b.itemCount ?? 0} ${b.itemCount === 1 ? 'item' : 'items'}`, b.sharingMode === 'shared' ? 'Shared' : '', subBoards.length ? `${subBoards.length} ${subBoards.length === 1 ? 'Board' : 'Boards'} inside` : ''].filter(Boolean).join(', ')}</span>
+                    <span>{[`${b.itemCount ?? 0} ${b.itemCount === 1 ? 'item' : 'items'}`, b.sharingMode === 'shared' ? 'Shared' : 'Private', subBoards.length ? `${subBoards.length} ${subBoards.length === 1 ? 'Board' : 'Boards'} inside` : ''].filter(Boolean).join(' · ')}</span>
+                    <span>{changedWords(b.updatedAt)}</span>
                     {b.description ? <span className="cw-board-card-note">{b.description}</span> : null}
                   </div>
                   <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${b.name}`} items={[

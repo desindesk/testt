@@ -238,6 +238,30 @@ describe('Phase 03 Local-First Sync Engine (SYNC-01 … SYNC-10)', () => {
     expect(ledger.rows[0]!.count).toBe('1');
   });
 
+  it('sends every change in its own order, also when there are more than one page of them', async () => {
+    const owner = await createPerson('many-changes');
+    const orgId = await createOrg(owner, 'Busy Studio');
+    for (let i = 0; i < 120; i++) {
+      await db.query(
+        `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+         VALUES ($1, 'org_shared', 'project_section', $2, 1, 'upsert', $3::jsonb)`,
+        [orgId, crypto.randomUUID(), JSON.stringify({ name: `Section ${i}`, sortOrder: i })]
+      );
+    }
+    const names: string[] = [], seqs: number[] = [];
+    for (let cursor = '', more = true; more; ) {
+      const page = await (await request(`/v1/sync/pull?limit=25${cursor && `&cursor=${encodeURIComponent(cursor)}`}`, { headers: authed(owner.token) })).json<{
+        entries: Array<{ seq: number; recordKind: string; payload: { name: string } }>; nextCursor: string; hasMore: boolean;
+      }>();
+      seqs.push(...page.entries.map((entry) => entry.seq));
+      names.push(...page.entries.filter((entry) => entry.recordKind === 'project_section').map((entry) => entry.payload.name));
+      cursor = page.nextCursor;
+      more = page.hasMore;
+    }
+    expect(names).toEqual(Array.from({ length: 120 }, (_, i) => `Section ${i}`));
+    expect(seqs).toEqual([...seqs].sort((x, y) => x - y));
+  });
+
   it('SYNC-01: two devices editing different Task fields merge safely with no lost value', async () => {
     const owner = await createPerson('merge-owner');
     const orgId = await createOrg(owner, 'Merge Studio');

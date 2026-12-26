@@ -63,6 +63,9 @@ import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { PolicyService } from '../policy/policy.module';
 import { TaskCoreService } from '../tasks/task-core.service';
 
+/** In the small picture of a Board these are plain boxes. What they point to may be closed to someone the Board is shared with. */
+const POINTS_ELSEWHERE = new Set<BoardCanvasItemKind>(['cwos_record', 'file_ref', 'folder_ref', 'nested_board']);
+
 @Injectable()
 export class VisualBoardsService {
   constructor(
@@ -377,8 +380,7 @@ export class VisualBoardsService {
                       COALESCE(payload->>'color', payload->>'hex', payload->>'fillColor') AS color,
                       row_number() OVER (PARTITION BY board_id ORDER BY z_index) AS n
                  FROM board_canvas_items
-                WHERE board_id = ANY($1::uuid[]) AND parent_column_id IS NULL AND NOT in_unsorted
-                  AND kind NOT IN ('cwos_record', 'file_ref', 'folder_ref', 'nested_board', 'comment_pin')) first_items
+                WHERE board_id = ANY($1::uuid[]) AND parent_column_id IS NULL AND NOT in_unsorted AND kind <> 'comment_pin') first_items
         WHERE n <= 30
         ORDER BY board_id, z_index`,
       [res.rows.map((r) => r.id)]
@@ -387,7 +389,7 @@ export class VisualBoardsService {
 
     return {
       boards: res.rows.map((r) => ({
-        preview: (preview.get(r.id) ?? []).map(({ kind, x, y, width, height, color }) => ({ kind, x, y, width, height: height ?? 120, color: color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : null })),
+        preview: (preview.get(r.id) ?? []).map(({ kind, x, y, width, height, color }) => (POINTS_ELSEWHERE.has(kind) ? { kind: 'shape' as const, x, y, width, height: height ?? 120, color: null } : { kind, x, y, width, height: height ?? 120, color: color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : null })),
         id: r.id,
         name: r.name,
         description: r.description,

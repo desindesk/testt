@@ -35,7 +35,7 @@ import {
   UpdateTaskViewPreferencesSchema
 } from '@cwos/api-contracts';
 import {
-  DEFAULT_TASK_VIEW_PREFERENCES,
+  defaultTaskView,
   DomainError,
   TaskCommentRecord,
   TaskViewPreferences,
@@ -147,14 +147,18 @@ export class TasksService {
       wallTime: string | null;
       timeZone: string | null;
       status: 'active' | 'dismissed' | 'stopped';
+      forName: string | null;
+      setByName: string | null;
     }>(
-      `SELECT id, reminder_kind AS "reminderKind",
+      `SELECT r.id, reminder_kind AS "reminderKind",
               to_char(remind_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "remindAt",
               relative_field AS "relativeField", relative_offset_minutes / 1440 AS "relativeOffsetDays",
-              wall_time AS "wallTime", time_zone AS "timeZone", status
-         FROM task_reminders
-        WHERE org_id = $1 AND task_id = $2 AND owner_account_id = $3
-        ORDER BY created_at ASC`,
+              wall_time AS "wallTime", time_zone AS "timeZone", status,
+              CASE WHEN r.owner_account_id <> $3 THEN COALESCE(NULLIF(btrim(a.display_name), ''), a.canonical_email) END AS "forName",
+              CASE WHEN r.owner_account_id = $3 AND r.created_by_account_id <> $3 THEN COALESCE(NULLIF(btrim(c.display_name), ''), c.canonical_email) END AS "setByName"
+         FROM task_reminders r JOIN accounts a ON a.id = r.owner_account_id LEFT JOIN accounts c ON c.id = r.created_by_account_id
+        WHERE r.org_id = $1 AND r.task_id = $2 AND (r.owner_account_id = $3 OR r.created_by_account_id = $3)
+        ORDER BY r.created_at ASC`,
       [actor.orgId, taskId, actor.accountId]
     );
 
@@ -271,8 +275,9 @@ export class TasksService {
     permittedMembershipIds: readonly string[],
     onlyTeamIds: readonly string[] | null
   ) {
-    const res = await tx.query<{ teamId: string; name: string }>(
-      `SELECT ot.id AS "teamId", ot.name FROM org_teams ot
+    const res = await tx.query<{ teamId: string; name: string; membershipIds: string[] }>(
+      `SELECT ot.id AS "teamId", ot.name, ARRAY(SELECT m.id::text FROM team_memberships tm JOIN memberships m ON m.id = tm.membership_id AND m.activation_generation = tm.member_generation
+                WHERE tm.team_id = ot.id AND tm.is_active AND m.id = ANY($2::uuid[])) AS "membershipIds" FROM org_teams ot
         WHERE ot.org_id = $1 AND ot.archived_at IS NULL
           AND ($3::uuid[] IS NULL OR ot.id = ANY($3::uuid[]))
           AND EXISTS (
@@ -546,7 +551,7 @@ export class TasksService {
     input: CreateTaskReminderRequest
   ) {
     this.core.requireWritableMember(auth);
-    const { actor, task } = await this.requireTask(null, auth, taskId);
+    const { actor, row, task } = await this.requireTask(null, auth, taskId);
     if (!task.permissions.canManageReminders) {
       throw new DomainError('FORBIDDEN', 'You cannot add a reminder to this Task');
     }
@@ -582,23 +587,33 @@ export class TasksService {
       throw new DomainError('VALIDATION_ERROR', 'Choose a date and time for this reminder');
     }
 
+    // Each person gets a reminder of their own, which they can dismiss without changing anyone else's.
+    let accounts: string[] = [actor.accountId];
+    if (input.forMembershipIds) {
+      const wanted = new Set(input.forMembershipIds.map((id) => (id === 'me' ? actor.membershipId : id)));
+      if (!task.permissions.canEditCoreFields && [...wanted].some((id) => id !== actor.membershipId)) throw new DomainError('FORBIDDEN', 'You can only remind yourself of this Task');
+      const permitted = new Map(Array.from(await this.core.memberPermissions(this.db.db, row, 'all'), ([accountId, m]) => [m.membershipId, accountId]));
+      accounts = Array.from(wanted, (id) => permitted.get(id) ?? '');
+      if (accounts.includes('')) throw new DomainError('VALIDATION_ERROR', 'You can only remind people who can open this Task');
+    }
     const id = crypto.randomUUID();
     await this.db.query(
       `INSERT INTO task_reminders (
          id, org_id, task_id, owner_account_id, reminder_kind, remind_at,
-         relative_field, relative_offset_minutes, wall_time, time_zone
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+         relative_field, relative_offset_minutes, wall_time, time_zone, created_by_account_id
+       ) SELECT CASE WHEN who.n = 1 THEN $1::uuid ELSE gen_random_uuid() END, $2, $3, who.account_id, $5, $6::timestamptz, $7, $8, $9, $10, $11 FROM unnest($4::uuid[]) WITH ORDINALITY AS who(account_id, n)`,
       [
         id,
         actor.orgId,
         taskId,
-        actor.accountId,
+        accounts,
         input.reminderKind,
         remindAt,
         relative ? field : null,
         relative ? (input.relativeOffsetDays ?? 0) * 1440 : null,
         relative ? input.wallTime : null,
-        timeZone
+        timeZone,
+        actor.accountId
       ]
     );
     return { id, remindAt, status: 'active' as const };
@@ -608,7 +623,7 @@ export class TasksService {
     const { actor } = await this.requireTask(null, auth, taskId);
     const res = await this.db.query<{ id: string }>(
       `UPDATE task_reminders SET status = 'dismissed', dismissed_at = now(), updated_at = now()
-        WHERE id = $1 AND task_id = $2 AND org_id = $3 AND owner_account_id = $4 AND status = 'active'
+        WHERE id = $1 AND task_id = $2 AND org_id = $3 AND (owner_account_id = $4 OR created_by_account_id = $4) AND status = 'active'
         RETURNING id`,
       [reminderId, taskId, actor.orgId, actor.accountId]
     );
@@ -627,14 +642,15 @@ export class TasksService {
       [actor.orgId, actor.accountId]
     );
     const saved = (res.rows[0]?.preferences_json?.[key] ?? null) as Partial<TaskViewPreferences> | null;
+    const standard = defaultTaskView(scope);
     return {
-      ...DEFAULT_TASK_VIEW_PREFERENCES,
+      ...standard,
       ...(saved ?? {}),
       visibleColumns: {
-        ...DEFAULT_TASK_VIEW_PREFERENCES.visibleColumns,
+        ...standard.visibleColumns,
         ...(saved?.visibleColumns ?? {})
       },
-      filters: { ...DEFAULT_TASK_VIEW_PREFERENCES.filters, ...(saved?.filters ?? {}) }
+      filters: { ...standard.filters, ...(saved?.filters ?? {}) }
     };
   }
 

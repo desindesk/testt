@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, acceptTerms, persona, shot } from './adaptive-ui-helpers';
+import { openModule, openSettings, acceptTerms, persona, shot } from './adaptive-ui-helpers';
 
 test('a browser never claims to reach this computer and explains where Projects are created', async ({ page, request }, info) => {
   test.setTimeout(90_000);
@@ -9,7 +9,7 @@ test('a browser never claims to reach this computer and explains where Projects 
   await page.goto('/');
   await page.getByTestId('auth-provider-google').click();
   await acceptTerms(page);
-  await page.getByLabel(/Organisation name/i).fill('Storage Studio');
+  await page.getByLabel('What is your studio called?').fill('Storage Studio');
   await page.getByTestId('create-org-submit').click();
 
   await page.getByTestId('home-dest-org_settings').click();
@@ -18,7 +18,8 @@ test('a browser never claims to reach this computer and explains where Projects 
   await expect(panel.getByTestId('storage-local-disk')).toContainText('A browser cannot reach folders on your computer');
   await expect(panel.getByTestId('storage-provider-dropbox')).toBeVisible();
   await expect(panel.getByText('Connected', { exact: true })).toHaveCount(0);
-  await expect(panel.getByRole('button')).toHaveCount(0);
+  // Help is the only thing to press: a browser offers no way to connect anything.
+  await expect(panel.getByRole('button')).toHaveText(['Learn more']);
   await expect(panel).not.toContainText('Old drive');
   await shot(page, info, 'ux101-web-connections');
   for (const width of [768, 390, 320]) {
@@ -29,12 +30,13 @@ test('a browser never claims to reach this computer and explains where Projects 
   await shot(page, info, 'ux101-web-connections-320');
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  await page.getByTestId('global-nav-projects').click();
+  await openModule(page, 'projects');
   await page.getByTestId('new-project-button').click();
   const dialog = page.getByRole('dialog', { name: 'New Project' });
-  await dialog.getByLabel(/Project name/).fill('Harbour House');
-  await expect(dialog.getByTestId('new-project-desktop-only')).toContainText('Create Projects in the desktop app');
-  await expect(page.getByTestId('confirm-new-project')).toBeDisabled();
+  // No form that could not be sent: the browser says why and leads to the desktop app.
+  await expect(dialog).toContainText('a browser cannot make folders on your computer');
+  await expect(dialog.getByRole('button', { name: 'Open the desktop app' })).toBeVisible();
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
   await expect(dialog).not.toContainText(/no storage/i);
   await shot(page, info, 'ux101-web-new-project');
 

@@ -242,7 +242,7 @@ describe('Visual Boards (Milanote-style Infinite Canvas) API Integration', () =>
     expect(colSearch.results).toHaveLength(0);
   });
 
-  it('gives a small picture of each Board without records, files, texts or bad colours (UX-130)', async () => {
+  it('gives a small picture of each Board: every item is a box, and what points elsewhere is a plain one without kind or name (UX-130)', async () => {
     const owner = await seedActor({ email: 'picture@vstudio.test', sub: 'auth0|vb-picture' });
     const send = (url: string, body: unknown) => req(url, { method: 'POST', headers: owner.headers, body: JSON.stringify(body) });
     const { board } = (await (await send('/v1/boards', { name: 'Study' })).json()) as { board: { id: string } };
@@ -258,9 +258,13 @@ describe('Visual Boards (Milanote-style Infinite Canvas) API Integration', () =>
     const preview = boards.find((b) => b.id === board.id)!.preview;
     expect(preview).toEqual([
       { kind: 'sticky_note', x: 10, y: 20, width: 200, height: expect.any(Number), color: '#FFF4C4' },
-      { kind: 'shape', x: 300, y: 20, width: 200, height: 90, color: null }
+      { kind: 'shape', x: 300, y: 20, width: 200, height: 90, color: null },
+      { kind: 'shape', x: 10, y: 20, width: 200, height: expect.any(Number), color: null },
+      { kind: 'shape', x: 10, y: 20, width: 200, height: expect.any(Number), color: null }
     ]);
     expect(text).not.toMatch(/secret fee|Confidential|evil/);
+    // The Board inside is this person's own, so it is in the list. The picture still does not say what it is.
+    expect(JSON.stringify(preview)).not.toMatch(/Hidden board|file_ref|nested_board/);
   });
 
   it('shows the Progress of files and the status of Tasks on a shared Board to each reader by their own access', async () => {

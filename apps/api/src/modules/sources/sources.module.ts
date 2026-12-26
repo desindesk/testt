@@ -128,13 +128,24 @@ export class SourcesService {
     if (auth.activeMembership!.orgLifecycle !== 'active') throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only');
   }
 
+  /** What this person took out in a browser. Their desktop app still sees the real files, so it has to be told. */
+  private async removedByOwner(actor: { orgId: string; accountId: string }, sectionScope: SectionScopeKind, projectId: string | null): Promise<string[]> {
+    const rows = await this.db.query<{ id: string }>(
+      `SELECT si.id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id
+        WHERE si.org_id = $1 AND si.section_scope = $2 AND si.project_id IS NOT DISTINCT FROM $3 AND sc.owner_account_id = $4
+          AND si.disconnected_at IS NOT NULL AND NOT si.gone_from_storage AND sc.disconnected_at IS NULL`,
+      [actor.orgId, sectionScope, projectId, actor.accountId]
+    );
+    return rows.rows.map((row) => row.id);
+  }
+
   /** The one rule for changing a registration. Anything it does not know is refused. */
   private async assertCanManageInclusion(auth: AuthenticatedRequestContext, inc: { project_id: string | null; section_scope: SectionScopeKind; owner_account_id: string }) {
     const actor = this.policy.toActorContext(auth);
     if (inc.section_scope === 'organisation_library') this.policy.assertOrgAction(auth, actor.orgId, 'manage_org_library');
     else if (inc.project_id) await this.policy.assertProjectAction(null, auth, inc.project_id, 'manage_sources');
     else if (inc.section_scope === 'personal_workspace' && inc.owner_account_id === actor.accountId) this.assertPersonalWrites(auth);
-    else throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    else throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
   }
 
   /**
@@ -157,7 +168,7 @@ export class SourcesService {
         WHERE si.id = $1 AND si.org_id = $2`,
       [inclusionId, actor.orgId]
     )).rows[0];
-    if (!source || !['personal_workspace', 'work_space'].includes(source.section_scope)) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!source || !['personal_workspace', 'work_space'].includes(source.section_scope)) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     // Passing a file on needs the right to manage it where it comes from, not only to see it.
     await this.assertCanManageInclusion(auth, source);
     try {
@@ -225,7 +236,7 @@ export class SourcesService {
     if (auth.activeMembership!.orgLifecycle === 'restricted') {
       throw new DomainError(
         'RESTRICTED_READ_ONLY',
-        'Cannot create new storage connections in Restricted mode'
+        'This Organisation is read-only, so no storage can be added.'
       );
     }
 
@@ -304,7 +315,7 @@ export class SourcesService {
   ): Promise<{ mapped: boolean; connectionId: string; deviceId: string }> {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot alter device mappings in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so storage cannot be changed.');
     }
 
     await this.findConnection(auth, connectionId);
@@ -476,6 +487,7 @@ export class SourcesService {
   async createInclusion(auth: AuthenticatedRequestContext, input: CreateSourceInclusionRequest) {
     const actor = this.policy.toActorContext(auth);
     const connection = await this.findConnection(auth, input.connectionId);
+    const identityId = input.localIdentityId ? this.identityOf(actor, input.localIdentityId) : input.physicalIdentityId!;
     if (input.sectionScope === 'personal_workspace') {
       this.assertPersonalWrites(auth);
       if (input.projectId) throw new DomainError('VALIDATION_ERROR', 'A Workspace file belongs to no Project');
@@ -484,9 +496,9 @@ export class SourcesService {
         `SELECT si.id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id
           WHERE si.org_id = $1 AND sc.owner_account_id = $2 AND si.section_scope = 'personal_workspace' AND si.physical_identity_id = $3 AND si.disconnected_at IS NULL
           LIMIT 1`,
-        [actor.orgId, actor.accountId, input.physicalIdentityId]
+        [actor.orgId, actor.accountId, identityId]
       );
-      if (known.rows[0]) return { inclusionId: known.rows[0].id };
+      if (known.rows[0] && !input.id) return { inclusionId: known.rows[0].id };
     } else if (input.sectionScope === 'organisation_library') {
       this.policy.assertOrgAction(auth, actor.orgId, 'manage_org_library');
     } else if (input.projectId) {
@@ -505,7 +517,7 @@ export class SourcesService {
             AND physical_identity_id = $2
             AND disconnected_at IS NULL
           LIMIT 1`,
-        [actor.orgId, input.physicalIdentityId]
+        [actor.orgId, identityId]
       );
       if (masterCheck.rows.length > 0) {
         throw new DomainError(
@@ -516,19 +528,31 @@ export class SourcesService {
       }
     }
 
-    const inclusionId = crypto.randomUUID();
+    const inclusionId = input.id ?? crypto.randomUUID();
+    if (input.id) {
+      const known = (await this.db.query<{ connection_id: string }>('SELECT connection_id FROM source_inclusions WHERE id = $1', [input.id])).rows[0];
+      if (known && known.connection_id !== input.connectionId) throw new DomainError('CONFLICT', 'An item belongs to another folder');
+      if (known) return { inclusionId };
+    }
+    if (input.localIdentityId) {
+      await this.db.query(
+        `INSERT INTO physical_source_identities (id, org_id, provider_kind, size_bytes, last_verified_name, is_directory) VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (id) DO UPDATE SET size_bytes = EXCLUDED.size_bytes, last_verified_name = EXCLUDED.last_verified_name, last_verified_at = now()`,
+        [identityId, actor.orgId, connection.provider_kind, input.sizeBytes ?? null, input.displayNameSnapshot ?? 'File', input.isDirectory ?? input.isFolderRoot]
+      );
+    }
     await this.db.query(
       `INSERT INTO source_inclusions (
          id, org_id, connection_id, project_id, section_scope, physical_identity_id, is_folder_root,
          relative_path, parent_relative_path, is_directory, display_name_snapshot, modified_at_source
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO NOTHING`,
       [
         inclusionId,
         actor.orgId,
         input.connectionId,
         input.projectId ?? null,
         input.sectionScope,
-        input.physicalIdentityId,
+        identityId,
         input.isFolderRoot,
         input.relativePath ?? '',
         input.parentRelativePath ?? '',
@@ -656,7 +680,7 @@ export class SourcesService {
   async revokeCloudConnectionAuth(auth: AuthenticatedRequestContext, connectionId: string) {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle !== 'active') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot update connection state in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so storage cannot be changed.');
     }
     const res = await this.db.query<{
       owner_account_id: string;
@@ -959,7 +983,9 @@ export class SourcesService {
       connection_disconnected_at: string | null;
       description: string | null;
       row_revision: string | null;
+      field_revisions: Record<string, number> | null;
       description_updated_at: string | null;
+      description_updated_by: string | null;
     }>(
       `SELECT si.id AS inclusion_id, si.connection_id, sc.display_name AS connection_display_name,
               sc.provider_kind, si.physical_identity_id, si.is_folder_root,
@@ -970,7 +996,8 @@ export class SourcesService {
               si.modified_at_source::text, psi.last_verified_at::text,
               si.hidden_from_section, si.disconnected_at::text, sc.connection_state,
               sc.disconnected_at::text AS connection_disconnected_at,
-              sfc.description, sfc.row_revision::text, sfc.updated_at::text AS description_updated_at
+              sfc.description, sfc.row_revision::text, sfc.field_revisions, sfc.updated_at::text AS description_updated_at,
+              (SELECT a.display_name FROM accounts a WHERE a.id = sfc.updated_by_account_id) AS description_updated_by
          FROM source_inclusions si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
@@ -1065,7 +1092,10 @@ export class SourcesService {
           : {
               description: r.description,
               rowRevision: Number(r.row_revision ?? '1'),
-              updatedAt: r.description_updated_at
+              // Without it the next change of the same description would look like someone else's.
+              ...(r.field_revisions ? { fieldRevisions: r.field_revisions } : {}),
+              updatedAt: r.description_updated_at,
+              updatedBy: r.description_updated_by
             }
       };
     });
@@ -1077,6 +1107,7 @@ export class SourcesService {
     );
 
     return {
+      removedIds: await this.removedByOwner(actor, 'organisation_library', null),
       entries,
       connections: Array.from(connSummaryMap.values()),
       needsAttentionConnectionCount: attentionConnections.size
@@ -1367,6 +1398,8 @@ export class SourcesService {
       detected_application: string | null;
       row_revision: string | null;
       field_revisions: Record<string, number> | null;
+      details_updated_at: string | null;
+      details_updated_by: string | null;
       is_pinned: boolean;
     }>(
       `SELECT si.id AS inclusion_id, si.connection_id, sc.display_name AS connection_display_name,
@@ -1379,7 +1412,8 @@ export class SourcesService {
               si.hidden_from_section, si.disconnected_at::text, sc.connection_state,
               sc.disconnected_at::text AS connection_disconnected_at,
               sfc.description, sfc.stage, sfc.progress, sfc.reference_number,
-              sfc.detected_application, sfc.row_revision::text, sfc.field_revisions,
+              sfc.detected_application, sfc.row_revision::text, sfc.field_revisions, sfc.updated_at::text AS details_updated_at,
+              (SELECT a.display_name FROM accounts a WHERE a.id = sfc.updated_by_account_id) AS details_updated_by,
               EXISTS (
                 SELECT 1 FROM user_pins up
                  WHERE up.org_id = si.org_id AND up.owner_account_id = $4
@@ -1482,6 +1516,8 @@ export class SourcesService {
               stage: r.stage,
               progress: r.progress,
               referenceNumber: r.reference_number,
+              updatedAt: r.details_updated_at,
+              updatedBy: r.details_updated_by,
               rowRevision: Number(r.row_revision ?? '1'),
               fieldRevisions: r.field_revisions ?? {
                 description: 1,
@@ -1534,6 +1570,7 @@ export class SourcesService {
         : undefined;
 
     return {
+      removedIds: await this.removedByOwner(actor, sectionScope, projectId),
       entries: enrichedEntries,
       connections: Array.from(connSummaryMap.values()),
       approvedStages: stages,
@@ -1555,7 +1592,7 @@ export class SourcesService {
   }> {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle !== 'active') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot edit Work Space metadata in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so file details cannot be changed.');
     }
 
     const incRes = await this.db.query<{
@@ -1572,7 +1609,7 @@ export class SourcesService {
     );
     const inc = incRes.rows[0];
     if (!inc) {
-      throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     }
     if (inc.section_scope === 'project_documents') {
       throw new DomainError(
@@ -1652,7 +1689,7 @@ export class SourcesService {
       if (merge.outcome === 'conflict') {
         throw new DomainError(
           'CONFLICT',
-          `Conflicting concurrent Work Space edits on: ${merge.conflictingFields.join(', ')}`,
+          `Someone else changed the ${merge.conflictingFields.map((field) => (field === 'referenceNumber' ? 'reference number' : field)).join(' and ')} at the same time. Look at it again, then save your change.`,
           {
             details: {
               conflictKind: 'work_space_metadata_conflict',
@@ -1675,8 +1712,8 @@ export class SourcesService {
       await tx.query(
         `INSERT INTO section_file_contexts (
            org_id, inclusion_id, description, stage, progress, reference_number, detected_application,
-           row_revision, field_revisions, updated_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, now())
+           row_revision, field_revisions, updated_at, updated_by_account_id
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, now(), $10)
          ON CONFLICT (inclusion_id) DO UPDATE SET
            description = EXCLUDED.description,
            stage = EXCLUDED.stage,
@@ -1685,7 +1722,7 @@ export class SourcesService {
            detected_application = COALESCE(EXCLUDED.detected_application, section_file_contexts.detected_application),
            row_revision = EXCLUDED.row_revision,
            field_revisions = EXCLUDED.field_revisions,
-           updated_at = now()`,
+           updated_at = now(), updated_by_account_id = EXCLUDED.updated_by_account_id`,
         [
           actor.orgId,
           inclusionId,
@@ -1695,7 +1732,8 @@ export class SourcesService {
           nextState.referenceNumber,
           input.detectedApplication ?? cur?.detected_application ?? null,
           nextRev,
-          JSON.stringify(nextState.fieldRevisions)
+          JSON.stringify(nextState.fieldRevisions),
+          actor.accountId
         ]
       );
 
@@ -1736,7 +1774,7 @@ export class SourcesService {
       [inclusionId, actor.orgId]
     );
     const row = incRes.rows[0];
-    if (!row) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!row) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     await this.assertCanManageInclusion(auth, row);
 
     const confidence = evaluatePhysicalIdentityConfidence(
@@ -1821,6 +1859,47 @@ export class SourcesService {
     return { reconnected: true, connectionId };
   }
 
+  /**
+   * Deletes what the app knows about a disconnected folder or file: its place, its contents, everything written about them and
+   * whatever pointed there. The files are in the customer's storage and stay. Adding the folder again starts afresh.
+   */
+  async forgetConnection(auth: AuthenticatedRequestContext, connectionId: string): Promise<{ forgotten: boolean; physicalFilesDeleted: false }> {
+    const actor = this.policy.toActorContext(auth);
+    const connection = await this.findConnection(auth, connectionId);
+    if (auth.activeMembership!.orgLifecycle !== 'active') throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so storage cannot be changed.');
+    await this.db.withTransaction(async (tx) => {
+      const state = (await tx.query<{ disconnected_at: string | null; provider_account_ref: string }>(
+        `SELECT disconnected_at::text, provider_account_ref FROM storage_connections WHERE id = $1 AND org_id = $2 FOR UPDATE`, [connectionId, actor.orgId])).rows[0];
+      if (!state) throw new DomainError('NOT_FOUND', 'Storage connection not found in current organisation');
+      if (!state.disconnected_at) throw new DomainError('PRECONDITION_FAILED', 'Disconnect the folder first. Its details can be deleted after that.');
+      const listed = (await tx.query<{ id: string; physical_identity_id: string; project_id: string | null; section_scope: SectionScopeKind }>(
+        `SELECT id, physical_identity_id, project_id, section_scope FROM source_inclusions WHERE connection_id = $1 AND org_id = $2`, [connectionId, actor.orgId])).rows;
+      // Everyone who uses a place loses what was written there, so the right is needed in each.
+      for (const place of new Map(listed.map((row) => [`${row.section_scope}:${row.project_id}`, row])).values()) {
+        if (place.project_id) await this.policy.assertProjectAction(tx, auth, place.project_id, 'discard_disconnected_metadata');
+        else await this.assertCanManageInclusion(auth, { ...place, owner_account_id: connection.owner_account_id });
+      }
+      if (!listed.length) await this.assertCanManageConnection(auth, connectionId);
+      const inclusions = listed.map((row) => row.id);
+      const gone = (table: string, column: string, ids: string[], also = '') => (ids.length ? tx.query(`DELETE FROM ${table} WHERE org_id = $1 AND ${column} = ANY($2::uuid[]) ${also}`, [actor.orgId, ids]) : null);
+      await gone('project_note_attachments', 'source_inclusion_id', inclusions);
+      await gone('section_file_contexts', 'inclusion_id', inclusions);
+      for (const table of ['user_pins', 'board_placements', 'project_kept_items', 'meeting_related_items']) await gone(table, 'target_id', inclusions);
+      await gone('source_inclusions', 'id', inclusions);
+      await gone('project_note_attachment_defaults', 'connection_id', [connectionId]);
+      // A cloud or network account of the Organisation is managed in Connections. Only the folder it showed is forgotten.
+      if (!listed.length || state.provider_account_ref === 'project-folder') {
+        for (const table of ['ai_source_consents', 'device_source_mappings']) await gone(table, 'connection_id', [connectionId]);
+        await gone('storage_connections', 'id', [connectionId]);
+      }
+      await gone('physical_source_identities', 'id', [...new Set(listed.map((row) => row.physical_identity_id))],
+        `AND NOT EXISTS (SELECT 1 FROM source_inclusions WHERE physical_identity_id = physical_source_identities.id) AND NOT EXISTS (SELECT 1 FROM schedule_attachments WHERE source_identity_id = physical_source_identities.id)
+         AND NOT EXISTS (SELECT 1 FROM project_note_attachments WHERE physical_identity_id = physical_source_identities.id)`);
+      await this.auditJobs.appendAudit(tx, { orgId: actor.orgId, actorAccountId: actor.accountId, targetKind: 'storage_connection', targetId: connectionId, action: 'source_connection_forgotten', metadata: { items: inclusions.length } });
+    });
+    return { forgotten: true, physicalFilesDeleted: false };
+  }
+
   async discardInclusionMetadata(auth: AuthenticatedRequestContext, inclusionId: string) {
     const actor = this.policy.toActorContext(auth);
     const incRes = await this.db.query<{
@@ -1833,12 +1912,12 @@ export class SourcesService {
       [inclusionId, actor.orgId]
     );
     const inc = incRes.rows[0];
-    if (!inc) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!inc) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     if (inc.project_id) {
       await this.policy.assertProjectAction(null, auth, inc.project_id, 'discard_disconnected_metadata');
     } else await this.assertCanManageInclusion(auth, inc);
     if (inc.disconnected_at === null) {
-      throw new DomainError('PRECONDITION_FAILED', 'Only disconnected inclusion metadata can be discarded');
+      throw new DomainError('PRECONDITION_FAILED', 'The details of a file can be deleted only after its folder is disconnected.');
     }
     await this.db.query(
       `DELETE FROM section_file_contexts WHERE inclusion_id = $1 AND org_id = $2`,
@@ -1862,7 +1941,7 @@ export class SourcesService {
       [inclusionId, actor.orgId]
     );
     const inc = incRes.rows[0];
-    if (!inc) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!inc) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
 
     await this.assertCanManageInclusion(auth, inc);
 
@@ -1873,6 +1952,12 @@ export class SourcesService {
     return { inclusionId, hiddenFromSection: input.hiddenFromSection };
   }
 
+  /** The account is part of the key, so nobody can point at an identity of someone else. */
+  private identityOf(actor: { orgId: string; accountId: string }, localIdentityId: string): string {
+    const key = crypto.createHash('sha256').update(`${actor.orgId}:${actor.accountId}:${localIdentityId}`).digest('hex');
+    return `${key.slice(0, 8)}-${key.slice(8, 12)}-5${key.slice(13, 16)}-a${key.slice(17, 20)}-${key.slice(20, 32)}`;
+  }
+
   private async inclusionToManage(auth: AuthenticatedRequestContext, inclusionId: string) {
     const actor = this.policy.toActorContext(auth);
     const inc = (await this.db.query<{ project_id: string | null; section_scope: SectionScopeKind; owner_account_id: string; connection_id: string; relative_path: string; is_directory: boolean }>(
@@ -1880,7 +1965,7 @@ export class SourcesService {
          FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`,
       [inclusionId, actor.orgId]
     )).rows[0];
-    if (!inc) throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+    if (!inc) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     await this.assertCanManageInclusion(auth, inc);
     return { ...inc, orgId: actor.orgId };
   }
@@ -1927,7 +2012,7 @@ export class SourcesService {
     }
     const root = (await this.db.query<{ project_id: string | null; section_scope: SectionScopeKind; physical_identity_id: string }>(
       `SELECT si.project_id, si.section_scope, si.physical_identity_id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id
-        WHERE si.connection_id = $1 AND si.org_id = $2 AND si.is_folder_root AND si.relative_path = '' AND si.section_scope IN ('work_space', 'personal_workspace')
+        WHERE si.connection_id = $1 AND si.org_id = $2 AND si.is_folder_root AND si.relative_path = '' AND si.section_scope IN ('work_space', 'project_documents', 'project_library', 'organisation_library', 'personal_workspace')
           AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL LIMIT 1`,
       [connectionId, actor.orgId]
     )).rows[0];
@@ -1937,10 +2022,8 @@ export class SourcesService {
     const ids = input.items.map((item) => item.id);
     const rows = JSON.stringify(input.items.map((item) => {
       const cut = item.relativePath.lastIndexOf('/');
-      // The account is part of the key, so nobody can point at an identity of someone else.
-      const key = crypto.createHash('sha256').update(`${actor.orgId}:${actor.accountId}:${item.identityId}`).digest('hex');
       return {
-        id: item.id, identity_id: `${key.slice(0, 8)}-${key.slice(8, 12)}-5${key.slice(13, 16)}-a${key.slice(17, 20)}-${key.slice(20, 32)}`,
+        id: item.id, identity_id: this.identityOf(actor, item.identityId),
         path: item.relativePath, parent: cut < 0 ? '' : item.relativePath.slice(0, cut), name: item.relativePath.slice(cut + 1),
         is_directory: item.isDirectory, size_bytes: item.sizeBytes ?? null, modified_at: item.modifiedAt ?? null, hidden: item.hidden
       };
@@ -2025,7 +2108,7 @@ export class SourcesService {
     await this.assertCanManageConnection(auth, connectionId);
 
     if (auth.activeMembership!.orgLifecycle !== 'active') {
-      throw new DomainError('FORBIDDEN', 'Disconnecting storage requires active workspace writes');
+      throw new DomainError('FORBIDDEN', 'This Organisation is read-only, so storage cannot be changed.');
     }
 
     await this.db.withTransaction(async (tx) => {
@@ -2092,17 +2175,17 @@ export class SourcesService {
     );
     const src = srcRes.rows[0];
     if (!src) {
-      throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     }
     if (src.disconnected_at !== null) {
-      throw new DomainError('PRECONDITION_FAILED', 'Source inclusion is disconnected');
+      throw new DomainError('PRECONDITION_FAILED', 'The folder of this file is disconnected.');
     }
     if (src.section_scope === 'personal_workspace') {
       // These files are opened and changed by the desktop app alone, on the person's own computer.
-      throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     }
     if (src.project_id && src.project_id !== input.projectId) {
-      throw new DomainError('FORBIDDEN', 'Source inclusion does not belong to requested Project');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
 
     const cap = assessProviderCapabilities(src.provider_kind);
@@ -2434,6 +2517,11 @@ export class SourcesController {
     @Param('connectionId') connectionId: string
   ) {
     return this.sourcesService.reconnectConnection(auth, connectionId);
+  }
+
+  @Post('connections/:connectionId/forget')
+  forgetConnection(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('connectionId') connectionId: string) {
+    return this.sourcesService.forgetConnection(auth, connectionId);
   }
 
   @Post('identities')

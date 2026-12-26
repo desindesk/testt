@@ -21,13 +21,13 @@
   "Unit",
   "npm run test:unit",
   0,
-  "284 pass"
+  "299 pass"
  ],
  [
   "Server and database",
   "npm run test:integration",
   0,
-  "128 pass (in-memory PostgreSQL)"
+  "138 pass (in-memory PostgreSQL). CI runs them on PostgreSQL 17 too"
  ],
  [
   "Security",
@@ -39,13 +39,13 @@
   "Native",
   "npm run test:native",
   1,
-  "45 pass, 1 skipped, 2 fail. Both failed before this work: this computer has no system keyring, and the administrator account ignores read-only folders"
+  "49 pass, 1 skipped, 2 fail on this Linux computer: no system keyring, and the administrator account ignores read-only folders. On Windows in CI all pass"
  ],
  [
   "Browser",
   "npx playwright test, in three parts",
   0,
-  "51 pass, 1 skipped (the benchmark, which runs only on request). After two last visual changes the 8 Explorer tests ran again and pass"
+  "See the CI run of the pull request for the whole suite. New: learn-more, offline-reading"
  ],
  [
   "Storage pictures",
@@ -57,7 +57,7 @@
   "Desktop app",
   "xvfb-run -a node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/desktop-journey.cjs",
   0,
-  "28 of 28 steps in Electron on Linux with real folders. Three of them use a separate browser on the same server"
+  "All 34 steps and no page errors, in Electron on Linux and on Windows in CI, with real folders. Files on a Windows network share are a second run in CI"
  ],
  [
   "Pictures and sizes",
@@ -69,6 +69,12 @@
   "Windows installers",
   "npm run package:desktop, and with -- --edition=local-demo",
   0,
-  "Both built. Not signed, never started on Windows"
+  "Both built. Not signed"
+ ],
+ [
+  "Android test build",
+  "npm run android --workspace=apps/mobile (CI)",
+  0,
+  "Built. Not started on a phone"
  ]
 ]

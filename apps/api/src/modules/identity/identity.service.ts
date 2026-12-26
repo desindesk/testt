@@ -82,13 +82,15 @@ function sha256Hex(raw: string): string {
 }
 
 function mapMethodToConnection(
-  provider: 'google' | 'microsoft' | 'email'
-): 'google-oauth2' | 'windowslive' | 'Username-Password-Authentication' {
+  provider: 'google' | 'microsoft' | 'apple' | 'email'
+): 'google-oauth2' | 'windowslive' | 'apple' | 'Username-Password-Authentication' {
   switch (provider) {
     case 'google':
       return 'google-oauth2';
     case 'microsoft':
       return 'windowslive';
+    case 'apple':
+      return 'apple';
     case 'email':
       return 'Username-Password-Authentication';
   }
@@ -110,6 +112,7 @@ function mapConnectionOrIssuerToKind(
   ) {
     return 'microsoft';
   }
+  if (subject.startsWith('apple|') || issuer.includes('appleid.apple.com')) return 'apple';
   return 'email_password';
 }
 
@@ -195,7 +198,11 @@ export class IdentityService {
     return {
       auth0Configured: cfg.configured,
       domain: cfg.configured ? cfg.domain : null,
-      connections: ['google', 'microsoft', 'email'] as const,
+      connections: ['google', 'microsoft', 'apple', 'email'] as const,
+      /** Where people open this installation in a browser. The desktop app uses it for the links someone copies. */
+      webAddress: process.env.WEB_ORIGIN?.split(',')[0]?.trim().replace(/\/+$/, '') || null,
+      /** Where people get the desktop app. Browsers offer it only when it is set. */
+      desktopDownload: process.env.CWOS_DESKTOP_DOWNLOAD_URL?.trim() || null,
       terms: currentTerms()
     };
   }
@@ -205,7 +212,7 @@ export class IdentityService {
     if (!cfg.configured) {
       throw new DomainError(
         'UNAUTHENTICATED',
-        'Identity provider is not configured in this environment (AUTH-01).'
+        'Google, Microsoft and Apple are not set up here. Use your email address.'
       );
     }
 
@@ -236,7 +243,7 @@ export class IdentityService {
   async completePkceCallback(input: PkceCallbackRequest): Promise<AuthSessionEstablishmentResult> {
     const cfg = this.resolveAuth0ClientConfig();
     if (!cfg.configured) {
-      throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
     }
 
     const exchanged = await exchangeAuth0AuthorizationCode({
@@ -255,6 +262,7 @@ export class IdentityService {
       mode: input.mode,
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath,
+      shownTermsVersion: input.shownTermsVersion,
       marketingOptIn: input.marketingOptIn
     });
   }
@@ -265,6 +273,7 @@ export class IdentityService {
     providerKind?: AuthProviderKind;
     deviceId?: string;
     deepLinkPath?: string;
+    shownTermsVersion?: string;
     marketingOptIn?: boolean;
   }): Promise<AuthSessionEstablishmentResult> {
     const claims = await this.identityAdapter.verifyBearerToken(input.bearerToken, {
@@ -281,6 +290,7 @@ export class IdentityService {
       providerKind,
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath,
+      acceptedTermsInForm: input.mode === 'signup' && input.shownTermsVersion === currentTerms().version,
       marketingOptIn: input.marketingOptIn
     });
   }
@@ -339,7 +349,7 @@ export class IdentityService {
 
     const cfg = this.resolveAuth0ClientConfig();
     if (!cfg.configured) {
-      throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
     }
 
     const loginRes = await auth0PasswordLogin({
@@ -384,7 +394,7 @@ export class IdentityService {
 
   private async exchangeProviderProof(proof: { code: string; codeVerifier: string; redirectUri: string }): Promise<VerifiedTokenClaims> {
     const cfg = this.resolveAuth0ClientConfig();
-    if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+    if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
     const exchanged = await exchangeAuth0AuthorizationCode({
       domain: cfg.domain, clientId: cfg.clientId, redirectUri: proof.redirectUri, code: proof.code,
       codeVerifier: proof.codeVerifier, tokenEndpoint: cfg.tokenEndpoint, fetchImpl: cfg.fetchImpl
@@ -409,7 +419,7 @@ export class IdentityService {
         throw new DomainError('VALIDATION_ERROR', 'This account has no password. Confirm with your Google or Microsoft sign-in.');
       }
       const cfg = this.resolveAuth0ClientConfig();
-      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
       try {
         const login = await auth0PasswordLogin({
           domain: cfg.domain, clientId: cfg.clientId, audience: cfg.audience, connection: cfg.dbConnection,
@@ -482,7 +492,7 @@ export class IdentityService {
     providerKind: AuthProviderKind;
     deviceId?: string;
     deepLinkPath?: string;
-    /** Only the email sign-up form shows the terms. Everyone else is asked after signing in. */
+    /** The sign-up page says that continuing accepts the terms, and tells which version it showed. Everyone else is asked after signing in. */
     acceptedTermsInForm?: boolean;
     marketingOptIn?: boolean;
   }): Promise<AuthSessionEstablishmentResult> {
@@ -797,7 +807,10 @@ export class IdentityService {
     const cfg = this.resolveAuth0ClientConfig();
     const neutral = {
       accepted: true as const,
-      message: 'If an account using email and password exists for that address, password recovery instructions have been sent.'
+      // The same words whether the address has an account or not.
+      message: process.env.NODE_ENV !== 'production' && !hasConfiguredExternalEmailProvider()
+        ? 'No email service is set up here, so no link can be sent.'
+        : 'If this address has an account with a password, an email with a link is on its way. It can take a minute, and it may be in the spam folder.'
     };
     if (!this.canUpdateProviderUser) {
       // Only the provider can change the password, so only the provider's own link is sent.
@@ -858,7 +871,7 @@ export class IdentityService {
   /** A signed-in change. Without provider credentials on this server, the provider emails a link instead. */
   async changePassword(auth: AuthenticatedRequestContext, input: ChangePasswordRequest): Promise<{ changed: boolean; emailed: boolean }> {
     if (!auth.recentlyReauthenticated) {
-      throw new DomainError('REAUTH_REQUIRED', 'Fresh reauthentication is required before changing your password');
+      throw new DomainError('REAUTH_REQUIRED', 'Confirm that it is you before you change your password.');
     }
     if (!this.canUpdateProviderUser) {
       await this.forgotPassword({ email: auth.canonicalEmail }, `account:${auth.accountId}`);
@@ -942,7 +955,7 @@ export class IdentityService {
       identities.find((row) => row.provider_kind === primaryMethod && row.provider_kind !== 'email_password') ??
       identities.find((row) => row.provider_kind !== 'email_password');
     if (!external) return null;
-    const providerLabel = external.provider_kind === 'google' ? 'Google' : 'Microsoft';
+    const providerLabel = external.provider_kind === 'google' ? 'Google' : external.provider_kind === 'apple' ? 'Apple' : 'Microsoft';
     const handle = external.verified_provider_email?.trim() || external.provider_subject.trim();
     return handle ? `${providerLabel} (${handle})` : `${providerLabel} account`;
   }
@@ -1336,7 +1349,7 @@ export class IdentityService {
     if (!auth.recentlyReauthenticated || !input.reauthAssertion.trim()) {
       throw new DomainError(
         'REAUTH_REQUIRED',
-        'Fresh reauthentication is required before linking a sign-in method'
+        'Confirm that it is you before you add a way to sign in.'
       );
     }
 
@@ -1354,7 +1367,7 @@ export class IdentityService {
         throw new DomainError('CONFLICT', 'This account already signs in with an email and password.');
       }
       const cfg = this.resolveAuth0ClientConfig();
-      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Identity provider is not configured (AUTH-01).');
+      if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
       verifiedEmail = normalizeCanonicalEmail(auth.canonicalEmail);
       const created = await auth0DatabaseSignup({
         domain: cfg.domain, clientId: cfg.clientId, connection: cfg.dbConnection, email: verifiedEmail,
@@ -1445,7 +1458,7 @@ export class IdentityService {
     if (!auth.recentlyReauthenticated || !input.reauthAssertion.trim()) {
       throw new DomainError(
         'REAUTH_REQUIRED',
-        'Fresh reauthentication is required before changing canonical email'
+        'Confirm that it is you before you change your email.'
       );
     }
 
@@ -1524,7 +1537,7 @@ export class IdentityService {
       );
 
       if (res.rows.length === 0 || res.rows[0]!.account_id !== auth.accountId) {
-        throw new DomainError('FORBIDDEN', 'Email change verification link is invalid for this account');
+        throw new DomainError('FORBIDDEN', 'This link belongs to another account. Sign in with that account and open it again.');
       }
       const row = res.rows[0]!;
       if (row.consumed_at || row.superseded_at || Date.parse(row.expires_at) <= Date.now()) {

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
-  DEFAULT_PROJECT_LOCATION,
+  DEFAULT_PROJECT_LOCATION, newProjectNameOf,
   DesignSystemProvider,
   ProjectLocationFields,
   StorageConnectionsPanel,
@@ -83,7 +83,7 @@ describe('Connections page (UX-101)', () => {
 describe('Where a new Project is saved (UX-101)', () => {
   function Fields({ overview, start = DEFAULT_PROJECT_LOCATION, onChoose = () => undefined }: { overview: StorageOverviewData; start?: ProjectLocationValue; onChoose?: () => void }) {
     const [value, setValue] = useState(start);
-    return <DesignSystemProvider appearance="light"><ProjectLocationFields overview={overview} value={value} projectName="Harbour House" busy={false} onChange={setValue} onChooseFolder={onChoose} /></DesignSystemProvider>;
+    return <DesignSystemProvider appearance="light"><ProjectLocationFields overview={overview} value={value} projectName="Harbour House" nameField={<input aria-label="Project name" />} busy={false} onChange={setValue} onChooseFolder={onChoose} /></DesignSystemProvider>;
   }
 
   it('starts on Local Disk and asks for a folder instead of reporting missing storage', () => {
@@ -92,7 +92,7 @@ describe('Where a new Project is saved (UX-101)', () => {
     expect(screen.getByTestId('new-project-storage').textContent).toContain('Local Disk');
     expect(screen.getByTestId('new-project-folder').textContent).toBe('Choose where to save this Project.');
     expect(document.body.textContent).not.toMatch(/no storage/i);
-    fireEvent.click(screen.getByRole('button', { name: 'Choose folder' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose destination' }));
     expect(onChoose).toHaveBeenCalled();
   });
 
@@ -100,8 +100,22 @@ describe('Where a new Project is saved (UX-101)', () => {
     render(<Fields overview={{ ...EMPTY, recentFolders: [location({})] }} />);
     expect(screen.getByTestId('new-project-destination').textContent).toBe('Creates the folder D:\\Studio\\Harbour House');
     fireEvent.click(screen.getByText('Use existing folder'));
-    expect(screen.getByTestId('new-project-folder').textContent).toBe('Choose the folder this Project already has.');
+    expect(screen.getByTestId('new-project-folder').textContent).toBe('Choose the existing project folder to add from your storage.');
+    expect(screen.getByRole('button', { name: 'Choose folder' })).toBeTruthy();
     expect(screen.queryByTestId('new-project-destination')).toBeNull();
+  });
+
+  it('asks for the kind of folder first, and for a name only when it makes the folder', () => {
+    render(<Fields overview={EMPTY} start={{ mode: 'use_existing', storage: 'local_disk', folder: location({ name: 'Quay House', path: 'D:\\Work\\Quay House' }) }} />);
+    expect(screen.queryByLabelText('Project name')).toBeNull();
+    expect(screen.getByTestId('new-project-destination').textContent).toContain('called Quay House');
+    fireEvent.click(screen.getByText('Project folder'));
+    // The folder chosen for the other kind is not taken over.
+    const name = screen.getByLabelText('Project name');
+    expect(screen.getByText('Project folder').compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('new-project-folder').textContent).toBe('Choose where to save this Project.');
+    expect(newProjectNameOf({ mode: 'use_existing', storage: 'local_disk', folder: null }, 'Typed before')).toBe('');
+    expect(newProjectNameOf({ mode: 'create_new', storage: 'local_disk', folder: null }, ' Typed ')).toBe('Typed');
   });
 
   it('explains a read-only folder', () => {

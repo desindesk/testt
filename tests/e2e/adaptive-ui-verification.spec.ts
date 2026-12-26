@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test';
-import { CLEAR, DARK_TEXT, PRIMARY, PRIMARY_TEXT, SELECTED_BG, TEXT, LONG_NAME, LONG_STAGE, insideViewport, look, openModule, openProject, openSidebar, persona, post, seedProject, shot, startOwner, acceptTerms } from './adaptive-ui-helpers';
+import { enterWorkspace, CLEAR, DARK_TEXT, PRIMARY, PRIMARY_TEXT, SELECTED_BG, TEXT, LONG_NAME, LONG_STAGE, insideViewport, look, openModule, openProject, openSidebar, persona, post, seedProject, shot, startOwner, acceptTerms } from './adaptive-ui-helpers';
 
 test.use({ video: process.env.CWOS_E2E_VIDEO === '1' ? 'on' : 'off', viewport: { width: 1280, height: 800 } });
 
 test('Profile trigger, dropdown and inline Theme', async ({ page, request }, info) => {
   test.setTimeout(90_000);
   await startOwner(page, request, 'profile.owner@adaptive.test', LONG_NAME, 'Adaptive Profile');
+  await enterWorkspace(page);
   const trigger = page.getByRole('button', { name: /Account menu/ });
   const menu = page.getByRole('menu', { name: /Account menu/ });
   const bell = page.getByTestId('global-notifications-button');
-  const away = () => page.mouse.move(400, 500);
+  const away = () => page.mouse.move(700, 300);
 
   await away();
   const rest = await look(trigger);
@@ -17,7 +18,7 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   expect(rest).toMatchObject({ border: CLEAR, borderWidth: '1px', background: CLEAR, nameColour: TEXT });
   await shot(page, info, 'profile-1-rest');
 
-  // Hover anywhere: avatar, name and arrow are one control.
+  // Hover anywhere: photo, name and role are one control.
   for (const part of [0.06, 0.5, 0.95]) {
     await away();
     await page.mouse.move(rest.box[0]! + rest.box[2]! * part, rest.box[1]! + rest.box[3]! / 2);
@@ -27,7 +28,9 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   const hover = await look(trigger);
   expect(hover.nameColour).toBe(TEXT);
   expect(hover.box).toEqual(rest.box);
-  expect(hover.radius).toBeGreaterThanOrEqual(hover.box[3]! / 2);
+  // At the foot of the sidebar, below the pins, as wide as the sidebar allows.
+  expect(hover.box[1]! + hover.box[3]!).toBeGreaterThan(780);
+  expect(hover.box[2]!).toBeGreaterThan(190);
   await expect(trigger).toHaveCSS('cursor', 'pointer');
   await page.waitForTimeout(600);
   await expect(menu).toHaveCount(0);
@@ -35,7 +38,7 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
 
   await trigger.click();
   await expect(menu).toBeVisible();
-  await menu.getByRole('menuitem', { name: 'Help & Guide' }).hover();
+  await menu.getByRole('menuitem', { name: 'Help' }).hover();
   await expect(trigger).toHaveCSS('border-top-color', TEXT);
   await expect(trigger).toHaveCSS('background-color', SELECTED_BG);
   expect((await look(trigger)).box).toEqual(rest.box);
@@ -43,8 +46,11 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   await expect(page.getByTestId('account-menu-identity')).toContainText(LONG_NAME);
   await expect(page.getByTestId('account-menu-identity')).toContainText('profile.owner@adaptive.test');
   await expect(trigger).toHaveAttribute('title', LONG_NAME);
-  expect(await menu.getByRole('menuitem').allInnerTexts()).toEqual(['My Profile', 'Settings', 'Help & Guide', 'Sign Out']);
-  await expect(menu.locator('.anticon')).toHaveCount(7);
+  expect((await menu.getByRole('menuitem').allInnerTexts()).map((text) => text.split('\n')[0]!.replace('›', ''))).toEqual(['Profile', 'Settings', 'Organisation Settings', 'Help', 'Log out']);
+  await expect(menu.locator('.anticon')).toHaveCount(8);
+  // It opens upwards, above its trigger.
+  expect((await menu.boundingBox())!.y).toBeLessThan(rest.box[1]!);
+  await expect(page.locator('.cw-profile-panel')).toHaveCSS('border-top-left-radius', '16px');
   const width = (await page.getByTestId('account-menu-identity').locator('xpath=../..').boundingBox())!.width;
   expect(width).toBeGreaterThanOrEqual(260);
   expect(width).toBeLessThanOrEqual(280);
@@ -65,7 +71,7 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   await shot(page, info, 'profile-4-dark');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByTestId('home-workspace')).toBeVisible();
+  await expect(trigger).toBeVisible();
   await trigger.click();
   await theme('System').click();
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -73,15 +79,14 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-cwos-mode', 'light');
 
-  await page.mouse.click(400, 600);
+  await page.mouse.click(700, 300);
   await expect(menu).toHaveCount(0);
   await expect(trigger).toHaveCSS('border-top-color', CLEAR);
   await expect(trigger).toHaveCSS('background-color', CLEAR);
   await trigger.focus();
   await page.keyboard.press('Enter');
-  await expect(menu.getByRole('menuitem', { name: 'My Profile' })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Profile' })).toBeFocused();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowDown');
   await expect(theme('Light')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
@@ -250,30 +255,11 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
   await startOwner(page, request, 'search.owner@adaptive.test', 'Search Owner', 'Adaptive Search');
   const { projectId } = await seedProject(page, 'Harbour Pavilion', ['Harbour-Plan.dwg']);
   await page.reload();
-  const suggestion = page.locator('.cw-composer-suggestion');
   const composer = page.getByTestId('ask-search-composer-home');
-  await expect(composer).toBeVisible();
-  await page.mouse.click(40, 700);
-  await page.waitForTimeout(600);
-  const box = await composer.boundingBox();
-  const seen = new Set<string>();
-  for (let i = 0; i < 12; i += 1) {
-    seen.add(await suggestion.innerText());
-    expect(await composer.boundingBox()).toEqual(box);
-    await page.waitForTimeout(1000);
-  }
-  expect(seen.size).toBeGreaterThanOrEqual(3);
-  await shot(page, info, 'search-1-suggestion');
   const input = composer.getByRole('textbox', { name: 'Ask or search workspace' });
-  await input.focus();
-  await expect(suggestion).toHaveCount(0);
-  const paused = await input.getAttribute('placeholder');
-  await page.waitForTimeout(4500);
-  expect(await input.getAttribute('placeholder')).toBe(paused);
-  await input.blur();
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(suggestion).toHaveCSS('animation-name', 'none');
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // One hint that does not move or change.
+  await expect(input).toHaveAttribute('placeholder', 'Ask or search your workspace...');
+  await shot(page, info, 'search-1-field');
 
   // Cancel ends the request, and a second search is not blocked by it.
   let hold = true;
@@ -283,40 +269,45 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
     if (hold) await new Promise((r) => setTimeout(r, 4000));
     await route.continue().catch(() => undefined);
   });
-  await input.fill('Harbour');
-  await input.evaluate((node: HTMLTextAreaElement) => { const form = node.form!; form.requestSubmit(); form.requestSubmit(); });
-  await expect(page.getByText('Searching your workspace…')).toBeVisible();
+  const conversation = page.getByTestId('ask-search-conversation');
+  // Two sends in one moment are one question. Suggestions were not asked for yet.
+  await input.evaluate((node: HTMLTextAreaElement) => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(node, 'Harbour');
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+    const form = node.form!; form.requestSubmit(); form.requestSubmit();
+  });
+  await expect(conversation.getByTestId('ai-thinking')).toContainText('Searching…');
   await shot(page, info, 'search-2-processing');
   expect(calls).toBe(1);
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(page.getByText('Stopped before results arrived.')).toBeVisible();
-  await expect(page.getByText('Searching your workspace…')).toHaveCount(0);
+  await expect(conversation.locator('.cw-turn')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(conversation).toContainText('Stopped before an answer arrived.');
+  await expect(page.getByTestId('ai-thinking')).toHaveCount(0);
   await shot(page, info, 'search-3-cancelled');
   hold = false;
-  await page.getByRole('button', { name: 'Search again' }).click();
-  await expect(page.getByText('Harbour Pavilion').first()).toBeVisible();
+  await conversation.getByRole('button', { name: 'Try again' }).click();
+  await expect(conversation.getByText('Harbour Pavilion').first()).toBeVisible();
 
   await page.unroute('**/v1/search');
   await page.route('**/v1/search', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Search is busy"}' }));
-  await input.fill('Harbour plan');
-  await input.press('Enter');
+  const next = page.getByTestId('ai-search-window').getByRole('textbox', { name: 'Ask or search workspace' });
+  await next.fill('Harbour plan');
+  await next.press('Enter');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await shot(page, info, 'search-4-error');
   await page.unroute('**/v1/search');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await page.getByTestId('ai-minimize').click();
 
-  // Project scope uses Project suggestions.
+  // In a Project a new conversation is about that Project, and says so.
   await openProject(page, projectId);
   await page.keyboard.press('Control+K');
-  await expect(page.getByRole('textbox', { name: 'Ask or search this Project' })).toBeFocused();
-  // Suggestions rotate only while nobody is typing.
-  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-  await page.mouse.move(700, 60);
-  await expect(suggestion).toHaveText(/^Find a project drawing/, { timeout: 9000 });
-  // The panel floats over the page until it is closed.
+  await expect(next).toBeFocused();
+  await page.getByTestId('ai-new-chat').click();
+  await expect(conversation).toContainText('about Harbour Pavilion');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('textbox', { name: 'Ask or search this Project' })).toHaveCount(0);
+  await expect(page.getByTestId('ai-search-window')).toHaveCount(0);
 
   // Slow lists show loading, then empty. Failures show Try again.
   await page.route('**/v1/**/meetings*', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
@@ -324,7 +315,7 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
   await openSidebar(page, 'meetings');
   await expect(page.getByRole('status', { name: 'Loading Meetings' })).toBeVisible();
   await expect(page.getByText('No upcoming Meetings', { exact: true })).toHaveCount(0);
-  await expect(page.getByTestId('sidebar-tasks')).toBeEnabled();
+  await expect(page.getByTestId('sidebar-tasks')).not.toHaveAttribute('aria-disabled', 'true');
   await shot(page, info, 'loading-1-meetings');
   await expect(page.getByText('No upcoming Meetings', { exact: true })).toBeVisible();
   await page.route('**/v1/contacts/**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
@@ -342,8 +333,11 @@ test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation
   });
   const page = await context.newPage();
   await startOwner(page, request, 'touch.owner@adaptive.test', LONG_NAME, 'Adaptive Touch');
+  await page.getByTestId('home-dest-my_work').tap();
   const menu = page.getByRole('menu', { name: /Account menu/ });
   const trigger = page.getByRole('button', { name: /Account menu/ });
+  // The person is in the drawer.
+  await page.getByTestId('sidebar-toggle').tap();
   await expect(trigger).toHaveAccessibleName(`Account menu for ${LONG_NAME}`);
   await trigger.tap();
   await expect(menu).toBeVisible();
@@ -355,16 +349,15 @@ test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(menu).toBeVisible();
   await shot(page, info, 'touch-1-menu-dark');
-  await page.touchscreen.tap(60, 700);
+  await trigger.tap();
   await expect(menu).toHaveCount(0);
-  await page.getByRole('button', { name: 'Toggle workspace navigation' }).tap();
   await expect(page.getByTestId('sidebar-tasks')).toBeVisible();
   await shot(page, info, 'touch-2-drawer');
   await page.getByTestId('sidebar-tasks').tap();
   await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
   // A keyboard that shortens the viewport keeps the composer reachable.
   await page.setViewportSize({ width: 390, height: 420 });
-  await page.getByRole('button', { name: /AI (and|&) Search/ }).last().tap();
+  await page.getByTestId('ai-search-pill').tap();
   await page.getByRole('textbox', { name: 'Ask or search workspace' }).tap();
   await insideViewport(page, page.getByTestId('ask-search-composer-bottom'));
   await context.close();

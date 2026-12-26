@@ -7,8 +7,9 @@ import {
   DashboardTasksMetrics,
   DashboardUpNextItem
 } from '@cwos/domain';
-import { Button } from '../components/Button';
-import { formatDate, formatDateTime } from '../components/dateTime';
+import { dayWords, formatDateTime } from '../components/dateTime';
+import type { ComposerDraft } from '../shell/composerServices';
+import { FolderIcon, MeetingsIcon, TasksIcon } from '../components/Icons';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { AskSearchComposer } from '../shell/AskSearchComposer';
 import { Button as AntButton } from 'antd';
@@ -22,9 +23,12 @@ export interface ProjectDashboardPayload {
     hasSources: boolean;
     coverageIncomplete: boolean;
     unavailableConnections: number;
+    /** When a storage place that cannot be reached was read last. */
+    lastReadAt?: string | null;
     chartType: DashboardChartType;
     progressBuckets: Array<{ label: string; count: number }>;
-    stageBuckets: Array<{ label: string; count: number }>;
+    /** In the order the studio gave its Stages, which is also what keeps the colour of a Stage. */
+    stageBuckets: Array<{ label: string; count: number; position?: number }>;
   };
   tasks: DashboardTasksMetrics;
   responsibility: DashboardResponsibilitySummary;
@@ -37,9 +41,15 @@ export interface ProjectDashboardViewProps {
   isOffline?: boolean;
   /** Where this account's hidden charts are remembered. */
   chartsKey: string;
-  onSubmitAskQuery?: (query: string) => void;
+  onSubmitAskQuery?: (query: string, draft: ComposerDraft) => void;
   onOpenSchedule?: () => void;
+  onOpenWorkSpace?: () => void;
   onOpenMeeting?: (meetingId: string) => void;
+  onOpenEvent?: (eventId: string) => void;
+  /** Only for people who may add to this Project. */
+  onAddFiles?: () => void;
+  onAddTask?: () => void;
+  onPlanMeeting?: () => void;
   onDrillDownWorkSpace?: (filter: { progress?: string; stage?: string }) => void;
   onDrillDownTasks?: (filter: { metric?: string; assigneeId?: string }) => void;
 }
@@ -50,9 +60,18 @@ const CHART_COLOURS = [
   'var(--cw-chart-3)',
   'var(--cw-chart-4)',
   'var(--cw-chart-5)',
-  'var(--cw-chart-6)',
-  'var(--cw-chart-unset)'
+  'var(--cw-chart-6)'
 ];
+/** A studio with more Stages than colours gets the same ones again, lighter. shortcut: past 12 Stages two can look alike, the names and numbers beside them count. */
+const stageColour = (position: number) => {
+  const colour = CHART_COLOURS[position % CHART_COLOURS.length]!;
+  return Math.floor(position / CHART_COLOURS.length) % 2 ? `color-mix(in srgb, ${colour} 50%, var(--cw-bg-surface))` : colour;
+};
+/** "Today, 11:00", "Tomorrow, 11:00", "Monday, 11:00", and the date from a week on. */
+const when = (item: DashboardUpNextItem) => {
+  const words = dayWords(item.isAllDay ? item.startsAt.slice(0, 10) : item.startsAt, new Date()).replace(/^on /, '');
+  return words[0]!.toUpperCase() + words.slice(1);
+};
 
 /** Progress keeps the colours of its Work Space pills; "Not set" is never a data colour. */
 const BUCKET_COLOURS: Record<string, string> = {
@@ -67,20 +86,19 @@ const BUCKET_COLOURS: Record<string, string> = {
 const toFilterValue = (label: string): string => (label === 'Not set' ? '__UNSET__' : label);
 
 /**
- * UX §21.7 / §21.12: pie (≤6 Stage buckets) or horizontal bar chart; collapsing hides only the chart,
+ * UX §21.7 / §21.12: pie (≤6 Stage buckets) or horizontal bar chart; hiding hides only the chart,
  * counts stay visible and are the authoritative, keyboard-operable drill-down (colour is supplementary).
  */
 const DistributionChart: React.FC<{
   title: string;
   ariaPrefix?: string;
-  buckets: Array<{ label: string; count: number }>;
+  buckets: Array<{ label: string; count: number; position?: number }>;
   chartType: DashboardChartType;
   collapsed: boolean;
-  onToggle: () => void;
   onSelect: (label: string) => void;
-}> = ({ title, ariaPrefix = '', buckets, chartType, collapsed, onToggle, onSelect }) => {
+}> = ({ title, ariaPrefix = '', buckets, chartType, collapsed, onSelect }) => {
   const total = buckets.reduce((sum, b) => sum + b.count, 0);
-  const colour = (i: number) => BUCKET_COLOURS[buckets[i]!.label] ?? CHART_COLOURS[i % CHART_COLOURS.length]!;
+  const colour = (i: number) => BUCKET_COLOURS[buckets[i]!.label] ?? stageColour(buckets[i]!.position ?? i);
   let acc = 0;
   const pieStops = buckets
     .map((b, i) => {
@@ -92,12 +110,7 @@ const DistributionChart: React.FC<{
     .join(', ');
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <strong style={{ color: 'var(--cw-text-primary)' }}>{title}</strong>
-        <Button variant="ghost" aria-expanded={!collapsed} onClick={onToggle}>
-          {collapsed ? 'Show chart' : 'Hide chart'}
-        </Button>
-      </div>
+      <strong style={{ display: 'block', marginBottom: '6px', color: 'var(--cw-text-primary)' }}>{title}</strong>
       {!collapsed && chartType === 'pie' && total > 0 ? (
         <div
           aria-hidden="true"
@@ -187,7 +200,12 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
   chartsKey,
   onSubmitAskQuery,
   onOpenSchedule,
+  onOpenWorkSpace,
   onOpenMeeting,
+  onOpenEvent,
+  onAddFiles,
+  onAddTask,
+  onPlanMeeting,
   onDrillDownWorkSpace,
   onDrillDownTasks
 }) => {
@@ -195,11 +213,19 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
   const [hiddenCharts, setHiddenCharts] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(chartsKey) ?? '[]') as string[]; } catch { return []; }
   });
-  const toggleChart = (chart: string) => {
-    const next = hiddenCharts.includes(chart) ? hiddenCharts.filter((c) => c !== chart) : [...hiddenCharts, chart];
+  const chartsHidden = hiddenCharts.length > 1;
+  const toggleCharts = () => {
+    const next = chartsHidden ? [] : ['progress', 'stage'];
     setHiddenCharts(next);
     try { localStorage.setItem(chartsKey, JSON.stringify(next)); } catch { /* Still applied for this visit. */ }
   };
+  /** Nothing to count yet: how to begin says more than a page of zeros. */
+  const empty = !data.workSpace.hasSources && data.workSpace.totalFiles === 0 && data.tasks.activeCount === 0 && data.upNext.length === 0 && data.needsAttention.length === 0;
+  const firstSteps = [
+    { label: 'Add files', icon: <FolderIcon size={16} />, go: onAddFiles },
+    { label: 'Add a Task', icon: <TasksIcon size={16} />, go: onAddTask },
+    { label: 'Plan a Meeting', icon: <MeetingsIcon size={16} />, go: onPlanMeeting }
+  ].filter((step) => step.go);
 
   return (
     <section
@@ -217,111 +243,55 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
       {/* 1. Project Ask / Search */}
       <AskSearchComposer
         variant="dashboard"
-        aiAvailable={!isOffline}
-        onSubmitQuery={(q) => {
-          onSubmitAskQuery?.(q);
-        }}
+        draftKey={`dashboard:${data.projectId}`}
+        onSubmit={(query, draft) => onSubmitAskQuery?.(query, draft)}
       />
 
-      <CustomPanels
+      {empty ? (
+        <div className="cw-dash-section" data-testid="dashboard-start">
+          <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>{firstSteps.length ? 'How do you want to start?' : 'Nothing to show yet'}</h2>
+          <p style={{ margin: '4px 0 0', color: 'var(--cw-text-secondary)' }}>Files, Tasks and Meetings of this Project are summed up here.</p>
+          {firstSteps.length ? <div className="cw-dash-start">{firstSteps.map((step) => <AntButton key={step.label} icon={step.icon} onClick={step.go}>{step.label}</AntButton>)}</div> : null}
+        </div>
+      ) : <CustomPanels
         layoutKey="project_dashboard"
         panels={[
-          { id: 'up_next', label: 'Up Next', content: (
+          { id: 'up_next', label: 'Up Next', defaultHalf: true, content: (
       <div className="cw-dash-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>Up Next</h2>
           {onOpenSchedule ? (
             <AntButton type="text" className="cw-text-link" onClick={onOpenSchedule}>
-              Project Schedule
+              Open Schedule
             </AntButton>
           ) : null}
         </div>
         {data.upNext.length === 0 ? (
-          <div style={{ color: 'var(--cw-text-secondary)' }}>No upcoming Events or Meetings scheduled.</div>
+          <div style={{ color: 'var(--cw-text-secondary)' }}>No Events or Meetings are planned.</div>
         ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {data.upNext.map((item) => (
-              <li
-                key={item.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '10px',
-                  padding: '6px 8px',
-                  borderRadius: 'var(--cw-radius-sm)',
-                  background: 'var(--cw-bg-daylight)',
-                  border: '1px solid var(--cw-border-subtle)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-                  <strong style={{ color: 'var(--cw-text-primary)' }}>{item.title}</strong>
+              <li key={item.id}>
+                <button type="button" className="cw-dash-metric cw-dash-row" onClick={() => (item.itemKind === 'meeting' ? onOpenMeeting : onOpenEvent)?.(item.id)}>
+                  <span className="cw-dash-row-name">{item.title}</span>
                   {item.itemKind === 'meeting' ? <StatusTag tone="information">Meeting</StatusTag> : null}
-                </div>
-                <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center', color: 'var(--cw-text-secondary)' }}>
-                  <span>{item.isAllDay ? formatDate(item.startsAt.slice(0, 10)) : formatDateTime(item.startsAt)}</span>
-                  {item.itemKind === 'meeting' && onOpenMeeting ? (
-                    <Button variant="secondary" onClick={() => onOpenMeeting(item.id)}>
-                      Open
-                    </Button>
-                  ) : null}
-                </div>
+                  <span className="cw-dash-row-end">{when(item)}</span>
+                </button>
               </li>
             ))}
           </ul>
         )}
       </div>
           ) },
-          { id: 'work_space', label: 'Project Work Space', required: true, content: (
-      <div className="cw-dash-section">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-          <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
-            Project Work Space ({data.workSpace.totalFiles} files)
-          </h2>
-        </div>
-
-        {data.workSpace.coverageIncomplete ? (
-          <div style={{ marginBottom: '10px' }}>
-            <SemanticBanner
-              tone="warning"
-              announce
-              title={`Incomplete coverage: ${data.workSpace.unavailableConnections} Project Work Space source(s) unavailable.`}
-            />
-          </div>
-        ) : null}
-
-        {data.workSpace.totalFiles === 0 ? (
-          <div style={{ color: 'var(--cw-text-secondary)' }}>No files in Project Work Space yet.</div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 'var(--cw-space-4)' }}>
-            <DistributionChart
-              title="Progress"
-              buckets={data.workSpace.progressBuckets}
-              chartType={data.workSpace.chartType}
-              collapsed={hiddenCharts.includes('progress')}
-              onToggle={() => toggleChart('progress')}
-              onSelect={(label) => onDrillDownWorkSpace?.({ progress: toFilterValue(label) })}
-            />
-            <DistributionChart
-              title="Stage"
-              ariaPrefix="Stage "
-              buckets={data.workSpace.stageBuckets}
-              chartType={data.workSpace.chartType}
-              collapsed={hiddenCharts.includes('stage')}
-              onToggle={() => toggleChart('stage')}
-              onSelect={(label) => onDrillDownWorkSpace?.({ stage: toFilterValue(label) })}
-            />
-          </div>
-        )}
-      </div>
-          ) },
           { id: 'tasks', label: 'Tasks', defaultHalf: true, content: (
         <div className="cw-dash-section">
           <h2 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>Tasks</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          {data.tasks.activeCount === 0 ? (
+            <div style={{ color: 'var(--cw-text-secondary)' }}>No open Tasks.{onAddTask ? <AntButton type="text" className="cw-text-link" onClick={onAddTask}>Add a Task</AntButton> : null}</div>
+          ) : <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {(
               [
-                ['active', `${data.tasks.activeCount} active Tasks`, 'var(--cw-link-accent)'],
+                ['active', `${data.tasks.activeCount} active ${data.tasks.activeCount === 1 ? 'Task' : 'Tasks'}`, 'var(--cw-link-accent)'],
                 ['overdue', `${data.tasks.overdueCount} overdue`, 'var(--cw-danger-accent)'],
                 ['due_this_week', `${data.tasks.dueThisWeekCount} due this week`, 'var(--cw-warning-accent)'],
                 ['unassigned', `${data.tasks.unassignedCount} unassigned`, 'var(--cw-advisory-accent)'],
@@ -333,61 +303,101 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
                 <span>{label}</span>
               </AntButton>
             ))}
-          </div>
+          </div>}
         </div>
           ) },
-          { id: 'responsibility', label: 'Responsibility', defaultHalf: true, content: (
+          { id: 'responsibility', label: 'Who is doing what', content: (
         <div className="cw-dash-section">
           <h2 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
-            Responsibility · Project Team · {data.responsibility.projectTeamMemberCount} members
+            Who is doing what
           </h2>
           {data.responsibility.visibleEntities.length === 0 ? (
-            <div style={{ color: 'var(--cw-text-secondary)' }}>No active assigned Tasks.</div>
+            <div style={{ color: 'var(--cw-text-secondary)' }}>Nobody has an open Task here.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               {data.responsibility.visibleEntities.map((ent) => (
                 <button
                   key={`${ent.entityKind}:${ent.entityId}`}
                   type="button"
-                  className="cw-dash-metric"
+                  className="cw-dash-metric cw-dash-row"
                   onClick={() => onDrillDownTasks?.({ assigneeId: ent.entityId })}
-                  style={{
-                    justifyContent: 'space-between',
-                    font: 'inherit',
-                    color: 'var(--cw-text-primary)',
-                    cursor: 'pointer'
-                  }}
                 >
-                  <span>
-                    {ent.displayName}
-                    {ent.entityKind === 'team' ? ' (Team)' : ''}
-                  </span>
-                  <strong>{ent.activeTaskCount}</strong>
+                  <span className="cw-dash-row-name">{ent.displayName}{ent.entityKind === 'team' ? ' (Team)' : ''}</span>
+                  <span className="cw-dash-row-end">{ent.activeTaskCount === 1 ? '1 open Task' : `${ent.activeTaskCount} open Tasks`}</span>
                 </button>
               ))}
               {data.responsibility.omittedAssigneeCount > 0 ? (
                 <div style={{ color: 'var(--cw-text-secondary)', fontSize: '12px', marginTop: '4px' }}>
-                  + {data.responsibility.omittedAssigneeCount} other assignees with active Tasks
+                  + {data.responsibility.omittedAssigneeCount} others with open Tasks
                 </div>
               ) : null}
+              <AntButton type="text" className="cw-text-link" style={{ alignSelf: 'flex-start' }} onClick={() => onDrillDownTasks?.({ metric: 'by_assignee' })}>Show Tasks by person</AntButton>
             </div>
           )}
         </div>
           ) },
+          { id: 'work_space', label: 'Files', required: true, content: (
+      <div className="cw-dash-section">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+          <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>
+            Files ({data.workSpace.totalFiles})
+          </h2>
+          <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {data.workSpace.totalFiles ? <AntButton type="text" className="cw-text-link" aria-expanded={!chartsHidden} onClick={toggleCharts}>{chartsHidden ? 'Show charts' : 'Hide charts'}</AntButton> : null}
+            {onOpenWorkSpace ? <AntButton type="text" className="cw-text-link" onClick={onOpenWorkSpace}>{data.workSpace.hasSources ? 'Open files' : 'Add files'}</AntButton> : null}
+          </span>
+        </div>
+
+        {data.workSpace.coverageIncomplete ? (
+          <div style={{ marginBottom: '10px' }}>
+            <SemanticBanner
+              tone="warning"
+              announce
+              title={`${data.workSpace.unavailableConnections === 1 ? 'One storage place' : `${data.workSpace.unavailableConnections} storage places`} of this Project cannot be reached, so these numbers may be wrong.${data.workSpace.lastReadAt ? ` Last read ${formatDateTime(data.workSpace.lastReadAt)}.` : ''}`}
+            />
+          </div>
+        ) : null}
+
+        {data.workSpace.totalFiles === 0 ? (
+          <div style={{ color: 'var(--cw-text-secondary)' }}>No files in this Project yet.</div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 'var(--cw-space-4)' }}>
+            <DistributionChart
+              title="Progress"
+              buckets={data.workSpace.progressBuckets}
+              chartType={data.workSpace.chartType}
+              collapsed={chartsHidden}
+              onSelect={(label) => onDrillDownWorkSpace?.({ progress: toFilterValue(label) })}
+            />
+            <DistributionChart
+              title="Stage"
+              ariaPrefix="Stage "
+              buckets={data.workSpace.stageBuckets}
+              chartType={data.workSpace.chartType}
+              collapsed={chartsHidden}
+              onSelect={(label) => onDrillDownWorkSpace?.({ stage: toFilterValue(label) })}
+            />
+          </div>
+        )}
+      </div>
+          ) },
           ...(data.needsAttention.length > 0 ? [{ id: 'needs_attention', label: 'Needs Attention', required: true, content: (
         <div className="cw-dash-section">
           <h2 style={{ margin: '0 0 8px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-warning)' }}>Needs Attention</h2>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--cw-text-primary)' }}>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
             {data.needsAttention.map((ex) => (
               <li key={ex.id}>
-                <strong>{ex.title}</strong> — {ex.summary}
+                <button type="button" className="cw-dash-metric cw-dash-row" onClick={() => onOpenEvent?.(ex.targetId)}>
+                  <span className="cw-dash-row-name">{ex.title}</span>
+                  <span>{ex.summary}</span>
+                </button>
               </li>
             ))}
           </ul>
         </div>
           ) }] : [])
         ]}
-      />
+      />}
     </section>
   );
 };

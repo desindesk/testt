@@ -5,7 +5,13 @@ import {
   ChooseProjectFolderInputSchema,
   ConnectCloudSourceInputSchema,
   AddSourceToProjectInputSchema,
+  ConnectCloudFolderInputSchema,
   ConnectSourceInputSchema,
+  ListCloudFoldersInputSchema,
+  SignInToCloudInputSchema,
+  ForgetLastSeenInputSchema,
+  ReadLastSeenInputSchema,
+  SaveLastSeenInputSchema,
   ConnectStorageInputSchema,
   CreateProjectInFolderInputSchema,
   DESKTOP_IPC_CHANNELS,
@@ -24,6 +30,7 @@ import {
   PrepareFileActionInputSchema,
   QuarantineOpInputSchema,
   ReconnectSourceInputSchema,
+  ForgetSourceInputSchema,
   RemoveInclusionInputSchema,
   RevokeCloudProviderInputSchema,
   SaveLocalDraftAndEnqueueInputSchema,
@@ -78,12 +85,18 @@ export class DesktopIpcBroker {
       promptFolderSelection: (contextId: string) => Promise<{ cancelled: boolean; folderPath?: string }>;
       promptFilesSelection?: (contextId: string) => Promise<{ cancelled: boolean; filePaths?: string[] }>;
       openPathWithOs: (verifiedPath: string) => Promise<{ opened: boolean; reason?: string }>;
+      /** Where copies for reading are kept until the app starts again. */
+      readingFolder?: () => string;
+      /** The picture the system shows for a file, when a program on this computer can make one. */
+      thumbnailOf?: (verifiedPath: string) => Promise<string | null>;
+      /** The page of a cloud file at its provider. */
+      openWebPage?: (url: string) => Promise<{ opened: boolean; reason?: string }>;
       showItemInFolder?: (verifiedPath: string) => Promise<{ shown: boolean; reason?: string }>;
     },
     private readonly authService?: DesktopAuthService,
     private readonly syncClient?: DesktopSyncClient,
     private readonly projectStorage?: ProjectStorage,
-    private readonly afterSync?: () => void
+    private readonly afterSync?: () => Promise<void> | void
   ) {
     this.registerAllowlistedHandlers();
   }
@@ -153,7 +166,7 @@ export class DesktopIpcBroker {
       const input = ConnectSourceInputSchema.parse(raw);
       this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
       const conn = await this.sourceRegistry.connectFromSelectionToken(input);
-      if (input.sectionScope === 'personal_workspace' || input.sectionScope === 'work_space') this.afterSync?.();
+      void this.afterSync?.();
       return { connectionId: conn.connectionId, inclusionId: conn.rootInclusionId, already: conn.already };
     });
 
@@ -174,7 +187,7 @@ export class DesktopIpcBroker {
       }
       if (source.contextId === input.projectId) return { status: 'already', connectionId: source.connectionId, inclusionId: source.inclusionId };
       const made = await this.sourceRegistry.linkIntoProject(source, input.projectId);
-      this.afterSync?.();
+      void this.afterSync?.();
       return { status: made.already ? 'already' : 'added', connectionId: made.connectionId, inclusionId: made.rootInclusionId };
     });
 
@@ -229,16 +242,26 @@ export class DesktopIpcBroker {
       return this.sourceRegistry.reconnectConnection(input.connectionId, input.selectionToken);
     });
 
+    this.handlers.set(DESKTOP_IPC_CHANNELS.FORGET_SOURCE, async (_caller, raw) => {
+      const input = ForgetSourceInputSchema.parse(raw);
+      const conn = this.sourceRegistry.getConnection(input.connectionId);
+      this.operationsBroker.authorizeForgetSource(conn.contextId, conn.sectionScope);
+      const { inclusionIds } = this.projectStorage ? this.projectStorage.forgetSource(input.connectionId) : this.sourceRegistry.forgetSource(input.connectionId);
+      for (const id of inclusionIds) this.localStore.deleteSectionSourceMetadata(id);
+      await this.afterSync?.();
+      return { forgotten: true };
+    });
+
     /** Taking an entry out and bringing it back need the same right. */
     const changeable = (raw: unknown): [string, string] => {
       const input = RemoveInclusionInputSchema.parse(raw);
       const inc = this.sourceRegistry.getInclusion(input.inclusionId);
       if (inc.contextId !== input.contextId) {
-        throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+        throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
       }
       const access = this.localStore.resolveEffectiveProjectAccess(inc.contextId, inc.sectionScope);
       if (access !== 'edit' && access !== 'full') {
-        throw new DomainError('FORBIDDEN', 'Removing source inclusion requires Edit or Full Access');
+        throw new DomainError('FORBIDDEN', 'You can look at this Project, but you cannot remove files from it. Edit access is needed.');
       }
       return [input.inclusionId, input.contextId];
     };
@@ -253,16 +276,31 @@ export class DesktopIpcBroker {
       return this.sourceRegistry.restoreInclusion(...changeable(raw));
     });
 
+    this.handlers.set(DESKTOP_IPC_CHANNELS.READ_LAST_SEEN, async (_caller, raw) => this.localStore.readLastSeen(ReadLastSeenInputSchema.parse(raw).url));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SAVE_LAST_SEEN, async (_caller, raw) => {
+      const { url, body } = SaveLastSeenInputSchema.parse(raw);
+      this.localStore.saveLastSeen(url, body);
+      return { saved: true };
+    });
+    this.handlers.set(DESKTOP_IPC_CHANNELS.LIST_LAST_SEEN, async () => ({ urls: this.localStore.listLastSeen() }));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.FORGET_LAST_SEEN, async (_caller, raw) => ({ forgotten: this.localStore.forgetLastSeen(ForgetLastSeenInputSchema.parse(raw).urls) }));
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SHARE_SOURCES, async () => {
+      this.localStore.getActiveSession();
+      await this.afterSync?.();
+      return { shared: Boolean(this.afterSync) };
+    });
+
     this.handlers.set(DESKTOP_IPC_CHANNELS.SET_SOURCE_VISIBILITY, async (_caller, raw) => {
       this.localStore.getActiveSession();
       const input = SetSourceVisibilityInputSchema.parse(raw);
       const inc = this.sourceRegistry.getInclusion(input.inclusionId);
       if (inc.contextId !== input.contextId) {
-        throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+        throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
       }
       const access = this.localStore.resolveEffectiveProjectAccess(inc.contextId, inc.sectionScope);
       if (access !== 'edit' && access !== 'full') {
-        throw new DomainError('FORBIDDEN', 'Hiding or showing sources requires Edit or Full Access');
+        throw new DomainError('FORBIDDEN', 'You can look at this Project, but you cannot hide its files. Edit access is needed.');
       }
       return this.sourceRegistry.setInclusionVisibility(
         input.inclusionId,
@@ -280,7 +318,7 @@ export class DesktopIpcBroker {
         resolved.connection.sectionScope
       );
       if (access !== 'edit' && access !== 'full') {
-        throw new DomainError('FORBIDDEN', 'Relocating a source requires Project Edit or Full Access');
+        throw new DomainError('FORBIDDEN', 'You can look at this Project, but you cannot change its files. Edit access is needed.');
       }
       return this.sourceRegistry.locateSource(input);
     });
@@ -293,7 +331,7 @@ export class DesktopIpcBroker {
         input.sectionScope
       );
       if (access === 'none') {
-        throw new DomainError('FORBIDDEN', 'No Project access for requested section sources');
+        throw new DomainError('FORBIDDEN', 'You do not have access to these files.');
       }
       return this.sourceRegistry.listSectionEntries(input);
     });
@@ -314,7 +352,7 @@ export class DesktopIpcBroker {
     this.handlers.set(DESKTOP_IPC_CHANNELS.UPDATE_SOURCE_METADATA, async (_caller, raw) => {
       const session = this.localStore.getActiveSession();
       if (session.orgLifecycle !== 'active') {
-        throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot modify Work Space metadata while read-only');
+        throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so file details cannot be changed.');
       }
       const input = UpdateSourceMetadataInputSchema.parse(raw);
       const inc = this.sourceRegistry.getInclusion(input.inclusionId);
@@ -336,11 +374,11 @@ export class DesktopIpcBroker {
         );
       }
       if (inc.contextId !== input.contextId) {
-        throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+        throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
       }
       const access = this.localStore.resolveEffectiveProjectAccess(inc.contextId, inc.sectionScope);
       if (access !== 'edit' && access !== 'full') {
-        throw new DomainError('FORBIDDEN', 'Updating Work Space metadata requires Edit or Full Access');
+        throw new DomainError('FORBIDDEN', 'You can look at this Project, but you cannot change file details. Edit access is needed.');
       }
       const updated = this.sourceRegistry.setSectionMetadata(input.inclusionId, input.contextId, {
         description: input.description,
@@ -421,8 +459,16 @@ export class DesktopIpcBroker {
         sourceIdentityId: input.sourceIdentityId,
         contextId: input.contextId
       });
-      return this.osPlatformActions.openPathWithOs(verifiedPath);
+      // A file of a cloud account opens on the provider's own page. This computer has no copy of it.
+      const page = await this.sourceRegistry.webPageOf(input.sourceIdentityId, input.contextId);
+      if (page) return this.osPlatformActions.openWebPage ? this.osPlatformActions.openWebPage(page) : { opened: false };
+      const copyTo = this.osPlatformActions.readingFolder?.();
+      const copy = copyTo ? await this.operationsBroker.copyForReading(input, verifiedPath, copyTo) : null;
+      const result = await this.osPlatformActions.openPathWithOs(copy ?? verifiedPath);
+      return copy ? { ...result, readingCopy: true } : result;
     });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.PREVIEW_SOURCE, async (_caller, raw) => this.operationsBroker.readForPreview(OpenVerifiedSourceInputSchema.parse(raw), this.osPlatformActions.thumbnailOf));
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.READ_SOURCE_FOR_ATTACHMENT, async (_caller, raw) => {
       this.localStore.getActiveSession();
@@ -540,7 +586,7 @@ export class DesktopIpcBroker {
         throw new DomainError('PRECONDITION_FAILED', 'Desktop sync client not configured');
       }
       const { push, pull } = await this.syncClient.syncNow();
-      this.afterSync?.();
+      void this.afterSync?.();
       const summary = this.localStore.getSyncStatusSummary();
       return {
         pushedCount: push?.results.length ?? 0,
@@ -562,6 +608,18 @@ export class DesktopIpcBroker {
       storage().chooseFolder(ChooseProjectFolderInputSchema.parse(raw)));
     this.handlers.set(DESKTOP_IPC_CHANNELS.CONNECT_STORAGE, async (_caller, raw) =>
       storage().connect(ConnectStorageInputSchema.parse(raw).provider));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SIGN_IN_TO_CLOUD, async (_caller, raw) => storage().signInToCloud(SignInToCloudInputSchema.parse(raw).provider));
+    this.handlers.set(DESKTOP_IPC_CHANNELS.LIST_CLOUD_FOLDERS, async (_caller, raw) => {
+      const { locationId, folderId } = ListCloudFoldersInputSchema.parse(raw);
+      return { folders: await storage().cloudFolders(locationId, folderId) };
+    });
+    this.handlers.set(DESKTOP_IPC_CHANNELS.CONNECT_CLOUD_FOLDER, async (_caller, raw) => {
+      const input = ConnectCloudFolderInputSchema.parse(raw);
+      this.operationsBroker.authorizeConnectSource(input.contextId, input.sectionScope);
+      const made = await storage().connectCloudFolder(input);
+      void this.afterSync?.();
+      return made;
+    });
     this.handlers.set(DESKTOP_IPC_CHANNELS.RECHECK_STORAGE, async (_caller, raw) =>
       storage().recheck(StorageLocationInputSchema.parse(raw).locationId));
     this.handlers.set(DESKTOP_IPC_CHANNELS.DISCONNECT_STORAGE, async (_caller, raw) =>

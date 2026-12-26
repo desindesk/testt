@@ -70,7 +70,7 @@ export const AccountSecurity: React.FC<{
     }
   };
 
-  const link = (provider: 'google' | 'microsoft') => act(async () => {
+  const link = (provider: 'google' | 'microsoft' | 'apple') => act(async () => {
     // Confirm the person first. The trip to the new provider comes after it.
     const ready = await confirmed(async () => {
       await webApiClient.requireReauthentication();
@@ -107,7 +107,7 @@ export const AccountSecurity: React.FC<{
   });
 
   const disabled = isOffline || busy;
-  const providers = (['google', 'microsoft'] as const).filter((p) => !methods.includes(p));
+  const providers = (['google', 'microsoft', 'apple'] as const).filter((p) => !methods.includes(p));
   return (
     <div data-testid="profile-account-security-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       {isOffline ? <SemanticBanner tone="advisory" title="You are offline. Account and security changes need a connection." /> : null}

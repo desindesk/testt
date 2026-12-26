@@ -10,6 +10,7 @@ import { LocalSqliteStore } from '../../apps/desktop/main/local-data/sqlite-stor
 import { FileOperationsBroker } from '../../apps/desktop/main/operations/file-operations-broker';
 import { SourceCapabilityRegistry } from '../../apps/desktop/main/source-registry/capability-registry';
 import { ProjectStorage } from '../../apps/desktop/main/storage/project-storage';
+import { scanDirectoryBounded, type ScanOptions } from '../../apps/desktop/utility/scanning/scanner';
 
 const ORG = crypto.randomUUID(), ME = crypto.randomUUID(), OTHER = crypto.randomUUID(), DEVICE = crypto.randomUUID();
 const VILLA = crypto.randomUUID(), TOWER = crypto.randomUUID();
@@ -56,6 +57,28 @@ describe('Workspace files and Add to Projects on real folders', () => {
     (await send<{ entries: Array<{ primaryInclusionId: string; sourceIdentityId: string; connectionId: string; displayName: string }> }>(DESKTOP_IPC_CHANNELS.LIST_SOURCE_ENTRIES, { contextId, sectionScope })).entries;
   const add = (input: AddSourceToProjectInput) => send<{ status: string; connectionId: string; inclusionId: string }>(DESKTOP_IPC_CHANNELS.ADD_SOURCE_TO_PROJECT, input);
   const names = (rows: Array<{ displayName: string }>) => rows.map((row) => row.displayName).sort();
+
+  it('says when a folder is too large to read to the end, and never calls a file deleted that it did not reach', async () => {
+    let most = 100;
+    const large = new SourceCapabilityRegistry({ scanBounded: (options: ScanOptions) => scanDirectoryBounded({ ...options, maxEntries: most }) } as never);
+    const { connectionId } = await large.connectFolder({ contextId: VILLA, folderPath: folder, providerKind: 'local_fs', sectionScope: 'work_space' });
+    const listed = () => large.listFolderContents(connectionId).map((item) => item.relativePath).sort();
+    const partly = () => large.listConnections({ contextId: VILLA, sectionScope: 'work_space' })[0]!.partlyRead;
+    expect(listed()).toEqual(['Brief.txt', 'Stone', 'Stone/Granite.txt']);
+    expect(partly()).toBeUndefined();
+
+    most = 1;
+    await large.observeConnection(connectionId);
+    expect(partly()).toBe(true);
+    expect(listed()).toEqual(['Brief.txt', 'Stone', 'Stone/Granite.txt']);
+    // What is really gone from the disk is gone, whether the reading got that far or not.
+    await fs.rm(path.join(folder, 'Brief.txt'));
+    await large.observeConnection(connectionId);
+    expect(listed()).toEqual(['Stone', 'Stone/Granite.txt']);
+    most = 100;
+    await large.observeConnection(connectionId);
+    expect(partly()).toBeUndefined();
+  });
 
   it('takes a file out, keeps it out when the folder is read again and after a restart, and brings it back with its details', async () => {
     await register(folder, VILLA, 'work_space');
@@ -104,7 +127,7 @@ describe('Workspace files and Add to Projects on real folders', () => {
     expect(first.already).toBe(false);
     expect((await register(folder, ME, 'personal_workspace'))).toMatchObject({ already: true, connectionId: first.connectionId });
     expect(names(await list(ME, 'personal_workspace'))).toEqual(['Brief.txt', 'Granite.txt', 'Stone']);
-    await expect(list(OTHER, 'personal_workspace')).rejects.toThrow('No Project access');
+    await expect(list(OTHER, 'personal_workspace')).rejects.toThrow('do not have access');
     expect(await send(DESKTOP_IPC_CHANNELS.LIST_SOURCE_CONNECTIONS, { contextId: ME, sectionScope: 'personal_workspace' })).toMatchObject({ connections: [{ displayName: 'References', isFolderRoot: true, state: 'connected', storageLocationLabel: folder }] });
     for (const whole of [path.parse(root).root, os.homedir()]) await expect(register(whole, ME, 'personal_workspace')).rejects.toThrow('not a whole drive');
 
@@ -183,14 +206,44 @@ describe('Workspace files and Add to Projects on real folders', () => {
     const prepared = await rename(ME);
     // Access goes down after the change was prepared.
     grant(TOWER, 'view');
-    await expect(send(DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, prepared)).rejects.toThrow('source access revoked or insufficient');
-    await expect(rename(ME)).rejects.toThrow('Edit or Full Access');
-    await expect(rename(TOWER)).rejects.toThrow('Edit or Full Access');
+    await expect(send(DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, prepared)).rejects.toThrow('no longer have the access');
+    await expect(rename(ME)).rejects.toThrow('Edit access is needed');
+    await expect(rename(TOWER)).rejects.toThrow('Edit access is needed');
     expect(await fs.readFile(path.join(folder, 'Brief.txt'), 'utf8')).toBe('brief');
     expect(await send(DESKTOP_IPC_CHANNELS.OPEN_VERIFIED_SOURCE, { sourceIdentityId: brief.sourceIdentityId, contextId: ME })).toMatchObject({ opened: true });
     grant(TOWER, 'edit');
     const again = await rename(ME);
     await send(DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, again);
     expect((await fs.readdir(folder)).sort()).toEqual(['Changed.txt', 'Stone']);
+  });
+
+  it('copies and moves a whole folder with everything in it, and keeps the details of moved files', async () => {
+    await register(folder, VILLA, 'work_space');
+    const other = path.join(root, 'Archive');
+    await fs.mkdir(path.join(other, 'Stone'), { recursive: true });
+    const { connectionId: archive } = await register(other, VILLA, 'work_space');
+    const find = async (name: string, connectionId?: string) => (await list(VILLA, 'work_space')).find((row) => row.displayName === name && (!connectionId || row.connectionId === connectionId))!;
+    const act = async (operation: 'copy' | 'move', input: object) => {
+      const prepared = await send<{ preparedActionId: string; confirmationId: string }>(DESKTOP_IPC_CHANNELS.PREPARE_FILE_ACTION, { operation, sourceContextId: VILLA, collisionPolicy: 'keep_both', ...input });
+      return send<{ state: string; destinationInclusionId?: string }>(DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, prepared);
+    };
+    const stone = await find('Stone', (await find('Brief.txt')).connectionId), granite = await find('Granite.txt');
+    await send(DESKTOP_IPC_CHANNELS.UPDATE_SOURCE_METADATA, { inclusionId: granite.primaryInclusionId, contextId: VILLA, description: 'Dark' });
+    const from = { sourceIdentityId: stone.sourceIdentityId, targetName: 'Stone' };
+
+    // A folder with this name is there, so the copy gets another name. Nothing is replaced or mixed.
+    expect((await act('copy', { ...from, destinationConnectionId: archive })).state).toBe('confirmed');
+    expect(await fs.readFile(path.join(other, 'Stone (1)', 'Granite.txt'), 'utf8')).toBe('granite');
+    expect(await fs.readdir(path.join(other, 'Stone'))).toEqual([]);
+    await expect(act('copy', { ...from, destinationConnectionId: archive, collisionPolicy: 'replace', confirmReplace: true })).rejects.toThrow('not replaced');
+    await expect(act('move', { ...from, destinationConnectionId: stone.connectionId, destinationFolderIdentityId: stone.sourceIdentityId })).rejects.toThrow('inside itself');
+    expect((await act('copy', { ...from, destinationConnectionId: archive, collisionPolicy: 'skip' })).state).toBe('cancelled');
+
+    const inside = await find('Stone (1)', archive);
+    expect((await act('move', { ...from, destinationConnectionId: archive, destinationFolderIdentityId: inside.sourceIdentityId })).state).toBe('confirmed');
+    expect(await fs.readFile(path.join(other, 'Stone (1)', 'Stone', 'Granite.txt'), 'utf8')).toBe('granite');
+    await expect(fs.access(path.join(folder, 'Stone'))).rejects.toThrow();
+    const moved = (await list(VILLA, 'work_space')).filter((row) => row.displayName === 'Granite.txt') as unknown as Array<{ description?: string; relativePath: string }>;
+    expect(moved.find((row) => row.relativePath.split(/[\\/]/).includes('Stone'))?.description).toBe('Dark');
   });
 });

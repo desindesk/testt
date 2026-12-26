@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { openSettings, openTab, openModule, createAndOpenProject } from './adaptive-ui-helpers';
+import { goHome, openSettings, openTab, openModule, createAndOpenProject } from './adaptive-ui-helpers';
 import { expect, test } from '@playwright/test';
 
 test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Personal Preferences & Offline Edits', () => {
@@ -13,9 +13,9 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // 1. Sign up & create Organisation
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('phase07.owner@studio.test');
     await page.locator('#cw-auth-password').fill('StudioPhase07#2026');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
 
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
@@ -25,7 +25,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     const { verificationToken } = (await verRes.json()) as { verificationToken: string };
     await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
 
-    await page.getByLabel(/Organisation name/i).fill('Phase 07 Studio');
+    await page.getByLabel('What is your studio called?').fill('Phase 07 Studio');
     await page.getByTestId('create-org-submit').click();
     await expect(page.getByTestId('global-org-name')).toBeVisible();
 
@@ -39,7 +39,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByTestId('org-stage-add-btn').click();
     await page.getByTestId('org-stage-save-btn').click();
     await expect(page.getByText('Studio Stages updated.')).toBeVisible();
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await goHome(page);
 
     // 2. Create Project -> lands on Work Space with empty onboarding controls including "Do this later"
     await openModule(page, 'projects');
@@ -48,12 +48,12 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await expect(page.getByTestId('ws-empty-state')).toBeVisible();
     // A browser cannot reach folders, so it says where to add them and offers no button that cannot work.
     await expect(page.getByTestId('ws-empty-state')).toContainText('Add them in the desktop app');
-    await expect(page.getByTestId('ws-empty-state').getByRole('button')).toHaveText(['Add from Workspace']);
+    await expect(page.getByTestId('ws-empty-state').getByRole('button')).toHaveText(['Add from My Work']);
 
     // Navigate freely to Overview & back to verify storage setup is never forced
     await openTab(page, 'notes');
     await expect(page.getByTestId('notes-list-new-note-btn')).toBeVisible();
-    await page.getByRole('button', { name: 'Project Work Space', exact: true }).click();
+    await page.getByRole('button', { name: 'Files', exact: true }).click();
 
     // Seed real Work Space folder hierarchy + empty leaf folder + standalone top-level file
     const bootstrapRes = await page.request.get('/v1/auth/bootstrap');
@@ -208,7 +208,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // Open Details from the keyboard context menu and check exact fields.
     await page.getByTestId(`ws-file-row-${incCadId}`).focus();
     await page.keyboard.press('Shift+F10');
-    await page.getByRole('menu', { name: 'Project Work Space item actions' }).getByRole('menuitem', { name: 'File Details' }).click();
+    await page.getByRole('menu', { name: 'Files item actions' }).getByRole('menuitem', { name: 'File Details' }).click();
     const detailsModal = page.getByTestId('ws-details-popover');
     await expect(detailsModal).toContainText('Acoustic shell geometry');
     await expect(detailsModal).toContainText('Schematic Design');
@@ -275,14 +275,14 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByTestId(`ws-cell-description-${incCadId}`).click();
     await page.getByTestId(`ws-input-description-${incCadId}`).fill('Offline canopy revision');
     await page.getByTestId(`ws-input-description-${incCadId}`).press('Enter');
-    await expect(page.getByText('Waiting to sync')).toBeVisible();
+    await expect(page.getByText('Not sent yet')).toBeVisible();
 
     await page.context().setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await page.reload();
     await openModule(page, 'projects');
     // Verify Organisation Settings -> Connections lists StudioNAS health & affected Project count
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await goHome(page);
     await openModule(page, 'org_settings');
     await openSettings(page, 'org-connections');
     // Network folders belong to the computer that has them, so a browser says where to connect them instead of listing them.
@@ -291,7 +291,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
       connections: Array<{ connectionId: string; displayName: string; affectedProjectCount?: number }>;
     };
     expect(connections.find((c) => c.connectionId === folderConnId)).toMatchObject({ displayName: 'StudioNAS' });
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await goHome(page);
     await openModule(page, 'projects');
     await page.getByTestId(`project-name-${projectId}`).click();
     await expect(page.getByText('Offline canopy revision')).toBeVisible();

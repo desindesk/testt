@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Button as AntButton, Checkbox, Select } from 'antd';
+import { Alert, Button as AntButton, Checkbox, Select } from 'antd';
 import { moveItem } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { BoardsIcon, ChevronIcon, DeleteIcon, EditIcon, ExternalSquare, FileTextOutlinedIcon, FolderIcon, LinkIcon, MoveIcon, PictureIcon, PinIcon, PinnedIcon, RefreshIcon, StorageIcon } from '../components/Icons';
@@ -16,14 +16,18 @@ import { useNarrow } from '../components/useNarrow';
 import { useRemembered, useRememberedScroll } from '../components/useRemembered';
 import { useRowKeys } from '../components/useRowKeys';
 import { FilterChips, ViewPanel } from '../components/ViewPanel';
-import { ExplorerTile, FindField, FolderMark, FoldChoice, LayoutChoice, OpenButton, ShowChoice } from '../explorer/Explorer';
+import { ExplorerTile, FolderMark, FoldChoice, LayoutChoice, OpenButton, ShowChoice } from '../explorer/Explorer';
 import { ProjectMark } from '../explorer/ProjectMark';
 import type { ProjectFacts, ProjectsViewPreferences } from '../explorer/projectFacts';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
+import { changedWords } from '../components/dateTime';
 import { EditProjectDialog } from './EditProjectDialog';
 import { STORAGE_NAMES } from './FileParts';
 import type { ProjectBrowserItem, ProjectLifecycleState, ProjectSectionModel, ProjectSubsectionModel } from './ProjectsTypes';
 
 export interface ProjectsBrowserViewProps {
+  /** Projects, Others and All of My Work. */
+  switcher?: React.ReactNode;
   loadState?: ListLoadState;
   onReload?: () => void;
   projects: ProjectBrowserItem[];
@@ -43,6 +47,8 @@ export interface ProjectsBrowserViewProps {
   readOnlyOrg: boolean;
   isOffline?: boolean;
   onOpenNewProject?: () => void;
+  /** Projects this person opened last, the latest first. */
+  recentProjectIds?: readonly string[];
   onOpenProject: (projectId: string) => void;
   pinnedProjectIds?: ReadonlySet<string>;
   onTogglePinProject?: (projectId: string, projectName: string, currentlyPinned: boolean) => Promise<void> | void;
@@ -71,9 +77,13 @@ const names = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true 
 type Folder = { kind: 'section'; model: ProjectSectionModel } | { kind: 'subsection'; model: ProjectSubsectionModel };
 type Row = { folder: Folder; depth: number; count: number; folders: number } | { project: ProjectBrowserItem; depth: number };
 
+const SECTIONS_OFFERED = 'cwos_sections_offered';
+/** What people do with a Project nearly every time. The rest is behind More…. */
+const OFTEN = new Set(['open', 'pin-toggle', 'copy-link', 'rename', 'move', 'restore', 'trash']);
+
 /** All Projects in their Sections, as rows that unfold or as tiles of one place at a time. Both show the same shared order. */
 export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
-  loadState = 'ready', onReload, projects, sections, subsections, facts, view = {}, onChangeView, folderId = null, onOpenFolder, lifecycleFilter = 'active', onChangeLifecycleFilter, canCreateProject, canManageHierarchy, readOnlyOrg,
+  switcher, loadState = 'ready', onReload, projects, sections, subsections, facts, view = {}, onChangeView, folderId = null, onOpenFolder, lifecycleFilter = 'active', onChangeLifecycleFilter, canCreateProject, canManageHierarchy, readOnlyOrg, recentProjectIds = [],
   isOffline = false, onOpenNewProject, onOpenProject, pinnedProjectIds, onTogglePinProject, onCreateSection, onRenameSection, onDeleteSection, onCreateSubsection, onRenameSubsection, onDeleteSubsection, onReorderHierarchy,
   onMoveProject, onArchiveProject, onExportProject, onUpdateProject, onEditProjectInformation, onCopyProjectLink, onAddProjectToBoard, onTrashProject, onRestoreProject
 }) => {
@@ -97,6 +107,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const tiles = view.viewMode === 'tiles';
   const [search, setSearch] = useRemembered('projects-search', '');
   const [filter, setFilter] = useRemembered<{ mine?: boolean }>('projects-filter', {});
+  useProvideHeaderSearch({ label: 'Search Projects', value: search, testId: 'projects-search', onChange: setSearch });
   const needle = useDeferredValue(search.trim().toLowerCase());
   const filtered = Boolean(filter.mine);
   const [editing, setEditing] = useState<{ project: ProjectBrowserItem; part: 'name' | 'cover' } | null>(null);
@@ -105,6 +116,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const [selected, setSelected] = useRemembered<string[]>(`projects-selected:${place}`, []);
   const [last, setLast] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [sectionsOffered, setSectionsOffered] = useState(() => { try { return localStorage.getItem(SECTIONS_OFFERED) === '1'; } catch { return false; } });
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set(view.collapsed));
   useEffect(() => { if (view.collapsed) setFolded(new Set(view.collapsed)); }, [view.collapsed]);
   const saveFolded = (next: Set<string>) => { setFolded(next); onChangeView?.({ collapsed: [...next] }); };
@@ -260,13 +272,13 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
     if (canEdit && onEditProjectInformation) add('edit', 'information', 'Edit Project information', <FileTextOutlinedIcon size={14} />, () => onEditProjectInformation(project.id));
     // Reading out one's own work stays possible while the Organisation is read-only.
     if (onExportProject && project.effectiveAccess === 'full' && !trashed && !isOffline) add('manage', 'export', 'Export Project Data', <ExternalSquare size={14} />, () => onExportProject(project.id, project.name));
-    if (!full) return items;
+    if (!full) return items.map((item) => (OFTEN.has(item.id) ? item : { ...item, seldom: true }));
     if (lifecycle === 'active' && onMoveProject) add('manage', 'move', 'Move to Section…', <MoveIcon size={14} />, () => openMoveDialog([project]));
     if (lifecycle === 'active' && onArchiveProject) add('manage', 'archive', 'Archive', <StorageIcon size={14} />, () => void onArchiveProject(project.id));
     if (lifecycle !== 'active' && onRestoreProject) add('manage', 'restore', trashed ? 'Restore' : 'Restore to Active', <RefreshIcon size={14} />, () => void onRestoreProject(project.id));
     // It asks before the Project moves to Trash.
     if (!trashed && onTrashProject) add('trash', 'trash', 'Move to Trash…', <DeleteIcon size={14} />, () => setTrashTarget(project), { deleteShortcut: true, danger: true });
-    return items;
+    return items.map((item) => (OFTEN.has(item.id) ? item : { ...item, seldom: true }));
   };
   const folderMenu = ({ kind, model }: Folder): MenuItem[] => {
     const items: MenuItem[] = [{ id: 'open', label: 'Open', onSelect: () => onOpenFolder?.(model.id) }];
@@ -337,9 +349,10 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
   const facts1 = (project: ProjectBrowserItem) => {
     const storage = view.showStorage ? facts?.get(project.id)?.storage.map((kind) => STORAGE_NAMES[kind] ?? kind).join(', ') : undefined;
-    return { description: view.showDescription ? project.description || undefined : undefined, storage: storage || undefined };
+    const changedAt = project.lifecycle === 'trashed' ? null : facts?.get(project.id)?.changedAt;
+    return { description: view.showDescription ? project.description || undefined : undefined, storage: storage || undefined, changed: changedAt ? changedWords(changedAt) : undefined };
   };
-  const waiting = (project: ProjectBrowserItem) => (project.syncState && project.syncState !== 'server_accepted' ? <span data-testid={`project-pending-sync-${project.id}`}><StatusPill tone="warning">Awaiting sync</StatusPill></span> : null);
+  const waiting = (project: ProjectBrowserItem) => (project.syncState && project.syncState !== 'server_accepted' ? <span data-testid={`project-pending-sync-${project.id}`}><StatusPill tone="warning">Not sent yet</StatusPill></span> : null);
   const tools = (label: string, items: MenuItem[], pin?: ProjectBrowserItem) => (
     <div role={tiles ? undefined : 'gridcell'} className="cw-ws-tools" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
       {pin && canPin(pin) ? <PinToggle pinned={Boolean(pinnedProjectIds?.has(pin.id))} itemLabel={pin.name} visibility="reveal" testId={`project-pin-btn-${pin.id}`} onToggle={() => void onTogglePinProject!(pin.id, pin.name, Boolean(pinnedProjectIds?.has(pin.id)))} /> : null}
@@ -356,7 +369,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const renderRow = (row: Row) => {
     if ('project' in row) {
       const { project, depth } = row;
-      const { description, storage } = facts1(project);
+      const { description, storage, changed } = facts1(project);
       return (
         <div key={project.id} role="row" aria-level={depth + 1} aria-selected={selected.includes(project.id)} className="cw-pinnable-row cw-project-row" data-row={project.id} data-testid={`project-row-${project.id}`} style={{ '--cw-depth': depth } as React.CSSProperties} {...projectEvents(project)}>
           <div role="gridcell" className="cw-project-main">
@@ -365,6 +378,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
             {waiting(project)}
           </div>
           {storage ? <div role="gridcell" className="cw-project-storage" data-testid={`project-storage-${project.id}`}>{storage}</div> : null}
+          {changed ? <div role="gridcell" className="cw-project-changed" data-testid={`project-changed-${project.id}`}>{changed}</div> : null}
           {tools(`More actions for ${project.name}`, projectMenu(project), project)}
         </div>
       );
@@ -386,9 +400,9 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const renderTile = (row: Row) => {
     if ('project' in row) {
       const { project } = row;
-      const { description, storage } = facts1(project);
+      const { description, storage, changed } = facts1(project);
       return <ExplorerTile key={project.id} id={project.id} kind="project" name={project.name} testId={`project-row-${project.id}`} selected={selected.includes(project.id)} icon={<ProjectMark name={project.name} url={project.thumbnailUrl} large />}
-        note={narrowed ? whereIs(project) : undefined} marks={waiting(project)} tools={tools(`More actions for ${project.name}`, projectMenu(project), project)}
+        note={narrowed ? whereIs(project) : changed} marks={waiting(project)} tools={tools(`More actions for ${project.name}`, projectMenu(project), project)}
         description={description ? <span title={description}>{description}</span> : undefined} storage={storage} {...projectEvents(project)} {...(project.lifecycle === 'trashed' ? {} : {
           onClick: (event: React.MouseEvent<HTMLDivElement>) => {
             // As in the list: the picture and the name open, the space around them chooses.
@@ -417,22 +431,30 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const missing = Boolean(folderId && !openSection && !openSubsection && loadState === 'ready' && sections.length > 0);
   const empty = inLifecycle.length === 0 && (lifecycleFilter !== 'active' || sections.length === 0 || !canManageHierarchy);
   /** In a Section, its own Projects. */
-  const here = !folderId || missing ? inLifecycle.length : inLifecycle.filter((p) => p.sectionId === folderId || p.subsectionId === folderId).length;
+  const here = !folderId || missing ? projects : projects.filter((p) => p.sectionId === folderId || p.subsectionId === folderId);
+  const counts: Record<string, number> = {};
+  for (const project of here) counts[project.lifecycle ?? 'active'] = (counts[project.lifecycle ?? 'active'] ?? 0) + 1;
+  /** Only where a list is long enough to look for a Project in it. */
+  const recent = lifecycleFilter === 'active' && !folderId && !narrowed && inLifecycle.length > 8 ? recentProjectIds.flatMap((id) => inLifecycle.find((p) => p.id === id) ?? []).slice(0, 4) : [];
+  const offerSections = manage && Boolean(onCreateSection) && !sectionsOffered && loadState === 'ready' && sections.length === 0 && inLifecycle.length > 1;
   const modalSubsections = moveSectionId ? sortedSubsections.filter((s) => s.sectionId === moveSectionId) : [];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <div className="cw-projects-head">
-        <h1>{openSubsection?.name ?? openSection?.name ?? 'Projects'}</h1>
-        <span className="cw-quiet" data-testid="projects-count">{here} {{ active: 'active', archived: 'archived', trashed: 'in Trash' }[lifecycleFilter]}</span>
+      <div className="cw-mywork-head">
+        <div><h1>{openSubsection?.name ?? openSection?.name ?? 'Projects'}</h1>{openSection || openSubsection ? null : <p>Your studio’s Projects, with their files, folders, and teams.</p>}</div>
+        <div className="cw-mywork-tools">
+          {canCreateProject && onOpenNewProject && lifecycleFilter === 'active' ? <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>+ New Project</Button> : null}
+          {manage && onCreateSection ? <OverflowMenu label="Projects page actions" actions={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]} /> : null}
+        </div>
+      </div>
+      <div className="cw-page-toolbar" role="toolbar" aria-label="Projects tools">
+        {switcher}
         {onChangeLifecycleFilter ? (
-          <SegmentedControl ariaLabel="Project lifecycle filter" value={lifecycleFilter} onChange={onChangeLifecycleFilter} options={[
-            { id: 'active', label: 'Active', testId: 'projects-filter-active' }, { id: 'archived', label: 'Archived', testId: 'projects-filter-archived' }, { id: 'trashed', label: 'Trash', testId: 'projects-filter-trashed' }]} />
+          <SegmentedControl ariaLabel="Project lifecycle filter" value={lifecycleFilter} onChange={onChangeLifecycleFilter} options={([['active', 'Active'], ['archived', 'Archived'], ['trashed', 'Trash']] as const).map(([id, label]) => (
+            { id, label: counts[id] ? `${label} (${counts[id]})` : label, testId: `projects-filter-${id}` }))} />
         ) : null}
-        <div className="cw-projects-new">
           {inLifecycle.length || narrowed ? (
-            <>
-              <FindField label="Search Projects" value={search} onChange={setSearch} testId="projects-search" />
               <ViewPanel plain ariaLabel="View" testId="projects-view" count={chips.length}>
                 <LayoutChoice value={tiles ? 'tiles' : 'details'} onChange={(viewMode) => onChangeView?.({ viewMode })} />
                 <ShowChoice heading="Show" options={[['description', 'Description'], ['storage', 'Storage']]} shown={(id) => Boolean(id === 'description' ? view.showDescription : view.showStorage)} onToggle={(id, on) => onChangeView?.(id === 'description' ? { showDescription: on } : { showStorage: on })} />
@@ -440,15 +462,22 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 <div className="cw-view-group"><strong>Only</strong><Checkbox checked={Boolean(filter.mine)} onChange={(event) => setFilter({ mine: event.target.checked || undefined })}>Projects I work on</Checkbox></div>
                 <Button data-testid="reset-view" onClick={() => { setFolded(new Set()); onChangeView?.({ viewMode: 'details', showDescription: false, showStorage: false, collapsed: [] }); }}>Reset View</Button>
               </ViewPanel>
-            </>
           ) : null}
-          {canCreateProject && onOpenNewProject ? <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>+ New Project</Button> : null}
-          {manage && onCreateSection ? <OverflowMenu label="Projects page actions" actions={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]} /> : null}
-        </div>
       </div>
 
       <FilterChips chips={chips} onClear={clearFilters} />
-      {lifecycleFilter === 'trashed' && inLifecycle.length ? <p className="cw-note">Deleted Projects remain in Trash for 30 days. Physical files on external storage are never deleted.</p> : null}
+      {lifecycleFilter === 'trashed' && inLifecycle.length ? <p className="cw-note">Deleted Projects stay in Trash for 30 days. The files in your storage are never deleted.</p> : null}
+
+      {recent.length ? (
+        <nav className="cw-recent" aria-label="Recent Projects" data-testid="recent-projects">
+          <span className="cw-quiet">Recent</span>
+          {recent.map((project) => <Button key={project.id} title={whereIs(project) ? `${project.name}, in ${whereIs(project)}` : project.name} onClick={() => onOpenProject(project.id)}><ProjectMark name={project.name} url={project.thumbnailUrl} /><span>{project.name}</span></Button>)}
+        </nav>
+      ) : null}
+      {offerSections ? (
+        <Alert type="info" showIcon data-testid="offer-sections" title="Sort your Projects into Sections, for example Residential or Interiors." closable={{ onClose: () => { setSectionsOffered(true); try { localStorage.setItem(SECTIONS_OFFERED, '1'); } catch { /* it is offered again */ } } }}
+          action={<Button onClick={() => { setNewSectionName(''); setAddingSection(true); }}>Add Section</Button>} />
+      ) : null}
 
       {projects.length === 0 && loadState !== 'ready' ? (
         <ListStatus state={loadState} label="Projects" rowHeight={48} onRetry={onReload} />
@@ -456,7 +485,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
         <ContextualState kind="unavailable" headingLevel={2} title="This Section is not here any more" message="It was removed or renamed. Its Projects are still in the list." action={<Button onClick={() => onOpenFolder?.(null)}>All Projects</Button>} />
       ) : empty ? (
         lifecycleFilter === 'active' ? (
-          <ContextualState kind="empty" title="No active Projects yet" message="Projects you can access in this Organisation will appear here."
+          <ContextualState kind="empty" title="No active Projects yet" message="A Project keeps the files, Tasks, Meetings and Notes of one job together. Every Project you can open shows here."
             action={canCreateProject && onOpenNewProject ? <Button variant="primary" onClick={onOpenNewProject}>+ New Project</Button> : undefined} />
         ) : (
           <ContextualState kind="empty" title={lifecycleFilter === 'archived' ? 'No archived Projects' : 'Trash is empty'}
@@ -487,7 +516,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       <Dialog
         open={moveTargets.length > 0}
         title={moveTargets.length === 1 ? `Move ${moveTargets[0]!.name}` : `Move ${moveTargets.length} Projects`}
-        description="A Project has one shared location in the Organisation hierarchy."
+        description="A Project is in one place, and it is the same for everyone."
         onClose={() => setMoveTargets([])}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -712,7 +741,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       <ConfirmDialog
         open={Boolean(trashTarget)}
         title={trashTarget ? `Move "${trashTarget.name}" to Trash?` : 'Move Project to Trash'}
-        consequence="This moves the Project to Trash for 30 days, after which it is eligible for permanent cleanup. Physical files in connected storage are never deleted."
+        consequence="It stays in Trash for 30 days. Then its Tasks, Notes and Meetings are deleted for good. The files in your storage are never deleted."
         confirmLabel="Move to Trash"
         destructive
         onCancel={() => setTrashTarget(null)}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptTerms, persona, post } from './adaptive-ui-helpers';
+import { openModule, acceptTerms, persona, post } from './adaptive-ui-helpers';
 import { addFiles, explorerStudio, workspaceFiles } from './explorer-seed';
 
 test.describe.configure({ timeout: 180_000 });
@@ -30,13 +30,15 @@ test('Projects: one hierarchy in the page, List and Gallery, and Back that retur
   await page.goto('/projects');
 
   // The sidebar has no Projects and no Pin section without pins.
-  const side = page.getByLabel('Workspace sidebar');
+  const side = page.locator('.cw-sidebar');
   await expect(side.getByRole('button', { name: /My Projects|Hill View Villa|Architecture/ })).toHaveCount(0);
   await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
 
   const list = page.getByRole('treegrid', { name: 'Projects' });
   const villa = page.getByTestId(`project-row-${s.projectId}`);
-  await expect(page.getByTestId('projects-count')).toHaveText('8 active');
+  // A number stands only where there is something to count.
+  await expect(page.getByTestId('projects-filter-active')).toHaveText('Active (8)');
+  await expect(page.getByTestId('projects-filter-archived')).toHaveText('Archived');
   // Two Subsections have the same name and stay apart.
   await expect(list.getByText('Residential', { exact: true })).toHaveCount(2);
   await expect(page.getByTestId(`hierarchy-section-${s.sections.Architecture}`)).toContainText('(4)');
@@ -109,7 +111,8 @@ test('Projects: one hierarchy in the page, List and Gallery, and Back that retur
   await expect(villa).toBeFocused();
   await page.getByTestId('page-up').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Architecture' })).toBeVisible();
-  await nav(page).getByRole('button', { name: 'Projects', exact: true }).click();
+  await page.getByTestId('page-up').click();
+  await expect(nav(page)).toHaveCount(0);
   await expect(tiles.locator('[data-kind="folder"]')).toHaveCount(3);
 
   // The pin shows at once and goes with the last one.
@@ -138,7 +141,7 @@ test('Project Work Space: real folders, the same place in both views, and dates 
     await expect(ground.locator(`[data-col="${column}"]`)).toContainText(text!);
   }
   await expect(list).not.toContainText(/Modified|\b20\d\d\b|4\.2 MB|A-101|Available|Local Disk/);
-  await expect(page.getByTestId('ws-toolbar').getByRole('button')).toHaveText(['+ Add', '+ New Folder', 'View', '']);
+  await expect(page.getByTestId('ws-toolbar').getByRole('button')).toHaveText(['+ Add', 'View', '']);
 
   // Every column stays in line, whatever the length of a name.
   const lefts = await list.locator('[data-col="stage"]').evaluateAll((cells) => new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().left))).size);
@@ -174,10 +177,22 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('ws-colheader-stage')).toBeVisible();
   await expect(page.getByTestId('ws-colheader-storage')).toHaveCount(0);
+  // A person's own order of columns, by dragging or with the keyboard, is there again after a reload. The name stays first.
+  const heads = async () => (await page.getByRole('columnheader').allTextContents()).slice(0, 4);
+  const usual = await heads();
+  await page.getByTestId('ws-colheader-progress').getByRole('button').dragTo(page.getByTestId('ws-colheader-description'));
+  await expect.poll(heads).toEqual(['Name', 'Progress', 'Description', 'Stage']);
+  await page.getByTestId('ws-colheader-progress').getByRole('button').press('Alt+ArrowLeft');
+  await expect.poll(heads).toEqual(['Name', 'Progress', 'Description', 'Stage']);
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect.poll(heads).toEqual(['Name', 'Progress', 'Description', 'Stage']);
+  for (let step = 0; step < 2; step += 1) await page.getByTestId('ws-colheader-progress').getByRole('button').press('Alt+ArrowRight');
+  await expect.poll(heads).toEqual(usual);
 
   // Into a folder, choose a file, change the view: the folder and the choice stay.
   await folder(page, 'Floor Plans').dblclick();
-  await expect(nav(page)).toContainText('Hill View Villa/Project Work Space/01 Drawings/Floor Plans');
+  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Floor Plans');
   await nameOf(ground).click();
   await setView(page, 'tiles');
   await expect(ground).toHaveAttribute('aria-selected', 'true');
@@ -220,9 +235,13 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   await expect(ground).toBeVisible();
 
   // Found files stand together, each with the place it is in. An empty folder says so.
-  await nav(page).getByRole('button', { name: 'Project Work Space' }).click();
-  await page.getByTestId('ws-more').click();
-  await page.getByRole('menuitem', { name: 'Search files and folders' }).click();
+  await page.getByTestId('project-tab-work_space').click();
+  await expect(nav(page)).toHaveCount(0);
+  // The one search is in the header. Ctrl+F in the list goes to it.
+  await expect(page.locator('.cw-shell-header').getByTestId('ws-search')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
+  await folder(page, '01 Drawings').click();
+  await page.keyboard.press('ControlOrMeta+f');
   await expect(page.getByTestId('ws-search')).toBeFocused();
   await page.getByTestId('ws-search').fill('plan');
   await expect(file(page, s.items['01 Drawings/Floor Plans/Roof plan.pdf']!)).toContainText('01 Drawings / Floor Plans');
@@ -235,7 +254,7 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   // An unknown folder does not show an empty list.
   await page.goto(`${home}?folder=${crypto.randomUUID()}`);
   await expect(page.getByText('This folder is not here any more')).toBeVisible();
-  await page.getByRole('button', { name: 'Go to Project Work Space' }).click();
+  await page.getByRole('button', { name: 'Go to Files' }).click();
   await expect(folder(page, '01 Drawings')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -246,6 +265,17 @@ test('Project Work Space: choosing several, menus, hiding with Undo, and folded 
   await page.goto(`/projects/${s.projectId}/work-space`);
   const [first, ground, roof] = ['First floor.dwg', 'Ground floor.dwg', 'Roof plan.pdf'].map((name) => file(page, s.items[`01 Drawings/Floor Plans/${name}`]!));
   await nameOf(first!).click();
+  // Only the list scrolls, also in the low window of a small laptop.
+  for (const [width, height] of [[1366, 768], [1366, 680], [1024, 670]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => { const list = document.querySelector('.cw-ws-list')!; return [list.scrollHeight > list.clientHeight, document.documentElement.scrollHeight - innerHeight]; }), `${width} x ${height}`).toEqual([true, 0]);
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
+  // The Stage of a chosen row stands on its own ground, not on the colour of the row.
+  const tagOf = (node: Element) => { const tag = getComputedStyle(node.querySelector('[data-col="stage"] .ant-tag')!).backgroundColor; return [tag, getComputedStyle(node).backgroundImage.includes(tag)]; };
+  await expect(first!).toHaveAttribute('aria-selected', 'true');
+  // The colour fades in, so it is read until it has arrived.
+  await expect.poll(() => first!.evaluate(tagOf)).toEqual(['rgb(255, 255, 255)', false]);
   await nameOf(roof!).click({ modifiers: ['Shift'] });
   const bar = page.getByTestId('selection-bar');
   await expect(bar).toContainText('3 selected');
@@ -276,7 +306,8 @@ test('Project Work Space: choosing several, menus, hiding with Undo, and folded 
   await expect(ground!).toContainText('Concept');
 
   await nameOf(ground!).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Hide', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'More…' }).click();
+  await page.getByRole('menuitem', { name: 'Hide for everyone' }).click();
   await expect(ground!).toHaveCount(0);
   await expect(page.getByTestId('toast')).toContainText('stays in your storage');
   await page.keyboard.press('ControlOrMeta+z');
@@ -309,7 +340,9 @@ test('Back is on every page, and asks before typed text is lost', async ({ page,
     ...['work-space', 'about', 'notes', 'documents', 'tasks', 'schedule', 'meetings', 'library', 'team', 'contacts', 'dashboard'].map((tab) => `/projects/${s.projectId}/${tab}`)]) {
     await page.goto(path);
     await expect(page.getByTestId('page-back'), path).toBeVisible();
-    await expect(nav(page).locator('[aria-current="page"]'), path).toBeVisible();
+    // No path on any page: a heading says what is open.
+    await expect(page.getByRole('heading', { level: 1 }).first(), path).toBeVisible();
+    await expect(page.locator('.ant-breadcrumb'), path).toHaveCount(0);
   }
   // Old links to My Projects open Projects.
   await page.goto('/my-work/my_projects');
@@ -344,7 +377,7 @@ test('Without a connection the known files stay, and an unknown Project says so'
   const s = await explorerStudio(page, request, 'offline@explorer.test');
   await page.goto(`/projects/${s.projectId}/work-space`);
   await expect(folder(page, '01 Drawings')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
+  await openModule(page, 'projects');
   await expect(page.getByTestId(`project-row-${s.projectId}`)).toBeVisible();
   await page.context().setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
@@ -404,14 +437,21 @@ test('A person who can only view sees everything and can change nothing', async 
   await context.close();
 });
 
-test('Workspace: files outside Projects, and Add to Projects from both sides', async ({ page, request, browser }) => {
+test('My Work: files outside Projects, and Add to Projects from both sides', async ({ page, request, browser }) => {
   const errors = watchErrors(page);
   const s = await explorerStudio(page, request, 'mine@explorer.test');
   const mine = await workspaceFiles(page);
   await page.goto('/projects');
-  await page.getByTestId('global-nav-my_work').click();
+  await openModule(page, 'my_work');
   await expect(page).toHaveURL(/\/workspace$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'My Work' })).toBeVisible();
+  await expect(page.getByTestId('sidebar-my_work')).toHaveAttribute('aria-current', 'page');
+  await page.getByTestId('sidebar-tasks').click();
+  await expect(page.getByTestId('sidebar-my_work')).not.toHaveAttribute('aria-current', 'page');
+  await page.getByTestId('sidebar-my_work').click();
+  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page.locator('.cw-shell-header').getByTestId('ws-search')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
   const sill = file(page, mine.references['Details/Window sill.dwg']!);
   await expect(sill).toContainText('Good for exposed sites');
 
@@ -419,7 +459,12 @@ test('Workspace: files outside Projects, and Add to Projects from both sides', a
   await setView(page, 'tiles');
   await folder(page, 'References').dblclick();
   await folder(page, 'Details').dblclick();
-  await expect(nav(page)).toContainText('Workspace/References/Details');
+  await expect(nav(page)).toContainText('Others/References/Details');
+  // Stage is off for a person's own files, and one tick away.
+  await expect(sill).not.toContainText('Concept');
+  await page.getByTestId('ws-view').click();
+  await page.getByTestId('show-stage').check();
+  await page.keyboard.press('Escape');
   await expect(sill).toContainText('Concept');
   await page.goto(`/projects/${s.projectId}/work-space`);
   await expect(page.getByRole('treegrid')).toBeVisible();
@@ -445,16 +490,16 @@ test('Workspace: files outside Projects, and Add to Projects from both sides', a
 
   // The other side: a folder that is chosen inside the Project, and the same file again.
   await page.getByTestId('ws-add').click();
-  await page.getByRole('menuitem', { name: 'Add from Workspace…' }).click();
-  const from = page.getByRole('dialog', { name: 'Add from Workspace to Riverside House' });
-  await from.getByLabel('Search Workspace').fill('sill');
+  await page.getByRole('menuitem', { name: 'Add from My Work…' }).click();
+  const from = page.getByRole('dialog', { name: 'Add from My Work to Riverside House' });
+  await from.getByLabel('Search My Work').fill('sill');
   await from.locator('.ant-tree-checkbox').first().click();
   await from.getByTestId('add-from-workspace-confirm').click();
   await expect(toast).toContainText('Already added to this Project.');
   await expect(added).toHaveCount(1);
   await page.getByTestId('ws-add').click();
-  await page.getByRole('menuitem', { name: 'Add from Workspace…' }).click();
-  await from.getByLabel('Search Workspace').fill('materials');
+  await page.getByRole('menuitem', { name: 'Add from My Work…' }).click();
+  await from.getByLabel('Search My Work').fill('materials');
   await from.locator('.ant-tree-checkbox').first().click();
   await from.getByTestId('add-from-workspace-confirm').click();
   await expect(toast).toContainText('Folder added to Riverside House.');
@@ -464,15 +509,15 @@ test('Workspace: files outside Projects, and Add to Projects from both sides', a
   await expect(folder(page, 'Stone')).toHaveCount(0);
   await expect(added).toHaveCount(1);
 
-  // Undo left Workspace alone. Pin works here and opens the same folder.
-  await page.getByTestId('sidebar-workspace').click();
+  // Undo left My Work alone. Pin works here and opens the same folder.
+  await page.getByTestId('sidebar-my_work').click();
   await setView(page, 'details');
   await expect(page.getByText('Granite samples.pdf')).toBeVisible();
   await folder(page, 'Stone').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
   await page.goto('/projects');
   await page.getByTestId('sidebar-pin-section').getByRole('button', { name: 'Stone', exact: true }).click();
-  await expect(nav(page)).toContainText('Workspace/References/Materials/Stone');
+  await expect(nav(page)).toContainText('Others/References/Materials/Stone');
   expect(errors).toEqual([]);
 
   // Another Owner sees none of it.
@@ -507,7 +552,7 @@ test('Overview holds the description, Notes and Documents, and a Task and a Note
   await page.getByRole('button', { name: 'Note actions' }).click();
   await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
   await expect(page.getByTestId('project-tab-about')).toHaveAttribute('aria-current', 'page');
-  await nav(page).getByRole('button', { name: 'Overview' }).click();
+  await page.getByTestId('project-tab-about').click();
   await expect(page.getByTestId('overview-notes-preview-list')).toContainText('Soil report');
   await page.goto('/my-work/tasks');
   await page.getByTestId('sidebar-pin-section').getByRole('button', { name: 'Soil report', exact: true }).click();

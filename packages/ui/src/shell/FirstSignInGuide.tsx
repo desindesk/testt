@@ -22,15 +22,15 @@ export interface GuideStep {
 
 const WORK_SPACE_STEP: GuideStep = {
   destination: 'work_space',
-  title: 'Open Project Work Space',
-  text: 'Project Work Space is the first tab of every Project. It shows the Project files with their Stage and progress. If you see a list of Projects here, open one first.'
+  title: 'Open the Files of a Project',
+  text: 'Files is the first tab of every Project. It shows its files with their Stage and Progress. If you see a list of Projects here, open one first.'
 };
 
 const MANAGER_STEPS: GuideStep[] = [
   { destination: 'projects', title: 'Create a Project', text: 'Choose New Project, type a name and choose where to save it. The desktop app makes a real folder on your computer.', target: 'new-project-button' },
   WORK_SPACE_STEP,
   { destination: 'tasks', title: 'Create a Task', text: 'Choose New Task to note what needs doing, who does it and when it is due.', target: 'new-task-btn' },
-  { destination: 'people', title: 'Invite people', text: 'Choose Manage Members, then invite people by email.', target: 'manage-members-btn' },
+  { destination: 'people', title: 'Invite people', text: 'Choose Invite Member and type their email. They get a link to join your studio.', target: 'invite-member-btn' },
   { destination: 'storage', title: 'Add storage if you need it', text: 'Local Disk is ready to use. A network drive or cloud folder is optional, and you can connect it here at any time.', target: 'storage-local-disk' }
 ];
 
@@ -51,13 +51,11 @@ export const PAGE_TIPS: Record<string, string> = {
   projects: 'Click the name or the picture of a Project to open it. Right-click it for more actions.',
   work_space: 'Set a Stage and progress beside each file. Your files stay in your own storage.',
   library: 'Library holds files the whole studio reuses, such as standards and templates.',
-  people: 'See who is in your studio and which Teams they belong to.',
   contacts: 'Keep clients, consultants and suppliers here. Contacts cannot sign in or see your Projects.',
   boards: 'Collect references and ideas on a Board. A Board is private until you share it.',
-  tasks: 'Tasks from every Project you can open are listed here. Use the filters to narrow them.',
-  schedule: 'Schedule shows Events and Meetings. Reminders are private to you.',
-  meetings: 'Write the agenda before a Meeting and the minutes after it, in one place.',
-  chat: 'Choose New to message a person, a group, a Project or a Team.'
+  tasks: 'Choose the circle beside a Task when it is done. Undo brings it back.',
+  schedule: 'Schedule shows Events and Meetings. Reminders come at the time you set.',
+  meetings: 'Write the agenda before a Meeting and the minutes after it, in one place.'
 };
 
 /** One slot under the Home search: the offer, a way back into the guide, or the first Project line. Never two at once. */
@@ -65,12 +63,10 @@ export const HomeGuideSlot: React.FC<{
   onboarding: OnboardingState | null;
   guideOpen: boolean;
   stepCount: number;
-  canCreateFirstProject: boolean;
   onStart: () => void;
   onContinue: () => void;
   onSkip: () => void;
-  onCreateFirstProject: () => void;
-}> = ({ onboarding, guideOpen, stepCount, canCreateFirstProject, onStart, onContinue, onSkip, onCreateFirstProject }) => {
+}> = ({ onboarding, guideOpen, stepCount, onStart, onContinue, onSkip }) => {
   if (!onboarding || guideOpen) return null;
   const { enabled, guide, step } = onboarding;
   if (enabled && (guide === 'new' || guide === 'active')) {
@@ -87,9 +83,7 @@ export const HomeGuideSlot: React.FC<{
       </section>
     );
   }
-  return canCreateFirstProject ? (
-    <Button type="link" data-testid="home-first-project" onClick={onCreateFirstProject}>Create your first Project</Button>
-  ) : null;
+  return null;
 };
 
 /** The open guide. It sits beside the page and never covers it with a mask, so work can go on underneath. */

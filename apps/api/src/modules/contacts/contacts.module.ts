@@ -61,7 +61,7 @@ export class ContactsService {
     if (auth.activeMembership?.orgLifecycle !== 'active') {
       throw new DomainError(
         'RESTRICTED_READ_ONLY',
-        'Contact mutations are unavailable while this organisation is read-only'
+        'This Organisation is read-only, so Contacts cannot be changed.'
       );
     }
     return actor;

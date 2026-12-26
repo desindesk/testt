@@ -42,7 +42,7 @@ export class MyWorkBoundaryService {
   ) {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Restricted mode disables new Board writes');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so Boards cannot be changed.');
     }
     const boardId = crypto.randomUUID();
     await this.db.query(
@@ -147,7 +147,7 @@ export class MyWorkBoundaryService {
       );
       const inc = incRes.rows[0];
       if (!inc || (inc.private_to && inc.private_to !== actor.accountId)) {
-        throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+        throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
       }
       if (inc.disconnected_at !== null) {
         throw new DomainError('PRECONDITION_FAILED', 'Cannot create Pin for disconnected source');
@@ -192,7 +192,7 @@ export class MyWorkBoundaryService {
         targetId: input.targetId
       });
       if (!placementCheck.allowed) {
-        throw new DomainError('CONFLICT', 'Item is already placed in this Board section');
+        throw new DomainError('CONFLICT', 'This item is on the Board already.');
       }
 
       const id = crypto.randomUUID();
@@ -222,7 +222,7 @@ export class MyWorkBoundaryService {
   async setPin(auth: AuthenticatedRequestContext, input: SetUserPinRequest) {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Restricted mode disables new Pins');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so nothing new can be pinned.');
     }
     let projectId = input.projectId ?? (input.targetKind === 'project' ? input.targetId : undefined);
     let labelSnapshot: string = input.targetKind;
@@ -243,7 +243,7 @@ export class MyWorkBoundaryService {
       );
       const inc = incRes.rows[0];
       if (!inc || (inc.private_to && inc.private_to !== actor.accountId)) {
-        throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+        throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
       }
       if (inc.disconnected_at !== null) {
         throw new DomainError('PRECONDITION_FAILED', 'Cannot create Pin for disconnected source');

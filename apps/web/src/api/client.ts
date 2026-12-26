@@ -1,3 +1,4 @@
+import { SERVER_AWAY, isKept, lastSeen } from '../offline/lastSeen';
 import type { ProjectFacts, SavedViewPreferences } from '@cwos/ui';
 import type {
   ActiveMemberItem,
@@ -39,7 +40,7 @@ import type {
   VisualBoardMeta,
   VisualBoardWorkspacePayload
 } from '@cwos/domain';
-import type { ProjectKeptItem, TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
+import type { DemoPeople, ProjectKeptItem, TaskDetailsPayload, TaskMentionable } from '@cwos/ui';
 import {
   AcceptInvitationRequest,
   CreateOrganisationRequest,
@@ -88,23 +89,30 @@ export interface SearchEvidence {
   citableExcerptOrField?: string | null;
   section?: 'work_space' | 'project_documents' | 'project_library' | 'organisation_library';
   startsAt?: string;
+  isFolder?: boolean;
   /** Folder path of a file, inside its Project folder. */
   path?: string | null;
+  /** The real file behind it, by which the desktop app can read it. */
+  physicalSourceIdentityId?: string;
 }
+/** A record attached to a question. The server reads it, the app only names it. */
+export interface AttachedRef { kind: string; id: string }
 export interface WorkOverview {
   from: string;
   to: string;
   timeZone: string;
-  sections: Array<{ label: string; total: number; items: SearchEvidence[] }>;
+  /** `key` names the lists of Brief Me that Home reads. */
+  sections: Array<{ key?: string; label: string; total: number; items: SearchEvidence[] }>;
 }
 
 export interface SavedConversation {
   id: string;
   scopeKey: string;
   title: string;
+  pinned: boolean;
   updatedAt: string;
   turns: Array<{
-    id: string; query: string; askedAt?: string; answer?: string; fileNames?: string[]; redacted?: boolean;
+    id: string; query: string; askedAt?: string; answer?: string; fileNames?: string[]; redacted?: boolean; attached?: SearchEvidence[];
     evidence: SearchEvidence[];
   }>;
 }
@@ -124,7 +132,17 @@ export interface EstablishSessionApiResponse {
 }
 
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
+  const kept = (init?.method ?? 'GET') === 'GET' && isKept(url);
+  /** Without a connection a page shows what this device saw last. */
+  const fromDevice = async (failure: unknown): Promise<T> => {
+    const seen = kept ? await lastSeen.read(url) : undefined;
+    if (seen === undefined) throw failure;
+    window.dispatchEvent(new Event(SERVER_AWAY));
+    return seen as T;
+  };
+  let response: Response;
+  try {
+    response = await fetch(url, {
     credentials: 'include',
     ...init,
     headers: {
@@ -133,7 +151,11 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
       Accept: 'application/json',
       ...(init?.headers ?? {})
     }
-  });
+    });
+  } catch (cause) {
+    if (init?.signal?.aborted) throw cause;
+    return fromDevice(cause);
+  }
 
   if (!response.ok) {
     let payload: { code?: string; message?: string; details?: Record<string, unknown> } = {};
@@ -142,16 +164,25 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       payload = {};
     }
-    throw new ApiClientError(
+    const failure = new ApiClientError(
       response.status,
       payload.code ?? `HTTP_${response.status}`,
       payload.message ?? 'Request failed. Please try again.',
       payload.details
     );
+    // The desktop app and a proxy in front of the server answer like this when the server cannot be reached.
+    if ([502, 503, 504].includes(response.status)) return fromDevice(failure);
+    if (kept && [401, 403, 404].includes(response.status)) lastSeen.forget(url);
+    throw failure;
   }
 
-  return (await response.json()) as T;
+  const data = (await response.json()) as T;
+  if (kept) lastSeen.write(url, data);
+  return data;
 }
+
+/** The real folder last used for copies made from the Notes of a Project. */
+export interface NoteAttachmentDefault { connectionId: string; destinationRelativePath: string; connectionDisplayName: string; providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox' }
 
 export const webApiClient = {
   getLayouts() {
@@ -175,30 +206,36 @@ export const webApiClient = {
     }>('/v1/search/capabilities');
   },
 
-  askWithFiles(query: string, projectId: string | undefined, files: Array<{ file: File; inclusionId?: string }>, signal: AbortSignal, requestId: string) {
+  askWithFiles(query: string, projectId: string | undefined, files: Array<{ file: File; inclusionId?: string }>, attached: AttachedRef[], signal: AbortSignal, requestId: string) {
     const data = new FormData();
     data.append('query', query);
     if (projectId) data.append('projectId', projectId);
     const sources = files.flatMap((f, index) => (f.inclusionId ? [{ index, inclusionId: f.inclusionId }] : []));
     data.append('requestId', requestId);
+    if (attached.length) data.append('attached', JSON.stringify(attached));
     if (sources.length) data.append('sources', JSON.stringify(sources));
     for (const { file } of files) data.append('files', file);
     return apiFetch<{
       answer?: string;
-      nasDefaultPolicy?: string;
+      coverageLimitations?: string[];
       evidence: Array<{ sourceType: string; sourceRecordId: string; projectId?: string; sourceTitle?: string; citableExcerptOrField?: string | null }>;
     }>('/v1/search/ask-files', { method: 'POST', body: data, signal });
   },
 
-  queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal, requestId?: string) {
+  queryWorkspace(query: string, projectId: string | undefined, ask: boolean, signal: AbortSignal, requestId?: string, attached: AttachedRef[] = [], conversationId?: string) {
     return apiFetch<{
       answer?: string;
-      nasDefaultPolicy?: string;
+      coverageLimitations?: string[];
       evidence: SearchEvidence[];
     }>(
       ask ? '/v1/search/ask' : '/v1/search',
-      { method: 'POST', body: JSON.stringify({ query, projectId, requestId: ask ? requestId : undefined }), signal }
+      { method: 'POST', body: JSON.stringify({ query, projectId, requestId: ask ? requestId : undefined, ...(ask && attached.length ? { attached } : {}), ...(ask && conversationId ? { conversationId } : {}) }), signal }
     );
+  },
+
+  /** What this person can open and attach to a question. No words list the latest of each kind. */
+  listAttachable(query: string, signal: AbortSignal) {
+    return apiFetch<{ evidence: SearchEvidence[] }>('/v1/search/attachable', { method: 'POST', body: JSON.stringify({ query }), signal });
   },
 
   getWorkOverview(kind: 'brief' | 'attention', projectId: string | undefined, signal: AbortSignal) {
@@ -206,7 +243,15 @@ export const webApiClient = {
     return apiFetch<WorkOverview>('/v1/search/overview', { method: 'POST', body: JSON.stringify({ kind, projectId, timeZone }), signal });
   },
 
-  getEntryConfig(): Promise<{ terms: TermsDocument }> {
+  summariseRecord(body: { kind: string; id: string; requestId: string }) {
+    return apiFetch<{ answer: string; note: string | null }>('/v1/search/summarise', { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  findRelated(body: { kind: string; id: string }, signal: AbortSignal) {
+    return apiFetch<Pick<WorkOverview, 'sections'>>('/v1/search/related', { method: 'POST', body: JSON.stringify(body), signal });
+  },
+
+  getEntryConfig(): Promise<{ terms: TermsDocument; webAddress?: string | null; desktopDownload?: string | null; demo?: DemoPeople }> {
     return apiFetch('/v1/auth/entry-config', { method: 'GET' });
   },
 
@@ -1064,6 +1109,11 @@ export const webApiClient = {
     );
   },
 
+  /** Deletes what is known about a disconnected folder. The files stay in the storage. */
+  forgetSourceConnection(connectionId: string) {
+    return apiFetch<{ forgotten: boolean }>(`/v1/sources/connections/${encodeURIComponent(connectionId)}/forget`, { method: 'POST' });
+  },
+
   discardInclusionMetadata(inclusionId: string) {
     return apiFetch<{ discarded: boolean }>(
       `/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/metadata`,
@@ -1208,6 +1258,7 @@ export const webApiClient = {
         attachmentCount: number;
       }>;
       totalActiveNotes: number;
+      noteEditors: Array<{ id: string; rowRevision: number; name: string | null }>;
       categories: Array<{ id: string; projectId: string; name: string; noteCount: number }>;
       documentsPreview: Array<{
         inclusionId: string;
@@ -1238,28 +1289,8 @@ export const webApiClient = {
         showCategory: boolean;
         showLastEdited: boolean;
       };
-      attachmentDefault: {
-        connectionId: string;
-        destinationRelativePath: string;
-        connectionDisplayName: string;
-        providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
-      } | null;
+      attachmentDefault: NoteAttachmentDefault | null;
     }>(`/v1/projects/${encodeURIComponent(projectId)}/overview`, { method: 'GET' });
-  },
-
-  registerPhysicalIdentity(body: {
-    providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
-    providerObjectId: string;
-    lastVerifiedName: string;
-    isDirectory: boolean;
-  }) {
-    return apiFetch<{ physicalIdentityId?: string; identityId?: string; id?: string }>(
-      '/v1/sources/identities',
-      {
-        method: 'POST',
-        body: JSON.stringify(body)
-      }
-    );
   },
 
   listProjectNotes(projectId: string, lifecycle: 'active' | 'trashed' = 'active') {
@@ -1393,6 +1424,8 @@ export const webApiClient = {
         connectionId: string;
         connectionDisplayName: string;
         providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
+        fileInclusionId?: string | null;
+        fileScope?: string | null;
         attachmentMode: 'linked' | 'uploaded';
         operationId: string | null;
         displayName: string;
@@ -1411,76 +1444,13 @@ export const webApiClient = {
     });
   },
 
-  linkNoteAttachment(
-    projectId: string,
-    noteId: string,
-    body: { connectionId: string; physicalIdentityId: string; displayName: string; relativePath?: string }
-  ) {
-    return apiFetch<{
-      id: string;
-      noteId: string;
-      projectId: string;
-      sourceInclusionId: string;
-      physicalIdentityId: string;
-      connectionId: string;
-      connectionDisplayName: string;
-      providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
-      attachmentMode: 'linked' | 'uploaded';
-      operationId: string | null;
-      displayName: string;
-      relativePath: string;
-      availability:
-        | 'available'
-        | 'temporarily_unavailable'
-        | 'reauth_required'
-        | 'permission_revoked'
-        | 'disconnected';
-      collaboratorWarning: string | null;
-      createdAt: string;
-    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments/link`, {
-      method: 'POST',
-      body: JSON.stringify(body)
-    });
+  /** Points a Note to a file the server already knows. */
+  attachFileToNote(projectId: string, noteId: string, body: { inclusionId: string; copied: boolean }) {
+    return apiFetch<Awaited<ReturnType<typeof webApiClient.listNoteAttachments>>>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments/file`, { method: 'POST', body: JSON.stringify(body) });
   },
 
-  uploadNoteAttachment(
-    projectId: string,
-    noteId: string,
-    body: {
-      operationId: string;
-      connectionId: string;
-      physicalIdentityId: string;
-      displayName: string;
-      destinationRelativePath?: string;
-      rememberAsProjectDefault?: boolean;
-      transferVerified?: boolean;
-    }
-  ) {
-    return apiFetch<{
-      id: string;
-      noteId: string;
-      projectId: string;
-      sourceInclusionId: string;
-      physicalIdentityId: string;
-      connectionId: string;
-      connectionDisplayName: string;
-      providerKind: 'local_fs' | 'nas_smb' | 'google_drive' | 'onedrive' | 'dropbox';
-      attachmentMode: 'linked' | 'uploaded';
-      operationId: string | null;
-      displayName: string;
-      relativePath: string;
-      availability:
-        | 'available'
-        | 'temporarily_unavailable'
-        | 'reauth_required'
-        | 'permission_revoked'
-        | 'disconnected';
-      collaboratorWarning: string | null;
-      createdAt: string;
-    }>(`/v1/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}/attachments/upload`, {
-      method: 'POST',
-      body: JSON.stringify(body)
-    });
+  setNoteAttachmentDefault(projectId: string, body: { connectionId: string; destinationRelativePath: string }) {
+    return apiFetch<NoteAttachmentDefault>(`/v1/projects/${encodeURIComponent(projectId)}/note-attachment-default`, { method: 'PUT', body: JSON.stringify(body) });
   },
 
   removeNoteAttachment(projectId: string, noteId: string, attachmentId: string) {
@@ -1715,27 +1685,6 @@ export const webApiClient = {
       expandedFolderKeys: string[];
     }>(`/v1/sources/preferences/${seg}`, {
       method: 'PATCH',
-      body: JSON.stringify(body)
-    });
-  },
-
-  copyLibraryToProject(body: {
-    sourceInclusionId: string;
-    destinationProjectId: string;
-    destinationSectionScope: 'project_library' | 'work_space';
-    destinationConnectionId: string;
-    newPhysicalIdentityId: string;
-    displayName: string;
-    relativePath?: string;
-    parentRelativePath?: string;
-  }) {
-    return apiFetch<{
-      inclusionId: string;
-      destinationProjectId: string;
-      destinationSectionScope: 'project_library' | 'work_space';
-      copiedDescription: string | null;
-    }>('/v1/sources/library/copy-to-project', {
-      method: 'POST',
       body: JSON.stringify(body)
     });
   },
@@ -2204,8 +2153,15 @@ export const webApiClient = {
     return apiFetch<{ item: ScheduleItemSummary }>(`/v1/schedule/${encodeURIComponent(itemId)}/undo-convert`, { method: 'POST', body: '{}' });
   },
 
+  markScheduleItemReviewed(itemId: string) {
+    return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/reviewed`, { method: 'POST', body: '{}' });
+  },
   takeOverOrganiser(itemId: string) {
     return apiFetch<{ id: string }>(`/v1/schedule/${encodeURIComponent(itemId)}/take-over-organiser`, { method: 'POST', body: '{}' });
+  },
+
+  listSchedulePeople(itemId: string) {
+    return apiFetch<{ members: Array<{ membershipId: string; displayName: string }>; teams: Array<{ teamId: string; name: string; membershipIds: string[] }> }>(`/v1/schedule/${encodeURIComponent(itemId)}/people`);
   },
 
   addScheduleReminder(itemId: string, body: NewScheduleReminder) {
@@ -2283,7 +2239,7 @@ export const webApiClient = {
 
   updateMeetingContent(
     meetingId: string,
-    body: { docKind: 'agenda' | 'minutes'; contentHtml: string; expectedRevision: number }
+    body: { docKind: 'agenda' | 'minutes'; contentHtml: string; expectedRevision: number; mentionMembershipIds?: string[] }
   ) {
     return apiFetch<{ meetingId: string; revision: number }>(
       `/v1/meetings/${encodeURIComponent(meetingId)}/content`,
@@ -2734,6 +2690,14 @@ export const webApiClient = {
     );
   },
 
+  keepOrgSubscription(orgId: string) {
+    return apiFetch<{ orgId: string; cancelAtPeriodEnd: boolean }>(`/v1/orgs/${encodeURIComponent(orgId)}/settings/keep-subscription`, { method: 'POST', body: '{}' });
+  },
+
+  startSubscription(interval: 'month' | 'year') {
+    return apiFetch<{ url: string }>('/v1/billing/subscribe', { method: 'POST', body: JSON.stringify({ interval }) });
+  },
+
   deleteOrganisation(orgId: string, confirmOrganisationName: string) {
     return apiFetch<{ orgId: string; lifecycle: string; recoveryDeadline: string | null }>(
       `/v1/orgs/${encodeURIComponent(orgId)}/settings/delete-organisation`,
@@ -2795,7 +2759,7 @@ export const webApiClient = {
   },
 
   /** The session itself carries the confirmation, so the assertion only marks a deliberate request. */
-  linkSignInMethod(method: { newProviderCode: ProviderProof; providerKind: 'google' | 'microsoft' } | { newPassword: string }) {
+  linkSignInMethod(method: { newProviderCode: ProviderProof; providerKind: 'google' | 'microsoft' | 'apple' } | { newPassword: string }) {
     return apiFetch<{ linked: true }>('/v1/auth/link-method', {
       method: 'POST', body: JSON.stringify({ ...method, reauthAssertion: 'session', explicitUserConfirmation: true })
     });

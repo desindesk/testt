@@ -66,6 +66,8 @@ export interface ScheduleItemSummary {
   status: ScheduleItemStatus;
   description: string;
   agendaText: string;
+  /** Whether anything is written in the Minutes. Missing in a copy kept from before this was known. */
+  hasMinutes?: boolean;
   location: string;
   linkUrl: string;
   projectId: string | null;
@@ -81,6 +83,8 @@ export interface ScheduleItemSummary {
   communicationRevision: number;
   lastSentRevision: number;
   hasPendingSend: boolean;
+  /** Someone it depends on has left. Only people who can do something about it are told. */
+  review?: 'organiser_left' | 'people_left';
   lifecycle: 'active' | 'archived' | 'trashed';
   rowRevision: number;
   participants: ScheduleParticipantView[];

@@ -50,6 +50,8 @@ export interface LibraryEntry {
   hiddenFromSection: boolean;
   isDisconnected: boolean;
   storageLocationLabel: string | null;
+  /** In a folder on another computer, so it cannot be opened here. */
+  elsewhere?: boolean;
   fileSizeBytes: number | null;
   lastModifiedAt: string | null;
   fileType: string | null;
@@ -57,6 +59,8 @@ export interface LibraryEntry {
   description: string | null;
   descriptionRowRevision: number;
   descriptionUpdatedAt: string | null;
+  /** Unknown for what was written before it was kept, or without a connection. */
+  descriptionUpdatedBy?: string | null;
 }
 
 export interface LibraryConnectionSummary {
@@ -257,7 +261,8 @@ export function buildLibraryTree(
 
 /**
  * Searches permitted filenames and file descriptions across the ENTIRE accessible current Library,
- * including items under collapsed folders (Product §§11–12; UX §34.2).
+ * including items under collapsed folders (Product §§11–12; UX §34.2). What lies in a folder with that name
+ * comes after what has the word itself.
  * Never leaks revoked, hidden, disconnected, or physically deleted items.
  */
 export function searchLibraryEntries(
@@ -266,6 +271,7 @@ export function searchLibraryEntries(
 ): LibraryEntry[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
+  const own = (e: LibraryEntry) => e.displayName.toLowerCase().includes(q) || (!e.isDirectory && Boolean(e.description?.toLowerCase().includes(q)));
   return entries
     .filter((e) => {
       if (
@@ -277,11 +283,9 @@ export function searchLibraryEntries(
       ) {
         return false;
       }
-      const nameMatch = e.displayName.toLowerCase().includes(q);
-      const descMatch = !e.isDirectory && Boolean(e.description?.toLowerCase().includes(q));
-      return nameMatch || descMatch;
+      return own(e) || e.relativePath.replace(/\\/g, '/').toLowerCase().split('/').slice(0, -1).some((folder) => folder.includes(q));
     })
-    .sort((a, b) => compareAlphaAsc(a.displayName, b.displayName));
+    .sort((a, b) => Number(own(b)) - Number(own(a)) || Number(b.isDirectory) - Number(a.isDirectory) || compareAlphaAsc(a.displayName, b.displayName));
 }
 
 /**
@@ -363,7 +367,7 @@ export function resolveLibraryAllowedActions(params: {
   scope: LibraryScopeKind;
   entry: Pick<
     LibraryEntry,
-    'isDirectory' | 'isFolderRoot' | 'parentRelativePath' | 'hiddenFromSection' | 'availability'
+    'isDirectory' | 'isFolderRoot' | 'parentRelativePath' | 'hiddenFromSection' | 'availability' | 'elsewhere'
   >;
   orgRole: OrganisationRole;
   orgLifecycle: OrganisationLifecycle;
@@ -404,7 +408,7 @@ export function resolveLibraryAllowedActions(params: {
     entry.availability === 'available' || entry.availability === 'unindexed_unsupported';
 
   // Open original (non-directories only)
-  if (!entry.isDirectory && isPhysicallyAvailable && providerCanRead && !isRevoked) {
+  if (!entry.isDirectory && (isPhysicallyAvailable || entry.elsewhere) && providerCanRead && !isRevoked) {
     actions.push('open');
   }
   actions.push('details');

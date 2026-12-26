@@ -6,6 +6,7 @@ import {
   ArrowUpIcon, CollapseAllIcon, ArrowDownIcon, DetailsViewIcon, ExpandAllIcon, FileIcon, FolderFilled, ImageFileIcon, PdfFileIcon, SearchIcon, SheetFileIcon, SlidesFileIcon, TextFileIcon, TilesViewIcon, WordFileIcon
 } from '../components/Icons';
 import { ViewChoice } from '../components/ViewPanel';
+import { useItemDrag } from '../components/useItemDrag';
 
 /** Shared by Projects and Work Space, so folders, files and Projects look and act the same in both. */
 /** The rows are as wide as their columns, whatever their text, so every column stays in line. */
@@ -50,23 +51,37 @@ export const ColumnHeads: React.FC<{
   sortBy: string;
   direction: SortDirection;
   onSort: (by: string, direction: SortDirection) => void;
-  /** `done` is false while the line is being dragged. */
-  onWidth: (id: string, width: number, done: boolean) => void;
+  /** `done` is false while the line is being dragged. Without it the widths are fixed. */
+  onWidth?: (id: string, width: number, done: boolean) => void;
+  /** Puts a column at another place after the name, which always stays first. By dragging its label, or Alt and an arrow key. */
+  onMove?: (id: string, to: number) => void;
   testId?: string;
-}> = ({ columns, template, sortBy, direction, onSort, onWidth, testId }) => {
+}> = ({ columns, template, sortBy, direction, onSort, onWidth, onMove, testId }) => {
+  const drag = useItemDrag<string>();
   const clamp = (width: number) => Math.max(64, Math.min(600, Math.round(width)));
   return (
     <div role="row" className="cw-ws-row cw-ws-head" data-testid={testId} style={{ gridTemplateColumns: template }}>
-      {columns.map((column) => {
+      {columns.map((column, index) => {
         const sorted = column.sort === sortBy;
+        const movable = Boolean(onMove) && index > 0;
+        const grip = movable ? {
+          ...drag.source(true, () => [column.id]), 'aria-keyshortcuts': 'Alt+ArrowLeft Alt+ArrowRight',
+          onKeyDown: (event: React.KeyboardEvent) => {
+            const to = index - 1 + (event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0);
+            if (!event.altKey || to === index - 1 || to < 0 || to > columns.length - 2) return;
+            event.preventDefault();
+            onMove!(column.id, to);
+          }
+        } : {};
+        const hint = `${column.hint ?? (column.sort ? `Sort by ${column.label}` : column.label)}${movable ? '. Drag to move this column' : ''}`;
         return (
-          <div key={column.id} role="columnheader" data-col={column.id} data-testid={`ws-colheader-${column.id}`} aria-sort={column.sort ? (sorted ? (direction === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}>
+          <div key={column.id} {...(movable ? drag.target(column.id, ([held]) => (held && held !== column.id ? 'move' : null), ([held]) => onMove!(held!, index - 1)) : {})} role="columnheader" data-col={column.id} data-testid={`ws-colheader-${column.id}`} aria-sort={column.sort ? (sorted ? (direction === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}>
             {column.sort ? (
-              <button type="button" className="cw-column-sort" title={column.hint ?? `Sort by ${column.label}`} onClick={() => onSort(column.sort!, sorted && direction === 'asc' ? 'desc' : 'asc')}>
+              <button type="button" className="cw-column-sort" title={hint} {...grip} onClick={() => onSort(column.sort!, sorted && direction === 'asc' ? 'desc' : 'asc')}>
                 <span>{column.label}</span>{sorted ? (direction === 'asc' ? <ArrowUpIcon size={11} /> : <ArrowDownIcon size={11} />) : null}
               </button>
-            ) : <span title={column.hint}>{column.label}</span>}
-            <span className="cw-column-edge" role="separator" aria-orientation="vertical" aria-label={`${column.label} column width`} aria-valuemin={64} aria-valuemax={600} aria-valuenow={column.width} tabIndex={0} title="Drag to change the width"
+            ) : <span title={movable ? hint : column.hint} tabIndex={movable ? 0 : undefined} {...grip}>{column.label}</span>}
+            {onWidth ? <span className="cw-column-edge" role="separator" aria-orientation="vertical" aria-label={`${column.label} column width`} aria-valuemin={64} aria-valuemax={600} aria-valuenow={column.width} tabIndex={0} title="Drag to change the width"
               onKeyDown={(event) => {
                 const by = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
                 if (!by) return;
@@ -87,7 +102,7 @@ export const ColumnHeads: React.FC<{
                   onWidth(column.id, width, true);
                 };
                 edge.addEventListener('pointermove', drag); edge.addEventListener('pointerup', stop); edge.addEventListener('pointercancel', stop);
-              }} />
+              }} /> : null}
           </div>
         );
       })}
@@ -139,6 +154,8 @@ export interface ExplorerTileProps extends Omit<React.HTMLAttributes<HTMLDivElem
   id: string;
   kind: 'folder' | 'file' | 'project';
   name: string;
+  /** Stands in for the name while someone writes it. */
+  nameEditor?: React.ReactNode;
   icon: React.ReactNode;
   marks?: React.ReactNode;
   tools?: React.ReactNode;
@@ -153,12 +170,12 @@ export interface ExplorerTileProps extends Omit<React.HTMLAttributes<HTMLDivElem
   testId?: string;
 }
 
-export const ExplorerTile: React.FC<ExplorerTileProps> = ({ id, kind, name, icon, marks, tools, note, description, stage, progress, storage, selected, faded, testId, ...rest }) => (
+export const ExplorerTile: React.FC<ExplorerTileProps> = ({ id, kind, name, nameEditor, icon, marks, tools, note, description, stage, progress, storage, selected, faded, testId, ...rest }) => (
   <div role="row" className="cw-pinnable-row cw-tile" data-kind={kind} data-row={id} data-hidden-item={faded || undefined} aria-selected={selected} data-testid={testId} {...rest}>
     <div role="gridcell" className="cw-tile-cell">
       <span className="cw-tile-icon">{icon}</span>
       <div className="cw-tile-title">
-        <strong title={name}>{name}</strong>
+        {nameEditor ?? <strong title={name}>{name}</strong>}
         {marks}
         {description ? <div className="cw-tile-text">{description}</div> : null}
         {note || storage ? <span className="cw-quiet">{note}{note && storage ? ' · ' : ''}{storage}</span> : null}

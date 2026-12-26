@@ -258,4 +258,20 @@ describe('Phase 12 — Tasks in the encrypted desktop store', () => {
     expect(() => saveTask(task, { title: 'x', ownerAccountId: 'someone-else' })).toThrow();
     expect(() => saveTask(task, { priority: 'urgent' })).toThrow();
   });
+
+  it('keeps the pages someone saw encrypted, for that account alone, and shows none once access is known to be gone', () => {
+    const page = '/v1/projects/44444444-4444-4444-8444-444444444444/schedule';
+    store.saveLastSeen(page, '{"items":["Secret walk"]}');
+    store.saveLastSeen(page, '{"items":["Secret walk 2"]}');
+    expect(store.readLastSeen(page)).toMatchObject({ url: page, body: '{"items":["Secret walk 2"]}' });
+    const rows = JSON.stringify(store['db'].prepare('SELECT * FROM local_last_seen').all());
+    expect(rows).not.toContain('Secret');
+    expect(rows).not.toContain('44444444-4444');
+    store.updateOrgLifecycle('active', true);
+    expect(store.readLastSeen(page)).toBeNull();
+    store.updateOrgLifecycle('active', false);
+    expect(store.listLastSeen()).toEqual([page]);
+    expect(store.forgetLastSeen([page, '/v1/other'])).toBe(1);
+    expect(store.listLastSeen()).toEqual([]);
+  });
 });

@@ -30,6 +30,9 @@ export interface WorkSpaceViewPreferences {
   /** Storage is off until a person asks for it. */
   showStorage: boolean;
   columnWidths: Record<string, number>;
+  /** The columns after the name, in this person's order. */
+  columnOrder: WorkSpaceMetadataColumn[];
+  hideFolderCounts: boolean;
   expandedFolderKeys: string[];
 }
 
@@ -40,8 +43,10 @@ export interface SavedViewPreferences extends WorkSpaceViewPreferences {
 }
 
 export const DEFAULT_FILE_VIEW: WorkSpaceViewPreferences = {
-  viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: [], showStorage: false, columnWidths: {}, expandedFolderKeys: []
+  viewMode: 'details', sortBy: 'name', sortDirection: 'asc', hiddenColumns: [], showStorage: false, columnWidths: {}, columnOrder: [], hideFolderCounts: false, expandedFolderKeys: []
 };
+/** Stage and Progress are about Project work, so a person's own files start without them. */
+export const WORKSPACE_FILE_VIEW: WorkSpaceViewPreferences = { ...DEFAULT_FILE_VIEW, hiddenColumns: ['stage', 'progress'] };
 
 export interface WorkSpaceFilterState {
   stage?: string;
@@ -75,6 +80,8 @@ export interface WorkSpaceEntryItem {
   storageLocationLabel: string | null;
   pinned: boolean;
   syncState?: string;
+  /** In a folder on another computer, so it cannot be opened here. */
+  elsewhere?: boolean;
 }
 
 export interface WorkSpaceConnectionSummary {
@@ -88,6 +95,8 @@ export interface WorkSpaceConnectionSummary {
   /** Where the folder is on this computer, in the desktop app only. */
   storageLocationLabel?: string | null;
   diagnosticMessage?: string;
+  /** It holds more than the app reads, so the list is not complete. */
+  partlyRead?: boolean;
 }
 
 export interface WorkSpaceApprovedStage {

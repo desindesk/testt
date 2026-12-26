@@ -28,7 +28,7 @@ test('captures live screenshots, video recording, and verifies real local disk s
   }
 
   // If floating AI launcher is visible, open it and capture screenshot
-  const floatingBtn = page.getByTestId('floating-ai-search-launcher');
+  const floatingBtn = page.getByTestId('ai-search-pill');
   if (await floatingBtn.isVisible().catch(() => false)) {
     await floatingBtn.click();
     await page.waitForTimeout(400);

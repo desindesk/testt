@@ -15,7 +15,7 @@ export const LIFECYCLE_CONSTANTS = {
 
 export type AccountStatus = 'active' | 'pending_deletion' | 'deleted';
 
-export type AuthProviderKind = 'email_password' | 'google' | 'microsoft';
+export type AuthProviderKind = 'email_password' | 'google' | 'microsoft' | 'apple';
 
 export type OrganisationRole = 'member' | 'admin' | 'owner';
 

@@ -335,7 +335,7 @@ export class BoardsPinsService {
   async reorderSections(auth: AuthenticatedRequestContext, boardId: string, sectionIds: string[]) {
     const actor = this.assertActiveMember(auth);
     if (actor.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot reorder Sections while organisation is read-only');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so Sections cannot be moved.');
     }
     await this.getBoardDetails(auth, boardId);
     await this.db.withTransaction(async (tx) => {
@@ -369,7 +369,7 @@ export class BoardsPinsService {
   ) {
     const actor = this.assertActiveMember(auth);
     if (actor.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot restore Section in read-only mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so the Section cannot be restored.');
     }
     await this.getBoardDetails(auth, boardId);
     const secId = crypto.randomUUID();
@@ -518,7 +518,7 @@ export class BoardsPinsService {
       }
     };
 
-    await loadSourceScope('Project Work Space', 'work_space', 'work_space_file', 'work_space_folder');
+    await loadSourceScope('Files', 'work_space', 'work_space_file', 'work_space_folder');
     await loadSourceScope('Project Documents', 'project_documents', 'project_document', 'project_document');
     await loadSourceScope('Project Library', 'project_library', 'project_library_item', 'project_library_item');
     await loadSourceScope('Library', 'organisation_library', 'organisation_library_item', 'organisation_library_item');
@@ -974,7 +974,7 @@ export class BoardsPinsService {
   ) {
     const actor = this.assertActiveMember(auth);
     if (actor.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot add Section in read-only mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so no Section can be added.');
     }
     const details = await this.getBoardDetails(auth, boardId);
     const id = crypto.randomUUID();

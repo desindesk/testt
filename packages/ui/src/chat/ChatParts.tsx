@@ -1,3 +1,4 @@
+import { pageOfLink } from '../components/links';
 import React, { useEffect, useState } from 'react';
 import type { ChatAttachment, ChatMessage } from '@cwos/domain';
 import { AttachIcon, CloseIcon } from '../components/Icons';
@@ -15,8 +16,8 @@ export const initials = (name: string) => {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts.at(-1)![0] : parts[0]?.[1] ?? '')).toUpperCase() || '?';
 };
 
-export const Avatar: React.FC<{ name: string; size?: number }> = ({ name, size = 36 }) => (
-  <AntAvatar size={size} className="cw-chat-avatar" aria-hidden="true" style={{ backgroundColor: 'var(--cw-avatar-bg)', fontSize: size * 0.36, flexShrink: 0 }}>
+export const Avatar: React.FC<{ name: string; size?: number; photo?: string | null }> = ({ name, size = 36, photo }) => (
+  <AntAvatar size={size} src={photo || undefined} className="cw-chat-avatar" aria-hidden="true" style={{ backgroundColor: 'var(--cw-avatar-bg)', fontSize: size * 0.36, flexShrink: 0 }}>
     {initials(name)}
   </AntAvatar>
 );
@@ -46,19 +47,16 @@ export const referenceLabel = (kind: keyof typeof REF_LABEL) => REF_LABEL[kind];
 export const MessageText: React.FC<{
   body: string;
   mentionNames: string[];
-  externalLinks: boolean;
   onOpenLink: (url: string) => boolean;
-}> = ({ body, mentionNames, externalLinks, onOpenLink }) => {
+}> = ({ body, mentionNames, onOpenLink }) => {
   const names = mentionNames.map((n) => `@${n}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
-  const pattern = new RegExp(`(https?://[^\\s<>"']+${names.length ? `|${names.join('|')}` : ''})`, 'gu');
+  const pattern = new RegExp(`((?:https?|creativeworkos)://[^\\s<>"']+${names.length ? `|${names.join('|')}` : ''})`, 'gu');
   return (
     <>
       {body.split(pattern).map((part, i) => {
         if (i % 2 === 0) return part;
         if (part.startsWith('@')) return <span key={i} className="cw-chat-mention">{part}</span>;
-        const internal = typeof window !== 'undefined' && part.startsWith(`${window.location.origin}/`);
-        // The desktop window blocks outside pages, so show those addresses as plain text there.
-        if (!internal && !externalLinks) return part;
+        const internal = pageOfLink(part) !== null;
         return (
           <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow" onClick={(event) => { if (internal && onOpenLink(part)) event.preventDefault(); }}>
             {part}

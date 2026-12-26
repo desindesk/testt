@@ -114,18 +114,18 @@ export class ContinuityReconciliationService {
       [auth.activeMembership.membershipId, orgId]
     );
     if (memRes.rows.length === 0 || memRes.rows[0]!.state !== 'active') {
-      throw new DomainError('FORBIDDEN', 'Your Organisation membership is no longer active');
+      throw new DomainError('FORBIDDEN', 'You are no longer a Member of this Organisation.');
     }
     const mem = memRes.rows[0]!;
     if (Number(mem.activation_generation) !== auth.activeMembership.activationGeneration) {
-      throw new DomainError('FORBIDDEN', 'Membership session generation is stale');
+      throw new DomainError('FORBIDDEN', 'Your access changed. Sign in again.');
     }
 
     if (opts?.requireReauth) {
       if (!auth.recentlyReauthenticated || !opts.reauthAssertion?.trim()) {
         throw new DomainError(
           'REAUTH_REQUIRED',
-          'Fresh reauthentication is required for this protected action'
+          'Confirm that it is you first.'
         );
       }
     }

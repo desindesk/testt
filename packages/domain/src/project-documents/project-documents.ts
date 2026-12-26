@@ -39,6 +39,8 @@ export interface ProjectDocumentEntry {
   hiddenFromSection: boolean;
   isDisconnected: boolean;
   storageLocationLabel: string | null;
+  /** In a folder on another computer, so it cannot be opened here. */
+  elsewhere?: boolean;
   fileSizeBytes: number | null;
   lastModifiedAt: string | null;
   fileType: string | null;
@@ -228,7 +230,7 @@ export function buildProjectDocumentsTree(
 export interface DocumentActionPolicyInput {
   entry: Pick<
     ProjectDocumentEntry,
-    'isDirectory' | 'isFolderRoot' | 'parentRelativePath' | 'hiddenFromSection' | 'availability'
+    'isDirectory' | 'isFolderRoot' | 'parentRelativePath' | 'hiddenFromSection' | 'availability' | 'elsewhere'
   >;
   effectiveAccess: ProjectAccessLevel | 'none';
   orgLifecycle: OrganisationLifecycle;
@@ -269,7 +271,7 @@ export function resolveProjectDocumentAllowedActions(
     entry.availability === 'available' || entry.availability === 'unindexed_unsupported';
 
   // Open File (non-directories only, when readable & available)
-  if (!entry.isDirectory && isPhysicallyAvailable && providerCanRead && !isRevoked) {
+  if (!entry.isDirectory && (isPhysicallyAvailable || entry.elsewhere) && providerCanRead && !isRevoked) {
     actions.push('open');
   }
 

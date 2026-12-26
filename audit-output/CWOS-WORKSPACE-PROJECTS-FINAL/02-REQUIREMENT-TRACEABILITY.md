@@ -45,7 +45,7 @@
 | ADD-06 |  | Workspace | Permission: A Project without Edit access | apps/api/src/modules/sources/sources.module.ts, apps/desktop/main/ipc/ipc-broker.ts | workspace-files-api.test.ts, workspace-files-fs.test.ts | PASS |
 | ADD-07 |  | Workspace | Private notes: Description, Stage, Progress | apps/api/src/modules/sources/sources.module.ts | workspace-files-api.test.ts | PASS |
 | ADD-08 |  | Workspace | Undo: Undo after adding | apps/web/src/App.tsx | explorer.spec.ts, workspace-files-fs.test.ts, desktop journey | PASS |
-| ADD-09 |  | Workspace | Real copy: Copy into a Project folder | packages/ui/src/projects/AddToProjects.tsx, apps/web/src/App.tsx | desktop journey | PARTIAL |
+| ADD-09 |  | Workspace | Real copy: Copy into a Project folder | packages/ui/src/projects/AddToProjects.tsx, apps/web/src/App.tsx | desktop journey | PASS |
 | ADD-10 |  | Project | Add from Workspace: Search and choose | packages/ui/src/projects/AddToProjects.tsx | explorer.spec.ts, workspace-and-projects.test.tsx | PASS |
 | ADD-11 |  | Project | Other Projects: Add a file of one Project to another | apps/api/src/modules/sources/sources.module.ts | workspace-files-api.test.ts, workspace-files-fs.test.ts | PASS |
 | TAB-01 | UX-115 | Project | Order: Project Work Space, Overview, Tasks, Meetings, Library, Schedule, More | packages/ui/src/shell/ProjectShell.tsx | workspace-and-projects.test.tsx, flexible-workspace | PASS |
@@ -76,7 +76,7 @@
 | INT-10 | UX-109 | Workspace, Project Work Space | Remove: Remove a file and choose Undo | packages/ui/src/projects/WorkSpaceView.tsx, apps/desktop/main/source-registry/capability-registry.ts, apps/api/src/modules/sources/sources.module.ts | workspace-and-projects.test.tsx, explorer.spec.ts, workspace-files-fs.test.ts, project-folder-publication.test.ts, desktop journey | PASS |
 | INT-11 | UX-103 | Project Work Space | Move and Copy: Folder tree, path, search, New Folder, name used | packages/ui/src/projects/FileParts.tsx, apps/desktop/main/operations/file-operations-broker.ts | desktop journey, phase06-file-connection-engine | PASS |
 | INT-12 | UX-107 | Workspace, Project Work Space | Details: Everything that is known, with the date | packages/ui/src/projects/WorkSpaceView.tsx, packages/ui/src/projects/FileParts.tsx | workspace-and-projects.test.tsx, phase07-work-space | PASS |
-| INT-13 | UX-111 | Workspace, Project Work Space | Preview: Look at a file | packages/ui/src/projects/FileParts.tsx | desktop journey | PARTIAL |
+| INT-13 | UX-111 | Workspace, Project Work Space | Preview: Look at a file | packages/ui/src/projects/FileParts.tsx, apps/web/src/files/preview.ts | desktop journey, previews.test.ts | PASS |
 | INT-14 | UX-148 | Phone | Touch: Tap, long press | packages/ui/src/projects/WorkSpaceView.tsx | adaptive-ui-responsive | NOT VERIFIED |
 | STO-01 | UX-101 | Desktop app | Local Disk: After the first start | apps/desktop/main/storage/project-storage.ts | desktop journey, project-storage.test.ts | PASS |
 | STO-02 | UX-101 | Organisation Settings | Network and cloud: Not connected | packages/ui/src/storage/StorageConnectionsPanel.tsx | desktop journey, storage-connections.spec.ts | PASS |
@@ -89,7 +89,7 @@
 | QUA-01 | UX-149 | All three pages | Seven window sizes: Both layouts | packages/ui/src/tokens/tokens.css | pictures tour | PASS |
 | QUA-02 | UX-143 | All three pages | Dark: Both layouts and dialogs | packages/ui/src/tokens/tokens.css | pictures tour | PASS |
 | QUA-03 |  | All | Many files: 100, 1,000 and 10,000 | packages/ui/src/explorer/useWindowRows.ts | speed tour | PASS |
-| QUA-04 |  | Desktop app | Installer: Install and start on Windows | scripts/package-desktop.mjs | build only | NOT VERIFIED |
+| QUA-04 |  | Desktop app | Installer: Install and start on Windows | scripts/package-desktop.mjs | desktop journey | PARTIAL |
 | REF-01 |  |  | CWOS-Explorer.html: Compare the interactions | None | none | BLOCKED |
 
 ## Earlier recommendations

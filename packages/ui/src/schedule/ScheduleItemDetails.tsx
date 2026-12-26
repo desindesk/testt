@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { describeRecurrence, type RecurrenceScope, type ScheduleItemSummary } from '@cwos/domain';
+import { Alert } from 'antd';
+import { describeRecurrence, taskDay, viewerCalendarDate, type RecurrenceScope, type ScheduleItemSummary } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { formatDate, formatDateTime, formatTime } from '../components/dateTime';
+import { formatDate, formatTime, localDateTime } from '../components/dateTime';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { PopoverMenu } from '../components/Overlays';
 import { SidePanel } from '../components/SidePanel';
@@ -12,13 +13,45 @@ import { messageOf, repeats, type ScheduleItemActions } from './scheduleActions'
 
 const RSVP = { not_sent: 'Not sent', no_response: 'No response', accepted: 'Accepted', tentative: 'Tentative', declined: 'Declined' } as const;
 
+/** "Today" and "Tomorrow" when it is that near, otherwise the date. */
+const dayOf = (at: string) => {
+  const day = localDateTime(at.length === 10 ? `${at}T00:00` : at).slice(0, 10);
+  const near = taskDay(day, viewerCalendarDate());
+  return near === 'Today' || near === 'Tomorrow' ? near : formatDate(day);
+};
 export function describeWhen(item: Pick<ScheduleItemSummary, 'isAllDay' | 'startsAt' | 'endsAt' | 'allDayStartDate' | 'allDayEndDate'>): string {
   if (item.isAllDay) {
     const from = item.allDayStartDate ?? item.startsAt;
-    return `${formatDate(from)}${item.allDayEndDate && item.allDayEndDate !== item.allDayStartDate ? ` – ${formatDate(item.allDayEndDate)}` : ''}, all day`;
+    return `${dayOf(from)}${item.allDayEndDate && item.allDayEndDate !== item.allDayStartDate ? ` – ${dayOf(item.allDayEndDate)}` : ''}, all day`;
   }
-  return `${formatDateTime(item.startsAt)} – ${formatDate(item.startsAt) === formatDate(item.endsAt) ? formatTime(item.endsAt) : formatDateTime(item.endsAt)}`;
+  const [from, to] = [dayOf(item.startsAt), dayOf(item.endsAt)];
+  return `${from}, ${formatTime(item.startsAt)} – ${from === to ? '' : `${to}, `}${formatTime(item.endsAt)}`;
 }
+
+/** People and Teams that were added and have not been told. Saving tells nobody. */
+const notInvited = (item: ScheduleItemSummary) => item.participants.filter((p) => p.role !== 'organizer' && !p.viaTeam && p.invitationState === 'not_sent');
+export const sendLabel = (item: ScheduleItemSummary) => (notInvited(item).length ? 'Send invitations…' : 'Send changes…');
+/** What is still to be sent, in one sentence. Null when everybody knows. */
+export function owedText(item: ScheduleItemSummary): string | null {
+  if (!item.permissions.canSendInvitations || !item.hasPendingSend || item.status === 'cancelled') return null;
+  const waiting = notInvited(item);
+  if (!waiting.length) return 'The people in it have not been told about your last changes.';
+  const who = waiting.some((p) => p.kind === 'team') ? (waiting.length === 1 ? '1 Team has' : `${waiting.length} people and Teams have`) : waiting.length === 1 ? '1 person has' : `${waiting.length} people have`;
+  return `${who} not been invited yet.`;
+}
+
+/** Someone it depends on has left the studio. Nothing was cancelled or changed, so a person has to look at it. */
+export const SomeoneLeft: React.FC<{ item: ScheduleItemSummary; actions: Pick<ScheduleItemActions, 'takeOver' | 'markReviewed'>; onError: (message: string) => void }> = ({ item, actions, onError }) => {
+  if (!item.review) return null;
+  const run = (doing: Promise<void>) => void doing.catch((cause: unknown) => onError(messageOf(cause, 'That did not work. Try again.')));
+  return item.review === 'organiser_left' ? (
+    <Alert type="warning" showIcon data-testid="someone-left" title="The organiser has left the studio" description="It still takes place, and nobody was told anything. Someone has to take it over."
+      action={item.permissions.canTakeOverOrganiser ? <Button onClick={() => run(actions.takeOver(item.id))}>Become organiser</Button> : undefined} />
+  ) : (
+    <Alert type="warning" showIcon data-testid="someone-left" title="Someone who was needed here has left" description="Check who takes part. Nothing was changed, and nobody was told."
+      action={item.permissions.canEdit ? <Button onClick={() => run(actions.markReviewed(item.id))}>It is fine as it is</Button> : undefined} />
+  );
+};
 
 export function linkOf(url: string): React.ReactNode {
   return /^https?:\/\//i.test(url) ? <a href={url} target="_blank" rel="noreferrer noopener">{url}</a> : url;
@@ -92,9 +125,10 @@ export const ScheduleItemDetails: React.FC<{
   onAsk: (action: PendingAction) => void;
   onConverted: () => void;
   onAddToBoard: () => void;
+  onCopyLink: () => void;
   onOpenInMeetings?: () => void;
   onClose: () => void;
-}> = ({ item, conflict, isRestricted, actions, onEdit, onAsk, onConverted, onAddToBoard, onOpenInMeetings, onClose }) => {
+}> = ({ item, conflict, isRestricted, actions, onEdit, onAsk, onConverted, onAddToBoard, onCopyLink, onOpenInMeetings, onClose }) => {
   const [expanded, setExpanded] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,8 +136,9 @@ export const ScheduleItemDetails: React.FC<{
   const { permissions: may } = item;
   const removal = removalActions(item, actions, (action) => { if (action === 'trash') onClose(); });
   return (
-    <SidePanel title={item.title} testId="schedule-details" onClose={onClose} actions={isRestricted ? null : (
-      <PopoverMenu triggerLabel="⋯" ariaLabel={`Actions for ${item.title}`} items={[
+    <SidePanel title={item.title} testId="schedule-details" onClose={onClose} actions={(
+      <PopoverMenu triggerLabel="⋯" ariaLabel={`Actions for ${item.title}`} items={isRestricted ? [{ id: 'copy-link', label: 'Copy Link', onSelect: onCopyLink }] : [
+        { id: 'copy-link', label: 'Copy Link', onSelect: onCopyLink },
         { id: 'board', label: 'Add to Board', onSelect: onAddToBoard },
         ...(may.canTakeOverOrganiser ? [{ id: 'organiser', label: 'Become organiser', onSelect: () => void actions.takeOver(item.id).catch(fail('You could not become the organiser.')) }] : []),
         ...(may.canConvertToMeeting && item.status !== 'cancelled' ? [{ id: 'convert', label: 'Convert to meeting', onSelect: () => void actions.convertToMeeting(item.id).then(onConverted, fail('It could not be converted.')) }] : []),
@@ -129,12 +164,13 @@ export const ScheduleItemDetails: React.FC<{
       {!expanded && item.attachmentCount ? <div>{item.attachmentCount} {item.attachmentCount === 1 ? 'attachment' : 'attachments'}</div> : null}
       {may.canRsvp && item.status !== 'cancelled' && !isRestricted ? <RsvpButtons item={item} actions={actions} onError={setError} /> : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        {may.canSendInvitations && item.hasPendingSend && !isRestricted ? <Button variant="primary" onClick={() => setSending(true)}>Send…</Button> : null}
+        {may.canSendInvitations && item.hasPendingSend && !isRestricted ? <Button variant="primary" onClick={() => setSending(true)}>{sendLabel(item)}</Button> : null}
         {may.canEdit && item.status !== 'cancelled' && !isRestricted ? <Button variant="secondary" onClick={onEdit}>Edit</Button> : null}
         {item.itemKind === 'meeting' && onOpenInMeetings ? <Button variant="secondary" onClick={onOpenInMeetings}>Open in Meetings</Button> : null}
         <Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>{expanded ? 'Show less' : 'Show more'}</Button>
       </div>
-      {may.canSendInvitations && item.hasPendingSend ? <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>Saved changes have not been sent.</span> : null}
+      {isRestricted ? null : <SomeoneLeft item={item} actions={actions} onError={setError} />}
+      {owedText(item) ? <Alert type="warning" showIcon title={owedText(item)} /> : null}
       {expanded ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '1px solid var(--cw-border-subtle)', paddingTop: '10px' }}>
           <div><strong>Participants</strong><ParticipantList item={item} /></div>

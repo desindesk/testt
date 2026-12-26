@@ -1,5 +1,5 @@
 import { useItemDrag } from '../components/useItemDrag';
-import { formatDate, formatDateTime, localDateTime } from '../components/dateTime';
+import { formatDateTime, localDateTime } from '../components/dateTime';
 import { ChevronLeft, ChevronRight, RepeatIcon, WarningIcon } from '../components/Icons';
 import { PopoverMenu } from '../components/Overlays';
 import { showToast } from '../components/Toast';
@@ -20,7 +20,8 @@ import {
   detectPersonScheduleConflicts,
   formatCalendarRangeLabel,
   navigateCalendarCursor,
-  scheduleItemSpansDate
+  scheduleItemSpansDate,
+  taskDay
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
@@ -28,7 +29,7 @@ import { EmptyState, SemanticBanner, StatusTag } from '../components/DesignSyste
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Checkbox, Popover, Button as AntButton } from 'antd';
 import { RemindersPanel, type ReminderActions } from './RemindersPanel';
-import { ScheduleEditor } from './ScheduleEditor';
+import { ScheduleEditor, VIEWER_ZONE } from './ScheduleEditor';
 import { RecentlyDeletedDialog, ScheduleActionDialog, type PendingAction } from './ScheduleDialogs';
 import { ScheduleItemDetails } from './ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from './scheduleActions';
@@ -55,6 +56,7 @@ export interface ScheduleWorkspaceProps {
   actions: ScheduleItemActions;
   onUpdatePreferences: (patch: Partial<ScheduleViewPreferences>) => Promise<void>;
   onOpenInMeetings?: (meetingId: string) => void;
+  onCopyLink: (itemId: string) => void;
   onAddToBoard: (item: ScheduleItemSummary) => void;
   reminders: { overdue: ReminderOccurrenceView[]; upcoming: ReminderOccurrenceView[]; past: ReminderOccurrenceView[] };
   reminderActions: ReminderActions;
@@ -72,6 +74,19 @@ const shownLanes = (lanes: number) => Math.min(lanes, 2);
 /** Calendar cells are keyed by date only, so the cursor is the viewer's local date held at UTC midnight. */
 const todayCursor = () => new Date(`${localDateTime(Date.now()).slice(0, 10)}T00:00:00Z`);
 const ZONE_LABEL = new Intl.DateTimeFormat('en-GB', { timeZoneName: 'short' }).formatToParts(new Date()).find((part) => part.type === 'timeZoneName')?.value ?? '';
+/** Browsers still give a few places their former name. */
+const FORMER_NAMES: Record<string, string> = { Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Rangoon: 'Yangon', Saigon: 'Ho Chi Minh City' };
+/** "Kolkata time" rather than "GMT+5:30". A zone without a place keeps its short name. */
+export const placeTime = (zone: string, short: string) => {
+  const place = zone.includes('/') && !zone.startsWith('Etc/') ? zone.split('/').at(-1)!.replaceAll('_', ' ') : '';
+  return place ? `${FORMER_NAMES[place] ?? place} time` : short;
+};
+/** "Today, Friday 25 December". Another year is named. */
+const dayHeading = (dayIso: string, todayIso: string) => {
+  const day = new Date(`${dayIso}T00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(dayIso.slice(0, 4) === todayIso.slice(0, 4) ? {} : { year: 'numeric' }) }).replace(',', '');
+  const near = taskDay(dayIso, todayIso);
+  return near === 'Today' || near === 'Tomorrow' ? `${near}, ${day}` : day;
+};
 
 function startOfWeekUtc(date: Date): Date {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -98,6 +113,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   onUpdatePreferences,
   onOpenInMeetings,
   onAddToBoard,
+  onCopyLink,
   reminders,
   reminderActions,
   activeTab,
@@ -252,7 +268,10 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   useWorkspaceShortcut('createEvent', canQuickCreate, () => openNewPopover('event'));
   useWorkspaceShortcut('createReminder', canQuickCreate, openNewReminder);
 
-  const todayIso = useMemo(() => localDateTime(Date.now()).slice(0, 10), []);
+  // Read once a minute, so the line in Week moves and a page left open overnight knows the new day.
+  const [now, setNow] = useState(() => localDateTime(Date.now()));
+  useEffect(() => { const timer = window.setInterval(() => setNow(localDateTime(Date.now())), 60_000); return () => window.clearInterval(timer); }, []);
+  const todayIso = now.slice(0, 10);
 
   const weekDays = useMemo(() => {
     const start = startOfWeekUtc(cursorDate);
@@ -308,6 +327,8 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
     [cursorDate, todayIso]
   );
 
+  const shownDays = prefs.calendarView === 'week' ? weekDays : prefs.calendarView === 'month' ? monthGrid.weeks.flat().filter((cell) => cell.isCurrentMonth).map((cell) => cell.dateIso) : null;
+
   const rangeLabel = useMemo(
     () => formatCalendarRangeLabel(cursorDate, prefs.calendarView, weekDays),
     [cursorDate, prefs.calendarView, weekDays]
@@ -332,13 +353,21 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
       }));
   }, [visibleItems]);
 
-  const openNewPopover = (kind: ScheduleItemKind, date?: string, hour?: number) => {
+  /** Hours of one day that are being marked with the mouse for something new. */
+  const [drawn, setDrawn] = useState<{ day: string; from: number; to: number } | null>(null);
+  useEffect(() => {
+    if (!drawn) return;
+    const drop = () => setDrawn(null);
+    window.addEventListener('pointerup', drop);
+    return () => window.removeEventListener('pointerup', drop);
+  }, [drawn]);
+  const openNewPopover = (kind: ScheduleItemKind, date?: string, hour?: number, hours = 1) => {
     setErrorBanner(null);
     onOpenItem(null);
     setActiveTab('calendar');
     // The next whole hour when no slot was chosen, and never past the end of the chosen day.
     const start = date ? `${date}T${String(hour ?? 9).padStart(2, '0')}:00` : wall(`${localDateTime(Date.now()).slice(0, 13)}:00`, 60);
-    setCreating({ kind, start, end: wall(start, 60) });
+    setCreating({ kind, start, end: wall(start, hours * 60) });
   };
 
   return (
@@ -368,10 +397,10 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
             ]}
           />
           {canCreate && !isRestricted ? (
-            <PopoverMenu triggerLabel="+ New" triggerVariant="primary" ariaLabel="New Event, Meeting or Reminder" triggerTestId="schedule-new" items={[
-              { id: 'event', label: 'Event', onSelect: () => openNewPopover('event') },
-              { id: 'meeting', label: 'Meeting', onSelect: () => openNewPopover('meeting') },
-              { id: 'reminder', label: 'Reminder', onSelect: openNewReminder }
+            <PopoverMenu triggerLabel="+ New" triggerVariant="primary" ariaLabel="New Event, Meeting or Reminder" triggerTestId="schedule-new" menuWidth={270} items={[
+              { id: 'event', label: 'Event', note: 'Something at a time, such as a site visit', onSelect: () => openNewPopover('event') },
+              { id: 'meeting', label: 'Meeting', note: 'With people, an agenda and minutes', onSelect: () => openNewPopover('meeting') },
+              { id: 'reminder', label: 'Reminder', note: 'Tells you something when the time comes', onSelect: openNewReminder }
             ]} />
           ) : null}
         </div>
@@ -446,6 +475,11 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
           {errorBanner ? (
             <SemanticBanner tone="error" announce title={errorBanner} />
           ) : null}
+          {loadState === 'ready' && shownDays && !visibleItems.some((item) => shownDays.some((day) => scheduleItemSpansDate(item, day))) ? (
+            <p className="cw-quiet" style={{ margin: 0 }} data-testid="schedule-empty-hint">
+              Nothing is planned {prefs.calendarView === 'week' ? 'this week' : 'this month'}.{canCreate && !isRestricted ? ` Choose a ${prefs.calendarView === 'week' ? 'time' : 'day'} to add something.` : ''}
+            </p>
+          ) : null}
 
           <div>
             <div>
@@ -459,7 +493,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                     agendaGroups.map((grp) => (
                       <div key={grp.date} style={{ border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-md)', padding: '10px 12px', background: 'var(--cw-bg-surface)' }}>
                         <h2 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-strong)' }}>
-                          {formatDate(grp.date)}
+                          {dayHeading(grp.date, todayIso)}
                         </h2>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                           {grp.items.map((item) => (
@@ -686,7 +720,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                       background: 'var(--cw-bg-daylight)'
                     }}
                   >
-                    <div style={{ padding: '8px 6px', fontSize: '11px', color: 'var(--cw-text-secondary)' }}>{ZONE_LABEL}</div>
+                    <div style={{ padding: '8px 6px', fontSize: '10px', lineHeight: 1.3, overflowWrap: 'anywhere', color: 'var(--cw-text-secondary)' }} title={`Times are shown in ${placeTime(VIEWER_ZONE, ZONE_LABEL)}`}>{placeTime(VIEWER_ZONE, ZONE_LABEL)}</div>
                     {weekDays.map((dayIso, idx) => {
                       const isToday = dayIso === todayIso;
                       const dayLabel = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][idx] ?? '';
@@ -802,6 +836,11 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                               <div
                                 key={`${dayIso}-${hour}`}
                                 {...hourTarget(dayIso, hour)}
+                                data-slot={`${dayIso}-${hour}`}
+                                data-drawn={drawn?.day === dayIso && hour >= Math.min(drawn.from, drawn.to) && hour <= Math.max(drawn.from, drawn.to) && drawn.from !== drawn.to ? '' : undefined}
+                                onPointerDown={(e) => { if (e.pointerType === 'mouse' && e.button === 0 && e.target === e.currentTarget && canCreate && !isRestricted) setDrawn({ day: dayIso, from: hour, to: hour }); }}
+                                onPointerEnter={() => { if (drawn) setDrawn({ ...drawn, to: hour }); }}
+                                onPointerUp={() => { if (drawn && drawn.from !== drawn.to) openNewPopover('event', drawn.day, Math.min(drawn.from, drawn.to), Math.abs(drawn.to - drawn.from) + 1); }}
                                 onClick={() => {
                                   if (canCreate && !isRestricted) {
                                     openNewPopover('event', dayIso, hour);
@@ -816,6 +855,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                   cursor: canCreate && !isRestricted ? 'pointer' : 'default'
                                 }}
                               >
+                                {dayIso === todayIso && Number(now.slice(11, 13)) === hour ? <span className="cw-week-now" data-testid="week-now" title={now.slice(11, 16)} style={{ top: `${(Number(now.slice(14, 16)) / 60) * HOUR_PX}px` }} /> : null}
                                 {slotItems.filter((segment) => segment.lane < shownLanes(segment.lanes)).map(({ item, from, to, lane, lanes }) => (
                                   <button
                                     key={item.id}
@@ -902,7 +942,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
         />
       ) : selectedItem ? (
         <ScheduleItemDetails
-          key={selectedItem.id} item={selectedItem} conflict={conflictMap.has(selectedItem.id)} isRestricted={isRestricted} actions={actions} onEdit={() => setEditing(true)} onAddToBoard={() => onAddToBoard(selectedItem)} onAsk={setPendingAction}
+          key={selectedItem.id} item={selectedItem} conflict={conflictMap.has(selectedItem.id)} isRestricted={isRestricted} actions={actions} onEdit={() => setEditing(true)} onAddToBoard={() => onAddToBoard(selectedItem)} onCopyLink={() => onCopyLink(selectedItem.id)} onAsk={setPendingAction}
           onConverted={() => notify('Converted to meeting', () => actions.undoConvert(selectedItem.id))}
           onOpenInMeetings={onOpenInMeetings ? () => onOpenInMeetings(selectedItem.id) : undefined} onClose={() => select(null)}
         />

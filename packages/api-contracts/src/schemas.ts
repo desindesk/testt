@@ -20,10 +20,10 @@ export const HealthResponseSchema = z.object({
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 // Identity, Authentication & Pre-Home (Phase 01)
-export const AuthEntryMethodSchema = z.enum(['google', 'microsoft', 'email']);
+export const AuthEntryMethodSchema = z.enum(['google', 'microsoft', 'apple', 'email']);
 export type AuthEntryMethodDto = z.infer<typeof AuthEntryMethodSchema>;
 
-export const AuthProviderKindSchema = z.enum(['email_password', 'google', 'microsoft']);
+export const AuthProviderKindSchema = z.enum(['email_password', 'google', 'microsoft', 'apple']);
 export type AuthProviderKindDto = z.infer<typeof AuthProviderKindSchema>;
 
 export const PendingInvitationSummarySchema = z.object({
@@ -136,6 +136,8 @@ export const PkceCallbackRequestSchema = z.object({
   mode: z.enum(['signin', 'signup']).default('signin'),
   deviceId: z.string().uuid().optional(),
   deepLinkPath: z.string().max(500).optional(),
+  /** The version of the terms the sign-up page showed. Without it, or with an older one, the person is asked after signing in. */
+  shownTermsVersion: z.string().max(64).optional(),
   marketingOptIn: z.boolean().optional()
 });
 export type PkceCallbackRequest = z.infer<typeof PkceCallbackRequestSchema>;
@@ -146,6 +148,8 @@ export const EstablishSessionRequestSchema = z.object({
   providerKind: AuthProviderKindSchema.optional(),
   deviceId: z.string().uuid().optional(),
   deepLinkPath: z.string().max(500).optional(),
+  /** The version of the terms the sign-up page showed. Without it, or with an older one, the person is asked after signing in. */
+  shownTermsVersion: z.string().max(64).optional(),
   marketingOptIn: z.boolean().optional()
 });
 export type EstablishSessionRequest = z.infer<typeof EstablishSessionRequestSchema>;
@@ -395,14 +399,19 @@ export const CreateSourceInclusionRequestSchema = z.object({
     'meeting_attachment',
     'personal_workspace'
   ]),
-  physicalIdentityId: z.string().uuid(),
+  /** The id this item already has on the computer, so both sides name it the same and a repeated request adds nothing. */
+  id: z.string().uuid().toLowerCase().optional(),
+  physicalIdentityId: z.string().uuid().optional(),
+  /** The same for one file in every section of one person. Used instead of physicalIdentityId. */
+  localIdentityId: z.string().uuid().toLowerCase().optional(),
   isFolderRoot: z.boolean(),
   relativePath: z.string().max(1000).default(''),
   parentRelativePath: z.string().max(1000).default(''),
   isDirectory: z.boolean().optional(),
   displayNameSnapshot: z.string().max(255).optional(),
-  modifiedAtSource: z.string().datetime().optional()
-});
+  modifiedAtSource: z.string().datetime().optional(),
+  sizeBytes: z.number().int().nonnegative().optional()
+}).refine((value) => value.physicalIdentityId || value.localIdentityId, 'The file is not named');
 export type CreateSourceInclusionRequest = z.infer<typeof CreateSourceInclusionRequestSchema>;
 
 /** What is in a registered folder: names and places inside the folder, never where the folder is on the computer. */
@@ -471,6 +480,9 @@ export const UserWorkSpacePreferencesSchema = z.object({
   /** Storage is off until a person asks for it. */
   showStorage: z.boolean().default(false),
   columnWidths: ColumnWidthsSchema.default({}),
+  /** The columns after the name, in the order this person wants. What is missing follows in the usual order. */
+  columnOrder: known(WorkSpaceColumnSchema).default([]),
+  hideFolderCounts: z.boolean().default(false),
   expandedFolderKeys: z.array(z.string().max(500)).default([]),
   /** The Workspace page outside Projects keeps its own choices. */
   workspaceView: z.object({
@@ -480,6 +492,8 @@ export const UserWorkSpacePreferencesSchema = z.object({
     hiddenColumns: known(WorkSpaceColumnSchema),
     showStorage: z.boolean(),
     columnWidths: ColumnWidthsSchema,
+    columnOrder: known(WorkSpaceColumnSchema),
+    hideFolderCounts: z.boolean(),
     expandedFolderKeys: z.array(z.string().max(500)).max(4000)
   }).partial().default({}),
   /** So does the Projects page. */
@@ -610,6 +624,11 @@ export const BillingStatusResponseSchema = z.object({
   cancelAtPeriodEnd: z.boolean(),
   /** Plan, card and invoices open at the payment provider. False until this installation and this Organisation have one. */
   onlinePaymentReady: z.boolean(),
+  /** The periods someone can subscribe for now. Empty when there is a subscription already or online payment is not set up. */
+  subscribeFor: z.array(z.enum(['month', 'year'])),
+  billingInterval: z.enum(['month', 'year']).nullable(),
+  /** When a read-only Organisation goes to deletion. Null while it is active. */
+  retentionEndsAt: z.string().datetime().nullable(),
   aiUse: z.object({
     questionsThisMonth: z.number().int().nonnegative(),
     /** First day of the counted month, in UTC. */
@@ -618,6 +637,9 @@ export const BillingStatusResponseSchema = z.object({
   })
 });
 export type BillingStatusResponse = z.infer<typeof BillingStatusResponseSchema>;
+
+export const StartSubscriptionRequestSchema = z.object({ interval: z.enum(['month', 'year']) });
+export type StartSubscriptionRequest = z.infer<typeof StartSubscriptionRequestSchema>;
 
 // Native Export Manifest (Tech Spec Â§27.2)
 export const RequestExportSchema = z.object({
@@ -915,6 +937,10 @@ export const LinkNoteAttachmentRequestSchema = z.object({
 });
 export type LinkNoteAttachmentRequest = z.infer<typeof LinkNoteAttachmentRequestSchema>;
 
+/** Attaches a file that is already registered in this Project, in the Library, or by the person for their Notes. */
+export const AttachFileToNoteRequestSchema = z.object({ inclusionId: z.string().uuid(), copied: z.boolean().default(false) });
+export type AttachFileToNoteRequest = z.infer<typeof AttachFileToNoteRequestSchema>;
+
 export const UploadNoteAttachmentRequestSchema = z.object({
   operationId: z.string().uuid(),
   connectionId: z.string().uuid(),
@@ -922,7 +948,7 @@ export const UploadNoteAttachmentRequestSchema = z.object({
   displayName: z.string().trim().min(1).max(260),
   destinationRelativePath: z.string().max(1024).default(''),
   rememberAsProjectDefault: z.boolean().default(false),
-  transferVerified: z.boolean().default(true)
+  transferVerified: z.boolean().default(false)
 });
 export type UploadNoteAttachmentRequest = z.infer<typeof UploadNoteAttachmentRequestSchema>;
 
@@ -1157,7 +1183,9 @@ export const CreateTaskReminderRequestSchema = z.object({
   relativeOffsetDays: z.number().int().min(-365).max(365).optional(),
   /** Task dates have no clock time, so a relative reminder always states one, with its zone. */
   wallTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
-  timeZone: z.string().min(1).max(80).optional()
+  timeZone: z.string().min(1).max(80).optional(),
+  /** Whom to remind: people who can open the record already. Left out, the person who asks. */
+  forMembershipIds: z.array(z.union([z.literal('me'), z.string().uuid()])).min(1).max(30).optional()
 });
 export type CreateTaskReminderRequest = z.infer<typeof CreateTaskReminderRequestSchema>;
 
@@ -1168,7 +1196,7 @@ export type RequestTaskReassignmentRequest = z.infer<typeof RequestTaskReassignm
 
 export const UpdateTaskViewPreferencesSchema = z.object({
   scope: z.enum(['my_work', 'project']),
-  groupBy: z.enum(['status', 'project', 'assignee', 'priority', 'none']).optional(),
+  groupBy: z.enum(['due', 'status', 'project', 'assignee', 'priority', 'none']).optional(),
   sortBy: z.enum(['due_date', 'priority', 'updated_at', 'title']).optional(),
   showCompleted: z.boolean().optional(),
   visibleColumns: z
@@ -1289,7 +1317,9 @@ export type ExternalScheduleRsvpRequest = z.infer<typeof ExternalScheduleRsvpReq
 export const CreateScheduleReminderRequestSchema = z.object({
   reminderKind: z.enum(['fixed', 'relative']),
   remindAt: z.string().datetime().optional(),
-  relativeOffsetMinutes: z.number().int().min(-43200).max(43200).optional()
+  relativeOffsetMinutes: z.number().int().min(-43200).max(43200).optional(),
+  /** Whom to remind: people who can open the record already. Left out, the person who asks. */
+  forMembershipIds: z.array(z.union([z.literal('me'), z.string().uuid()])).min(1).max(30).optional()
 });
 export type CreateScheduleReminderRequest = z.infer<typeof CreateScheduleReminderRequestSchema>;
 

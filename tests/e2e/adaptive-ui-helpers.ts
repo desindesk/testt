@@ -37,9 +37,8 @@ export async function persona(request: APIRequestContext, email: string, name: s
   });
 }
 
-/** Google and Microsoft accounts accept the terms after their first sign in. */
+/** Someone new who used Sign in instead of Sign up is told about the terms after it. */
 export async function acceptTerms(page: Page) {
-  await page.getByTestId('terms-acceptance-checkbox').check();
   await page.getByTestId('terms-accept-btn').click();
 }
 
@@ -48,8 +47,7 @@ export async function startOwner(page: Page, request: APIRequestContext, email: 
   await page.goto('/');
   await page.getByTestId('entry-tab-signup').click();
   await page.getByTestId('auth-provider-google').click();
-  await acceptTerms(page);
-  await page.getByLabel(/Organisation name/i).fill(org);
+  await page.getByLabel('What is your studio called?').fill(org);
   await page.getByTestId('create-org-submit').click();
   await expect(page.getByTestId('home-workspace')).toBeVisible();
 }
@@ -92,16 +90,29 @@ export async function seedProject(page: Page, name: string, files: string[]) {
   return { projectId, inclusions };
 }
 
-/** Opens a module from wherever the page is: the Home destination row, or the top navigation inside the workspace. */
+/** True once the page shows one of the pages beside the sidebar, false on Home. */
+async function besideSidebar(page: Page) {
+  const home = page.getByTestId('home-workspace');
+  await home.or(page.getByTestId('global-org-identity')).first().waitFor({ state: 'attached' });
+  return !(await home.isVisible());
+}
+
+/** Opens a module from wherever the page is: the shortcuts of Home, or the sidebar beside every other page. */
 export async function openModule(page: Page, id: 'my_work' | 'projects' | 'library' | 'people' | 'contacts' | 'org_settings') {
-  const fromHome = page.getByTestId(`home-dest-${id}`);
-  const fromTop = page.getByTestId(`global-nav-${id}`);
-  await fromHome.or(page.getByTestId('global-nav-home')).or(page.getByRole('button', { name: 'Back to Home' })).first().waitFor({ state: 'attached' });
-  if (await fromTop.isVisible()) return fromTop.click();
-  // People, Contacts and Organisation Settings are under More (UX-113).
-  if (await page.getByTestId('global-nav-more').isVisible()) { await page.getByTestId('global-nav-more').click(); return fromTop.click(); }
-  if (!(await fromHome.isVisible())) await goHome(page);
-  await fromHome.click();
+  // Projects are one of the three views of My Work.
+  if (id === 'projects') {
+    await openModule(page, 'my_work');
+    return page.getByTestId('mywork-switch').getByText('Projects', { exact: true }).click();
+  }
+  const beside = await besideSidebar(page);
+  if (beside && (id === 'my_work' || id === 'library')) {
+    // Settings and Help show their own menu instead (UX-114).
+    if (await page.getByTestId('settings-back').isVisible()) await goHome(page);
+    else return clickSidebar(page, `sidebar-${id}`);
+  }
+  // People, Contacts and Organisation Settings are reached from Home.
+  await goHome(page);
+  await page.getByTestId(`home-dest-${id}`).click();
 }
 
 type ProjectTab = 'work_space' | 'about' | 'notes' | 'documents' | 'project_tasks' | 'project_schedule' | 'project_meetings' | 'project_library' | 'team' | 'contacts';
@@ -127,40 +138,43 @@ export const openSettings = (page: Page, id: 'info' | 'security' | 'preferences'
 async function clickSidebar(page: Page, testId: string) {
   const item = page.getByTestId(testId);
   await expect(async () => {
-    if (!(await item.isVisible())) await page.getByRole('button', { name: 'Toggle workspace navigation' }).click({ timeout: 2_000 });
+    // On a wider screen the same button makes the sidebar small.
+    if (page.viewportSize()!.width <= 768 && !(await item.isVisible())) await page.getByTestId('sidebar-toggle').click({ timeout: 2_000 });
     await item.click({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
 }
 
-/** Opens a Workspace sidebar section, going into the workspace first when on Home and opening the phone drawer when needed. */
-export async function openSidebar(page: Page, id: 'boards' | 'tasks' | 'schedule' | 'meetings') {
-  await page.getByTestId('home-workspace').or(page.getByTestId(`sidebar-${id}`)).or(page.getByTestId('settings-back')).first().waitFor({ state: 'attached' });
-  if (await page.getByTestId('home-workspace').isVisible()) await page.getByTestId('home-dest-my_work').click();
-  // Settings and Help show their own menu instead of the sidebar (UX-114).
-  else if (await page.getByTestId('settings-back').isVisible()) await page.getByTestId('global-nav-my_work').click();
+/** Opens a place of the sidebar from anywhere, opening the phone drawer when needed. */
+export async function openSidebar(page: Page, id: 'boards' | 'tasks' | 'schedule' | 'meetings' | 'chat') {
+  if (!(await besideSidebar(page)) || await page.getByTestId('settings-back').isVisible()) await openModule(page, 'my_work');
   await page.getByTestId(`sidebar-${id}`).waitFor({ state: 'attached' });
   await clickSidebar(page, `sidebar-${id}`);
 }
 
+/** Home has no header, so Notifications and Help are reached from another page. */
+export async function enterWorkspace(page: Page) {
+  if (!(await besideSidebar(page))) await page.getByTestId('home-dest-my_work').click();
+  await page.getByTestId('global-org-identity').waitFor({ state: 'attached' });
+}
+
 /** Back to the standalone Home from wherever the page is. */
 export async function goHome(page: Page) {
-  const back = page.getByRole('button', { name: 'Back to Home' });
-  await page.getByTestId('home-workspace').or(page.getByTestId('global-nav-home')).or(back).first().waitFor({ state: 'attached' });
-  if (await page.getByTestId('home-workspace').isVisible()) return;
-  if (await back.isVisible() && !(await page.getByTestId('global-nav-home').isVisible())) await back.click();
-  else await page.getByTestId('global-nav-home').click();
+  await besideSidebar(page);
+  // The AI & Search window lies over Home, so Home cannot be used before it is hidden.
+  if (await page.getByTestId('ai-search-window').isVisible()) await page.getByTestId('ai-minimize').click();
+  if (!(await besideSidebar(page))) return;
+  await clickSidebar(page, 'global-org-identity');
   await page.getByTestId('home-workspace').waitFor();
 }
 
-/** Opens Chat from the workspace sidebar, going into the workspace first when on Home. */
-export async function openChat(page: Page) {
-  // Wait for the page to settle on Home or inside the workspace before deciding which way to go.
-  await page.getByTestId('home-workspace').or(page.getByTestId('sidebar-chat')).or(page.getByTestId('settings-back')).first().waitFor({ state: 'attached' });
-  if (await page.getByTestId('home-workspace').isVisible()) await page.getByTestId('home-dest-my_work').click();
-  else if (await page.getByTestId('settings-back').isVisible()) await page.getByTestId('global-nav-my_work').click();
-  await page.getByTestId('sidebar-chat').waitFor({ state: 'attached' });
-  await clickSidebar(page, 'sidebar-chat');
+export const openChat = (page: Page) => openSidebar(page, 'chat');
+
+/** The person's own menu: the photo on Home, and their name at the foot of the sidebar elsewhere. On a phone the sidebar is a drawer. */
+export async function openAccountMenu(page: Page, item?: string) {
+  await clickSidebar(page, 'account-trigger');
+  if (item) await page.getByRole('menuitem', { name: item, exact: true }).click();
 }
+
 
 export async function openProject(page: Page, projectId: string) {
   await openModule(page, 'projects');
@@ -205,8 +219,8 @@ export const scanLayout = (page: Page) => page.evaluate(() => {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.opacity !== '0' &&
       (r.right > view + 1 || r.left < -1) && !scrolls(el);
   }).map(label);
-  const header = [...document.querySelectorAll('.cw-shell-header button, .cw-product-brand')]
-    .filter((el) => !el.closest('nav') && el.getBoundingClientRect().width > 0);
+  const header = [...document.querySelectorAll('.cw-shell-header button, .cw-header-search')]
+    .filter((el) => !el.closest('nav') && !(el.closest('.cw-header-search') && !el.matches('.cw-header-search')) && el.getBoundingClientRect().width > 0);
   const overlaps: string[] = [];
   header.forEach((a, i) => header.slice(i + 1).forEach((b) => {
     const x = a.getBoundingClientRect();

@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   chatDeliveryState, chatDirectKey, chatExcerpt, isChatEmoji, mergeChatMessages, resolvePanelLayout,
   type ChatMessage, type PanelLayout
 } from '@cwos/domain';
-import { CustomPanels, LayoutContext, MessageText, fileDropEffect, useItemDrag, type DraggableFile } from '@cwos/ui';
+import { invokeWorkspaceShortcut, CustomPanels, LayoutContext, MessageText, fileDropEffect, useItemDrag, type DraggableFile } from '@cwos/ui';
 
 afterEach(cleanup);
+
+/** The menu beside the name of a Project does this. The panels have no button for it. */
+const customise = () => act(() => { expect(screen.queryByRole('button', { name: /Customise|Done/ })).toBeNull(); expect(invokeWorkspaceShortcut('customiseLayout')).toBe(true); });
 
 describe('chat rules', () => {
   const person = (deliveredSeq: number, readSeq: number | null) => ({ deliveredSeq, readSeq });
@@ -52,7 +55,7 @@ describe('layouts', () => {
     );
     const { rerender } = render(view({}));
     expect(screen.queryByRole('button', { name: 'Move A' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Customise layout' }));
+    customise();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move A' }), { key: 'ArrowDown' });
     expect(save).toHaveBeenLastCalledWith('k', expect.objectContaining({ order: ['b', 'a', 'c'] }));
     fireEvent.click(screen.getByRole('button', { name: 'Hide A' }));

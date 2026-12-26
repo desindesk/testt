@@ -14,7 +14,7 @@ describe('creative os populate — Deterministic Studio Population Seeder', () =
     }
   });
 
-  it('seeds 3 Organisations, 30 authenticated accounts, 25 Projects, 200 Notes, 60 Boards, 600 Placements, 150 Contacts, and 100 Pins cleanly and idempotently', async () => {
+  it('seeds 3 Organisations, 30 authenticated accounts, 25 Projects, 200 Notes, 18 Companies, 150 Contacts, and 100 Pins cleanly and idempotently', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cwos-populate-test-'));
     dirs.push(dir);
 
@@ -28,8 +28,7 @@ describe('creative os populate — Deterministic Studio Population Seeder', () =
         accounts: 30,
         projects: 25,
         notes: 200,
-        boards: 60,
-        boardPlacements: 600,
+        companies: 18,
         contacts: 150,
         pins: 100
       });
@@ -43,11 +42,12 @@ describe('creative os populate — Deterministic Studio Population Seeder', () =
       const second = await seedStudioPopulateDatabase(db, dir);
       expect(second.seeded).toBe(false);
 
-      // Devices learn Projects from the change feed: one entry each, and none added twice.
+      // Devices learn Projects and Notes from the change feed: one entry each, and none added twice.
       const feed = await db.query<{ entries: string; projects: string }>(
         `SELECT COUNT(*)::text AS entries, COUNT(DISTINCT record_id)::text AS projects FROM sync_change_log WHERE record_kind = 'project'`
       );
       expect(feed.rows[0]).toEqual({ entries: '25', projects: '25' });
+      expect((await db.query(`SELECT 1 FROM sync_change_log WHERE record_kind = 'project_note'`)).rows).toHaveLength(200);
     } finally {
       await db.onModuleDestroy();
     }

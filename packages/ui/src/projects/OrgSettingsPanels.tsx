@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { ImageAssetPicker } from '../components/ImageAssetPicker';
 import { StatusPill, TextField } from '../components/InputsAndPills';
-import { StructuredFormWrapper } from '../components/StructureAndForms';
+import { Facts, StructuredFormWrapper } from '../components/StructureAndForms';
+import { showToast } from '../components/Toast';
 import { Input } from 'antd';
 
 export interface OrgStageConfigItem {
@@ -92,15 +93,36 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
 
   const effectiveLogoUrl = generalSettings?.logoUrl ?? orgLogoUrl ?? null;
   const canWrite = orgLifecycle === 'active' && !isOffline && !saving;
+  const [editingName, setEditingName] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const saveName = async () => {
+    const displayName = editingName?.trim();
+    if (!displayName || savingName || !onSaveGeneralInfo) return;
+    if (displayName === orgName) { setEditingName(null); return; }
+    setSavingName(true);
+    setNameError(null);
+    try {
+      // The other details go along as they are saved now, never as they stand half typed below.
+      await onSaveGeneralInfo({ displayName, logoUrl: effectiveLogoUrl, website: generalSettings?.website ?? '', contactEmail: generalSettings?.contactEmail ?? '', phoneNumber: generalSettings?.phoneNumber ?? '', address: generalSettings?.address ?? '' });
+      setEditingName(null);
+      showToast('The studio has its new name.');
+    } catch (cause) {
+      setNameError(cause instanceof Error ? cause.message : 'The name could not be saved. Try again.');
+    } finally {
+      setSavingName(false);
+    }
+  };
+  const stagesChanged = draftStages.length !== stages.length || draftStages.some((s, i) => s.label !== stages[i]!.label || s.isActive !== stages[i]!.isActive);
 
   const handleAddStage = () => {
     const trimmed = newLabel.trim();
     if (!trimmed) {
-      setErrorMsg('Enter a non-blank Stage label.');
+      setErrorMsg('Write a name for the Stage.');
       return;
     }
     if (draftStages.some((s) => s.label.trim().toLowerCase() === trimmed.toLowerCase())) {
-      setErrorMsg(`Stage '${trimmed}' already exists.`);
+      setErrorMsg(`There is a Stage “${trimmed}” already.`);
       return;
     }
     setErrorMsg(null);
@@ -148,63 +170,29 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      {/* Reading order per UX §10.2: Organisation Name -> value -> General */}
-      <div
-        style={{
-          padding: 'var(--cw-space-4)',
-          border: '1px solid var(--cw-border-subtle)',
-          borderRadius: 'var(--cw-radius-lg)',
-          background: 'var(--cw-bg-surface)'
-        }}
-      >
-        <div
-          style={{
-            fontSize: '11px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            color: 'var(--cw-text-secondary)',
-            marginBottom: '6px'
-          }}
-        >
-          Organisation Name
-        </div>
-        <div
-          data-testid="org-settings-org-name"
-          style={{ fontSize: '18px', fontWeight: 600, color: 'var(--cw-text-primary)' }}
-        >
-          {orgName}
-        </div>
-      </div>
-
-      {/* Organisation Logo — Real local file picker (PNG/JPEG/WebP, aspect-preserved) */}
-      <div
-        data-testid="org-settings-logo-section"
-        style={{
-          padding: 'var(--cw-space-4)',
-          border: '1px solid var(--cw-border-subtle)',
-          borderRadius: 'var(--cw-radius-lg)',
-          background: 'var(--cw-bg-surface)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '10px'
-        }}
-      >
-        <div
-          style={{
-            fontSize: '11px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            color: 'var(--cw-text-secondary)'
-          }}
-        >
-          Organisation Logo
-        </div>
+      {/* The name first, then the logo (UX §10.2). */}
+      <section className="cw-settings-card" data-testid="org-settings-logo-section">
+        {editingName === null ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div><span className="cw-quiet">Studio name</span><div data-testid="org-settings-org-name" style={{ fontSize: 18, fontWeight: 600, overflowWrap: 'anywhere' }}>{orgName}</div></div>
+            {canWrite && onSaveGeneralInfo ? <Button variant="secondary" data-testid="org-rename-btn" onClick={() => { setNameError(null); setEditingName(orgName); }}>Rename</Button> : null}
+          </div>
+        ) : (
+          <form data-unsaved style={{ display: 'flex', flexDirection: 'column', gap: 10 }} onSubmit={(event) => { event.preventDefault(); void saveName(); }}>
+            <TextField label="Studio name" required autoFocus maxLength={120} value={editingName} onChange={(event) => setEditingName(event.target.value)} hint="Everyone in the studio sees the new name at once." />
+            {nameError ? <p role="alert" className="cw-error-text">{nameError}</p> : null}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <Button variant="secondary" disabled={savingName} onClick={() => setEditingName(null)}>Cancel</Button>
+              <Button type="submit" variant="primary" data-testid="org-rename-save-btn" disabled={savingName || !editingName.trim()}>{savingName ? 'Saving…' : 'Save'}</Button>
+            </div>
+          </form>
+        )}
         <ImageAssetPicker
           kind="logo"
-          label="Organisation Logo"
+          label="Logo"
           currentUrl={effectiveLogoUrl}
           canEdit={canWrite}
-          emptyHint="No logo selected. Global header displays Organisation Name alone until you choose an image."
+          emptyHint="The top bar shows your studio's name until you choose a logo."
           testIdPrefix="org-logo"
           onSave={async (nextLogoUrl) => {
             if (!onSaveGeneralInfo) return;
@@ -218,14 +206,14 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
             });
           }}
         />
-      </div>
+      </section>
 
       {/* Optional Basic Organisation Information (DEF-007: UX §10.2) */}
       <StructuredFormWrapper
-        title="General — Basic Organisation Information (Optional)"
+        title="Contact details"
         editing={editingInfo}
         saving={savingInfo}
-        dirty={editingInfo}
+        dirty={infoWebsite !== (generalSettings?.website ?? '') || infoEmail !== (generalSettings?.contactEmail ?? '') || infoPhone !== (generalSettings?.phoneNumber ?? '') || infoAddress !== (generalSettings?.address ?? '')}
         canEdit={canWrite}
         onStartEdit={() => {
           setInfoNotice(null);
@@ -238,7 +226,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
           setInfoNotice(null);
           if (!onSaveGeneralInfo) {
             setEditingInfo(false);
-            setInfoNotice('Basic Organisation information updated.');
+            setInfoNotice('Contact details saved.');
             return;
           }
           setSavingInfo(true);
@@ -252,10 +240,10 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
           })
             .then(() => {
               setEditingInfo(false);
-              setInfoNotice('Basic Organisation information updated.');
+              setInfoNotice('Contact details saved.');
             })
             .catch((err) => {
-              setInfoError(err instanceof Error ? err.message : 'Unable to save Organisation information.');
+              setInfoError(err instanceof Error ? err.message : 'The details could not be saved. Try again.');
             })
             .finally(() => setSavingInfo(false));
         }}
@@ -278,75 +266,31 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
         {editingInfo ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <TextField label="Website" value={infoWebsite} onChange={(e) => setInfoWebsite(e.target.value)} placeholder="https://studio.example" />
-            <TextField label="Contact Email" value={infoEmail} onChange={(e) => setInfoEmail(e.target.value)} placeholder="hello@studio.example" />
-            <TextField label="Phone Number" value={infoPhone} onChange={(e) => setInfoPhone(e.target.value)} placeholder="+1 555 0100" />
+            <TextField label="Email" value={infoEmail} onChange={(e) => setInfoEmail(e.target.value)} placeholder="hello@studio.example" />
+            <TextField label="Phone" value={infoPhone} onChange={(e) => setInfoPhone(e.target.value)} placeholder="+1 555 0100" />
             <TextField label="Address" value={infoAddress} onChange={(e) => setInfoAddress(e.target.value)} placeholder="Studio street address" />
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
-            <div><strong>Website:</strong> {infoWebsite || '—'}</div>
-            <div><strong>Contact Email:</strong> {infoEmail || '—'}</div>
-            <div><strong>Phone Number:</strong> {infoPhone || '—'}</div>
-            <div><strong>Address:</strong> {infoAddress || '—'}</div>
+          <div>
+            <Facts quiet rows={[['Website', infoWebsite], ['Email', infoEmail], ['Phone', infoPhone], ['Address', infoAddress]]} />
             {infoNotice ? <div role="status" style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', marginTop: '4px' }}>{infoNotice}</div> : null}
           </div>
         )}
       </StructuredFormWrapper>
 
-      {onOpenOrgExport ? (
-        <div
-          style={{
-            padding: 'var(--cw-space-4)',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-lg)',
-            background: 'var(--cw-bg-surface)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 'var(--cw-space-3)',
-            flexWrap: 'wrap'
-          }}
-        >
-          <div>
-            <strong style={{ fontSize: '14px' }}>Organisation Data Portability</strong>
-            <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-              Export authorised Organisation-native shared records and reference-only source manifests.
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            disabled={isOffline || orgLifecycle === 'deleted'}
-            onClick={onOpenOrgExport}
-          >
-            Export Organisation Data
-          </Button>
-        </div>
-      ) : null}
-
-      <div
-        style={{
-          padding: 'var(--cw-space-4)',
-          border: '1px solid var(--cw-border-subtle)',
-          borderRadius: 'var(--cw-radius-lg)',
-          background: 'var(--cw-bg-surface)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 'var(--cw-space-3)'
-        }}
-      >
+      <div className="cw-settings-card">
         <div>
           <h2 style={{ margin: '0 0 4px', fontSize: '15px', fontWeight: 600 }}>
-            General — Studio Stages (Optional)
+            Stages
           </h2>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Approved Stages appear in Project Work Space Stage selectors and Dashboard summaries.
-            Leave empty if your studio does not require Stages.
+            A Stage says how far a file is, for example Concept or Approved. People choose one in the Files of a Project. You can leave this empty.
           </p>
         </div>
 
         {orgLifecycle !== 'active' ? (
           <StatusPill tone="warning">
-            Organisation is read-only. Stage edits are paused until service is active.
+            Your Organisation is read-only, so Stages cannot be changed now.
           </StatusPill>
         ) : null}
 
@@ -363,7 +307,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
               color: 'var(--cw-text-secondary)'
             }}
           >
-            No studio Stages configured yet. Files without a Stage show Not set.
+            There are no Stages yet. Add the first one below. Files without a Stage show Not set.
           </div>
         ) : (
           <ul
@@ -393,7 +337,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                   <span style={{ fontWeight: 500, fontSize: '13px' }}>{st.label}</span>
-                  {!st.isActive ? <StatusPill tone="neutral">Inactive</StatusPill> : null}
+                  {!st.isActive ? <StatusPill tone="neutral">Not offered</StatusPill> : null}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Button
@@ -440,7 +384,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
             type="text"
             aria-label="New Stage label"
             data-testid="org-stage-new-input"
-            placeholder="Add Stage label (e.g. Concept Design)..."
+            placeholder="New Stage, for example Concept Design"
             value={newLabel}
             disabled={!canWrite}
             onChange={(e) => setNewLabel(e.target.value)}
@@ -465,7 +409,7 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
             type="button"
             variant="primary"
             data-testid="org-stage-save-btn"
-            disabled={!canWrite}
+            disabled={!canWrite || !stagesChanged}
             onClick={() => void handleSave()}
           >
             {saving ? 'Saving…' : 'Save Stages'}
@@ -481,6 +425,14 @@ export const OrgSettingsGeneralPanel: React.FC<OrgSettingsGeneralPanelProps> = (
           <div style={{ fontSize: '13px', color: 'var(--cw-status-success-text)' }}>{savedNotice}</div>
         ) : null}
       </div>
+
+      {onOpenOrgExport ? (
+        <section className="cw-settings-card">
+          <h2>Download your studio's data</h2>
+          <p>Everything your Organisation keeps here, and a list of your files. The files themselves stay in your storage.</p>
+          <div><Button variant="secondary" disabled={isOffline || orgLifecycle === 'deleted'} onClick={onOpenOrgExport}>Export Organisation Data</Button></div>
+        </section>
+      ) : null}
     </div>
   );
 };

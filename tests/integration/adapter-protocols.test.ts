@@ -592,6 +592,12 @@ describe('Adapter Protocols: Auth0 JWKS/RS256, Stripe HMAC Webhooks, OpenAI Resp
       }
     });
 
+    const invitationId = crypto.randomUUID();
+    const { studio, inviter } = (await db.query<{ studio: string; inviter: string }>(
+      `WITH who AS (SELECT m.id, o.display_name AS studio, a.display_name AS inviter FROM memberships m JOIN organisations o ON o.id = m.org_id JOIN accounts a ON a.id = m.account_id WHERE m.org_id = $2 LIMIT 1),
+            made AS (INSERT INTO org_invitations (id, org_id, invited_email, state, invited_by_membership_id, expires_at, invite_token_hash)
+                     SELECT $1, $2, 'new-architect@studio.test', 'pending', who.id, now() + interval '14 days', $3 FROM who)
+       SELECT studio, inviter FROM who`, [invitationId, orgId, crypto.randomUUID()])).rows[0]!;
     const outboxKey = `invite-test-${crypto.randomUUID()}`;
     await db.query(
       `INSERT INTO transactional_outbox (org_id, topic, idempotency_key, payload, status)
@@ -599,7 +605,7 @@ describe('Adapter Protocols: Auth0 JWKS/RS256, Stripe HMAC Webhooks, OpenAI Resp
       [
         orgId,
         outboxKey,
-        JSON.stringify({ recipientEmail: 'new-architect@studio.test', invitationToken: 'cwos_inv_abc' })
+        JSON.stringify({ invitationId, recipientEmail: 'new-architect@studio.test', invitationToken: 'cwos_inv_abc' })
       ]
     );
     const verifyKey = `verify-test-${crypto.randomUUID()}`;
@@ -625,6 +631,9 @@ describe('Adapter Protocols: Auth0 JWKS/RS256, Stripe HMAC Webhooks, OpenAI Resp
     const verMail = dispatchedEmails.find((d) => d.idempotencyKey === verifyKey)!;
     expect(invMail.payload.to).toBe('new-architect@studio.test');
     expect(String(invMail.payload.text)).toContain('https://app.studio.test/?invite=cwos_inv_abc');
+    // The person learns who invites them, and to which studio.
+    expect(invMail.payload.subject).toBe(`${studio} invited you to Creative Work OS`);
+    expect(String(invMail.payload.text)).toContain(`${inviter} from ${studio}`);
     expect(String(verMail.payload.text)).toContain('Verification code: cwos_verify_xyz');
     expect(String(verMail.payload.text)).toContain('https://app.studio.test/?verify=cwos_verify_xyz');
     expect(String(verMail.payload.html)).toContain('https://app.studio.test/?verify=cwos_verify_xyz');

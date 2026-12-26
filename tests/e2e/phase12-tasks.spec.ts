@@ -4,15 +4,15 @@ import { openModule, chooseOption, chosenIn, acceptTerms, openSelectOptions } fr
 async function signUpOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/');
   await page.getByTestId('entry-tab-signup').click();
+  await page.getByLabel('Full name').fill('Nora Lind');
   await page.getByLabel(/^Email/i).fill(email);
   await page.locator('#cw-auth-password').fill('TasksPhase12#2026');
-  await page.getByTestId('signup-terms-checkbox').check();
   await page.getByTestId('auth-email-submit').click();
   await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
   const res = await request.get(`/__test/outbox-latest?topic=send_email_verification&recipient=${email}`);
   const { verificationToken } = (await res.json()) as { verificationToken: string };
   await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
-  await page.getByLabel(/Organisation name/i).fill(orgName);
+  await page.getByLabel('What is your studio called?').fill(orgName);
   await page.getByTestId('create-org-submit').click();
   await expect(page.getByTestId('global-org-name')).toBeVisible();
   const org = (await (await page.request.get('/v1/orgs/current')).json()) as {
@@ -164,7 +164,7 @@ test.describe('Phase 12 — Tasks', () => {
     const ctxMenu = page.getByRole('menu', { name: /Task context actions for Order stone samples/ });
     await expect(ctxMenu).toBeVisible();
     // The same actions as in the Task, with Delete Task last and its Delete key hint.
-    await expect(ctxMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Select/, /^Pin/, /^Add to Board/, /^Delete Task/]);
+    await expect(ctxMenu.getByRole('menuitem')).toHaveText([/^Open/, /^Mark as done/, /^Select/, /^Pin/, /^Add to Board/, /^Delete Task/]);
     await expect(ctxMenu.getByRole('menuitem', { name: 'Delete Task' }).locator('kbd')).toHaveText('Del');
     await page.getByRole('columnheader').first().click();
     await expect(ctxMenu).toBeHidden();
@@ -283,7 +283,7 @@ test.describe('Phase 12 — Tasks', () => {
     await page.route('**/v1/**', (r) => r.abort('internetdisconnected'));
     await page.reload();
     await openModule(page, 'my_work');
-    await page.getByRole('button', { name: 'Tasks', exact: true }).click();
+    await page.getByTestId('sidebar-tasks').click();
     await expect(row(page, 'Offline idea refined')).toContainText('Saved on this device');
     await page.unroute('**/v1/**');
     await goOnline(page);

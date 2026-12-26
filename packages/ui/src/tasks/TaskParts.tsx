@@ -19,6 +19,8 @@ export interface TaskReminderItem {
   wallTime: string | null;
   timeZone: string | null;
   status: 'active' | 'dismissed' | 'stopped';
+  forName?: string | null;
+  setByName?: string | null;
 }
 
 export interface TaskReassignmentRequestItem {
@@ -38,7 +40,7 @@ export interface TaskDetailsPayload {
 
 export interface TaskMentionable {
   members: Array<{ membershipId: string; displayName: string }>;
-  teams: Array<{ teamId: string; name: string }>;
+  teams: Array<{ teamId: string; name: string; membershipIds?: string[] }>;
 }
 
 export interface TaskMemberOption {

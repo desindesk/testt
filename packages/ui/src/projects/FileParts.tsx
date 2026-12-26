@@ -1,10 +1,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Breadcrumb, Checkbox, Input, Select, Tree, type TreeDataNode } from 'antd';
+import { Alert, Breadcrumb, Checkbox, Input, Select, Tree, type InputRef, type TreeDataNode } from 'antd';
 import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { CloseIcon, FolderIcon, SearchIcon } from '../components/Icons';
-import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { formatDateTime } from '../components/dateTime';
 import { showToast } from '../components/Toast';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 
@@ -14,11 +15,15 @@ export const STORAGE_NAMES: Record<string, string> = {
 };
 const STATE_NAMES: Record<string, string> = { connected: 'Connected', disconnected: 'Disconnected', reauth_required: 'Sign in again', unavailable: 'Cannot be reached' };
 
-export interface FileSource { connectionId: string; providerKind: string; displayName: string; state: string; isFolderRoot: boolean; disconnectedAt: string | null }
+export interface FileSource { connectionId: string; providerKind: string; displayName: string; state: string; isFolderRoot: boolean; disconnectedAt: string | null;
+  /** On this computer, in the desktop app only. */
+  storageLocationLabel?: string | null; connectedAt?: string }
 interface FolderLike { connectionId: string; isDirectory: boolean; relativePath: string; displayName: string; availability: string }
 export interface FilePlace { connectionId: string; /** Missing for the top folder of a source. */ identityId?: string; path: string; name: string }
 
 /** The file is there and can be changed. Search cannot read inside a DWG, for example, but that does not make it unavailable. */
+/** For a file in a folder that a colleague added on their computer. */
+export const ELSEWHERE = 'On another computer';
 export const isReachable = (item: { availability: string }) => item.availability === 'available' || item.availability === 'unindexed_unsupported';
 
 export const cleanPath = (path: string | null | undefined) => (path ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
@@ -88,16 +93,46 @@ const trailOf = (places: FilePlace[], place: FilePlace): FilePlace[] => {
 
 export interface TransferOptions { collisionPolicy: 'keep_both' | 'skip' | 'replace'; confirmReplace?: boolean; crossProviderApproved?: boolean }
 
+/** Says so when a folder is too large to list to the end. A list that just stops would look complete. */
+export const PartlyReadNote: React.FC<{ sources: Array<{ connectionId: string; displayName: string; entryCount: number; state: string; partlyRead?: boolean }> }> = ({ sources }) => {
+  const large = sources.filter((source) => source.partlyRead && source.state !== 'disconnected');
+  return large.length ? (
+    <Alert type="info" showIcon data-testid="partly-read-note" title={`${large.map((source) => `“${source.displayName}”`).join(', ')} is too large to list to the end`}
+      description={`${large.map((source) => source.entryCount.toLocaleString()).join(' and ')} files and folders of it are listed. To see others, add the folder inside it that you work in.`} />
+  ) : null;
+};
+
+interface MovedFile { displayName: string; connectionId: string; relativePath: string; isDirectory?: boolean }
+
+/**
+ * Says that real files were moved, with Undo that moves them back to where they were.
+ * Between two storages the original is gone, so there is no way back to offer.
+ */
+export function toastMoved<T extends MovedFile>(files: T[], to: Pick<FilePlace, 'connectionId' | 'name'>, places: FilePlace[], move: (file: T, place: FilePlace) => Promise<unknown>, done?: () => unknown) {
+  const what = files.length === 1 ? `“${files[0]!.displayName}”` : `${files.length} ${files.some((f) => f.isDirectory) ? 'items' : 'files'}`;
+  const homes = new Map(files.map((f) => [f, places.find((p) => placeKey(p) === `${f.connectionId}::${parentOf(cleanPath(f.relativePath))}`)]));
+  const undo = async () => {
+    const failed = await eachFile(files, (file) => move(file, homes.get(file)!));
+    await done?.();
+    showToast(failed.length ? `Not moved back: ${failed.map((f) => f.name).join(', ')}. ${failed[0]!.reason}` : `${what} moved back`);
+  };
+  showToast(`${what} moved to ${to.name}`, files.every((f) => homes.get(f) && f.connectionId === to.connectionId) ? undo : undefined);
+}
+
 /** Move to and Copy to: the real folder tree, with the button naming the chosen folder (UX-103). */
-export const TransferDialog: React.FC<{
+interface TransferDialogProps<T extends MovedFile> {
   operation: 'move' | 'copy';
-  files: Array<{ displayName: string; connectionId: string; relativePath: string }>;
+  files: T[];
   places: FilePlace[];
   onNewFolder: (parent: FilePlace, name: string) => Promise<void>;
   /** Resolves with the files that failed and why. */
   onSubmit: (place: FilePlace, options: TransferOptions) => Promise<FileFailure[]>;
+  /** Moves one file, for Undo. */
+  onMoveBack?: (file: T, place: FilePlace) => Promise<unknown>;
+  onMovedBack?: () => unknown;
   onClose: () => void;
-}> = ({ operation, files, places, onNewFolder, onSubmit, onClose }) => {
+}
+export const TransferDialog = <T extends MovedFile>({ operation, files, places, onNewFolder, onSubmit, onMoveBack, onMovedBack, onClose }: TransferDialogProps<T>) => {
   const first = files[0]!;
   const home = `${first.connectionId}::${parentOf(cleanPath(first.relativePath))}`;
   const [target, setTarget] = useState(() => (places.some((p) => placeKey(p) === home) ? home : ''));
@@ -107,7 +142,10 @@ export const TransferDialog: React.FC<{
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const place = places.find((p) => placeKey(p) === target);
-  const what = files.length === 1 ? `“${first.displayName}”` : `${files.length} files`;
+  const folder = files.some((file) => file.isDirectory);
+  const what = files.length === 1 ? `“${first.displayName}”` : `${files.length} ${folder ? 'items' : 'files'}`;
+  /** A folder cannot go into itself or a folder inside it. */
+  const inside = Boolean(place && files.some((f) => f.isDirectory && f.connectionId === place.connectionId && `${place.path}/`.startsWith(`${cleanPath(f.relativePath)}/`)));
   const verb = operation === 'move' ? 'Move' : 'Copy';
   const other = Boolean(place && files.some((f) => f.connectionId !== place.connectionId));
   const already = operation === 'move' && files.every((f) => `${f.connectionId}::${parentOf(cleanPath(f.relativePath))}` === target);
@@ -135,21 +173,23 @@ export const TransferDialog: React.FC<{
       <label className="cw-field">
         <span>If the name is already used there</span>
         <Select aria-label="If the name is already used there" value={collision} onChange={(next) => { setCollision(next); setConfirmed(false); }}
-          options={[{ value: 'keep_both', label: 'Keep both' }, { value: 'skip', label: 'Skip this file' }, { value: 'replace', label: 'Replace the file that is there' }]} />
+          options={[{ value: 'keep_both', label: 'Keep both' }, { value: 'skip', label: folder ? 'Skip it' : 'Skip this file' }, ...(folder ? [] : [{ value: 'replace' as const, label: 'Replace the file that is there' }])]} />
       </label>
       {collision === 'replace' ? <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)}>Replace it. The old file cannot be brought back from here.</Checkbox> : null}
-      {other ? <p className="cw-note">These folders are on different storage. {operation === 'move' ? 'CWOS copies the file, checks it, then deletes the original.' : 'CWOS copies the file and checks it.'}</p> : null}
+      {other ? <p className="cw-note">These folders are on different storage. {operation === 'move' ? `The app copies the ${folder ? 'folder' : 'file'}, checks it, then deletes the original.` : `The app copies the ${folder ? 'folder' : 'file'} and checks it.`}</p> : null}
       {error ? <p role="alert" className="cw-error-text">{error}</p> : null}
       <div className="cw-dialog-actions">
         <Button disabled={busy} onClick={onClose}>Cancel</Button>
-        <Button variant="primary" disabled={!place || already || busy || folderName !== null || (collision === 'replace' && !confirmed)} onClick={() => {
+        <Button variant="primary" disabled={!place || already || inside || busy || folderName !== null || (collision === 'replace' && !confirmed)} onClick={() => {
           setBusy(true);
           setError('');
           onSubmit(place!, { collisionPolicy: collision, confirmReplace: collision === 'replace' ? confirmed : undefined, crossProviderApproved: other || undefined }).then((failed) => {
             onClose();
-            if (failed.length < files.length) showToast(`${files.length - failed.length === 1 && files.length === 1 ? what : `${files.length - failed.length} files`} ${operation === 'move' ? 'moved' : 'copied'} to ${place!.name}`);
+            // A file that was replaced cannot come back, so that move has no Undo.
+            if (operation === 'move' && onMoveBack && !failed.length && collision !== 'replace') toastMoved(files, place!, places, onMoveBack, onMovedBack);
+            else if (failed.length < files.length) showToast(`${files.length - failed.length === 1 && files.length === 1 ? what : `${files.length - failed.length} ${folder ? 'items' : 'files'}`} ${operation === 'move' ? 'moved' : 'copied'} to ${place!.name}`);
           }, fail).finally(() => setBusy(false));
-        }}>{busy ? 'Working…' : already ? 'Already in this folder' : place ? `${verb} to ${place.name}` : verb}</Button>
+        }}>{busy ? 'Working…' : already ? 'Already in this folder' : inside ? 'Not into itself' : place ? `${verb} to ${place.name}` : verb}</Button>
       </div>
     </Dialog>
   );
@@ -173,7 +213,7 @@ export const FileProblems: React.FC<{ message?: string | null; failures?: { tota
         {message ? <span>{message}</span> : null}
         {failures?.list.length ? (
           <>
-            <strong>{failures.list.length} of {failures.total} files were not changed</strong>
+            <strong>{failures.total === 1 ? 'Not done' : `${failures.list.length} of ${failures.total} files were not changed`}</strong>
             <ul>{failures.list.map((f, i) => <li key={i}>{f.name}: {f.reason}</li>)}</ul>
           </>
         ) : null}
@@ -202,6 +242,47 @@ export const NewFolderDialog: React.FC<{ places: FilePlace[]; parent?: FilePlace
         </div>
       </form>
     </Dialog>
+  );
+};
+
+/** "New Folder", or "New Folder (2)" when that name is taken, as a file manager does it. */
+export const freeName = (taken: (name: string) => boolean, first = 'New Folder') => {
+  let name = first;
+  for (let n = 2; taken(name); n += 1) name = `${first} (${n})`;
+  return name;
+};
+
+/** A name that is written in its place in the list. Enter or a click elsewhere keeps it, Escape does not. */
+export const NameEditor: React.FC<{ label: string; name: string; folder: boolean; isTaken: (name: string) => boolean; /** The unchanged name counts as well: a new folder has none yet. */ always?: boolean; onSave: (name: string) => Promise<void>; onDone: () => void }> = ({ label, name, folder, isTaken, always, onSave, onDone }) => {
+  const [value, setValue] = useState(name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const over = useRef(false);
+  const field = useRef<InputRef>(null);
+  const next = value.trim();
+  const problem = !next ? 'Type a name.' : isTaken(next) ? `“${next}” is already used here. Choose another name.` : '';
+  const end = () => { over.current = true; onDone(); };
+  const save = (leaving: boolean) => {
+    if (over.current || busy) return;
+    if ((!always && next === name) || (leaving && problem)) { end(); return; }
+    if (problem) { setError(problem); return; }
+    setBusy(true);
+    onSave(next).then(end, (cause: unknown) => { setBusy(false); setError(cause instanceof Error ? cause.message : 'The name could not be saved. Try again.'); field.current?.focus(); });
+  };
+  const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+  return (
+    <span className="cw-name-editor" onClick={stop} onDoubleClick={stop} onContextMenu={stop}>
+      <Input ref={field} size="small" autoFocus aria-label={label} data-escape="self" data-testid="name-editor" value={value} readOnly={busy} status={error ? 'error' : undefined} aria-invalid={Boolean(error)}
+        // The ending of a file name is not marked, so typing does not lose it.
+        onFocus={(event) => { const dot = folder ? -1 : name.lastIndexOf('.'); event.target.setSelectionRange(0, dot > 0 ? dot : name.length); }}
+        onChange={(event) => { setValue(event.target.value); setError(''); }} onBlur={() => save(true)}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === 'Enter') { event.preventDefault(); save(false); }
+          else if (event.key === 'Escape') { event.preventDefault(); if (!busy) end(); }
+        }} />
+      {error ? <span role="alert" className="cw-name-error">{error}</span> : null}
+    </span>
   );
 };
 
@@ -262,13 +343,16 @@ export const SourcesDialog: React.FC<{
   return (
     <>
       <Dialog open title={`Folders shown in ${section}`} onClose={onClose}>
+        {section === 'Library' && canEdit ? <p className="cw-note">Members can only open these files here. Whether they can change them on their computer is set in your storage: give Members the right to read this folder, not to write.</p> : null}
         {sources.length === 0 ? <p style={{ margin: 0 }}>No folder or file has been added yet.</p> : (
           <ul className="cw-source-list">
             {sources.map((source) => {
               const off = Boolean(source.disconnectedAt) || source.state === 'disconnected';
               return (
                 <li key={source.connectionId}>
-                  <div><strong>{source.displayName}</strong><span>{STORAGE_NAMES[source.providerKind] ?? 'Storage'} · {off ? 'Disconnected' : STATE_NAMES[source.state] ?? 'Cannot be reached'}</span></div>
+                  <div><strong>{source.displayName}</strong><span>{STORAGE_NAMES[source.providerKind] ?? 'Storage'} · {off ? 'Disconnected' : STATE_NAMES[source.state] ?? 'Cannot be reached'}</span>
+                    {source.storageLocationLabel ? <span className="cw-source-place">{source.storageLocationLabel}</span> : null}
+                    {source.connectedAt ? <span>Last connected {formatDateTime(source.connectedAt)}</span> : null}</div>
                   {!canEdit ? null : off ? (
                     <>
                       <Button onClick={() => void onReconnect(source)}>Reconnect</Button>
@@ -286,7 +370,7 @@ export const SourcesDialog: React.FC<{
         consequence={`Its files no longer show in ${section}${personal ? '' : ' or in Search, for everyone'}. The files stay in your storage, and their details come back when you reconnect.`}
         onCancel={() => setAsking(null)} onConfirm={() => { const { source } = asking!; setAsking(null); void onDisconnect(source); }} />
       <ConfirmDialog open={asking?.kind === 'forget'} title={`Delete the details of “${asking?.source.displayName ?? ''}”?`} confirmLabel="Delete details" destructive
-        consequence="Descriptions, Stages, Progress and reference numbers of its files are deleted for good. The files stay in your storage."
+        consequence="The app forgets this folder and everything written about its files: descriptions, Stages, Progress and reference numbers. Pins, Board places and attachments that point to them go too. You cannot undo this. The folder and its files stay in your storage."
         onCancel={() => setAsking(null)} onConfirm={() => { const { source } = asking!; setAsking(null); void onForget?.(source); }} />
     </>
   );
@@ -319,6 +403,11 @@ export const FileDetails: React.FC<{ rowId: string; name: string; rows: Array<re
     const left = fits ? (at?.left ?? 0) + 40 : (at?.right ?? window.innerWidth) - width - 84;
     setPlace({ top: fits ? below : Math.max(8, window.innerHeight - height - 8), left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) });
     box.focus({ preventScroll: true });
+    // A preview arrives later and makes the card taller. It moves up then, so its end stays on the screen.
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => setPlace((now) => ({ ...now, top: Math.max(8, Math.min(Number(now.top ?? 8), window.innerHeight - box.offsetHeight - 8)) })));
+    watch.observe(box);
+    return () => watch.disconnect();
   }, [rowId]);
   return createPortal(
     <div ref={panel} role="dialog" aria-label={`Details of ${name}`} tabIndex={-1} className="cw-file-details" style={place} data-testid={testId}
@@ -336,20 +425,22 @@ export const FileDetails: React.FC<{ rowId: string; name: string; rows: Array<re
 
 const PICTURES: Record<string, string> = { PNG: 'image/png', JPG: 'image/jpeg', JPEG: 'image/jpeg', WEBP: 'image/webp', GIF: 'image/gif' };
 const TEXTS = new Set(['TXT', 'MD', 'CSV', 'JSON']);
-/** Pictures and plain text can be shown without another program. */
-export const canPreview = (name: string) => fileTypeOf(name) in PICTURES || TEXTS.has(fileTypeOf(name));
+const DOCUMENTS = new Set(['PDF', 'DOCX', 'XLSX', 'PPTX', 'DWG', 'DOC', 'XLS', 'PPT', 'RVT', 'SKP', 'PSD', 'AI', 'INDD', 'HEIC', 'TIF', 'TIFF']);
+/** Types that can be shown without opening another program, some of them only when their program is installed. */
+export const canPreview = (name: string) => fileTypeOf(name) in PICTURES || TEXTS.has(fileTypeOf(name)) || DOCUMENTS.has(fileTypeOf(name));
 
 /** A look at the file, read on this device only. Nothing is sent anywhere. */
-export const FilePreview: React.FC<{ name: string; read?: () => Promise<{ bytes: Uint8Array }> }> = ({ name, read }) => {
-  const [seen, setSeen] = useState<{ picture?: string; text?: string; problem?: string } | null>(null);
+export const FilePreview: React.FC<{ name: string; read?: () => Promise<{ bytes?: Uint8Array; picture?: string; text?: string; note?: string }> }> = ({ name, read }) => {
+  const [seen, setSeen] = useState<{ picture?: string; text?: string; note?: string; problem?: string } | null>(null);
   const possible = Boolean(read) && canPreview(name);
   const reader = useRef(read);
   useEffect(() => {
     if (!possible) return;
     let current = true;
-    reader.current!().then(({ bytes }) => {
+    reader.current!().then(({ bytes, ...ready }) => {
       if (!current) return;
       const type = fileTypeOf(name);
+      if (!bytes) { setSeen(ready); return; }
       if (!(type in PICTURES)) { setSeen({ text: new TextDecoder().decode(bytes.subarray(0, 4000)) }); return; }
       const load = new FileReader();
       load.onload = () => { if (current) setSeen({ picture: String(load.result) }); };
@@ -360,9 +451,42 @@ export const FilePreview: React.FC<{ name: string; read?: () => Promise<{ bytes:
   if (!possible) return <p className="cw-note cw-file-preview-none">{canPreview(name) ? 'A preview shows in the desktop app, where the file is.' : `There is no preview for ${fileTypeOf(name) || 'this type'}. Open the file to see it.`}</p>;
   return (
     <div className="cw-file-preview" data-testid="file-preview">
-      {!seen ? <span className="cw-quiet" role="status">Reading the file…</span> : seen.picture ? <img src={seen.picture} alt={`Preview of ${name}`} /> : seen.problem ? <span role="alert">{seen.problem}</span> : <pre>{seen.text || 'This file is empty.'}</pre>}
+      {!seen ? <span className="cw-quiet" role="status">Reading the file…</span> : seen.picture ? <img src={seen.picture} alt={`Preview of ${name}`} /> : seen.problem ? <span role="alert">{seen.problem}</span> : seen.text || !seen.note ? <pre>{seen.text || 'This file is empty.'}</pre> : null}
+      {seen?.note ? <span className="cw-quiet">{seen.note}</span> : null}
     </div>
   );
+};
+
+/** One picture at a time, so a folder of photos does not fill the memory at once. */
+let readingPictures: Promise<unknown> = Promise.resolve();
+/** The photo itself, read on this device when it comes into view. Anything else shows what is given for its type. */
+export const FilePicture: React.FC<{ name: string; read?: () => Promise<{ bytes?: Uint8Array; picture?: string }>; children: React.ReactNode }> = ({ name, read, children }) => {
+  const [picture, setPicture] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  const type = PICTURES[fileTypeOf(name)];
+  const reader = useRef(read);
+  reader.current = read;
+  const possible = Boolean(read && type);
+  useEffect(() => {
+    if (!possible || !box.current) return;
+    let current = true;
+    const watch = new IntersectionObserver((seen) => {
+      if (!seen.some((one) => one.isIntersecting)) return;
+      watch.disconnect();
+      // A photo that cannot be read keeps the sign of its type. Opening it says why.
+      readingPictures = readingPictures.then(async () => {
+        const answer = current ? await reader.current?.() : undefined;
+        if (!answer || !current) return;
+        if (answer.picture || !answer.bytes) { setPicture(answer.picture ?? ''); return; }
+        const load = new FileReader();
+        load.onload = () => { if (current) setPicture(String(load.result)); };
+        load.readAsDataURL(new Blob([answer.bytes as BlobPart], { type }));
+      }).catch(() => undefined);
+    }, { rootMargin: '200px' });
+    watch.observe(box.current);
+    return () => { current = false; watch.disconnect(); };
+  }, [possible, type, name]);
+  return <div ref={box} className="cw-lib-picture">{picture ? <img src={picture} alt="" decoding="async" data-testid="file-picture" /> : children}</div>;
 };
 
 export function fileSizeText(bytes: number | null | undefined): string {
@@ -371,6 +495,43 @@ export function fileSizeText(bytes: number | null | undefined): string {
   const step = bytes < 1 ? 0 : Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
   return `${(bytes / 1024 ** step).toFixed(step ? 1 : 0)} ${units[step]}`;
 }
+
+/** This page in the desktop app, and where to get the app. A browser has it instead of the app itself. */
+export interface DesktopApp { link: string; download: string | null }
+
+/** What Documents are, beside the files people work on. */
+export const ABOUT_DOCUMENTS = 'Final papers: contracts, permits and approvals. Working drawings stay in Files.';
+
+/** Add files or a folder. In a browser it leads to the desktop app, so nobody meets a button that is off without a reason. */
+export const AddFilesButton: React.FC<{ testId: string; primary?: boolean; disabled?: boolean; onAddFiles: () => Promise<void>; onAddFolder: () => Promise<void>; more?: React.ComponentProps<typeof PopoverMenu>['items']; desktopApp?: DesktopApp }> = ({ testId, primary, disabled, onAddFiles, onAddFolder, more = [], desktopApp }) => {
+  const [asking, setAsking] = useState(false);
+  if (desktopApp) return (
+    <>
+      <Button variant={primary ? 'primary' : 'secondary'} data-testid={testId} onClick={() => setAsking(true)}>+ Add</Button>
+      {asking ? <DesktopOnlyDialog title="Add files in the desktop app" app={desktopApp} onClose={() => setAsking(false)}
+        text="A browser cannot reach the folders on your computer. Add them in the desktop app, and they show here too. Your files stay where they are." /> : null}
+    </>
+  );
+  return (
+    <PopoverMenu triggerLabel="+ Add" {...(primary ? { triggerVariant: 'primary' as const } : {})} triggerTestId={testId} align={primary ? 'start' : 'end'} disabled={disabled} ariaLabel="Add files or a folder" items={[
+      { id: 'add-files', label: 'Add Files', onSelect: () => void onAddFiles(), testId: 'documents-add-files-option' },
+      { id: 'add-folder', label: 'Add Folder', onSelect: () => void onAddFolder(), testId: 'documents-add-folder-option' },
+      ...more
+    ]} />
+  );
+};
+
+/** For what only the desktop app can do. It opens the same page there, and says what to do when nothing opens. */
+export const DesktopOnlyDialog: React.FC<{ title: string; text: string; app: DesktopApp; onClose: () => void }> = ({ title, text, app, onClose }) => (
+  <Dialog open title={title} onClose={onClose}>
+    <p style={{ margin: 0 }}>{text}</p>
+    <p className="cw-note">Nothing opens? Then the desktop app is not on this computer yet.{app.download ? '' : ' Ask the person who set up Creative Work OS for it.'}</p>
+    <div className="cw-dialog-actions">
+      {app.download ? <Button onClick={() => window.open(app.download!, '_blank', 'noopener')}>Get the desktop app</Button> : null}
+      <Button variant="primary" onClick={() => { window.location.assign(app.link); }}>Open the desktop app</Button>
+    </div>
+  </Dialog>
+);
 
 /** In a browser a file cannot open. This says where it is and gives two ways on (UX-111). */
 export const OpenElsewhereDialog: React.FC<{ file: { displayName: string; storageLocationLabel: string | null; connectionDisplayName: string }; appLink: string; onClose: () => void }> = ({ file, appLink, onClose }) => {

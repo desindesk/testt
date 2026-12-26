@@ -328,6 +328,17 @@ describe('Phase 07 Integration — Work Space, Approved Stages, Preferences, Pin
     expect(await factsFor(outsider.headers)).toEqual([]);
     expect((await req(`/v1/sources/inclusions/${incBrief}/visibility`, { method: 'PATCH', headers: editor.headers, body: JSON.stringify({ hiddenFromSection: true }) })).status).toBe(200);
     expect((await factsFor(viewer.headers)).find((fact) => fact.projectId === projectId)).toMatchObject({ files: 1 });
+    // When something last changed: long ago, then a Task of today, and never a day that is still to come.
+    const changedAt = async () => Date.parse(((await factsFor(viewer.headers)).find((fact) => fact.projectId === projectId) as unknown as { changedAt: string }).changedAt);
+    for (const table of ['project_notes', 'continuity_schedule_items', 'continuity_task_records']) await db.query(`UPDATE ${table} SET updated_at = '2020-01-01' WHERE project_id = $1`, [projectId]);
+    await db.query(`UPDATE section_file_contexts SET updated_at = '2020-01-01' WHERE inclusion_id IN (SELECT id FROM source_inclusions WHERE project_id = $1)`, [projectId]);
+    await db.query(`UPDATE source_inclusions SET modified_at_source = '2020-01-01' WHERE project_id = $1`, [projectId]);
+    await db.query(`UPDATE projects SET updated_at = '2021-05-05T10:00:00Z' WHERE id = $1`, [projectId]);
+    expect(new Date(await changedAt()).toISOString()).toBe('2021-05-05T10:00:00.000Z');
+    expect((await req('/v1/tasks', { method: 'POST', headers: editor.headers, body: JSON.stringify({ title: 'Measure the wall', projectId }) })).status).toBe(201);
+    expect(Date.now() - (await changedAt())).toBeLessThan(60_000);
+    await db.query(`UPDATE source_inclusions SET modified_at_source = now() + interval '3 days' WHERE project_id = $1`, [projectId]);
+    expect(await changedAt()).toBeLessThanOrEqual(Date.now() + 1000);
     expect((await req(`/v1/sources/inclusions/${incBrief}/visibility`, { method: 'PATCH', headers: editor.headers, body: JSON.stringify({ hiddenFromSection: false }) })).status).toBe(200);
 
     // Personal preferences isolation (Owner turns Storage on; for the Viewer it stays off)

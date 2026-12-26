@@ -9,6 +9,7 @@ import {
   Post,
   UseGuards
 } from '@nestjs/common';
+import crypto from 'node:crypto';
 import {
   DeleteOrganisationRequest,
   DeleteOrganisationRequestSchema,
@@ -23,10 +24,10 @@ import {
   AuthenticatedRequestContext,
   CurrentAuth
 } from '../../common/auth/auth-context.guard';
-import { DatabaseService } from '../../common/database/database.service';
+import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
-import { BillingModule, StripeBillingAdapter } from '../billing/billing.module';
+import { BillingModule, BillingService, StripeBillingAdapter } from '../billing/billing.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
 
 @Injectable()
@@ -35,7 +36,8 @@ export class OrgSettingsService {
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
     private readonly auditJobs: AuditJobsService,
-    private readonly billing: StripeBillingAdapter
+    private readonly billing: StripeBillingAdapter,
+    private readonly billingService: BillingService
   ) {}
 
   private assertAdminOrOwner(auth: AuthenticatedRequestContext, orgId: string) {
@@ -152,7 +154,7 @@ export class OrgSettingsService {
   ) {
     const actor = this.assertAdminOrOwner(auth, orgId);
     if (actor.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'General settings cannot be edited in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so its settings cannot be changed.');
     }
     if (input.logoUrl !== undefined) {
       const normalizedLogo = input.logoUrl === null || input.logoUrl.trim() === '' ? null : input.logoUrl.trim();
@@ -216,7 +218,7 @@ export class OrgSettingsService {
   ) {
     const actor = this.assertAdminOrOwner(auth, orgId);
     if (actor.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Cannot modify connections in Restricted mode');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so its storage cannot be changed.');
     }
     await this.db.query(
       `UPDATE storage_connections SET connection_state = 'disconnected', updated_at = now()
@@ -245,7 +247,31 @@ export class OrgSettingsService {
         orgId
       ]
     );
+    await this.tellOwnersOfAdmin(this.db, auth, orgId, 'Billing details changed', 'changed the billing name, address, tax ID or invoice email.');
     return this.getSettings(auth, orgId);
+  }
+
+  /** Takes a cancellation back while the paid period still runs (Product §3A.5). */
+  async keepSubscription(auth: AuthenticatedRequestContext, orgId: string) {
+    const actor = this.assertAdminOrOwner(auth, orgId);
+    const row = (await this.db.query<{ external_subscription_id: string | null }>(
+      `SELECT external_subscription_id FROM org_billing_subscriptions WHERE org_id = $1 AND subscription_status IN ('active', 'trialing', 'past_due')`, [orgId])).rows[0];
+    if (!row?.external_subscription_id) throw new DomainError('CONFLICT', 'The subscription has ended. Subscribe again to go on.');
+    await this.billing.keepSubscription(row.external_subscription_id);
+    await this.db.withTransaction(async (tx) => {
+      await tx.query(`UPDATE org_billing_subscriptions SET cancel_at_period_end = false, updated_at = now() WHERE org_id = $1`, [orgId]);
+      await tx.query(`UPDATE organisations SET subscription_cancel_at_period_end = false, updated_at = now() WHERE id = $1`, [orgId]);
+      await this.auditJobs.appendAudit(tx, { orgId, actorAccountId: actor.accountId, targetKind: 'organisation', targetId: orgId, action: 'subscription_kept' });
+      await this.tellOwnersOfAdmin(tx, auth, orgId, 'The subscription goes on', 'took back the cancellation. It renews at the end of the paid period.');
+    });
+    return { orgId, cancelAtPeriodEnd: false };
+  }
+
+  /** Owners hear about every billing change that an Admin makes (Product §3A.4). */
+  private async tellOwnersOfAdmin(tx: Pick<SqlExecutor, 'query'>, auth: AuthenticatedRequestContext, orgId: string, title: string, what: string) {
+    if (auth.activeMembership!.role !== 'admin') return;
+    const name = (await tx.query<{ display_name: string }>(`SELECT display_name FROM accounts WHERE id = $1`, [auth.accountId])).rows[0]?.display_name;
+    await this.billingService.tellOwners(tx, orgId, `billing:${crypto.randomUUID()}`, title, `${name ?? 'An Admin'} (Admin) ${what}`);
   }
 
   async cancelSubscription(auth: AuthenticatedRequestContext, orgId: string) {
@@ -254,7 +280,7 @@ export class OrgSettingsService {
       throw new DomainError('FORBIDDEN', 'Only Organisation Owners may cancel the subscription');
     }
     if (!actor.recentlyReauthenticated) {
-      throw new DomainError('REAUTH_REQUIRED', 'Fresh security reauthentication is required to cancel subscription');
+      throw new DomainError('REAUTH_REQUIRED', 'Confirm that it is you before the subscription is cancelled.');
     }
     const subscription = (await this.db.query<{ external_subscription_id: string | null }>(
       `SELECT external_subscription_id FROM org_billing_subscriptions WHERE org_id = $1 AND subscription_status <> 'canceled'`, [orgId])).rows[0];
@@ -288,7 +314,7 @@ export class OrgSettingsService {
       throw new DomainError('FORBIDDEN', 'Only the Primary Owner may delete the Organisation');
     }
     if (!actor.recentlyReauthenticated) {
-      throw new DomainError('REAUTH_REQUIRED', 'Fresh security reauthentication is required to delete the Organisation');
+      throw new DomainError('REAUTH_REQUIRED', 'Confirm that it is you before the Organisation is deleted.');
     }
 
     return this.db.withTransaction(async (tx) => {
@@ -350,16 +376,17 @@ export class OrgSettingsService {
       if (row.expired) {
         throw new DomainError('CONFLICT', 'The 30-day Organisation recovery window has expired');
       }
-      await tx.query(
+      const recovered = await tx.query<{ lifecycle: 'active' | 'restricted' }>(
         `UPDATE organisations
-            SET lifecycle = 'active',
+            -- Recovering gives back what there was. It does not extend a trial or a paid period that ended.
+            SET lifecycle = CASE WHEN entitlement_verified_through > now() THEN 'active' ELSE 'restricted' END,
                 deletion_requested_at = NULL,
                 deletion_recovery_deadline = NULL,
                 updated_at = now()
-          WHERE id = $1`,
+          WHERE id = $1 RETURNING lifecycle`,
         [orgId]
       );
-      return { orgId, lifecycle: 'active' as const };
+      return { orgId, lifecycle: recovered.rows[0]!.lifecycle };
     });
   }
 }
@@ -415,6 +442,11 @@ export class OrgSettingsController {
   @Post('cancel-subscription')
   cancelSub(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('orgId') orgId: string) {
     return this.service.cancelSubscription(auth, orgId);
+  }
+
+  @Post('keep-subscription')
+  keepSub(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('orgId') orgId: string) {
+    return this.service.keepSubscription(auth, orgId);
   }
 
   @Post('delete-organisation')

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, openModule } from './adaptive-ui-helpers';
+import { openAccountMenu, goHome, enterWorkspace, openSettings, openModule } from './adaptive-ui-helpers';
 
 test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Members, Teams, Leave & Former Members E2E', () => {
   test('executes People directory, shared Member Details <-> Profile edits, Invitations, Roles, Teams impact/archive/restore, Offboarding -> Former Reinvite & Leave Organisation', async ({
@@ -12,9 +12,9 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     // 1. Founder creates Studio Atlas Architects
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('founder.p2@atlas.test');
     await page.locator('#cw-auth-password').fill('AtlasStudio#2026');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
 
@@ -25,7 +25,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     await page.goto(`/?verify=${encodeURIComponent(verFounder.verificationToken)}`);
 
     await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
-    await page.getByLabel(/Organisation name/i).fill('Atlas Architects');
+    await page.getByLabel('What is your studio called?').fill('Atlas Architects');
     await page.getByTestId('create-org-submit').click();
     await expect(page.getByTestId('global-org-name')).toBeVisible();
 
@@ -57,7 +57,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     const invPayload = (await invOutbox.json()) as { invitationToken: string };
 
     // Pending invitee must NOT appear in active Members directory yet
-    await page.getByTestId('back-to-people-btn').click();
+    await page.getByTestId('page-back').click();
     await expect(
       page.locator('[data-testid^="member-row-"]').filter({ hasText: 'kiran.p2@atlas.test' })
     ).toHaveCount(0);
@@ -68,9 +68,9 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     try {
       await memberPage.goto(`/?invite=${encodeURIComponent(invPayload.invitationToken)}`);
       await memberPage.getByTestId('invite-signup-btn').click();
+      await memberPage.getByLabel('Full name').fill('Nora Lind');
       await memberPage.getByLabel(/^Email/i).fill('kiran.p2@atlas.test');
       await memberPage.locator('#cw-auth-password').fill('KiranAtlas#2026');
-      await memberPage.getByTestId('signup-terms-checkbox').check();
       await memberPage.getByTestId('auth-email-submit').click();
       await expect(memberPage.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
 
@@ -84,8 +84,8 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
 
       // Kiran updates own Profile -> Profile Information (Single authoritative record!)
-      await memberPage.getByRole('button', { name: /Account menu/i }).click();
-      await memberPage.getByRole('menuitem', { name: 'Profile' }).click();
+      await enterWorkspace(memberPage);
+      await openAccountMenu(memberPage, 'Profile');
       await memberPage.getByRole('button', { name: 'Edit' }).click();
       await memberPage.getByLabel(/Name/i).fill('Kiran Joshi');
       await memberPage.getByLabel(/Designation/i).fill('Structural Lead');
@@ -94,7 +94,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       await expect(memberPage.getByText('Kiran Joshi', { exact: false }).first()).toBeVisible();
 
       // Ordinary Member navigates to People -> sees Member Details, does NOT see Manage Members
-      await memberPage.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Home' }).click();
+      await goHome(memberPage);
       await openModule(memberPage, 'people');
       await expect(memberPage.getByTestId('manage-members-btn')).toHaveCount(0);
       await memberPage.locator('[data-testid^="member-row-"]').filter({ hasText: 'Kiran Joshi' }).first().click();
@@ -171,8 +171,8 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       await memberPage.getByTestId('accept-invitation-btn').click();
       await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
 
-      await memberPage.getByRole('button', { name: /Account menu/i }).click();
-      await memberPage.getByRole('menuitem', { name: 'Profile' }).click();
+      await enterWorkspace(memberPage);
+      await openAccountMenu(memberPage, 'Profile');
       await openSettings(memberPage, 'security');
       await memberPage.getByTestId('leave-organisation-btn').click();
       await memberPage.getByRole('dialog').getByRole('button', { name: /Leave Atlas Architects/i }).click();

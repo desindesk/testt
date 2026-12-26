@@ -328,6 +328,10 @@ export class GoogleDriveStorageAdapter {
     };
   }
 
+  async webPage(fileId: string): Promise<string | null> {
+    return `https://drive.google.com/open?id=${encodeURIComponent(fileId)}`;
+  }
+
   async downloadBytes(fileId: string): Promise<{ bytes: Buffer; sha256: string }> {
     const token = await resolveBearerToken(this.providerKind, this.options.tokenResolver);
     const res = await this.fetchImpl(
@@ -837,6 +841,12 @@ export class OneDriveGraphStorageAdapter {
     };
   }
 
+  async webPage(itemId: string): Promise<string | null> {
+    const token = await resolveBearerToken(this.providerKind, this.options.tokenResolver);
+    const res = await this.requestJson<{ webUrl?: string }>(`${this.apiBaseUrl}/items/${encodeURIComponent(itemId)}`, token);
+    return res.data?.webUrl ?? null;
+  }
+
   async downloadBytes(itemId: string): Promise<{ bytes: Buffer; sha256: string }> {
     const token = await resolveBearerToken(this.providerKind, this.options.tokenResolver);
     const res = await this.fetchImpl(`${this.apiBaseUrl}/items/${encodeURIComponent(itemId)}/content`, {
@@ -1274,6 +1284,15 @@ export class DropboxStorageAdapter {
               }
       }))
     };
+  }
+
+  async webPage(ref: string): Promise<string | null> {
+    const token = await resolveBearerToken(this.providerKind, this.options.tokenResolver);
+    const res = await this.rpcPost<{ path_display?: string; name?: string }>('/files/get_metadata', token, { path: ref });
+    const full = res.data?.path_display;
+    if (!full) return null;
+    const folder = full.slice(0, full.lastIndexOf('/'));
+    return `https://www.dropbox.com/home${folder.split('/').map(encodeURIComponent).join('/')}?preview=${encodeURIComponent(full.slice(folder.length + 1))}`;
   }
 
   async downloadBytes(pathOrId: string): Promise<{ bytes: Buffer; sha256: string }> {

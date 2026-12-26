@@ -17,6 +17,7 @@ export type SearchSourceType =
   | 'file_content'
   | 'meeting'
   | 'event'
+  | 'reminder'
   | 'member'
   | 'team'
   | 'person_contact'
@@ -38,6 +39,8 @@ export interface SearchEvidenceRecord {
   citableExcerptOrField: string | null;
   /** Where a file is listed, so it can be opened there. */
   section?: 'work_space' | 'project_documents' | 'project_library' | 'organisation_library';
+  /** A folder, which is listed among the files. */
+  isFolder?: boolean;
   /** Folder path of a file, inside its Project folder. */
   path?: string | null;
   /** An instant, or a plain date for all day. Shown in the reader's own time zone. */
@@ -87,7 +90,7 @@ export function evaluateAiSourceEligibility(params: {
       cloudContentExtractionAllowed: false,
       llmGenerationAllowed: false,
       coverageStatus: 'unavailable',
-      reason: 'Insufficient current access to source'
+      reason: 'You do not have access to this file.'
     };
   }
 
@@ -97,7 +100,7 @@ export function evaluateAiSourceEligibility(params: {
       cloudContentExtractionAllowed: false,
       llmGenerationAllowed: orgLifecycle === 'active',
       coverageStatus: 'unavailable',
-      reason: 'Source physically unavailable or provider access denied'
+      reason: 'The storage of this file cannot be reached now.'
     };
   }
 
@@ -109,7 +112,7 @@ export function evaluateAiSourceEligibility(params: {
       cloudContentExtractionAllowed: false,
       llmGenerationAllowed,
       coverageStatus: 'unsupported',
-      reason: 'Unsupported binary/CAD/BIM geometry; metadata-only coverage'
+      reason: 'Only the name and details of this kind of file can be read (metadata-only).'
     };
   }
 
@@ -119,7 +122,7 @@ export function evaluateAiSourceEligibility(params: {
       cloudContentExtractionAllowed: false,
       llmGenerationAllowed,
       coverageStatus: 'partial',
-      reason: 'AI-DATA-01: NAS sources remain metadata-only unless explicitly authorised'
+      reason: 'Files on a network drive are metadata-only until an Owner or Admin allows more.'
     };
   }
 
@@ -129,7 +132,7 @@ export function evaluateAiSourceEligibility(params: {
       cloudContentExtractionAllowed: false,
       llmGenerationAllowed,
       coverageStatus: 'partial',
-      reason: 'Cloud source-content processing requires explicit consent'
+      reason: 'An Owner or Admin has to allow AI to read these files first.'
     };
   }
 
@@ -240,22 +243,19 @@ export function evaluateSearchCoverageLimitations(params: {
 }): string[] {
   const limitations: string[] = [];
   if (params.offline) {
-    limitations.push('Offline mode: results reflect only currently permitted locally cached index coverage.');
+    limitations.push('You are offline. Only what this device keeps was searched.');
   }
   if (params.orgLifecycle === 'restricted') {
-    limitations.push('Restricted mode: search covers existing permitted indexed data; new AI processing is disabled.');
+    limitations.push('This Organisation is read-only. Search works, AI does not.');
   }
   if ((params.unavailableProviderCount ?? 0) > 0) {
-    limitations.push(`${params.unavailableProviderCount} storage provider connection(s) currently unavailable.`);
+    limitations.push(params.unavailableProviderCount === 1 ? 'One storage place cannot be reached now, so its files may be missing here.' : `${params.unavailableProviderCount} storage places cannot be reached now, so their files may be missing here.`);
   }
-  if (params.records.some((r) => r.coverageStatus === 'unsupported')) {
-    limitations.push('Some matching files are unsupported binary/CAD/BIM formats (metadata-only coverage).');
-  }
-  if (params.records.some((r) => r.coverageStatus === 'partial')) {
-    limitations.push('Some matching sources have metadata-only or partial content coverage.');
+  if (params.records.some((r) => r.coverageStatus === 'unsupported' || r.coverageStatus === 'partial')) {
+    limitations.push('Files were found by their name and details. What is written or drawn inside them was not read.');
   }
   if (params.records.some((r) => r.isStale)) {
-    limitations.push('One or more indexed records may be stale pending re-indexing.');
+    limitations.push('Some of these results may have changed since they were read.');
   }
   return limitations;
 }

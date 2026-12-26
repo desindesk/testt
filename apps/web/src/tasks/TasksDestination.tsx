@@ -1,6 +1,7 @@
+import { linkTo } from '@cwos/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DEFAULT_TASK_VIEW_PREFERENCES,
+  defaultTaskView,
   EMPTY_TASK_FILTERS,
   OrganisationLifecycle,
   TaskSavedFilters,
@@ -30,7 +31,7 @@ export interface TasksDestinationProps {
   scope: 'my_work' | 'project';
   project?: { id: string; name: string; canEdit: boolean };
   projects: TaskProjectOption[];
-  viewer: { accountId: string; membershipId: string; orgId: string };
+  viewer: { accountId: string; membershipId: string; orgId: string; displayName: string };
   orgLifecycle: OrganisationLifecycle;
   isOffline: boolean;
   store: TaskLocalStore;
@@ -96,16 +97,16 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
   const [conflicts, setConflicts] = useState<TaskConflictItem[]>([]);
   const [details, setDetails] = useState<TaskDetailsPayload | null>(null);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [members, setMembers] = useState<TaskMemberOption[]>([]);
+  const [members, setMembers] = useState<TaskMemberOption[]>([{ membershipId, displayName: viewer.displayName }]);
   const [teams, setTeams] = useState<TaskTeamOption[]>([]);
   const [prefs, setPrefs] = useState<TaskViewPreferences>(() => {
     try {
       const saved = localStorage.getItem(prefsKey);
-      if (saved) return { ...DEFAULT_TASK_VIEW_PREFERENCES, ...(JSON.parse(saved) as TaskViewPreferences) };
+      if (saved) return { ...defaultTaskView(scope), ...(JSON.parse(saved) as TaskViewPreferences) };
     } catch {
       // The saved view is a convenience; defaults always work.
     }
-    return DEFAULT_TASK_VIEW_PREFERENCES;
+    return defaultTaskView(scope);
   });
   const [unavailable, setUnavailable] = useState(false);
   const closeTask = useRef(onOpenTask);
@@ -388,6 +389,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         canCreateTask={writable && (scope === 'my_work' || project!.canEdit)}
         isOffline={isOffline}
         currentAccountId={accountId}
+        currentMembershipId={membershipId}
         loadState={loadState}
         onReload={reload}
         tasks={tasks}
@@ -395,7 +397,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         pendingTaskIds={pending}
         conflicts={conflicts}
         details={details}
-        preferences={drillFilters ? { ...prefs, filters: drillFilters } : prefs}
+        preferences={drillFilters ? { ...prefs, filters: drillFilters, ...(drillDown?.metric === 'by_assignee' ? { groupBy: 'assignee' as const } : {}) } : prefs}
         members={members}
         teams={teams}
         projects={projects}
@@ -466,11 +468,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         onAddReminder={thenRefreshDetail((id, input) => webApiClient.addTaskReminder(id, { ...input }))}
         onDismissReminder={thenRefreshDetail(webApiClient.dismissTaskReminder)}
         onLoadMentionable={webApiClient.listTaskMentionable}
-        onCopyLink={
-          window.location.protocol.startsWith('http')
-            ? (id) => navigator.clipboard.writeText(`${window.location.origin}/my-work/tasks/${id}`)
-            : undefined
-        }
+        onCopyLink={(id) => navigator.clipboard.writeText(linkTo(`/my-work/tasks/${id}`))}
       />
     </>
   );

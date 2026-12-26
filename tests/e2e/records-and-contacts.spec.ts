@@ -18,14 +18,14 @@ test('Dashboard numbers open exactly those Tasks, a deleted Task comes back, and
   await page.reload();
   await openProject(page, projectId);
   await page.getByTestId('project-dashboard-button').click();
-  await page.getByRole('button', { name: 'Hide chart' }).first().click();
+  await page.getByRole('button', { name: 'Hide charts' }).click();
   await page.getByRole('button', { name: '1 overdue' }).click();
   await expect(page.getByText('Late drawings')).toBeVisible();
   await expect(page.getByText('Later work')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByText('Later work')).toBeVisible();
   await page.getByTestId('project-dashboard-button').click();
-  await expect(page.getByRole('button', { name: 'Show chart' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Show charts' })).toHaveCount(1);
   await openTab(page, 'project_tasks');
 
   await page.getByText('Late drawings').click();
@@ -81,11 +81,12 @@ test('an Admin compares and merges a reported duplicate Contact', async ({ page,
   await create('R. Kumar', 'Site engineer', 'ravi@two.test');
   await openModule(page, 'contacts');
   await page.getByText('Ravi Kumar').first().click();
-  await page.getByRole('button', { name: 'Report duplicate' }).click();
+  await page.getByRole('button', { name: 'More actions for Ravi Kumar' }).click();
+  await page.getByRole('menuitem', { name: 'Report duplicate…' }).click();
   await page.getByRole('combobox', { name: 'Duplicate Contact' }).click();
   await page.locator('.ant-select-item-option', { hasText: 'R. Kumar' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Report', exact: true }).click();
-  await page.getByTestId('page-nav').getByRole('button', { name: 'Contacts', exact: true }).click();
+  await page.getByTestId('page-back').click();
   const reports = page.getByRole('region', { name: 'Reported duplicates' });
   await expect(reports).toContainText('Ravi Kumar and R. Kumar');
   await reports.getByRole('button', { name: 'Compare' }).click();
@@ -97,4 +98,21 @@ test('an Admin compares and merges a reported duplicate Contact', async ({ page,
   const { people } = (await (await page.request.get('/v1/contacts/people?lifecycle=active')).json()) as { people: Array<{ name: string; designation: string; emails: string[] }> };
   expect(people).toHaveLength(1);
   expect(people[0]).toMatchObject({ name: 'Ravi Kumar', designation: 'Site engineer', emails: ['ravi@one.test', 'ravi@two.test'] });
+});
+
+test('Project Contacts show several roles at once', async ({ page, request }) => {
+  await startOwner(page, request, 'roles.owner@links.test', 'Mira Nair', 'Role Studio');
+  const { projectId } = await seedProject(page, 'Courtyard House', []);
+  for (const [name, projectRole] of [['Ravi Kumar', 'Structure'], ['Lena Holm', 'Landscape'], ['Omar Said', 'Client']]) {
+    const { person } = await post<{ person: { id: string } }>(page, '/v1/contacts/people', { name });
+    await post(page, `/v1/projects/${projectId}/contacts`, { contactKind: 'person', contactId: person.id, projectRole });
+  }
+  await page.goto(`/projects/${projectId}/contacts`);
+  await expect(page.getByText('Omar Said')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Filter by Project Role' }).click();
+  for (const role of ['Structure', 'Landscape']) await page.locator('.ant-select-item-option', { hasText: role }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Omar Said')).toHaveCount(0);
+  await expect(page.getByText('Ravi Kumar')).toBeVisible();
+  await expect(page.getByText('Lena Holm')).toBeVisible();
 });

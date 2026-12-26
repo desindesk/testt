@@ -48,7 +48,7 @@ describe('Project folders on the server (UX-101)', () => {
     const store = {
       onSessionLocked: () => undefined, isLocked: () => false,
       getActiveSession: () => ({ accountId: 'a', orgId, deviceId: crypto.randomUUID() }),
-      saveStorageRecord: () => undefined, deleteStorageRecord: () => undefined, listStorageRecords: () => [],
+      saveStorageRecord: () => undefined, deleteStorageRecord: () => undefined, listStorageRecords: () => [], listForgotten: () => [],
       listRecords: () => [{ recordKind: 'project', recordId: projectId, syncState: 'server_accepted' }]
     };
     const storage = new ProjectStorage(store as never, registry, async () => null);
@@ -61,7 +61,7 @@ describe('Project folders on the server (UX-101)', () => {
       if (response.status !== 201) throw new Error(String(response.status));
       return response.json<Record<string, unknown>>();
     });
-    expect(statuses).toEqual([201, 201, 201, 201]);
+    expect(statuses).toEqual([201, 201, 201]);
 
     const seen = await (await owner('GET', `/v1/sources/projects/${projectId}/work-space`)).json<{ connections: unknown[] }>();
     expect(seen.connections).toMatchObject([{ providerKind: 'local_fs', displayName: 'Harbour House', isFolderRoot: true, disconnectedAt: null }]);
@@ -91,7 +91,7 @@ describe('Project folders on the server (UX-101)', () => {
     const deviceId = crypto.randomUUID();
     const store = {
       onSessionLocked: () => undefined, isLocked: () => false, getActiveSession: () => ({ accountId: 'a', orgId, deviceId }),
-      saveStorageRecord: () => undefined, deleteStorageRecord: () => undefined, listStorageRecords: () => [],
+      saveStorageRecord: () => undefined, deleteStorageRecord: () => undefined, listStorageRecords: () => [], listForgotten: () => [],
       listRecords: () => [projectId, otherId].map((recordId) => ({ recordKind: 'project', recordId, syncState: 'server_accepted' }))
     };
     const storage = new ProjectStorage(store as never, registry, async () => null);
@@ -180,6 +180,43 @@ describe('Project folders on the server (UX-101)', () => {
     expect(left).toHaveLength(2299 + 4);
     expect(left).not.toContain('1234.txt');
 
+    // Documents and both Libraries go the same way, each to the people who may see it.
+    const studio = path.join(folder, 'Masters');
+    await fs.mkdir(studio);
+    await fs.writeFile(path.join(studio, 'Door.dwg'), 'door');
+    const pick = (contextId: string, sectionScope: 'project_documents' | 'project_library' | 'organisation_library', target: string, kind: 'folder' | 'files') =>
+      registry.connectFromSelectionToken({ selectionToken: registry.issueSelectionTicket(contextId, target, kind, 'local_fs').selectionToken, contextId, sectionScope });
+    await pick(projectId, 'project_documents', studio, 'folder');
+    const single = await pick(projectId, 'project_library', path.join(studio, 'Door.dwg'), 'files');
+    await pick(orgId, 'organisation_library', studio, 'folder');
+    await publish();
+    expect(await paths(viewer, `/v1/sources/projects/${projectId}/documents`)).toEqual(['', 'Door.dwg']);
+    // The file has one id on the computer and on the server, so a second try adds nothing.
+    expect((await rows(viewer, `/v1/sources/projects/${projectId}/library`)).map((row) => row.primaryInclusionId)).toEqual([single.rootInclusionId]);
+    expect(await paths(viewer, '/v1/sources/organisation-library')).toEqual(['', 'Door.dwg']);
+    // A Note points to a registered file by its id. Everything else about the file comes from the server.
+    const note = await (await owner('POST', `/v1/projects/${projectId}/notes`, { title: 'Doors', content: '<p>x</p>' })).json<{ id: string }>();
+    const attach = (call: typeof owner, inclusionId: string) => call('POST', `/v1/projects/${projectId}/notes/${note.id}/attachments/file`, { inclusionId });
+    expect((await attach(viewer, single.rootInclusionId)).status).toBe(403);
+    expect((await attach(owner, crypto.randomUUID())).status).toBe(404);
+    for (let twice = 0; twice < 2; twice++) {
+      const { attachments } = await (await attach(owner, single.rootInclusionId)).json<{ attachments: Array<{ displayName: string; attachmentMode: string; fileInclusionId: string; fileScope: string }> }>();
+      expect(attachments).toEqual([expect.objectContaining({ displayName: 'Door.dwg', attachmentMode: 'linked', fileInclusionId: single.rootInclusionId, fileScope: 'project_library' })]);
+    }
+    // A file only for the Notes: it is in no list of the Project.
+    const quote = path.join(folder, 'Quote.pdf');
+    await fs.writeFile(quote, 'quote');
+    const forNotes = await registry.connectFromSelectionToken({ selectionToken: registry.issueSelectionTicket(projectId, quote, 'files', 'local_fs').selectionToken, contextId: projectId, sectionScope: 'note_attachment' });
+    await publish();
+    expect(await (await attach(owner, forNotes.rootInclusionId)).json()).toMatchObject({ attachments: [{ displayName: 'Door.dwg' }, { displayName: 'Quote.pdf', fileScope: 'note_attachment' }] });
+    expect(await paths(owner, `/v1/sources/projects/${projectId}/documents`)).toEqual(['', 'Door.dwg']);
+
+    // Taken out in a browser: only the person whose computer holds the file is told, so their list can follow.
+    expect((await owner('DELETE', `/v1/sources/inclusions/${single.rootInclusionId}`)).status).toBe(200);
+    const told = async (call: typeof owner) => (await (await call('GET', `/v1/sources/projects/${projectId}/library`)).json<{ removedIds: string[] }>()).removedIds;
+    expect(await told(owner)).toEqual([single.rootInclusionId]);
+    expect(await told(viewer)).toEqual([]);
+
     // Disconnected on the computer, so the browser no longer lists it. Connected again, it is back with its details.
     registry.disconnectConnection(conn.connectionId, true);
     await publish();
@@ -192,6 +229,81 @@ describe('Project folders on the server (UX-101)', () => {
 
     const everything = JSON.stringify((await db.query('SELECT * FROM storage_connections')).rows) + JSON.stringify((await db.query('SELECT * FROM source_inclusions')).rows);
     expect(everything).not.toContain(path.basename(folder));
+  });
+
+  it('brings a disconnected folder back without choosing it, and forgets one completely when asked', async () => {
+    const owner = await person('nila'), writer = await person('omar');
+    const { orgId } = await (await owner('POST', '/v1/orgs', { displayName: 'Source Studio' })).json<{ orgId: string }>();
+    const { projectId } = await (await owner('POST', '/v1/projects', { idempotencyKey: crypto.randomUUID(), name: 'Source House' })).json<{ projectId: string }>();
+    await db.query(`INSERT INTO memberships (org_id, account_id, role, state, activation_generation) SELECT $1, id, 'member', 'active', 1 FROM accounts WHERE display_name = 'omar'`, [orgId]);
+    await db.query(`INSERT INTO project_direct_grants (org_id, project_id, membership_id, member_generation, level)
+      SELECT $1, $2, m.id, 1, 'edit' FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE m.org_id = $1 AND a.display_name = 'omar'`, [orgId, projectId]);
+    const [shots, papers] = [path.join(folder, 'Screenshots'), path.join(folder, 'Papers')];
+    for (const dir of [shots, papers]) { await fs.mkdir(dir); await fs.writeFile(path.join(dir, 'One.png'), dir); }
+    const kept = new Map<string, unknown>(), waiting = new Set<string>();
+    const store = {
+      onSessionLocked: () => undefined, isLocked: () => false, getActiveSession: () => ({ accountId: 'n', orgId, deviceId: crypto.randomUUID() }),
+      saveStorageRecord: (kind: string, id: string, value: unknown) => kept.set(`${kind}:${id}`, value), deleteStorageRecord: (kind: string, id: string) => kept.delete(`${kind}:${id}`),
+      listStorageRecords: (kind: string) => [...kept].filter(([key]) => key.startsWith(`${kind}:`)).map(([, value]) => value),
+      rememberForgotten: (id: string) => waiting.add(id), listForgotten: () => [...waiting], serverForgot: (id: string) => waiting.delete(id),
+      listRecords: () => [{ recordKind: 'project', recordId: projectId, syncState: 'server_accepted' }]
+    };
+    const registry = new SourceCapabilityRegistry();
+    const storage = new ProjectStorage(store as never, registry, async () => null);
+    storage.restore();
+    const publish = () => storage.publish(async (route, body) => {
+      const response = await owner('POST', route, body);
+      if (response.status >= 300) throw Object.assign(new Error(await response.text()), { status: response.status });
+      return response.json<Record<string, unknown>>();
+    });
+    const add = (dir: string) => registry.connectFromSelectionToken({ selectionToken: registry.issueSelectionTicket(projectId, dir, 'folder', 'local_fs').selectionToken, contextId: projectId, sectionScope: 'work_space' });
+    const listed = async () => (await (await owner('GET', `/v1/sources/projects/${projectId}/work-space`)).json<{ entries: Array<{ primaryInclusionId: string; relativePath: string; contextMetadata: { description: string | null } }>; connections: Array<{ connectionId: string; displayName: string }> }>());
+    const { connectionId } = await add(shots);
+    await publish();
+    const one = (await listed()).entries.find((entry) => entry.relativePath === 'One.png')!.primaryInclusionId;
+    expect((await owner('PATCH', `/v1/sources/inclusions/${one}/metadata`, { description: 'The first view' })).status).toBe(200);
+    const serverId = (await listed()).connections[0]!.connectionId;
+
+    // Connect, disconnect, reconnect: the same folder under the same id, without another choice and without a second record.
+    registry.disconnectConnection(connectionId, true);
+    await publish();
+    expect(await registry.reconnectConnection(connectionId)).toMatchObject({ reconnected: true });
+    await publish();
+    expect((await listed()).entries.find((entry) => entry.primaryInclusionId === one)?.contextMetadata.description).toBe('The first view');
+    // Added by hand instead, it is still the same one.
+    registry.disconnectConnection(connectionId, true);
+    expect((await add(shots)).connectionId).toBe(connectionId);
+    expect(registry.listConnections({ contextId: projectId, sectionScope: 'work_space' })).toHaveLength(1);
+    // A folder that is gone asks to be chosen, and stays disconnected until then.
+    registry.disconnectConnection(connectionId, true);
+    await fs.rename(shots, `${shots} old`);
+    expect(await registry.reconnectConnection(connectionId)).toMatchObject({ reconnected: false });
+    expect(registry.listConnections({ contextId: projectId, sectionScope: 'work_space' })[0]!.state).toBe('disconnected');
+    await fs.rename(`${shots} old`, shots);
+    expect(await registry.reconnectConnection(connectionId)).toMatchObject({ reconnected: true });
+    await publish();
+
+    // Its details go only after it was disconnected, and only with Full access.
+    expect((await owner('POST', `/v1/sources/connections/${serverId}/forget`)).status).toBe(412);
+    expect(() => registry.forgetSource(connectionId)).toThrow(/Disconnect the folder first/);
+    registry.disconnectConnection(connectionId, true);
+    await publish();
+    expect((await writer('POST', `/v1/sources/connections/${serverId}/forget`)).status).toBe(403);
+    storage.forgetSource(connectionId);
+    await publish();
+    expect([...kept.keys(), ...waiting]).toEqual([]);
+    const left = async (table: string, column: string, id: string) => (await db.query(`SELECT 1 FROM ${table} WHERE ${column} = $1`, [id])).rows.length;
+    expect(await Promise.all([left('storage_connections', 'id', serverId), left('source_inclusions', 'connection_id', serverId), left('section_file_contexts', 'inclusion_id', one)])).toEqual([0, 0, 0]);
+    expect((await listed()).connections).toEqual([]);
+    expect(await fs.readFile(path.join(shots, 'One.png'), 'utf8')).toBe(shots);
+
+    // Another folder, and the same one once more, both start afresh.
+    await add(papers); await add(shots);
+    await publish();
+    const now = await listed();
+    expect(now.connections.map((conn) => conn.displayName).sort()).toEqual(['Papers', 'Screenshots']);
+    expect(now.connections.map((conn) => conn.connectionId)).not.toContain(serverId);
+    expect(now.entries.filter((entry) => entry.contextMetadata?.description)).toEqual([]);
   });
 
   it('takes folder contents only from the person who added the folder, and only from inside it', async () => {

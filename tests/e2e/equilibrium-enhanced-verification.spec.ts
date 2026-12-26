@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { openTab, openModule } from './adaptive-ui-helpers';
+import { openAccountMenu, enterWorkspace, openTab, openModule } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -52,9 +52,9 @@ async function capture(
 async function signUpStudioOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/?theme=minimal');
   await page.getByTestId('entry-tab-signup').click();
+  await page.getByLabel('Full name').fill('Nora Lind');
   await page.getByLabel(/^Email/i).fill(email);
   await page.locator('#cw-auth-password').fill('Equilibrium#2026!');
-  await page.getByTestId('signup-terms-checkbox').check();
   await capture(page, '01-prehome-signup-light.png', {
     screenId: 'PREHOME-SIGNUP',
     module: 'Pre-Home & Authentication',
@@ -78,7 +78,7 @@ async function signUpStudioOwner(page: Page, request: APIRequestContext, email: 
   const res = await request.get(`/__test/outbox-latest?topic=send_email_verification&recipient=${email}`);
   const { verificationToken } = (await res.json()) as { verificationToken: string };
   await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
-  await page.getByLabel(/Organisation name/i).fill(orgName);
+  await page.getByLabel('What is your studio called?').fill(orgName);
   await capture(page, '03-prehome-create-org-light.png', {
     screenId: 'PREHOME-CREATE-ORG',
     module: 'Pre-Home & Authentication',
@@ -251,7 +251,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Reload Home after seeding data
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Workspace', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'My Work', exact: true })).toBeVisible();
     await capture(page, '04-home-light-1280.png', {
       screenId: 'HOME-LIGHT',
       module: 'Global Application',
@@ -330,7 +330,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByTestId('visual-boards-home')).toBeVisible();
     await capture(page, '07-mywork-boards-home-light.png', {
       screenId: 'MYWORK-BOARDS',
-      module: 'Workspace',
+      module: 'My Work',
       route: '/my-work/boards',
       appearance: 'light',
       viewport: '1280x800',
@@ -342,7 +342,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByText('Compare charred cedar vs untreated larch weathering samples')).toBeVisible({ timeout: 8_000 }).catch(() => {});
     await capture(page, '08-mywork-visual-board-studio-light.png', {
       screenId: 'MYWORK-BOARD-STUDIO',
-      module: 'Workspace',
+      module: 'My Work',
       route: `/my-work/boards/${visualBoardId}`,
       appearance: 'light',
       viewport: '1280x800',
@@ -439,7 +439,8 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     });
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: /Account menu for/i }).click();
+    await enterWorkspace(page);
+    await openAccountMenu(page);
     await capture(page, '14b-account-menu-light.png', {
       screenId: 'GLOBAL-AVATAR-MENU',
       module: 'Global Application',
@@ -453,10 +454,10 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Ask / Search AI Conversation on Home (SpectralEdge + Violet spark + answer card)
     await page.goto('/');
-    const askInput = page.locator('.cw-composer input, .cw-composer textarea').first();
+    const askInput = page.locator('.cw-composer textarea').first();
     await askInput.fill('What timber specification is needed for Maritime Museum Pavilion?');
     await page.getByTestId('ask-search-send-btn').click();
-    await expect(page.locator('.cw-answer-card, [data-testid="ai-conversation"]').first()).toBeVisible({ timeout: 10_000 }).catch(() => {});
+    await expect(page.locator('.cw-turn').first()).toBeVisible({ timeout: 10_000 }).catch(() => {});
     await capture(page, '15-ai-conversation-light.png', {
       screenId: 'HOME-AI-CONVERSATION',
       module: 'Intelligence & Recovery',

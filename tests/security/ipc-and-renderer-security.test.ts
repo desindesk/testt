@@ -134,7 +134,7 @@ describe('Electron Renderer, Preload & IPC Security Boundaries (§40)', () => {
           sectionScope: 'work_space'
         }
       )
-    ).rejects.toThrow(/Invalid or consumed source selection capability token/);
+    ).rejects.toThrow(/Choose the file or folder again/);
 
     const ticket = (await broker.dispatch(
       DESKTOP_IPC_CHANNELS.SELECT_SOURCE_FOLDER,
@@ -236,7 +236,7 @@ describe('Electron Renderer, Preload & IPC Security Boundaries (§40)', () => {
         { senderOriginUrl: trustedOrigin },
         { preparedActionId: prepared.preparedActionId, confirmationId: prepared.confirmationId }
       )
-    ).rejects.toThrow(/already been consumed/);
+    ).rejects.toThrow(/was done already/);
 
     store.close();
     await fs.rm(tmpDir, { recursive: true, force: true });

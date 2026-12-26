@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Select } from 'antd';
 import type { ActiveMemberItem } from '@cwos/ui';
-import { Button, ConfirmDialog, SemanticBanner, formatDate } from '@cwos/ui';
+import { Button, ConfirmDialog, LearnMore, SemanticBanner, formatDate } from '@cwos/ui';
 import { webApiClient, type GovernanceSummary, type MyOwnershipRequest } from '../api/client';
 import { settingsCard } from './AccountSecurity';
 import { useReauthentication } from './Reauthentication';
@@ -111,7 +111,8 @@ export const OrganisationManagement: React.FC<{
       {status ? <div data-testid="org-management-status"><SemanticBanner tone={status.tone} announce title={status.text} /></div> : null}
 
       <section style={settingsCard} aria-labelledby="own-list">
-        <h2 id="own-list" style={{ margin: 0, fontSize: '15px' }}>Organisation ownership</h2>
+        <h2 id="own-list" style={{ margin: 0, fontSize: '15px' }}>Owners</h2>
+        <p style={{ ...muted, margin: 0 }}>An Owner can do everything an Admin can, and also add other Owners. The person you choose has to accept.</p>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, width: '100%', display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
           {owners.map((owner) => (
             <li key={owner.membershipId} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
@@ -134,7 +135,12 @@ export const OrganisationManagement: React.FC<{
           {choose(newOwner, setNewOwner, 'New Owner', isOwner)}
           <Button variant="secondary" disabled={disabled || !newOwner} onClick={() => setPending({ kind: 'add', membershipId: newOwner!, name: nameOf(newOwner!) })}>Add Owner</Button>
         </div>
-        {!isPrimaryOwner ? <Button variant="secondary" disabled={disabled} onClick={() => setPending({ kind: 'step-down' })}>Step Down as Owner</Button> : null}
+        {!isPrimaryOwner ? (
+          <>
+            <div style={muted}>Is the Primary Owner not there any more? Nobody inside the app can take over their place. <LearnMore topic="primary_owner_gone" about="a Primary Owner who is not there" /></div>
+            <div><Button variant="secondary" disabled={disabled} onClick={() => setPending({ kind: 'step-down' })}>Step Down as Owner</Button></div>
+          </>
+        ) : null}
       </section>
 
       {isPrimaryOwner ? (

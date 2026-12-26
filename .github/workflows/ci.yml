@@ -89,6 +89,50 @@ jobs:
           fi
           npx tsx scripts/doctor.ts
 
+  android-app:
+    # A test build of the phone app. It shows the web address given in CWOS_WEB_ADDRESS, and is not signed for a store.
+    name: Android app (test build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      # Maven Central refuses downloads for a while when many builds share an address. What was fetched already is kept.
+      - run: for wait in 60 180 0; do npm run android --workspace=apps/mobile && exit 0; sleep $wait; done; exit 1
+        env:
+          CWOS_WEB_ADDRESS: ${{ vars.CWOS_WEB_ADDRESS }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: creative-work-os-android-test
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+  ios-app:
+    # Proves that the iPhone app builds. It is for the simulator and not signed: a real iPhone needs an Apple Developer account.
+    name: iPhone app (simulator build)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ios --workspace=apps/mobile
+        env:
+          CWOS_WEB_ADDRESS: ${{ vars.CWOS_WEB_ADDRESS }}
+      - run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+        working-directory: apps/mobile/ios/App
+
   windows-installers:
     # Builds the unsigned Windows installers on Windows and attaches them to the run as downloadable artifacts.
     # Test builds only: production releases still need Authenticode signing (see packaging/electron-builder.yml).
@@ -109,6 +153,21 @@ jobs:
         run: npm run package:desktop
       - name: Build the Local Demo installer
         run: npm run package:desktop -- --edition=local-demo
+      - run: npx playwright install chromium
+      - name: Use the packaged app on Windows, with real folders on this computer
+        run: node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/desktop-journey.cjs
+      - name: Use the packaged app on Windows, with the same folders on a network share
+        env:
+          SHARE: '1'
+          ONLY: 'Move two files|Copy keeps both|Hide leaves|Delete from Storage asks|Gallery|Cut in one folder|A folder with|Storage that goes away|Documents:|Library: a|A Note:|A PDF'
+        run: node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/desktop-journey.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-journey-windows
+          path: audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/19-ELECTRON
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Record installer checksums
         shell: pwsh
         run: |
@@ -121,6 +180,23 @@ jobs:
             apps/desktop/release-local-demo/*Setup*.exe
             installers.sha256
           retention-days: 30
+          if-no-files-found: error
+      - name: Build Populate CWOS
+        run: npm run package:populate
+      - name: Use Populate CWOS as three people at once, on Windows
+        run: node audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/tools/populate-journey.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: populate-journey-windows
+          path: audit-output/POPULATE-CWOS
+          retention-days: 14
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: populate-cwos-installer
+          path: apps/desktop/release-populate/*Setup*.exe
+          retention-days: 14
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:

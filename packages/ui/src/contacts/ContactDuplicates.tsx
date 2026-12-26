@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Input, Radio, Select } from 'antd';
-import type { CompanyContactSummary, OrganisationRole, PersonContactSummary } from '@cwos/domain';
+import type { CompanyContactSummary, PersonContactSummary } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { showToast } from '../components/Toast';
 import { Field } from '../tasks/TaskParts';
 
 type Kind = 'person' | 'company';
@@ -16,7 +17,7 @@ export interface ContactDuplicateActions {
   onLoadSide: (kind: Kind, id: string) => Promise<MergeSide>;
   onMerge: (kind: Kind, input: { primaryContactId: string; duplicateContactId: string; resolvedFields: Record<string, string>; resolvedProjectRoles: Record<string, string> }) => Promise<void>;
 }
-const FIELD_NAMES: Record<string, string> = { name: 'Name', designation: 'Designation', description: 'Description', website: 'Website', generalEmail: 'Email', phone: 'Phone', address: 'Address' };
+const FIELD_NAMES: Record<string, string> = { name: 'Name', designation: 'Role', description: 'Description', website: 'Website', generalEmail: 'Email', phone: 'Phone', address: 'Address' };
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'That did not work. Try again.');
 
 /** Shows both Contacts side by side, asks only where they differ, and merges after a second confirmation (UX §37). */
@@ -69,27 +70,24 @@ const MergeDialog: React.FC<{ kind: Kind; primaryId: string; duplicateId: string
   );
 };
 
-/** On a Contact: every Member can report a duplicate, and Owners and Admins can merge it. */
+/** Reporting a duplicate, for every Member, and merging it, for Owners and Admins. Both start in the menu of the Contact. */
 export const DuplicateControls: React.FC<{
   kind: Kind; contact: PersonContactSummary | CompanyContactSummary; others: Array<PersonContactSummary | CompanyContactSummary>;
-  role: OrganisationRole; actions: ContactDuplicateActions; onMerged: () => void;
-}> = ({ kind, contact, others, role, actions, onMerged }) => {
-  const [mode, setMode] = useState<'flag' | 'merge' | null>(null);
+  actions: ContactDuplicateActions; onMerged: () => void;
+  /** What the menu of the Contact asked for. */
+  mode: 'flag' | 'merge' | null; onMode: (mode: null) => void;
+}> = ({ kind, contact, others, actions, onMerged, mode, onMode }) => {
   const [otherId, setOtherId] = useState<string>();
   const [reason, setReason] = useState('');
   const [merging, setMerging] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [reported, setReported] = useState(false);
-  const isAdmin = role === 'owner' || role === 'admin';
   // People at different companies are different Contacts, even with the same name.
   const options = useMemo(() => others
     .filter((o) => o.id !== contact.id && (mode === 'flag' || kind === 'company' || (o as PersonContactSummary).companyId === (contact as PersonContactSummary).companyId))
     .map((o) => ({ value: o.id, label: [o.name, 'companyName' in o ? o.companyName : ''].filter(Boolean).join(' · ') })), [others, contact, mode, kind]);
-  const close = () => { setMode(null); setOtherId(undefined); setReason(''); setError(null); };
+  const close = () => { onMode(null); setOtherId(undefined); setReason(''); setError(null); };
   return (
     <>
-      <Button variant="ghost" onClick={() => { setReported(false); setMode('flag'); }}>{reported ? 'Reported' : 'Report duplicate'}</Button>
-      {isAdmin ? <Button variant="ghost" onClick={() => setMode('merge')}>Merge duplicate…</Button> : null}
       <Dialog open={mode !== null} title={mode === 'flag' ? 'Report duplicate' : 'Merge duplicate'} onClose={close}
         description={mode === 'flag' ? 'An Owner or Admin decides whether to merge them. Nothing changes now.' : kind === 'person' ? 'Only people at the same Company can be merged.' : 'Choose the Company that is the same as this one.'}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
@@ -100,7 +98,7 @@ export const DuplicateControls: React.FC<{
             <Button variant="secondary" onClick={close}>Cancel</Button>
             <Button variant="primary" disabled={!otherId} onClick={() => {
               if (mode === 'merge') { setMerging(otherId!); close(); return; }
-              actions.onFlag(kind, contact.id, otherId!, reason.trim()).then(() => { setReported(true); close(); }, (cause: unknown) => setError(messageOf(cause)));
+              actions.onFlag(kind, contact.id, otherId!, reason.trim()).then(() => { close(); showToast('Reported. An Owner or Admin decides whether to merge them.'); }, (cause: unknown) => setError(messageOf(cause)));
             }}>{mode === 'flag' ? 'Report' : 'Compare'}</Button>
           </div>
         </div>

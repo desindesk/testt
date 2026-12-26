@@ -79,6 +79,8 @@ export interface ImageAssetPickerProps {
   canEdit: boolean;
   saving?: boolean;
   emptyHint: string;
+  /** Stands where the picture will be, such as the initials of a person. */
+  emptyMark?: React.ReactNode;
   onSave: (nextDataUrl: string | null) => Promise<void>;
   testIdPrefix: string;
 }
@@ -95,6 +97,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
   canEdit,
   saving = false,
   emptyHint,
+  emptyMark,
   onSave,
   testIdPrefix
 }) => {
@@ -207,7 +210,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
             />
           ) : (
             <span style={{ fontSize: '11px', color: 'var(--cw-text-muted)', textAlign: 'center', padding: '4px' }}>
-              None
+              {emptyMark ?? 'None'}
             </span>
           )}
         </div>
@@ -220,7 +223,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
               data-testid={`${testIdPrefix}-choose-btn`}
               onClick={() => inputRef.current?.click()}
             >
-              {processingFile ? 'Validating…' : chooseLabel}
+              {processingFile ? 'Checking…' : chooseLabel}
             </Button>
             {previewUrl ? (
               <Button

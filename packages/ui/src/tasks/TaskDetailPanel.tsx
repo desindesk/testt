@@ -1,5 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { TaskCommentRecord, TaskStatus, formatTaskDate, isTaskOverdue, validateTaskDates } from '@cwos/domain';
+import { RemindWhom, reminderPeople, whomChoices, type WhomChoice } from '../components/RemindWhom';
+import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
 import { formatDateTime } from '../components/dateTime';
 import { PopoverMenu } from '../components/Overlays';
@@ -42,6 +44,7 @@ export interface TaskReminderInput {
   relativeOffsetDays?: number;
   wallTime?: string;
   timeZone: string;
+  forMembershipIds?: string[];
 }
 
 export interface TaskDetailActions {
@@ -88,6 +91,7 @@ function reminderSummary(r: TaskReminderItem): string {
 
 export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
   const pinItem = usePinItem();
+  const recordTools = useRecordTools();
   const { details, todayIso, isOffline, isPending, members, teams, projects, onPatch } = props;
   const { task } = details;
   const perms = task.permissions;
@@ -156,6 +160,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             : []),
           ...pinItem({ kind: 'task', id: task.id, projectId: task.projectId ?? null, label: task.title }),
           ...(props.onAddToBoard && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => props.onAddToBoard!(task) }] : []),
+          ...recordTools({ kind: 'task', id: task.id, title: task.title }),
           ...(perms.canDelete ? [{ id: 'delete', label: 'Delete Task', disabled: isOffline, onSelect: props.onDelete }] : [])
         ]}
       />
@@ -170,7 +175,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
           {info}
         </Notice>
       ) : null}
-      {isPending ? <Notice kind="info">Saved on this device. It will sync when you are online.</Notice> : null}
+      {isPending ? <Notice kind="info">Saved on this device. It is sent when you are online.</Notice> : null}
 
       <InlineText
         label="Task title"
@@ -334,7 +339,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
       <div data-testid="task-reminders" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         {reminders.map((r) => (
           <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-            <span>Reminder: {reminderSummary(r)}</span>
+            <span>Reminder: {reminderSummary(r)}{reminderPeople(r)}</span>
             <Button
               variant="ghost"
               disabled={isOffline || busy}
@@ -352,6 +357,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
             hasDue={Boolean(task.dueDate)}
             busy={busy}
             onCancel={() => setAddingReminder(false)}
+            loadPeople={perms.canEditCoreFields ? async () => { const { members, teams } = await props.onLoadMentionable(task.id); return whomChoices(members, teams); } : undefined}
             onSave={(input) =>
               void run(() => props.onAddReminder(task.id, input), 'The reminder could not be saved').then(
                 (ok) => ok && setAddingReminder(false)
@@ -409,7 +415,10 @@ const ReminderForm: React.FC<{
   busy: boolean;
   onCancel: () => void;
   onSave: (input: TaskReminderInput) => void;
-}> = ({ hasStart, hasDue, busy, onCancel, onSave }) => {
+  /** Left out for someone who may only remind themselves. */
+  loadPeople?: () => Promise<WhomChoice[]>;
+}> = ({ hasStart, hasDue, busy, onCancel, onSave, loadPeople }) => {
+  const [whom, setWhom] = useState(['me']);
   const [kind, setKind] = useState<'due_date' | 'start_date' | 'fixed'>(
     hasDue ? 'due_date' : hasStart ? 'start_date' : 'fixed'
   );
@@ -422,8 +431,9 @@ const ReminderForm: React.FC<{
       aria-label="Add reminder"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(
-          kind === 'fixed'
+        onSave({
+          forMembershipIds: whom,
+          ...(kind === 'fixed'
             ? { reminderKind: 'fixed', remindAt: new Date(fixedAt).toISOString(), timeZone }
             : {
                 reminderKind: 'relative',
@@ -431,12 +441,13 @@ const ReminderForm: React.FC<{
                 relativeOffsetDays: daysBefore === 0 ? 0 : -daysBefore,
                 wallTime,
                 timeZone
-              }
-        );
+              })
+        });
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}
     >
-      <Field label="Remind me">
+      {loadPeople ? <RemindWhom load={loadPeople} value={whom} onChange={setWhom} /> : null}
+      <Field label="Remind">
         <Select value={kind} onChange={(value: string) => setKind(value as typeof kind)} style={fieldStyle}>
           {hasDue ? <Select.Option value="due_date">Relative to Due</Select.Option> : null}
           {hasStart ? <Select.Option value="start_date">Relative to Start</Select.Option> : null}

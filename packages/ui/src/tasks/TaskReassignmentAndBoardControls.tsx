@@ -99,7 +99,7 @@ export const TaskReassignmentSection: React.FC<TaskReassignmentSectionProps> = (
     if (!pendingRequest) return;
     const targetId = approvedAssigneeId ?? pendingRequest.suggestedAssigneeId ?? undefined;
     if (!targetId) {
-      message.warning('Select an eligible new assignee before approving.');
+      message.warning('Choose who gets the Task first.');
       return;
     }
     setSubmitting(true);
@@ -220,7 +220,7 @@ export const TaskReassignmentSection: React.FC<TaskReassignmentSectionProps> = (
               allowClear
               showSearch
               style={{ width: '100%', marginTop: 4 }}
-              placeholder="Select an eligible member"
+              placeholder="Choose a person"
               options={memberOptions}
               value={suggestedId}
               onChange={(v) => setSuggestedId(v)}
@@ -255,7 +255,7 @@ export const TaskReassignmentSection: React.FC<TaskReassignmentSectionProps> = (
               <Select
                 showSearch
                 style={{ width: '100%', marginTop: 4 }}
-                placeholder="Select an eligible member"
+                placeholder="Choose a person"
                 options={memberOptions}
                 value={approvedAssigneeId}
                 onChange={(v) => setApprovedAssigneeId(v)}
@@ -351,7 +351,7 @@ export const TaskBoardReferenceSection: React.FC<TaskBoardReferenceSectionProps>
         <Select
           showSearch
           style={{ width: '100%' }}
-          placeholder="Select an authorised Board"
+          placeholder="Choose a Board"
           options={eligibleBoards}
           value={selectedBoardId}
           onChange={(v) => setSelectedBoardId(v)}

@@ -7,7 +7,6 @@ import {
   Button,
   ContextualState,
   DesignSystemProvider,
-  GlobalHeader,
   HomeDestination,
   HomeHub,
   NonHomeShell,
@@ -25,7 +24,7 @@ export interface MobileAppShellProps {
   orgLifecycle?: OrganisationLifecycle;
   isOffline?: boolean;
   unreadNotificationsCount?: number;
-  onStartProviderSignIn?: (method: 'google' | 'microsoft', mode: AuthEntryIntent) => Promise<void>;
+  onStartProviderSignIn?: (method: 'google' | 'microsoft' | 'apple', mode: AuthEntryIntent) => Promise<void>;
   onSignOut?: () => Promise<void>;
   onNavigate?: (destination: HomeDestination) => void;
   onOpenNotifications?: () => void;
@@ -102,7 +101,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             onEmailChange={setEmail}
             onSwitchMode={setMode}
             onProviderContinue={(method: AuthEntryMethod) => {
-              if ((method === 'google' || method === 'microsoft') && onStartProviderSignIn) {
+              if (method !== 'email' && onStartProviderSignIn) {
                 void onStartProviderSignIn(method, mode);
               }
             }}
@@ -115,120 +114,46 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
     );
   }
 
-  const activeTopNav =
-    view === 'home'
-      ? 'home'
-      : view === 'my_work'
-        ? 'my_work'
-        : view === 'projects'
-          ? 'projects'
-          : view === 'library'
-            ? 'library'
-            : view === 'people'
-              ? 'people'
-              : view === 'contacts'
-                ? 'contacts'
-                : view === 'org_settings'
-                  ? 'org_settings'
-                  : undefined;
+  const account = {
+    appearance, onChangeAppearance: setAppearance, userDisplayName, userProviderIdentity, userEmail, userRole,
+    onOpenProfile: () => { onOpenProfile?.(); setDrawerOpen(false); setView('profile'); },
+    onOpenHelp: () => { onOpenHelp?.(); setDrawerOpen(false); setView('help'); },
+    onSignOut: () => { if (onSignOut) void onSignOut().then(() => setSignedIn(false)); else setSignedIn(false); }
+  };
+  const ask = (query: string) => { onSubmitAskSearch?.(query); setPendingQuery(query); setView('ask_search'); };
+  const reviewSubscription = () => { onReviewSubscription?.(); setDrawerOpen(false); setView('billing'); };
 
   return (
     <DesignSystemProvider appearance={appearance}>
       <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
-      <GlobalHeader
-        appearance={appearance}
-        onChangeAppearance={setAppearance}
-        orgName={orgName}
-        orgLogoUrl={orgLogoUrl}
-        showPersistentTopNav={view !== 'home'}
-        activeTopNav={activeTopNav}
-        onNavigateTopNav={(dest) => {
-          setDrawerOpen(false);
-          if (dest === 'chat') return;
-          if (dest !== 'home') onNavigate?.(dest);
-          setView(dest);
-        }}
-        isOffline={isOffline}
-        unreadNotificationsCount={unreadNotificationsCount}
-        notificationsOpen={view === 'notifications'}
-        onOpenNotifications={() => {
-          onOpenNotifications?.();
-          setDrawerOpen(false);
-          setView((prev) => (prev === 'notifications' ? 'home' : 'notifications'));
-        }}
-        userDisplayName={userDisplayName}
-        userProviderIdentity={userProviderIdentity}
-        userEmail={userEmail}
-        userRole={userRole}
-        orgLifecycle={orgLifecycle}
-        onOpenProfile={() => {
-          onOpenProfile?.();
-          setDrawerOpen(false);
-          setView('profile');
-        }}
-        onOpenHelp={() => {
-          onOpenHelp?.();
-          setDrawerOpen(false);
-          setView('help');
-        }}
-        onSignOut={() => {
-          if (onSignOut) {
-            void onSignOut().then(() => setSignedIn(false));
-          } else {
-            setSignedIn(false);
-          }
-        }}
-        onToggleMobileSidebar={() => setDrawerOpen((prev) => !prev)}
-      />
+        {view === 'home' ? (
+          <HomeHub role={userRole} orgName={orgName} orgLifecycle={orgLifecycle} userDisplayName={userDisplayName} userEmail={userEmail} isOffline={isOffline} unreadNotifications={unreadNotificationsCount} account={account}
+            onNavigate={(dest) => { onNavigate?.(dest); setView(dest); }} onReviewSubscription={reviewSubscription} onSubmit={ask} />
+        ) : (
       <NonHomeShell
         sidebarOpen={drawerOpen}
         mobile
+        orgName={orgName}
+        orgLogoUrl={orgLogoUrl}
+        account={account}
+        header={{
+          onBack: () => setView('home'), onSearch: ask, isOffline, unreadNotificationsCount, notificationsOpen: view === 'notifications',
+          onOpenNotifications: () => { onOpenNotifications?.(); setDrawerOpen(false); setView((prev) => (prev === 'notifications' ? 'home' : 'notifications')); }
+        }}
         onToggleSidebar={() => setDrawerOpen((prev) => !prev)}
         onCloseSidebar={() => setDrawerOpen(false)}
-        activeSidebarSection={view === 'my_work' ? 'tasks' : null}
-        onSelectSidebarSection={() => {
+        active={(['my_work', 'library', 'boards', 'tasks', 'schedule', 'meetings'] as const).find((place) => place === view) ?? null}
+        onNavigate={(place) => {
           setDrawerOpen(false);
-          setView('my_work');
+          if (place === 'chat') return;
+          if (place !== 'home') onNavigate?.(place);
+          setView(place);
         }}
         orgLifecycle={orgLifecycle}
         role={userRole}
-        onReviewSubscription={() => {
-          onReviewSubscription?.();
-          setView('billing');
-        }}
-        isHome={view === 'home'}
-        hideBottomAskSearch={view === 'home'}
-        onSubmitAskSearch={(query) => {
-          onSubmitAskSearch?.(query);
-          setPendingQuery(query);
-          setView('ask_search');
-        }}
+        onReviewSubscription={reviewSubscription}
+        onSubmitAskSearch={ask}
       >
-        {view === 'home' ? (
-          <HomeHub
-            role={userRole}
-            orgName={orgName}
-            orgLogoUrl={orgLogoUrl}
-            orgLifecycle={orgLifecycle}
-            userDisplayName={userDisplayName}
-            userEmail={userEmail}
-            aiAvailable={!isOffline && orgLifecycle !== 'restricted'}
-            onNavigate={(dest) => {
-              onNavigate?.(dest);
-              setView(dest);
-            }}
-            onReviewSubscription={() => {
-              onReviewSubscription?.();
-              setDrawerOpen(false);
-              setView('billing');
-            }}
-            onSubmitAskSearch={(query) => {
-              onSubmitAskSearch?.(query);
-              setPendingQuery(query);
-              setView('ask_search');
-            }}
-          />
-        ) : (
           <ContextualState
             kind={view === 'ask_search' ? 'partial' : 'empty'}
             headingLevel={1}
@@ -252,8 +177,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
               </Button>
             }
           />
-        )}
       </NonHomeShell>
+        )}
       </div>
     </DesignSystemProvider>
   );

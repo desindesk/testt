@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type {
   ChooseProjectFolderInput,
+  CloudFolder,
   CreateProjectInFolderInput,
   ExternalStorageProvider,
   StorageFolderChoice,
@@ -12,6 +13,8 @@ import type {
   StorageProvider
 } from '@cwos/desktop-contracts';
 import { DomainError } from '@cwos/domain';
+import type { CloudStorageProviderKind } from '../providers/cloud-oauth';
+import type { CloudAccounts } from './cloud-accounts';
 import type { LocalSqliteStore } from '../local-data/sqlite-store';
 import {
   SourceCapabilityRegistry,
@@ -27,6 +30,8 @@ interface SavedLocation {
   path: string;
   writable: boolean;
   lastUsedAt: string;
+  /** A signed-in cloud account. `path` is its address, not a folder of this computer. */
+  account?: boolean;
 }
 
 /** Sends one request to the CWOS API with the signed-in session. */
@@ -35,6 +40,8 @@ export type PublishRequest = (path: string, body: Record<string, unknown>) => Pr
 /** Marks a server registration that stands for one Project folder, not for a storage connection. */
 export const PROJECT_FOLDER_ACCOUNT_REF = 'project-folder';
 
+type SourcePlace = 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace';
+const CLOUD_TOP: Record<CloudStorageProviderKind, string> = { google_drive: 'root', onedrive: 'root', dropbox: '/' };
 const RECENT_LOCAL_FOLDERS = 5;
 const CONTENTS_AT_ONCE = 1000;
 const CHECK_TIMEOUT_MS = 5000;
@@ -106,7 +113,7 @@ export class ProjectStorage {
   private readonly picked = new Map<string, SavedLocation>();
   private readonly pendingChecks = new Map<string, Promise<StorageLocationState>>();
   private restoredFor: string | null = null;
-  private publishing = false;
+  private publishing: Promise<void> | null = null;
   private publishAgain = false;
   /** Something registered here changed, so the server may have to hear about it. */
   onSourcesChanged?: () => void;
@@ -114,7 +121,8 @@ export class ProjectStorage {
   constructor(
     private readonly store: LocalSqliteStore,
     private readonly registry: SourceCapabilityRegistry,
-    private readonly pickFolder: (options: { title: string; defaultPath?: string }) => Promise<string | null>
+    private readonly pickFolder: (options: { title: string; defaultPath?: string }) => Promise<string | null>,
+    private readonly cloud?: CloudAccounts
   ) {
     registry.onConnectionChanged = (connectionId) => {
       this.saveSource(connectionId);
@@ -160,6 +168,14 @@ export class ProjectStorage {
     })();
   }
 
+  /** Deletes what is known about a disconnected folder here, and remembers to ask the server for the same. */
+  forgetSource(connectionId: string): { inclusionIds: string[] } {
+    const { state, publication } = this.registry.getConnection(connectionId);
+    // Written down first, so the server is asked even when the app closes in between.
+    if (state === 'disconnected' && publication?.serverConnectionId) this.store.rememberForgotten(publication.serverConnectionId);
+    return this.registry.forgetSource(connectionId);
+  }
+
   // --- Locations ---
 
   private saved(): SavedLocation[] {
@@ -176,6 +192,7 @@ export class ProjectStorage {
 
   /** An unreachable share can block for a long time, so a location never has more than one check running. */
   private async check(location: SavedLocation, write: boolean): Promise<StorageLocationState> {
+    if (location.account) return (await this.cloud?.token(location.locationId)) ? 'connected' : 'unavailable';
     const key = `${write}:${location.path}`;
     let running = this.pendingChecks.get(key);
     if (!running) {
@@ -195,7 +212,7 @@ export class ProjectStorage {
 
   private async summary(location: SavedLocation, write = false): Promise<StorageLocationSummary> {
     const { locationId, provider, name, path: folder } = location;
-    return { locationId, provider, name, path: folder, state: await this.check(location, write) };
+    return { locationId, provider, name, path: folder, state: await this.check(location, write), ...(location.account ? { account: true } : {}) };
   }
 
   private assertCanChange(): void {
@@ -216,7 +233,8 @@ export class ProjectStorage {
     return {
       localDisk: { state: 'connected' },
       recentFolders: recentFolders.filter((item) => item.state !== 'unavailable'),
-      connections: connections.sort((a, b) => a.name.localeCompare(b.name))
+      connections: connections.sort((a, b) => a.name.localeCompare(b.name)),
+      ...(this.cloud?.offered().length ? { signInTo: this.cloud.offered() } : {})
     };
   }
 
@@ -246,6 +264,7 @@ export class ProjectStorage {
   async pickInside(locationId: string): Promise<string | null> {
     this.assertCanChange();
     const connection = this.find(locationId);
+    if (connection.account) throw new DomainError('VALIDATION_ERROR', 'Choose a folder of this account in the app.');
     if ((await this.check(connection, false)) === 'unavailable') throw new DomainError('PRECONDITION_FAILED', `${connection.name} cannot be reached now.`);
     const folder = await this.pickFolder({ title: `Choose a folder in ${connection.name}`, defaultPath: connection.path });
     if (folder) await this.assertInside(connection, folder);
@@ -256,6 +275,7 @@ export class ProjectStorage {
   async chooseFolder(input: ChooseProjectFolderInput): Promise<StorageFolderChoice> {
     this.assertCanChange();
     const connection = input.connectionId ? this.find(input.connectionId) : null;
+    if (connection?.account) throw new DomainError('VALIDATION_ERROR', 'A new Project needs a folder on this computer or on your network.');
     const folder = await this.pickFolder({
       title: input.mode === 'use_existing' ? 'Choose the Project folder' : 'Choose where to save this Project',
       defaultPath: connection?.path ?? this.saved().find((item) => item.provider === 'local_disk')?.path
@@ -289,6 +309,56 @@ export class ProjectStorage {
     return { cancelled: false, folder: await this.summary(location) };
   }
 
+  /** The provider's own page asks the person. Signing in to the same account again renews it and adds nothing. */
+  async signInToCloud(provider: CloudStorageProviderKind): Promise<StorageFolderChoice> {
+    this.assertCanChange();
+    if (!this.cloud) throw new DomainError('PRECONDITION_FAILED', 'Cloud sign-in is not available here.');
+    const fresh = crypto.randomUUID();
+    const signedIn = await this.cloud.signIn(provider, fresh);
+    if (!signedIn) return { cancelled: true };
+    const known = this.saved().find((item) => item.account && item.provider === provider && item.path === signedIn.email);
+    if (known) this.cloud.adopt(fresh, known.locationId);
+    const location: SavedLocation = { locationId: known?.locationId ?? fresh, provider, name: PROVIDER_LABEL[provider], path: signedIn.email, writable: true, lastUsedAt: new Date().toISOString(), account: true };
+    this.store.saveStorageRecord('location', location.locationId, location);
+    for (const id of this.registry.connectionsOfAccount(location.locationId)) await this.registry.observeConnection(id).catch(() => undefined);
+    return { cancelled: false, folder: await this.summary(location) };
+  }
+
+  private cloudAccount(locationId: string): SavedLocation & { provider: CloudStorageProviderKind } {
+    const found = this.find(locationId);
+    if (!found.account) throw new DomainError('VALIDATION_ERROR', 'This storage is a folder on this computer.');
+    return found as SavedLocation & { provider: CloudStorageProviderKind };
+  }
+
+  async cloudFolders(locationId: string, folderId: string): Promise<CloudFolder[]> {
+    const account = this.cloudAccount(locationId);
+    const adapter = this.cloud!.adapter(account.provider, () => locationId);
+    const folders: CloudFolder[] = [];
+    let next: string | undefined;
+    // shortcut: the first 1,000 items of one cloud folder are looked through, page further if someone keeps more in one place.
+    for (let page = 0; page < 5; page++) {
+      const answer = await adapter.listChildren!(folderId || CLOUD_TOP[account.provider], next).catch(() => { throw new DomainError('PRECONDITION_FAILED', `${account.name} did not answer. Sign in again if this stays.`); });
+      folders.push(...answer.items.filter((item) => item.isDirectory).map((item) => ({ id: item.providerObjectId, name: item.name })));
+      if (!(next = answer.nextPageToken)) break;
+    }
+    return folders.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }
+
+  /** Shows one folder of the account in a section. Its files stay where they are. */
+  async connectCloudFolder(input: { locationId: string; folderId: string; name: string; contextId: string; sectionScope: SourcePlace }): Promise<{ connectionId: string; already: boolean }> {
+    this.assertCanChange();
+    const account = this.cloudAccount(input.locationId);
+    // The whole account may hold private files, so a folder has to be named.
+    if (!input.folderId) throw new DomainError('VALIDATION_ERROR', 'Choose a folder, not the whole account.');
+    const known = this.registry.findCloudFolder(input.contextId, input.sectionScope, input.folderId);
+    if (known) return { connectionId: known, already: true };
+    const made = await this.registry.connectCloudSource({
+      contextId: input.contextId, providerKind: account.provider, rootObjectId: input.folderId, displayName: input.name, providerAccountRef: account.locationId, sectionScope: input.sectionScope,
+      scopeOwnership: input.sectionScope === 'personal_workspace' ? 'personal' : 'organisation', needsPublishing: true
+    });
+    return { connectionId: made.connectionId, already: false };
+  }
+
   async recheck(locationId: string): Promise<StorageLocationSummary> {
     const location = this.find(locationId);
     const state = await this.check(location, true);
@@ -305,6 +375,7 @@ export class ProjectStorage {
     if (location.provider === 'local_disk') {
       throw new DomainError('FORBIDDEN', 'Local Disk is built in and cannot be disconnected.');
     }
+    if (location.account) this.cloud?.signOut(locationId);
     this.store.deleteStorageRecord('location', locationId);
     return { disconnected: true };
   }
@@ -406,33 +477,42 @@ export class ProjectStorage {
    * Tells the server that a Project has a folder, so other devices can explain why it is not here.
    * Sends the folder name and never a path. Runs after a sync, and continues where it stopped.
    */
-  async publish(request: PublishRequest): Promise<void> {
+  /** One run at a time. Whoever asks while one is running waits for a full run that starts after it. */
+  publish(request: PublishRequest): Promise<void> {
     if (this.publishing) {
       this.publishAgain = true;
-      return;
+      return this.publishing;
     }
+    this.publishing = (async () => {
+      do {
+        this.publishAgain = false;
+        await this.publishOnce(request);
+      } while (this.publishAgain);
+    })().finally(() => { this.publishing = null; });
+    return this.publishing;
+  }
+
+  private async publishOnce(request: PublishRequest): Promise<void> {
     if (this.store.isLocked() || this.restoredFor !== this.sessionKey()) return;
+    for (const serverConnectionId of this.store.listForgotten()) {
+      const place = `/v1/sources/connections/${serverConnectionId}`;
+      const gone = (cause: { status?: number }) => { if (cause.status !== 404) throw cause; };
+      await request(`${place}/disconnect`, { confirmDisconnect: true }).catch(gone)
+        .then(() => request(`${place}/forget`, {}).catch(gone))
+        .then(() => this.store.serverForgot(serverConnectionId), () => undefined);
+    }
     const sources = this.registry.listPublications();
     if (!sources.length) return;
-    this.publishing = true;
     const session = this.sessionKey();
-    try {
-      const { deviceId } = this.store.getActiveSession();
-      const accepted = new Set(
-        this.store.listRecords().filter((r) => r.recordKind === 'project' && r.syncState === 'server_accepted').map((r) => r.recordId)
-      );
-      for (const source of sources.filter((item) => item.sectionScope === 'personal_workspace' || accepted.has(item.contextId))) {
-        // The person signed out while an earlier folder was sent.
-        if (this.store.isLocked() || this.restoredFor !== session) return;
-        // Whatever fails is tried again after the next sync or change. The files already work on this device.
-        await this.publishSource(source, deviceId, request).catch(() => undefined);
-      }
-    } finally {
-      this.publishing = false;
-      if (this.publishAgain) {
-        this.publishAgain = false;
-        void this.publish(request);
-      }
+    const { deviceId } = this.store.getActiveSession();
+    const accepted = new Set(
+      this.store.listRecords().filter((r) => r.recordKind === 'project' && r.syncState === 'server_accepted').map((r) => r.recordId)
+    );
+    for (const source of sources.filter((item) => ['personal_workspace', 'organisation_library'].includes(item.sectionScope) || accepted.has(item.contextId))) {
+      // The person signed out while an earlier folder was sent.
+      if (this.store.isLocked() || this.restoredFor !== session) return;
+      // Whatever fails is tried again after the next sync or change. The files already work on this device.
+      await this.publishSource(source, deviceId, request).catch(() => undefined);
     }
   }
 
@@ -456,18 +536,18 @@ export class ProjectStorage {
         const made = await request('/v1/sources', { providerKind, displayName, providerAccountRef: PROJECT_FOLDER_ACCOUNT_REF, deviceId, scopeOwnership: personal ? 'personal' : 'organisation' });
         save({ serverConnectionId: String(made.connectionId) });
       }
-      if (!progress.serverIdentityId) {
-        const made = await request('/v1/sources/identities', { providerKind, lastVerifiedName: displayName, isDirectory: isFolderRoot });
-        save({ serverIdentityId: String(made.physicalIdentityId) });
-      }
       await request('/v1/sources/inclusions', {
-        connectionId: progress.serverConnectionId, ...(personal ? {} : { projectId: contextId }), sectionScope: source.sectionScope,
-        physicalIdentityId: progress.serverIdentityId, isFolderRoot, isDirectory: isFolderRoot, displayNameSnapshot: displayName
+        connectionId: progress.serverConnectionId, ...(personal || source.sectionScope === 'organisation_library' ? {} : { projectId: contextId }), sectionScope: source.sectionScope,
+        id: source.itemId, localIdentityId: source.identityId, ...(source.sizeBytes === undefined ? {} : { sizeBytes: source.sizeBytes }), isFolderRoot, isDirectory: isFolderRoot, displayNameSnapshot: displayName
       });
       save({ done: true });
     }
     if (progress.withdrawn) {
-      await request(`${onServer()}/reconnect`, {});
+      await request(`${onServer()}/reconnect`, {}).catch((cause: { status?: number }) => {
+        // Its details were deleted in a browser meanwhile, so the server gets it as a new one.
+        if (cause.status === 404) save({ done: false, serverConnectionId: undefined, contents: undefined, withdrawn: undefined });
+        throw cause;
+      });
       save({ withdrawn: false });
     }
     // Storage that cannot be reached keeps its last known list.

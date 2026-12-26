@@ -169,6 +169,8 @@ describe('Phase 04 Backend Integration — Notifications Lifecycle, Permission-S
       })
     ).json()) as { membershipId: string };
 
+    // Joining tells the Owner that the plan grew. This test counts only its own three notices.
+    await db.query('DELETE FROM in_app_notifications WHERE org_id = $1', [org.orgId]);
     const nReadId = crypto.randomUUID();
     const nUnreadId = crypto.randomUUID();
     const nMemberUnreadId = crypto.randomUUID();

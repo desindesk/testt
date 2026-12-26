@@ -2,7 +2,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { AskSearchComposer, ComposerAttachmentsContext, type ComposerAttachments, type ComposerFile } from '@cwos/ui';
+import { AskSearchComposer, ComposerServicesContext, type ComposerAttachments, type ComposerServices } from '@cwos/ui';
 
 afterEach(cleanup);
 
@@ -13,43 +13,44 @@ const base: ComposerAttachments = {
   accept: ['.pdf', '.docx', '.xlsx', '.txt', '.png', '.jpg'],
   maxFiles: 3,
   maxFileBytes: 1000,
-  maxTotalBytes: 1500,
-  submit: vi.fn()
+  maxTotalBytes: 1500
 };
 
-const composer = (attachments: ComposerAttachments, onSubmitQuery = vi.fn()) => render(
-  <ComposerAttachmentsContext.Provider value={attachments}>
-    <AskSearchComposer variant="home" onSubmitQuery={onSubmitQuery} />
-  </ComposerAttachmentsContext.Provider>
+const composer = (attachments: ComposerAttachments, onSubmit = vi.fn(), attachFromWorkspace: ComposerServices['attachFromWorkspace'] = async () => ({ files: [], records: [] })) => render(
+  <ComposerServicesContext.Provider value={{ attachments, asks: true, suggest: async () => [], attachFromWorkspace, drafts: new Map() }}>
+    <AskSearchComposer variant="home" onSubmit={onSubmit} />
+  </ComposerServicesContext.Provider>
 );
 const menuItems = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 const choose = (testId: string, files: File[]) => fireEvent.change(screen.getByTestId(testId), { target: { files } });
 
 describe('AI & Search attachments', () => {
-  it('offers only what the platform supports: no Project or Library options without the desktop picker', () => {
+  it('offers two ways, closes on Escape, and says why when nothing can be attached', () => {
     composer(base);
-    fireEvent.click(screen.getByRole('button', { name: 'Attach files' }));
-    expect(menuItems()).toEqual(['Attach File', 'Attach Image']);
-    expect(screen.getByTestId('composer-image-input').getAttribute('accept')).toBe('.png,.jpg');
-  });
-
-  it('hides Attach Image when the AI service takes no images, and closes on Escape', () => {
-    composer({ ...base, accept: ['.pdf', '.txt'] });
-    fireEvent.click(screen.getByRole('button', { name: 'Attach files' }));
-    expect(menuItems()).toEqual(['Attach File']);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+    expect(menuItems()).toEqual(['Add files and photos', 'Attach from My Work']);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
+    cleanup();
+    composer({ ...base, enabled: false, reason: 'No AI service is set up.' });
+    fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+    for (const item of screen.getAllByRole('menuitem')) expect((item as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('attach-reason').textContent).toBe('No AI service is set up.');
   });
 
-  it('opens the picker at the Project or the Library and lists what comes back', async () => {
-    const pick = vi.fn(async (source: 'project' | 'library'): Promise<ComposerFile[]> =>
-      [{ key: source, file: new File(['abc'], source === 'library' ? 'Spec.pdf' : 'Plan.docx') }]);
-    composer({ ...base, pickFromWorkspace: pick });
-    fireEvent.click(screen.getByRole('button', { name: 'Attach files' }));
-    expect(menuItems()).toEqual(['Attach File', 'Attach Image', 'Select from Project Files', 'Select from Library']);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Select from Library' }));
-    expect(pick).toHaveBeenCalledWith('library');
-    await waitFor(() => expect(screen.getByText('PDF · 1 KB · Ready')).toBeTruthy());
+  it('takes records of the workspace by their id, once each, and sends them with the question', async () => {
+    const onSubmit = vi.fn();
+    const record = { kind: 'task', id: 't1', name: 'Order glass', about: 'Task' };
+    composer(base, onSubmit, async () => ({ files: [], records: [record] }));
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Attach from My Work' }));
+      await waitFor(() => expect(screen.getAllByText('Order glass')).toHaveLength(1));
+    }
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'When?' } });
+    fireEvent.submit(screen.getByRole('search'));
+    expect(onSubmit).toHaveBeenCalledWith('When?', { text: 'When?', files: [], records: [record] });
+    expect(screen.queryByText('Order glass')).toBeNull();
   });
 
   it('checks type, size and count before anything is sent, and removes one file at a time', () => {
@@ -68,13 +69,12 @@ describe('AI & Search attachments', () => {
   });
 
   it('sends the question with the files, then clears them', () => {
-    const submit = vi.fn();
-    const onSubmitQuery = vi.fn();
-    composer({ ...base, submit }, onSubmitQuery);
+    const onSubmit = vi.fn();
+    composer(base, onSubmit);
     choose('composer-file-input', [new File(['x'.repeat(10)], 'brief.pdf')]);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Summarise this brief' } });
     fireEvent.submit(screen.getByRole('search'));
-    expect(submit).toHaveBeenCalledWith('Summarise this brief', [expect.objectContaining({ file: expect.objectContaining({ name: 'brief.pdf' }) })]);
-    expect(onSubmitQuery).not.toHaveBeenCalled();
+    expect(onSubmit).toHaveBeenCalledWith('Summarise this brief', expect.objectContaining({ files: [expect.objectContaining({ file: expect.objectContaining({ name: 'brief.pdf' }) })] }));
+    expect(screen.queryByText('brief.pdf')).toBeNull();
   });
 });

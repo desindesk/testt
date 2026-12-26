@@ -2059,8 +2059,8 @@ export class SyncService {
       };
       await tx.query(
         `INSERT INTO section_file_contexts (
-           org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now())
+           org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at, updated_by_account_id
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now(), $9)
          ON CONFLICT (inclusion_id) DO UPDATE SET
            description = EXCLUDED.description,
            stage = EXCLUDED.stage,
@@ -2068,7 +2068,7 @@ export class SyncService {
            reference_number = EXCLUDED.reference_number,
            row_revision = EXCLUDED.row_revision,
            field_revisions = EXCLUDED.field_revisions,
-           updated_at = now()`,
+           updated_at = now(), updated_by_account_id = EXCLUDED.updated_by_account_id`,
         [
           actor.orgId,
           op.recordId,
@@ -2077,7 +2077,8 @@ export class SyncService {
           resolvedState.progress,
           resolvedState.referenceNumber,
           nextRev,
-          JSON.stringify(resolvedState.fieldRevisions)
+          JSON.stringify(resolvedState.fieldRevisions),
+          actor.accountId
         ]
       );
       return {
@@ -2143,8 +2144,8 @@ export class SyncService {
     const merged = mergeRes.mergedState;
     await tx.query(
       `INSERT INTO section_file_contexts (
-         org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now())
+         org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at, updated_by_account_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now(), $9)
        ON CONFLICT (inclusion_id) DO UPDATE SET
          description = EXCLUDED.description,
          stage = EXCLUDED.stage,
@@ -2152,7 +2153,7 @@ export class SyncService {
          reference_number = EXCLUDED.reference_number,
          row_revision = EXCLUDED.row_revision,
          field_revisions = EXCLUDED.field_revisions,
-         updated_at = now()`,
+         updated_at = now(), updated_by_account_id = EXCLUDED.updated_by_account_id`,
       [
         actor.orgId,
         op.recordId,
@@ -2161,7 +2162,8 @@ export class SyncService {
         merged.progress,
         merged.referenceNumber,
         nextRev,
-        JSON.stringify(merged.fieldRevisions)
+        JSON.stringify(merged.fieldRevisions),
+        actor.accountId
       ]
     );
     return {
@@ -2228,7 +2230,8 @@ export class SyncService {
         WHERE org_id = $1
           AND seq > $2
           AND (stream_scope = 'org_shared' OR owner_account_id = $3)
-        ORDER BY seq ASC
+        -- With the table named, or the text of the answer is sorted: 1, 10, 100, 2. A page then skips changes for good.
+        ORDER BY sync_change_log.seq ASC
         LIMIT $4`,
       [actor.orgId, sinceSeq, actor.accountId, limit + 1]
     );
@@ -2627,7 +2630,7 @@ export class SyncService {
       }
       const conflict = cRes.rows[0]!;
       if (conflict.status !== 'open') {
-        throw new DomainError('CONFLICT', 'Conflict has already been resolved');
+        throw new DomainError('CONFLICT', 'This was decided already.');
       }
       if (conflict.record_kind === 'task') {
         // Applying a local version is authorised field by field in handleTaskOperation.

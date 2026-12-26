@@ -16,7 +16,9 @@ import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
 import { EmptyState } from '../components/DesignSystemPrimitives';
-import { ArrowLeft, CopyIcon } from '../components/Icons';
+import { CopyIcon } from '../components/Icons';
+import { Facts } from '../components/StructureAndForms';
+import { FindField } from '../explorer/Explorer';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
@@ -127,8 +129,16 @@ export const Reach: React.FC<{ kind: 'phone' | 'email'; value?: string }> = ({ k
     <Button size="row" variant="ghost" aria-label={`Copy ${value}`} title="Copy" onClick={() => navigator.clipboard.writeText(value).then(() => showToast(`${value} copied`), () => showToast('It could not be copied.'))}><CopyIcon size={12} /></Button>
   </span>
 ) : null;
-const ReachList: React.FC<{ kind: 'phone' | 'email'; values: string[] }> = ({ kind, values }) =>
-  values.some(Boolean) ? <>{values.filter(Boolean).map((value) => <div key={value}><Reach kind={kind} value={value} /></div>)}</> : <>—</>;
+const reachList = (kind: 'phone' | 'email', values: string[]) =>
+  values.some(Boolean) ? values.filter(Boolean).map((value) => <div key={value}><Reach kind={kind} value={value} /></div>) : null;
+/** The address of a website that was typed by hand. Anything but a web page is no link. */
+export const webAddress = (typed: string): string | null => {
+  const text = typed.trim();
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`);
+    return text && /^https?:$/.test(url.protocol) && url.hostname.includes('.') ? url.href : null;
+  } catch { return null; }
+};
 
 const ContactRow: React.FC<{ id: string; name: string; quiet: string; archived: boolean; letter: string | null; cells: string[]; phone?: string; email?: string; onOpen: () => void }> = (p) => (
   <tr data-row={p.id} data-testid="contact-row" className="cw-task-row" id={p.letter ? `contact-letter-${p.letter}` : undefined} aria-label={p.name} onClick={p.onOpen}
@@ -214,6 +224,10 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
   const [cPhone, setCPhone] = useState('');
   const [cAddress, setCAddress] = useState('');
 
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [duplicateMode, setDuplicateMode] = useState<'flag' | 'merge' | null>(null);
+
   // Confirm dialogs
   const [confirmDelete, setConfirmDelete] = useState<{ kind: 'person' | 'company'; id: string; name: string } | null>(
     null
@@ -268,6 +282,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
   }, [editingCompany, companyModalOpen, cName, cWebsite, companies, archivedCompanies]);
 
   const openAddPerson = (preselectedCompany?: CompanyContactSummary) => {
+    setProblem(null);
     setEditingPerson(null);
     setPName('');
     setPDesignation('');
@@ -281,6 +296,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
   };
 
   const openEditPerson = (person: PersonContactSummary) => {
+    setProblem(null);
     setEditingPerson(person);
     setPName(person.name);
     setPDesignation(person.designation);
@@ -294,6 +310,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
   };
 
   const openAddCompany = () => {
+    setProblem(null);
     setEditingCompany(null);
     setCName('');
     setCDesc('');
@@ -305,6 +322,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
   };
 
   const openEditCompany = (comp: CompanyContactSummary) => {
+    setProblem(null);
     setEditingCompany(comp);
     setCName(comp.name);
     setCDesc(comp.description);
@@ -315,323 +333,133 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
     setCompanyModalOpen(true);
   };
 
+  const isManager = orgRole === 'owner' || orgRole === 'admin';
+  const open = Boolean(selectedPersonDetails || selectedCompanyDetails);
+  /** Every change ends in a result the person sees. True when it worked. */
+  const run = async (change: () => Promise<void>): Promise<boolean> => {
+    setProblem(null);
+    setBusy(true);
+    try { await change(); return true; } catch (cause) { setProblem(cause instanceof Error ? cause.message : 'That did not work. Try again.'); return false; } finally { setBusy(false); }
+  };
+  const archive = async (kind: 'person' | 'company', { id, name }: { id: string; name: string }) => {
+    const restore = () => (kind === 'person' ? onRestorePerson(id) : onRestoreCompany(id));
+    if (await run(() => (kind === 'person' ? onArchivePerson(id) : onArchiveCompany(id)))) showToast(`${name} is archived.`, restore);
+  };
+  const cardHead = (kind: 'person' | 'company', contact: { id: string; name: string; lifecycle: ContactLifecycle }, may: { archive: boolean; remove: boolean }, edit: () => void, onMerged: () => void) => (
+    <div className="cw-page-head">
+      <h1>{contact.name}</h1>
+      {contact.lifecycle === 'archived' ? <StatusPill tone="neutral">Archived</StatusPill> : null}
+      {canMutate ? (
+        <span className="cw-page-head-end">
+          <Button variant="secondary" onClick={edit}>Edit</Button>
+          <PopoverMenu triggerLabel="⋯" ariaLabel={`More actions for ${contact.name}`} items={[
+            ...(contact.lifecycle === 'archived'
+              ? [{ id: 'restore', label: 'Restore', disabled: busy, onSelect: () => void run(() => (kind === 'person' ? onRestorePerson(contact.id) : onRestoreCompany(contact.id))).then((done) => { if (done) showToast(`${contact.name} is active again.`); }) }]
+              : may.archive ? [{ id: 'archive', label: 'Archive', disabled: busy, onSelect: () => void archive(kind, contact) }] : []),
+            { id: 'report', group: 'duplicate', label: 'Report duplicate…', onSelect: () => setDuplicateMode('flag') },
+            ...(isManager ? [{ id: 'merge', group: 'duplicate', label: 'Merge duplicate…', onSelect: () => setDuplicateMode('merge') }] : []),
+            ...(may.remove ? [{ id: 'delete', group: 'delete', label: 'Delete Permanently…', danger: true, onSelect: () => setConfirmDelete({ kind, id: contact.id, name: contact.name }) }] : [])
+          ]} />
+          <DuplicateControls kind={kind} contact={contact as PersonContactSummary | CompanyContactSummary} others={kind === 'person' ? people : companies} actions={duplicates} onMerged={onMerged} mode={duplicateMode} onMode={setDuplicateMode} />
+        </span>
+      ) : null}
+    </div>
+  );
+  const projectList = (links: Array<{ associationId: string; projectId: string; projectName: string; projectRole: string }>) => (
+    <>
+      <h2 style={{ margin: 0, fontSize: 14 }}>Projects</h2>
+      {links.length === 0 ? <p>Not in any Project you can open. Add {selectedPersonDetails ? 'them' : 'it'} under More, Contacts in a Project.</p> : (
+        <div className="cw-person-list">
+          {links.map((link) => (
+            <button key={link.associationId} type="button" className="cw-person-row" onClick={() => onOpenProjectContacts(link.projectId)}>
+              <span className="cw-person-text"><strong>{link.projectName}</strong><span>{link.projectRole || 'Contact'}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div data-testid="org-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      {/* Header & Tabs: People (default) · Companies */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
+      {/* An open Contact has the page to itself. The path and Back lead to the list. */}
+      {open ? null : (
+        <div className="cw-page-head">
           <h1>Contacts</h1>
-          <SegmentedControl
-            ariaLabel="Contacts directory tabs"
-            value={activeTab}
-            onChange={setActiveTab}
-            options={[
-              { id: 'people', label: 'People' },
-              { id: 'companies', label: 'Companies' }
-            ]}
-          />
+          <SegmentedControl ariaLabel="Contacts directory tabs" value={activeTab} onChange={setActiveTab} options={[{ id: 'people', label: 'People' }, { id: 'companies', label: 'Companies' }]} />
+          <FindField label={activeTab === 'people' ? 'Search people' : 'Search Companies'} value={searchQuery} onChange={setSearchQuery} />
+          <span className="cw-page-head-end">
+            <SegmentedControl mode="group" ariaLabel="Contacts lifecycle filter" value={viewLifecycle} onChange={setViewLifecycle} options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived' }]} />
+            {!canMutate ? null : activeTab === 'people'
+              ? <Button variant="primary" data-testid="add-person-contact-btn" onClick={() => openAddPerson()}>+ Add Person</Button>
+              : <Button variant="primary" data-testid="add-company-contact-btn" onClick={openAddCompany}>+ Add Company</Button>}
+          </span>
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-          <SegmentedControl
-            mode="group"
-            ariaLabel="Contacts lifecycle filter"
-            value={viewLifecycle}
-            onChange={setViewLifecycle}
-            options={[
-              { id: 'active', label: 'Active' },
-              { id: 'archived', label: 'Archived' }
-            ]}
-          />
-          {canMutate ? (
-            activeTab === 'people' ? (
-              <Button variant="primary" data-testid="add-person-contact-btn" onClick={() => openAddPerson()}>
-                + Add Person
-              </Button>
-            ) : (
-              <Button variant="primary" data-testid="add-company-contact-btn" onClick={openAddCompany}>
-                + Add Company
-              </Button>
-            )
-          ) : null}
-        </div>
-      </div>
-
-      {/* Search */}
-      <Input
-        type="search"
-        aria-label="Search Contacts"
-        placeholder={activeTab === 'people' ? 'Search by name, role, company, phone or email' : 'Search Companies'}
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        style={{ maxWidth: '420px', fontSize: '13px' }}
-      />
-
-      {/* Person Details View */}
-      {canMutate && !selectedPersonDetails && !selectedCompanyDetails && (orgRole === 'owner' || orgRole === 'admin') ? (
+      )}
+      {problem && !personModalOpen && !companyModalOpen ? <p role="alert" className="cw-error-text">{problem}</p> : null}
+      {canMutate && !open && isManager ? (
         <DuplicateReports actions={duplicates} onMerged={onClearSelection}
           nameOf={(kind, id) => (kind === 'person' ? [...people, ...archivedPeople] : [...companies, ...archivedCompanies]).find((c) => c.id === id)?.name ?? null} />
       ) : null}
-      {selectedPersonDetails ? (
-        <div
-          data-testid="person-contact-details"
-          style={{
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-lg)',
-            padding: 'var(--cw-space-5)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--cw-space-4)'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-              <Button variant="ghost" onClick={onClearSelection}>
-                <ArrowLeft size={14} /> Contacts
-              </Button>
-              <h2 className="cw-page-title">{selectedPersonDetails.person.name}</h2>
-              {selectedPersonDetails.person.lifecycle === 'archived' ? (
-                <StatusPill tone="neutral">Archived</StatusPill>
-              ) : null}
+      {selectedPersonDetails ? (() => {
+        const { person, projectsAssociated, totalDirectProjectLinks } = selectedPersonDetails;
+        const about = { actorRole: orgRole, contactKind: 'person' as const, directProjectLinkCount: totalDirectProjectLinks };
+        return (
+          <div data-testid="person-contact-details" className="cw-settings-card cw-settings-page">
+            {cardHead('person', person, { archive: evaluateContactArchiveEligibility(about).allowed, remove: evaluateContactPermanentDeleteEligibility(about).allowed }, () => openEditPerson(person), () => void onSelectPerson(person.id))}
+            <Facts rows={[
+              ['Role', person.designation],
+              ['Company', person.companyId ? <>
+                <AntButton type="link" onClick={() => void onSelectCompany(person.companyId!)}>{person.companyName}</AntButton>
+                {person.companyLifecycle === 'archived' ? <> <StatusPill tone="neutral">Archived</StatusPill></> : null}
+              </> : null],
+              ['Phone', reachList('phone', person.phones)],
+              ['Email', reachList('email', person.emails)]
+            ]} />
+            {!person.phones.some(Boolean) && !person.emails.some(Boolean) ? <p>No phone or email yet.{canMutate ? ' Choose Edit to add them.' : ''}</p> : null}
+            {projectList(projectsAssociated)}
+          </div>
+        );
+      })() : selectedCompanyDetails ? (() => {
+        const { company, linkedPeople, projectsAssociated, totalDirectProjectLinks } = selectedCompanyDetails;
+        const about = { actorRole: orgRole, contactKind: 'company' as const, directProjectLinkCount: totalDirectProjectLinks, linkedPeopleCount: linkedPeople.length };
+        const site = webAddress(company.website);
+        return (
+          <div data-testid="company-contact-details" className="cw-settings-card cw-settings-page">
+            {cardHead('company', company, { archive: evaluateContactArchiveEligibility(about).allowed, remove: evaluateContactPermanentDeleteEligibility(about).allowed }, () => openEditCompany(company), () => void onSelectCompany(company.id))}
+            <Facts rows={[
+              ['Description', company.description],
+              ['Website', site ? <a href={site} target="_blank" rel="noopener noreferrer">{company.website}</a> : company.website],
+              ['Phone', reachList('phone', [company.phone])],
+              ['Email', reachList('email', [company.generalEmail])],
+              ['Address', company.address]
+            ]} />
+            {!company.phone && !company.generalEmail && !company.website ? <p>No phone, email or website yet.{canMutate ? ' Choose Edit to add them.' : ''}</p> : null}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 14 }}>People</h2>
+              {canMutate && company.lifecycle === 'active' ? <Button variant="secondary" onClick={() => openAddPerson(company)}>+ Add Person</Button> : null}
             </div>
-            {canMutate ? (
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                <Button variant="secondary" onClick={() => openEditPerson(selectedPersonDetails.person)}>
-                  Edit
-                </Button>
-                <DuplicateControls kind="person" contact={selectedPersonDetails.person} others={people} role={orgRole} actions={duplicates} onMerged={() => void onSelectPerson(selectedPersonDetails.person.id)} />
-                {selectedPersonDetails.person.lifecycle === 'archived' ? (
-                  <Button variant="secondary" onClick={() => void onRestorePerson(selectedPersonDetails.person.id)}>
-                    Restore
-                  </Button>
-                ) : evaluateContactArchiveEligibility({
-                    actorRole: orgRole,
-                    contactKind: 'person',
-                    directProjectLinkCount: selectedPersonDetails.totalDirectProjectLinks
-                  }).allowed ? (
-                  <Button variant="ghost" onClick={() => void onArchivePerson(selectedPersonDetails.person.id)}>
-                    Archive
-                  </Button>
-                ) : null}
-                {evaluateContactPermanentDeleteEligibility({
-                  actorRole: orgRole,
-                  contactKind: 'person',
-                  directProjectLinkCount: selectedPersonDetails.totalDirectProjectLinks
-                }).allowed ? (
-                  <PopoverMenu triggerLabel="⋯" ariaLabel={`More actions for ${selectedPersonDetails.person.name}`} items={[
-                    { id: 'delete', label: 'Delete Permanently…', onSelect: () => setConfirmDelete({ kind: 'person', id: selectedPersonDetails.person.id, name: selectedPersonDetails.person.name }) }
-                  ]} />
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-
-          <dl style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: '8px 12px', margin: 0, fontSize: '13px' }}>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Designation</dt>
-            <dd style={{ margin: 0 }}>{selectedPersonDetails.person.designation || '—'}</dd>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Company</dt>
-            <dd style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-              {selectedPersonDetails.person.companyId ? (
-                <>
-                  <AntButton type="text" onClick={() => void onSelectCompany(selectedPersonDetails.person.companyId!)}>
-                    {selectedPersonDetails.person.companyName}
-                  </AntButton>
-                  {selectedPersonDetails.person.companyLifecycle === 'archived' ? (
-                    <StatusPill tone="neutral">Archived</StatusPill>
-                  ) : null}
-                </>
-              ) : (
-                '—'
-              )}
-            </dd>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Email</dt>
-            <dd style={{ margin: 0 }}><ReachList kind="email" values={selectedPersonDetails.person.emails} /></dd>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Phone</dt>
-            <dd style={{ margin: 0 }}><ReachList kind="phone" values={selectedPersonDetails.person.phones} /></dd>
-          </dl>
-
-          <div>
-            <h3 style={{ margin: '0 0 8px', fontSize: '14px' }}>Projects Associated</h3>
-            {selectedPersonDetails.projectsAssociated.length === 0 ? (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>No direct Project associations.</p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {selectedPersonDetails.projectsAssociated.map((link) => (
-                  <button
-                    key={link.associationId}
-                    type="button"
-                    onClick={() => onOpenProjectContacts(link.projectId)}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '8px 10px',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      border: '1px solid var(--cw-border-subtle)',
-                      background: 'var(--cw-bg-canvas)',
-                      cursor: 'pointer',
-                      font: 'inherit',
-                      fontSize: '13px'
-                    }}
-                  >
-                    <strong>{link.projectName}</strong>
-                    <span style={{ color: 'var(--cw-text-secondary)' }}>{link.projectRole || 'Project Contact'}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : selectedCompanyDetails ? (
-        /* Company Details View */
-        <div
-          data-testid="company-contact-details"
-          style={{
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-lg)',
-            padding: 'var(--cw-space-5)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--cw-space-4)'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-              <Button variant="ghost" onClick={onClearSelection}>
-                <ArrowLeft size={14} /> Contacts
-              </Button>
-              <h2 className="cw-page-title">{selectedCompanyDetails.company.name}</h2>
-              {selectedCompanyDetails.company.lifecycle === 'archived' ? (
-                <StatusPill tone="neutral">Archived</StatusPill>
-              ) : null}
-            </div>
-            {canMutate ? (
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                {selectedCompanyDetails.company.lifecycle === 'active' ? (
-                  <Button
-                    variant="secondary"
-                    onClick={() => openAddPerson(selectedCompanyDetails.company)}
-                  >
-                    + Add Person
-                  </Button>
-                ) : null}
-                <Button variant="secondary" onClick={() => openEditCompany(selectedCompanyDetails.company)}>
-                  Edit
-                </Button>
-                <DuplicateControls kind="company" contact={selectedCompanyDetails.company} others={companies} role={orgRole} actions={duplicates} onMerged={() => void onSelectCompany(selectedCompanyDetails.company.id)} />
-                {selectedCompanyDetails.company.lifecycle === 'archived' ? (
-                  <Button variant="secondary" onClick={() => void onRestoreCompany(selectedCompanyDetails.company.id)}>
-                    Restore
-                  </Button>
-                ) : evaluateContactArchiveEligibility({
-                    actorRole: orgRole,
-                    contactKind: 'company',
-                    directProjectLinkCount: selectedCompanyDetails.totalDirectProjectLinks,
-                    linkedPeopleCount: selectedCompanyDetails.linkedPeople.length
-                  }).allowed ? (
-                  <Button variant="ghost" onClick={() => void onArchiveCompany(selectedCompanyDetails.company.id)}>
-                    Archive
-                  </Button>
-                ) : null}
-                {evaluateContactPermanentDeleteEligibility({
-                  actorRole: orgRole,
-                  contactKind: 'company',
-                  directProjectLinkCount: selectedCompanyDetails.totalDirectProjectLinks,
-                  linkedPeopleCount: selectedCompanyDetails.linkedPeople.length
-                }).allowed ? (
-                  <PopoverMenu triggerLabel="⋯" ariaLabel={`More actions for ${selectedCompanyDetails.company.name}`} items={[
-                    { id: 'delete', label: 'Delete Permanently…', onSelect: () => setConfirmDelete({ kind: 'company', id: selectedCompanyDetails.company.id, name: selectedCompanyDetails.company.name }) }
-                  ]} />
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-
-          <dl style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: '8px 12px', margin: 0, fontSize: '13px' }}>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Description</dt>
-            <dd style={{ margin: 0 }}>{selectedCompanyDetails.company.description || '—'}</dd>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Website</dt>
-            <dd style={{ margin: 0 }}>{selectedCompanyDetails.company.website || '—'}</dd>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>General email</dt>
-            <dd style={{ margin: 0 }}><ReachList kind="email" values={[selectedCompanyDetails.company.generalEmail]} /></dd>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Phone</dt>
-            <dd style={{ margin: 0 }}><ReachList kind="phone" values={[selectedCompanyDetails.company.phone]} /></dd>
-            <dt style={{ color: 'var(--cw-text-secondary)' }}>Address</dt>
-            <dd style={{ margin: 0 }}>{selectedCompanyDetails.company.address || '—'}</dd>
-          </dl>
-
-          <div>
-            <h3 style={{ margin: '0 0 8px', fontSize: '14px' }}>People</h3>
-            {selectedCompanyDetails.linkedPeople.length === 0 ? (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>No People linked to this Company.</p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {selectedCompanyDetails.linkedPeople.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => void onSelectPerson(p.id)}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '8px 10px',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      border: '1px solid var(--cw-border-subtle)',
-                      background: 'var(--cw-bg-canvas)',
-                      cursor: 'pointer',
-                      font: 'inherit',
-                      fontSize: '13px'
-                    }}
-                  >
-                    <span>
-                      <strong>{p.name}</strong>
-                      {p.designation ? ` · ${p.designation}` : ''}
-                    </span>
+            {linkedPeople.length === 0 ? <p>Nobody from this Company yet.</p> : (
+              <div className="cw-person-list">
+                {linkedPeople.map((p) => (
+                  <button key={p.id} type="button" className="cw-person-row" onClick={() => void onSelectPerson(p.id)}>
+                    <span className="cw-person-text"><strong>{p.name}</strong>{p.designation ? <span>{p.designation}</span> : null}</span>
                     {p.lifecycle === 'archived' ? <StatusPill tone="neutral">Archived</StatusPill> : null}
                   </button>
                 ))}
               </div>
             )}
+            {projectList(projectsAssociated)}
           </div>
-
-          <div>
-            <h3 style={{ margin: '0 0 8px', fontSize: '14px' }}>Projects Associated</h3>
-            {selectedCompanyDetails.projectsAssociated.length === 0 ? (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>No direct Project associations.</p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {selectedCompanyDetails.projectsAssociated.map((link) => (
-                  <button
-                    key={link.associationId}
-                    type="button"
-                    onClick={() => onOpenProjectContacts(link.projectId)}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '8px 10px',
-                      borderRadius: 'var(--cw-radius-sm)',
-                      border: '1px solid var(--cw-border-subtle)',
-                      background: 'var(--cw-bg-canvas)',
-                      cursor: 'pointer',
-                      font: 'inherit',
-                      fontSize: '13px'
-                    }}
-                  >
-                    <strong>{link.projectName}</strong>
-                    <span style={{ color: 'var(--cw-text-secondary)' }}>{link.projectRole || 'Project Contact'}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (activeTab === 'people' ? visiblePeople : visibleCompanies).length === 0 ? (
+        );
+      })()
+ : (activeTab === 'people' ? visiblePeople : visibleCompanies).length === 0 ? (
         loadState !== 'ready' ? <ListStatus state={loadState} label="Contacts" rowHeight={44} onRetry={onReload} />
           : searchQuery.trim() ? <EmptyState title="No Contact matches" description={`Nothing found for “${searchQuery.trim()}”.`} action={<Button onClick={() => setSearchQuery('')}>Clear search</Button>} />
             : viewLifecycle === 'archived' ? <EmptyState title="No archived Contacts" description="Contacts you archive are kept here and can be restored." />
-              : <EmptyState title={activeTab === 'people' ? 'No people yet' : 'No Companies yet'} description="Keep clients, consultants and suppliers here, with their phone and email."
-                  action={canMutate ? <Button variant="primary" onClick={() => (activeTab === 'people' ? openAddPerson() : openAddCompany())}>{activeTab === 'people' ? 'Add Person' : 'Add Company'}</Button> : undefined} />
+              : <EmptyState title={activeTab === 'people' ? 'No people yet' : 'No Companies yet'} description={canMutate ? activeTab === 'people' ? 'Clients, consultants and suppliers, with their phone and email.' : 'The firms your Contacts work for.' : 'Someone in your studio has to add them first.'}
+                  action={canMutate ? <Button variant="primary" onClick={() => (activeTab === 'people' ? openAddPerson() : openAddCompany())}>{activeTab === 'people' ? '+ Add Person' : '+ Add Company'}</Button> : undefined}
+ />
       ) : (
         <div className="cw-contact-list">
           <div {...keys} style={{ flex: 1, minWidth: 0 }}>
@@ -668,11 +496,12 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
 
       {/* Structured Add / Edit Person Dialog (Save / Cancel + Provisional Company + Duplicate Suggestions) */}
       {personModalOpen ? (
-      <SidePanel title={editingPerson ? 'Edit Person' : 'New Person'} testId="contact-panel" onClose={() => { setPersonModalOpen(false); setProvisionalCompany(null); setCreatingProvisionalComp(false); }} dirty={pName !== (editingPerson?.name ?? '') || (!editingPerson && Boolean(pEmailsText || pPhonesText || pDesignation))}>
+      <SidePanel title={editingPerson ? 'Edit Person' : 'New Person'} testId="contact-panel" onClose={() => { setPersonModalOpen(false); setProvisionalCompany(null); setCreatingProvisionalComp(false); }} dirty={pName !== (editingPerson?.name ?? '') || pDesignation !== (editingPerson?.designation ?? '') || pEmailsText !== (editingPerson?.emails.join(', ') ?? '') || pPhonesText !== (editingPerson?.phones.join(', ') ?? '')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
             Everyone in your Organisation sees this Contact.
           </p>
+          {problem ? <p role="alert" className="cw-error-text">{problem}</p> : null}
 
           {creatingProvisionalComp ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px', background: 'var(--cw-bg-subtle)', borderRadius: 'var(--cw-radius-md)' }}>
@@ -803,7 +632,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
 
               {editingPerson && pCompanyId !== editingPerson.companyId ? (
                 <div style={{ fontSize: '12px', color: 'var(--cw-status-warning)' }}>
-                  Changing Company updates this Contact's existing Project display. For a career move to a new employer, create a new Person Contact instead.
+                  The new Company shows in every Project this person is in. If they changed jobs, add them as a new person instead.
                 </div>
               ) : null}
 
@@ -838,7 +667,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                   {personDuplicates.map((s) => (
                     <div key={s.candidate.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
                       <span>
-                        <strong>{s.candidate.name}</strong> — {s.reason}
+                        <strong>{s.candidate.name}</strong> ({s.reason})
                       </span>
                       <Button
                         variant="secondary"
@@ -866,7 +695,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={!pName.trim()}
+                  disabled={!pName.trim() || busy}
                   onClick={async () => {
                     const emails = pEmailsText
                       .split(',')
@@ -876,7 +705,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                       .split(',')
                       .map((s) => s.trim())
                       .filter(Boolean);
-                    if (editingPerson) {
+                    const saved = await run(async () => { if (editingPerson) {
                       await onUpdatePerson(editingPerson.id, {
                         name: pName.trim(),
                         designation: pDesignation.trim(),
@@ -894,7 +723,10 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                         emails,
                         phones
                       });
-                    }
+                    } });
+                    // What was typed stays when it could not be saved.
+                    if (!saved) return;
+                    showToast(`${pName.trim()} is saved.`);
                     setPersonModalOpen(false);
                     setProvisionalCompany(null);
                   }}
@@ -910,11 +742,12 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
 
       {/* Structured Add / Edit Company Dialog */}
       {companyModalOpen ? (
-      <SidePanel title={editingCompany ? 'Edit Company' : 'New Company'} testId="contact-panel" onClose={() => setCompanyModalOpen(false)} dirty={cName !== (editingCompany?.name ?? '')}>
+      <SidePanel title={editingCompany ? 'Edit Company' : 'New Company'} testId="contact-panel" onClose={() => setCompanyModalOpen(false)} dirty={[[cName, editingCompany?.name], [cDesc, editingCompany?.description], [cWebsite, editingCompany?.website], [cEmail, editingCompany?.generalEmail], [cPhone, editingCompany?.phone], [cAddress, editingCompany?.address]].some(([now, before]) => now !== (before ?? ''))}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
             Everyone in your Organisation sees this Contact.
           </p>
+          {problem ? <p role="alert" className="cw-error-text">{problem}</p> : null}
           <Field label="Company name *"><Input
             type="text"
             aria-label="Company Name"
@@ -962,7 +795,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
               variant="primary"
               disabled={!cName.trim()}
               onClick={async () => {
-                if (editingCompany) {
+                const saved = await run(async () => { if (editingCompany) {
                   await onUpdateCompany(editingCompany.id, {
                     name: cName.trim(),
                     description: cDesc.trim(),
@@ -981,7 +814,9 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                     phone: cPhone.trim(),
                     address: cAddress.trim()
                   });
-                }
+                } });
+                if (!saved) return;
+                showToast(`${cName.trim()} is saved.`);
                 setCompanyModalOpen(false);
               }}
             >
@@ -996,18 +831,16 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
       <ConfirmDialog
         open={Boolean(confirmDelete)}
         title={`Permanently delete "${confirmDelete?.name ?? ''}"?`}
-        consequence="This unused Contact will be permanently deleted from the Organisation directory. This action cannot be undone."
+        consequence="It is in no Project. It is deleted for everyone, and you cannot undo this."
         confirmLabel="Delete Permanently"
         destructive
         onCancel={() => setConfirmDelete(null)}
         onConfirm={async () => {
           if (!confirmDelete) return;
-          if (confirmDelete.kind === 'person') {
-            await onDeletePerson(confirmDelete.id);
-          } else {
-            await onDeleteCompany(confirmDelete.id);
-          }
+          const { kind, id, name } = confirmDelete;
           setConfirmDelete(null);
+          if (!(await run(() => (kind === 'person' ? onDeletePerson(id) : onDeleteCompany(id))))) return;
+          showToast(`${name} is deleted.`);
           onClearSelection();
         }}
       />

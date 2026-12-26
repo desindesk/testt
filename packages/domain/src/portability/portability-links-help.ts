@@ -305,7 +305,7 @@ export const MVP_HELP_GUIDES: readonly HelpGuideArticle[] = [
     audience: 'member',
     publicSignedOutVisible: true,
     summary:
-      'Use Workspace for your own files outside Projects, and for your Boards, Tasks, Schedule, Meetings and Reminders. All Projects are on the Projects page.',
+      'Use My Work for your Projects and for your own files outside them. Boards, Tasks, Schedule, Meetings and Chat are in the sidebar.',
     version: '1.0'
   },
   {

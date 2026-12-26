@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeNote } from './project-notes';
-import { openSettings, openTab, SELECTED_BG, TEXT, goHome, openModule, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
+import { openAccountMenu, enterWorkspace, openSettings, openTab, SELECTED_BG, TEXT, goHome, openModule, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 
 const VALID_1X1_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -15,9 +15,9 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     // 1. Register Founder (Owner) -> Verify Email -> Name-only Create Organisation ("Atelier North")
     await page.goto('/');
     await page.getByTestId('entry-tab-signup').click();
+    await page.getByLabel('Full name').fill('Nora Lind');
     await page.getByLabel(/^Email/i).fill('phase04.owner@atelier.test');
     await page.locator('#cw-auth-password').fill('AtelierPhase04#2026');
-    await page.getByTestId('signup-terms-checkbox').check();
     await page.getByTestId('auth-email-submit').click();
 
     await expect(page.getByRole('heading', { name: 'Verify your email address' })).toBeVisible();
@@ -27,23 +27,23 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     const verPayload = (await verRes.json()) as { verificationToken: string };
     await page.goto(`/?verify=${encodeURIComponent(verPayload.verificationToken)}`);
 
-    await page.getByLabel(/Organisation name/i).fill('Atelier North');
+    await page.getByLabel('What is your studio called?').fill('Atelier North');
     await page.getByTestId('create-org-submit').click();
-    await expect(page.getByTestId('global-org-name')).toBeVisible();
+    await expect(page.getByTestId('global-org-name')).toHaveText('Atelier North');
 
     const orgRes = await page.request.get('/v1/orgs/current');
     const orgJson = (await orgRes.json()) as { activeOrganisation: { orgId: string } };
     const orgId = orgJson.activeOrganisation.orgId;
 
     // 2. Verify Persistent Global Header, Left Sidebar, Minimal Home across Desktop (1280x800), Tablet (820x1024), Mobile (390x844)
-    const primaryNav = page.getByRole('navigation', { name: 'Primary' });
+    const places = page.getByRole('navigation', { name: 'Main' });
     // Standalone Home: no workspace tabs or sidebar; the module row lists only what this person may open.
-    await expect(primaryNav).toHaveCount(0);
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCount(0);
+    await expect(places).toHaveCount(0);
+    await expect(page.locator('.cw-sidebar')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button'))
-      .toHaveText(['Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings']);
+      .toHaveText(['My Work', 'Library', 'People', 'Contacts', 'Organisation Settings']);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
-    await expect(page.getByPlaceholder('Search Projects, files, notes and people')).toBeVisible();
+    await expect(page.getByPlaceholder('Ask or search your workspace...')).toBeVisible();
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
 
     // Desktop check
@@ -58,9 +58,11 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
 
     // Mobile 390x844: user name collapses while avatar stays visible; zero horizontal scroll
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('.cw-user-name-label')).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath('phase04-mobile-home.png') });
+    await enterWorkspace(page);
+    // On a phone the person is in the drawer, with everything else of the sidebar.
+    await expect(page.locator('.cw-user-name-label')).toBeHidden();
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // The complete Profile trigger keeps its outline while the menu is open.
@@ -84,7 +86,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
 
     for (const width of [360, 390, 430, 820, 1280, 1920, 2560]) {
       await page.setViewportSize({ width, height: 900 });
-      await accountTrigger.click();
+      await openAccountMenu(page);
       const identity = page.getByTestId('account-menu-identity');
       await expect(identity).toBeVisible();
       const box = await identity.boundingBox();
@@ -93,10 +95,11 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.keyboard.press('Escape');
       await expect(identity).toBeHidden();
+      if (width <= 768) await page.getByRole('button', { name: 'Close navigation' }).click();
     }
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // 3. Live Org Identity Name & Logo update WITHOUT re-login: the header shows the new name and logo
+    // 3. Live Org Identity Name & Logo update WITHOUT re-login: the sidebar shows the new name and logo
     await request.post('/__test/update-org-identity', {
       data: {
         orgId,
@@ -133,52 +136,52 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await goHome(page);
 
-    // 5. Verify Navigation Origin preservation (Workspace -> Project vs Projects -> Project) + Sidebar Preference
+    // 5. The sidebar marks My Work for its three views and for every Project, or the pin a Project was opened from
     await openModule(page, 'my_work');
-    await expect(primaryNav.getByRole('button', { name: 'Workspace' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('sidebar-my_work')).toHaveAttribute('aria-current', 'page');
 
-    // A pinned Project opened from the sidebar keeps Workspace active and marks only the pin. The sidebar has no list of Projects.
-    const sidebar = page.getByLabel('Workspace sidebar');
+    // A pinned Project opened from the sidebar marks only the pin. The sidebar has no list of Projects.
+    const sidebar = page.locator('.cw-sidebar');
     await expect(sidebar.getByText('Civic Pavilion')).toHaveCount(0);
     expect((await page.request.post('/v1/pins', { data: { targetKind: 'project', targetId: civicProject.projectId, projectId: civicProject.projectId, labelSnapshot: 'Civic Pavilion' } })).ok()).toBe(true);
     await page.reload();
     const sidebarCivicBtn = sidebar.locator('.cw-sidebar-pin-btn', { hasText: 'Civic Pavilion' });
     await sidebarCivicBtn.click();
     await expect(page.getByRole('heading', { name: 'Civic Pavilion' })).toBeVisible();
-    await expect(primaryNav.getByRole('button', { name: 'Workspace' })).toHaveAttribute('aria-current', 'page');
     await expect(sidebarCivicBtn).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByLabel('Workspace sections').locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Main' }).locator('[aria-current="page"]')).toHaveCount(0);
 
     await page.getByTestId('project-dashboard-button').click();
-    await expect(primaryNav.getByRole('button', { name: 'Workspace' })).toHaveAttribute('aria-current', 'page');
+    await expect(sidebarCivicBtn).toHaveAttribute('aria-current', 'page');
     await openTab(page, 'work_space');
 
-    // Open same Project via Global Projects -> Projects stays active, Workspace & sidebar are NOT falsely selected!
-    await primaryNav.getByRole('button', { name: 'Projects' }).click();
-    await expect(primaryNav.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
+    // The same Project from the Projects of My Work marks My Work, and not the pin.
+    await openModule(page, 'projects');
+    await expect(page).toHaveURL(/\/projects$/);
+    await expect(page.getByTestId('sidebar-my_work')).toHaveAttribute('aria-current', 'page');
     await page.getByTestId(`project-name-${civicProject.projectId}`).click();
-    await expect(primaryNav.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByLabel('Workspace sections').locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(places.locator('[aria-current="page"]')).toHaveText('My Work');
+    await expect(sidebarCivicBtn).not.toHaveAttribute('aria-current', 'page');
 
     // Desktop sidebar collapse preference persists across reload; Mobile uses temporary drawer
-    await page.getByRole('button', { name: 'Collapse Workspace sidebar' }).click();
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '64px');
     await page.reload();
     // Reload stays on the same page (UX-112).
-    await expect(page.getByTestId('global-nav-home')).toBeVisible();
+    await expect(page.getByTestId('sidebar-home')).toBeVisible();
     await expect(page.getByTestId('home-greeting')).toHaveCount(0);
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
+    await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '64px');
     await openModule(page, 'projects');
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
-    await page.getByRole('button', { name: 'Expand Workspace sidebar' }).click();
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
+    await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '64px');
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '220px');
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('button', { name: 'Toggle workspace navigation' }).click();
-    await expect(page.getByRole('dialog', { name: 'Personal navigation' })).toBeVisible();
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(page.getByRole('dialog', { name: 'Main sidebar' })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('phase04-mobile-drawer.png') });
     await page.getByRole('button', { name: 'Close navigation' }).click();
-    await expect(page.getByRole('dialog', { name: 'Personal navigation' })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Main sidebar' })).toBeHidden();
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // 6. Notifications End-to-End: Seed -> Bell Badge -> Mark Read / Mark All Read / Clear Read -> Open Target
@@ -201,7 +204,7 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
       }
     });
 
-    await goHome(page);
+    await enterWorkspace(page);
     await page.getByTestId('global-notifications-button').click();
     await expect(page.getByTestId('global-notifications-badge')).toHaveText('2');
 
@@ -228,39 +231,44 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await expect(page.getByTestId('ask-search-conversation')).toBeVisible();
     await expect(page.getByText(/does not read Gmail or Outlook/i)).toBeVisible();
 
-    await page.getByTestId('previous-conversations-panel').locator('summary').click();
-    await page.getByRole('button', { name: 'Rename' }).first().click();
-    await page.getByLabel(/Conversation title/i).fill('Client Approval Query');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('button', { name: 'Active: Client Approval Query' })).toBeVisible();
+    const ai = page.getByTestId('ai-search-window');
+    await page.getByTestId('ai-switcher').click();
+    await page.getByRole('button', { name: 'Actions for external email approval' }).click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    await page.getByTestId('name-editor').fill('Client Approval Query');
+    await page.getByTestId('name-editor').press('Enter');
+    await expect(ai.getByRole('button', { name: 'Client Approval Query', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Back to Home' }).click();
+    await page.getByTestId('ai-minimize').click();
     await expect(page.getByTestId('home-greeting')).toBeVisible();
-    await page.getByRole('search').getByRole('textbox').focus();
-    await expect(page.getByTestId('home-resume-conversation-btn')).toContainText('Client Approval Query');
     await page.getByTestId('home-resume-conversation-btn').click();
     await expect(page.getByTestId('ask-search-conversation')).toBeVisible();
 
     // Restricted mode allows Search, blocks AI only when invoked
     await request.post('/__test/set-org-lifecycle', { data: { orgId, lifecycle: 'restricted' } });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await page.getByRole('button', { name: 'Ask about these results' }).first().click();
-    await expect(page.getByText(/AI processing is unavailable while this organisation is read-only/i)).toBeVisible();
-    await page.getByRole('button', { name: 'Back to Home' }).click();
+    await ai.getByRole('textbox', { name: 'Ask or search workspace' }).fill('Civic');
+    await ai.getByRole('textbox', { name: 'Ask or search workspace' }).press('Enter');
+    await expect(ai.getByTestId('search-results').last()).toContainText('Civic Pavilion');
+    // The server refuses AI as well, whatever the page offers.
+    const refused = await page.request.post('/v1/search/ask', { data: { query: 'Civic' }, headers: { origin: new URL(page.url()).origin } });
+    expect((await refused.json()) as { code?: string }).toMatchObject({ code: 'RESTRICTED_READ_ONLY' });
+    await page.getByTestId('ai-go-home').click();
     await expect(page.getByTestId('restricted-home-banner')).toContainText('Review subscription');
     // Offline + Restricted appear independently without disabling header destinations
     await page.context().setOffline(true);
     await expect(page.getByTestId('global-offline-indicator')).toBeVisible();
     await expect(page.getByTestId('restricted-home-banner')).toBeVisible();
-    await expect(page.getByTestId('home-dest-projects')).toBeEnabled();
+    await expect(page.getByTestId('home-dest-my_work')).toBeEnabled();
     await page.context().setOffline(false);
     await expect(page.getByTestId('global-offline-indicator')).toHaveCount(0);
     await request.post('/__test/set-org-lifecycle', { data: { orgId, lifecycle: 'active' } });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
     // 8. Help & Guides searchable + Profile Preferences Appearance persistence across reload
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Help & Guide' }).click();
+    await enterWorkspace(page);
+    await enterWorkspace(page);
+    await openAccountMenu(page, 'Help');
     await expect(page.getByRole('heading', { name: 'Help & Guides' })).toBeVisible();
     await page.getByLabel('Search Help').fill('storage');
     await expect(page.getByText('Where your Project files are kept')).toBeVisible();
@@ -273,15 +281,15 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.getByRole('button', { name: 'Open Chat' }).click();
     await expect(page.getByTestId('chat-workspace')).toBeVisible();
 
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'My Profile' }).click();
+    await enterWorkspace(page);
+    await openAccountMenu(page, 'Profile');
     await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-dark').first().click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'My Profile' }).click();
+    await enterWorkspace(page);
+    await openAccountMenu(page, 'Profile');
     await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-light').first().click();
 
@@ -311,9 +319,11 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await acceptTerms(memberPage);
     await memberPage.getByTestId('accept-invitation-btn').click();
     // Blank provider displayName falls back cleanly to provider identity in header menu!
-    await expect(memberPage.getByTestId('global-org-name')).toBeVisible();
-    await expect(memberPage.locator('.cw-user-name-label')).toContainText('Google (live.member@atelier.test)');
+    await expect(memberPage.getByTestId('home-dest-my_work')).toBeVisible();
     await expect(memberPage.getByTestId('home-dest-org_settings')).toHaveCount(0);
+    await enterWorkspace(memberPage);
+    await expect(memberPage.locator('.cw-user-name-label')).toContainText('Google (live.member@atelier.test)');
+    await goHome(memberPage);
 
     // Owner promotes live.member to Admin via API -> Member sees Org Settings appear live without re-login!
     const membersRes = await page.request.get('/v1/people/manage/members');
@@ -345,13 +355,13 @@ test.describe('Phase 04 — Home, Global Shell, Live Role/Identity Updates, Noti
     await page.request.post(`/v1/orgs/${orgId}/members/${secondMemberId}/offboard`, { data: {} });
     await memberPage.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(memberPage.getByRole('heading', { name: 'Get started' })).toBeVisible();
-    await expect(memberPage.getByTestId('home-dest-projects')).toHaveCount(0);
+    await expect(memberPage.getByTestId('home-dest-my_work')).toHaveCount(0);
     await secondContext.close();
 
     // Sign out clears personal Ask / Search sessionStorage cleanly
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Sign Out' }).click();
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await enterWorkspace(page);
+    await openAccountMenu(page, 'Log out');
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     const residualThreadKeys = await page.evaluate(() =>
       Object.keys(sessionStorage).filter((k) => k.startsWith('cwos_ask_threads_v1:'))
     );

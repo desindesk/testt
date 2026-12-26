@@ -39,13 +39,14 @@ export const ChatComposer: React.FC<{
   onDroppedHandled: () => void;
   onRemoveReference: (item: ChatShareItem) => void;
   onShareRecord: () => void;
+  onOpenUploadSettings: () => void;
   onCancelContext: () => void;
   onSend: (draft: ChatDraft) => void;
   onSaveEdit: (body: string, mentions: string[]) => Promise<void>;
   onEditLast: () => void;
 }> = ({
   api, conversationId, capabilities, participants, currentAccountId, replyTo, editing, references, dropped,
-  onDroppedHandled, onRemoveReference, onShareRecord, onCancelContext, onSend, onSaveEdit, onEditLast
+  onDroppedHandled, onRemoveReference, onShareRecord, onOpenUploadSettings, onCancelContext, onSend, onSaveEdit, onEditLast
 }) => {
   const [body, setBody] = useState(() => drafts.get(conversationId) ?? '');
   const [files, setFiles] = useState<PendingFile[]>([]);
@@ -211,12 +212,13 @@ export const ChatComposer: React.FC<{
                 <div ref={anchorPanelStart} role="menu" aria-label="Add attachment" className="cw-menu-panel">
                   <button type="button" role="menuitem" className="cw-menu-row" disabled={!uploads?.enabled} title={uploads?.reason ?? undefined}
                     onClick={() => { setMenu(null); picker.current?.click(); }}>Upload a file</button>
-                  <button type="button" role="menuitem" className="cw-menu-row" onClick={() => { setMenu(null); onShareRecord(); }}>Share from Creative Work OS</button>
+                  <button type="button" role="menuitem" className="cw-menu-row" onClick={() => { setMenu(null); onShareRecord(); }}>File, Task or Project from here</button>
                   {uploads && !uploads.enabled ? <p className="cw-menu-note">{uploads.reason}</p> : null}
+                  {uploads?.canTurnOn ? <button type="button" role="menuitem" className="cw-menu-row" onClick={() => { setMenu(null); onOpenUploadSettings(); }}>Turn on in Settings</button> : null}
                 </div>
               ) : null}
             </div>
-            <div>
+            <div className="cw-chat-emoji">
               <Button type="text" className="cw-icon-button" aria-label="Add emoji" title="Emoji" aria-haspopup="dialog" aria-expanded={menu === 'emoji'} onClick={() => setMenu(menu === 'emoji' ? null : 'emoji')}><EmojiIcon /></Button>
               {menu === 'emoji' ? (
                 <div ref={anchorPanelStart} role="dialog" aria-label="Emoji" className="cw-menu-panel cw-emoji-grid">

@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Input, Menu as AntMenu, Modal, Typography, type MenuProps } from 'antd';
 import { Button } from './Button';
 import { ChevronDown, More } from './Icons';
+import { useLeaveGuard } from './SidePanel';
 
 export interface MenuItem {
   id: string;
@@ -14,8 +15,14 @@ export interface MenuItem {
   clipboardShortcut?: 'C' | 'X' | 'V';
   /** Shown beside the label. The key itself is handled where the item is. */
   hint?: string;
+  /** What it does, under the label. For words that people mix up. */
+  note?: string;
+  /** Used seldom, so it waits behind More… at the end of the menu. Its key works all the same. */
+  seldom?: boolean;
   /** A line separates items of different groups. */
   group?: string;
+  /** A title above the first item of its group. */
+  heading?: string;
   /** The Delete key runs this item. Use it only for a removal that is safe or that asks before acting. */
   deleteShortcut?: boolean;
   testId?: string;
@@ -61,9 +68,10 @@ function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: Reac
     const hint = shortcutHint(item);
     if (result.length && item.group !== group) result.push({ type: 'divider', key: `before-${item.id}` });
     group = item.group;
+    if (item.heading) result.push({ type: 'group', key: `heading-${item.id}`, label: item.heading });
     result.push({
       key: item.id,
-      label: item.label,
+      label: item.note ? <span className="cw-menu-noted">{item.label}<small>{item.note}</small></span> : item.label,
       icon: item.icon,
       danger: item.danger,
       disabled: item.disabled,
@@ -78,6 +86,8 @@ function toAntItems(items: MenuItem[], inlineAfter?: { id: string; content: Reac
   return result;
 }
 
+const MORE_ITEMS = 'more-items';
+
 /** The official Ant Design Menu used inside every shared menu surface. */
 const SharedMenu: React.FC<{
   ariaLabel?: string;
@@ -86,21 +96,38 @@ const SharedMenu: React.FC<{
   items: MenuItem[];
   inlineAfter?: { id: string; content: React.ReactNode };
   onChoose: (item: MenuItem) => void;
-}> = ({ ariaLabel, role = 'menu', items, inlineAfter, onChoose }) => (
-  <AntMenu
-    role={role}
-    aria-label={ariaLabel}
-    mode="vertical"
-    selectable={false}
-    className="cw-shared-menu"
-    style={{ borderInlineEnd: 0, background: 'transparent' }}
-    items={toAntItems(items, inlineAfter)}
-    onClick={({ key }) => {
-      const item = items.find((candidate) => candidate.id === key);
-      if (item && !item.disabled) onChoose(item);
-    }}
-  />
-);
+  /** The menu grew, so it may need another place on the screen. */
+  onGrow?: () => void;
+}> = ({ ariaLabel, role = 'menu', items, inlineAfter, onChoose, onGrow }) => {
+  const [all, setAll] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const often = items.filter((item) => !item.seldom);
+  // One or two hidden items are not worth a further step.
+  const folded = !all && items.length - often.length > 2;
+  useLayoutEffect(() => {
+    if (!all) return;
+    onGrow?.();
+    box.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR)[often.length]?.focus({ preventScroll: true });
+  }, [all]);
+  return (
+    <div ref={box}>
+      <AntMenu
+        role={role}
+        aria-label={ariaLabel}
+        mode="vertical"
+        selectable={false}
+        className="cw-shared-menu"
+        style={{ borderInlineEnd: 0, background: 'transparent' }}
+        items={toAntItems(folded ? [...often, { id: MORE_ITEMS, group: MORE_ITEMS, label: 'More…', icon: <More size={14} />, onSelect: () => undefined }] : all ? [...often, ...items.filter((item) => item.seldom)] : items, inlineAfter)}
+        onClick={({ key }) => {
+          if (key === MORE_ITEMS) { setAll(true); return; }
+          const item = items.find((candidate) => candidate.id === key);
+          if (item && !item.disabled) onChoose(item);
+        }}
+      />
+    </div>
+  );
+};
 
 export const PopoverMenu: React.FC<{
   triggerLabel: React.ReactNode | ((open: boolean) => React.ReactNode);
@@ -117,9 +144,11 @@ export const PopoverMenu: React.FC<{
   menuWidth?: number;
   inlineAfter?: { id: string; content: React.ReactNode };
   ariaLabel: string;
-  header?: React.ReactNode;
+  /** Above the entries. A function when something in it closes the menu. */
+  header?: React.ReactNode | ((close: () => void) => React.ReactNode);
+  panelClassName?: string;
   items: MenuItem[];
-}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, triggerCurrent, disabled, inRow, align = 'end', menuWidth = 240, inlineAfter, ariaLabel, header, items }) => {
+}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, triggerCurrent, disabled, inRow, align = 'end', menuWidth = 240, panelClassName, inlineAfter, ariaLabel, header, items }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useMenuDismissal(open, () => setOpen(false));
   const menuRef = useRef<HTMLDivElement>(null);
@@ -155,8 +184,8 @@ export const PopoverMenu: React.FC<{
           : typeof triggerLabel === 'string' ? <>{triggerLabel} <ChevronDown size={11} /></> : triggerLabel}
       </Button>
       {open ? (
-        <div ref={align === 'start' ? anchorPanelStart : anchorPanelEnd} className="cw-menu-panel" style={{ position: 'absolute', width: menuWidth }}>
-          {header ? <div className="cw-menu-panel-header">{header}</div> : null}
+        <div ref={align === 'start' ? anchorPanelStart : anchorPanelEnd} className={`cw-menu-panel${panelClassName ? ` ${panelClassName}` : ''}`} style={{ position: 'absolute', width: menuWidth }}>
+          {header ? <div className="cw-menu-panel-header">{typeof header === 'function' ? header(() => setOpen(false)) : header}</div> : null}
           <div ref={menuRef} onKeyDownCapture={moveMenuFocus}>
             <SharedMenu
               ariaLabel={ariaLabel}
@@ -279,12 +308,15 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ open, x, y, ariaLabel,
     return () => { returnFocusRef.current = null; };
   }, [visible]);
 
-  useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!visible || !menu) return;
+  const place = (menu: HTMLElement) => {
     const { width, height } = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
     menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - height - 8))}px`;
+  };
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!visible || !menu) return;
+    place(menu);
     if (!menu.contains(document.activeElement)) {
       const firstItem = menu.querySelector<HTMLElement>(ITEM_SELECTOR) ?? menu.querySelector<HTMLElement>(ENTRY_SELECTOR);
       (firstItem ?? menu).focus({ preventScroll: true });
@@ -326,6 +358,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ open, x, y, ariaLabel,
     >
       {header}
       <SharedMenu
+        onGrow={() => { if (menuRef.current) place(menuRef.current); }}
         role={header ? 'group' : 'menu'}
         ariaLabel={header ? undefined : ariaLabel}
         items={items}
@@ -360,6 +393,10 @@ export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismis
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // The page behind cannot be used, so only the browser's Back button can lose what was typed. A search is no loss.
+  const [typed, setTyped] = useState(false);
+  useEffect(() => { if (!open) setTyped(false); }, [open]);
+  const { question } = useLeaveGuard(open && typed);
 
   useTemporaryOverlay(open && dismissOnOutsidePointer, {
     contains: (eventPath) => Boolean(panelRef.current && eventPath.includes(panelRef.current)),
@@ -387,7 +424,9 @@ export const Dialog: React.FC<DialogProps> = ({ open, title, description, dismis
         panel.querySelector<HTMLElement>(FIRST_FIELD)?.focus({ preventScroll: true });
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+      <div data-unsaved style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
+        onInput={({ target }) => { if (target instanceof HTMLElement && !/^search/i.test(target.getAttribute('aria-label') ?? '') && target.getAttribute('role') !== 'combobox') setTyped(true); }}>
+        {question}
         {description ? (
           <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
             {description}

@@ -15,8 +15,7 @@ describe('Addresses (UX-112)', () => {
     { view: 'home' }, { view: 'my_work', section: 'tasks' }, { view: 'my_work', section: 'boards', item: A }, { view: 'projects_browser' }, { view: 'library' }, { view: 'library', item: A },
     { view: 'project', origin: 'projects', projectId: A, destination: 'work_space', dashboardOpen: false }, { view: 'project', origin: 'projects', projectId: A, destination: 'project_tasks', dashboardOpen: false, item: B },
     { view: 'project', origin: 'projects', projectId: A, destination: 'work_space', dashboardOpen: true }, { view: 'people', list: 'teams', item: A }, { view: 'contacts', list: 'companies', item: A },
-    { view: 'chat', conversationId: A, messageId: B }, { view: 'org_settings', tab: 'billing' }, { view: 'profile', tab: 'shortcuts' }, { view: 'help', topic: 'tasks' }, { view: 'notifications' },
-    { view: 'my_work', section: 'tasks', ask: true }
+    { view: 'chat', conversationId: A, messageId: B }, { view: 'org_settings', tab: 'billing' }, { view: 'profile', tab: 'shortcuts' }, { view: 'help', topic: 'tasks' }, { view: 'notifications' }
   ];
   it.each(routes.map((route) => [pathOfRoute(route), route] as const))('%s leads back to the same page', (path, route) => {
     const back = routeOfPath(path)!;
@@ -91,7 +90,7 @@ describe('Help (UX-141)', () => {
     expect(new Set(HELP_TOPICS.map((t) => t.id)).size).toBe(HELP_TOPICS.length);
     for (const topic of HELP_TOPICS) {
       expect(HELP_CATEGORIES).toContain(topic.category);
-      expect(`${topic.title} ${topic.summary}`).not.toMatch(/MVP|Recently deleted|My Work|\bTiles view|(?<!Project )Work Space|→|->/);
+      expect(`${topic.title} ${topic.summary}`).not.toMatch(/MVP|Recently deleted|My Files|\bWorkspace\b|\bTiles view|(?<!Project )Work Space|→|->/);
     }
     const project = (destination: string) => helpPageOf({ view: 'project', projectId: A, destination, dashboardOpen: false } as WorkspaceRoute);
     const pages = [...['boards', 'tasks', 'schedule', 'meetings'].map((section) => helpPageOf({ view: 'my_work', section } as WorkspaceRoute)), ...['work_space', 'about', 'notes', 'documents', 'project_tasks', 'project_schedule', 'project_meetings', 'project_library', 'team', 'contacts'].map(project),

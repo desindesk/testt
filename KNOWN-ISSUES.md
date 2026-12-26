@@ -91,7 +91,7 @@ Native Project file pins are device-local and are shown only when the source can
 - **No published Terms or Privacy Policy exist.** Until the three `CWOS_TERMS_*` and `CWOS_PRIVACY_URL` settings are filled, people accept version `draft` and the screen says the text is not published. `npm run doctor` reports this as an error for production. Setting a real version asks everyone once more.
 - **The phone app has no terms screen.** The server refuses its workspace requests until the person accepts in the web or desktop app.
 - **AI use:** a request that times out is not counted, although the provider may still charge for it. Use before migration 0024 was never recorded.
-- **Dark mode, long pages:** the top bar is slightly see-through, so scrolled content shows behind it. `--cw-bg-daylight` is a transparent colour in Dark.
+- ~~**Dark mode, long pages:** the top bar is slightly see-through.~~ Fixed 2026-12-25.
 - **Dark mode:** white on the blue main button is 3.5:1 and white counts are 4.2:1, both Ant Design values (UX-017).
 
 ## Built-in Local Disk (UX-101) · 2026-12-23
@@ -124,26 +124,59 @@ Full list: [20-REMAINING-ISSUES.md](docs/ux-upgrade/2026-12-24-0441/20-REMAINING
 - **Links from a browser into the desktop app were not tried on Windows.** The Local Demo does not register them.
 - **Two native tests cannot pass in a Linux container as administrator**: the system keyring and the read-only folder. They are unchanged.
 - **The floating AI button can cover a row until the page is scrolled** (UX-137, option A, chosen by the owner).
-- **Moving a real file has no Undo.**
+- ~~**Moving a real file has no Undo.**~~ Added 2026-12-25 for moves inside one storage. A move between two storages has none.
 
 ## Projects and Work Space · 2026-12-24
 
 Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-ISSUES.md).
 
 - **The specification text still describes My Projects in the sidebar.** It needs a dated amendment by the owner.
-- **The desktop app reads at most 10,000 items from a local folder and 2,000 from a cloud folder,** and the page does not say when it stops there.
+- **The desktop app reads at most 10,000 items from a local folder and 2,000 from a cloud folder.** Since 2026-12-25 the page says so.
 - **A file has no owner and a Project has no lead in the data,** so no such value is shown.
-- **The browser button does not ask before it leaves a dialog** in the middle of the page. Side panels ask.
+- ~~**The browser button does not ask before it leaves a dialog** in the middle of the page.~~ It asks.
 
 ## Workspace, Projects and Project Work Space · 2026-12-24
 
 - **Three references are missing.** The Projects picture, the Project picture and `CWOS-Explorer.html` did not arrive, so nothing was compared with them.
-- **The size of Windows tiles was not measured.** No Windows computer was available.
-- **Specifications are behind.** They still name My Work, Work Space and the older tabs. `AGENTS.md` holds the owner's newer rules.
-- **A folder cannot be copied** with Add to Projects, only shown. Files can be copied in the desktop app.
-- **Dialogs in the middle of the page** do not ask on the browser's Back button.
-- **What a person removes or disconnects in a browser** stays listed in the desktop app that registered it. The other way round works.
-- **Two people who register the same shared folder** in one Project both send it, so a browser lists it twice.
+- **The size of Windows tiles was not compared** with Explorer side by side.
+- ~~**Specifications are behind.**~~ Amended on 2026-12-24.
+- ~~**A folder cannot be copied** with Add to Projects.~~ Fixed 2026-12-24.
+- ~~**Dialogs in the middle of the page** do not ask on the browser's Back button.~~ They ask.
+- ~~**What a person removes in a browser** stays listed in the desktop app.~~ Fixed 2026-12-24.
+- **Two people who add the same shared folder separately** in one Project are two entries. Find it on this one avoids that.
 - **Folders added inside a Project before 24 December 2026** in the desktop app must be added once more to show in a browser.
 - **At most 10,000 files** of one folder are read and sent.
-- **No preview** for PDF, DWG and Office files.
+- ~~**No preview** for PDF, DWG and Office files.~~ Added 2026-12-24. A DWG without a saved picture has none.
+
+## After the Product Specification audit · 2026-12-24
+
+- **Nobody used a real account yet** at Auth0, Stripe, OpenAI, Google Drive, OneDrive, Dropbox or an email service. The tests use stand-ins.
+- **Cloud sign-in needs a registration of this installation** at each provider (`.env.example` names the settings). Without it only the folder on the computer is offered.
+- **Opened cloud files open on the provider's page.** A cloud folder lists at most 2,000 entries.
+- **The phone apps show the web app.** Sign-in with Google or Microsoft leaves the app for the phone's browser and does not come back yet, so only email sign-in is meant for them. Nobody tried them on a phone. Offline work keeps to what a browser can keep. Store icons and signing are missing.
+- **The iOS project was never built.** It needs a Mac with Xcode.
+- **The Terms and the Privacy Policy are drafts.** A lawyer has to complete them.
+
+## Home and AI & Search · 2026-12-25
+
+- **A question with a file stands alone.** It is answered from the file, without the earlier questions. Other questions go on with the last three.
+- **Unsent text and attachments are kept in memory.** They survive going to other pages, Minimize and Close, but not a reload or closing the app.
+- **Files attached from the workspace are read only in the desktop app.** In a browser their name and details go along, and the chip says so.
+- **The CWOS AI logo is a placeholder** (`data-placeholder-logo` in `AiSearchWindow.tsx`).
+- **Sign in with Apple** needs an Apple connection in the identity service. It was tested with the stand-in identity service only.
+- **Not checked:** answers of the real AI service, a screen reader, a real phone.
+- **New Project in a browser needs the desktop app.** Without a download address in the settings of the server, a new owner is only told to ask whoever set Creative Work OS up.
+- **Answers from Gmail or Outlook** were tested with made-up emails in the form Postmark sends, never with a real mailbox. Resend sends another form and is not read.
+- **A Library drawing that points to files beside it** does not find them when a Member opens it as a copy for reading.
+- **The phone app was never on a real phone.** Its sign-in was tested with a stand-in for the phone.
+- **Search inside files** reads up to 20 MB per file and for up to 20 seconds, and says how many files it did not read. In a sheet it finds words, not numbers.
+- **A desktop app used before 25 December 2026** may lack Projects, Sections or Notes that it missed then. It keeps its place in the change feed and does not ask again. Delete its folder in `%APPDATA%` once. Everything is on the server.
+- **A Note or an About changed on two computers at once:** the desktop app says that there are two versions. Choosing between them is only possible in a browser.
+- **Populate CWOS** has no encryption on the network, and its made-up people share one password. It was tried with several windows on one machine, not yet with two real computers.
+
+## Shell and My Work · 2026-12-26
+
+- **Documents, Contacts, People and Boards keep a search field of their own** beside the one in the header, which searches everything there.
+- **Overview names who changed a Note last** only for the version the server knows. Offline, and right after a change here, the date stands alone.
+- **Undo after Convert to Project** is not offered. The Project can be moved to Trash, and the files were never touched.
+- **All draws every file of the person on one page.** The page scrolls, and long lists are drawn in parts.

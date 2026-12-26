@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { goHome, openChat, openModule, openProject, persona, post, scanLayout, seedProject, shot, startOwner, acceptTerms } from './adaptive-ui-helpers';
+import { goHome, openChat, openProject, persona, post, scanLayout, seedProject, shot, startOwner, acceptTerms } from './adaptive-ui-helpers';
 
 test.use({ video: process.env.CWOS_E2E_VIDEO === '1' ? 'on' : 'off', viewport: { width: 1280, height: 800 } });
 
@@ -36,10 +36,11 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
 
   // Start a direct conversation. Nothing is claimed as delivered before the other side confirms it.
   await openChat(page);
-  await expect(page.getByText('No conversations in this category yet. Choose New to start one.')).toBeVisible();
-  await page.getByRole('button', { name: 'New', exact: true }).click();
-  await page.getByRole('radio', { name: /Ben Member/ }).check();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByText('No chats yet. Write to someone in your studio.')).toBeVisible();
+  await page.getByRole('button', { name: 'Message a person' }).click();
+  // One click on the name opens the chat.
+  await page.getByRole('dialog', { name: 'New conversation' }).getByRole('button', { name: /Ben Member/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await ben.goto('about:blank');
   await box(page).fill('Morning Ben, see https://example.com/spec <b>not bold</b>');
   await box(page).press('Enter');
@@ -81,7 +82,7 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
 
   // Sharing names the record only for someone who may open it.
   await page.getByRole('button', { name: 'Add attachment' }).click();
-  await page.getByRole('menuitem', { name: 'Share from Creative Work OS' }).click();
+  await page.getByRole('menuitem', { name: 'File, Task or Project from here' }).click();
   await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('Harbour');
   await page.getByRole('button', { name: /Harbour Pavilion Project$/ }).click();
   await page.getByRole('button', { name: 'Send message' }).click();
@@ -92,8 +93,13 @@ test('Chat between two people: live messages, receipts, sharing, files, tasks, o
   // Uploads are off until an Owner approves them.
   await page.getByRole('button', { name: 'Add attachment' }).click();
   await expect(page.getByRole('menuitem', { name: 'Upload a file' })).toBeDisabled();
-  await page.keyboard.press('Escape');
-  await openModule(page, 'org_settings');
+  // An Owner gets there in one click, with the choice on screen. A Member is told whom to ask.
+  await ben.getByRole('button', { name: 'Add attachment' }).click();
+  await expect(ben.getByRole('menu', { name: 'Add attachment' })).toContainText('Ask your Owner or Admin');
+  await expect(ben.getByRole('menuitem', { name: 'Turn on in Settings' })).toHaveCount(0);
+  await ben.keyboard.press('Escape');
+  await page.getByRole('menuitem', { name: 'Turn on in Settings' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Allow file uploads in Chat' })).toBeInViewport();
   await page.getByRole('checkbox', { name: 'Allow file uploads in Chat' }).check();
   await expect(page.getByRole('checkbox', { name: 'Allow file uploads in Chat' })).toBeChecked();
   await openChat(page);
