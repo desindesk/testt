@@ -58,3 +58,42 @@ test('Overview: writes the first description, tells Notes apart, has one way bac
   expect(await page.locator('[data-testid^="panel-"]').first().getAttribute('data-testid')).toBe('panel-kept');
   await shot('V7-kept');
 });
+
+test('Overview shows a folder of Documents once, who changed a Note last, and keeps the layout tool out of the way', async ({ page, request }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await startOwner(page, request, 'overview.lists@ux.test', 'Asha Rao', 'Overview Lists');
+  const { projectId } = await post<{ projectId: string }>(page, '/v1/projects', { name: 'Pier House', idempotencyKey: crypto.randomUUID() });
+  const { connectionId } = await post<{ connectionId: string }>(page, '/v1/sources', { providerKind: 'local_fs', displayName: 'Contracts', providerAccountRef: 'local:contracts', deviceId: crypto.randomUUID(), scopeOwnership: 'organisation' });
+  const ids: Record<string, string> = {};
+  for (const [path, isDirectory] of [['', true], ['Permits', true], ['Agreement.pdf', false], ['Permits/Building permit.pdf', false]] as const) {
+    const name = path.split('/').pop() || 'Contracts';
+    const { physicalIdentityId } = await post<{ physicalIdentityId: string }>(page, '/v1/sources/identities', { providerKind: 'local_fs', osDeviceId: 'studio-pc', osInode: crypto.randomUUID(), lastVerifiedName: name, isDirectory });
+    ids[path] = (await post<{ inclusionId: string }>(page, '/v1/sources/inclusions', { connectionId, projectId, sectionScope: 'project_documents', physicalIdentityId, isFolderRoot: !path, isDirectory, relativePath: path, parentRelativePath: path.includes('/') ? 'Permits' : '' })).inclusionId;
+  }
+  await post(page, `/v1/projects/${projectId}/notes`, { title: 'Stairs', content: '<p>Oak, not teak.</p>' });
+  await page.goto(`/projects/${projectId}/about`);
+
+  const documents = page.getByTestId('overview-documents-preview-list');
+  await expect(documents.getByRole('button')).toHaveText([/^Contracts\s*2 files$/]);
+  await expect(page.getByTestId('overview-notes-preview-list').getByRole('button')).toHaveText([/Stairs.*Asha Rao · Changed today$/]);
+
+  // The way to arrange the panels is in the menu of the Project, and Done ends it.
+  await expect(page.getByRole('button', { name: 'Customise layout' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Actions for Pier House' }).click();
+  await page.getByRole('menuitem', { name: 'Customise layout' }).click();
+  await expect(page.getByRole('button', { name: 'Move Notes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('button', { name: 'Move Notes' })).toHaveCount(0);
+  if (process.env.WALK) await page.screenshot({ path: `${process.env.WALK}/V8-lists.png` });
+
+  // The folder opens where it is, with what is inside it.
+  await documents.getByRole('button', { name: /Contracts/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/documents/${ids['']}$`));
+  await expect(page.getByRole('main').getByText('Agreement.pdf')).toBeVisible();
+  await expect(page.locator(`[data-row="${ids['']}"]`)).toHaveAttribute('aria-expanded', 'true');
+  // Files has no panels to arrange, so its menu does not offer it.
+  await openTab(page, 'work_space');
+  await page.getByRole('button', { name: 'Actions for Pier House' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Customise layout' })).toHaveCount(0);
+});

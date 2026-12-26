@@ -4,7 +4,8 @@ import { useNarrow } from '../components/useNarrow';
 import { showToast } from '../components/Toast';
 import { SelectionBar } from '../components/SelectionBar';
 import { ViewChoice, ViewHeading, ViewPanel } from '../components/ViewPanel';
-import { ColumnHeads, ExplorerTile, FileTypeIcon, FindField, FolderMark, LayoutChoice, OpenButton } from '../explorer/Explorer';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
+import { ColumnHeads, ExplorerTile, FileTypeIcon, FolderMark, LayoutChoice, OpenButton } from '../explorer/Explorer';
 import { formatDateTime } from '../components/dateTime';
 import {
   AddFilesButton, cleanPath, DeleteFileDialog, DesktopOnlyDialog, eachFile, ELSEWHERE, FileDetails, FilePicture, FilePreview, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog,
@@ -250,6 +251,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const inside = libraryTrail(tree, { folder: folderId, item: focusId }).at(-1) ?? onlyLibraryFolder(tree);
   const missing = Boolean(folderId && !nodeById.has(folderId) && entries.length > 0);
   const searching = Boolean(searchQuery.trim());
+  useProvideHeaderSearch({ label: `Search ${heading}`, value: searchQuery, testId: 'library-search-input', onChange: setSearchQuery });
   const gallery = preferences.layout === 'gallery';
   /** What is on the screen, in order. In the list an unfolded folder shows what it holds, one step in. */
   const rows = useMemo(() => {
@@ -577,7 +579,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     >
       <div className="cw-page-toolbar cw-lib-head">
         <Title className="cw-page-title">{heading}</Title>
-        <FindField label={`Search ${heading}`} testId="library-search-input" value={searchQuery} onChange={setSearchQuery} />
         {canManageSection ? (
           <AddFilesButton primary testId="library-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
             more={[{ id: 'new-folder', group: 'new', label: inside ? `New Folder in ${inside.entry.displayName}` : 'New Folder', onSelect: () => setNewFolder({ parent: inside && isReachable(inside.entry) ? inside.entry : null }) }]} />

@@ -43,14 +43,16 @@ test('Library works like Files: folders open, one row of tools, no grey button, 
   const crumbs = (at: Page = page) => at.getByTestId('page-nav').locator('.cw-crumb');
   await page.request.patch(`/v1/sources/inclusions/${items['Office colours.pdf']}/metadata`, { data: { description: 'Use these for every drawing sheet' } });
 
-  // The only folder is open already. Title, search and tools stand in one row.
+  // The only folder is open already. Title and tools stand in one row, and the one search is in the header.
   await page.reload();
   await expect(folder('Materials')).toBeVisible();
   await expect(file('Office colours.pdf')).toContainText('Use these for every drawing sheet');
   await expect(crumbs()).toHaveText(['Studio Library']);
   const middle = async (locator: ReturnType<Page['locator']>) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
   const title = await middle(page.getByRole('heading', { level: 1, name: 'Library' }));
-  for (const id of ['library-search-input', 'library-add-btn', 'library-view-btn']) expect(Math.abs((await middle(page.getByTestId(id))) - title), id).toBeLessThan(6);
+  for (const id of ['library-add-btn', 'library-view-btn']) expect(Math.abs((await middle(page.getByTestId(id))) - title), id).toBeLessThan(6);
+  await expect(page.locator('.cw-shell-header').getByTestId('library-search-input')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
   await shot(page, 'N1-list');
 
   // A folder unfolds in the list, and opens with a double click. The address, the path and Back follow.

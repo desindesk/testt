@@ -68,6 +68,8 @@ export interface OverviewNoteItem {
   lifecycle: 'active' | 'trashed';
   rowRevision: number;
   updatedAt: string;
+  /** Who changed it last. Missing when that is not known here. */
+  updatedByName?: string | null;
   trashedAt?: string | null;
   attachmentCount?: number;
   syncState?: string;
@@ -96,8 +98,8 @@ export interface ProjectOverviewViewProps {
   /** The open Note, from the address. A new Note has an identifier before it is saved. */
   openNoteId: string | null;
   onOpenNote: (noteId: string | null) => void;
-  /** Opens the Notes or Documents tab, and the kept Note when one is named. */
-  onOpenPage: (page: 'notes' | 'documents', noteId?: string) => void;
+  /** Opens the Notes or Documents tab, and the Note or folder when one is named. */
+  onOpenPage: (page: 'notes' | 'documents', itemId?: string) => void;
   onCopyLink?: (noteId: string) => void;
   /** Starts a new Note on the Notes page. */
   onNewNote?: () => void;

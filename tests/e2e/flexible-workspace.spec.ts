@@ -35,7 +35,9 @@ test('Project workspace: Files stays first, other panels move and resize by poin
   await openTab(page, 'about');
   // No handles until customising.
   await expect(page.getByRole('button', { name: 'Resize About width' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Customise layout' }).click();
+  await expect(page.getByRole('button', { name: 'Customise layout' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Actions for / }).first().click();
+  await page.getByRole('menuitem', { name: 'Customise layout' }).click();
 
   // Pointer: drag About's width handle to a third of the grid; it snaps.
   const handle = await page.getByRole('button', { name: 'Resize About width' }).boundingBox();
@@ -86,7 +88,9 @@ test('Project workspace: Files stays first, other panels move and resize by poin
   await page.setViewportSize({ width: 1440, height: 900 });
 
   // Reset layout restores the default for this person.
-  await page.getByRole('button', { name: 'Customise layout' }).click();
+  await expect(page.getByRole('button', { name: 'Customise layout' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Actions for / }).first().click();
+  await page.getByRole('menuitem', { name: 'Customise layout' }).click();
   await page.getByRole('button', { name: 'Reset layout' }).click();
   await expect(page.getByTestId('panel-about')).toHaveAttribute('data-span', '12');
   await expect.poll(async () => ((await (await page.request.get('/v1/preferences/layouts')).json()) as { layouts: Record<string, unknown> }).layouts.project_overview).toBeUndefined();

@@ -105,6 +105,8 @@ export interface ProjectNoteDto {
   rowRevision: number;
   contentRevisionId: string;
   updatedByAccountId: string;
+  /** Who changed it last. Null when that account has no name. */
+  updatedByName?: string | null;
   updatedAt: string;
   trashedAt: string | null;
   attachmentCount: number;
@@ -272,6 +274,8 @@ export class NotesService {
       },
       notesPreview,
       totalActiveNotes: notesList.notes.length,
+      /** Who changed each Note last, at which revision. The app keeps the Notes themselves in its own store. */
+      noteEditors: notesList.notes.map(({ id, rowRevision, updatedByName }) => ({ id, rowRevision, name: updatedByName ?? null })),
       categories: categories.categories,
       documentsPreview,
       totalDocumentsEntries: documentsSection.entries.length,
@@ -512,6 +516,7 @@ export class NotesService {
       row_revision: string;
       content_revision_id: string;
       updated_by_account_id: string;
+      updated_by_name: string | null;
       updated_at: string;
       trashed_at: string | null;
       attachment_count: string;
@@ -519,15 +524,16 @@ export class NotesService {
       `SELECT n.id, n.org_id, n.project_id, n.title, n.content,
               n.category_id, c.name AS category_name, n.lifecycle,
               n.row_revision::text, n.content_revision_id,
-              n.updated_by_account_id, n.updated_at::text, n.trashed_at::text,
+              n.updated_by_account_id, NULLIF(btrim(u.display_name), '') AS updated_by_name, n.updated_at::text, n.trashed_at::text,
               COUNT(a.id)::text AS attachment_count
          FROM project_notes n
+         JOIN accounts u ON u.id = n.updated_by_account_id
          LEFT JOIN project_note_categories c
            ON c.id = n.category_id AND c.org_id = n.org_id
          LEFT JOIN project_note_attachments a
            ON a.note_id = n.id AND a.org_id = n.org_id
         WHERE n.org_id = $1 AND n.project_id = $2 AND n.lifecycle = $3
-        GROUP BY n.id, c.name
+        GROUP BY n.id, c.name, u.display_name
         ORDER BY n.updated_at DESC, n.title ASC`,
       [actor.orgId, projectId, lifecycle]
     );
@@ -545,6 +551,7 @@ export class NotesService {
         rowRevision: Number(r.row_revision),
         contentRevisionId: r.content_revision_id,
         updatedByAccountId: r.updated_by_account_id,
+        updatedByName: r.updated_by_name,
         updatedAt: r.updated_at,
         trashedAt: r.trashed_at,
         attachmentCount: Number(r.attachment_count)

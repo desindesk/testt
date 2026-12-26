@@ -1434,6 +1434,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   const [quarantineError, setQuarantineError] = useState<string | null>(null);
 
   // Phase 08 Overview, About & Project Notes state
+  const [noteEditorsByProj, setNoteEditorsByProj] = useState<Record<string, Awaited<ReturnType<typeof webApiClient.getProjectOverview>>['noteEditors']>>({});
   const [overviewCategoriesByProj, setOverviewCategoriesByProj] = useState<
     Record<string, OverviewNoteCategoryItem[]>
   >({});
@@ -3011,6 +3012,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           ...prev,
           [projectId]: overviewRes.categories
         }));
+        setNoteEditorsByProj((prev) => ({ ...prev, [projectId]: overviewRes.noteEditors }));
         setNotesViewPreferences(overviewRes.preferences);
         setOverviewAttachDefaultByProj((prev) => ({
           ...prev,
@@ -5579,6 +5581,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             actions={[
               ...(orgLifecycle === 'active' && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => setBoardRecord({ targetKind: 'project', targetId: proj.id, label: proj.name, projectId: proj.id }) }] : []),
               { id: 'copy-link', label: 'Copy link', onSelect: () => copyProjectLink(proj.id) },
+              // The open page listens to this command. Its key does the same.
+              ...(route.dashboardOpen || route.destination === 'about' ? [{ id: 'customise', label: 'Customise layout', onSelect: () => { invokeWorkspaceShortcut('customiseLayout'); } }] : [])
             ]}
             moreActions={proj.effectiveAccess === 'full' && !isOffline ? [{ id: 'export', label: 'Export Project Data', onSelect: () => setExportTarget({ scope: 'project', projectId: proj.id, label: proj.name }) }] : []}
             onOpenDashboard={() => setRoute({ ...route, dashboardOpen: !route.dashboardOpen, item: undefined, folder: undefined })}
@@ -5714,7 +5718,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   page={route.destination}
                   openNoteId={route.destination === 'notes' ? openRecordId : null}
                   onOpenNote={openItem}
-                  onOpenPage={(page, noteId) => setRoute({ ...route, dashboardOpen: false, destination: page, item: noteId })}
+                  onOpenPage={(page, item) => setRoute({ ...route, dashboardOpen: false, destination: page, item })}
                   onCopyLink={(noteId) => copyLink(`/projects/${proj.id}/notes/${noteId}`)}
                   onNewNote={canCaptureInProject && !isOffline ? () => startCapture('createNote', { view: 'project', origin: 'projects', projectId: proj.id, dashboardOpen: false, destination: 'notes' }) : undefined}
                   kept={keptByProj[proj.id] ?? []}
@@ -5760,6 +5764,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                       lifecycle: 'active' as const,
                       rowRevision: d.rowRevision,
                       updatedAt: d.updatedAt,
+                      // Known only for the version the server named. After a change here it would name the wrong person.
+                      updatedByName: noteEditorsByProj[proj.id]?.find((editor) => editor.id === d.id && editor.rowRevision === d.rowRevision && (!d.syncState || d.syncState === 'server_accepted'))?.name,
                       trashedAt: d.trashedAt ?? null,
                       syncState: d.syncState
                     }))}

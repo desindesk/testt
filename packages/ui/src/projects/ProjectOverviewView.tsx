@@ -16,7 +16,7 @@ import {
 } from '@cwos/domain';
 import { useMenuDismissal } from '../components/useTemporaryOverlay';
 import { ArrowLeft, ChevronDown, FileIcon, FileTextOutlinedIcon, FolderIcon } from '../components/Icons';
-import { formatDate as formatSubduedDate } from '../components/dateTime';
+import { changedWords, formatDate as formatSubduedDate } from '../components/dateTime';
 import { EmptyState } from '../components/DesignSystemPrimitives';
 import { ContextualState } from '../components/StructureAndForms';
 import { NoteAttachments } from './NoteAttachments';
@@ -37,7 +37,7 @@ import {
   SaveSyncStatus
 } from './OverviewTypes';
 import { RichTextEditor, RichTextView } from './RichTextEditor';
-import { ABOUT_DOCUMENTS, AddFilesButton } from './FileParts';
+import { ABOUT_DOCUMENTS, AddFilesButton, cleanPath } from './FileParts';
 import { Input, Select, Checkbox, Button as AntButton } from 'antd';
 
 function saveStatusLabel(status: SaveSyncStatus, customMessage?: string | null): {
@@ -1390,7 +1390,17 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   }
 
   const notesHere = sortProjectNotes(filterProjectNotes(notes, 'all', 'active'), preferences.sortBy === 'manual' ? 'last_edited_desc' : preferences.sortBy, []);
-  const documentsHere = [...allDocumentsEntries].sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.displayName.localeCompare(b.displayName, undefined, { numeric: true })).slice(0, 5);
+  /** What is inside a folder is behind it, not beside it. */
+  const holds = (folder: (typeof allDocumentsEntries)[number], entry: (typeof allDocumentsEntries)[number]) => {
+    const path = cleanPath(folder.relativePath);
+    return folder.inclusionId !== entry.inclusionId && folder.connectionId === entry.connectionId && (!path || cleanPath(entry.relativePath).startsWith(`${path}/`));
+  };
+  const filesIn = (folder: (typeof allDocumentsEntries)[number]) => {
+    const files = allDocumentsEntries.filter((entry) => !entry.isDirectory && holds(folder, entry)).length;
+    return files ? `${files} ${files === 1 ? 'file' : 'files'}` : 'Empty folder';
+  };
+  const folders = allDocumentsEntries.filter((entry) => entry.isDirectory);
+  const documentsHere = allDocumentsEntries.filter((entry) => !folders.some((folder) => holds(folder, entry))).sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.displayName.localeCompare(b.displayName, undefined, { numeric: true })).slice(0, 5);
 
   // Overview: the description, the newest Notes, the first Documents, the facts the Project holds, and what it keeps at the top
   const keptLinks: Array<{ kind: ProjectKeptItem['kind']; folder: boolean; id: string; label: string; open: () => void }> = kept.flatMap<{ kind: ProjectKeptItem['kind']; folder: boolean; id: string; label: string; open: () => void }>((item) => {
@@ -1399,7 +1409,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       return note ? [{ kind: item.kind, folder: false, id: note.id, label: note.title, open: () => onOpenPage('notes', note.id) }] : [];
     }
     const doc = allDocumentsEntries.find((d) => d.inclusionId === item.id);
-    return doc ? [{ kind: item.kind, folder: doc.isDirectory, id: item.id, label: doc.displayName, open: () => (doc.isDirectory ? onOpenPage('documents') : void onOpenDocumentFile(doc)) }] : [];
+    return doc ? [{ kind: item.kind, folder: doc.isDirectory, id: item.id, label: doc.displayName, open: () => (doc.isDirectory ? onOpenPage('documents', doc.inclusionId) : void onOpenDocumentFile(doc)) }] : [];
   });
   return (
     <div
@@ -1522,7 +1532,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         {!notesHere.length && loadState !== 'ready' ? <ListStatus state={loadState} label="Notes" onRetry={onReload} />
           : !notesHere.length ? <p className="cw-note">{canEdit ? 'Write down decisions, site observations and briefs.' : 'No Notes yet.'}</p> : (
             <ul className="cw-overview-list" data-testid="overview-notes-preview-list">
-              {notesHere.slice(0, 5).map((note) => <li key={note.id}><button type="button" title={note.title} onClick={() => onOpenPage('notes', note.id)}><FileTextOutlinedIcon size={14} /><span>{note.title}<span className="cw-note-line">{firstLine(note.content)}</span></span><span className="cw-quiet">{formatSubduedDate(note.updatedAt)}</span></button></li>)}
+              {notesHere.slice(0, 5).map((note) => <li key={note.id}><button type="button" title={note.title} onClick={() => onOpenPage('notes', note.id)}><FileTextOutlinedIcon size={14} /><span>{note.title}<span className="cw-note-line">{firstLine(note.content)}</span></span><span className="cw-quiet">{[note.updatedByName, changedWords(note.updatedAt)].filter(Boolean).join(' · ')}</span></button></li>)}
             </ul>
           )}
       </section>
@@ -1535,7 +1545,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         {!allDocumentsEntries.length && loadState !== 'ready' ? <ListStatus state={loadState} label="Documents" onRetry={onReload} />
           : !allDocumentsEntries.length ? <p className="cw-note">{ABOUT_DOCUMENTS}</p> : (
             <ul className="cw-overview-list" data-testid="overview-documents-preview-list">
-              {documentsHere.map((doc) => <li key={doc.inclusionId}><button type="button" title={doc.displayName} onClick={() => (doc.isDirectory ? onOpenPage('documents') : void onOpenDocumentFile(doc))}>{doc.isDirectory ? <FolderIcon size={14} /> : <FileIcon size={14} />}<span>{doc.displayName}</span></button></li>)}
+              {documentsHere.map((doc) => <li key={doc.inclusionId}><button type="button" title={doc.displayName} onClick={() => (doc.isDirectory ? onOpenPage('documents', doc.inclusionId) : void onOpenDocumentFile(doc))}>{doc.isDirectory ? <FolderIcon size={14} /> : <FileIcon size={14} />}<span>{doc.displayName}</span>{doc.isDirectory ? <span className="cw-quiet">{filesIn(doc)}</span> : null}</button></li>)}
             </ul>
           )}
       </section>

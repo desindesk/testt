@@ -176,7 +176,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'customise_layout',
     category: 'Projects and files',
     title: 'Arrange the Dashboard and About',
-    summary: 'On the Dashboard or About page choose Customise layout. Drag a panel by its handle, or focus the handle and use the arrow keys. Panels can also be resized, folded or hidden. The arrangement is yours only, and Reset brings back the first one.',
+    summary: 'On the Dashboard or Overview of a Project open the three dots beside its name and choose Customise layout. Drag a panel by its handle, or focus the handle and use the arrow keys. Panels can also be resized, folded or hidden. The arrangement is yours only, and Reset brings back the first one.',
     pages: ['dashboard', 'about']
   },
   {

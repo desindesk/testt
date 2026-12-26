@@ -1258,6 +1258,7 @@ export const webApiClient = {
         attachmentCount: number;
       }>;
       totalActiveNotes: number;
+      noteEditors: Array<{ id: string; rowRevision: number; name: string | null }>;
       categories: Array<{ id: string; projectId: string; name: string; noteCount: number }>;
       documentsPreview: Array<{
         inclusionId: string;

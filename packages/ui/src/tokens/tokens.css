@@ -1377,13 +1377,11 @@ button.cw-person-row:focus-visible { outline: 2px solid var(--cw-selection); out
   /* Library has no Stage: the name, and where a found file is. */
   .cw-lib-list .cw-ws-row { grid-template-columns: minmax(0, 1fr) 48px !important; }
   .cw-lib-list .cw-ws-folder .cw-ws-tools { margin-inline-start: 0; }
-  .cw-lib-head > .cw-find.ant-input-affix-wrapper { flex: 1 1 100%; }
   .cw-lib-list .cw-ws-row > .cw-ws-text, .cw-lib-list .cw-ws-head > [data-col='place'] { display: none; }
 }
 
 /* ─── Library: the list of Files with fewer columns, and photos in the gallery ─── */
 .cw-lib-head > .cw-page-title { margin-inline-end: 8px; }
-.cw-lib-head > .cw-find.ant-input-affix-wrapper { flex: 0 1 300px; }
 .cw-lib-list { max-height: none; overflow: visible; }
 .cw-lib-list > :last-child { border-bottom: 0; border-end-start-radius: var(--cw-radius-lg); border-end-end-radius: var(--cw-radius-lg); }
 .cw-lib-list > :first-child { border-start-start-radius: var(--cw-radius-lg); border-start-end-radius: var(--cw-radius-lg); }
@@ -1694,6 +1692,7 @@ span.cw-project-mark { display: grid !important; place-items: center; color: var
 .cw-overview-list button:has(.cw-note-line:not(:empty)) { padding-block: 5px; }
 .cw-overview-list button:hover { background: var(--cw-bg-hover); }
 .cw-overview-list button:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: -2px; }
+.cw-overview-list button > .cw-quiet { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cw-overview-list button > span:not(.cw-quiet, .anticon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cw-menu-panel .cw-shared-menu.ant-menu .ant-menu-item:has(.cw-menu-noted) { height: auto; padding-block: 6px; line-height: 1.4; }
 .cw-menu-noted small { display: block; color: var(--cw-text-secondary); font-size: 12px; white-space: normal; }

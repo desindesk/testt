@@ -731,7 +731,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     shown.current = focusId!;
     const path: string[] = [];
     const walk = (nodes: ProjectDocumentTreeNode[], above: string[]): boolean => nodes.some((n) => {
-      if (n.entry.inclusionId === focusId) { path.push(...above); return true; }
+      if (n.entry.inclusionId === focusId) { path.push(...above, ...(n.entry.isDirectory ? [n.key] : [])); return true; }
       return walk(n.children, [...above, n.key]);
     });
     walk(fullTree, []);

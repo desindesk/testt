@@ -64,7 +64,8 @@ export interface CustomPanel extends PanelDefinition {
 
 /**
  * Panels people can arrange for themselves. The names stay fixed. Customising is a mode, so nothing moves by accident
- * during normal work, and the default layout is always one click away.
+ * during normal work, and the default layout is always one click away. It starts from the menu beside the name of the
+ * Project, or with its key, so the page itself has no row for it.
  */
 export const CustomPanels: React.FC<{ layoutKey: string; panels: CustomPanel[] }> = ({ layoutKey, panels }) => {
   const { layout, editable, customised, toggle, move, resizeWidth, resizeHeight, reset } = usePanelLayout(layoutKey, panels);
@@ -138,13 +139,11 @@ export const CustomPanels: React.FC<{ layoutKey: string; panels: CustomPanel[] }
 
   return (
     <div className="cw-panels" data-editing={editing} data-testid={`panels-${layoutKey}`}>
-      {editable ? (
+      <span ref={status} className="cw-sr-only" role="status" />
+      {editing ? (
         <div className="cw-panels-bar">
-          <span ref={status} className="cw-sr-only" role="status" />
-          {editing && customised ? <Button variant="ghost" onClick={reset}>Reset layout</Button> : null}
-          <Button variant={editing ? 'primary' : 'ghost'} aria-pressed={editing} title={workspaceShortcutLabel('customiseLayout')} onClick={() => setEditing(!editing)}>
-            {editing ? 'Done' : 'Customise layout'}
-          </Button>
+          {customised ? <Button variant="ghost" onClick={reset}>Reset layout</Button> : null}
+          <Button variant="primary" autoFocus title={workspaceShortcutLabel('customiseLayout')} onClick={() => setEditing(false)}>Done</Button>
         </div>
       ) : null}
       <div className="cw-panels-grid" ref={grid}>

@@ -176,6 +176,7 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 
 ## Shell and My Work · 2026-12-26
 
-- **Library keeps its own search field** beside the one in the header, which searches everything there. The owner's list named Projects, My Work, Others and the Files of a Project only.
+- **Documents, Contacts, People and Boards keep a search field of their own** beside the one in the header, which searches everything there.
+- **Overview names who changed a Note last** only for the version the server knows. Offline, and right after a change here, the date stands alone.
 - **Undo after Convert to Project** is not offered. The Project can be moved to Trash, and the files were never touched.
 - **All draws every file of the person on one page.** The page scrolls, and long lists are drawn in parts.
