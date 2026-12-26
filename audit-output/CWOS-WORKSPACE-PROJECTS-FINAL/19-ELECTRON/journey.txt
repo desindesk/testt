@@ -7,13 +7,13 @@ PASS  Hide leaves the real file, and Undo shows it again (UX-109)
 PASS  Delete from Storage asks first, and Cancel changes nothing (UX-152)
 PASS  Gallery shows one real folder at a time, and Back returns to the same place
 PASS  Cut in one folder and paste in another moves the real file
-      read from the disk and shown after 1723 ms
-      folder opened after 176 ms, 36 rows drawn
+      read from the disk and shown after 1918 ms
+      folder opened after 210 ms, 36 rows drawn
 PASS  A folder with 700 files shows all of them
 PASS  Storage that goes away is named, and the list stays
 PASS  A link from a browser moves the open app to that page (UX-111)
 PASS  Connections lists Local Disk as built in (UX-101)
-PASS  Workspace: files and a folder from Local Disk, without a Project, copy or scan of the disk
+PASS  Others: files and a folder from Local Disk, without a Project, copy or scan of the disk
 PASS  A whole drive or the home folder is refused, with a reason
 PASS  New Folder makes the real folder, marks it, and refuses a name that is taken (Ctrl+Shift+N)
 PASS  Preview reads a text file on this computer
@@ -23,7 +23,7 @@ PASS  Undo takes the entry away and leaves the original file
 PASS  A real copy is a separate choice and goes to a real Project folder
 PASS  Pin a real file, find it after a restart of the page, and open its place
 PASS  A browser shows the files inside the added folder, by name
-PASS  Remove from Workspace leaves the real file, Undo brings the entry back, and the browser follows
+PASS  Remove from My Work leaves the real file, Undo brings the entry back, and the browser follows
 PASS  A Stage or description written in the browser shows on the desktop, and a new file on disk shows in the browser
 PASS  Documents: a real folder is added, opened, renamed and copied, and the files on disk follow
 PASS  Project Library: a single file is added, described, taken out and brought back
@@ -36,7 +36,8 @@ PASS  New Project with an existing folder asks for no name and takes the one of 
 PASS  Connect, disconnect, reconnect: the same folder comes back with its details, and is not asked for
 PASS  Delete its details forgets the folder and nothing on the disk, and another folder starts afresh
 PASS  Folders like in Windows: make, name, open, nest, rename and delete, on the disk
-PASS  Home and AI & Search in the desktop window: float, dock, maximize, minimize, resume, close
+PASS  Home and AI & Search in the desktop window: float, dock, full screen, hide, resume, new chat
+PASS  Convert to Project makes a Project from a real folder, and moves or copies nothing
 PASS  Projects page on the desktop
 PASS  Without the server the app opens again and still shows Schedule, Contacts, Library and Documents
 PASS  No page errors

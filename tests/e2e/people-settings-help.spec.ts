@@ -130,11 +130,10 @@ test('Contacts: an open Contact has the page to itself, a save that fails says s
   await expect(details.getByRole('heading', { level: 1, name: 'Ravi Mason' })).toBeVisible();
   // The list, its search and its buttons are away, and one word is used for the role.
   await expect(page.getByTestId('add-person-contact-btn')).toHaveCount(0);
-  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
   await expect(details).toContainText('Contractor');
   await expect(details).not.toContainText('Designation');
   await expect(details).not.toContainText('—');
-  await expect(page.getByTestId('page-nav').locator('.cw-crumb')).toHaveText(['Contacts', 'People', 'Ravi Mason']);
   await expect(details.getByRole('button')).toHaveCount(2);
   await shot(page, 'Q6-contact');
   await page.getByRole('button', { name: 'More actions for Ravi Mason' }).click();

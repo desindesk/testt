@@ -1,6 +1,7 @@
 import React from 'react';
 import { Avatar } from 'antd';
-import { ChevronDown, ChevronUp, HelpIcon, MonitorIcon, MoonIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
+import type { OrganisationRole } from '@cwos/domain';
+import { ChevronRight, HelpIcon, MonitorIcon, MoonIcon, OrganisationIcon, ProfileIcon, ProfileSettingsIcon, SignOutIcon, SunIcon } from '../components/Icons';
 import { PopoverMenu } from '../components/Overlays';
 import type { AppearanceMode } from '../design-system/appearance';
 
@@ -13,10 +14,15 @@ export interface ProfileMenuProps {
   onChangeAppearance?: (mode: AppearanceMode) => void;
   onOpenProfile: () => void;
   onOpenSettings?: () => void;
+  /** Only for people who may open them. */
+  onOpenOrganisationSettings?: () => void;
+  userRole?: OrganisationRole;
   onOpenHelp: () => void;
   onSignOut: () => void;
   /** Home shows the photo alone. */
   compact?: boolean;
+  /** The sidebar shows only its icons. */
+  collapsed?: boolean;
 }
 
 function resolveUserIdentityLabel(displayName: string, providerIdentity: string | null | undefined, email: string): string {
@@ -45,19 +51,29 @@ function initialsFrom(label: string, email: string): string {
   return alnum.slice(0, 2).toUpperCase() || 'CW';
 }
 
-/** The person's own menu: profile, settings, theme, help and signing out. The same one in the header and on Home. */
+/** The person's own menu. At the foot of the sidebar with their name and role, and on Home as the photo alone. */
 export const ProfileMenu: React.FC<ProfileMenuProps> = ({
-  userAvatarUrl, userDisplayName, userProviderIdentity, userEmail, appearance, onChangeAppearance, onOpenProfile, onOpenSettings, onOpenHelp, onSignOut, compact = false
+  userAvatarUrl, userDisplayName, userProviderIdentity, userEmail, userRole, appearance, onChangeAppearance, onOpenProfile, onOpenSettings, onOpenOrganisationSettings, onOpenHelp, onSignOut, compact = false, collapsed = false
 }) => {
   const label = resolveUserIdentityLabel(userDisplayName, userProviderIdentity, userEmail);
+  const photo = (size: number) => (
+    <Avatar size={size} src={userAvatarUrl || undefined} style={{ backgroundColor: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)', fontSize: 12, fontWeight: 600, flexShrink: 0 }}>
+      {!userAvatarUrl ? initialsFrom(label, userEmail) : null}
+    </Avatar>
+  );
+  const role = userRole ? { owner: 'Owner', admin: 'Admin', member: 'Member' }[userRole] : null;
+  const alone = compact || collapsed;
   return (
     <PopoverMenu
       ariaLabel={`Account menu for ${label}`}
-      triggerClassName={compact ? 'cw-profile-circle' : 'cw-profile-trigger'}
+      triggerClassName={alone ? 'cw-profile-circle' : 'cw-profile-trigger'}
+      triggerTestId="account-trigger"
       triggerTitle={label}
+      panelClassName="cw-profile-panel"
+      align={compact ? 'end' : 'start'}
       menuWidth={272}
       inlineAfter={onChangeAppearance ? {
-        id: onOpenSettings ? 'settings' : 'profile',
+        id: onOpenOrganisationSettings ? 'org_settings' : onOpenSettings ? 'settings' : 'profile',
         content: (
           <div className="cw-profile-theme" role="group" aria-label="Theme">
             <span>Theme</span>
@@ -72,53 +88,25 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
           </div>
         )
       } : undefined}
-      header={
-        <div data-testid="account-menu-identity" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-primary)', overflowWrap: 'anywhere' }}>{label}</span>
-          {userEmail && userEmail !== label ? (
-            <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', wordBreak: 'break-word' }}>
-              {userEmail}
-            </span>
-          ) : null}
-        </div>
-      }
-      triggerLabel={(open) => (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-          <Avatar
-            size={28}
-            src={userAvatarUrl || undefined}
-            style={{
-              backgroundColor: userAvatarUrl ? 'var(--cw-bg-subtle)' : 'var(--cw-avatar-bg)',
-              fontSize: '12px',
-              fontWeight: 600,
-              flexShrink: 0
-            }}
-          >
-            {!userAvatarUrl ? initialsFrom(label, userEmail) : null}
-          </Avatar>
-          {compact ? null : <>
-          <span
-            className="cw-user-name-label"
-            style={{
-              fontSize: '13px',
-              fontWeight: 500,
-              maxWidth: '180px',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            {label}
-          </span>
-          {open ? <ChevronUp /> : <ChevronDown />}
-          </>}
-        </span>
+      header={(close) => (
+        <button type="button" className="cw-profile-card" data-testid="account-menu-identity" aria-label={`Open the profile of ${label}`} onClick={() => { close(); onOpenProfile(); }}>
+          {photo(36)}
+          <span><strong>{label}</strong>{userEmail && userEmail !== label ? <small>{userEmail}</small> : null}</span>
+          <ChevronRight size={12} />
+        </button>
       )}
+      triggerLabel={() => (alone ? photo(compact ? 28 : 32) : (
+        <span className="cw-profile-who">
+          {photo(32)}
+          <span><span className="cw-user-name-label">{label}</span>{role ? <small>{role}</small> : null}</span>
+        </span>
+      ))}
       items={[
-        { id: 'profile', label: 'My Profile', icon: <ProfileIcon />, onSelect: onOpenProfile },
-        ...(onOpenSettings ? [{ id: 'settings', label: 'Settings', icon: <ProfileSettingsIcon />, onSelect: onOpenSettings }] : []),
-        { id: 'help', label: 'Help & Guides', icon: <HelpIcon />, onSelect: onOpenHelp },
-        { id: 'sign_out', label: 'Sign Out', icon: <SignOutIcon />, onSelect: onSignOut }
+        { id: 'profile', group: 'me', label: 'Profile', icon: <ProfileIcon />, onSelect: onOpenProfile },
+        ...(onOpenSettings ? [{ id: 'settings', group: 'me', label: 'Settings', icon: <ProfileSettingsIcon />, onSelect: onOpenSettings }] : []),
+        ...(onOpenOrganisationSettings ? [{ id: 'org_settings', group: 'me', label: 'Organisation Settings', icon: <OrganisationIcon />, onSelect: onOpenOrganisationSettings }] : []),
+        { id: 'help', group: 'end', label: 'Help', icon: <HelpIcon />, hint: '›', onSelect: onOpenHelp },
+        { id: 'sign_out', group: 'end', label: 'Log out', icon: <SignOutIcon />, onSelect: onSignOut }
       ]}
     />
   );

@@ -4,7 +4,7 @@ import { AttachmentChip, fileSize, useImagePreview } from '../chat/ChatParts';
 import { anchorPanelStart } from '../components/anchorPanel';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { useWorkspaceShortcut } from '../components/workspaceShortcuts';
-import { ArrowRight, PlusIcon, SearchIcon, Sparkle, StopIcon } from '../components/Icons';
+import { ArrowRight, ArrowUpIcon, PlusIcon, SearchIcon, Sparkle, StopIcon } from '../components/Icons';
 import { attachmentDetail, ComposerServicesContext, EMPTY_DRAFT, type ComposerDraft, type ComposerFile, type ComposerSuggestion } from './composerServices';
 
 export interface AskSearchComposerProps {
@@ -163,7 +163,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, d
           {attachOpen ? (
             <div ref={anchorPanelStart} role="menu" aria-label="Attach" className="cw-menu-panel">
               <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openFilePicker}>Add files and photos</button>
-              <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openWorkspacePicker}>Attach from Workspace</button>
+              <button type="button" role="menuitem" className="cw-menu-row" disabled={!attachments?.enabled} onClick={openWorkspacePicker}>Attach from My Work</button>
               {attachments?.enabled ? null : <p className="cw-menu-note" data-testid="attach-reason">{attachments?.reason ?? 'Connect to the internet to attach something.'}</p>}
             </div>
           ) : null}
@@ -178,7 +178,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, d
             fromDevice([...event.clipboardData.files].map((f) => (/^image\.\w+$/.test(f.name) ? new File([f], `Screenshot ${new Date().toLocaleTimeString().replace(/:/g, '-')}.${f.type.split('/')[1]}`, { type: f.type }) : f)));
           }} />
         {generating ? <AntButton type="text" className="cw-composer-send" data-testid="ask-search-stop-btn" aria-label="Stop" title="Stop" icon={<StopIcon size={16} />} onClick={onStop} />
-          : <AntButton type="text" className="cw-composer-send" data-testid="ask-search-send-btn" aria-label="Send" title="Send" disabled={!query} icon={<ArrowRight size={16} />} onClick={submit} />}
+          : <AntButton type="text" className="cw-composer-send" data-testid="ask-search-send-btn" aria-label="Send" title="Send" disabled={!query} icon={variant === 'bottom' ? <ArrowUpIcon size={16} /> : <ArrowRight size={16} />} onClick={submit} />}
       </div>
       {suggesting ? (
         <div className="cw-suggest-anchor">

@@ -161,7 +161,7 @@ export const AddFromWorkspaceDialog: React.FC<{
   useEffect(() => {
     let current = true;
     setFailed('');
-    load().then((list) => { if (current) setEntries(list); }, (cause: unknown) => { if (current) setFailed(cause instanceof Error ? cause.message : 'Workspace could not be read.'); });
+    load().then((list) => { if (current) setEntries(list); }, (cause: unknown) => { if (current) setFailed(cause instanceof Error ? cause.message : 'My Work could not be read.'); });
     return () => { current = false; };
   }, [attempt]);
   const { nodes, keys } = useMemo(() => {
@@ -181,11 +181,11 @@ export const AddFromWorkspaceDialog: React.FC<{
   }, [entries, needle]);
   const picked = (entries ?? []).filter((entry) => chosen.includes(entry.inclusionId));
   return (
-    <Dialog open title={`Add from Workspace to ${projectName}`} onClose={() => { if (!busy) onClose(); }}>
-      <Input autoFocus allowClear prefix={<SearchIcon size={14} />} aria-label="Search Workspace" placeholder="Search your files and folders" value={search} onChange={(event) => setSearch(event.target.value)} />
+    <Dialog open title={`Add from My Work to ${projectName}`} onClose={() => { if (!busy) onClose(); }}>
+      <Input autoFocus allowClear prefix={<SearchIcon size={14} />} aria-label="Search My Work" placeholder="Search your files and folders" value={search} onChange={(event) => setSearch(event.target.value)} />
       {failed ? <p role="alert" className="cw-error-text">{failed} <Button variant="ghost" onClick={() => setAttempt(attempt + 1)}>Try again</Button></p>
-        : !entries ? <LoadingRows label="Reading Workspace" rowHeight={28} />
-          : !entries.length ? <p className="cw-note">Nothing is in your Workspace yet. <Button variant="ghost" onClick={onOpenWorkspace}>Open Workspace</Button></p>
+        : !entries ? <LoadingRows label="Reading My Work" rowHeight={28} />
+          : !entries.length ? <p className="cw-note">Nothing is in My Work yet. <Button variant="ghost" onClick={onOpenWorkspace}>Open My Work</Button></p>
             : <div className="cw-folder-tree-list" data-testid="workspace-picker">
                 {nodes.length ? <Tree key={needle ? 'found' : 'all'} treeData={nodes} showIcon blockNode checkable checkStrictly selectable={false} height={260} defaultExpandedKeys={keys.length < 200 ? keys : []} aria-label="Workspace files and folders"
                   checkedKeys={{ checked: chosen, halfChecked: [] }} onCheck={(next) => { setProblems([]); setChosen((Array.isArray(next) ? next : next.checked).map(String)); }} /> : <p>No file or folder has this name.</p>}

@@ -16,15 +16,18 @@ import { useNarrow } from '../components/useNarrow';
 import { useRemembered, useRememberedScroll } from '../components/useRemembered';
 import { useRowKeys } from '../components/useRowKeys';
 import { FilterChips, ViewPanel } from '../components/ViewPanel';
-import { ExplorerTile, FindField, FolderMark, FoldChoice, LayoutChoice, OpenButton, ShowChoice } from '../explorer/Explorer';
+import { ExplorerTile, FolderMark, FoldChoice, LayoutChoice, OpenButton, ShowChoice } from '../explorer/Explorer';
 import { ProjectMark } from '../explorer/ProjectMark';
 import type { ProjectFacts, ProjectsViewPreferences } from '../explorer/projectFacts';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { changedWords } from '../components/dateTime';
 import { EditProjectDialog } from './EditProjectDialog';
 import { STORAGE_NAMES } from './FileParts';
 import type { ProjectBrowserItem, ProjectLifecycleState, ProjectSectionModel, ProjectSubsectionModel } from './ProjectsTypes';
 
 export interface ProjectsBrowserViewProps {
+  /** Projects, Others and All of My Work. */
+  switcher?: React.ReactNode;
   loadState?: ListLoadState;
   onReload?: () => void;
   projects: ProjectBrowserItem[];
@@ -80,7 +83,7 @@ const OFTEN = new Set(['open', 'pin-toggle', 'copy-link', 'rename', 'move', 'res
 
 /** All Projects in their Sections, as rows that unfold or as tiles of one place at a time. Both show the same shared order. */
 export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
-  loadState = 'ready', onReload, projects, sections, subsections, facts, view = {}, onChangeView, folderId = null, onOpenFolder, lifecycleFilter = 'active', onChangeLifecycleFilter, canCreateProject, canManageHierarchy, readOnlyOrg, recentProjectIds = [],
+  switcher, loadState = 'ready', onReload, projects, sections, subsections, facts, view = {}, onChangeView, folderId = null, onOpenFolder, lifecycleFilter = 'active', onChangeLifecycleFilter, canCreateProject, canManageHierarchy, readOnlyOrg, recentProjectIds = [],
   isOffline = false, onOpenNewProject, onOpenProject, pinnedProjectIds, onTogglePinProject, onCreateSection, onRenameSection, onDeleteSection, onCreateSubsection, onRenameSubsection, onDeleteSubsection, onReorderHierarchy,
   onMoveProject, onArchiveProject, onExportProject, onUpdateProject, onEditProjectInformation, onCopyProjectLink, onAddProjectToBoard, onTrashProject, onRestoreProject
 }) => {
@@ -104,6 +107,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const tiles = view.viewMode === 'tiles';
   const [search, setSearch] = useRemembered('projects-search', '');
   const [filter, setFilter] = useRemembered<{ mine?: boolean }>('projects-filter', {});
+  useProvideHeaderSearch({ label: 'Search Projects', value: search, testId: 'projects-search', onChange: setSearch });
   const needle = useDeferredValue(search.trim().toLowerCase());
   const filtered = Boolean(filter.mine);
   const [editing, setEditing] = useState<{ project: ProjectBrowserItem; part: 'name' | 'cover' } | null>(null);
@@ -427,7 +431,9 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const missing = Boolean(folderId && !openSection && !openSubsection && loadState === 'ready' && sections.length > 0);
   const empty = inLifecycle.length === 0 && (lifecycleFilter !== 'active' || sections.length === 0 || !canManageHierarchy);
   /** In a Section, its own Projects. */
-  const here = !folderId || missing ? inLifecycle.length : inLifecycle.filter((p) => p.sectionId === folderId || p.subsectionId === folderId).length;
+  const here = !folderId || missing ? projects : projects.filter((p) => p.sectionId === folderId || p.subsectionId === folderId);
+  const counts: Record<string, number> = {};
+  for (const project of here) counts[project.lifecycle ?? 'active'] = (counts[project.lifecycle ?? 'active'] ?? 0) + 1;
   /** Only where a list is long enough to look for a Project in it. */
   const recent = lifecycleFilter === 'active' && !folderId && !narrowed && inLifecycle.length > 8 ? recentProjectIds.flatMap((id) => inLifecycle.find((p) => p.id === id) ?? []).slice(0, 4) : [];
   const offerSections = manage && Boolean(onCreateSection) && !sectionsOffered && loadState === 'ready' && sections.length === 0 && inLifecycle.length > 1;
@@ -435,17 +441,20 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <div className="cw-projects-head">
-        <h1>{openSubsection?.name ?? openSection?.name ?? 'Projects'}</h1>
-        <span className="cw-quiet" data-testid="projects-count">{here} {{ active: 'active', archived: 'archived', trashed: 'in Trash' }[lifecycleFilter]}</span>
+      <div className="cw-mywork-head">
+        <div><h1>{openSubsection?.name ?? openSection?.name ?? 'Projects'}</h1>{openSection || openSubsection ? null : <p>Your studio’s Projects, with their files, folders, and teams.</p>}</div>
+        <div className="cw-mywork-tools">
+          {canCreateProject && onOpenNewProject && lifecycleFilter === 'active' ? <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>+ New Project</Button> : null}
+          {manage && onCreateSection ? <OverflowMenu label="Projects page actions" actions={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]} /> : null}
+        </div>
+      </div>
+      <div className="cw-page-toolbar" role="toolbar" aria-label="Projects tools">
+        {switcher}
         {onChangeLifecycleFilter ? (
-          <SegmentedControl ariaLabel="Project lifecycle filter" value={lifecycleFilter} onChange={onChangeLifecycleFilter} options={[
-            { id: 'active', label: 'Active', testId: 'projects-filter-active' }, { id: 'archived', label: 'Archived', testId: 'projects-filter-archived' }, { id: 'trashed', label: 'Trash', testId: 'projects-filter-trashed' }]} />
+          <SegmentedControl ariaLabel="Project lifecycle filter" value={lifecycleFilter} onChange={onChangeLifecycleFilter} options={([['active', 'Active'], ['archived', 'Archived'], ['trashed', 'Trash']] as const).map(([id, label]) => (
+            { id, label: counts[id] ? `${label} (${counts[id]})` : label, testId: `projects-filter-${id}` }))} />
         ) : null}
-        <div className="cw-projects-new">
           {inLifecycle.length || narrowed ? (
-            <>
-              <FindField label="Search Projects" value={search} onChange={setSearch} testId="projects-search" />
               <ViewPanel plain ariaLabel="View" testId="projects-view" count={chips.length}>
                 <LayoutChoice value={tiles ? 'tiles' : 'details'} onChange={(viewMode) => onChangeView?.({ viewMode })} />
                 <ShowChoice heading="Show" options={[['description', 'Description'], ['storage', 'Storage']]} shown={(id) => Boolean(id === 'description' ? view.showDescription : view.showStorage)} onToggle={(id, on) => onChangeView?.(id === 'description' ? { showDescription: on } : { showStorage: on })} />
@@ -453,11 +462,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 <div className="cw-view-group"><strong>Only</strong><Checkbox checked={Boolean(filter.mine)} onChange={(event) => setFilter({ mine: event.target.checked || undefined })}>Projects I work on</Checkbox></div>
                 <Button data-testid="reset-view" onClick={() => { setFolded(new Set()); onChangeView?.({ viewMode: 'details', showDescription: false, showStorage: false, collapsed: [] }); }}>Reset View</Button>
               </ViewPanel>
-            </>
           ) : null}
-          {canCreateProject && onOpenNewProject && lifecycleFilter === 'active' ? <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>+ New Project</Button> : null}
-          {manage && onCreateSection ? <OverflowMenu label="Projects page actions" actions={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]} /> : null}
-        </div>
       </div>
 
       <FilterChips chips={chips} onClear={clearFilters} />

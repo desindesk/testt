@@ -1,9 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, CopyIcon, formatDate, formatDateTime, LoadingSpinner, PinIcon, PinnedIcon, RetryIcon, SemanticBanner, showToast, Sparkle } from '@cwos/ui';
-import { Button as AntButton, Tooltip } from 'antd';
+import { Avatar, Button as AntButton, Tooltip } from 'antd';
 import { stripRichTextToPlainText } from '@cwos/domain';
 import { AnswerText, citedIds, withoutCitations } from './ask/AnswerText';
 import { arrangeResults, ResultIcon } from './ask/searchResults';
+import type { StarterPrompt } from './ask/starterPrompts';
 import type { SearchEvidence } from './api/client';
 
 /** Notes are stored as rich text. The API keeps their markup so the AI boundary can escape it; people read plain text. */
@@ -76,7 +77,7 @@ const ActionIcon: React.FC<{ label: string; icon: React.ReactNode; pressed?: boo
   <Tooltip title={label}><AntButton type="text" size="small" className="cw-icon-button" aria-label={label} aria-pressed={pressed} disabled={disabled} icon={icon} onClick={onClick} /></Tooltip>
 );
 
-export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurnAi, onRetryTurn, onOpenSource, onSubmit, onOpenHelp, onGo, aiReady, onShowInProject, projectName }: {
+export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurnAi, onRetryTurn, onOpenSource, onSubmit, onOpenHelp, onGo, aiReady, onShowInProject, projectName, starters }: {
   thread: ConversationThread | null;
   /** The Project a conversation is limited to. */
   about?: string;
@@ -93,6 +94,8 @@ export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurn
   aiReady: boolean;
   onShowInProject: (item: ConversationEvidenceItem) => void;
   projectName: (projectId: string) => string | undefined;
+  /** Ways to begin, for a conversation without a question yet. */
+  starters: StarterPrompt[];
 }) {
   const [shownGroups, setShownGroups] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
@@ -198,7 +201,12 @@ export function WorkspaceConversation({ thread, about, offline, onPin, onAskTurn
   return (
     <div ref={list} className="cw-conversation" role="region" tabIndex={0} aria-label={thread?.title ?? 'New chat'} data-testid="ask-search-conversation">
       {!thread?.turns.length ? (
-        <p className="cw-conversation-empty">{aiReady ? 'Ask a question, or type words to find something' : 'Type words to find something'}{about ? `. This conversation is about ${about} only.` : ' in your workspace.'}</p>
+        <div className="cw-conversation-empty" data-testid="ai-welcome">
+          <Avatar size={40} className="cw-ai-avatar" icon={<Sparkle size={20} />} />
+          <h2>How can I help you today?</h2>
+          {about ? <p>This conversation is about {about} only.</p> : null}
+          <ul aria-label="Ways to begin">{starters.map(({ label, query }) => <li key={label}><AntButton block disabled={offline} data-testid="ai-starter" onClick={() => onSubmit(query ?? label)}>{label}</AntButton></li>)}</ul>
+        </div>
       ) : <>{about ? <p className="cw-turn-note">Only about {about}</p> : null}{thread.turns.map((turn) => (
         <article key={turn.id} className="cw-turn">
           <div className="cw-turn-question">

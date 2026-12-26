@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import {
   AskSearchComposer,
   ContextualState,
-  GlobalHeader,
   HomeHub,
   NonHomeShell,
   ProjectDashboardView, ProjectShell, type ProjectDashboardPayload,
@@ -19,78 +18,56 @@ const DASHBOARD = {
 import { MobileAppShell } from '../../apps/mobile/src/App';
 
 describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Navigation Rules', () => {
-  it('renders Organisation identity without placeholders, respects user name -> provider identity -> email fallback, hides role beside name, and places capped unread badge before user', () => {
-    const htmlWithProviderFallback = renderToStaticMarkup(
-      React.createElement(GlobalHeader, {
-        orgName: 'Atelier North',
-        orgLogoUrl: null,
-        showPersistentTopNav: false,
-        isOffline: false,
-        unreadNotificationsCount: 105,
-        onOpenNotifications: () => undefined,
-        userDisplayName: '',
-        userProviderIdentity: 'Google (aisha@atelier.test)',
-        userEmail: 'aisha@atelier.test',
-        userRole: 'owner',
-        orgLifecycle: 'active',
-        onOpenProfile: () => undefined,
-        onOpenHelp: () => undefined,
-        onSignOut: () => undefined
-      })
-    );
+  const shell = (props: Partial<React.ComponentProps<typeof NonHomeShell>> = {}) => renderToStaticMarkup(React.createElement(NonHomeShell, {
+    sidebarOpen: true, onToggleSidebar: () => undefined, active: 'boards', onNavigate: () => undefined, orgName: 'Atelier North', orgLifecycle: 'active', role: 'member',
+    header: { onSearch: () => undefined, isOffline: false, unreadNotificationsCount: 0, onOpenNotifications: () => undefined },
+    account: { userDisplayName: 'Nadia Patel', userEmail: 'nadia@atelier.test', userRole: 'member', onOpenProfile: () => undefined, onOpenHelp: () => undefined, onSignOut: () => undefined },
+    ...props
+  } as React.ComponentProps<typeof NonHomeShell>, React.createElement('div', null, 'Page body')));
 
-    // The header shows the Organisation name; with no logo set, no image is shown.
-    expect(htmlWithProviderFallback).toContain('data-testid="global-org-name"');
-    expect(htmlWithProviderFallback).toContain('Atelier North');
-    expect(htmlWithProviderFallback).not.toContain('data-testid="global-org-logo"');
-    expect(htmlWithProviderFallback).not.toContain('Add logo');
-    expect(htmlWithProviderFallback).not.toContain('<img');
-    expect(htmlWithProviderFallback).toContain('Google (aisha@atelier.test)');
-    expect(htmlWithProviderFallback).toContain('99+');
-    expect(htmlWithProviderFallback).not.toContain('Primary Owner');
-    expect(htmlWithProviderFallback).not.toContain('Role:');
-    expect(htmlWithProviderFallback).not.toContain('global-offline-indicator');
-    expect(htmlWithProviderFallback).not.toContain('aria-label="Primary"');
-    expect(htmlWithProviderFallback).toContain('aria-haspopup="dialog"');
-    expect(htmlWithProviderFallback).toContain('aria-expanded="false"');
-    expect(htmlWithProviderFallback).toContain('>AI<');
-    expect(htmlWithProviderFallback).not.toContain('>G(<');
+  it('has the Organisation at the top of the sidebar, the person with their role at its foot, and a capped unread badge in the header', () => {
+    const account = { userDisplayName: '', userProviderIdentity: 'Google (aisha@atelier.test)', userEmail: 'aisha@atelier.test', userRole: 'owner' as const, onOpenProfile: () => undefined, onOpenHelp: () => undefined, onSignOut: () => undefined };
+    const html = shell({ account, header: { onSearch: () => undefined, isOffline: false, unreadNotificationsCount: 105, onOpenNotifications: () => undefined } });
+    expect(html).toContain('data-testid="global-org-name"');
+    expect(html).toContain('Atelier North');
+    // With no logo set, no image is shown.
+    expect(html).not.toContain('data-testid="global-org-logo"');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('Google (aisha@atelier.test)');
+    expect(html).toContain('<small>Owner</small>');
+    expect(html).toContain('99+');
+    expect(html).not.toContain('global-offline-indicator');
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain('>AI<');
+    expect(html).not.toContain('>G(<');
+    // Identity, places, person: from the top of the sidebar to its foot. The bell is in the header beside it.
+    const at = ['global-org-identity', 'sidebar-home', 'aria-label="Account menu', 'global-notifications-button'].map((part) => html.indexOf(part));
+    expect(at.every((place) => place > -1)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
 
-    // Notifications bell sits strictly BEFORE user account menu button in the header
-    const bellIdx = htmlWithProviderFallback.indexOf('data-testid="global-notifications-button"');
-    const accountIdx = htmlWithProviderFallback.indexOf('aria-label="Account menu');
-    expect(bellIdx).toBeGreaterThan(-1);
-    expect(accountIdx).toBeGreaterThan(bellIdx);
+    // The email stands in when there is neither a name nor a provider identity.
+    const offline = shell({ orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=', account: { ...account, userDisplayName: ' ', userProviderIdentity: null, userEmail: 'member@atelier.test', userRole: 'member' }, header: { onSearch: () => undefined, isOffline: true, unreadNotificationsCount: 4, onOpenNotifications: () => undefined } });
+    expect(offline.indexOf('global-org-logo')).toBeGreaterThan(-1);
+    expect(offline.indexOf('global-org-logo')).toBeLessThan(offline.indexOf('global-org-name'));
+    expect(offline).toContain('member@atelier.test');
+    expect(offline).toContain('data-testid="global-offline-indicator"');
+    expect(offline).toContain('>4<');
 
-    // Email fallback when both usable display name and provider identity are absent
-    const htmlWithEmailFallback = renderToStaticMarkup(
-      React.createElement(GlobalHeader, {
-        orgName: 'Atelier North',
-        orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
-        showPersistentTopNav: true,
-        activeTopNav: 'home',
-        isOffline: true,
-        unreadNotificationsCount: 4,
-        onOpenNotifications: () => undefined,
-        userDisplayName: ' ',
-        userProviderIdentity: null,
-        userEmail: 'member@atelier.test',
-        userRole: 'member',
-        orgLifecycle: 'active',
-        onOpenProfile: () => undefined,
-        onOpenHelp: () => undefined,
-        onSignOut: () => undefined
-      })
-    );
+    // The small sidebar has the first letter instead of the name, and the photo alone.
+    const rail = shell({ sidebarOpen: false });
+    expect(rail).not.toContain('data-testid="global-org-name"');
+    expect(rail).toContain('cw-org-monogram');
+    expect(rail).toContain('cw-profile-circle');
+  });
 
-    // With a logo set, it sits before the Organisation name.
-    expect(htmlWithEmailFallback).toContain('data-testid="global-org-logo"');
-    expect(htmlWithEmailFallback).toContain('Atelier North');
-    expect(htmlWithEmailFallback.indexOf('global-org-logo')).toBeLessThan(htmlWithEmailFallback.indexOf('global-org-name'));
-    expect(htmlWithEmailFallback).toContain('member@atelier.test');
-    expect(htmlWithEmailFallback).toContain('data-testid="global-offline-indicator"');
-    expect(htmlWithEmailFallback).toContain('>4<');
-    expect(htmlWithEmailFallback).not.toContain('Organisation Settings');
+  it('has Back, Forward, one search field, Help and the bell in the header, and no path', () => {
+    const html = shell();
+    for (const part of ['sidebar-toggle', 'page-back', 'page-forward', 'cw-header-search', 'global-notifications-button']) expect(html, part).toContain(part);
+    expect(html).not.toContain('ant-breadcrumb');
+    // Nothing to go forward to.
+    expect(html).toMatch(/disabled=""[^>]*data-testid="page-forward"|data-testid="page-forward"[^>]*disabled=""/);
+    // Chat has the whole height.
+    expect(shell({ header: null })).not.toContain('cw-shell-header');
   });
 
   it('renders the standalone Home: greeting, composer and authorised module row only (no widgets or Customise Home)', () => {
@@ -118,7 +95,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(activeHome.indexOf('home-greeting')).toBeLessThan(activeHome.indexOf('ask-search-composer-home'));
     expect(activeHome.indexOf('ask-search-composer-home')).toBeLessThan(activeHome.indexOf('home-dest-my_work'));
     const order = [...activeHome.matchAll(/data-testid="home-dest-([a-z_]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(['my_work', 'projects', 'library', 'people', 'contacts', 'org_settings']);
+    expect(order).toEqual(['my_work', 'library', 'people', 'contacts', 'org_settings']);
     expect(activeHome).not.toContain('Customise Home');
     expect(activeHome).not.toContain('Add Widget');
     expect(activeHome).not.toContain('Mail Inbox');
@@ -153,57 +130,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(restrictedOwner).toContain('Review subscription');
   });
 
-  it('enforces role-aware header nav off Home, ordered Workspace sidebar with conditional Pin, and Home/Project composer rules', () => {
-    const adminHeader = renderToStaticMarkup(
-      React.createElement(GlobalHeader, {
-        orgName: 'Atelier North',
-        showPersistentTopNav: true,
-        activeTopNav: 'home',
-        onNavigateTopNav: () => undefined,
-        isOffline: false,
-        unreadNotificationsCount: 0,
-        onOpenNotifications: () => undefined,
-        userDisplayName: 'Nadia Patel',
-        userEmail: 'nadia@atelier.test',
-        userRole: 'admin',
-        orgLifecycle: 'active',
-        onOpenProfile: () => undefined,
-        onOpenHelp: () => undefined,
-        onSignOut: () => undefined
-      })
-    );
-    const navMatch = adminHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
-    expect(navMatch).toBeTruthy();
-    const headerLabels = [...navMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
-    expect(headerLabels).toEqual([
-      'Home',
-      'Workspace',
-      'Projects',
-      'Library'
-    ]);
-
-    const memberHeader = renderToStaticMarkup(
-      React.createElement(GlobalHeader, {
-        orgName: 'Atelier North',
-        showPersistentTopNav: true,
-        activeTopNav: 'projects',
-        onNavigateTopNav: () => undefined,
-        isOffline: false,
-        unreadNotificationsCount: 0,
-        onOpenNotifications: () => undefined,
-        userDisplayName: 'Member User',
-        userEmail: 'member@atelier.test',
-        userRole: 'member',
-        orgLifecycle: 'active',
-        onOpenProfile: () => undefined,
-        onOpenHelp: () => undefined,
-        onSignOut: () => undefined
-      })
-    );
-    const memberNavMatch = memberHeader.match(/<nav aria-label="Primary".*?<\/nav>/);
-    const memberLabels = [...memberNavMatch![0].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
-    expect(memberLabels).toEqual(['Home', 'Workspace', 'Projects', 'Library']);
-
+  it('enforces the ordered sidebar with conditional Pin, and Home/Project composer rules', () => {
     // Bottom composer appears normally in NonHomeShell, hidden on Home or when Dashboard overrides it
     const nonHomeNormal = renderToStaticMarkup(
       React.createElement(
@@ -211,27 +138,21 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         {
           sidebarOpen: true,
           onToggleSidebar: () => undefined,
-          activeSidebarSection: 'boards',
-          onSelectSidebarSection: () => undefined,
+          active: 'boards',
+          onNavigate: () => undefined,
           orgLifecycle: 'active',
           role: 'member',
-          onOpenChat: () => undefined,
           chatUnread: 3,
           onSubmitAskSearch: () => undefined
         },
         React.createElement('div', null, 'Workspace body')
       )
     );
-    const sidebarLabels = [
-      ...nonHomeNormal.matchAll(
-        /<button[^>]*data-testid="sidebar-(?:boards|tasks|schedule|meetings|chat)"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/g
-      )
-    ].map((m) => m[1]);
-    // Chat sits below Meetings in the workspace sidebar, with a compact unread count.
-    expect(sidebarLabels).toEqual(['Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
-    expect(nonHomeNormal).toMatch(/data-testid="sidebar-chat"[^>]*aria-label="Chat, 3 unread"/);
+    const labels = [...nonHomeNormal.matchAll(/data-testid="sidebar-([a-z_]+)"[^>]*aria-label="([^"]+)"/g)].map((m) => m[2]);
+    // One list for everybody. Projects, People, Contacts and Organisation Settings are reached another way.
+    expect(labels).toEqual(['Home', 'My Work', 'Library', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat, 3 unread']);
+    expect(nonHomeNormal).toMatch(/aria-current="page"[^>]*data-testid="sidebar-boards"|data-testid="sidebar-boards"[^>]*aria-current="page"/);
     expect(nonHomeNormal).toContain('data-testid="chat-unread-badge"');
-    expect(nonHomeNormal).toContain('cw-sidebar-heading">Workspace<');
     // Conditional visibility: with zero pins, NO Pin section, heading, divider, or empty state exists
     expect(nonHomeNormal).not.toContain('data-testid="sidebar-pin-section"');
     expect(nonHomeNormal).not.toContain('Quick Access');
@@ -253,7 +174,7 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     expect(standaloneHome).not.toContain('cw-bottom-composer-bar');
     expect(standaloneHome).not.toContain('home-dest-org_settings');
     expect([...standaloneHome.matchAll(/data-testid="home-dest-([a-z_]+)"/g)].map((m) => m[1]))
-      .toEqual(['my_work', 'projects', 'library', 'people', 'contacts']);
+      .toEqual(['my_work', 'library', 'people', 'contacts']);
 
     // With >= 1 pin, exact "Pin" heading appears immediately below Meetings with filled unpin control
     const nonHomeWithPin = renderToStaticMarkup(
@@ -262,14 +183,13 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         {
           sidebarOpen: true,
           onToggleSidebar: () => undefined,
-          activeSidebarSection: 'boards',
-          onSelectSidebarSection: () => undefined,
+          active: 'boards',
+          onNavigate: () => undefined,
           quickAccessPins: [
             { id: 'p1', targetKind: 'project', targetId: 'proj-1', projectId: 'proj-1', label: 'Harbor Pavilion' }
           ],
           orgLifecycle: 'active',
           role: 'member',
-          onOpenChat: () => undefined,
           onSubmitAskSearch: () => undefined
         },
         React.createElement('div', null, 'Workspace body')
@@ -289,8 +209,8 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         {
           sidebarOpen: true,
           onToggleSidebar: () => undefined,
-          activeSidebarSection: null,
-          onSelectSidebarSection: () => undefined,
+          active: null,
+          onNavigate: () => undefined,
           orgLifecycle: 'active',
           role: 'member'
         },
@@ -322,11 +242,11 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
     // Closed, it stays as icons, each with its name.
     const rail = renderToStaticMarkup(
       React.createElement(NonHomeShell, {
-        sidebarOpen: false, onToggleSidebar: () => undefined, activeSidebarSection: 'tasks', onSelectSidebarSection: () => undefined, orgLifecycle: 'active', role: 'member', onSubmitAskSearch: () => undefined
+        sidebarOpen: false, onToggleSidebar: () => undefined, active: 'tasks', onNavigate: () => undefined, orgLifecycle: 'active', role: 'member', onSubmitAskSearch: () => undefined
       }, React.createElement('div', null, 'Tasks'))
     );
     expect(rail).toMatch(/data-testid="sidebar-tasks"[^>]*aria-label="Tasks"/);
-    expect(rail).toContain('data-testid="sidebar-expand-btn"');
+    expect(rail).toContain('ant-menu-inline-collapsed');
 
     // Active Pin selection marks only the Pin item with shared aria-current / data-active without double highlight
     const sidebarPinSelected = renderToStaticMarkup(
@@ -335,8 +255,8 @@ describe('Phase 04 — Global Shell, Minimal Home, Role Visibility & Non-Home Na
         {
           sidebarOpen: true,
           onToggleSidebar: () => undefined,
-          activeSidebarSection: null,
-          onSelectSidebarSection: () => undefined,
+          active: null,
+          onNavigate: () => undefined,
           selectedProjectId: null,
           quickAccessPins: [
             { id: 'pin-1', targetKind: 'project', targetId: 'proj-1', projectId: 'proj-1', label: 'Harbor Pavilion' }

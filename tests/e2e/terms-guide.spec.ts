@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { acceptTerms, persona, shot } from './adaptive-ui-helpers';
+import { openAccountMenu, openModule, acceptTerms, persona, shot } from './adaptive-ui-helpers';
 
 test('asks for the terms once, then offers the guide and tips without blocking work', async ({ page, request }, info) => {
   test.setTimeout(90_000);
@@ -58,7 +58,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await expect(page.getByTestId('home-guide-offer')).toBeVisible();
   await expect(page.getByTestId('page-tip')).toHaveCount(0);
   await page.reload();
-  await page.getByTestId('global-nav-my_work').click();
+  await openModule(page, 'my_work');
   await expect(page.getByTestId('home-guide-offer')).toContainText('step 2 of 5');
   await page.getByTestId('guide-start-btn').click();
   for (const title of ['Create a Task', 'Invite people', 'Add storage if you need it']) {
@@ -70,16 +70,16 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await expect(card).toHaveCount(0);
 
   // With the guide done it is offered no more, and the first Project is one click away.
-  await page.getByTestId('global-nav-my_work').click();
+  await openModule(page, 'my_work');
   await expect(page.getByTestId('sidebar-tasks')).toBeVisible();
   await expect(page.getByTestId('home-guide-offer')).toHaveCount(0);
-  await page.getByTestId('global-nav-projects').click();
+  await openModule(page, 'projects');
   await page.getByTestId('new-project-button').click();
   await expect(page.getByRole('dialog', { name: 'New Project' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // A tip shows once per page, and closing it is remembered.
-  await page.getByTestId('global-nav-library').click();
+  await openModule(page, 'library');
   await expect(page.getByTestId('page-tip')).toBeVisible();
   await shot(page, info, '06-tip');
   await page.getByRole('button', { name: 'Close tip' }).click();
@@ -90,19 +90,17 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await expect(page.getByTestId('page-tip')).toHaveCount(0);
 
   // Preferences: off hides everything, restart begins at step 1 and turns it on again.
-  await page.getByRole('button', { name: /Account menu/i }).click();
-  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await openAccountMenu(page, 'Settings');
   const toggle = page.getByTestId('guide-toggle');
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await page.getByTestId('guide-preferences').scrollIntoViewIfNeeded();
   await shot(page, info, '07-preferences');
-  await page.getByTestId('global-nav-my_work').click();
+  await openModule(page, 'my_work');
   await page.waitForTimeout(300);
   await expect(page.getByTestId('page-tip')).toHaveCount(0);
-  await page.getByRole('button', { name: /Account menu/i }).click();
-  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await openAccountMenu(page, 'Settings');
   await page.getByTestId('guide-restart-btn').click();
   await expect(page.getByTestId('guide-step-count')).toHaveText('Step 1 of 5');
   await page.getByTestId('guide-card-skip').click();
@@ -121,8 +119,7 @@ test('asks for the terms once, then offers the guide and tips without blocking w
 
   // Signing out and in again: no terms, no guide offer.
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole('button', { name: /Account menu/i }).click();
-  await page.getByRole('menuitem', { name: 'Sign Out' }).click();
+  await openAccountMenu(page, 'Log out');
   await page.getByTestId('auth-provider-google').click();
   await expect(page.getByTestId('home-workspace')).toBeVisible();
   await page.getByTestId('home-dest-my_work').click();

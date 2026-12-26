@@ -144,9 +144,11 @@ export const PopoverMenu: React.FC<{
   menuWidth?: number;
   inlineAfter?: { id: string; content: React.ReactNode };
   ariaLabel: string;
-  header?: React.ReactNode;
+  /** Above the entries. A function when something in it closes the menu. */
+  header?: React.ReactNode | ((close: () => void) => React.ReactNode);
+  panelClassName?: string;
   items: MenuItem[];
-}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, triggerCurrent, disabled, inRow, align = 'end', menuWidth = 240, inlineAfter, ariaLabel, header, items }) => {
+}> = ({ triggerLabel, triggerClassName, triggerTitle, triggerVariant = 'ghost', triggerTestId, triggerCurrent, disabled, inRow, align = 'end', menuWidth = 240, panelClassName, inlineAfter, ariaLabel, header, items }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useMenuDismissal(open, () => setOpen(false));
   const menuRef = useRef<HTMLDivElement>(null);
@@ -182,8 +184,8 @@ export const PopoverMenu: React.FC<{
           : typeof triggerLabel === 'string' ? <>{triggerLabel} <ChevronDown size={11} /></> : triggerLabel}
       </Button>
       {open ? (
-        <div ref={align === 'start' ? anchorPanelStart : anchorPanelEnd} className="cw-menu-panel" style={{ position: 'absolute', width: menuWidth }}>
-          {header ? <div className="cw-menu-panel-header">{header}</div> : null}
+        <div ref={align === 'start' ? anchorPanelStart : anchorPanelEnd} className={`cw-menu-panel${panelClassName ? ` ${panelClassName}` : ''}`} style={{ position: 'absolute', width: menuWidth }}>
+          {header ? <div className="cw-menu-panel-header">{typeof header === 'function' ? header(() => setOpen(false)) : header}</div> : null}
           <div ref={menuRef} onKeyDownCapture={moveMenuFocus}>
             <SharedMenu
               ariaLabel={ariaLabel}

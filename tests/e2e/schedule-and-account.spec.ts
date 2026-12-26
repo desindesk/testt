@@ -194,7 +194,7 @@ test('downloads a real export and proves who is asking before a sensitive change
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click();
 
   await page.getByTestId('profile-trigger').or(page.getByRole('button', { name: /Nila Das/ })).first().click();
-  await page.getByRole('menuitem', { name: 'My Profile' }).click();
+  await page.getByRole('menuitem', { name: 'Profile', exact: true }).click();
   await openSettings(page, 'security');
   await expect(page.getByTestId('active-sessions')).toContainText('this device');
   await shot(page, info, '02-security');

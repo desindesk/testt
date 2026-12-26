@@ -134,7 +134,7 @@ const shot = async ({ page }, name) => { await page.waitForTimeout(700); await p
       await shot(other, '09-notes-other');
     });
     await step('Every main page has something in it', async () => {
-      for (const [name, to] of [['10-projects', '/projects'], ['11-people', '/people'], ['12-contacts', '/contacts'], ['13-tasks', '/my-work/tasks'], ['14-schedule', '/my-work/schedule'], ['15-meetings', '/my-work/meetings'], ['16-boards', '/my-work/boards'], ['17-library', '/library'], ['17b-own-files', '/workspace'], ['17c-project-library', `${project}/library`], ['18-overview', `${project}/overview`], ['19-dashboard', `${project}/dashboard`], ['20-chat', '/chat']]) {
+      for (const [name, to] of [['10-projects', '/projects'], ['11-people', '/people'], ['12-contacts', '/contacts'], ['13-tasks', '/my-work/tasks'], ['14-schedule', '/my-work/schedule'], ['15-meetings', '/my-work/meetings'], ['16-boards', '/my-work/boards'], ['17-library', '/library'], ['17b-my-work', '/workspace'], ['17d-others', '/workspace/others'], ['17c-project-library', `${project}/library`], ['18-overview', `${project}/overview`], ['19-dashboard', `${project}/dashboard`], ['20-chat', '/chat']]) {
         await go(main, to);
         await main.page.waitForTimeout(1200);
         const text = await main.page.locator('body').innerText();

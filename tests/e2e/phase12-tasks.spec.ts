@@ -283,7 +283,7 @@ test.describe('Phase 12 — Tasks', () => {
     await page.route('**/v1/**', (r) => r.abort('internetdisconnected'));
     await page.reload();
     await openModule(page, 'my_work');
-    await page.getByRole('button', { name: 'Tasks', exact: true }).click();
+    await page.getByTestId('sidebar-tasks').click();
     await expect(row(page, 'Offline idea refined')).toContainText('Saved on this device');
     await page.unroute('**/v1/**');
     await goOnline(page);

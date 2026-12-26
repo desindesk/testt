@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, acceptTerms, persona, shot } from './adaptive-ui-helpers';
+import { openModule, openSettings, acceptTerms, persona, shot } from './adaptive-ui-helpers';
 
 test('a browser never claims to reach this computer and explains where Projects are created', async ({ page, request }, info) => {
   test.setTimeout(90_000);
@@ -30,7 +30,7 @@ test('a browser never claims to reach this computer and explains where Projects 
   await shot(page, info, 'ux101-web-connections-320');
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  await page.getByTestId('global-nav-projects').click();
+  await openModule(page, 'projects');
   await page.getByTestId('new-project-button').click();
   const dialog = page.getByRole('dialog', { name: 'New Project' });
   // No form that could not be sent: the browser says why and leads to the desktop app.

@@ -36,21 +36,18 @@ test('Overview: writes the first description, tells Notes apart, has one way bac
   await expect(page.getByTestId('documents-new-folder-btn')).toHaveCount(0);
   await shot('V4-documents');
 
-  // An open Note has one way back, and the list shows how each Note begins.
+  // An open Note has a way back to its list, and the list shows how each Note begins.
   await openTab(page, 'about');
-  await expect(page.getByTestId('page-back')).toBeVisible();
   await page.getByRole('button', { name: '+ New Note' }).click();
   await page.getByTestId('note-title-input').fill('Site visit');
   await page.getByTestId('note-content-editor').click();
   await page.keyboard.type('The client wants the stair in oak.');
   await expect(page.getByTestId('note-save-status')).toContainText('Saved');
   await expect(page.getByTestId('back-to-notes-btn')).toBeVisible();
-  await expect(page.getByTestId('page-back')).toHaveCount(0);
   await shot('V5-note');
   await page.getByTestId('back-to-notes-btn').click();
   const row = page.locator('[data-testid^="notes-list-row-"]');
   await expect(row).toContainText('The client wants the stair in oak.');
-  await expect(page.getByTestId('page-back')).toBeVisible();
   await shot('V6-notes');
 
   // What is kept comes first on Overview.

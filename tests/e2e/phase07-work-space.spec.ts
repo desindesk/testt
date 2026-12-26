@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { openSettings, openTab, openModule, createAndOpenProject } from './adaptive-ui-helpers';
+import { goHome, openSettings, openTab, openModule, createAndOpenProject } from './adaptive-ui-helpers';
 import { expect, test } from '@playwright/test';
 
 test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Personal Preferences & Offline Edits', () => {
@@ -39,7 +39,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByTestId('org-stage-add-btn').click();
     await page.getByTestId('org-stage-save-btn').click();
     await expect(page.getByText('Studio Stages updated.')).toBeVisible();
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await goHome(page);
 
     // 2. Create Project -> lands on Work Space with empty onboarding controls including "Do this later"
     await openModule(page, 'projects');
@@ -48,7 +48,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await expect(page.getByTestId('ws-empty-state')).toBeVisible();
     // A browser cannot reach folders, so it says where to add them and offers no button that cannot work.
     await expect(page.getByTestId('ws-empty-state')).toContainText('Add them in the desktop app');
-    await expect(page.getByTestId('ws-empty-state').getByRole('button')).toHaveText(['Add from Workspace']);
+    await expect(page.getByTestId('ws-empty-state').getByRole('button')).toHaveText(['Add from My Work']);
 
     // Navigate freely to Overview & back to verify storage setup is never forced
     await openTab(page, 'notes');
@@ -282,7 +282,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.reload();
     await openModule(page, 'projects');
     // Verify Organisation Settings -> Connections lists StudioNAS health & affected Project count
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await goHome(page);
     await openModule(page, 'org_settings');
     await openSettings(page, 'org-connections');
     // Network folders belong to the computer that has them, so a browser says where to connect them instead of listing them.
@@ -291,7 +291,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
       connections: Array<{ connectionId: string; displayName: string; affectedProjectCount?: number }>;
     };
     expect(connections.find((c) => c.connectionId === folderConnId)).toMatchObject({ displayName: 'StudioNAS' });
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await goHome(page);
     await openModule(page, 'projects');
     await page.getByTestId(`project-name-${projectId}`).click();
     await expect(page.getByText('Offline canopy revision')).toBeVisible();

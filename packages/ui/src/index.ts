@@ -26,6 +26,8 @@ export * from './components/useRemembered';
 export * from './components/PinRecords';
 export * from './components/SegmentedControl';
 export * from './shell/GlobalHeader';
+export * from './shell/headerSearch';
+export * from './projects/MyWork';
 export * from './shell/AskSearchComposer';
 export * from './shell/HomeHub';
 export * from './shell/aiSession';

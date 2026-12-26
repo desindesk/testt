@@ -28,7 +28,6 @@ test('Meetings: says who has not been told, who is in it, one Make Task, one way
   await row('Client review').click();
   await expect(page.getByTestId('not-invited')).toHaveText('1 person has not been invited yet.');
   await expect(page.getByRole('button', { name: 'Send invitations…' })).toBeVisible();
-  await expect(page.getByTestId('page-back')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Create Task/ })).toHaveCount(0);
   await shot('X2-open');
   // Without a line it starts an empty Task.

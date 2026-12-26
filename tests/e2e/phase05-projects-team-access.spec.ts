@@ -88,7 +88,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     const museum = listJson.projects.find((p) => p.name === 'Museum North')!;
 
     // Return to Global Projects: compact row shows neutral thumbnail + name + quiet menu (no "Open Work Space" pill or extra metrics)
-    await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
+    await openModule(page, 'projects');
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toBeVisible();
     await expect(page.getByTestId(`project-row-${museum.projectId}`).getByTestId('project-neutral-thumbnail')).toBeVisible();
     await page.getByTestId(`project-row-${museum.projectId}`).press('Shift+F10');
@@ -169,7 +169,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await expect(memberAPage.getByRole('heading', { name: 'Solo Brief' })).toBeVisible();
 
     // Owner checks Global Projects -> sees BOTH Museum North & Solo Brief; filters to their own work -> sees ONLY Museum North (NO Solo Brief!)
-    await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
+    await openModule(page, 'projects');
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByText('Solo Brief')).toBeVisible();
 
@@ -251,7 +251,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await memberBPage.goto(`/projects/${museum.projectId}/work-space`);
     await expect(memberBPage.getByRole('heading', { name: 'Museum North' })).toBeVisible();
 
-    await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
+    await openModule(page, 'projects');
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
     await page.getByRole('menuitem', { name: 'More…' }).click();
     await page.getByRole('menuitem', { name: 'Archive' }).click();
@@ -263,7 +263,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByTestId(`project-name-${museum.projectId}`).click();
     await expect(page.getByTestId('project-archived-banner')).toContainText('archived and read-only');
 
-    await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Projects' }).click();
+    await openModule(page, 'projects');
     await page.getByTestId('projects-filter-archived').click();
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
     await page.getByRole('menuitem', { name: 'Move to Trash…' }).click();

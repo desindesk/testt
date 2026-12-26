@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterWorkspace, openTab, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
+import { goHome, openModule, openAccountMenu, enterWorkspace, openTab, acceptTerms, createAndOpenProject } from './adaptive-ui-helpers';
 import { writeNote } from './project-notes';
 
 test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitations & Final Home Shell E2E', () => {
@@ -44,12 +44,12 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     // 4. Enters the standalone Home: name, greeting, composer and module row; no sidebar or workspace tabs
     await expect(page.getByTestId('global-org-name')).toHaveText('Studio North');
     await expect(page.getByRole('heading', { name: /^Home$/i })).toHaveCount(0);
-    const primary = page.getByRole('navigation', { name: 'Primary' });
+    const primary = page.getByRole('navigation', { name: 'Main' });
     const dock = page.getByRole('navigation', { name: 'Workspace destinations' });
     await expect(primary).toHaveCount(0);
     await expect(page.locator('.cw-sidebar')).toHaveCount(0);
-    const ownerNav = ['Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'];
-    const memberNav = ['Workspace', 'Projects', 'Library', 'People', 'Contacts'];
+    const ownerNav = ['My Work', 'Library', 'People', 'Contacts', 'Organisation Settings'];
+    const memberNav = ['My Work', 'Library', 'People', 'Contacts'];
     await expect(dock.getByRole('button')).toHaveText(ownerNav);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByPlaceholder('Ask or search your workspace...')).toBeVisible();
@@ -89,27 +89,27 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await composer.press('Enter');
     await expect(page.getByTestId('ai-search-window')).toContainText('Nothing matched these words');
     await page.getByTestId('ai-new-chat').click();
-    await expect(page.getByTestId('ask-search-conversation')).toContainText('Type words to find something');
-    await page.getByTestId('ai-close').click();
-    await dock.getByRole('button', { name: 'Workspace' }).click();
+    await expect(page.getByTestId('ask-search-conversation')).toContainText('How can I help you today?');
+    await page.getByTestId('ai-minimize').click();
+    await dock.getByRole('button', { name: 'My Work' }).click();
     await page.getByTestId('global-notifications-button').click();
     await expect(page.getByRole('radiogroup', { name: 'Notification filter' }).getByText('Unread', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'View All Notifications' }).click();
-    await primary.getByRole('button', { name: 'Home' }).click();
+    await goHome(page);
 
     // Navigate to Projects -> Create Project -> ProjectShell + Dashboard + Overview IndexedDB persistence
-    await page.getByTestId('home-dest-projects').click();
+    await openModule(page, 'projects');
     await expect(primary).toBeVisible();
-    await expect(page.getByLabel('Workspace sidebar')).toBeVisible();
+    await expect(page.locator('.cw-sidebar')).toBeVisible();
 
-    await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText(['My Files', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
+    await expect(page.locator('nav[aria-label="Main"] [data-testid^="sidebar-"]')).toHaveText(['Home', 'My Work', 'Library', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Collapse Workspace sidebar' }).click();
+    await page.getByTestId('sidebar-toggle').click();
     // The sidebar stays as a narrow row of icons, each with its name for a screen reader.
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
-    await expect(page.getByRole('button', { name: 'Schedule', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Expand Workspace sidebar' }).click();
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
+    await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '64px');
+    await expect(page.getByRole('link', { name: 'Schedule', exact: true })).toBeVisible();
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '220px');
     await createAndOpenProject(page, 'Harbour Gallery');
 
     await expect(page.getByRole('heading', { name: 'Harbour Gallery' })).toBeVisible();
@@ -125,14 +125,13 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     await dashSearch.press('Enter');
     await expect(page.getByText(/^Nothing matched these words/)).toBeVisible();
     await expect(page.getByTestId('ai-search-window')).toHaveAttribute('data-mode', 'docked');
-    await page.getByTestId('ai-close').click();
+    await page.getByTestId('ai-minimize').click();
     await openTab(page, 'notes');
     await writeNote(page, 'Facade Material Note', 'Terracotta rainscreen panel', 'Saved');
 
     // Profile dirty guard -> Cancel -> Discard
     await enterWorkspace(page);
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Profile' }).click();
+    await openAccountMenu(page, 'Profile');
     await page.getByRole('button', { name: 'Edit' }).click();
     await page.getByLabel(/Name/i).fill('Asha Edited');
     await page.getByRole('button', { name: 'Cancel' }).click();
@@ -154,8 +153,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
 
     // 5. Sign out clears IndexedDB, revokes session, and prevents reload restoration
     await enterWorkspace(page);
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await openAccountMenu(page, 'Log out');
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
@@ -206,8 +204,7 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     // Sign out again and test Invitation Arrival -> Mismatch -> Switch Account -> Google PKCE -> Accept!
     await page.getByTestId('home-dest-my_work').click();
     await enterWorkspace(page);
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await openAccountMenu(page, 'Log out');
 
     await page.goto(`/?invite=${encodeURIComponent(invPayload.invitationToken)}`);
     await expect(page.getByTestId('invitation-acceptance-view')).toBeVisible();

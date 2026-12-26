@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   DesignSystemProvider,
-  GlobalHeader,
   TaskBoardReferenceSection,
   TaskReassignmentSection
 } from '@cwos/ui';
@@ -13,38 +12,6 @@ import {
 afterEach(cleanup);
 
 describe('Master Product Functionality Update', () => {
-  it('renders only Home, Workspace, Projects, Library in main header and keeps Chat out of header', () => {
-    render(
-      <DesignSystemProvider appearance="light">
-        <GlobalHeader
-          orgName="Studio Meridian"
-          showPersistentTopNav
-          activeTopNav="my_work"
-          onNavigateTopNav={vi.fn()}
-          isOffline={false}
-          unreadNotificationsCount={0}
-          onOpenNotifications={vi.fn()}
-          userDisplayName="Uk"
-          userEmail="uk@example.com"
-          userRole="owner"
-          orgLifecycle="active"
-          onOpenProfile={vi.fn()}
-          onOpenHelp={vi.fn()}
-          onSignOut={vi.fn()}
-        />
-      </DesignSystemProvider>
-    );
-    expect(screen.getByRole('button', { name: 'Home' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Workspace' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Projects' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Library' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'People' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Contacts' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Organisation Settings' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Organisation directory and settings' })).toBeNull();
-  });
-
   it('supports Task Reassignment request, withdraw, and reviewer approval/decline actions', () => {
     const onSubmit = vi.fn();
     const onWithdraw = vi.fn();

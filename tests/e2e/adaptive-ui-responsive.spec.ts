@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { enterWorkspace, openTab, LONG_NAME, LONG_STAGE, openModule, openProject, post, scanLayout, seedProject, shot, startOwner, goHome, openSidebar, openChat } from './adaptive-ui-helpers';
+import { openAccountMenu, enterWorkspace, openTab, LONG_NAME, LONG_STAGE, openModule, openProject, post, scanLayout, seedProject, shot, startOwner, goHome, openSidebar, openChat } from './adaptive-ui-helpers';
 
 // 844x390 is a phone in landscape; 640x400 is a 1280x800 window at 200% zoom.
 const SIZES = [
@@ -37,19 +37,18 @@ test('Every destination fits every target width', async ({ page, request }, info
   const inProject = (go?: () => Promise<void>) => async () => { await openProject(page, projectId); await go?.(); };
   const account = (item: string) => async () => {
     await enterWorkspace(page);
-    await page.getByRole('button', { name: /Account menu/ }).click();
-    await page.getByRole('menuitem', { name: item }).click();
+    await openAccountMenu(page, item);
   };
   const views: Record<string, () => Promise<void>> = {
     Home: nav('home'),
     Boards: sidebar('boards'), Tasks: sidebar('tasks'), Schedule: sidebar('schedule'), Meetings: sidebar('meetings'),
     Chat: async () => { await openChat(page); },
-    Projects: nav('projects'),
+    'My Work': nav('my_work'), Projects: nav('projects'),
     'Files of a Project': inProject(),
     'Project Overview': inProject(async () => { await openTab(page, 'about'); }),
     'Project Dashboard': inProject(async () => { await page.getByTestId('project-dashboard-button').click(); }),
     Library: nav('library'), People: nav('people'), Contacts: nav('contacts'), 'Organisation Settings': nav('org_settings'),
-    'Profile settings': account('Settings'), 'Help & Guides': account('Help & Guides'),
+    'Profile settings': account('Settings'), 'Help & Guides': account('Help'),
     'AI conversation': async () => {
       await nav('home')();
       await page.getByRole('textbox', { name: 'Ask or search workspace' }).fill('Maritime');

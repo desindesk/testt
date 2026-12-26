@@ -80,5 +80,5 @@ test('Universal shortcuts work from any screen and use the real actions', async 
   await openTab(page, 'notes');
   await blur();
   await page.keyboard.press('Alt+Shift+W');
-  await expect(page.getByTestId('page-nav').locator('[aria-current="page"]')).toHaveText('Notes');
+  await expect(page).toHaveURL(/\/notes$/);
 });

@@ -15,18 +15,21 @@ describe('The AI & Search window', () => {
     expect(run(asked, { type: 'page_changed', onHome: false, narrow: true })).toMatchObject({ mode: 'minimized', conversationId: 'a' });
   });
 
-  it('Maximize and Restore go back to where it was, also after Minimize', () => {
+  it('goes to full screen and to the side, and comes back as it was hidden', () => {
     const docked = run(closed, { type: 'open', ...page });
-    expect(run(docked, { type: 'maximize' }, { type: 'restore', ...page })).toMatchObject({ mode: 'docked' });
+    expect(run(docked, { type: 'maximize' }, { type: 'dock' })).toMatchObject({ mode: 'docked' });
     const back = run(docked, { type: 'maximize' }, { type: 'minimize' }, { type: 'resume', ...page });
     expect(back).toMatchObject({ mode: 'maximized', conversationId: 'a' });
-    expect(run(back, { type: 'restore', ...page })).toMatchObject({ mode: 'docked' });
+    expect(run(back, { type: 'dock' })).toMatchObject({ mode: 'docked' });
+    // Also over Home, where it floats at first.
+    expect(run(closed, { type: 'open', ...home }, { type: 'dock' })).toMatchObject({ mode: 'docked' });
+    expect(run(closed, { type: 'dock' }).mode).toBe('closed');
   });
 
-  it('Minimize keeps the conversation, Close lets go of it', () => {
+  it('keeps the conversation when it is hidden, and forgets it only for another account', () => {
     const open = run(closed, { type: 'open', ...home });
     expect(run(open, { type: 'minimize' }, { type: 'resume', ...home })).toMatchObject({ mode: 'floating', conversationId: 'a' });
-    const after = run(open, { type: 'close', nextConversationId: 'b' });
+    const after = run(open, { type: 'forget', nextConversationId: 'b' });
     expect(after).toEqual({ mode: 'closed', back: 'floating', conversationId: 'b' });
     // Nothing is left to resume.
     expect(run(after, { type: 'resume', ...home }).mode).toBe('closed');

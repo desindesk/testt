@@ -69,9 +69,15 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await shot('01-home');
     });
     const project = path.join(studio, 'Courtyard House');
+    const part = (name) => page.getByTestId('mywork-switch').getByText(name, { exact: true }).click();
+    const toProjects = () => part('Projects');
+    const toOthers = async () => { await page.getByTestId('sidebar-my_work').click(); await part('Others'); await page.getByRole('heading', { level: 1, name: 'Others' }).waitFor(); };
     const pick = (kind, paths) => electron.evaluate(({ dialog }, files) => { dialog.showOpenDialog = async () => ({ canceled: !files.length, filePaths: files }); }, paths);
     await step('New Project makes a real folder on Local Disk (UX-101, UX-102)', async () => {
-      await page.getByTestId('home-dest-projects').click();
+      await page.getByTestId('home-dest-my_work').click();
+      await page.getByRole('heading', { level: 1, name: 'My Work' }).waitFor();
+      await shot('01-my-work-empty');
+      await toProjects();
       await page.getByTestId('new-project-button').click();
       const dialog = page.getByRole('dialog', { name: 'New Project' });
       await dialog.getByLabel(/Project name/).fill('Courtyard House');
@@ -235,7 +241,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await electron.evaluate(({ app: a }) => { a.emit('second-instance', {}, ['app.exe', 'creativeworkos://open/my-work/tasks?x=javascript'], ''); });
     });
     await step('Connections lists Local Disk as built in (UX-101)', async () => {
-      await page.getByTestId('global-nav-home').click();
+      await page.getByTestId('global-org-identity').click();
       await page.getByTestId('home-dest-org_settings').click();
       await page.getByTestId('settings-org-connections').click();
       await page.getByText('Local Disk').first().waitFor();
@@ -244,15 +250,16 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     const mine = path.join(work, 'References');
     const tree = () => fs.readdirSync(mine, { recursive: true }).map(String).sort();
     let before = [];
-    await step('Workspace: files and a folder from Local Disk, without a Project, copy or scan of the disk', async () => {
+    await step('Others: files and a folder from Local Disk, without a Project, copy or scan of the disk', async () => {
       for (const dir of ['Stone', 'Details']) fs.mkdirSync(path.join(mine, dir), { recursive: true });
       fs.writeFileSync(path.join(mine, 'Stone/Granite.txt'), 'Dark granite, sawn face');
       fs.writeFileSync(path.join(mine, 'Details/Sill.dwg'), 'sill');
       fs.writeFileSync(path.join(work, 'Loose notes.txt'), 'loose');
       fs.writeFileSync(path.join(work, 'Never chosen.txt'), 'private');
       before = tree();
-      await page.getByTestId('global-nav-my_work').click();
-      await page.getByRole('heading', { level: 1, name: 'Workspace' }).waitFor();
+      await page.getByTestId('global-org-identity').click();
+      await page.getByTestId('home-dest-my_work').click();
+      await toOthers();
       await shot('20-workspace-empty');
       await page.getByTestId('ws-add').click();
       await shot('21-add-menu');
@@ -381,7 +388,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     const site = /(https?:\/\/[^\s)]+|localhost:\d+|127\.0\.0\.1:\d+)/.exec(title)?.[0].replace(/^(?!http)/, 'http://');
     assert.ok(site, `No address for a browser in "${title}"`);
     const inBrowser = (name) => web2.locator('[data-testid^="ws-file-row-"], [data-testid^="ws-folder-row-"]').filter({ hasText: name }).first();
-    const openWorkspace = async () => { await web2.goto(new URL('/workspace', site).href); await web2.getByRole('heading', { level: 1, name: 'Workspace' }).waitFor(); };
+    const openWorkspace = async () => { await web2.goto(new URL('/workspace/others', site).href); await web2.getByRole('heading', { level: 1, name: 'Others' }).waitFor(); };
     /** The app sends a change after a moment, so the browser page is opened again until it is there. */
     const until = async (check) => { for (let i = 0; ; i++) { await openWorkspace(); await web2.waitForTimeout(700); if (await check()) return; assert.ok(i < 10, 'The browser never showed it'); } };
     await step('A browser shows the files inside the added folder, by name', async () => {
@@ -401,10 +408,10 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await inBrowser('Granite.txt').waitFor();
       await web2.screenshot({ path: path.join(out, '37-browser-shows-project.png') });
     });
-    await step('Remove from Workspace leaves the real file, Undo brings the entry back, and the browser follows', async () => {
-      await page.getByTestId('global-nav-my_work').click();
+    await step('Remove from My Work leaves the real file, Undo brings the entry back, and the browser follows', async () => {
+      await toOthers();
       await row('Sill.dwg').click({ ...spot, button: 'right' });
-      await page.getByRole('menuitem', { name: 'Remove from Workspace' }).click();
+      await page.getByRole('menuitem', { name: 'Remove from My Work' }).click();
       await page.getByTestId('toast').getByText('The file stays in your storage.').waitFor();
       await row('Sill.dwg').waitFor({ state: 'detached' });
       await shot('38-removed-with-undo');
@@ -413,7 +420,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await row('Sill.dwg').waitFor();
       // Without Undo it stays out, also when the folder is read again.
       await row('Sill.dwg').click({ ...spot, button: 'right' });
-      await page.getByRole('menuitem', { name: 'Remove from Workspace' }).click();
+      await page.getByRole('menuitem', { name: 'Remove from My Work' }).click();
       await until(async () => !(await inBrowser('Sill.dwg').isVisible()) && inBrowser('Granite.txt').isVisible());
       await page.reload();
       await row('Granite.txt').waitFor();
@@ -596,7 +603,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
     });
     await browser.close();
     await step('Connected Storage is offered, and nothing pretends to be connected', async () => {
-      await page.getByTestId('global-nav-my_work').click();
+      await toOthers();
       await page.getByTestId('ws-add').click();
       await page.getByRole('menuitem', { name: 'Add from Connected Storage…' }).click();
       await page.getByText('No network or cloud storage is connected on this computer').waitFor();
@@ -720,7 +727,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await row('Existing').waitFor({ state: 'detached', timeout: 30_000 });
       assert.ok(!fs.existsSync(path.join(quay, 'Existing')));
     });
-    await step('Home and AI & Search in the desktop window: float, dock, maximize, minimize, resume, close', async () => {
+    await step('Home and AI & Search in the desktop window: float, dock, full screen, hide, resume, new chat', async () => {
       await page.goto(url('/'));
       const field = page.getByTestId('ask-search-composer-home').getByRole('textbox');
       const win = page.getByTestId('ai-search-window');
@@ -734,25 +741,29 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await mode('floating');
       await page.getByTestId('response-actions').waitFor();
       await shot('71-ai-over-home');
-      await page.getByTestId('ai-go-workspace').click();
+      await page.getByTestId('ai-go-my-work').click();
       await mode('docked');
       await page.getByTestId('sidebar-tasks').click();
       await mode('docked');
       await shot('72-ai-beside-tasks');
-      await page.getByTestId('ai-maximize').click();
+      await page.getByTestId('ai-more').click();
+      await page.getByRole('menuitem', { name: 'Full screen' }).click();
       await mode('maximized');
-      await page.getByTestId('ai-restore').click();
+      await page.getByTestId('ai-more').click();
+      await page.getByRole('menuitem', { name: 'Dock to side' }).click();
       await mode('docked');
       await win.getByRole('textbox').first().fill('half written');
       await page.getByTestId('ai-minimize').click();
-      await page.getByTestId('global-nav-home').click();
+      await page.getByTestId('sidebar-home').click();
       await shot('73-resume-on-home');
       await page.getByTestId('home-resume-conversation-btn').click();
       await win.locator('.cw-turn').first().waitFor();
       assert.equal(await win.locator('.cw-turn').count(), 1);
-      await page.getByTestId('ai-close').click();
-      assert.equal(await page.getByTestId('home-resume-conversation-btn').count(), 0);
-      // Words that stand only inside a file: a text in Workspace and a PDF of a Project.
+      await page.getByTestId('ai-new-chat').click();
+      await page.getByTestId('ai-welcome').waitFor();
+      await shot('73-new-chat');
+      await page.getByTestId('ai-minimize').click();
+      // Words that stand only inside a file: a text in Others and a PDF of a Project.
       for (const [words, name] of [['sawn face', 'Granite.txt'], ['ground floor', 'Ground.pdf']]) {
         await field.fill(words);
         await field.press('Enter');
@@ -760,15 +771,43 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
         await inside.getByRole('button', { name }).waitFor({ timeout: 40_000 });
         await inside.getByText('Read on this computer').waitFor({ timeout: 40_000 });
         await shot(`74-inside-${name.split('.')[0].toLowerCase()}`);
-        await page.getByTestId('ai-close').click();
+        await page.getByTestId('ai-minimize').click();
       }
       const kept = await page.evaluate(async () => JSON.stringify(await (await fetch('/v1/search/conversations')).json()));
       assert.ok(!kept.includes('Dark granite'), 'What stands in a file must not reach the server');
       await page.getByTestId('home-dest-my_work').click();
       await page.getByTestId('sidebar-tasks').waitFor();
     });
+    await step('Convert to Project makes a Project from a real folder, and moves or copies nothing', async () => {
+      const tender = path.join(work, 'Tender set');
+      fs.mkdirSync(path.join(tender, 'Drawings'), { recursive: true });
+      fs.writeFileSync(path.join(tender, 'Drawings/T-101.dwg'), 'tender');
+      await toOthers();
+      await page.getByTestId('ws-add').click();
+      await pick('folder', [tender]);
+      await page.getByRole('menuitem', { name: /^Add Folder/ }).click();
+      await row('Tender set').click({ ...spot, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Convert to Project…' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Convert to Project' });
+      assert.equal(await dialog.getByLabel(/Project name/).inputValue(), 'Tender set');
+      await shot('75-convert');
+      await dialog.getByTestId('convert-confirm').click();
+      await page.getByRole('heading', { level: 1, name: 'Tender set' }).waitFor({ timeout: 30_000 });
+      await row('T-101.dwg').waitFor({ timeout: 30_000 });
+      await shot('76-converted');
+      assert.deepEqual(fs.readdirSync(tender, { recursive: true }).map(String).sort(), ['Drawings', path.join('Drawings', 'T-101.dwg')]);
+      // It opens from the Project, so the desktop app really holds it there.
+      await row('T-101.dwg').click(spot);
+      await page.keyboard.press('Space');
+      await page.getByTestId('ws-details-popover').getByText('Local Disk').waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByTestId('sidebar-my_work').click();
+      await page.getByTestId('mywork-projects').getByText('Tender set').waitFor();
+      await row('T-101.dwg').waitFor();
+      await shot('77-all');
+    });
     await step('Projects page on the desktop', async () => {
-      await page.getByTestId('global-nav-projects').click();
+      await toProjects();
       await page.locator('[data-testid^="project-row-"]').first().waitFor();
       await shot('35-projects');
     });

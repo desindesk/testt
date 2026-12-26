@@ -1,10 +1,10 @@
 import { type Locator, expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { acceptTerms, persona, post, seedProject, startOwner } from './adaptive-ui-helpers';
+import { openAccountMenu, goHome, openModule, acceptTerms, persona, post, seedProject, startOwner } from './adaptive-ui-helpers';
 
 /** The stand-in AI service of the test server. Turned off again after every test, so other files see an app without AI. */
 const setAi = (request: APIRequestContext, ai: { on?: boolean; delayMs?: number; answer?: string; fail?: boolean }) => request.post('/__test/ai', { data: ai });
 const lastPrompt = async (request: APIRequestContext) => ((await (await request.get('/__test/ai')).json()) as { last: string }).last;
-const SIX = ['Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'];
+const FIVE = ['My Work', 'Library', 'People', 'Contacts', 'Organisation Settings'];
 const shot = async (page: Page, name: string) => { if (process.env.WALK) { await page.waitForTimeout(350); await page.screenshot({ path: `${process.env.WALK}/${name}.png` }); } };
 
 const dock = (page: Page) => page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button');
@@ -14,14 +14,25 @@ const field = (page: Page) => ai(page).getByRole('textbox', { name: 'Ask or sear
 const conversations = async (page: Page) => ((await (await page.request.get('/v1/search/conversations')).json()) as { conversations: Array<{ id: string; title: string; pinned: boolean; turns: unknown[] }> }).conversations;
 const ask = async (page: Page, text: string) => { await homeField(page).fill(text); await homeField(page).press('Enter'); };
 
+/** A choice behind the three dots of the window. */
+const more = async (page: Page, name: string) => { await page.getByTestId('ai-more').click(); await page.getByRole('menuitem', { name }).click(); };
+/** Opens the list of conversations, looks how many pinned groups it has, and closes it. */
+const list = async (page: Page, pinned: number) => {
+  await page.getByTestId('ai-switcher').click();
+  await expect(page.getByTestId('ai-sidebar')).toBeVisible();
+  await expect(page.getByTestId('ai-pinned')).toHaveCount(pinned);
+  if (pinned) await expect(page.getByTestId('ai-pinned')).toContainText('glass');
+  await page.keyboard.press('Escape');
+};
+
 test.beforeEach(async ({ page }) => { test.setTimeout(120_000); page.setDefaultTimeout(10_000); await page.setViewportSize({ width: 1366, height: 768 }); });
 test.afterEach(async ({ request }) => { await setAi(request, { on: false, delayMs: 0, answer: '', fail: false }); });
 
-test('Home holds six shortcuts and nothing else, and each person chooses their own', async ({ browser, page, request }, info) => {
+test('Home holds five shortcuts and nothing else, and each person chooses their own', async ({ browser, page, request }, info) => {
   await startOwner(page, request, 'home.owner@ai.test', 'Asha Rao', 'Rao Architects');
   await expect(page.getByTestId('global-org-name')).toHaveText('Rao Architects');
   await expect(page.getByTestId('home-greeting')).toHaveText(/^Good (morning|afternoon|evening), Asha\.$/);
-  await expect(dock(page)).toHaveText(SIX);
+  await expect(dock(page)).toHaveText(FIVE);
   await expect(page.getByRole('banner')).toHaveCount(0);
   await expect(page.locator('.cw-sidebar, .cw-panels, .cw-ai-pill, [data-testid="home-day-line"], [data-testid="home-guide-offer"]')).toHaveCount(0);
   const box = (await page.getByTestId('ask-search-composer-home').boundingBox())!;
@@ -34,16 +45,16 @@ test('Home holds six shortcuts and nothing else, and each person chooses their o
   const choose = page.getByRole('dialog', { name: 'Customize Home' });
   await choose.getByRole('checkbox', { name: 'Library' }).click();
   await choose.getByRole('button', { name: 'Cancel' }).click();
-  await expect(dock(page)).toHaveText(SIX);
+  await expect(dock(page)).toHaveText(FIVE);
   await page.getByTestId('customize-home').click();
   await choose.getByRole('checkbox', { name: 'Library' }).click();
   await choose.getByRole('checkbox', { name: 'Tasks' }).click();
   await choose.getByRole('checkbox', { name: 'Storage & Connection' }).click();
   await choose.getByRole('button', { name: 'Move Tasks' }).focus();
-  for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowUp');
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowUp');
   await shot(page, 'H2-customize');
   await choose.getByRole('button', { name: 'Save' }).click();
-  const mine = ['Tasks', 'Workspace', 'Projects', 'People', 'Contacts', 'Organisation Settings', 'Storage & Connection'];
+  const mine = ['Tasks', 'My Work', 'People', 'Contacts', 'Organisation Settings', 'Storage & Connection'];
   await expect(dock(page)).toHaveText(mine);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -64,7 +75,7 @@ test('Home holds six shortcuts and nothing else, and each person chooses their o
   await member.getByTestId('auth-provider-google').click();
   await acceptTerms(member);
   await member.getByTestId('accept-invitation-btn').click();
-  await expect(dock(member)).toHaveText(SIX.slice(0, 5));
+  await expect(dock(member)).toHaveText(FIVE.slice(0, 4));
   await member.getByTestId('customize-home').click();
   await expect(member.getByTestId('home-choices')).toContainText('Schedule');
   await expect(member.getByTestId('home-choices')).not.toContainText(/Organisation Settings|Storage/);
@@ -77,7 +88,7 @@ test('Home holds six shortcuts and nothing else, and each person chooses their o
   await expect(member.getByTestId('suggest-record')).toHaveCount(0);
   const listed = await member.request.post('/v1/search/attachable', { data: { query: '' }, headers: { origin: info.project.use.baseURL! } });
   expect(await listed.text()).not.toContain('Secret');
-  // What waits is counted on Workspace, where the bell is. On Notifications, when the person put that on Home.
+  // What waits is counted on My Work, where the bell is. On Notifications, when the person put that on Home.
   await expect(member.getByTestId('home-unread').locator('.ant-badge-count')).toHaveCount(0);
   const { members } = (await (await page.request.get('/v1/people/members')).json()) as { members: Array<{ membershipId: string; displayName: string }> };
   const at = new Date(Date.now() + 86_400_000).toISOString();
@@ -85,15 +96,15 @@ test('Home holds six shortcuts and nothing else, and each person chooses their o
   await post(page, `/v1/schedule/${item.id}/send`, { operationId: crypto.randomUUID() });
   await member.goto('/');
   await expect(member.locator('.ant-badge-count')).toHaveCount(1);
-  const unread = Number(/\d+/.exec((await dock(member).filter({ hasText: 'Workspace' }).getAttribute('aria-label', { timeout: 10_000 })) ?? '')?.[0]);
+  const unread = Number(/\d+/.exec((await dock(member).filter({ hasText: 'My Work' }).getAttribute('aria-label', { timeout: 10_000 })) ?? '')?.[0]);
   expect(unread).toBeGreaterThan(0);
-  await expect(member.getByRole('button', { name: new RegExp(`^Workspace, ${unread} unread notifications?$`) })).toBeVisible();
+  await expect(member.getByRole('button', { name: new RegExp(`^My Work, ${unread} unread notifications?$`) })).toBeVisible();
   await shot(member, 'H6-unread');
   await member.getByTestId('customize-home').click();
   await member.getByRole('dialog', { name: 'Customize Home' }).getByRole('checkbox', { name: 'Notifications' }).click();
   await member.getByRole('dialog', { name: 'Customize Home' }).getByRole('button', { name: 'Save' }).click();
   await expect(member.getByRole('button', { name: new RegExp(`^Notifications, ${unread} unread`) })).toBeVisible();
-  await expect(member.getByRole('button', { name: 'Workspace', exact: true })).toBeVisible();
+  await expect(member.getByRole('button', { name: 'My Work', exact: true })).toBeVisible();
 
   // The photo at the top right is the person's own menu, on Home as well.
   const me = member.getByRole('button', { name: 'Account menu for Ben Das' });
@@ -101,12 +112,12 @@ test('Home holds six shortcuts and nothing else, and each person chooses their o
   expect([circle.width, circle.height]).toEqual([40, 40]);
   expect(circle.x + circle.width).toBeGreaterThan(member.viewportSize()!.width - 40);
   await me.click();
-  await expect(member.getByRole('menuitem')).toHaveText(['My Profile', 'Settings', 'Help & Guides', 'Sign Out']);
+  await expect(member.getByRole('menuitem')).toHaveText(['Profile', 'Settings', /^Help/, 'Log out']);
   await member.getByRole('menuitemradio', { name: 'Dark' }).click();
   await shot(member, 'H7-menu');
   await member.setViewportSize({ width: 390, height: 844 });
   await shot(member, 'H8-phone');
-  await member.getByRole('menuitem', { name: 'Sign Out' }).click();
+  await member.getByRole('menuitem', { name: 'Log out' }).click();
   await expect(member.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await other.close();
 
@@ -114,8 +125,8 @@ test('Home holds six shortcuts and nothing else, and each person chooses their o
   await page.getByTestId('customize-home').click();
   await choose.getByRole('button', { name: 'Reset' }).click();
   await choose.getByRole('button', { name: 'Save' }).click();
-  await expect(dock(page)).toHaveCount(SIX.length);
-  await expect(page.locator('.cw-home-dest > span:last-child')).toHaveText(SIX);
+  await expect(dock(page)).toHaveCount(FIVE.length);
+  await expect(page.locator('.cw-home-dest > span:last-child')).toHaveText(FIVE);
 });
 
 test('Suggestions come while typing, follow the keyboard, and never hold up what is typed', async ({ page, request }) => {
@@ -160,7 +171,7 @@ test('Suggestions come while typing, follow the keyboard, and never hold up what
   await expect(page.locator('.cw-side-panel')).toBeVisible();
 });
 
-test('One window: it floats over Home, stands beside pages, and Minimize and Close mean different things', async ({ page, request }) => {
+test('One window: it floats over Home, stands beside pages, and hiding it and New chat mean different things', async ({ page, request }) => {
   await startOwner(page, request, 'window.owner@ai.test', 'Asha Rao', 'Window Studio');
   const { projectId } = await seedProject(page, 'Courtyard House', ['Courtyard plan.pdf']);
   await post(page, '/v1/tasks', { title: 'Courtyard paving', projectId });
@@ -182,7 +193,7 @@ test('One window: it floats over Home, stands beside pages, and Minimize and Clo
   // Going to a page while it answers: the window docks, and the same answer arrives, once.
   let asked = 0;
   page.on('request', (r) => { if (r.url().endsWith('/v1/search/ask')) asked += 1; });
-  await page.getByTestId('ai-go-workspace').click();
+  await page.getByTestId('ai-go-my-work').click();
   await expect(ai(page)).toHaveAttribute('data-mode', 'docked');
   await expect(page.getByTestId('ai-backdrop')).toHaveCount(0);
   await expect(ai(page).getByRole('table')).toContainText('Paving');
@@ -200,15 +211,19 @@ test('One window: it floats over Home, stands beside pages, and Minimize and Clo
 
   // Something half written survives every form of the window.
   await field(page).fill('and the drainage');
-  await page.getByTestId('ai-maximize').click();
+  await more(page, 'Full screen');
   await expect(ai(page)).toHaveAttribute('data-mode', 'maximized');
   await expect(field(page)).toHaveValue('and the drainage');
   await shot(page, 'A3-maximized');
-  await page.getByTestId('ai-restore').click();
+  await more(page, 'Dock to side');
   await expect(ai(page)).toHaveAttribute('data-mode', 'docked');
-  await page.getByTestId('ai-go-home').click();
+  // The ways out are for Home only. Beside a page there is the sidebar.
+  await expect(page.getByTestId('ai-go-home')).toHaveCount(0);
+  await page.getByTestId('sidebar-home').click();
   await expect(ai(page)).toHaveAttribute('data-mode', 'floating');
   await expect(field(page)).toHaveValue('and the drainage');
+  await expect(page.getByTestId('ai-go-home')).toHaveText('Go to Home');
+  await expect(page.getByTestId('ai-go-my-work')).toHaveText('Go to My Work');
   await expect.poll(async () => (await conversations(page)).length).toBe(1);
   const first = (await conversations(page))[0]!.id;
 
@@ -231,15 +246,18 @@ test('One window: it floats over Home, stands beside pages, and Minimize and Clo
   expect(await conversations(page)).toHaveLength(1);
   await resume.click();
 
-  // Close: nothing to resume, and the next question is another conversation. The old one stays.
+  // New chat: another conversation. The old one stays, with what was not sent in it.
   await field(page).fill('left behind');
   await page.getByTestId('composer-file-input').last().setInputFiles({ name: 'levels.txt', mimeType: 'text/plain', buffer: Buffer.from('levels') });
   await expect(ai(page).locator('.cw-attachment')).toHaveCount(1);
-  await page.getByTestId('ai-close').click();
-  await expect(resume).toHaveCount(0);
-  await shot(page, 'A5-closed');
+  await page.getByTestId('ai-new-chat').click();
+  await expect(page.getByTestId('ai-welcome')).toContainText('How can I help you today?');
+  await expect(page.getByTestId('ai-starter')).toHaveCount(4);
+  await expect(page.getByTestId('ai-switcher')).toHaveText('New AI chat');
+  await shot(page, 'A5-new');
   await setAi(request, { delayMs: 0, answer: 'A new beginning.' });
-  await ask(page, 'Courtyard levels');
+  await field(page).fill('Courtyard levels');
+  await field(page).press('Enter');
   await expect(ai(page)).toContainText('A new beginning.');
   await expect(ai(page).locator('.cw-turn')).toHaveCount(1);
   await expect(field(page)).toHaveValue('');
@@ -247,12 +265,13 @@ test('One window: it floats over Home, stands beside pages, and Minimize and Clo
   await expect.poll(async () => (await conversations(page)).length).toBe(2);
   expect((await conversations(page)).map((item) => item.id)).toContain(first);
   await shot(page, 'A6-new-conversation');
-  // The unsent words are still with the conversation they were written in. What was attached is not.
+  // The unsent words and what was attached are still with the conversation they were written in.
+  await page.getByTestId('ai-switcher').click();
   await ai(page).getByRole('button', { name: 'What about the Courtyard?', exact: true }).click();
   await expect(field(page)).toHaveValue('left behind');
-  await expect(ai(page).locator('.cw-attachment')).toHaveCount(0);
+  await expect(ai(page).locator('.cw-attachment')).toHaveCount(1);
 
-  // Stop ends an answer, and closing stops one that is not done.
+  // Stop ends an answer.
   await setAi(request, { delayMs: 6000 });
   await field(page).fill('Courtyard walls');
   await field(page).press('Enter');
@@ -271,13 +290,13 @@ test('An answer can be copied, pinned with its conversation and asked again', as
   await expect(actions.getByRole('button')).toHaveCount(3);
   for (const name of ['Copy response', 'Pin chat', 'Retry response']) { await expect(actions.getByRole('button', { name })).toBeVisible(); await expect(actions.getByRole('button', { name })).toHaveText(''); }
   await expect(ai(page).getByRole('button', { name: /microphone|voice|model/i })).toHaveCount(0);
-  await expect(page.getByTestId('ai-pinned')).toHaveCount(0);
+  await list(page, 0);
   await shot(page, 'A7-answer');
   await actions.getByRole('button', { name: 'Copy response' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Order the glass today.');
 
   await actions.getByRole('button', { name: 'Pin chat' }).click();
-  await expect(page.getByTestId('ai-pinned')).toContainText('glass');
+  await list(page, 1);
   await shot(page, 'A8-pinned');
   await expect.poll(async () => (await conversations(page))[0]?.pinned).toBe(true);
   // It is the conversation that is pinned, not something of the workspace.
@@ -285,6 +304,7 @@ test('An answer can be copied, pinned with its conversation and asked again', as
   await page.reload();
   await homeField(page).waitFor();
   await ask(page, 'second');
+  await page.getByTestId('ai-switcher').click();
   await expect(page.getByTestId('ai-pinned')).toContainText('glass');
   await page.getByRole('button', { name: 'Actions for glass' }).click();
   await page.getByRole('menuitem', { name: 'Unpin' }).click();
@@ -305,13 +325,16 @@ test('An answer can be copied, pinned with its conversation and asked again', as
   await page.unroute('**/v1/search/ask');
 
   // Finding, renaming and deleting. Search reads what was said, not only the name.
-  await page.getByTestId('ai-search-conversations').click();
+  await more(page, 'Search conversations');
   await page.getByTestId('ai-find').fill('is ordered');
   await expect(page.getByTestId('ai-conversation-row')).toHaveCount(1);
   await page.getByTestId('ai-find').fill('nothing like it');
   await expect(page.getByTestId('ai-sidebar')).toContainText('No conversation has these words.');
   await page.getByTestId('ai-find').press('Escape');
+  // Escape closes the list and leaves the window.
+  await expect(page.getByTestId('ai-sidebar')).toHaveCount(0);
   await expect(ai(page)).toHaveAttribute('data-mode', 'floating');
+  await page.getByTestId('ai-switcher').click();
   await page.getByRole('button', { name: 'Actions for glass' }).click();
   await page.getByRole('menuitem', { name: 'Rename' }).click();
   await page.getByTestId('name-editor').fill('Glass order');
@@ -320,9 +343,6 @@ test('An answer can be copied, pinned with its conversation and asked again', as
   await page.getByRole('menuitem', { name: 'Delete…' }).click();
   await page.getByRole('dialog', { name: 'Delete “Glass order”?' }).getByRole('button', { name: 'Delete' }).click();
   await expect.poll(async () => (await conversations(page)).length).toBe(1);
-  await page.getByTestId('ai-toggle-sidebar').click();
-  await expect(page.getByTestId('ai-sidebar')).toHaveCount(0);
-  await shot(page, 'A9-list-hidden');
 
   // A question goes on with the one before: the service is told what was asked and answered, and gets the record again. A new chat starts empty.
   const say = async (box: Locator, text: string, answer: string) => {
@@ -348,10 +368,10 @@ test('Records are attached by what they are, read again with the access of now, 
   await setAi(request, { on: true, answer: 'Granite {source}.' });
   await page.reload();
   await page.getByTestId('composer-attach').click();
-  await expect(page.getByRole('menu', { name: 'Attach' }).getByRole('menuitem')).toHaveText(['Add files and photos', 'Attach from Workspace']);
+  await expect(page.getByRole('menu', { name: 'Attach' }).getByRole('menuitem')).toHaveText(['Add files and photos', 'Attach from My Work']);
   await shot(page, 'B1-attach-menu');
-  await page.getByRole('menuitem', { name: 'Attach from Workspace' }).click();
-  const picker = page.getByRole('dialog', { name: 'Attach from Workspace' });
+  await page.getByRole('menuitem', { name: 'Attach from My Work' }).click();
+  const picker = page.getByRole('dialog', { name: 'Attach from My Work' });
   await expect(picker.getByRole('checkbox', { name: /Courtyard House/ }).first()).toBeVisible();
   await picker.getByRole('searchbox').fill('stone');
   await picker.getByRole('checkbox', { name: /Order stone/ }).click();
@@ -383,15 +403,15 @@ test('Records are attached by what they are, read again with the access of now, 
 
   // Someone else signing in on this computer finds nothing of it: no conversation, no unsent words, no Resume.
   await field(page).fill('private words');
-  await page.getByTestId('ai-go-workspace').click();
-  await page.getByRole('button', { name: /^Account menu/ }).click();
-  await page.getByRole('menuitem', { name: 'Sign Out' }).click();
+  await page.getByTestId('ai-go-my-work').click();
+  await openAccountMenu(page, 'Log out');
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await expect(ai(page)).toHaveCount(0);
   await startOwner(page, request, 'attach.other@ai.test', 'Ben Das', 'Other Studio');
   await expect(page.getByTestId('home-resume-conversation-btn')).toHaveCount(0);
   await expect(homeField(page)).toHaveValue('');
   await ask(page, 'hello');
+  await page.getByTestId('ai-switcher').click();
   await expect(page.getByTestId('ai-conversation-row')).toHaveCount(1);
   await expect(field(page)).toHaveValue('');
   await expect(ai(page)).not.toContainText(/stone|private/i);
@@ -409,8 +429,8 @@ test('Without AI, offline, read-only or on a phone the window stays honest and u
   await page.keyboard.press('Escape');
   await ask(page, 'Courtyard');
   await expect(ai(page).getByRole('region', { name: 'Best match' })).toContainText('Courtyard House');
-  await expect(ai(page).getByText('CWOS AI', { exact: true })).toHaveCount(1); // Only the mark in the list. This was a search.
-  const colours = () => page.evaluate(() => ['.cw-ai-window', '.cw-ai-side', '.cw-ai-window .cw-composer'].map((selector) => getComputedStyle(document.querySelector(selector)!).backgroundColor));
+  await expect(ai(page).getByText('CWOS AI', { exact: true })).toHaveCount(0); // This was a search, and no answer of an AI service.
+  const colours = () => page.evaluate(() => ['.cw-ai-window', '.cw-ai-window .cw-composer'].map((selector) => getComputedStyle(document.querySelector(selector)!).backgroundColor));
   expect(new Set(await colours()).size).toBe(1);
   expect(await ai(page).evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
   await shot(page, 'C2-window-dark');
@@ -440,24 +460,25 @@ test('Without AI, offline, read-only or on a phone the window stays honest and u
   await expect(page.getByRole('button', { name: 'Ask or search, resume conversation' })).toBeVisible();
 });
 
-test('The header has four places, and the pill is on every page, clear of what lies beside it', async ({ page, request }) => {
+test('The sidebar has eight places, and the pill is on every page, clear of what lies beside it', async ({ page, request }) => {
   await startOwner(page, request, 'pill.owner@ai.test', 'Asha Rao', 'Pill Studio');
   const { projectId } = await seedProject(page, 'Courtyard House', ['Courtyard plan.pdf']);
   const { task } = await post<{ task: { id: string } }>(page, '/v1/tasks', { title: 'Courtyard paving', projectId });
   await expect(page.getByTestId('ai-search-pill')).toHaveCount(0); // Home has the field itself.
   const pill = page.getByTestId('ai-search-pill');
-  const nav = page.getByRole('navigation', { name: 'Primary' }).getByRole('button');
+  const nav = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { includeHidden: true });
   const pages = ['/workspace', '/projects', `/projects/${projectId}/work-space`, `/projects/${projectId}/dashboard`, '/library', '/my-work/boards', '/my-work/tasks', '/my-work/schedule', '/my-work/meetings', '/chat', '/people', '/contacts', '/org-settings/connections', '/help'];
   for (const [name, width, height, margin] of [['desktop', 1366, 768, 24], ['tablet', 820, 1180, 16], ['phone', 390, 844, 12]] as const) {
     await page.setViewportSize({ width, height });
     for (const path of pages) {
       await page.goto(path);
       await expect(pill, `${path} at ${name}`).toBeVisible();
-      await expect(nav).toHaveText(['Home', 'Workspace', 'Projects', 'Library']);
+      if (!/help|org-settings/.test(path) && name !== 'phone') await expect(nav).toHaveText(['Home', 'My Work', 'Library', 'Boards', 'Tasks', 'Schedule', 'Meetings', 'Chat']);
       const box = (await pill.boundingBox())!;
+      if (!(path === '/chat' && name !== 'desktop')) expect(Math.round(box.height), `${path} at ${name}`).toBe(44);
       expect(Math.round(width - box.x - box.width), `${path} at ${name}`).toBe(margin);
       expect(Math.round(height - box.y - box.height), `${path} at ${name}`).toBe(margin);
-      expect(box.width).toBeLessThan(200);
+      expect(box.width).toBeLessThan(215);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} at ${name}`).toBe(true);
     }
     await expect(pill).toHaveText(name === 'phone' ? /^✧ ?Ask or search/ : /^✧ ?Ask or search ?Ctrl K$/);
@@ -471,14 +492,14 @@ test('The header has four places, and the pill is on every page, clear of what l
   await page.setViewportSize({ width: 1366, height: 768 });
   for (const [id, path] of [['people', /\/people/], ['contacts', /\/contacts/], ['org_settings', /\/org-settings/]] as const) {
     await page.goto('/library');
-    await page.getByTestId('global-nav-home').click();
+    await goHome(page);
     await page.getByTestId(`home-dest-${id}`).click();
     await expect(page).toHaveURL(path);
   }
 
   // Ctrl+K opens it, also with the keyboard alone, and leaves someone who types in peace.
   await page.goto('/projects');
-  const search = page.locator('main input[type="search"], main input[type="text"], main .ant-input').first();
+  const search = page.getByTestId('projects-search');
   await search.fill('Court');
   await search.press('Control+K');
   await expect(ai(page)).toHaveCount(0);
@@ -489,7 +510,7 @@ test('The header has four places, and the pill is on every page, clear of what l
   await expect(field(page)).toBeFocused();
   await expect(pill).toHaveCount(0);
   // The window stands beside the page now. The key brings the person back to its field.
-  await page.getByTestId('global-nav-library').click();
+  await openModule(page, 'library');
   await page.keyboard.press('Control+K');
   await expect(field(page)).toBeFocused();
   await field(page).fill('Courtyard');
@@ -500,8 +521,7 @@ test('The header has four places, and the pill is on every page, clear of what l
   await pill.focus();
   await page.keyboard.press('Enter');
   await expect(ai(page)).toContainText('Courtyard paving');
-  await page.getByTestId('ai-close').click();
-  await expect(pill).toHaveAccessibleName('Ask or search');
+  await page.getByTestId('ai-minimize').click();
 
   // Beside the open details of a record it moves over, at every width that has room.
   for (const width of [1366, 820]) {

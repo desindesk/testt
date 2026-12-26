@@ -143,7 +143,8 @@ test('Chat page: one list, pins on top, one click to start, actions on a message
   expect(pill.x).toBeGreaterThanOrEqual(send.x + send.width);
   expect(messages.y).toBeLessThan(180);
   expect(messages.height).toBeGreaterThan(580);
-  await expect(page.getByRole('button', { name: /back/i })).toHaveCount(1);
+  // The arrow of the header, because on a phone that row is the way to the other pages, and the one that leads to the list of chats.
+  await expect(page.getByRole('button', { name: /back/i })).toHaveCount(2);
   await shot(page, 'D8-phone');
   expect(errors).toEqual([]);
 });

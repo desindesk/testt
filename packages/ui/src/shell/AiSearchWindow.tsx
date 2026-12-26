@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Input, Tooltip } from 'antd';
-import { ArrowLeft, ArrowRight, CloseIcon, MaximizeIcon, MinimizeIcon, PanelIcon, PlusIcon, RestoreIcon, SearchIcon, Sparkle } from '../components/Icons';
+import { Avatar, Button, Input, Tooltip } from 'antd';
+import { ArrowLeft, ArrowRight, ChevronDown, HidePanelIcon, MaximizeIcon, PanelIcon, PlusIcon, SearchIcon, Sparkle } from '../components/Icons';
+import { anchorPanelStart } from '../components/anchorPanel';
+import { useNarrow } from '../components/useNarrow';
+import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
 import { NameEditor } from '../projects/FileParts';
 import type { AiMode } from './aiSession';
@@ -24,10 +27,10 @@ export interface AiSearchWindowProps {
   onDelete: (id: string) => void;
   onMinimize: () => void;
   onMaximize: () => void;
-  onRestore: () => void;
-  onClose: () => void;
-  onGoHome: () => void;
-  onGoWorkspace: () => void;
+  onDock: () => void;
+  /** Only while the window stands on Home. */
+  onGoHome?: () => void;
+  onGoMyWork?: () => void;
   /** The conversation, and the field for the next question. */
   children: React.ReactNode;
   composer: React.ReactNode;
@@ -38,34 +41,28 @@ const IconButton: React.FC<{ label: string; icon: React.ReactNode; onClick: () =
 );
 
 /**
- * The one window of AI & Search. It holds no conversation of its own: the app keeps them, so moving, minimizing or
- * maximizing the window never touches what is said or still being written in it.
+ * The one window of AI & Search. It holds no conversation of its own: the app keeps them, so moving, hiding or
+ * widening the window never touches what is said or still being written in it.
  */
 export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
-  mode, conversations, activeId, onOpen, onNew, onRename, onPin, onDelete, onMinimize, onMaximize, onRestore, onClose, onGoHome, onGoWorkspace, children, composer
+  mode, conversations, activeId, onOpen, onNew, onRename, onPin, onDelete, onMinimize, onMaximize, onDock, onGoHome, onGoMyWork, children, composer
 }) => {
   const frame = useRef<HTMLElement>(null);
   const shown = mode === 'floating' || mode === 'docked' || mode === 'maximized';
   const over = mode === 'floating' || mode === 'maximized';
-  const [wide, setWide] = useState(false);
-  // Beside a page there is little room, so the list starts closed there. What the person chose for either stays.
-  const [listOpen, setListOpen] = useState<{ wide: boolean; beside: boolean }>({ wide: true, beside: false });
-  const side = wide ? listOpen.wide : listOpen.beside;
-  const setSide = (open: boolean) => setListOpen((now) => (wide ? { ...now, wide: open } : { ...now, beside: open }));
+  const narrow = useNarrow();
+  const switcher = useRef<HTMLDivElement>(null);
+  const [listOpen, setListOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [find, setFind] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<AiConversationSummary | null>(null);
 
-  useEffect(() => {
-    const element = frame.current;
-    if (!shown || !element || typeof ResizeObserver === 'undefined') return;
-    const measure = () => setWide(element.clientWidth >= 640);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [shown]);
+  const openList = (search: boolean) => { setFind(''); setSearching(search); setListOpen(true); };
+  useTemporaryOverlay(listOpen, {
+    contains: (path) => switcher.current !== null && path.includes(switcher.current),
+    dismiss: (reason) => { setListOpen(false); if (reason === 'escape') switcher.current?.querySelector('button')?.focus(); }
+  });
 
   // The question can be typed as soon as the window is there. Leaving it gives the keyboard back to where it was.
   useEffect(() => {
@@ -94,6 +91,8 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
   const listed = useMemo(() => (wanted ? conversations.filter((item) => `${item.title}\n${item.text}`.toLowerCase().includes(wanted)) : conversations), [conversations, wanted]);
   const pinned = listed.filter((item) => item.pinned), others = listed.filter((item) => !item.pinned);
 
+  const title = conversations.find((item) => item.id === activeId)?.title ?? 'New AI chat';
+
   if (!shown) return null;
 
   const row = (item: AiConversationSummary) => (
@@ -101,12 +100,12 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
       {renaming === item.id ? (
         <NameEditor label="Name of the conversation" name={item.title} folder isTaken={() => false} onSave={async (title) => onRename(item.id, title)} onDone={() => setRenaming(null)} />
       ) : (
-        <button type="button" className="cw-ai-list-name" title={item.title} aria-current={item.id === activeId ? 'true' : undefined} onClick={() => { onOpen(item.id); if (!wide) setSide(false); }}>{item.title}</button>
+        <button type="button" className="cw-ai-list-name" title={item.title} aria-current={item.id === activeId ? 'true' : undefined} onClick={() => { onOpen(item.id); setListOpen(false); }}>{item.title}</button>
       )}
       <PopoverMenu inRow triggerLabel="⋯" ariaLabel={`Actions for ${item.title}`} menuWidth={170} items={[
         { id: 'rename', label: 'Rename', onSelect: () => setRenaming(item.id) },
         { id: 'pin', label: item.pinned ? 'Unpin' : 'Pin', onSelect: () => onPin(item.id, !item.pinned) },
-        { id: 'delete', label: 'Delete…', danger: true, onSelect: () => setDeleting(item) }
+        { id: 'delete', label: 'Delete…', danger: true, onSelect: () => { setListOpen(false); setDeleting(item); } }
       ]} />
     </li>
   );
@@ -115,42 +114,42 @@ export const AiSearchWindow: React.FC<AiSearchWindowProps> = ({
     <>
       {over ? <div className="cw-ai-backdrop" data-testid="ai-backdrop" aria-hidden="true" onClick={onMinimize} /> : null}
       {/* Beside a page it is a part of the page, so the page keeps its keys. */}
-      <section ref={frame} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined} aria-label="AI & Search" className="cw-ai-window" data-testid="ai-search-window" data-mode={mode} data-wide={wide || undefined}>
+      <section ref={frame} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined} aria-label="AI & Search" className="cw-ai-window" data-testid="ai-search-window" data-mode={mode}>
         <header className="cw-ai-header">
-          <div>
-            <h2>AI &amp; Search</h2>
-            <IconButton label="Search conversations" testId="ai-search-conversations" pressed={searching && side} icon={<SearchIcon size={15} />} onClick={() => { if (searching && side) { setSearching(false); setFind(''); } else { setSearching(true); setSide(true); } }} />
-            <IconButton label={side ? 'Hide conversations' : 'Show conversations'} testId="ai-toggle-sidebar" icon={<PanelIcon size={15} />} onClick={() => { setSide(!side); setSearching(false); setFind(''); }} />
+          <div ref={switcher} className="cw-ai-switcher">
+            <Avatar size={26} className="cw-ai-avatar" icon={<Sparkle size={14} />} />
+            <Button type="text" data-testid="ai-switcher" aria-haspopup="true" aria-expanded={listOpen} aria-label={`${title}, choose a conversation`} title={title} onClick={() => (listOpen ? setListOpen(false) : openList(false))}><span>{title}</span><ChevronDown size={11} /></Button>
+            {listOpen ? (
+              <aside ref={anchorPanelStart} className="cw-ai-side" aria-label="Conversations" data-testid="ai-sidebar">
+                {searching ? <Input autoFocus allowClear prefix={<SearchIcon size={13} />} aria-label="Search conversations" placeholder="Search conversations" data-testid="ai-find" value={find} onChange={(event) => setFind(event.target.value)} /> : null}
+                <div className="cw-ai-lists">
+                  {pinned.length ? <section aria-label="Pinned" data-testid="ai-pinned"><h3>Pinned</h3><ul>{pinned.map(row)}</ul></section> : null}
+                  {others.length ? <section aria-label="Earlier conversations">{pinned.length ? <h3>Earlier</h3> : null}<ul>{others.map(row)}</ul></section> : null}
+                  {listed.length ? null : <p className="cw-ai-none">{wanted ? 'No conversation has these words.' : 'Your conversations stay here. Only you see them.'}</p>}
+                </div>
+              </aside>
+            ) : null}
           </div>
-          <nav aria-label="Leave AI & Search">
-            <Button type="text" data-testid="ai-go-home" aria-label="To Home" title="To Home" onClick={onGoHome}><ArrowLeft size={13} /><span>To Home</span></Button>
-            <Button type="text" data-testid="ai-go-workspace" aria-label="To Workspace" title="To Workspace" onClick={onGoWorkspace}><span>To Workspace</span><ArrowRight size={13} /></Button>
-          </nav>
+          {onGoHome || onGoMyWork ? (
+            <nav aria-label="Leave AI & Search">
+              <Button type="text" data-testid="ai-go-home" aria-label="Go to Home" title="Go to Home" onClick={onGoHome}><ArrowLeft size={13} /><span>Go to Home</span></Button>
+              <Button type="text" data-testid="ai-go-my-work" aria-label="Go to My Work" title="Go to My Work" onClick={onGoMyWork}><span>Go to My Work</span><ArrowRight size={13} /></Button>
+            </nav>
+          ) : <span />}
           <div>
-            <IconButton label="Minimize" testId="ai-minimize" icon={<MinimizeIcon size={14} />} onClick={onMinimize} />
-            {mode === 'maximized' ? <IconButton label="Restore" testId="ai-restore" icon={<RestoreIcon size={14} />} onClick={onRestore} /> : <IconButton label="Maximize" testId="ai-maximize" icon={<MaximizeIcon size={14} />} onClick={onMaximize} />}
-            <IconButton label="Close" testId="ai-close" icon={<CloseIcon size={14} />} onClick={onClose} />
+            <IconButton label="New chat" testId="ai-new-chat" icon={<PlusIcon size={15} />} onClick={() => { onNew(); setListOpen(false); }} />
+            <PopoverMenu triggerLabel="⋯" triggerClassName="cw-icon-button" triggerTestId="ai-more" ariaLabel="More for AI & Search" menuWidth={210} items={[
+              { id: 'search', label: 'Search conversations', icon: <SearchIcon size={14} />, testId: 'ai-search-conversations', onSelect: () => openList(true) },
+              // A phone has room for the window alone.
+              ...(narrow || mode === 'maximized' ? [] : [{ id: 'full', label: 'Full screen', icon: <MaximizeIcon size={14} />, testId: 'ai-maximize', onSelect: onMaximize }]),
+              ...(narrow || mode === 'docked' ? [] : [{ id: 'dock', label: 'Dock to side', icon: <PanelIcon size={14} />, testId: 'ai-dock', onSelect: onDock }])
+            ]} />
+            <IconButton label="Hide panel" testId="ai-minimize" icon={<HidePanelIcon size={14} />} onClick={onMinimize} />
           </div>
         </header>
-        <div className="cw-ai-body">
-          {side ? (
-            <aside className="cw-ai-side" aria-label="Conversations" data-testid="ai-sidebar">
-              {searching ? <Input autoFocus allowClear aria-label="Search conversations" placeholder="Search conversations" data-testid="ai-find" value={find} onChange={(event) => setFind(event.target.value)}
-                onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setSearching(false); setFind(''); } }} /> : null}
-              <Button block data-testid="ai-new-chat" icon={<PlusIcon size={13} />} onClick={() => { onNew(); if (!wide) setSide(false); }}>New chat</Button>
-              <div className="cw-ai-lists">
-                {pinned.length ? <section aria-label="Pinned" data-testid="ai-pinned"><h3>Pinned</h3><ul>{pinned.map(row)}</ul></section> : null}
-                {others.length ? <section aria-label="Earlier conversations">{pinned.length ? <h3>Earlier</h3> : null}<ul>{others.map(row)}</ul></section> : null}
-                {listed.length ? null : <p className="cw-ai-none">{wanted ? 'No conversation has these words.' : 'Your conversations stay here. Only you see them.'}</p>}
-              </div>
-              {/* Placeholder: the CWOS AI logo has not been supplied yet. Replace the icon when it is. */}
-              <div className="cw-ai-logo" data-placeholder-logo="true"><Sparkle size={14} />CWOS AI</div>
-            </aside>
-          ) : null}
-          <div className="cw-ai-main">
-            {children}
-            <div className="cw-ai-composer">{composer}</div>
-          </div>
+        <div className="cw-ai-main">
+          {children}
+          <div className="cw-ai-composer">{composer}</div>
         </div>
       </section>
       <ConfirmDialog open={deleting !== null} title={`Delete “${deleting?.title ?? ''}”?`} consequence="The conversation and its answers are deleted for good. Nothing in your workspace changes." confirmLabel="Delete" destructive

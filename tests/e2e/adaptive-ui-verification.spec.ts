@@ -10,7 +10,7 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   const trigger = page.getByRole('button', { name: /Account menu/ });
   const menu = page.getByRole('menu', { name: /Account menu/ });
   const bell = page.getByTestId('global-notifications-button');
-  const away = () => page.mouse.move(400, 500);
+  const away = () => page.mouse.move(700, 300);
 
   await away();
   const rest = await look(trigger);
@@ -18,7 +18,7 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   expect(rest).toMatchObject({ border: CLEAR, borderWidth: '1px', background: CLEAR, nameColour: TEXT });
   await shot(page, info, 'profile-1-rest');
 
-  // Hover anywhere: avatar, name and arrow are one control.
+  // Hover anywhere: photo, name and role are one control.
   for (const part of [0.06, 0.5, 0.95]) {
     await away();
     await page.mouse.move(rest.box[0]! + rest.box[2]! * part, rest.box[1]! + rest.box[3]! / 2);
@@ -28,7 +28,9 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   const hover = await look(trigger);
   expect(hover.nameColour).toBe(TEXT);
   expect(hover.box).toEqual(rest.box);
-  expect(hover.radius).toBeGreaterThanOrEqual(hover.box[3]! / 2);
+  // At the foot of the sidebar, below the pins, as wide as the sidebar allows.
+  expect(hover.box[1]! + hover.box[3]!).toBeGreaterThan(780);
+  expect(hover.box[2]!).toBeGreaterThan(190);
   await expect(trigger).toHaveCSS('cursor', 'pointer');
   await page.waitForTimeout(600);
   await expect(menu).toHaveCount(0);
@@ -36,7 +38,7 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
 
   await trigger.click();
   await expect(menu).toBeVisible();
-  await menu.getByRole('menuitem', { name: 'Help & Guides' }).hover();
+  await menu.getByRole('menuitem', { name: 'Help' }).hover();
   await expect(trigger).toHaveCSS('border-top-color', TEXT);
   await expect(trigger).toHaveCSS('background-color', SELECTED_BG);
   expect((await look(trigger)).box).toEqual(rest.box);
@@ -44,8 +46,11 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   await expect(page.getByTestId('account-menu-identity')).toContainText(LONG_NAME);
   await expect(page.getByTestId('account-menu-identity')).toContainText('profile.owner@adaptive.test');
   await expect(trigger).toHaveAttribute('title', LONG_NAME);
-  expect(await menu.getByRole('menuitem').allInnerTexts()).toEqual(['My Profile', 'Settings', 'Help & Guides', 'Sign Out']);
-  await expect(menu.locator('.anticon')).toHaveCount(7);
+  expect((await menu.getByRole('menuitem').allInnerTexts()).map((text) => text.split('\n')[0]!.replace('›', ''))).toEqual(['Profile', 'Settings', 'Organisation Settings', 'Help', 'Log out']);
+  await expect(menu.locator('.anticon')).toHaveCount(8);
+  // It opens upwards, above its trigger.
+  expect((await menu.boundingBox())!.y).toBeLessThan(rest.box[1]!);
+  await expect(page.locator('.cw-profile-panel')).toHaveCSS('border-top-left-radius', '16px');
   const width = (await page.getByTestId('account-menu-identity').locator('xpath=../..').boundingBox())!.width;
   expect(width).toBeGreaterThanOrEqual(260);
   expect(width).toBeLessThanOrEqual(280);
@@ -74,15 +79,14 @@ test('Profile trigger, dropdown and inline Theme', async ({ page, request }, inf
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-cwos-mode', 'light');
 
-  await page.mouse.click(400, 600);
+  await page.mouse.click(700, 300);
   await expect(menu).toHaveCount(0);
   await expect(trigger).toHaveCSS('border-top-color', CLEAR);
   await expect(trigger).toHaveCSS('background-color', CLEAR);
   await trigger.focus();
   await page.keyboard.press('Enter');
-  await expect(menu.getByRole('menuitem', { name: 'My Profile' })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Profile' })).toBeFocused();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowDown');
   await expect(theme('Light')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
@@ -294,12 +298,13 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
   await page.unroute('**/v1/search');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-  await page.getByTestId('ai-close').click();
+  await page.getByTestId('ai-minimize').click();
 
   // In a Project a new conversation is about that Project, and says so.
   await openProject(page, projectId);
   await page.keyboard.press('Control+K');
   await expect(next).toBeFocused();
+  await page.getByTestId('ai-new-chat').click();
   await expect(conversation).toContainText('about Harbour Pavilion');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('ai-search-window')).toHaveCount(0);
@@ -310,7 +315,7 @@ test('AI & Search: suggestions, processing, cancel, retry, and loading versus em
   await openSidebar(page, 'meetings');
   await expect(page.getByRole('status', { name: 'Loading Meetings' })).toBeVisible();
   await expect(page.getByText('No upcoming Meetings', { exact: true })).toHaveCount(0);
-  await expect(page.getByTestId('sidebar-tasks')).toBeEnabled();
+  await expect(page.getByTestId('sidebar-tasks')).not.toHaveAttribute('aria-disabled', 'true');
   await shot(page, info, 'loading-1-meetings');
   await expect(page.getByText('No upcoming Meetings', { exact: true })).toBeVisible();
   await page.route('**/v1/contacts/**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
@@ -331,6 +336,8 @@ test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation
   await page.getByTestId('home-dest-my_work').tap();
   const menu = page.getByRole('menu', { name: /Account menu/ });
   const trigger = page.getByRole('button', { name: /Account menu/ });
+  // The person is in the drawer.
+  await page.getByTestId('sidebar-toggle').tap();
   await expect(trigger).toHaveAccessibleName(`Account menu for ${LONG_NAME}`);
   await trigger.tap();
   await expect(menu).toBeVisible();
@@ -342,9 +349,8 @@ test('Touch: tap, dismiss and Theme with finger-sized targets (browser emulation
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(menu).toBeVisible();
   await shot(page, info, 'touch-1-menu-dark');
-  await page.touchscreen.tap(60, 700);
+  await trigger.tap();
   await expect(menu).toHaveCount(0);
-  await page.getByRole('button', { name: 'Toggle workspace navigation' }).tap();
   await expect(page.getByTestId('sidebar-tasks')).toBeVisible();
   await shot(page, info, 'touch-2-drawer');
   await page.getByTestId('sidebar-tasks').tap();

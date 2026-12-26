@@ -47,7 +47,7 @@ test('Library works like Files: folders open, one row of tools, no grey button, 
   await page.reload();
   await expect(folder('Materials')).toBeVisible();
   await expect(file('Office colours.pdf')).toContainText('Use these for every drawing sheet');
-  await expect(crumbs()).toHaveText(['Library', 'Studio Library']);
+  await expect(crumbs()).toHaveText(['Studio Library']);
   const middle = async (locator: ReturnType<Page['locator']>) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
   const title = await middle(page.getByRole('heading', { level: 1, name: 'Library' }));
   for (const id of ['library-search-input', 'library-add-btn', 'library-view-btn']) expect(Math.abs((await middle(page.getByTestId(id))) - title), id).toBeLessThan(6);
@@ -59,21 +59,21 @@ test('Library works like Files: folders open, one row of tools, no grey button, 
   await expect(file('Office colours.pdf')).toBeVisible();
   await folder('Materials/Stone').dblclick();
   await expect(page).toHaveURL(new RegExp(`/library\\?folder=${items['Materials/Stone']}`));
-  await expect(crumbs()).toHaveText(['Library', 'Studio Library', 'Materials', 'Stone']);
+  await expect(crumbs()).toHaveText(['Stone']);
   await expect(file('Materials/Stone/Kota stone.jpg')).toBeVisible();
   await expect(file('Office colours.pdf')).toHaveCount(0);
   await shot(page, 'N2-folder');
   await page.reload();
   await expect(file('Materials/Stone/Kota stone.jpg')).toBeVisible();
   await page.getByTestId('page-up').click();
-  await expect(crumbs()).toHaveText(['Library', 'Studio Library', 'Materials']);
+  await expect(crumbs()).toHaveText(['Materials']);
   await page.goBack();
   await expect(file('Materials/Stone/Kota stone.jpg')).toBeVisible();
   // A link to a file opens the folder it is in and marks it.
   await page.goto(`/library/${items['Standard details/Window sill.dwg']}`);
   await expect(file('Standard details/Window sill.dwg')).toHaveAttribute('aria-selected', 'true');
   await expect(file('Standard details/Parapet.dwg')).toBeVisible();
-  await expect(crumbs()).toHaveText(['Library', 'Studio Library', 'Standard details']);
+  await expect(crumbs()).toHaveText(['Standard details']);
   await page.getByTestId('page-back').click();
   await expect(page).toHaveURL(/\/library/);
 
@@ -146,7 +146,7 @@ test('Library works like Files: folders open, one row of tools, no grey button, 
   await page.reload();
   await page.getByTestId(`library-folder-${own.Lighting}`).dblclick();
   await expect(page.getByTestId(`library-file-${own['Lighting/Lamp.pdf']}`)).toBeVisible();
-  await expect(crumbs()).toHaveText(['Projects', 'Hill View Villa', 'Library', 'Project references', 'Lighting']);
+  await expect(crumbs()).toHaveText(['Lighting']);
   await page.getByTestId(`library-file-${own['Lighting/Lamp.pdf']}`).click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: /Copy to the Files of this Project/ })).toBeVisible();
   await page.keyboard.press('Escape');

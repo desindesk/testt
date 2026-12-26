@@ -1,26 +1,31 @@
 import { anchorPanelEnd } from '../components/anchorPanel';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import React from 'react';
+import { Badge, Button, Layout, Menu, theme, type MenuProps } from 'antd';
 import { OrganisationLifecycle, OrganisationRole } from '@cwos/domain';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
 import { PinToggle } from '../components/PinToggle';
 import {
   ArrowLeft,
   DestinationIcon,
+  CloseIcon,
   More,
-  PanelIcon,
   QuickAccessObjectIcon
 } from '../components/Icons';
 import { AskSearchComposer } from './AskSearchComposer';
 import { PageNav, type PageNavProps } from './PageNav';
 import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
-import { Badge, Button, Layout, Tooltip } from 'antd';
+import { GlobalHeader, type GlobalHeaderProps } from './GlobalHeader';
+import { ProfileMenu, type ProfileMenuProps } from './ProfileMenu';
 
 export type MyWorkSection =
   | 'boards'
   | 'tasks'
   | 'schedule'
   | 'meetings';
+
+/** The places of the sidebar. People, Contacts and Organisation Settings are reached from Home and the account menu. */
+export type SidebarDestination = 'home' | 'my_work' | 'library' | MyWorkSection | 'chat';
 
 export interface QuickAccessPinItem {
   id: string;
@@ -35,9 +40,8 @@ export interface QuickAccessPinItem {
 }
 
 export interface MyWorkSidebarProps {
-  open: boolean;
-  activeSection: MyWorkSection | null;
-  onSelectSection: (section: MyWorkSection) => void;
+  active: SidebarDestination | null;
+  onNavigate: (destination: SidebarDestination) => void;
   quickAccessPins?: QuickAccessPinItem[];
   activePinId?: string | null;
   quickAccessRestricted?: boolean;
@@ -45,60 +49,142 @@ export interface MyWorkSidebarProps {
   onUnpinQuickAccessItem?: (pin: QuickAccessPinItem) => void;
   onCopyQuickAccessLink?: (pin: QuickAccessPinItem) => void;
   onReorderQuickAccess?: (orderedPinIds: string[]) => void;
-  onToggleCollapse?: () => void;
-  onClose?: () => void;
-  mobile?: boolean;
-  /** The heading leads to the person's own files. */
-  onOpenWorkspace?: () => void;
-  workspaceActive?: boolean;
-  /** Chat sits below Meetings and above Pin. Omit to hide it. */
-  onOpenChat?: () => void;
-  chatActive?: boolean;
   chatUnread?: number;
 }
 
-const MY_WORK_SIDEBAR_ORDER: Array<{ id: MyWorkSection; label: string }> = [
-  { id: 'boards', label: 'Boards' },
-  { id: 'tasks', label: 'Tasks' },
-  { id: 'schedule', label: 'Schedule' },
-  { id: 'meetings', label: 'Meetings' }
+const DESTINATIONS: Array<{ id: SidebarDestination; label: string; command: WorkspaceShortcut }> = [
+  { id: 'home', label: 'Home', command: 'goHome' },
+  { id: 'my_work', label: 'My Work', command: 'goMyWork' },
+  { id: 'library', label: 'Library', command: 'goLibrary' },
+  { id: 'boards', label: 'Boards', command: 'goBoards' },
+  { id: 'tasks', label: 'Tasks', command: 'goTasks' },
+  { id: 'schedule', label: 'Schedule', command: 'goSchedule' },
+  { id: 'meetings', label: 'Meetings', command: 'goMeetings' },
+  { id: 'chat', label: 'Chat', command: 'goChat' }
 ];
 
-const SECTION_COMMANDS: Record<MyWorkSection, WorkspaceShortcut> = {
-  boards: 'goBoards', tasks: 'goTasks', schedule: 'goSchedule', meetings: 'goMeetings'
-};
-
-const SIDEBAR_KEY = /Mac/.test(typeof navigator === 'undefined' ? '' : navigator.platform) ? '⌘\\' : 'Ctrl+\\';
 const SIDEBAR_WIDTH_KEY = 'cwos-sidebar-width';
 const SIDEBAR_DEFAULT = 220;
+const SIDEBAR_COLLAPSED = 64;
 const clampSidebar = (value: number) => (value > 0 ? Math.max(180, Math.min(360, Math.round(value))) : null);
 
-export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
-  open,
-  activeSection,
-  onSelectSection,
-  quickAccessPins = [],
-  activePinId = null,
-  quickAccessRestricted = false,
-  onOpenQuickAccessItem,
-  onUnpinQuickAccessItem,
-  onCopyQuickAccessLink,
-  onReorderQuickAccess,
-  onToggleCollapse,
-  onClose,
-  mobile,
-  onOpenWorkspace,
-  workspaceActive,
-  onOpenChat,
-  chatActive,
-  chatUnread
-}) => {
+interface AppSiderProps {
+  label: string;
+  open: boolean;
+  /** On a phone it lies over the page and closes again. */
+  mobile?: boolean;
+  onClose?: () => void;
+  orgName?: string;
+  orgLogoUrl?: string | null;
+  onOpenHome?: () => void;
+  account?: Omit<ProfileMenuProps, 'compact' | 'collapsed'>;
+  children: React.ReactNode;
+}
+
+/** Ant Design's Sider: the Organisation at the top, the menu, and the person at the foot. */
+const AppSider: React.FC<AppSiderProps> = ({ label, open, mobile, onClose, orgName, orgLogoUrl, onOpenHome, account, children }) => {
   useShortcutHints();
+  const drawer = React.useRef<HTMLDialogElement>(null);
+  // A logo that cannot load is left out rather than shown broken.
+  const [logoFailed, setLogoFailed] = React.useState(false);
+  React.useEffect(() => setLogoFailed(false), [orgLogoUrl]);
+  React.useEffect(() => {
+    const dialog = drawer.current;
+    if (!dialog) return;
+    if (mobile && open) {
+      if (typeof dialog.showModal === 'function') {
+        if (!dialog.open) dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+    } else if (dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
+    return () => {
+      if (dialog.open) {
+        if (typeof dialog.close === 'function') dialog.close();
+        else dialog.removeAttribute('open');
+      }
+    };
+  }, [open, mobile]);
+  // Width suits this screen, so it stays on this device.
+  const [width, setWidth] = React.useState<number | null>(() => {
+    try { return clampSidebar(Number(localStorage.getItem(SIDEBAR_WIDTH_KEY))); } catch { return null; }
+  });
+  const changeWidth = (next: number | null) => {
+    setWidth(next);
+    try {
+      if (next === null) localStorage.removeItem(SIDEBAR_WIDTH_KEY);
+      else localStorage.setItem(SIDEBAR_WIDTH_KEY, String(next));
+    } catch { /* optional preference */ }
+  };
+  /** Closed on a computer, it stays as a narrow row of icons with their names on hover. */
+  const rail = !mobile && !open;
+  const name = (orgName ?? '').trim() || 'Creative Work OS';
+  const logo = orgLogoUrl && !logoFailed;
+  const sider = (
+    <Layout.Sider theme="light" trigger={null} collapsible collapsed={rail} width={mobile ? '100%' : width ?? SIDEBAR_DEFAULT} collapsedWidth={SIDEBAR_COLLAPSED} className="cw-sidebar" data-open={open ? 'true' : 'false'} aria-label={label}>
+      {!mobile && open ? (
+        <div className="cw-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabIndex={0}
+          aria-valuemin={180} aria-valuemax={360} aria-valuenow={width ?? SIDEBAR_DEFAULT} title="Drag to resize. Double-click to reset."
+          onDoubleClick={() => changeWidth(null)}
+          onKeyDown={(event) => {
+            const step = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
+            if (!step) return;
+            event.preventDefault();
+            changeWidth(clampSidebar((width ?? SIDEBAR_DEFAULT) + step));
+          }}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            const handle = event.currentTarget;
+            const left = handle.parentElement!.getBoundingClientRect().left;
+            let latest = width;
+            handle.setPointerCapture(event.pointerId);
+            const move = (e: PointerEvent) => { latest = clampSidebar(e.clientX - left); setWidth(latest); };
+            const stop = () => {
+              handle.removeEventListener('pointermove', move);
+              handle.removeEventListener('pointerup', stop);
+              handle.removeEventListener('pointercancel', stop);
+              changeWidth(latest);
+            };
+            handle.addEventListener('pointermove', move);
+            handle.addEventListener('pointerup', stop);
+            handle.addEventListener('pointercancel', stop);
+          }} />
+      ) : null}
+      <div className="cw-sider-org">
+        <Button type="text" data-testid="global-org-identity" className="cw-org-identity" aria-label={`${name}, Home`} title={rail ? name : withShortcutHint('Home', 'goHome')} disabled={!onOpenHome} onClick={onOpenHome}>
+          {logo ? <img src={orgLogoUrl!} alt="" data-testid="global-org-logo" className="cw-org-logo" onError={() => setLogoFailed(true)} />
+            : rail ? <span className="cw-org-monogram" aria-hidden="true">{[...name][0]!.toUpperCase()}</span> : null}
+          {rail ? null : <span data-testid="global-org-name" className="cw-org-name" title={name}>{name}</span>}
+        </Button>
+        {mobile ? <Button type="text" aria-label="Close navigation" icon={<CloseIcon size={14} />} onClick={onClose} /> : null}
+      </div>
+      <div className="cw-sider-menu">{children}</div>
+      {account ? <div className="cw-sider-account"><ProfileMenu {...account} collapsed={rail} /></div> : null}
+    </Layout.Sider>
+  );
+  return mobile ? <dialog className="cw-drawer" ref={drawer} aria-label={label}
+    onCancel={onClose} onClick={e => { if (e.target === drawer.current) onClose?.(); }}>{sider}</dialog> : sider;
+};
+
+/**
+ * Ant Design keeps the icon and hides the words when the Sider is collapsed. The entries are links of a navigation. A menu
+ * would be something that is open over the page, and that holds back the keyboard shortcuts.
+ */
+const SiderMenu: React.FC<{ label: string; active: string | null; items: NonNullable<MenuProps['items']>; onSelect: (key: string) => void }> = ({ label, active, items, onSelect }) => (
+  <nav aria-label={label}><Menu theme="light" mode="inline" inlineIndent={14} role="group" aria-label={label} selectedKeys={active ? [active] : []} items={items} onClick={({ key }) => onSelect(key)} /></nav>
+);
+
+export const MyWorkSidebar: React.FC<MyWorkSidebarProps & { rail: boolean }> = ({
+  rail, active, onNavigate, quickAccessPins = [], activePinId = null, quickAccessRestricted = false, onOpenQuickAccessItem, onUnpinQuickAccessItem, onCopyQuickAccessLink, onReorderQuickAccess, chatUnread
+}) => {
   const [openMenuPinId, setOpenMenuPinId] = React.useState<string | null>(null);
   const [dragPinId, setDragPinId] = React.useState<string | null>(null);
   const [dragOverPinId, setDragOverPinId] = React.useState<string | null>(null);
   const menuContainerRef = React.useRef<HTMLDivElement>(null);
-  const drawer = React.useRef<HTMLDialogElement>(null);
 
   useTemporaryOverlay(Boolean(openMenuPinId), {
     contains: (path) => menuContainerRef.current !== null && path.includes(menuContainerRef.current),
@@ -143,130 +229,18 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
     setDragOverPinId(null);
   };
 
-  React.useEffect(() => {
-    const dialog = drawer.current;
-    if (!dialog) return;
-    if (mobile && open) {
-      if (typeof dialog.showModal === 'function') {
-        if (!dialog.open) dialog.showModal();
-      } else {
-        dialog.setAttribute('open', '');
-      }
-    } else if (dialog.open) {
-      if (typeof dialog.close === 'function') dialog.close();
-      else dialog.removeAttribute('open');
-    }
-    return () => {
-      if (dialog.open) {
-        if (typeof dialog.close === 'function') dialog.close();
-        else dialog.removeAttribute('open');
-      }
-    };
-  }, [open, mobile]);
 
-  // Width suits this screen, so it stays on this device.
-  const [width, setWidth] = React.useState<number | null>(() => {
-    try { return clampSidebar(Number(localStorage.getItem(SIDEBAR_WIDTH_KEY))); } catch { return null; }
-  });
-  const changeWidth = (next: number | null) => {
-    setWidth(next);
-    try {
-      if (next === null) localStorage.removeItem(SIDEBAR_WIDTH_KEY);
-      else localStorage.setItem(SIDEBAR_WIDTH_KEY, String(next));
-    } catch { /* optional preference */ }
-  };
-
-  /** Closed on a computer, the sidebar stays as a narrow row of icons with their names on hover. */
-  const rail = !mobile && !open;
-  const named = (name: string, button: React.ReactElement) => (rail ? <Tooltip title={name} placement="right">{button}</Tooltip> : button);
-  const sidebar = (
-  <aside
-    className="cw-sidebar"
-    style={!mobile && open && width ? { width } : undefined}
-    data-open={open ? 'true' : 'false'}
-    aria-hidden={mobile && !open ? true : undefined}
-    aria-label="Workspace sidebar"
-  >
-    {!mobile && open ? (
-      <div className="cw-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabIndex={0}
-        aria-valuemin={180} aria-valuemax={360} aria-valuenow={width ?? SIDEBAR_DEFAULT} title="Drag to resize. Double-click to reset."
-        onDoubleClick={() => changeWidth(null)}
-        onKeyDown={(event) => {
-          const step = event.key === 'ArrowLeft' ? -16 : event.key === 'ArrowRight' ? 16 : 0;
-          if (!step) return;
-          event.preventDefault();
-          changeWidth(clampSidebar((width ?? SIDEBAR_DEFAULT) + step));
-        }}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          event.preventDefault();
-          const handle = event.currentTarget;
-          const left = handle.parentElement!.getBoundingClientRect().left;
-          let latest = width;
-          handle.setPointerCapture(event.pointerId);
-          const move = (e: PointerEvent) => { latest = clampSidebar(e.clientX - left); setWidth(latest); };
-          const stop = () => {
-            handle.removeEventListener('pointermove', move);
-            handle.removeEventListener('pointerup', stop);
-            handle.removeEventListener('pointercancel', stop);
-            changeWidth(latest);
-          };
-          handle.addEventListener('pointermove', move);
-          handle.addEventListener('pointerup', stop);
-          handle.addEventListener('pointercancel', stop);
-        }} />
-    ) : null}
-    <div className="cw-sidebar-header">
-      {onOpenWorkspace ? <button type="button" className="cw-sidebar-heading cw-sidebar-heading--link" data-testid="sidebar-workspace" title={withShortcutHint('Workspace', 'goMyWork')} onClick={onOpenWorkspace}>Workspace</button> : <span className="cw-sidebar-heading">Workspace</span>}
-      {mobile ? (
-        <Button type="text" className="cw-sidebar-toggle-btn" aria-label="Close navigation" onClick={onClose}>
-          <PanelIcon size={16} />
-        </Button>
-      ) : onToggleCollapse ? (
-        <Tooltip placement={rail ? 'right' : 'top'} title={`${rail ? 'Expand' : 'Collapse'} sidebar (${SIDEBAR_KEY})`}>
-          <Button type="text" className="cw-sidebar-toggle-btn" data-testid={rail ? 'sidebar-expand-btn' : 'sidebar-collapse-btn'} aria-expanded={open} onClick={onToggleCollapse}>
-            <PanelIcon size={16} />
-            <span className="cw-sr-only">{rail ? 'Expand Workspace sidebar' : 'Collapse Workspace sidebar'}</span>
-          </Button>
-        </Tooltip>
-      ) : null}
-    </div>
-    <nav aria-label="Workspace sections" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      {onOpenWorkspace ? named('My Files', (
-        <Button type="text" className="cw-sidebar-nav-btn" data-testid="sidebar-files" title={rail ? undefined : withShortcutHint('Your own files, outside Projects', 'goMyWork')} aria-label={rail ? 'My Files' : undefined} aria-current={workspaceActive ? 'page' : undefined} onClick={onOpenWorkspace}>
-          <span aria-hidden="true" className="cw-sidebar-nav-icon"><DestinationIcon kind="projects" size={16} /></span>
-          <span>My Files</span>
-        </Button>
-      )) : null}
-      {MY_WORK_SIDEBAR_ORDER.map((item) => {
-        const isActive = activeSection === item.id;
-        return (
-          <React.Fragment key={item.id}>
-            {named(item.label, (
-              <Button type="text" className="cw-sidebar-nav-btn" data-testid={`sidebar-${item.id}`} title={rail ? undefined : withShortcutHint(item.label, SECTION_COMMANDS[item.id])} aria-label={rail ? item.label : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => onSelectSection(item.id)}>
-                <span aria-hidden="true" className="cw-sidebar-nav-icon">
-                  <DestinationIcon kind={item.id} size={16} />
-                </span>
-                <span>{item.label}</span>
-              </Button>
-            ))}
-          </React.Fragment>
-        );
-      })}
-      {onOpenChat ? (
-        named('Chat', (
-        <Button type="text" className="cw-sidebar-nav-btn" data-testid="sidebar-chat" title={rail ? undefined : withShortcutHint('Chat', 'goChat')} aria-current={chatActive ? 'page' : undefined} aria-label={chatUnread ? `Chat, ${chatUnread > 99 ? '99+' : chatUnread} unread` : rail ? 'Chat' : undefined} onClick={onOpenChat}>
-          <span aria-hidden="true" className="cw-sidebar-nav-icon">
-            <DestinationIcon kind="chat" size={16} />
-          </span>
-          <span>Chat</span>
-          {chatUnread ? (
-            <Badge count={chatUnread} overflowCount={99} size="small" className="cw-sidebar-badge" data-testid="chat-unread-badge" />
-          ) : null}
-        </Button>
-        ))
-      ) : null}
-    </nav>
+  const unread = chatUnread ? (chatUnread > 99 ? '99+' : String(chatUnread)) : null;
+  return (
+    <>
+    <SiderMenu label="Main" active={active} onSelect={(key) => onNavigate(key as SidebarDestination)} items={DESTINATIONS.map(({ id, label, command }) => {
+      const badge = id === 'chat' && chatUnread ? <Badge count={chatUnread} overflowCount={99} size="small" className="cw-sidebar-badge" data-testid="chat-unread-badge" /> : null;
+      return {
+        key: id, role: 'link', title: withShortcutHint(label, command), 'data-testid': `sidebar-${id}`, 'aria-label': badge ? `Chat, ${unread} unread` : label, 'aria-current': active === id ? 'page' : undefined,
+        icon: <span className="cw-sidebar-nav-icon"><DestinationIcon kind={id} size={16} />{rail ? badge : null}</span>,
+        label: <span className="cw-sider-label">{label}{rail ? null : badge}</span>
+      };
+    })} />
 
     {/* Conditional Sidebar Pin section (Product §5.1, UX §27): rendered ONLY when >= 1 pin exists */}
     {quickAccessPins.length > 0 ? (
@@ -333,7 +307,6 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
                 >
                   <Button type="text" title={pin.label} aria-label={rail ? pin.label : undefined} className="cw-sidebar-pin-btn" aria-current={isPinActive ? 'page' : undefined} onClick={() => {
                       onOpenQuickAccessItem?.(pin);
-                      if (mobile) onClose?.();
                     }} onKeyDown={(e) => {
                       if (e.altKey && e.key === 'ArrowUp') {
                         e.preventDefault();
@@ -512,10 +485,8 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps> = ({
           </div>
     </section>
     ) : null}
-  </aside>
+    </>
   );
-  return mobile ? <dialog className="cw-drawer" ref={drawer} aria-label="Personal navigation"
-    onCancel={onClose} onClick={e => { if (e.target === drawer.current) onClose?.(); }}>{sidebar}</dialog> : sidebar;
 };
 
 export interface SettingsMenuProps {
@@ -523,123 +494,81 @@ export interface SettingsMenuProps {
   /** Where the person was before. */
   backLabel: string;
   onBack: () => void;
-  groups: Array<{ label?: string; items: Array<{ id: string; label: string; active: boolean; onSelect: () => void }> }>;
+  groups: Array<{ label?: string; items: Array<{ id: string; label: string; icon: React.ReactNode; active: boolean; onSelect: () => void }> }>;
 }
 
-/** Settings, Profile and Help have their own menu instead of the Workspace sidebar (UX-114). */
-const SettingsMenu: React.FC<SettingsMenuProps> = ({ title, backLabel, onBack, groups }) => {
+/** On a phone the menu of Settings, Profile and Help is one row that scrolls sideways, with the open page in view. */
+const SettingsRow: React.FC<SettingsMenuProps> = ({ title, backLabel, onBack, groups }) => {
   const nav = React.useRef<HTMLElement>(null);
   const open = groups.flatMap((group) => group.items).find((item) => item.active)?.id;
-  // On a phone the menu is one row that scrolls sideways, so the open page is brought into view.
   React.useEffect(() => { nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [open]);
   return (
-  <aside className="cw-sidebar cw-settings-menu" data-open="true" aria-label={`${title} menu`}>
-    <Button type="text" className="cw-sidebar-nav-btn" data-testid="settings-back" onClick={onBack}><ArrowLeft size={14} /><span>{backLabel}</span></Button>
-    <nav ref={nav} aria-label={title}>
-      {groups.map((group, index) => (
-        <div key={group.label ?? index}>
-          {group.label ? <h2 className="cw-sidebar-heading">{group.label}</h2> : null}
-          {group.items.map((item) => (
-            <Button key={item.id} type="text" className="cw-sidebar-nav-btn" data-testid={`settings-${item.id}`} aria-current={item.active ? 'page' : undefined} onClick={item.onSelect}>{item.label}</Button>
-          ))}
-        </div>
-      ))}
-    </nav>
-  </aside>
+    <div className="cw-settings-row">
+      <Button type="text" data-testid="settings-back" icon={<ArrowLeft size={14} />} onClick={onBack}>{backLabel}</Button>
+      <nav ref={nav} aria-label={title}>
+        {groups.flatMap((group) => group.items).map((item) => (
+          <Button key={item.id} type="text" data-testid={`settings-${item.id}`} aria-current={item.active ? 'page' : undefined} onClick={item.onSelect}>{item.label}</Button>
+        ))}
+      </nav>
+    </div>
   );
 };
 
-export interface NonHomeShellProps {
-  /** Back, Up and the path, at the head of every page. */
+/** On a computer Settings, Profile and Help have their own menu in the sidebar (UX-114). */
+const SettingsMenu: React.FC<SettingsMenuProps & { rail: boolean }> = ({ title, backLabel, onBack, groups, rail }) => {
+  const all = groups.flatMap((group) => group.items);
+  const active = all.find((item) => item.active)?.id ?? null;
+  return (
+    <SiderMenu label={title} active={active} onSelect={(key) => (key === 'back' ? onBack() : all.find((item) => item.id === key)?.onSelect())} items={[
+      { key: 'back', role: 'link', label: backLabel, title: backLabel, icon: <ArrowLeft size={14} />, 'data-testid': 'settings-back' } as NonNullable<MenuProps['items']>[number],
+      ...groups.map((group, index) => ({
+        type: 'group' as const, key: `group-${index}`, label: rail ? null : group.label,
+        children: group.items.map((item) => ({ key: item.id, role: 'link', title: item.label, label: item.label, icon: item.icon, 'data-testid': `settings-${item.id}`, 'aria-current': item.active ? 'page' as const : undefined }))
+      }))
+    ]} />
+  );
+};
+
+export interface NonHomeShellProps extends MyWorkSidebarProps, Pick<AppSiderProps, 'orgName' | 'orgLogoUrl' | 'account'> {
+  /** The row above the page. Left out where the page needs the whole height. */
+  header?: Omit<GlobalHeaderProps, 'sidebarOpen' | 'onToggleSidebar'> | null;
+  /** Shown inside a folder. */
   pageNav?: PageNavProps;
-  /** Set on settings pages. The Workspace sidebar is then not shown. */
+  /** Set on settings pages. Its menu then stands in the sidebar. */
   settingsMenu?: SettingsMenuProps | null;
   sidebarOpen: boolean;
   mobile?: boolean;
-  /** The content fills the area and scrolls inside itself, as Chat does. */
+  /** The content fills the area and scrolls inside itself, as Chat and an open Board do. */
   fill?: boolean;
   onToggleSidebar: () => void;
   onCloseSidebar?: () => void;
-  activeSidebarSection: MyWorkSection | null;
-  onSelectSidebarSection: (section: MyWorkSection) => void;
-  quickAccessPins?: QuickAccessPinItem[];
-  activePinId?: string | null;
-  onOpenQuickAccessItem?: (pin: QuickAccessPinItem) => void;
-  onUnpinQuickAccessItem?: (pin: QuickAccessPinItem) => void;
-  onCopyQuickAccessLink?: (pin: QuickAccessPinItem) => void;
-  onReorderQuickAccess?: (orderedPinIds: string[]) => void;
   orgLifecycle: OrganisationLifecycle;
   role: OrganisationRole;
   onReviewSubscription?: () => void;
-  onOpenWorkspace?: () => void;
-  workspaceActive?: boolean;
-  onOpenChat?: () => void;
-  chatActive?: boolean;
-  chatUnread?: number;
-  isHome?: boolean;
   /** Shows a field for questions under the page, where there is no AI & Search window. */
   onSubmitAskSearch?: (query: string) => void;
   children: React.ReactNode;
 }
 
+/** Every page but Home: Ant Design's Layout with the Sider on the left, and the header and the page beside it. */
 export const NonHomeShell: React.FC<NonHomeShellProps> = ({
-  pageNav, settingsMenu, sidebarOpen, mobile, fill,
-  onToggleSidebar,
-  onCloseSidebar,
-  activeSidebarSection,
-  onSelectSidebarSection,
-  quickAccessPins,
-  activePinId,
-  onOpenQuickAccessItem,
-  onUnpinQuickAccessItem,
-  onCopyQuickAccessLink,
-  onReorderQuickAccess,
-  orgLifecycle,
-  role,
-  onReviewSubscription,
-  onOpenWorkspace,
-  workspaceActive,
-  onOpenChat,
-  chatActive,
-  chatUnread,
-  isHome = false,
-  onSubmitAskSearch,
-  children
+  header, pageNav, settingsMenu, sidebarOpen, mobile, fill, onToggleSidebar, onCloseSidebar, orgName, orgLogoUrl, account, orgLifecycle, role, onReviewSubscription, onSubmitAskSearch, children, ...sidebar
 }) => {
+  const { token } = theme.useToken();
   const isAdminOrOwner = role === 'admin' || role === 'owner';
+  const rail = !mobile && !sidebarOpen;
+  const settings = settingsMenu && !mobile;
 
   return (
-    <Layout className="cw-nonhome-body" hasSider>
-      {settingsMenu && !mobile ? <SettingsMenu {...settingsMenu} /> : <MyWorkSidebar
-        open={sidebarOpen}
-        mobile={mobile}
-        onToggleCollapse={onToggleSidebar}
-        onClose={onCloseSidebar ?? (() => {
-          if (sidebarOpen) onToggleSidebar();
-        })}
-        activeSection={activeSidebarSection}
-        onSelectSection={onSelectSidebarSection}
-        quickAccessPins={quickAccessPins}
-        activePinId={activePinId}
-        quickAccessRestricted={orgLifecycle === 'restricted'}
-        onOpenQuickAccessItem={onOpenQuickAccessItem}
-        onUnpinQuickAccessItem={onUnpinQuickAccessItem}
-        onCopyQuickAccessLink={onCopyQuickAccessLink}
-        onReorderQuickAccess={onReorderQuickAccess}
-        onOpenWorkspace={onOpenWorkspace}
-        workspaceActive={workspaceActive}
-        onOpenChat={onOpenChat}
-        chatActive={chatActive}
-        chatUnread={chatUnread}
-      />}
-
-      <main
-        className={`cw-main-workspace${isHome ? ' cw-main-workspace--home' : ''}${fill ? ' cw-main-workspace--fill' : ''}`}
-        data-sidebar-open={sidebarOpen ? 'true' : 'false'}
-      >
-        {isHome ? (
-          children
-        ) : (
+    <Layout hasSider className="cw-app">
+      <AppSider label={settings ? `${settingsMenu.title} sidebar` : 'Main sidebar'} open={sidebarOpen} mobile={mobile} onClose={onCloseSidebar ?? (() => { if (sidebarOpen) onToggleSidebar(); })}
+        orgName={orgName} orgLogoUrl={orgLogoUrl} onOpenHome={() => sidebar.onNavigate('home')} account={account}>
+        {settings ? <SettingsMenu {...settingsMenu} rail={rail} /> : <MyWorkSidebar {...sidebar} rail={rail} quickAccessRestricted={orgLifecycle === 'restricted'} />}
+      </AppSider>
+      <Layout className="cw-app-main">
+        {header ? <GlobalHeader {...header} sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} /> : null}
+        <Layout.Content className={`cw-main-workspace${fill ? ' cw-main-workspace--fill' : ''}`} data-sidebar-open={sidebarOpen ? 'true' : 'false'}
+          style={fill ? { background: token.colorBgContainer } : { margin: mobile ? '8px' : '24px 16px', padding: mobile ? 12 : 24, minHeight: 280, background: token.colorBgContainer, borderRadius: token.borderRadiusLG }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
             {orgLifecycle === 'restricted' ? (
               <div data-testid="restricted-nonhome-banner">
@@ -658,14 +587,13 @@ export const NonHomeShell: React.FC<NonHomeShellProps> = ({
               </div>
             ) : null}
 
-            {settingsMenu && mobile ? <SettingsMenu {...settingsMenu} /> : null}
+            {settingsMenu && mobile ? <SettingsRow {...settingsMenu} /> : null}
             {pageNav ? <PageNav {...pageNav} /> : null}
             {children}
           </div>
-        )}
-
-        {onSubmitAskSearch && !isHome ? <div className="cw-bottom-composer-bar"><AskSearchComposer variant="bottom" onSubmit={onSubmitAskSearch} /></div> : null}
-      </main>
+          {onSubmitAskSearch ? <div className="cw-bottom-composer-bar"><AskSearchComposer variant="bottom" onSubmit={onSubmitAskSearch} /></div> : null}
+        </Layout.Content>
+      </Layout>
     </Layout>
   );
 };

@@ -39,7 +39,8 @@ test('An open Board has one row above it, fills the page, and nothing moves or l
   expect(Math.round(box.y + box.height)).toBe(768);
   expect(box.height).toBeGreaterThan(640);
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
-  await expect(page.getByRole('button', { name: /back/i })).toHaveCount(1);
+  // The arrow of the header, and the one of the Board that leads to all Boards.
+  await expect(page.getByRole('button', { name: /back/i })).toHaveCount(2);
   await shot(page, 'V2-board');
 
   // New items find a free place, also when the part on screen is full, and are always in view.
@@ -164,9 +165,9 @@ test('What is pinned is always in the sidebar: it cannot be folded away, and sta
   await expect(page.getByTestId(`visual-board-card-${board.id}`)).toBeVisible();
   await expect(page.getByTestId('sidebar-pin-section').getByRole('button', { name: /^Pin$/ })).toHaveCount(0);
   // Closed, the sidebar still shows each of them, with its name on it for the keyboard and on hover.
-  await page.getByTestId('sidebar-collapse-btn').click();
+  await page.getByTestId('sidebar-toggle').click();
   for (const name of ['Hill View Villa', 'Facade ideas']) await expect(page.getByTestId('sidebar-pin-section').getByRole('button', { name, exact: true })).toBeVisible();
-  await page.getByTestId('sidebar-expand-btn').click();
+  await page.getByTestId('sidebar-toggle').click();
   await shot(page, 'V8-pins');
   await context.setOffline(true);
   await expect(page.getByTestId('global-offline-indicator')).toBeVisible();

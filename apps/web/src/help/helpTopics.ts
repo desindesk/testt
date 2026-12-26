@@ -31,7 +31,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'home_navigation',
     category: 'Start here',
     title: 'Find your way around',
-    summary: 'Home has AI & Search and the main areas. Inside the workspace the top bar takes you to Home, Workspace, Projects and Library. People, Contacts and, for Admins and Owners, Organisation Settings are on Home. Workspace holds your own files outside Projects, and its sidebar has My Files, Boards, Tasks, Schedule, Meetings, Chat and Pin. All Projects are on the Projects page.',
+    summary: 'Home has AI & Search and the main areas. On every other page the sidebar takes you to Home, My Work, Library, Boards, Tasks, Schedule, Meetings and Chat, with your pins below. My Work has three views: Projects, Others for your own files outside Projects, and All for both. People and Contacts are on Home. Organisation Settings are on Home and in your account menu. The field in the header searches the open list, or everything where there is no list.',
     pages: ['home', 'projects']
   },
   {
@@ -44,14 +44,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'back_and_up',
     category: 'Finding your way',
     title: 'Go back, or up to the folder above',
-    summary: 'Back is at the head of every page. It returns to what you had open before, with the same folder, filters, chosen row and place in the list. Inside a folder an arrow beside it goes up to the folder above. A name in the path goes straight to that place. The keys are Alt+Left and Alt+Up, or Cmd+[ and Cmd+Up on a Mac.',
+    summary: 'The arrows in the header go back and forward. Back returns to what you had open before, with the same folder, filters, chosen row and place in the list. Inside a folder, Up at the head of the page goes to the folder above. In Others the names of the folders stand beside it, and each opens that folder. The keys are Alt+Left, Alt+Right and Alt+Up, or Cmd+[, Cmd+] and Cmd+Up on a Mac.',
     pages: ['projects', 'work_space']
   },
   {
     id: 'details_tiles',
     category: 'Projects and files',
     title: 'List and Gallery',
-    summary: 'Open View to choose List or Gallery. In Workspace and in the Files of a Project one click chooses a file or folder, and a double click or Enter opens it. In List, folders unfold with the arrow beside them; choose a column name to sort, and drag the line beside it to change the width. Gallery shows one folder at a time, like Tiles in Windows. View also holds what is shown, Expand All, Collapse All and Reset View. Projects, Workspace and Files each remember your view.',
+    summary: 'Open View to choose List or Gallery. In My Work and in the Files of a Project one click chooses a file or folder, and a double click or Enter opens it. In List, folders unfold with the arrow beside them; choose a column name to sort, and drag the line beside it to change the width. Gallery shows one folder at a time, like Tiles in Windows. View also holds what is shown, Expand All, Collapse All and Reset View. Projects, My Work and Files each remember your view.',
     pages: ['projects', 'work_space', 'workspace']
   },
   {
@@ -64,16 +64,23 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'workspace_files',
     category: 'Projects and files',
-    title: 'Your own files in Workspace',
-    summary: 'Workspace is for files and folders you use outside a Project. They are under My Files in the sidebar. Where a folder lies on your computer stands in its Folder Details. In the desktop app choose Add, then Add Files or Add Folder. Your files stay where they are, nothing is copied, and only the folders you choose are read. Nobody else in your Organisation sees your Workspace, not even an Owner. In a browser you see the same folders and files by name, and files open in the desktop app. Remove from Workspace takes a file out of the list, and Undo brings it back. More… in the menu of a file holds what you need seldom. Stage and Progress are under View.',
+    title: 'Your own files in My Work',
+    summary: 'Others, in My Work, is for files and folders you use outside a Project. All shows them below your Projects. Where a folder lies on your computer stands in its Folder Details. In the desktop app choose Add, then Add Files or Add Folder. Your files stay where they are, nothing is copied, and only the folders you choose are read. Nobody else in your Organisation sees them there, not even an Owner. In a browser you see the same folders and files by name, and files open in the desktop app. Remove from My Work takes a file out of the list, and Undo brings it back. More… in the menu of a file holds what you need seldom. Stage, Progress and Restore Hidden Items are under View.',
     pages: ['workspace']
   },
   {
     id: 'add_to_projects',
     category: 'Projects and files',
-    title: 'Add a file from Workspace to a Project',
-    summary: 'Right-click a file or folder in Workspace and choose Add to Projects, or choose several first. The Project then shows the same file, and the original stays where it is. People in the Project see its name, and for a folder the names of everything inside it. They open files with their own access to that storage. Your description, Stage and Progress stay private. In the desktop app you can make a real copy in a Project folder instead. Undo takes the entry away and never deletes the file. In a Project, Add from Workspace does the same from the other side.',
+    title: 'Add a file from My Work to a Project',
+    summary: 'Right-click a file or folder in Others and choose Add to Projects, or choose several first. The Project then shows the same file, and the original stays where it is. People in the Project see its name, and for a folder the names of everything inside it. They open files with their own access to that storage. Your description, Stage and Progress stay private. In the desktop app you can make a real copy in a Project folder instead. Undo takes the entry away and never deletes the file. In a Project, Add from My Work does the same from the other side.',
     pages: ['workspace', 'work_space']
+  },
+  {
+    id: 'convert_to_project',
+    category: 'Projects and files',
+    title: 'Convert your own files to a Project',
+    summary: 'In Others, right-click a folder or file and choose Convert to Project, or choose several first. Type a name, and a Section if you like. The new Project shows the same files. Nothing is moved or copied, and they also stay in Others. From then on the people of the Project, and Admins and Owners, see their names, and for a folder everything inside it.',
+    pages: ['workspace', 'projects']
   },
   {
     id: 'pin_anything',
@@ -86,14 +93,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'sidebar_collapse',
     category: 'Finding your way',
     title: 'Make the sidebar small, and settings menus',
-    summary: 'Press Ctrl+\\ (Cmd+\\ on a Mac), or use the panel button, to show only the icons of the sidebar. Your choice is remembered. Settings, Profile and Help show their own menu. The first line of that menu takes you back to where you were.',
+    summary: 'Press Ctrl+\\ (Cmd+\\ on a Mac), or use the button at the start of the header, to show only the icons of the sidebar. Your choice is remembered. Settings, Profile and Help show their own menu. The first line of that menu takes you back to where you were.',
     pages: ['preferences']
   },
   {
     id: 'responsive_navigation',
     category: 'Finding your way',
     title: 'Use a small window, tablet or phone',
-    summary: 'On narrow screens the main navigation sits below the header and scrolls sideways. The menu button opens Boards, Tasks, Schedule, Meetings and Chat. File lists show the name and Stage, and a tap opens the details.'
+    summary: 'On a phone the button at the start of the header opens the sidebar, with every place and your account. File lists show the name and Stage, and a tap opens the details.'
   },
   {
     id: 'project_tabs',
@@ -106,7 +113,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'manage_sources',
     category: 'Projects and files',
     title: 'Disconnect, reconnect or forget a folder',
-    summary: 'In Files, Documents, Library or Workspace open the three dots and choose Manage Sources. Disconnect hides the files of a folder and keeps what was written about them. Reconnect brings back the same folder, and asks for it only when it is no longer there. Delete its details makes the app forget the folder for everyone, with descriptions, Stages and Progress. Your real files are never touched.',
+    summary: 'In Files, Documents, Library or My Work open the three dots and choose Manage Sources. Disconnect hides the files of a folder and keeps what was written about them. Reconnect brings back the same folder, and asks for it only when it is no longer there. Delete its details makes the app forget the folder for everyone, with descriptions, Stages and Progress. Your real files are never touched.',
     pages: ['work_space', 'documents', 'library']
   },
   {
@@ -183,7 +190,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'task_done',
     category: 'Tasks, Schedule and Meetings',
     title: 'Finish, delete and restore a Task',
-    summary: 'Choose the circle at the start of a row to finish a Task, and Undo to bring it back to the Status it had. Deleting asks nothing, because the message has Undo and Trash, under View, keeps the Task for 30 days. Tasks in Workspace shows what is for you and your Teams, by day. Show done Tasks under the list brings back the finished ones.',
+    summary: 'Choose the circle at the start of a row to finish a Task, and Undo to bring it back to the Status it had. Deleting asks nothing, because the message has Undo and Trash, under View, keeps the Task for 30 days. Tasks in the sidebar shows what is for you and your Teams, by day. Show done Tasks under the list brings back the finished ones.',
     pages: ['tasks']
   },
   {
@@ -293,7 +300,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'ai_window',
     category: 'Search and AI',
     title: 'The AI & Search window',
-    summary: 'Over Home the window floats. On other pages choose Ask or search at the bottom right, or press Ctrl+K (Cmd+K on a Mac) while you are not typing. The window then stands at the right, and you can go on working. Minimize hides it and keeps everything, also an answer that is being written. Your next question may refer to the one before, such as “When is it due?”. Resume conversation, under the field on Home, brings it back. Close ends it, and your next question starts a new conversation. Earlier ones stay in the list, where you can search, rename, pin and delete them.',
+    summary: 'Over Home the window floats. On other pages choose Ask or search at the bottom right, or press Ctrl+K (Cmd+K on a Mac) while you are not typing. The window then stands at the right, and you can go on working. A new conversation offers four ways to begin that fit the page. The arrows at the top right hide the panel and keep everything, also an answer that is being written. Your next question may refer to the one before, such as “When is it due?”. Resume conversation, under the field on Home, brings it back. The plus starts a new conversation. The name at the top left opens the earlier ones, where you can rename, pin and delete them. The three dots hold Search conversations, Full screen and Dock to side.',
     pages: ['home', 'search']
   },
   {
@@ -338,7 +345,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'profile_theme',
     category: 'Your account and settings',
     title: 'Use the Profile menu',
-    summary: 'Click your name or picture at the top right to open My Profile, Settings, Theme, Help & Guides and Sign Out. On narrow screens only your picture or initials show. Use the arrow keys to move through the menu. Click elsewhere or press Escape to close it.'
+    summary: 'Click your name at the foot of the sidebar, or your picture on Home, to open Profile, Settings, Theme, Help and Log out. Admins and Owners also find Organisation Settings there. In the small sidebar only your picture shows. Use the arrow keys to move through the menu. Click elsewhere or press Escape to close it.'
   },
   {
     id: 'terms_once',
@@ -424,7 +431,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Projects and files',
     title: 'Library: files the whole studio reuses',
     summary:
-      'Admins and Owners add folders with materials, details and templates. The files stay where they are. Open a folder with a double click, or a tap on a phone, and go back with the path at the top. Search looks at names, descriptions and folders. If you do not manage the Library, a file opens as a copy for reading, so nobody changes the file of the studio by accident. To use a file, choose Use in a Project in its menu, then the Project, Files or Library, and a folder. The desktop app makes a copy there, and the file in the Library stays as it is. The Library tab of a Project is only for that Project. The Gallery shows photos in the desktop app.',
+      'Admins and Owners add folders with materials, details and templates. The files stay where they are. Open a folder with a double click, or a tap on a phone, and go back with Up at the top. Search looks at names, descriptions and folders. If you do not manage the Library, a file opens as a copy for reading, so nobody changes the file of the studio by accident. To use a file, choose Use in a Project in its menu, then the Project, Files or Library, and a folder. The desktop app makes a copy there, and the file in the Library stays as it is. The Library tab of a Project is only for that Project. The Gallery shows photos in the desktop app.',
     targetRoute: { view: 'library' },
     targetLabel: 'Open Library'
   },
@@ -441,7 +448,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Finding your way',
     title: 'Return to Home',
     summary:
-      'Choose Home in the top bar or your Organisation\'s name and logo at the top left, or press Alt+Shift+1 (Option+Shift+1 on a Mac) from any screen.'
+      'Choose Home in the sidebar or your Organisation\'s name and logo at the top left, or press Alt+Shift+1 (Option+Shift+1 on a Mac) from any screen.'
   },
   {
     id: 'local_times',
@@ -572,7 +579,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'ai_attachments',
     category: 'Search and AI',
     title: 'Attach something to a question',
-    summary: 'Choose the plus beside the field. Add files and photos takes files from your computer, and you can also drop them or paste a screenshot. Attach from Workspace lets you choose Projects, Tasks, Notes, Meetings, files and more. A file the app cannot read goes along by its name and details only, and says so. What you attach is sent with that one question to the AI service named under it.',
+    summary: 'Choose the plus beside the field. Add files and photos takes files from your computer, and you can also drop them or paste a screenshot. Attach from My Work lets you choose Projects, Tasks, Notes, Meetings, files and more. A file the app cannot read goes along by its name and details only, and says so. What you attach is sent with that one question to the AI service named under it.',
     pages: ['home', 'search']
   },
   ...fixedShortcuts.map((shortcut, index): HelpTopic => ({
@@ -584,11 +591,11 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'quick_start_member',
     category: 'Start here',
-    title: 'What Workspace shows',
+    title: 'What My Work shows',
     summary:
-      'Workspace holds your own files outside Projects, under My Files. Its sidebar also leads to the Boards, Tasks, Schedule and Meetings you take part in. For your Projects, open Projects and choose Projects I work on under View.',
+      'My Work has three views. Projects lists every Project you can open, and Projects I work on under View shows only yours. Others holds your own files outside Projects. All shows the Projects you opened last and your own files on one page.',
     targetRoute: { view: 'workspace' },
-    targetLabel: 'Open Workspace'
+    targetLabel: 'Open My Work'
   },
   {
     id: 'file_keyboard_actions',

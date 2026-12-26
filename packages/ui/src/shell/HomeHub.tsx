@@ -12,7 +12,7 @@ import { Badge, Button, Tooltip } from 'antd';
 import { ProfileMenu, type ProfileMenuProps } from './ProfileMenu';
 
 export type HomeDestination =
-  | 'my_work' | 'projects' | 'library' | 'people' | 'contacts' | 'org_settings'
+  | 'my_work' | 'library' | 'people' | 'contacts' | 'org_settings'
   | 'boards' | 'tasks' | 'schedule' | 'meetings' | 'storage' | 'notifications' | 'settings' | 'help';
 
 export interface HomeHubProps {
@@ -117,16 +117,15 @@ export function computeTimeOfDayGreeting(
 }
 
 const DESTINATION_COMMANDS: Partial<Record<HomeDestination, WorkspaceShortcut>> = {
-  my_work: 'goMyWork', projects: 'goProjects', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings',
+  my_work: 'goMyWork', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings',
   boards: 'goBoards', tasks: 'goTasks', schedule: 'goSchedule', meetings: 'goMeetings', notifications: 'openNotifications'
 };
 
 interface HomeShortcut extends PanelDefinition { id: HomeDestination; about: string; adminOnly?: boolean }
 
-/** Every place Home can lead to. The first six stand there until a person chooses otherwise. Chat stays in the sidebar. */
+/** Every place Home can lead to. The first five stand there until a person chooses otherwise. Projects are in My Work, and Chat stays in the sidebar. */
 const HOME_SHORTCUTS: HomeShortcut[] = [
-  { id: 'my_work', label: 'Workspace', about: 'Your own files, Tasks and Schedule' },
-  { id: 'projects', label: 'Projects', about: 'The work of your studio, with its files and people' },
+  { id: 'my_work', label: 'My Work', about: 'Your Projects, and your own files' },
   { id: 'library', label: 'Library', about: 'Files the whole studio uses again' },
   { id: 'people', label: 'People', about: 'Who works here, and in which Team' },
   { id: 'contacts', label: 'Contacts', about: 'Clients, consultants and suppliers' },
@@ -165,7 +164,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const { layout, editable } = usePanelLayout('home', shortcuts);
   const shown = layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => shortcuts.find((shortcut) => shortcut.id === id)!);
 
-  // A person who put Notifications on Home sees the number there. For everybody else the bell is behind Workspace.
+  // A person who put Notifications on Home sees the number there. For everybody else the bell is behind My Work.
   const counted = shown.some(({ id }) => id === 'notifications') ? 'notifications' : 'my_work';
 
   return (

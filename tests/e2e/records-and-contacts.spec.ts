@@ -86,7 +86,7 @@ test('an Admin compares and merges a reported duplicate Contact', async ({ page,
   await page.getByRole('combobox', { name: 'Duplicate Contact' }).click();
   await page.locator('.ant-select-item-option', { hasText: 'R. Kumar' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Report', exact: true }).click();
-  await page.getByTestId('page-nav').getByRole('button', { name: 'Contacts', exact: true }).click();
+  await page.getByTestId('page-back').click();
   const reports = page.getByRole('region', { name: 'Reported duplicates' });
   await expect(reports).toContainText('Ravi Kumar and R. Kumar');
   await reports.getByRole('button', { name: 'Compare' }).click();

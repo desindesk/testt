@@ -28,7 +28,7 @@ describe('AI & Search attachments', () => {
   it('offers two ways, closes on Escape, and says why when nothing can be attached', () => {
     composer(base);
     fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
-    expect(menuItems()).toEqual(['Add files and photos', 'Attach from Workspace']);
+    expect(menuItems()).toEqual(['Add files and photos', 'Attach from My Work']);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     cleanup();
@@ -44,7 +44,7 @@ describe('AI & Search attachments', () => {
     composer(base, onSubmit, async () => ({ files: [], records: [record] }));
     for (let i = 0; i < 2; i += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Attach from Workspace' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Attach from My Work' }));
       await waitFor(() => expect(screen.getAllByText('Order glass')).toHaveLength(1));
     }
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'When?' } });

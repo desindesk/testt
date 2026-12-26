@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { COLOR_FOUNDATION, SEMANTIC_COLOR_TOKENS } from '../../packages/ui/src/design-system/colorFoundation';
-import { enterWorkspace, openSettings, CLEAR, cssColour, DARK_PRIMARY_BG, DARK_TEXT, TEXT_SECONDARY, PRIMARY_TEXT, SELECTED_BG, openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
+import { openAccountMenu, enterWorkspace, openSettings, CLEAR, cssColour, DARK_PRIMARY_BG, DARK_TEXT, TEXT_SECONDARY, PRIMARY_TEXT, SELECTED_BG, openModule, goHome, openSidebar, chooseOption, acceptTerms } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -43,12 +43,11 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // Verify text-only Creative Work OS branding before and after Profile update
     // Header shows the Organisation name; with no logo uploaded, no image is reserved for one.
     await expect(page.getByTestId('global-org-name')).toHaveText('Testing');
-    await expect(page.locator('.cw-header-left img, .cw-header-left svg')).toHaveCount(0);
+    await expect(page.locator('.cw-sider-org img')).toHaveCount(0);
 
     // Update display name so greeting uses real authenticated display name
     await enterWorkspace(page);
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Profile' }).click();
+    await openAccountMenu(page, 'Profile');
     await page.getByRole('button', { name: 'Edit' }).click();
     await page.getByLabel(/Name/i).fill('Udhayakumar');
     await page.getByRole('button', { name: 'Save' }).click();
@@ -77,24 +76,26 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.locator('.cw-shell-header')).toHaveCount(0);
 
     // Standalone Home: no workspace tabs or sidebar; the module row in its approved order
-    const navButtons = page.getByRole('navigation', { name: 'Primary' }).getByRole('button');
+    const navButtons = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
     await expect(navButtons).toHaveCount(0);
     await expect(page.locator('.cw-sidebar')).toHaveCount(0);
-    await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button')).toHaveCount(6);
+    await expect(page.getByRole('navigation', { name: 'Workspace destinations' }).getByRole('button')).toHaveCount(5);
     await expect(page.locator('.cw-home-dest > span:last-child')).toHaveText([
-      'Workspace', 'Projects', 'Library', 'People', 'Contacts', 'Organisation Settings'
+      'My Work', 'Library', 'People', 'Contacts', 'Organisation Settings'
     ]);
     // One notification is unread, as the bell says inside the workspace.
-    await expect(page.getByRole('button', { name: 'Workspace, 1 unread notification', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'My Work, 1 unread notification', exact: true })).toBeVisible();
 
     // Inside the workspace: header navigation order & active Indigo treatment, sidebar order with Chat, Pin absent initially
     await page.getByTestId('home-dest-my_work').click();
     await expect(page.getByTestId('global-notifications-badge')).toHaveText('1');
     expect(Math.round((await page.locator('.cw-shell-header').boundingBox())!.height)).toBe(64);
-    await expect(navButtons).toHaveText(['Home', 'Workspace', 'Projects', 'Library']);
-    await expect(page.getByTestId('global-nav-my_work')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('[aria-label="Workspace sections"] [data-testid^="sidebar-"]')).toHaveText([
-      'My Files',
+    await expect(navButtons).toHaveCount(8);
+    await expect(page.getByTestId('sidebar-my_work')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('nav[aria-label="Main"] [data-testid^="sidebar-"]')).toHaveText([
+      'Home',
+      'My Work',
+      'Library',
       'Boards',
       'Tasks',
       'Schedule',
@@ -104,7 +105,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
     const workspaceChrome = await page.evaluate(() => {
       const sidebar = document.querySelector('.cw-sidebar')!;
-      const activeNav = getComputedStyle(document.querySelector('[data-testid="global-nav-my_work"]')!);
+      const activeNav = getComputedStyle(document.querySelector('[data-testid="sidebar-my_work"]')!);
       return {
         sidebarWidth: Math.round(sidebar.getBoundingClientRect().width),
         sidebarBg: getComputedStyle(sidebar).backgroundColor,
@@ -217,11 +218,11 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '04-pin-present.png') });
 
     // Collapse and expand the sidebar inside the workspace.
-    await page.getByTestId('sidebar-collapse-btn').click();
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '56px');
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '64px');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-collapsed-sidebar.png') });
-    await page.getByTestId('sidebar-expand-btn').click();
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCSS('width', '220px');
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(page.locator('.cw-sidebar')).toHaveCSS('width', '220px');
 
     // An Organisation logo change shows up in the header without sign-out.
     await request.post('/__test/update-org-identity', {
@@ -283,7 +284,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Ask / Search opens its window over Home, and minimizing it leaves Home as it was
     await expect(page.getByTestId('ask-search-conversation')).toBeVisible();
-    await expect(page.getByLabel('Workspace sidebar')).toHaveCount(0);
+    await expect(page.locator('.cw-sidebar')).toHaveCount(0);
 
     await page.getByTestId('ai-minimize').click();
     await expect(page.getByTestId('home-greeting')).toBeVisible();
@@ -300,7 +301,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
           color: cs.color,
           iconColor: iconEl ? getComputedStyle(iconEl).color : null,
           fontWeight: cs.fontWeight,
-          borderTopColor: cs.borderTopColor,
+          borderTopWidth: cs.borderTopWidth,
           boxShadow: cs.boxShadow,
           beforeContent: beforeCs.content
         };
@@ -318,7 +319,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     expect.soft(tasksActive.color).toBe(PRIMARY_TEXT);
     expect.soft(tasksActive.iconColor).toBe(PRIMARY_TEXT);
     expect.soft(tasksActive.fontWeight).toBe('400');
-    expect.soft(tasksActive.borderTopColor).toBe(CLEAR);
+    expect.soft(tasksActive.borderTopWidth).toBe('0px');
     expect.soft(tasksActive.boxShadow).toBe('none');
     expect.soft(tasksActive.beforeContent).toBe('none');
 
@@ -338,7 +339,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11a-sidebar-tasks-selection.png') });
 
     // 2. The sidebar holds no list of Projects. Inside a Project, AI & Search waits behind its own button.
-    await expect(page.getByLabel('Workspace sidebar').getByRole('tree')).toHaveCount(0);
+    await expect(page.locator('.cw-sidebar').getByRole('tree')).toHaveCount(0);
     await openModule(page, 'projects');
     await page.getByTestId(`project-name-${proj1Id}`).click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
@@ -406,13 +407,11 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // Part C: Active / Archived / Trash segmented control uses Indigo active highlight
     await openModule(page, 'projects');
     await page.mouse.move(0, 0);
-    await expect(page.getByTestId('global-nav-projects')).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByTestId('global-nav-my_work')).not.toHaveAttribute('aria-current', 'page');
-    await expect(page.getByTestId('global-nav-projects')).toHaveCSS('background-color', SELECTED_BG);
-    await expect(page.getByTestId('global-nav-my_work')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(page.getByTestId('sidebar-my_work')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('sidebar-my_work')).toHaveCSS('background-color', SELECTED_BG);
     await expect.soft(page.getByTestId('sidebar-tasks')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    const activeTab = page.getByRole('tab', { name: 'Active', exact: true });
-    const archivedTab = page.getByRole('tab', { name: 'Archived', exact: true });
+    const activeTab = page.getByRole('tab', { name: /^Active( \(\d+\))?$/ });
+    const archivedTab = page.getByRole('tab', { name: /^Archived( \(\d+\))?$/ });
     await expect(activeTab).toHaveAttribute('aria-selected', 'true');
     // Official Ant Design tabs: the active one has the brand colour and no box.
     await expect(activeTab).toHaveCSS('color', PRIMARY_TEXT);
@@ -424,8 +423,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Switch to Dark appearance -> verify Dark mode on Home & capture screenshot
     await enterWorkspace(page);
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Profile' }).click();
+    await openAccountMenu(page, 'Profile');
     await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-dark').first().click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.cwosMode)).toBe('dark');
@@ -560,7 +558,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await projectPinBtn.click();
     await expect(projectPinBtn).toHaveAttribute('data-pinned', 'true');
     await expect(projectPinBtn).toHaveAttribute('title', 'Unpin');
-    await expect(page.getByTestId('global-nav-projects')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('sidebar-my_work')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('sidebar-pin-section')).toBeVisible();
     await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pin');
     await expect(page.getByTestId(`quick-access-unpin-btn-${projectId}`)).toBeVisible();
@@ -625,8 +623,7 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
 
     // Dark appearance verification on Tasks + Pinned sidebar + Delete Task menu
     await enterWorkspace(page);
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Profile' }).click();
+    await openAccountMenu(page, 'Profile');
     await openSettings(page, 'preferences');
     await page.getByTestId('appearance-option-dark').first().click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.cwosMode)).toBe('dark');

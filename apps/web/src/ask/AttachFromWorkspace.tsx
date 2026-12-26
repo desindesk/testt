@@ -29,7 +29,7 @@ export function AttachFromWorkspace({ projectName, onAttach, onClose }: {
   const about = (item: SearchEvidence) => [kindName(item), item.projectId && item.sourceType !== 'project' ? projectName(item.projectId) : undefined, item.startsAt ? formatDateTime(item.startsAt) : undefined].filter(Boolean).join(' · ');
   const visible = items.filter((item) => group === 'all' || groupOf(item) === group);
   return (
-    <Dialog open title="Attach from Workspace" onClose={onClose}>
+    <Dialog open title="Attach from My Work" onClose={onClose}>
       <div className="cw-chat-picker" data-testid="attach-from-workspace">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <Input type="search" allowClear autoFocus style={{ flex: '1 1 200px' }} aria-label="Search your workspace" placeholder="Search your workspace" value={find} onChange={(event) => setFind(event.target.value)} />

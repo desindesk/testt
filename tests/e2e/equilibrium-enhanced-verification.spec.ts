@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { enterWorkspace, openTab, openModule } from './adaptive-ui-helpers';
+import { openAccountMenu, enterWorkspace, openTab, openModule } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -251,7 +251,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Reload Home after seeding data
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Workspace', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'My Work', exact: true })).toBeVisible();
     await capture(page, '04-home-light-1280.png', {
       screenId: 'HOME-LIGHT',
       module: 'Global Application',
@@ -330,7 +330,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByTestId('visual-boards-home')).toBeVisible();
     await capture(page, '07-mywork-boards-home-light.png', {
       screenId: 'MYWORK-BOARDS',
-      module: 'Workspace',
+      module: 'My Work',
       route: '/my-work/boards',
       appearance: 'light',
       viewport: '1280x800',
@@ -342,7 +342,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByText('Compare charred cedar vs untreated larch weathering samples')).toBeVisible({ timeout: 8_000 }).catch(() => {});
     await capture(page, '08-mywork-visual-board-studio-light.png', {
       screenId: 'MYWORK-BOARD-STUDIO',
-      module: 'Workspace',
+      module: 'My Work',
       route: `/my-work/boards/${visualBoardId}`,
       appearance: 'light',
       viewport: '1280x800',
@@ -440,7 +440,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await page.keyboard.press('Escape');
 
     await enterWorkspace(page);
-    await page.getByRole('button', { name: /Account menu for/i }).click();
+    await openAccountMenu(page);
     await capture(page, '14b-account-menu-light.png', {
       screenId: 'GLOBAL-AVATAR-MENU',
       module: 'Global Application',

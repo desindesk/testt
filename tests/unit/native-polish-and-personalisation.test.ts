@@ -6,7 +6,6 @@ import {
   AppearanceSwitcher,
   AskSearchComposer,
   BrandedBootstrapLoader,
-  GlobalHeader,
   HomeHub,
   computeTimeOfDayGreeting,
   dayWords,
@@ -125,42 +124,13 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
         expect(html).toContain('cw-composer');
         expect(html).toContain('aria-label="Send"');
         expect(html).toContain('data-testid="ask-search-send-btn"');
-        expect(html).toContain('anticon-arrow-right');
+        expect(html).toContain(variant === 'bottom' ? 'anticon-arrow-up' : 'anticon-arrow-right');
         expect(html).not.toContain('anticon-send');
-        expect(html).not.toContain('anticon-arrow-up');
         expect(html).toContain('disabled=""');
         expect(html).not.toContain('cw-spectral-edge');
         expect(html).not.toContain('dd-search');
         expect(html).not.toContain('Ask / Search');
       }
-    });
-  });
-
-  describe('Global header text-only product branding & responsive layout', () => {
-    it('shows the Organisation logo beside the Organisation name in the header', () => {
-      const withOrgLogoProp = renderToStaticMarkup(
-        React.createElement(GlobalHeader, {
-          orgName: 'Studio Meridian Architects',
-          orgLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
-          showPersistentTopNav: false,
-          isOffline: false,
-          unreadNotificationsCount: 3,
-          onOpenNotifications: () => undefined,
-          userDisplayName: 'Arun Menon',
-          userEmail: 'arun@meridian.test',
-          userRole: 'owner',
-          orgLifecycle: 'active',
-          onOpenProfile: () => undefined,
-          onOpenHelp: () => undefined,
-          onSignOut: () => undefined
-        })
-      );
-      expect(withOrgLogoProp).toContain('data-testid="global-org-identity"');
-      expect(withOrgLogoProp).toContain('Studio Meridian Architects');
-      expect(withOrgLogoProp).toContain('data-testid="global-org-logo"');
-      expect(withOrgLogoProp).toContain('cw-org-logo');
-      expect(withOrgLogoProp).not.toContain('>Creative Work OS<');
-      expect(withOrgLogoProp).toContain('>3<');
     });
   });
 

@@ -90,7 +90,7 @@ describe('Help (UX-141)', () => {
     expect(new Set(HELP_TOPICS.map((t) => t.id)).size).toBe(HELP_TOPICS.length);
     for (const topic of HELP_TOPICS) {
       expect(HELP_CATEGORIES).toContain(topic.category);
-      expect(`${topic.title} ${topic.summary}`).not.toMatch(/MVP|Recently deleted|My Work|\bTiles view|(?<!Project )Work Space|→|->/);
+      expect(`${topic.title} ${topic.summary}`).not.toMatch(/MVP|Recently deleted|My Files|\bWorkspace\b|\bTiles view|(?<!Project )Work Space|→|->/);
     }
     const project = (destination: string) => helpPageOf({ view: 'project', projectId: A, destination, dashboardOpen: false } as WorkspaceRoute);
     const pages = [...['boards', 'tasks', 'schedule', 'meetings'].map((section) => helpPageOf({ view: 'my_work', section } as WorkspaceRoute)), ...['work_space', 'about', 'notes', 'documents', 'project_tasks', 'project_schedule', 'project_meetings', 'project_library', 'team', 'contacts'].map(project),

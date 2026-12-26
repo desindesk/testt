@@ -338,3 +338,9 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **Files of a Project:** search in view, one scroll, Stage readable in a chosen row (UX item 71).
 - **Populate CWOS:** one installer for several people on one network, see [docs/POPULATE-CWOS.md](docs/POPULATE-CWOS.md). Checked with three people at once (`populate-journey.cjs`, 9 steps). Filling it found two real faults, both fixed: the change feed was sorted as text, so a computer missed changes once a studio had more than a page of them, and the desktop app never showed the Notes of colleagues.
 - **Next:** the owner tries the installer, then the accounts. The owner wants Stripe, Auth0 and AI last.
+
+## Shell, My Work and AI panel · 2026-12-26
+
+- **Implemented (UX 72 to 78, Product 24):** Ant Design Layout, Sider and Menu for every page but Home; header with Back, Forward and one search field; account menu at the foot of the sidebar; My Work with Projects, Others and All; Convert to Project; the new AI pill, panel, welcome and field.
+- **Integration paths:** `NonHomeShell.tsx`, `GlobalHeader.tsx`, `headerSearch.ts`, `ProfileMenu.tsx`, `projects/MyWork.tsx`, `WorkSpaceView.tsx` (`page`), `ProjectsBrowserView.tsx` (`switcher`), `AiSearchWindow.tsx`, `apps/web/src/routes.ts` (`inOthers`), `ask/starterPrompts.ts`. No change on the server or in the database.
+- **Checked:** unit tests, every browser suite, the desktop journey with real folders (41 steps, one of them Convert to Project) and Populate CWOS with three people. New: `tests/e2e/my-work.spec.ts`, `tests/unit/starter-prompts.test.ts`.

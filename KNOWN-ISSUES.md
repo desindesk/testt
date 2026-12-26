@@ -173,3 +173,9 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **A desktop app used before 25 December 2026** may lack Projects, Sections or Notes that it missed then. It keeps its place in the change feed and does not ask again. Delete its folder in `%APPDATA%` once. Everything is on the server.
 - **A Note or an About changed on two computers at once:** the desktop app says that there are two versions. Choosing between them is only possible in a browser.
 - **Populate CWOS** has no encryption on the network, and its made-up people share one password. It was tried with several windows on one machine, not yet with two real computers.
+
+## Shell and My Work · 2026-12-26
+
+- **Library keeps its own search field** beside the one in the header, which searches everything there. The owner's list named Projects, My Work, Others and the Files of a Project only.
+- **Undo after Convert to Project** is not offered. The Project can be moved to Trash, and the files were never touched.
+- **All draws every file of the person on one page.** The page scrolls, and long lists are drawn in parts.

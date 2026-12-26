@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterWorkspace, openTab, openModule, createAndOpenProject } from './adaptive-ui-helpers';
+import { openAccountMenu, enterWorkspace, openTab, openModule, createAndOpenProject } from './adaptive-ui-helpers';
 import { computePayloadDigest } from '@cwos/sync-contracts';
 import { expectStoredNote, noteRow, writeNote } from './project-notes';
 
@@ -188,8 +188,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
 
     // 7. SYNC-07: Sign out clears all IndexedDB offline stores + sessionStorage hint, and second user sees ZERO Account A data
     await enterWorkspace(page);
-    await page.getByRole('button', { name: /Account menu/i }).click();
-    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await openAccountMenu(page, 'Log out');
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
     const idbCounts = await page.evaluate(async () => {
@@ -315,7 +314,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await expect(mPage.getByTestId('held-quarantine-notice')).toHaveCount(0);
 
     // MOB-02: IndexedDB eviction wipes browser cache without claiming synced cloud state; limitation disclosed
-    await mPage.getByRole('banner').getByRole('button', { name: 'Projects', exact: true }).click();
+    await openModule(mPage, 'projects');
     await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).dblclick();
     await openTab(mPage, 'notes');
     await expect(mPage.getByText(/Offline work is kept in this browser/i)).toHaveCount(0);

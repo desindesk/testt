@@ -64,6 +64,7 @@ test('opens exactly what was found, and answers fixed requests without guessing'
   await page.evaluate(() => sessionStorage.clear());
   await page.reload();
   await ask('Harbour');
+  await page.getByTestId('ai-switcher').click();
   await page.getByTestId('ai-conversation-row').nth(1).getByRole('button').first().click();
   await expect(page.getByTestId('saved-answer-note').first()).toContainText('It may be out of date.');
 });

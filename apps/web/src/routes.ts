@@ -10,8 +10,8 @@ export type ProfileTab = 'info' | 'security' | 'preferences' | 'notifications' |
  */
 export type WorkspaceRoute = (
   | { view: 'home' }
-  /** The person's own files outside Projects. */
-  | { view: 'workspace'; item?: string; folder?: string }
+  /** My Work. All shows the Projects and the person's own files, Others the files alone. An open file or folder is always in Others. */
+  | { view: 'workspace'; part?: 'others'; item?: string; folder?: string }
   | { view: 'my_work'; section: MyWorkSection; item?: string }
   | { view: 'projects_browser'; folder?: string }
   | { view: 'chat'; conversationId?: string; messageId?: string | null }
@@ -44,13 +44,16 @@ const FOLDER_TABS: ProjectDestination[] = ['work_space', 'project_library'];
 const ORG_TABS: OrgSettingsTab[] = ['general', 'connections', 'billing', 'management'];
 const PROFILE_TABS: ProfileTab[] = ['info', 'security', 'preferences', 'notifications', 'shortcuts'];
 
+/** Others of My Work, and not All. */
+export const inOthers = (route: WorkspaceRoute): boolean => route.view === 'workspace' && Boolean(route.part || route.item || route.folder);
+
 export function pathOfRoute(route: WorkspaceRoute): string {
   const join = (...parts: Array<string | null | undefined>) => `/${parts.filter(Boolean).map((part) => encodeURIComponent(part!)).join('/')}`;
   const path = (() => {
     switch (route.view) {
       case 'home': return '/';
       case 'my_work': return join('my-work', route.section, route.item);
-      case 'workspace': return join('workspace', route.item);
+      case 'workspace': return join('workspace', inOthers(route) ? 'others' : null, route.item);
       case 'projects_browser': return '/projects';
       case 'project': return route.dashboardOpen ? join('projects', route.projectId, 'dashboard') : join('projects', route.projectId, PROJECT_PATHS[route.destination], route.item);
       case 'chat': return join('chat', route.conversationId, route.conversationId ? route.messageId : null);
@@ -76,7 +79,8 @@ export function routeOfPath(raw: string): WorkspaceRoute | null {
   const folder = isId(url.searchParams.get('folder') ?? undefined);
   switch (area.toLowerCase()) {
     case '': case 'home': return { view: 'home' };
-    case 'workspace': return { view: 'workspace', item: isId(a), ...(folder ? { folder } : {}) };
+    // Older links have the file right after /workspace.
+    case 'workspace': { const item = isId(a === 'others' ? b : a); return { view: 'workspace', ...(a === 'others' || item || folder ? { part: 'others' as const } : {}), item, ...(folder ? { folder } : {}) }; }
     case 'pinned': return { view: 'projects_browser' };
     case 'my-work': {
       // My Projects was a second list of the same Projects. Its links open Projects.
@@ -108,7 +112,7 @@ export const pageOfRoute = (route: WorkspaceRoute): string =>
   route.view === 'project' ? `${route.projectId}/${route.dashboardOpen ? 'dashboard' : route.destination}`
     : route.view === 'my_work' ? `my_work/${route.section}` : route.view;
 
-/** The page is about settings, so it shows its own menu instead of the My Work sidebar. */
+/** The page is about settings, so it shows its own menu instead of the places of the app. */
 export const isSettingsRoute = (route: WorkspaceRoute): boolean => ['profile', 'org_settings', 'help'].includes(route.view);
 
 /** The page name the ? button gives to Help. */

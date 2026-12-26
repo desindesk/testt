@@ -22,8 +22,9 @@ import { useRowKeys } from '../components/useRowKeys';
 import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 import { FilterChips, ViewChoice, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import {
-  ColumnHeads, ExplorerTile, FileTypeIcon, FindField, FolderMark, FoldChoice, LayoutChoice, OpenButton, ProgressMark, ShowChoice, TILE_HEIGHT, listWidth, useTileColumns, type ExplorerColumn
+  ColumnHeads, ExplorerTile, FileTypeIcon, FolderMark, FoldChoice, LayoutChoice, OpenButton, ProgressMark, ShowChoice, TILE_HEIGHT, listWidth, useTileColumns, type ExplorerColumn
 } from '../explorer/Explorer';
+import { focusHeaderSearch, useProvideHeaderSearch } from '../shell/headerSearch';
 import { DRAW_ALL, useRowHeight, useWindowRows } from '../explorer/useWindowRows';
 import {
   canPreview, cleanPath, DeleteFileDialog, DesktopOnlyDialog, type DesktopApp, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, folderPlaces, FilePreview, fileSizeText, freeName, NameEditor, NewFolderDialog, OpenElsewhereDialog, SourcesDialog, STORAGE_NAMES, PartlyReadNote, toastMoved, TransferDialog,
@@ -72,6 +73,10 @@ export interface WorkSpaceViewProps {
   onAddFromStorage?: () => void;
   /** Opens the person's own files to choose from. Project only. */
   onAddFromWorkspace?: () => void;
+  /** Makes a new Project from these files and folders. My Work only. */
+  onConvertToProject?: (entries: WorkSpaceEntryItem[]) => void;
+  /** The heading of My Work, its switch, and in All the Projects that stand above the files. */
+  page?: { title: string; note: string; switcher: React.ReactNode; projects?: React.ReactNode };
   /** Opens the list of Projects for these files and folders. */
   onAddToProjects?: (entries: WorkSpaceEntryItem[]) => void;
   onCreateFolder: (params: {
@@ -134,7 +139,7 @@ export interface WorkSpaceViewProps {
 }
 
 /** What people do with a file nearly every time. In a Project that includes its Stage and Progress. The rest is behind More…. */
-const OFTEN = new Set(['open-file', 'open-folder', 'preview', 'details', 'add-to-projects', 'pin-toggle', 'copy-link', 'rename', 'locate-file', 'remove-ref', 'disconnect-folder', 'toggle-hide']);
+const OFTEN = new Set(['open-file', 'open-folder', 'preview', 'details', 'add-to-projects', 'convert-to-project', 'pin-toggle', 'copy-link', 'rename', 'locate-file', 'remove-ref', 'disconnect-folder', 'toggle-hide']);
 const OFTEN_IN_PROJECT = new Set([...[...OFTEN].filter((id) => id !== 'add-to-projects'), 'set-stage', 'set-progress']);
 const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
   'Not Started',
@@ -248,9 +253,9 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   area = 'project', projectId, projectName, effectiveAccess, orgLifecycle, projectLifecycle, isOffline, hasDesktopCompanion, entries, connections, approvedStages, preferences, temporaryDashboardFilter, includeHidden, clipboardItem,
   loading, actionError, pendingConflict, onDismissError, onUpdatePreferences, onClearDashboardFilter, onToggleIncludeHidden, onAddFiles, onAddFolder, onCreateFolder, onOpenFile, onShowInFolder, onRenameEntry,
   onDeleteFromStorage, onSetClipboard, onPasteIntoFolder, onTransferFile, onFilesChanged, onSetVisibility, onRemoveInclusion, onRestoreInclusion, onTogglePin, onDisconnectConnection, onReconnectConnection, onForgetConnection,
-  onLocateEntry, onUpdateMetadata, onUpdateMany, onResolveMetadataConflict, stageConfiguration, folderElsewhere, desktopApp, focusId, appLink, folderId = null, onOpenFolder, notLoadedOffline, onReload, onReadFile, onCopyLink, onAddToBoard, onAddFromStorage, onAddFromWorkspace, onAddToProjects
+  onLocateEntry, onUpdateMetadata, onUpdateMany, onResolveMetadataConflict, stageConfiguration, folderElsewhere, desktopApp, focusId, appLink, folderId = null, onOpenFolder, notLoadedOffline, onReload, onReadFile, onCopyLink, onAddToBoard, onAddFromStorage, onAddFromWorkspace, onAddToProjects, onConvertToProject, page
 }) => {
-  const areaName = area === 'workspace' ? 'Workspace' : 'Files';
+  const areaName = area === 'workspace' ? 'My Work' : 'Files';
   const canEditWorkSpace = (effectiveAccess === 'edit' || effectiveAccess === 'full') && orgLifecycle === 'active' && projectLifecycle === 'active';
   const canDeleteStorage = effectiveAccess === 'full' && orgLifecycle === 'active' && projectLifecycle === 'active';
   /** Real files can change only where the storage is, and only while the server can confirm access. */
@@ -286,8 +291,6 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
   const [editingCell, setEditingCell] = useState<{ inclusionId: string; field: 'description' | 'referenceNumber'; value: string; inDetails?: boolean } | null>(null);
   const [addingOnDesktop, setAddingOnDesktop] = useState(false);
-  const searchBox = useRef<HTMLDivElement | null>(null);
-  const openSearch = () => searchBox.current?.querySelector('input')?.focus();
   const [restoring, setRestoring] = useState<{ showedBefore: boolean } | null>(null);
   /** A folder that was just made, to be marked once the list holds it. */
   const madeFolder = useRef<{ connectionId: string; path: string } | null>(null);
@@ -368,6 +371,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   /** A Project with one folder opens in it. A tile for that folder alone would only be one more click. */
   const only = tiles && !here && shownTree.roots.length === 1 && !tree.loose.length ? shownTree.roots[0] : undefined;
   const inside = here ?? only;
+  useProvideHeaderSearch({ label: inside ? `Search in ${inside.displayName}` : 'Search files and folders', value: search, testId: 'ws-search', onChange: setSearch });
   const missing = Boolean(folderId && !here && entries.length > 0);
   /** Where a new folder goes: the open folder, or the one registered folder when there is only one. */
   const current = inside ?? (shownTree.roots.length === 1 ? shownTree.roots[0] : undefined);
@@ -599,6 +603,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     if (file && canEditWorkSpace) add('open', 'select', 'Select', <TasksIcon size={14} />, () => { setSelecting(true); setSelected((prev) => [...new Set([...prev, entry.inclusionId])]); setLastClickedId(entry.inclusionId); });
 
     if (onAddToProjects && canEditWorkSpace && !isOffline) add('add', 'add-to-projects', area === 'workspace' ? 'Add to Projects…' : 'Add to other Projects…', <ProjectTileIcon size={14} />, () => onAddToProjects([entry]));
+    if (onConvertToProject && canEditWorkSpace && !isOffline) add('add', 'convert-to-project', 'Convert to Project…', <PlusIcon size={14} />, () => onConvertToProject([entry]));
     if (onAddToBoard && !isOffline && orgLifecycle === 'active' && (!entry.syncState || entry.syncState === 'server_accepted')) add('add', 'add-to-board', 'Add to Board', <BoardsIcon size={14} />, () => onAddToBoard(entry));
     if (canPinEntry(entry)) add('add', 'pin-toggle', entry.pinned ? 'Unpin' : 'Pin', entry.pinned ? <PinnedIcon size={14} /> : <PinIcon size={14} />, () => void togglePins([entry]));
 
@@ -626,7 +631,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       // A person's own list needs one way out only. What was hidden before can still come back.
       if ((area === 'project' || entry.hiddenFromSection) && (!registeredFolder || !hasDesktopCompanion)) add('hide', 'toggle-hide', entry.hiddenFromSection ? 'Show again' : 'Hide for everyone', <HideIcon size={14} />, () => void setHidden([entry], !entry.hiddenFromSection));
       if (registeredFolder) add('hide', 'disconnect-folder', 'Disconnect folder…', <DisconnectIcon size={14} />, () => setManageSourcesOpen(true));
-      else if (file) add('hide', 'remove-ref', area === 'workspace' ? 'Remove from Workspace' : 'Remove from Project', <DisconnectIcon size={14} />, () => void removeEntry(entry), { deleteShortcut: true });
+      else if (file) add('hide', 'remove-ref', area === 'workspace' ? 'Remove from My Work' : 'Remove from Project', <DisconnectIcon size={14} />, () => void removeEntry(entry), { deleteShortcut: true });
     }
     if (canDeleteStorage && canChangeThis && !registeredFolder) add('delete', 'delete-storage', 'Delete from Storage…', <DeleteIcon size={14} />, () => setDeleting(entry), { danger: true });
     const often = area === 'workspace' ? OFTEN : OFTEN_IN_PROJECT;
@@ -645,7 +650,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       return;
     }
     // The person may have left this page before Undo, so a failure shows in the message itself.
-    showToast(`${entry.displayName} is no longer in ${area === 'workspace' ? 'Workspace' : 'this Project'}. The file stays in your storage.`,
+    showToast(`${entry.displayName} is no longer in ${area === 'workspace' ? 'My Work' : 'this Project'}. The file stays in your storage.`,
       () => onRestoreInclusion(entry).then(() => showToast(`${entry.displayName} is back`), (cause) => showToast(failed(cause))));
   };
 
@@ -988,6 +993,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const fitList = () => {
     const box = listBox.current;
     if (!box) return;
+    // Below the Projects of All the page scrolls, and the list is as long as its files.
+    if (page?.projects) { box.style.maxHeight = 'none'; return; }
     if (tiles || phone) { box.style.maxHeight = ''; return; }
     const room = window.innerHeight - box.getBoundingClientRect().top - window.scrollY - 88;
     // Three rows and the heading stay in any case. In a lower window than that the page scrolls too.
@@ -1007,27 +1014,34 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   const hiddenEntries = entries.filter((entry) => entry.hiddenFromSection);
   const endRestoring = () => { if (!restoring?.showedBefore) onToggleIncludeHidden(false); setRestoring(null); };
 
+  const addTools = canEditWorkSpace && desktopApp ? onAddFromWorkspace ? (
+        <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="ws-add" align="start" menuWidth={290} ariaLabel="Add files or folders" items={[
+          { id: 'add-from-workspace', label: 'Add from My Work…', icon: <PlusIcon size={14} />, disabled: isOffline, onSelect: onAddFromWorkspace },
+          { id: 'add-on-desktop', label: 'Add files in the desktop app…', icon: <ExternalSquare size={14} />, onSelect: () => setAddingOnDesktop(true) }
+        ]} />
+      ) : null : canEditWorkSpace ? (
+        <>
+          <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="ws-add" align="start" menuWidth={290} ariaLabel="Add files or folders" header={hasDesktopCompanion ? 'Your files stay where they are.' : 'Files on your computer are added in the desktop app.'} items={[
+            { id: 'add-files', label: 'Add Files…', icon: <FileTextOutlinedIcon size={14} />, disabled: !canChangeFiles, onSelect: onAddFiles },
+            { id: 'add-folder', label: 'Add Folder (connect existing)…', icon: <FolderIcon size={14} />, disabled: !canChangeFiles, onSelect: onAddFolder },
+            ...(onAddFromStorage || !hasDesktopCompanion ? [{ id: 'add-from-storage', label: 'Add from Connected Storage…', icon: <StorageIcon size={14} />, disabled: !canChangeFiles || !onAddFromStorage, onSelect: () => onAddFromStorage?.() }] : []),
+            ...(onAddFromWorkspace ? [{ id: 'add-from-workspace', group: 'workspace', label: 'Add from My Work…', icon: <PlusIcon size={14} />, disabled: isOffline, onSelect: onAddFromWorkspace }] : [])
+          ]} />
+          <Button data-testid="ws-new-folder-btn" disabled={!canChangeFiles} title={newFolderReason ?? `New Folder${current ? ` in ${current.displayName}` : ''} (${NEW_FOLDER_KEY})`} onClick={() => startNewFolder()}>+ New Folder</Button>
+        </>
+      ) : null;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+      {page ? (
+        <div className="cw-mywork-head">
+          <div><h1>{page.title}</h1><p>{page.note}</p></div>
+          {!page.projects && addTools ? <div className="cw-mywork-tools">{addTools}</div> : null}
+        </div>
+      ) : null}
       <div data-testid="ws-toolbar" className="cw-page-toolbar" role="toolbar" aria-label={`${areaName} tools`}>
-        {canEditWorkSpace && desktopApp ? onAddFromWorkspace ? (
-          <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="ws-add" align="start" menuWidth={290} ariaLabel="Add files or folders" items={[
-            { id: 'add-from-workspace', label: 'Add from Workspace…', icon: <PlusIcon size={14} />, disabled: isOffline, onSelect: onAddFromWorkspace },
-            { id: 'add-on-desktop', label: 'Add files in the desktop app…', icon: <ExternalSquare size={14} />, onSelect: () => setAddingOnDesktop(true) }
-          ]} />
-        ) : <Button variant="primary" data-testid="ws-add-on-desktop" onClick={() => setAddingOnDesktop(true)}>Add files in the desktop app</Button>
-        : canEditWorkSpace ? (
-          <>
-            <PopoverMenu triggerLabel="+ Add" triggerVariant="primary" triggerTestId="ws-add" align="start" menuWidth={290} ariaLabel="Add files or folders" header={hasDesktopCompanion ? 'Your files stay where they are.' : 'Files on your computer are added in the desktop app.'} items={[
-              { id: 'add-files', label: 'Add Files…', icon: <FileTextOutlinedIcon size={14} />, disabled: !canChangeFiles, onSelect: onAddFiles },
-              { id: 'add-folder', label: 'Add Folder (connect existing)…', icon: <FolderIcon size={14} />, disabled: !canChangeFiles, onSelect: onAddFolder },
-              ...(onAddFromStorage || !hasDesktopCompanion ? [{ id: 'add-from-storage', label: 'Add from Connected Storage…', icon: <StorageIcon size={14} />, disabled: !canChangeFiles || !onAddFromStorage, onSelect: () => onAddFromStorage?.() }] : []),
-              ...(onAddFromWorkspace ? [{ id: 'add-from-workspace', group: 'workspace', label: 'Add from Workspace…', icon: <PlusIcon size={14} />, disabled: isOffline, onSelect: onAddFromWorkspace }] : [])
-            ]} />
-            <Button data-testid="ws-new-folder-btn" disabled={!canChangeFiles} title={newFolderReason ?? `New Folder${current ? ` in ${current.displayName}` : ''} (${NEW_FOLDER_KEY})`} onClick={() => startNewFolder()}>+ New Folder</Button>
-          </>
-        ) : null}
-        <ViewPanel plain align="start" ariaLabel="View" testId="ws-view" count={chips.length}>
+        {page ? page.switcher : addTools}
+        <ViewPanel plain align="start" ariaLabel="View" testId="ws-view" count={chips.length}>{(close) => (<>
           <LayoutChoice value={preferences.viewMode} onChange={(viewMode) => onUpdatePreferences({ ...preferences, viewMode })} />
           <ViewChoice heading="Sort" value={preferences.sortBy} options={SORT_FIELDS.map((field) => ({ ...field, testId: `sort-${field.id}` }))} onChange={(by) => saveSort(by, preferences.sortDirection)} />
           <ViewChoice heading="Order" value={preferences.sortDirection} options={[{ id: 'asc', label: 'Ascending', testId: 'sort-asc' }, { id: 'desc', label: 'Descending', testId: 'sort-desc' }]} onChange={(direction) => saveSort(preferences.sortBy, direction)} />
@@ -1040,21 +1054,22 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             <ViewSelect label="Stage" value={activeFilter.stage ?? ''} onChange={(stage) => setFilter({ stage: stage || undefined })} options={[['', 'Any Stage'], ['__UNSET__', 'Not set'], ...approvedStages.map((s) => [s.label, s.label] as const)]} />
             <ViewSelect label="Progress" value={activeFilter.progress ?? ''} onChange={(progress) => setFilter({ progress: (progress || undefined) as WorkSpaceFilterState['progress'] })} options={[['', 'Any Progress'], ['__UNSET__', 'Not set'], ...PROGRESS_OPTIONS.map((p) => [p, p] as const)]} />
           </div>
+          {canEditWorkSpace ? <Button data-testid="restore-hidden" disabled={isOffline} onClick={() => { close(); setRestoring({ showedBefore: includeHidden }); if (!includeHidden) onToggleIncludeHidden(true); }}>Restore Hidden Items…</Button> : null}
           <Button data-testid="reset-view" onClick={() => onUpdatePreferences({ ...(area === 'workspace' ? WORKSPACE_FILE_VIEW : DEFAULT_FILE_VIEW), expandedFolderKeys: otherKeys })}>Reset View</Button>
-        </ViewPanel>
+        </>)}</ViewPanel>
         <PopoverMenu triggerLabel="⋯" triggerTestId="ws-more" align="start" menuWidth={270} ariaLabel={`More ${areaName} actions`} items={[
+          ...(page && desktopApp && canEditWorkSpace ? [{ id: 'add-on-desktop', group: 'add', label: 'Add files in the desktop app…', icon: <ExternalSquare size={14} />, onSelect: () => setAddingOnDesktop(true) }] : []),
           { id: 'refresh', label: 'Refresh', icon: <RefreshIcon size={14} />, disabled: !onReload, onSelect: () => onReload?.() },
           ...(hasDesktopCompanion ? [{ id: 'open-current', group: 'folder', label: `Open Current Folder in ${FILE_MANAGER}`, icon: <ExternalSquare size={14} />, disabled: !current?.folderEntry, onSelect: () => void onShowInFolder(current!.folderEntry!) }] : []),
           { id: 'copy-current', group: 'folder', label: 'Copy Folder Path', icon: <CopyIcon size={14} />, disabled: !current?.folderEntry?.storageLocationLabel, onSelect: () => copyPath(current!.folderEntry!.storageLocationLabel!) },
           { id: 'manage-storage', group: 'storage', label: 'Manage Sources', icon: <StorageIcon size={14} />, onSelect: () => setManageSourcesOpen(true) },
           ...(canEditWorkSpace ? [
-            ...(area === 'workspace' ? [] : [{ id: 'show-hidden', group: 'hidden', label: includeHidden ? 'Do Not Show Hidden Items' : 'Show Hidden Items', icon: <PreviewIcon size={14} />, onSelect: () => onToggleIncludeHidden(!includeHidden) }]),
-            { id: 'restore-hidden', group: 'hidden', label: 'Restore Hidden Items…', icon: <HideIcon size={14} />, disabled: isOffline, onSelect: () => { setRestoring({ showedBefore: includeHidden }); if (!includeHidden) onToggleIncludeHidden(true); } }
+            ...(area === 'workspace' ? [] : [{ id: 'show-hidden', group: 'hidden', label: includeHidden ? 'Do Not Show Hidden Items' : 'Show Hidden Items', icon: <PreviewIcon size={14} />, onSelect: () => onToggleIncludeHidden(!includeHidden) }])
           ] : [])
         ]} />
-        <div ref={searchBox} className="cw-find-end"><FindField label={inside ? `Search in ${inside.displayName}` : 'Search files and folders'} value={search} onChange={setSearch} testId="ws-search" /></div>
       </div>
       <FilterChips chips={chips} onClear={clearFilters} />
+      {page?.projects ? <>{page.projects}<h2 className="cw-mywork-others">Others</h2></> : null}
 
       <FileProblems message={actionError} onDismiss={() => onDismissError?.()} testId="ws-error-banner" />
       <FileProblems message={problem} failures={failures} onDismiss={() => { setProblem(null); setFailures(null); }} testId="ws-problems" />
@@ -1081,7 +1096,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
       {loading && !hasAnySources ? <LoadingRows label={`Loading ${areaName} files`} columns={2} /> : null}
 
       {notLoadedOffline && !hasAnySources ? (
-        <ContextualState kind="unavailable" headingLevel={2} title="These files are not available offline yet" message={`Open ${area === 'workspace' ? 'Workspace' : 'this Project'} once while you are connected. After that its folders and files are listed offline too.`} action={onReload ? <Button onClick={onReload}>Try again</Button> : undefined} />
+        <ContextualState kind="unavailable" headingLevel={2} title="These files are not available offline yet" message={`Open ${area === 'workspace' ? 'My Work' : 'this Project'} once while you are connected. After that its folders and files are listed offline too.`} action={onReload ? <Button onClick={onReload}>Try again</Button> : undefined} />
       ) : null}
       {!loading && !hasAnySources && actionError ? <ContextualState kind="unavailable" headingLevel={2} title="The files could not be loaded" message="Nothing was changed. Check the connection and try again." action={onReload ? <Button onClick={onReload}>Try again</Button> : undefined} /> : null}
 
@@ -1112,13 +1127,13 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             {!hasDesktopCompanion ? (
               <>
                 <p className="cw-note">A browser cannot reach folders on your computer. Add them in the desktop app, and their names show here too.</p>
-                {onAddFromWorkspace ? <Button onClick={onAddFromWorkspace}>Add from Workspace</Button> : null}
+                {onAddFromWorkspace ? <Button onClick={onAddFromWorkspace}>Add from My Work</Button> : null}
               </>
             ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               <Button variant="primary" onClick={onAddFolder}>Add Folder</Button>
               <Button onClick={onAddFiles}>Add Files</Button>
-              {onAddFromWorkspace ? <Button onClick={onAddFromWorkspace}>Add from Workspace</Button> : null}
+              {onAddFromWorkspace ? <Button onClick={onAddFromWorkspace}>Add from My Work</Button> : null}
               <Button variant="ghost" data-testid="ws-empty-later-btn" onClick={() => setDismissedEmptyPrompt(true)}>Do this later</Button>
             </div>
             )}
@@ -1147,7 +1162,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
               void pasteInto(pasteHere);
               return;
             }
-            if (!event.defaultPrevented && (mac ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') { event.preventDefault(); openSearch(); return; }
+            if (!event.defaultPrevented && (mac ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') { event.preventDefault(); focusHeaderSearch(); return; }
             keys.onKeyDown(event);
           }}>
           {tiles ? (
@@ -1180,6 +1195,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           {canEditWorkSpace && !isOffline ? (
             <>
               {onAddToProjects ? <Button variant="primary" onClick={() => onAddToProjects(chosen)}>{area === 'workspace' ? 'Add to Projects' : 'Add to other Projects'}</Button> : null}
+              {onConvertToProject ? <Button onClick={() => onConvertToProject(chosen)}>Convert to Project</Button> : null}
               {area === 'project' || shows('stage') ? <PopoverMenu triggerLabel="Set Stage" disabled={chosenFolders} triggerTitle={chosenFolders ? 'A folder has no Stage. Choose files only.' : undefined} align="start" ariaLabel="Set Stage for the selected files" items={[...approvedStages.map((s) => ({ id: s.id, label: s.label, onSelect: () => void updateMany(chosen, { stage: s.label }) })), { id: 'none', label: 'Not set', onSelect: () => void updateMany(chosen, { stage: null }) }]} /> : null}
               {area === 'project' || shows('progress') ? <PopoverMenu triggerLabel="Set Progress" disabled={chosenFolders} triggerTitle={chosenFolders ? 'A folder has no Progress. Choose files only.' : undefined} align="start" ariaLabel="Set Progress for the selected files" items={[...PROGRESS_OPTIONS.map((p) => ({ id: p, label: p, onSelect: () => void updateMany(chosen, { progress: p }) })), { id: 'none', label: 'Not set', onSelect: () => void updateMany(chosen, { progress: null }) }]} /> : null}
             </>
@@ -1216,6 +1232,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           actions={
             <>
               {onAddToProjects && canEditWorkSpace && !isOffline ? <Button onClick={() => { setDetailsId(null); onAddToProjects([details]); }}>{area === 'workspace' ? 'Add to Projects' : 'Add to other Projects'}</Button> : null}
+              {onConvertToProject && canEditWorkSpace && !isOffline ? <Button onClick={() => { setDetailsId(null); onConvertToProject([details]); }}>Convert to Project</Button> : null}
               <Button variant="primary" onClick={() => { setDetailsId(null); if (details.isDirectory) onOpenFolder?.(details.inclusionId); else openFile(details); }}>{details.isDirectory ? 'Open Folder' : 'Open File'}</Button>
             </>
           } />
