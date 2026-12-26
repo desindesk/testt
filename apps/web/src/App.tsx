@@ -73,6 +73,8 @@ import {
   HomeGuideSlot,
   PAGE_TIPS,
   PageTip,
+  focusHeaderSearch,
+  useProvideHeaderSearch,
   guideStepsFor,
   AiSearchPill,
   AiSearchWindow,
@@ -255,7 +257,7 @@ import type { DemoPeople } from '@cwos/ui';
 import { METHOD_NAMES, ReauthenticationProvider, type PendingProof, type SignInMethod } from './account/Reauthentication';
 import { useScheduleActions } from './schedule/useScheduleActions';
 import { useSavedConversations } from './ask/useSavedConversations';
-import { Alert, App as AntApp, Select, Input } from 'antd';
+import { Alert, App as AntApp, Select } from 'antd';
 
 type PreHomeStage =
   | 'loading'
@@ -1304,15 +1306,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   useWorkspaceShortcut('openProfile', canNavigateByShortcut, () => navigateByShortcut({ view: 'profile', tab: 'info' }));
   const [focusShortcutList, setFocusShortcutList] = useState(false);
   const [shortcutQuery, setShortcutQuery] = useState('');
-  const shortcutSearchRef = useRef<HTMLInputElement>(null);
+  useProvideHeaderSearch(route.view === 'profile' && route.tab === 'shortcuts' ? { label: 'Search shortcuts', testId: 'shortcuts-search', value: shortcutQuery, onChange: setShortcutQuery } : null);
   useEffect(() => {
     if (!focusShortcutList || route.view !== 'profile' || route.tab !== 'shortcuts') return;
-    const field = shortcutSearchRef.current;
-    if (!field) return;
     setFocusShortcutList(false);
-    // Centred, so the sticky header never covers the search field.
-    field.scrollIntoView({ block: 'center' });
-    field.focus();
+    focusHeaderSearch();
   });
   const goBack = useRef<() => void>(() => undefined);
   const goUp = useRef<(() => void) | undefined>(undefined);
@@ -4503,7 +4501,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   /** An open Board fills the page. It has its own name and way back. */
   const boardOpen = route.view === 'my_work' && route.section === 'boards' && Boolean(activeVisualBoard);
   /** Others shows every folder down to the open one. Elsewhere its name is enough, and a Section stands in the heading. */
-  const pageNav: PageNavProps = { onUp: goUp.current, trail: !openFolders.length && !onlyFolder ? [] : route.view === 'workspace' ? pagePath : pagePath.slice(-1) };
+  const pageNav: PageNavProps = { onUp: goUp.current, trail: !openFolders.length ? [] : route.view === 'workspace' ? pagePath : pagePath.slice(-1) };
   /** Opens a folder of the files on screen. Null is the top. */
   const openFilesAt = (folder: string | null) => {
     if (route.view === 'workspace') setRoute({ view: 'workspace', part: 'others', folder: folder ?? undefined });
@@ -6434,15 +6432,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     <p style={{ margin: '0 0 var(--cw-space-2)', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
                       Change a key, or choose Disabled to turn a shortcut off. A key already in use shows which command has it, so two commands never share one.
                     </p>
-                    <Input
-                      ref={(field) => { shortcutSearchRef.current = field?.input ?? null; }}
-                      type="search"
-                      aria-label="Search shortcuts"
-                      placeholder="Search shortcuts"
-                      value={shortcutQuery}
-                      onChange={(event) => setShortcutQuery(event.target.value)}
-                      style={{ width: 'min(100%, 320px)', marginBottom: 'var(--cw-space-3)', padding: '6px 10px', borderRadius: 'var(--cw-radius-sm)', border: '1px solid var(--cw-border-control)', background: 'var(--cw-bg-surface)', color: 'var(--cw-text-primary)', font: 'inherit' }}
-                    />
                     {shortcutPreferenceError ? <p role="alert">Could not save this shortcut. Choose an available key and try again.</p> : null}
                     <div className="cw-keys">{(Object.keys(workspaceShortcuts) as WorkspaceShortcut[]).filter((command) => {
                       const needle = shortcutQuery.trim().toLowerCase();

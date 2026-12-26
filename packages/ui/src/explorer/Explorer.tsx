@@ -1,9 +1,9 @@
 import React, { useLayoutEffect, useState } from 'react';
-import { Button as AntButton, Checkbox, Input, Progress } from 'antd';
+import { Button as AntButton, Checkbox, Progress } from 'antd';
 import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
 import {
-  ArrowUpIcon, CollapseAllIcon, ArrowDownIcon, DetailsViewIcon, ExpandAllIcon, FileIcon, FolderFilled, ImageFileIcon, PdfFileIcon, SearchIcon, SheetFileIcon, SlidesFileIcon, TextFileIcon, TilesViewIcon, WordFileIcon
+  ArrowUpIcon, CollapseAllIcon, ArrowDownIcon, DetailsViewIcon, ExpandAllIcon, FileIcon, FolderFilled, ImageFileIcon, PdfFileIcon, SheetFileIcon, SlidesFileIcon, TextFileIcon, TilesViewIcon, WordFileIcon
 } from '../components/Icons';
 import { ViewChoice } from '../components/ViewPanel';
 import { useItemDrag } from '../components/useItemDrag';
@@ -21,11 +21,6 @@ export const LayoutChoice: React.FC<{ value: ViewMode; onChange: (next: ViewMode
     { id: 'details', testId: 'view-details', label: <span className="cw-view-option"><DetailsViewIcon size={14} /> List</span> },
     { id: 'tiles', testId: 'view-tiles', label: <span className="cw-view-option"><TilesViewIcon size={14} /> Gallery</span> }
   ]} />
-);
-
-export const FindField: React.FC<{ label: string; value: string; onChange: (next: string) => void; testId?: string }> = ({ label, value, onChange, testId }) => (
-  <Input allowClear type="search" className="cw-find" prefix={<SearchIcon size={14} />} aria-label={label} placeholder={label} data-testid={testId} value={value} onChange={(event) => onChange(event.target.value)}
-    onKeyDown={(event) => { if (event.key === 'Escape' && value) { event.stopPropagation(); onChange(''); } }} />
 );
 
 export const FoldChoice: React.FC<{ onExpand: () => void; onCollapse: () => void; expanded: boolean; collapsed: boolean }> = ({ onExpand, onCollapse, expanded, collapsed }) => (

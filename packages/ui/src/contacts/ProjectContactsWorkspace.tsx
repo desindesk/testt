@@ -12,6 +12,9 @@ import {
   filterAndSortProjectContacts
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { PageHead } from '../components/PageHead';
+import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { Dialog, PopoverMenu } from '../components/Overlays';
@@ -155,16 +158,8 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
       <div
         key={item.associationId}
         data-testid={`project-contact-${item.associationId}`}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '10px',
-          padding: '10px 12px',
-          borderRadius: 'var(--cw-radius-sm)',
-          border: '1px solid var(--cw-border-subtle)',
-          background: 'var(--cw-bg-canvas)'
-        }}
+        className="cw-person-row"
+        style={{ justifyContent: 'space-between' }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -214,87 +209,65 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
     );
   };
 
-  return (
-    <div data-testid="project-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      {/* Search, Filters & Sort */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
-        <Input
-          type="search"
-          aria-label="Search Project Contacts"
-          placeholder="Search by name, company or role"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          style={{ flex: '1 1 240px', fontSize: '13px' }}
-        />
-        <Select
-          mode="multiple"
-          maxTagCount="responsive"
-          allowClear
-          placeholder="All Roles"
-          aria-label="Filter by Project Role"
-          value={selectedRoleFilter}
-          onChange={(value: string[]) => setSelectedRoleFilter(value)}
-          style={{ minWidth: 150 }}
-        >
-          {distinctRoles.map((r) => (
-            <Select.Option key={r} value={r}>
-              {r}
-            </Select.Option>
-          ))}
-        </Select>
-        <Select
-          mode="multiple"
-          maxTagCount="responsive"
-          allowClear
-          optionFilterProp="children"
-          placeholder="All Companies"
-          aria-label="Filter by Company"
-          value={selectedCompanyFilter}
-          onChange={(value: string[]) => setSelectedCompanyFilter(value)}
-          style={{ minWidth: 170 }}
-        >
-          {distinctCompanies.map(([id, name]) => (
-            <Select.Option key={id} value={id}>
-              {name}
-            </Select.Option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Sort Project Contacts"
-          value={sortBy}
-          onChange={(value: string) => setSortBy(value as ProjectContactsSortOption)}
-          style={{ minWidth: 120 }}
-        >
-          <Select.Option value="name">Sort: Name</Select.Option>
-          <Select.Option value="project_role">Sort: Project Role</Select.Option>
-        </Select>
-      </div>
+  useProvideHeaderSearch({ label: 'Search Project Contacts', testId: 'project-contacts-search', value: searchQuery, onChange: setSearchQuery });
 
-      {/* Reversible Undo banner */}
+  return (
+    <div data-testid="project-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+      <PageHead level={2} title="Contacts" note="The clients, consultants and suppliers of this Project."
+        tools={<>
+          {canEditProjectContacts ? (
+            <>
+              <Button variant="primary" onClick={() => openAddModal('person')}>+ Add Person</Button>
+              <Button variant="secondary" onClick={() => openAddModal('company')}>+ Add Company</Button>
+            </>
+          ) : null}
+          <ViewPanel ariaLabel="Contacts view" testId="project-contacts-view" count={[selectedRoleFilter.length, selectedCompanyFilter.length].filter(Boolean).length}>
+            <ViewSelect label="Sort" value={sortBy} onChange={(value) => setSortBy(value as ProjectContactsSortOption)} options={[['name', 'Name'], ['project_role', 'Project Role']]} />
+            <ViewHeading>Filters</ViewHeading>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              allowClear
+              placeholder="All Roles"
+              aria-label="Filter by Project Role"
+              value={selectedRoleFilter}
+              onChange={(value: string[]) => setSelectedRoleFilter(value)}
+              style={{ width: '100%' }}
+            >
+              {distinctRoles.map((r) => (
+                <Select.Option key={r} value={r}>
+                  {r}
+                </Select.Option>
+              ))}
+            </Select>
+            <Select
+              mode="multiple"
+              maxTagCount="responsive"
+              allowClear
+              optionFilterProp="children"
+              placeholder="All Companies"
+              aria-label="Filter by Company"
+              value={selectedCompanyFilter}
+              onChange={(value: string[]) => setSelectedCompanyFilter(value)}
+              style={{ width: '100%' }}
+            >
+              {distinctCompanies.map(([id, name]) => (
+                <Select.Option key={id} value={id}>
+                  {name}
+                </Select.Option>
+              ))}
+            </Select>
+          </ViewPanel>
+        </>} />
 
       {/* 1. PEOPLE (Flat Section) */}
       {(!isFiltered || filtered.people.length > 0) ? (
         <section
           aria-label="Project People Contacts"
           data-testid="project-contacts-people-section"
-          style={{
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-lg)',
-            padding: 'var(--cw-space-4)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--cw-space-3)'
-          }}
+          className="cw-list-part"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>People</h2>
-            {canEditProjectContacts ? (
-              <Button variant="secondary" onClick={() => openAddModal('person')}>
-                + Add Person
-              </Button>
-            ) : null}
-          </div>
+          <h3>People</h3>
           {filtered.people.length === 0 && loadState !== 'ready' ? (
             <ListStatus state={loadState} label="People" onRetry={onReload} />
           ) : filtered.people.length === 0 ? (
@@ -302,7 +275,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
               No external People added to this Project yet.
             </p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div className="cw-person-list">
               {filtered.people.map(renderRow)}
             </div>
           )}
@@ -314,24 +287,9 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         <section
           aria-label="Project Company Contacts"
           data-testid="project-contacts-companies-section"
-          style={{
-            background: 'var(--cw-bg-surface)',
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: 'var(--cw-radius-lg)',
-            padding: 'var(--cw-space-4)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--cw-space-3)'
-          }}
+          className="cw-list-part"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Companies</h2>
-            {canEditProjectContacts ? (
-              <Button variant="secondary" onClick={() => openAddModal('company')}>
-                + Add Company
-              </Button>
-            ) : null}
-          </div>
+          <h3>Companies</h3>
           {filtered.companies.length === 0 && loadState !== 'ready' ? (
             <ListStatus state={loadState} label="Companies" onRetry={onReload} />
           ) : filtered.companies.length === 0 ? (
@@ -339,7 +297,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
               No external Companies added to this Project yet.
             </p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div className="cw-person-list">
               {filtered.companies.map(renderRow)}
             </div>
           )}

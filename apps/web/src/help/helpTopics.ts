@@ -183,7 +183,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'view_filter',
     category: 'Projects and files',
     title: 'Search, sort and filter a list',
-    summary: 'Sort and filters are under View. Search is above the list; in the Files of a Project open it from the three dots or press Ctrl+F in the list. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
+    summary: 'The field at the top searches the list that is open, on every page. On Schedule, Overview and other pages without a list it searches everything. Sort and filters are under View or Filter at the right of the page name. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
     pages: ['work_space', 'library', 'tasks']
   },
   {

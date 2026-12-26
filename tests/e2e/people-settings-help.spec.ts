@@ -75,6 +75,8 @@ test('People: invite from the page, several at once, one clear card for a person
   await expect(page.locator('.ant-select-selection-item').filter({ hasText: 'Ben Das' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('combobox', { name: 'Remind me' }).click();
+  // A list that still slides open moves away from under the click.
+  await expect.poll(() => page.locator('.ant-select-dropdown:visible').evaluateAll((lists) => lists.length > 0 && lists.every((list) => list.getAnimations().length === 0))).toBe(true);
   await page.getByTitle('1 hour before').click();
   await expect(page.getByText('For Ben Das')).toBeVisible();
 

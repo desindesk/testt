@@ -134,16 +134,16 @@ export const RemindersPanel: React.FC<{
       {loadState !== 'ready' ? <ListStatus state={loadState} label="Reminders" onRetry={onReload} /> : null}
       {loadState === 'ready' && total === 0 ? <EmptyState title="No reminders" description="A reminder tells you, or people you choose, at a time you set." action={canCreate && !isRestricted ? <Button variant="primary" onClick={() => onCreatingChange(true)}>New Reminder</Button> : undefined} /> : null}
       {loadState === 'ready' ? ([['Overdue', reminders.overdue], ['Upcoming', reminders.upcoming], ['Past', reminders.past]] as const).filter(([, rows]) => rows.length).map(([label, rows]) => (
-        <section key={label} aria-label={label} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <h3 style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{label} ({rows.length})</h3>
-          {rows.map((r) => {
+        <section key={label} aria-label={label} className="cw-list-part">
+          <h3>{label} ({rows.length})</h3>
+          <div className="cw-person-list">{rows.map((r) => {
             const menu = [
               ...(r.sourceAccessible && r.sourceId && r.sourceKind !== 'standalone' ? [{ id: 'open', label: `Open ${SOURCE[r.sourceKind]}`, onSelect: () => actions.openSource(r) }] : []),
               ...(r.edit && !isRestricted && label !== 'Past' ? [{ id: 'edit', label: 'Edit', onSelect: () => setEditing(r) }] : []),
               ...(!r.isAddressedByOther && !isRestricted ? [{ id: 'remove', label: 'Remove', onSelect: () => setRemoving(r) }] : [])
             ];
             return (
-              <div key={r.occurrenceId} data-testid="reminder-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '8px 10px', border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-sm)', background: 'var(--cw-bg-surface)' }}>
+              <div key={r.occurrenceId} data-testid="reminder-row" className="cw-person-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
                 <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                   <div style={{ fontWeight: 500 }}>{r.description}</div>
                   <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
@@ -162,7 +162,7 @@ export const RemindersPanel: React.FC<{
                 </div>
               </div>
             );
-          })}
+          })}</div>
         </section>
       )) : null}
       {creating || editing ? (

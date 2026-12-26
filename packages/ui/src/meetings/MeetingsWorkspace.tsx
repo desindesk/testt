@@ -1,3 +1,5 @@
+import { PageHead } from '../components/PageHead';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -24,6 +26,7 @@ import { ArrowLeft, RepeatIcon } from '../components/Icons';
 import { CreatePanel, type TaskCreateInput } from '../tasks/TasksWorkspace';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { OverflowMenu } from '../components/OverflowMenu';
+import { PopoverMenu } from '../components/Overlays';
 import type { PersonChoice } from '../components/RemindWhom';
 import { RichTextEditor, RichTextView } from '../projects/RichTextEditor';
 import { ItemSupport } from '../schedule/ItemSupport';
@@ -211,7 +214,11 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   const [taskLine, setTaskLine] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
+  const [query, setQuery] = useState('');
+  const wanted = query.trim().toLowerCase();
+  useProvideHeaderSearch(activeMeeting ? null : { label: 'Search Meetings', testId: 'meetings-search', value: query, onChange: setQuery });
   const matches = (m: ScheduleItemSummary) =>
+    (!wanted || `${m.title} ${m.permissions.canSeeProjectRelationship ? m.projectName ?? '' : ''}`.toLowerCase().includes(wanted)) &&
     (scope !== 'my_work' || !filterProjectId || m.projectId === filterProjectId) &&
     (!filterPerson || m.organizerMembershipId === filterPerson || m.participants.some((p) => p.membershipId === filterPerson || p.teamId === filterPerson));
   const filteredUpcoming = upcoming.filter(matches);
@@ -531,18 +538,8 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         onKeyDown={(e) => {
           if (e.key === 'Enter') void onSelectMeeting(m.id);
         }}
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          padding: '10px 12px',
-          border: '1px solid var(--cw-border-subtle)',
-          borderRadius: 'var(--cw-radius-sm)',
-          background: 'var(--cw-bg-surface)',
-          cursor: 'pointer',
-          fontSize: '13px',
-          textDecoration: m.status === 'cancelled' ? 'line-through' : 'none'
-        }}
+        className="cw-person-row"
+        style={{ justifyContent: 'space-between', textDecoration: m.status === 'cancelled' ? 'line-through' : 'none' }}
       >
         <div>
           <strong style={{ color: 'var(--cw-text-primary)' }}>{m.title}</strong>
@@ -566,20 +563,14 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
-        <div>
-          {scope === 'project' ? <h2 className="cw-page-title">Meetings</h2> : <h1>Meetings</h1>}
-          {scope === 'project' && loadState === 'ready' ? (
-            <p
-              data-testid="project-meetings-orientation"
-              style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}
-            >
-              {orientationSummary}
-            </p>
+      <PageHead level={scope === 'project' ? 2 : 1} title="Meetings" noteTestId={scope === 'project' ? 'project-meetings-orientation' : undefined}
+        note={scope === 'my_work' ? 'Your Meetings, each with its agenda and minutes.' : loadState === 'ready' ? orientationSummary : null}
+        tools={<>
+          {canCreate && !isRestricted ? (
+            <Button variant="primary" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
+              + New Meeting
+            </Button>
           ) : null}
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)', alignItems: 'center', fontSize: '13px', minWidth: 0 }}>
           <ViewPanel label="Filter" ariaLabel="Meeting filters" count={[filterTime !== 'all', scope === 'my_work' && filterProjectId, filterPerson, showCancelled].filter(Boolean).length}>
             <ViewSelect label="Time" value={filterTime} onChange={(value) => setFilterTime(value as 'all' | 'upcoming' | 'past')} options={[['all', 'Upcoming and past'], ['upcoming', 'Upcoming'], ['past', 'Past']]} />
             {scope === 'my_work' ? <ViewSelect label="Project" value={filterProjectId} onChange={setFilterProjectId} options={[['', 'All Projects'], ...projects.map((p) => [p.projectId, p.name] as const)]} /> : null}
@@ -589,41 +580,35 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             ) : null}
             <Checkbox checked={showCancelled} onChange={(e) => { setShowCancelled(e.target.checked); onToggleShowCancelled?.(e.target.checked); }}>Show cancelled</Checkbox>
           </ViewPanel>
-          <OverflowMenu label="Meetings actions" actions={[{ id: 'trash', label: 'Trash', disabled: isRestricted, onSelect: () => setDeletedOpen(true) }]} />
-          {canCreate && !isRestricted ? (
-            <Button variant="primary" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
-              + New Meeting
-            </Button>
-          ) : null}
-        </div>
-      </div>
+          <PopoverMenu triggerLabel="⋯" ariaLabel="Meetings actions" items={[{ id: 'trash', label: 'Trash', disabled: isRestricted, onSelect: () => setDeletedOpen(true) }]} />
+        </>} />
 
       {loadState !== 'ready' ? <ListStatus state={loadState} label="Meetings" rowHeight={52} onRetry={onReload} /> : null}
 
       {loadState === 'ready' && filterTime !== 'past' ? (
-        <div className="cw-meeting-section" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-          <h2 style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-strong)'}}>
+        <section aria-label="Upcoming" className="cw-list-part">
+          <h2>
             Upcoming ({filteredUpcoming.length})
           </h2>
-          {filteredUpcoming.length === 0 ? (
+          {filteredUpcoming.length === 0 && wanted ? <p className="cw-note">No Meeting matches.</p> : filteredUpcoming.length === 0 ? (
             <EmptyState title="No upcoming Meetings" description="Agenda, Minutes and follow-up Tasks stay together in one Meeting." action={canCreate && !isRestricted ? <Button variant="primary" onClick={openNewMeeting}>New Meeting</Button> : undefined} />
           ) : (
-            renderRows(filteredUpcoming)
+            <div className="cw-person-list">{renderRows(filteredUpcoming)}</div>
           )}
-        </div>
+        </section>
       ) : null}
 
       {loadState === 'ready' && filterTime !== 'upcoming' ? (
-        <div className="cw-meeting-section cw-meeting-section--past" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-          <h2 style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-strong)'}}>
+        <section aria-label="Past" className="cw-list-part">
+          <h2>
             Past ({filteredPast.length})
           </h2>
           {filteredPast.length === 0 ? (
-            <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>No past Meetings.</div>
+            <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>{wanted ? 'No Meeting matches.' : 'No past Meetings.'}</div>
           ) : (
-            renderRows(filteredPast, true)
+            <div className="cw-person-list">{renderRows(filteredPast, true)}</div>
           )}
-        </div>
+        </section>
       ) : null}
       <RecentlyDeletedDialog open={deletedOpen} kind="meeting" actions={actions} onClose={() => setDeletedOpen(false)} />
       {createPanel}

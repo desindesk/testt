@@ -109,6 +109,7 @@ test('Project Contacts show several roles at once', async ({ page, request }) =>
   }
   await page.goto(`/projects/${projectId}/contacts`);
   await expect(page.getByText('Omar Said')).toBeVisible();
+  await page.getByTestId('project-contacts-view').click();
   await page.getByRole('combobox', { name: 'Filter by Project Role' }).click();
   for (const role of ['Structure', 'Landscape']) await page.locator('.ant-select-item-option', { hasText: role }).click();
   await page.keyboard.press('Escape');

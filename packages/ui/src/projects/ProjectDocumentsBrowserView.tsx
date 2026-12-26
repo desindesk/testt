@@ -34,7 +34,8 @@ import { PopoverMenu } from '../components/Overlays';
 import { ContextualState } from '../components/StructureAndForms';
 import { PinToggle } from '../components/PinToggle';
 import { Checkbox, Button as AntButton } from 'antd';
-import { FindField } from '../explorer/Explorer';
+import { PageHead } from '../components/PageHead';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
 
 export interface ProjectDocumentsConnectionItem {
   connectionId: string;
@@ -748,18 +749,16 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
 
   const menuEntry = contextMenu ? entries.find((entry) => entry.inclusionId === contextMenu.entry.inclusionId) : undefined;
 
+  useProvideHeaderSearch({ label: 'Search Documents', testId: 'documents-search', value: search, onChange: setSearch });
+
   return (
     <div
       data-testid="project-documents-browser"
-      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
       {fileDrop.dialog}
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <h2 className="cw-page-title">Documents</h2>
-        {focusedFolderPath && onClearFocusedFolder ? <Button variant="ghost" onClick={onClearFocusedFolder}>Show all folders</Button> : null}
-        {isOffline ? <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill> : null}
-      </div>
-      <div data-testid="documents-toolbar" className="cw-page-toolbar">
+      <PageHead level={2} title="Documents" note="Contracts, permits and letters of this Project." toolsLabel="Documents tools" toolsTestId="documents-toolbar"
+        tools={<>
         {canEdit ? (
           <>
             <AddFilesButton primary testId="documents-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
@@ -767,8 +766,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             {phone || desktopApp ? null : <Button disabled={isOffline || !hasDesktopCompanion} data-testid="documents-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
           </>
         ) : null}
-        <FindField label="Search Documents" testId="documents-search" value={search} onChange={setSearch} />
-        <ViewPanel align="start" ariaLabel="Sort and show" testId="documents-view-btn">
+        <ViewPanel ariaLabel="Sort and show" testId="documents-view-btn">
           <ViewSelect label="Sort by" value={preferences.sortBy} onChange={(sortBy) => void onUpdatePreferences({ sortBy: sortBy as ProjectDocumentsSortOption })} options={[['name_asc', 'Name A to Z'], ['name_za', 'Name Z to A'], ['last_modified_desc', 'Newest change first']]} />
           {canEdit ? (
             <>
@@ -778,7 +776,14 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
           ) : null}
         </ViewPanel>
         {canEdit ? <PopoverMenu triggerLabel="⋯" ariaLabel="Documents actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
-      </div>
+        </>}>
+        {isOffline || (focusedFolderPath && onClearFocusedFolder) ? (
+          <>
+            {focusedFolderPath && onClearFocusedFolder ? <Button variant="ghost" onClick={onClearFocusedFolder}>Show all folders</Button> : null}
+            {isOffline ? <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill> : null}
+          </>
+        ) : null}
+      </PageHead>
 
       {/* Pending Clipboard Indicator (Cut/Copy without altering original) */}
       {clipboard ? (

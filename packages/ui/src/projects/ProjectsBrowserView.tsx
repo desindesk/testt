@@ -1,11 +1,11 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button as AntButton, Checkbox, Select } from 'antd';
 import { moveItem } from '@cwos/domain';
+import { PageHead } from '../components/PageHead';
 import { Button } from '../components/Button';
 import { BoardsIcon, ChevronIcon, DeleteIcon, EditIcon, ExternalSquare, FileTextOutlinedIcon, FolderIcon, LinkIcon, MoveIcon, PictureIcon, PinIcon, PinnedIcon, RefreshIcon, StorageIcon } from '../components/Icons';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { OverflowMenu } from '../components/OverflowMenu';
 import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, Dialog, PopoverMenu, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import { PinToggle } from '../components/PinToggle';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -441,21 +441,11 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <div className="cw-mywork-head">
-        <div><h1>{openSubsection?.name ?? openSection?.name ?? 'Projects'}</h1>{openSection || openSubsection ? null : <p>Your studio’s Projects, with their files, folders, and teams.</p>}</div>
-        <div className="cw-mywork-tools">
+      <PageHead title={openSubsection?.name ?? openSection?.name ?? 'Projects'} note={openSection || openSubsection ? null : 'Your studio’s Projects, with their files, folders, and teams.'} toolsLabel="Projects tools"
+        tools={<>
           {canCreateProject && onOpenNewProject && lifecycleFilter === 'active' ? <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>+ New Project</Button> : null}
-          {manage && onCreateSection ? <OverflowMenu label="Projects page actions" actions={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]} /> : null}
-        </div>
-      </div>
-      <div className="cw-page-toolbar" role="toolbar" aria-label="Projects tools">
-        {switcher}
-        {onChangeLifecycleFilter ? (
-          <SegmentedControl ariaLabel="Project lifecycle filter" value={lifecycleFilter} onChange={onChangeLifecycleFilter} options={([['active', 'Active'], ['archived', 'Archived'], ['trashed', 'Trash']] as const).map(([id, label]) => (
-            { id, label: counts[id] ? `${label} (${counts[id]})` : label, testId: `projects-filter-${id}` }))} />
-        ) : null}
           {inLifecycle.length || narrowed ? (
-              <ViewPanel plain ariaLabel="View" testId="projects-view" count={chips.length}>
+              <ViewPanel ariaLabel="View" testId="projects-view" count={chips.length}>
                 <LayoutChoice value={tiles ? 'tiles' : 'details'} onChange={(viewMode) => onChangeView?.({ viewMode })} />
                 <ShowChoice heading="Show" options={[['description', 'Description'], ['storage', 'Storage']]} shown={(id) => Boolean(id === 'description' ? view.showDescription : view.showStorage)} onToggle={(id, on) => onChangeView?.(id === 'description' ? { showDescription: on } : { showStorage: on })} />
                 {tiles || !folderIds.length ? null : <FoldChoice expanded={narrowed || !folderIds.some((id) => folded.has(id))} collapsed={narrowed || folderIds.every((id) => folded.has(id))} onExpand={() => saveFolded(new Set())} onCollapse={() => saveFolded(new Set([...sections, ...subsections].map((s) => s.id)))} />}
@@ -463,7 +453,14 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
                 <Button data-testid="reset-view" onClick={() => { setFolded(new Set()); onChangeView?.({ viewMode: 'details', showDescription: false, showStorage: false, collapsed: [] }); }}>Reset View</Button>
               </ViewPanel>
           ) : null}
-      </div>
+          {manage && onCreateSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Projects page actions" items={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]} /> : null}
+        </>}>
+        {switcher}
+        {onChangeLifecycleFilter ? (
+          <SegmentedControl ariaLabel="Project lifecycle filter" value={lifecycleFilter} onChange={onChangeLifecycleFilter} options={([['active', 'Active'], ['archived', 'Archived'], ['trashed', 'Trash']] as const).map(([id, label]) => (
+            { id, label: counts[id] ? `${label} (${counts[id]})` : label, testId: `projects-filter-${id}` }))} />
+        ) : null}
+      </PageHead>
 
       <FilterChips chips={chips} onClear={clearFilters} />
       {lifecycleFilter === 'trashed' && inLifecycle.length ? <p className="cw-note">Deleted Projects stay in Trash for 30 days. The files in your storage are never deleted.</p> : null}

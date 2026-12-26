@@ -6,7 +6,8 @@ import { formatDate } from '../components/dateTime';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { Avatar } from '../chat/ChatParts';
 import { Reach } from '../contacts/ContactsWorkspace';
-import { FindField } from '../explorer/Explorer';
+import { PageHead } from '../components/PageHead';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
@@ -467,43 +468,37 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   const currentTeamMemberIds = new Set(teamDetails?.members.map((m) => m.membershipId) ?? []);
   const eligibleAddMembers = members.filter((m) => !currentTeamMemberIds.has(m.membershipId));
 
+  useProvideHeaderSearch(mainTab === 'manage' ? { label: 'Search by name or email', testId: 'people-search', value: manageSearch, onChange: setManageSearch }
+    : mainTab === 'teams' ? { label: 'Search Teams', testId: 'teams-search', value: teamsSearch, onChange: setTeamsSearch }
+      : { label: 'Search Members', testId: 'members-search', value: memberSearch, onChange: setMemberSearch });
+
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      <div className="cw-page-head">
-        {mainTab === 'manage' && isAdminOrOwner ? (
-          <>
-            <h1>Manage Members</h1>
-            <Tabs ariaLabel="Manage Members sections" items={[{ id: 'members', label: 'Members' }, { id: 'invitations', label: 'Invitations' }, { id: 'former', label: 'Former Members' }]}
-              activeId={manageSubTab} onSelect={(id) => setManageSubTab(id as 'members' | 'invitations' | 'former')} />
-            <FindField label="Search by name or email" value={manageSearch} onChange={setManageSearch} />
-            <LearnMore topic="invite_people" about="inviting people" />
-            <span className="cw-page-head-end"><Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button></span>
-          </>
-        ) : (
-          <>
-            <h1>People</h1>
-            <Tabs ariaLabel="People sections" items={[{ id: 'members', label: 'Members' }, { id: 'teams', label: 'Teams' }]} activeId={mainTab}
-              onSelect={(id) => { setErrorBanner(null); setMainTab(id as 'members' | 'teams'); }} />
-            {mainTab === 'teams' ? <FindField label="Search Teams" value={teamsSearch} onChange={setTeamsSearch} /> : <FindField label="Search Members" value={memberSearch} onChange={setMemberSearch} />}
-            <span className="cw-page-head-end">
-              {mainTab === 'teams' ? (
-                <SegmentedControl mode="group" ariaLabel="Teams lifecycle filter" value={showArchivedTeams ? 'archived' : 'active'}
-                  onChange={(next) => { setSelectedTeamId(null); setShowArchivedTeams(next === 'archived'); }}
-                  options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived', testId: 'toggle-archived-teams-btn' }]} />
-              ) : null}
-              {isAdminOrOwner ? (
-                <>
-                  <Button variant="secondary" data-testid="manage-members-btn" onClick={() => { setManageSubTab('members'); setManageSearch(''); setMainTab('manage'); }}>Manage Members</Button>
-                  {mainTab === 'teams'
-                    ? <Button variant="primary" data-testid="new-team-btn" disabled={isOffline || isRestricted} onClick={() => { setErrorBanner(null); setNewTeamName(''); setNewTeamOpen(true); }}>+ New Team</Button>
-                    : <Button variant="primary" data-testid="invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}
-                </>
-              ) : null}
-            </span>
-          </>
-        )}
-      </div>
-      {mainTab === 'members' ? <p className="cw-note" style={{ margin: 0 }}>The people of {orgName}. Clients and consultants are in Contacts.</p> : null}
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+      {mainTab === 'manage' && isAdminOrOwner ? (
+        <PageHead title="Manage Members" note={<>Invitations, roles and former Members. <LearnMore topic="invite_people" about="inviting people" /></>}
+          tools={<Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}>
+          <Tabs ariaLabel="Manage Members sections" items={[{ id: 'members', label: 'Members' }, { id: 'invitations', label: 'Invitations' }, { id: 'former', label: 'Former Members' }]}
+            activeId={manageSubTab} onSelect={(id) => setManageSubTab(id as 'members' | 'invitations' | 'former')} />
+        </PageHead>
+      ) : (
+        <PageHead title="People" note={mainTab === 'teams' ? 'A Team can be added to a Project in one step.' : `The people of ${orgName}. Clients and consultants are in Contacts.`}
+          tools={isAdminOrOwner ? (
+            <>
+              {mainTab === 'teams'
+                ? <Button variant="primary" data-testid="new-team-btn" disabled={isOffline || isRestricted} onClick={() => { setErrorBanner(null); setNewTeamName(''); setNewTeamOpen(true); }}>+ New Team</Button>
+                : <Button variant="primary" data-testid="invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}
+              <Button variant="secondary" data-testid="manage-members-btn" onClick={() => { setManageSubTab('members'); setManageSearch(''); setMainTab('manage'); }}>Manage Members</Button>
+            </>
+          ) : null}>
+          <Tabs ariaLabel="People sections" items={[{ id: 'members', label: 'Members' }, { id: 'teams', label: 'Teams' }]} activeId={mainTab}
+            onSelect={(id) => { setErrorBanner(null); setMainTab(id as 'members' | 'teams'); }} />
+          {mainTab === 'teams' ? (
+            <SegmentedControl mode="group" ariaLabel="Teams lifecycle filter" value={showArchivedTeams ? 'archived' : 'active'}
+              onChange={(next) => { setSelectedTeamId(null); setShowArchivedTeams(next === 'archived'); }}
+              options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived', testId: 'toggle-archived-teams-btn' }]} />
+          ) : null}
+        </PageHead>
+      )}
 
       {isOffline ? (
         <ContextualState

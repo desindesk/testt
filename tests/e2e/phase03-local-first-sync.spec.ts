@@ -290,7 +290,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.evaluate(() => window.dispatchEvent(new Event('offline')));
     // Said once, the first time this browser works offline (UX-146).
     await expect(mPage.getByTestId('toast')).toContainText('kept in this browser');
-    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Trashed Field Project' }).dblclick();
+    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Trashed Field Project' }).tap();
     await openTab(mPage, 'notes');
     await writeNote(mPage, 'Mobile Field Memo', 'Measure footing elevation', 'Saved locally');
 
@@ -315,7 +315,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
 
     // MOB-02: IndexedDB eviction wipes browser cache without claiming synced cloud state; limitation disclosed
     await openModule(mPage, 'projects');
-    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).dblclick();
+    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).tap();
     await openTab(mPage, 'notes');
     await expect(mPage.getByText(/Offline work is kept in this browser/i)).toHaveCount(0);
 
@@ -336,7 +336,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
     await mPage.evaluate(() => window.dispatchEvent(new Event('online')));
     await mPage.reload();
     await openModule(mPage, 'projects');
-    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).dblclick();
+    await mPage.locator('[data-testid^="project-row-"]').filter({ hasText: 'Active Anchor Project' }).tap();
     await openTab(mPage, 'notes');
     await expect(mPage.getByText('Pre-Eviction Local Note')).toHaveCount(0);
     // The full text stays where the person can look it up.

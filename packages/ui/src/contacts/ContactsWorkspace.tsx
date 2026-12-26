@@ -18,7 +18,8 @@ import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
 import { EmptyState } from '../components/DesignSystemPrimitives';
 import { CopyIcon } from '../components/Icons';
 import { Facts } from '../components/StructureAndForms';
-import { FindField } from '../explorer/Explorer';
+import { PageHead } from '../components/PageHead';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
@@ -346,11 +347,9 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
     if (await run(() => (kind === 'person' ? onArchivePerson(id) : onArchiveCompany(id)))) showToast(`${name} is archived.`, restore);
   };
   const cardHead = (kind: 'person' | 'company', contact: { id: string; name: string; lifecycle: ContactLifecycle }, may: { archive: boolean; remove: boolean }, edit: () => void, onMerged: () => void) => (
-    <div className="cw-page-head">
-      <h1>{contact.name}</h1>
-      {contact.lifecycle === 'archived' ? <StatusPill tone="neutral">Archived</StatusPill> : null}
-      {canMutate ? (
-        <span className="cw-page-head-end">
+    <PageHead title={<>{contact.name}{contact.lifecycle === 'archived' ? <> <StatusPill tone="neutral">Archived</StatusPill></> : null}</>}
+      tools={canMutate ? (
+        <>
           <Button variant="secondary" onClick={edit}>Edit</Button>
           <PopoverMenu triggerLabel="⋯" ariaLabel={`More actions for ${contact.name}`} items={[
             ...(contact.lifecycle === 'archived'
@@ -361,9 +360,8 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
             ...(may.remove ? [{ id: 'delete', group: 'delete', label: 'Delete Permanently…', danger: true, onSelect: () => setConfirmDelete({ kind, id: contact.id, name: contact.name }) }] : [])
           ]} />
           <DuplicateControls kind={kind} contact={contact as PersonContactSummary | CompanyContactSummary} others={kind === 'person' ? people : companies} actions={duplicates} onMerged={onMerged} mode={duplicateMode} onMode={setDuplicateMode} />
-        </span>
-      ) : null}
-    </div>
+        </>
+      ) : null} />
   );
   const projectList = (links: Array<{ associationId: string; projectId: string; projectName: string; projectRole: string }>) => (
     <>
@@ -380,21 +378,19 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
     </>
   );
 
+  useProvideHeaderSearch(open ? null : { label: activeTab === 'people' ? 'Search people' : 'Search Companies', testId: 'contacts-search', value: searchQuery, onChange: setSearchQuery });
+
   return (
-    <div data-testid="org-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+    <div data-testid="org-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       {/* An open Contact has the page to itself. The path and Back lead to the list. */}
       {open ? null : (
-        <div className="cw-page-head">
-          <h1>Contacts</h1>
+        <PageHead title="Contacts" note="Clients, consultants and suppliers of your studio."
+          tools={!canMutate ? null : activeTab === 'people'
+            ? <Button variant="primary" data-testid="add-person-contact-btn" onClick={() => openAddPerson()}>+ Add Person</Button>
+            : <Button variant="primary" data-testid="add-company-contact-btn" onClick={openAddCompany}>+ Add Company</Button>}>
           <SegmentedControl ariaLabel="Contacts directory tabs" value={activeTab} onChange={setActiveTab} options={[{ id: 'people', label: 'People' }, { id: 'companies', label: 'Companies' }]} />
-          <FindField label={activeTab === 'people' ? 'Search people' : 'Search Companies'} value={searchQuery} onChange={setSearchQuery} />
-          <span className="cw-page-head-end">
-            <SegmentedControl mode="group" ariaLabel="Contacts lifecycle filter" value={viewLifecycle} onChange={setViewLifecycle} options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived' }]} />
-            {!canMutate ? null : activeTab === 'people'
-              ? <Button variant="primary" data-testid="add-person-contact-btn" onClick={() => openAddPerson()}>+ Add Person</Button>
-              : <Button variant="primary" data-testid="add-company-contact-btn" onClick={openAddCompany}>+ Add Company</Button>}
-          </span>
-        </div>
+          <SegmentedControl mode="group" ariaLabel="Contacts lifecycle filter" value={viewLifecycle} onChange={setViewLifecycle} options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived' }]} />
+        </PageHead>
       )}
       {problem && !personModalOpen && !companyModalOpen ? <p role="alert" className="cw-error-text">{problem}</p> : null}
       {canMutate && !open && isManager ? (

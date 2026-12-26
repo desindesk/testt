@@ -74,11 +74,12 @@ export interface TaskFieldPatch {
 export const TASK_STATUS_ORDER: TaskStatus[] = ['open', 'in_progress', 'completed', 'cancelled'];
 export const TASK_PRIORITY_ORDER: TaskPriority[] = ['none', 'low', 'medium', 'high'];
 
+/** Red is for what is late. A Priority speaks by weight only. */
 export const PRIORITY_STYLE: Record<TaskPriority, React.CSSProperties> = {
   none: { color: 'var(--cw-text-muted)' },
   low: { color: 'var(--cw-text-secondary)' },
-  medium: { color: 'var(--cw-status-warning-text)' },
-  high: { color: 'var(--cw-status-danger-text)', fontWeight: 600 }
+  medium: { color: 'var(--cw-text-primary)' },
+  high: { color: 'var(--cw-text-primary)', fontWeight: 600 }
 };
 
 /** Fields fill their column; their look is Ant Design's own. */
@@ -149,10 +150,13 @@ export const PrioritySelect: React.FC<{
   </Select>
 );
 
-export function assigneeSummary(task: TaskSummaryRecord): string {
+/** With the membership of the reader, their own name is “You” and comes first. */
+export function assigneeSummary(task: TaskSummaryRecord, me?: string): string {
+  const own = task.directAssignees.some((m) => m.membershipId === me);
   const current = [
+    ...(own ? ['You'] : []),
     ...task.assignedTeams.map((t) => t.teamName),
-    ...task.directAssignees.map((m) => m.displayName)
+    ...task.directAssignees.filter((m) => m.membershipId !== me).map((m) => m.displayName)
   ];
   const former = task.historicalAssigneeNames.map((n) => `${n} (former)`);
   return [...current, ...former].join(', ') || 'Unassigned';

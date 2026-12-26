@@ -6,12 +6,12 @@ import { anchorPanelEnd, anchorPanelStart } from './anchorPanel';
 import { useMenuDismissal } from './useTemporaryOverlay';
 
 /** One View button and panel for sorting, filtering and what is shown, in every module (UX-105). */
-export const ViewPanel: React.FC<{ ariaLabel: string; label?: string; count?: number; align?: 'start' | 'end'; plain?: boolean; children: React.ReactNode | ((close: () => void) => React.ReactNode); testId?: string }> = ({ ariaLabel, label = 'View', count = 0, align = 'end', plain, children, testId }) => {
+export const ViewPanel: React.FC<{ ariaLabel: string; label?: string; count?: number; align?: 'start' | 'end'; children: React.ReactNode | ((close: () => void) => React.ReactNode); testId?: string }> = ({ ariaLabel, label = 'View', count = 0, align = 'end', children, testId }) => {
   const [open, setOpen] = useState(false);
   const container = useMenuDismissal(open, () => setOpen(false));
   return (
     <div ref={container} style={{ position: 'relative' }}>
-      <Button variant={plain ? 'ghost' : 'secondary'} aria-haspopup="dialog" aria-expanded={open} data-testid={testId} onClick={() => setOpen(!open)}>{label}{count ? ` (${count})` : ''} <ChevronDown size={11} /></Button>
+      <Button variant="secondary" aria-haspopup="dialog" aria-expanded={open} data-testid={testId} onClick={() => setOpen(!open)}>{label}{count ? ` (${count})` : ''} <ChevronDown size={11} /></Button>
       {open ? (
         <div ref={align === 'end' ? anchorPanelEnd : anchorPanelStart} role="dialog" aria-label={ariaLabel} className="cw-view-panel">
           {typeof children === 'function' ? children(() => setOpen(false)) : children}

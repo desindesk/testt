@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Collapse } from 'antd';
 import type { OrganisationRole } from '@cwos/domain';
-import { Button, EmptyState, TextField, currentShortcutKey, workspaceShortcutLabel, workspaceShortcuts, type WorkspaceShortcut } from '@cwos/ui';
+import { Button, EmptyState, PageHead, currentShortcutKey, useProvideHeaderSearch, workspaceShortcutLabel, workspaceShortcuts, type WorkspaceShortcut } from '@cwos/ui';
 import type { WorkspaceRoute } from '../routes';
 import { HELP_CATEGORIES, HELP_TOPICS, type HelpCategory, type HelpTopic } from './helpTopics';
 
@@ -31,6 +31,7 @@ export const HelpPage: React.FC<{
   onAsk?: (question: string) => void;
 }> = ({ role, restricted, topic, onOpen, onGo, guideDisabled, onRestartGuide, onAsk }) => {
   const [query, setQuery] = useState('');
+  useProvideHeaderSearch({ label: 'Search Help', testId: 'help-search', value: query, onChange: setQuery });
   const needle = query.trim().toLowerCase();
   const all = [...HELP_TOPICS, ...(restricted ? [] : shortcutTopics())].filter((t) => !t.roles || t.roles.includes(role));
   const page = topic && PAGE_NAMES[topic] ? topic : null;
@@ -63,14 +64,13 @@ export const HelpPage: React.FC<{
   );
 
   return (
-    <section ref={root} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)', maxWidth: 760 }}>
-      <h1>{page && !needle ? `Help for ${PAGE_NAMES[page]}` : 'Help & Guides'}</h1>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 'var(--cw-space-3)' }}>
-        <div style={{ flex: '1 1 280px', maxWidth: 420 }}><TextField label="Search Help" placeholder="For example: tabs, Trash, phone number" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-        {page ? <Button onClick={() => onOpen()}>All topics</Button> : null}
-        {/* Not shown while it cannot work, so nobody meets a button that is off without a reason. */}
-        {guideDisabled ? null : <Button data-testid="help-restart-guide" onClick={onRestartGuide}>Restart the guide</Button>}
-      </div>
+    <section ref={root} className="cw-settings-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+      <PageHead title={page && !needle ? `Help for ${PAGE_NAMES[page]}` : 'Help & Guides'} note="Short answers, by subject. Search them above."
+        tools={<>
+          {page ? <Button onClick={() => onOpen()}>All topics</Button> : null}
+          {/* Not shown while it cannot work, so nobody meets a button that is off without a reason. */}
+          {guideDisabled ? null : <Button data-testid="help-restart-guide" onClick={onRestartGuide}>Restart the guide</Button>}
+        </>} />
       {shown.length === 0 ? (
         <EmptyState title="No topic matches" description={onAsk ? 'Try another word, or ask AI & Search. It knows how Creative Work OS works.' : 'Try another word, or look through all topics.'} action={(
           <span style={{ display: 'inline-flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>

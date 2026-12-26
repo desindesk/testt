@@ -1,5 +1,7 @@
+import { PageHead } from '../components/PageHead';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   BoardSummaryItem,
   BoardTemplateDefinition,
@@ -125,102 +127,60 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
     [templates, templateCat]
   );
 
+  const wanted = useRef('');
   const runSearch = async (value: string) => {
     setQuery(value);
+    wanted.current = value;
     if (!value.trim()) {
       setSearchHits(null);
       return;
     }
     if (onSearchBoards) {
-      const hits = await onSearchBoards(value.trim());
-      setSearchHits(hits);
+      const hits = await onSearchBoards(value.trim()).catch(() => null);
+      // An answer to an older text is of no use.
+      if (hits && wanted.current === value) setSearchHits(hits);
     }
   };
 
+  useProvideHeaderSearch({ label: 'Search Boards', testId: 'boards-search', value: query, onChange: (next) => void runSearch(next) });
+
   return (
-    <section data-testid="visual-boards-home" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-        <div>
-          <h1>Boards</h1>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-          <Input
-            type="search"
-            aria-label="Search Boards and cards"
-            placeholder="Search Boards"
-            value={query}
-            onChange={(e) => void runSearch(e.target.value)}
-            style={{ width: '210px', fontSize: '13px' }}
-          />
+    <section data-testid="visual-boards-home" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+      <PageHead title="Boards" note="Pictures, notes and links to your work, side by side."
+        tools={<>
           {!isRestricted ? (
             <>
-              <Button variant="secondary" data-testid="boards-templates-btn" onClick={() => setTemplatesOpen(true)}>
-                Templates
-              </Button>
               <Button variant="primary" data-testid="boards-new-btn" title={workspaceShortcutLabel('createBoard')} onClick={openNewBoard}>
                 + New Board
+              </Button>
+              <Button variant="secondary" data-testid="boards-templates-btn" onClick={() => setTemplatesOpen(true)}>
+                Templates
               </Button>
             </>
           ) : null}
           {onLoadTrashedBoards ? <PopoverMenu triggerLabel="⋯" ariaLabel="Boards options" items={[{ id: 'trash', label: 'Trash', onSelect: () => { setTrashOpen(true); void onLoadTrashedBoards().then(setTrashed); } }]} /> : null}
-        </div>
-      </div>
+        </>} />
 
       {/* Live Search Results */}
       {searchHits !== null ? (
-        <div
-          data-testid="boards-search-results"
-          style={{
-            border: '1px solid var(--cw-border-subtle)',
-            borderRadius: '10px',
-            background: 'var(--cw-bg-surface)',
-            padding: '12px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px'
-          }}
-        >
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--cw-text-secondary)' }}>
-            {searchHits.length} found
-          </div>
-          {searchHits.length === 0 ? (
-            <div style={{ fontSize: '13px', color: 'var(--cw-text-muted)' }}>No Board matches.</div>
-          ) : (
-            searchHits.map((hit, idx) => (
-              <button
-                key={`${hit.boardId}:${hit.itemId ?? idx}`}
-                type="button"
-                onClick={() => onOpenBoard(hit.boardId, hit.itemId)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  textAlign: 'left',
-                  padding: '8px 10px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--cw-border-subtle)',
-                  background: 'var(--cw-bg-subtle)',
-                  cursor: 'pointer',
-                  font: 'inherit'
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>{hit.title}</div>
-                  <div style={{ fontSize: '11.5px', color: 'var(--cw-text-muted)' }}>
-                    {hit.boardName}{hit.snippet ? `: ${hit.snippet}` : ''}
-                  </div>
-                </div>
-              </button>
-            ))
-          )}
-        </div>
+        <section data-testid="boards-search-results" aria-label="Boards found" className="cw-list-part">
+          <p role="status" className="cw-note">{searchHits.length ? `${searchHits.length} found` : `Nothing found for “${query.trim()}”.`}</p>
+          {searchHits.length ? (
+            <div className="cw-person-list">
+              {searchHits.map((hit, idx) => (
+                <button key={`${hit.boardId}:${hit.itemId ?? idx}`} type="button" className="cw-person-row" onClick={() => onOpenBoard(hit.boardId, hit.itemId)}>
+                  <span className="cw-person-text"><strong>{hit.title}</strong><span>{hit.boardName}{hit.snippet ? `: ${hit.snippet}` : ''}</span></span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </section>
       ) : null}
 
       {reorderError ? <div role="alert" style={{ fontSize: '13px', color: 'var(--cw-danger)' }}>{reorderError}</div> : null}
 
-      {/* Boards Grid */}
-      {boards.length === 0 && loadState !== 'ready' ? (
+      {/* Boards Grid. What was found stands in its place. */}
+      {searchHits !== null ? null : boards.length === 0 && loadState !== 'ready' ? (
         <ListStatus state={loadState} label="Boards" columns={3} rowHeight={120} onRetry={onReload} />
       ) : boards.length === 0 ? (
         <ContextualState

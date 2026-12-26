@@ -1,3 +1,5 @@
+import { PageHead } from '../components/PageHead';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { useItemDrag } from '../components/useItemDrag';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -143,13 +145,16 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
   const todayIso = viewerCalendarDate();
   const [creating, setCreating] = useState(false);
   const [recovering, setRecovering] = useState(false);
+  const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const rangeStart = useRef<string | null>(null);
 
   const { groups, finished } = useMemo(
     () => {
-      const view = (showCompleted: boolean) => groupAndSortTasks(tasks, {
+      const wanted = query.trim().toLowerCase();
+      const found = wanted ? tasks.filter((t) => `${t.title} ${t.projectName ?? ''}`.toLowerCase().includes(wanted)) : tasks;
+      const view = (showCompleted: boolean) => groupAndSortTasks(found, {
         scope,
         groupBy: prefs.groupBy,
         sortBy: prefs.sortBy,
@@ -169,8 +174,9 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
         finished: prefs.filters.statuses.length ? [] : view(true).flatMap((g) => g.tasks).filter((t) => t.status === 'completed' || t.status === 'cancelled')
       };
     },
-    [tasks, scope, prefs, todayIso]
+    [tasks, scope, prefs, todayIso, query]
   );
+  useProvideHeaderSearch(recovering ? null : { label: 'Search Tasks', testId: 'tasks-search', value: query, onChange: setQuery });
   const visibleTasks = groups.flatMap((g) => g.tasks);
   // Only Tasks still in the list count, so nothing hidden by a filter is ever changed.
   const selected = visibleTasks.filter((t) => chosen.includes(t.id));
@@ -292,16 +298,9 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
       data-testid="tasks-workspace"
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', color: 'var(--cw-text-primary)' }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
-        <div>
-          {scope === 'project' ? <h2 className="cw-page-title">Tasks</h2> : <h1>Tasks</h1>}
-          {scope === 'project' && props.loadState === 'ready' ? (
-            <p data-testid="project-tasks-orientation" style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              {orientation}
-            </p>
-          ) : scope === 'my_work' ? <p className="cw-quiet" style={{ margin: '4px 0 0' }}>Tasks for you and your Teams. The others are in their Projects.</p> : null}
-        </div>
-        <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'flex-start' }}>
+      <PageHead level={scope === 'project' ? 2 : 1} title="Tasks" noteTestId={scope === 'project' ? 'project-tasks-orientation' : undefined}
+        note={scope === 'my_work' ? 'Tasks for you and your Teams. The others are in their Projects.' : props.loadState === 'ready' ? orientation : null}
+        tools={<>
           {props.canCreateTask && !recovering ? (
             <Button variant="primary" data-testid="new-task-btn" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
               + New Task
@@ -350,8 +349,7 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
               </>
             )}
           </ViewPanel>
-        </div>
-      </div>
+        </>} />
 
       {error ? <Notice kind="error" onDismiss={() => setError(null)}>{error}</Notice> : null}
       {conflicts.map((c) => (
@@ -384,7 +382,9 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
           action={<Button onClick={() => void props.onReload()}>Try again</Button>}
         />
       ) : groups.length === 0 ? (
-        chips.length ? (
+        query.trim() ? (
+          <ContextualState kind="empty" title="No Task matches" message={`Nothing found for “${query.trim()}”.`} action={<Button onClick={() => setQuery('')}>Clear search</Button>} />
+        ) : chips.length ? (
           <ContextualState kind="empty" title="No Tasks match these filters" message="" action={<Button onClick={clearFilters}>Clear filters</Button>} />
         ) : (
           <ContextualState
@@ -409,6 +409,7 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
           columns={{ ...prefs.visibleColumns, project: scope === 'my_work' && prefs.visibleColumns.project }}
           todayIso={todayIso}
           stacked={narrow || (panelOpen && tightWithPanel)}
+          me={props.currentMembershipId}
           openId={details?.task.id ?? null}
           chosen={chosen}
           pendingTaskIds={pendingTaskIds}
@@ -516,6 +517,8 @@ const DoneCheck: React.FC<{ task: TaskSummaryRecord; onChange: (next: TaskStatus
 
 const TaskList: React.FC<{
   groups: Array<{ key: string; label: string; tasks: TaskSummaryRecord[] }>;
+  /** The membership of the reader. */
+  me: string;
   dropOn: (key: string) => object;
   dragTask: (task: TaskSummaryRecord) => object;
   showLabels: boolean;
@@ -663,16 +666,16 @@ const TaskList: React.FC<{
                 </h3>
               ) : null}
               {group.tasks.length === 0 ? <p className="cw-menu-note">Drop here</p> : null}
-              <div role="listbox" aria-multiselectable="true" aria-label={group.label}>
+              <div role="listbox" aria-multiselectable="true" aria-label={group.label} className="cw-person-list">
                 {group.tasks.map((t) => (
-                  <div key={t.id} role="option" {...rowProps(t)} style={{ display: 'flex', gap: 'var(--cw-space-2)', padding: '10px 4px', borderBottom: '1px solid var(--cw-border-subtle)', fontSize: '13px' }}>
+                  <div key={t.id} role="option" {...rowProps(t)} style={{ display: 'flex', gap: 'var(--cw-space-2)', padding: '10px 12px', fontSize: '13px' }}>
                     <DoneCheck task={t} onChange={(s) => p.onStatusChange(t, s)} />
                     <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <div style={{ fontWeight: 500, fontSize: '14px' }}>{title(t)}</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', alignItems: 'center' }}>
                         {p.columns.status ? <span {...stop}>{status(t)}</span> : null}
                         {p.columns.project && t.projectName ? <span>{t.projectName}</span> : null}
-                        {p.columns.assignee ? <span>{assigneeSummary(t)}</span> : null}
+                        {p.columns.assignee ? <span>{assigneeSummary(t, p.me)}</span> : null}
                         {p.columns.due ? due(t) : null}
                         {p.columns.priority && t.priority !== 'none' ? <span style={PRIORITY_STYLE[t.priority]}>{TASK_PRIORITY_LABELS[t.priority]}</span> : null}
                       </div>
@@ -707,7 +710,7 @@ const TaskList: React.FC<{
                       <td key={c}>
                         {c === 'status' ? <span {...stop}>{status(t)}</span>
                           : c === 'project' ? t.projectName
-                            : c === 'assignee' ? assigneeSummary(t)
+                            : c === 'assignee' ? assigneeSummary(t, p.me)
                               : c === 'due' ? due(t)
                                 : <span style={PRIORITY_STYLE[t.priority]}>{TASK_PRIORITY_LABELS[t.priority]}</span>}
                       </td>
@@ -742,10 +745,10 @@ const TrashedTasks: React.FC<{
     {tasks.length === 0 ? (
       <ContextualState kind="empty" title="Trash is empty" message="Deleted Tasks stay here for 30 days. You can restore them until then." />
     ) : (
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      <ul className="cw-person-list">
         {tasks.map((t) => (
-          <li key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)', padding: '10px 4px', borderBottom: '1px solid var(--cw-border-subtle)', fontSize: '13px' }}>
-            <div style={{ minWidth: 0 }}>
+          <li key={t.id} className="cw-person-row">
+            <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{t.title}</div>
               {t.trashedAt ? (
                 <div style={{ color: 'var(--cw-text-secondary)', fontSize: '12px' }}>

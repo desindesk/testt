@@ -176,7 +176,8 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 
 ## Shell and My Work · 2026-12-26
 
-- **Documents, Contacts, People and Boards keep a search field of their own** beside the one in the header, which searches everything there.
+- **On a page with a list, the field in the header searches that list only.** Everything is searched with Ask or search, or Ctrl+K.
+- **Search Meetings and Search Tasks** look at the title and the Project, not at agendas or comments. Ask or search finds those.
 - **Overview names who changed a Note last** only for the version the server knows. Offline, and right after a change here, the date stands alone.
 - **Undo after Convert to Project** is not offered. The Project can be moved to Trash, and the files were never touched.
 - **All draws every file of the person on one page.** The page scrolls, and long lists are drawn in parts.

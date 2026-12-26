@@ -47,7 +47,8 @@ test('Library works like Files: folders open, one row of tools, no grey button, 
   await page.reload();
   await expect(folder('Materials')).toBeVisible();
   await expect(file('Office colours.pdf')).toContainText('Use these for every drawing sheet');
-  await expect(crumbs()).toHaveText(['Studio Library']);
+  await expect(page.getByTestId('org-library-view')).toContainText('From the folder Studio Library.');
+  await expect(page.getByTestId('page-nav')).toHaveCount(0);
   const middle = async (locator: ReturnType<Page['locator']>) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
   const title = await middle(page.getByRole('heading', { level: 1, name: 'Library' }));
   for (const id of ['library-add-btn', 'library-view-btn']) expect(Math.abs((await middle(page.getByTestId(id))) - title), id).toBeLessThan(6);

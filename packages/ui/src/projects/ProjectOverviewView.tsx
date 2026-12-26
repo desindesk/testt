@@ -1,3 +1,5 @@
+import { PageHead } from '../components/PageHead';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { CustomPanels, MoveHandle } from '../components/CustomPanels';
 import { useItemDrag } from '../components/useItemDrag';
 import { anchorPanelEnd, anchorPanelStart } from '../components/anchorPanel';
@@ -214,14 +216,17 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     return () => { current = false; };
   }, [manual, projectId]);
   const savedOrder = useMemo(() => (notesOrder?.projectId === projectId ? notesOrder.ids : []), [notesOrder, projectId]);
+  const [notesQuery, setNotesQuery] = useState('');
   const filteredAndSortedNotes = useMemo(() => {
-    const filtered = filterProjectNotes(notes, categoryFilter, 'active');
+    const wanted = notesQuery.trim().toLowerCase();
+    const filtered = filterProjectNotes(notes, categoryFilter, 'active').filter((n) => !wanted || `${n.title} ${n.content}`.toLowerCase().includes(wanted));
     const sorted = sortProjectNotes(filtered, preferences.sortBy, savedOrder);
     const top = new Set(kept.filter((k) => k.kind === 'note').map((k) => k.id));
     return [...sorted.filter((n) => top.has(n.id)), ...sorted.filter((n) => !top.has(n.id))];
-  }, [notes, categoryFilter, preferences.sortBy, savedOrder, kept]);
+  }, [notes, categoryFilter, preferences.sortBy, savedOrder, kept, notesQuery]);
+  useProvideHeaderSearch(subView === 'notes_list' && !showingRecentlyDeleted ? { label: 'Search Notes', testId: 'notes-search', value: notesQuery, onChange: setNotesQuery } : null);
   const isKept = (kind: ProjectKeptItem['kind'], id: string) => kept.some((k) => k.kind === kind && k.id === id);
-  const canReorderNotes = manual && Boolean(onSaveNotesOrder) && notesOrder?.projectId === projectId && filteredAndSortedNotes.length > 1;
+  const canReorderNotes = manual && !notesQuery.trim() && Boolean(onSaveNotesOrder) && notesOrder?.projectId === projectId && filteredAndSortedNotes.length > 1;
   const noteDrag = useItemDrag<string>();
   const noteKeys = useRowKeys<HTMLTableSectionElement>();
   /** Moves a Note to another Note's place in the full order, so a Category filter never loses the hidden Notes' places. */
@@ -905,42 +910,16 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
       >
         {renderConflictsPanel()}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 'var(--cw-space-2)'
-          }}
-        >
-          <h2 className="cw-page-title">{showingRecentlyDeleted ? 'Trash' : 'Notes'}</h2>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
-            {!showingRecentlyDeleted && canEdit ? (
-              <Button
-                variant="primary"
-                data-testid="notes-list-new-note-btn"
-                title={workspaceShortcutLabel('createNote')}
-                onClick={openNewNoteEditor}
-              >
-                + New Note
-              </Button>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Header controls: Categories ▾ · View ▾ · ⋯ */}
-        {!showingRecentlyDeleted ? (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 'var(--cw-space-2)'
-            }}
-          >
+        <PageHead level={2} title={showingRecentlyDeleted ? 'Trash' : 'Notes'} note={showingRecentlyDeleted ? 'Deleted Notes stay here for 30 days.' : 'Decisions, site observations and briefs. Everyone in the Project can read them.'}
+          tools={showingRecentlyDeleted ? (
+            <Button variant="secondary" onClick={() => setShowingRecentlyDeleted(false)}><ArrowLeft size={14} /> Notes</Button>
+          ) : (
+            <>
+              {canEdit ? (
+                <Button variant="primary" data-testid="notes-list-new-note-btn" title={workspaceShortcutLabel('createNote')} onClick={openNewNoteEditor}>
+                  + New Note
+                </Button>
+              ) : null}
             {/* Categories menu */}
             <div ref={categoryMenuRef} style={{ position: 'relative' }}>
               <Button
@@ -1101,9 +1080,6 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 </div>
               ) : null}
             </div>
-
-            {/* View ▾ and ⋯ overflow */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <div ref={viewMenuRef} style={{ position: 'relative' }}>
                 <Button
                   variant="secondary"
@@ -1184,18 +1160,8 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                   }
                 ]}
               />
-            </div>
-          </div>
-        ) : (
-          <div>
-            <Button
-              variant="secondary"
-              onClick={() => setShowingRecentlyDeleted(false)}
-            >
-              <ArrowLeft size={14} /> Notes
-            </Button>
-          </div>
-        )}
+            </>
+          )} />
 
         {untitledDraft && untitledDraft.projectId === projectId && canEdit ? (
           <div
@@ -1268,31 +1234,25 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           </div>
         ) : (
           /* Active Notes Table: Name · Category · Last edited */
-          <div
-            style={{
-              background: 'var(--cw-bg-surface)',
-              border: '1px solid var(--cw-border-subtle)',
-              borderRadius: 'var(--cw-radius-lg)',
-              overflow: 'hidden'
-            }}
-          >
+          <div>
             {notesOrderError ? (
               <div role="alert" style={{ padding: '8px 14px', fontSize: '13px', color: 'var(--cw-danger)' }}>{notesOrderError}</div>
             ) : null}
             {filteredAndSortedNotes.length === 0 ? (
               loadState !== 'ready' ? <ListStatus state={loadState} label="Notes" onRetry={onReload} />
+                : notesQuery.trim() ? <EmptyState title="No Note matches" description={`Nothing found for “${notesQuery.trim()}”.`} action={<Button onClick={() => setNotesQuery('')}>Clear search</Button>} />
                 : <EmptyState title={categoryFilter === 'all' ? 'No Notes yet' : 'No Notes in this Category'} description="Write down decisions, site observations and briefs. Everyone in the Project can read them."
                     action={canEdit ? <Button variant="primary" onClick={openNewNoteEditor}>New Note</Button> : undefined} />
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+              <table className="cw-list-table">
                 <thead>
-                  <tr style={{ borderBottom: '1px solid var(--cw-border-subtle)', textAlign: 'left' }}>
-                    <th style={{ padding: '10px 14px', fontWeight: 600 }}>Name</th>
+                  <tr>
+                    <th>Name</th>
                     {preferences.showCategory ? (
-                      <th style={{ padding: '10px 14px', fontWeight: 600 }}>Category</th>
+                      <th className="cw-wide-only" style={{ width: '20%' }}>Category</th>
                     ) : null}
                     {preferences.showLastEdited ? (
-                      <th style={{ padding: '10px 14px', fontWeight: 600 }}>Last edited</th>
+                      <th style={{ width: 120 }}>Last edited</th>
                     ) : null}
                     <th style={{ width: 48 }}><span className="cw-sr-only">Actions</span></th>
                   </tr>
@@ -1305,13 +1265,13 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                       data-row={note.id}
                       aria-label={note.title}
                       onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter') onOpenNote(note.id); }}
-                      style={{ borderBottom: '1px solid var(--cw-border-subtle)', cursor: 'pointer' }}
+                      style={{ cursor: 'pointer' }}
                       onClick={(e) => {
                         if (!(e.target as HTMLElement).closest('button')) onOpenNote(note.id);
                       }}
                       {...(canReorderNotes ? noteDrag.target(note.id, (dragged) => (dragged[0] !== note.id ? 'move' : null), (dragged) => moveNote(dragged[0]!, note.id)) : {})}
                     >
-                      <td style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <td><span className="cw-cell-line">
                         {canReorderNotes ? (
                           <MoveHandle label={note.title} drag={noteDrag.source(true, () => [note.id])}
                             onMove={(delta) => {
@@ -1326,15 +1286,15 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                           <span className="cw-note-line cw-note-line--row">{firstLine(note.content)}</span>
                         </span>
                         {isKept('note', note.id) ? <StatusPill tone="neutral">Kept at top</StatusPill> : null}
-                      </td>
+                      </span></td>
                       {preferences.showCategory ? (
-                        <td style={{ padding: '10px 14px', color: 'var(--cw-text-secondary)' }}>
+                        <td className="cw-wide-only" style={{ color: 'var(--cw-text-secondary)' }}>
                           {/* Blank Category cells remain blank; never repeat Uncategorised */}
                           {note.categoryName ?? ''}
                         </td>
                       ) : null}
                       {preferences.showLastEdited ? (
-                        <td style={{ padding: '10px 14px', color: 'var(--cw-text-secondary)' }}>
+                        <td style={{ color: 'var(--cw-text-secondary)' }}>
                           {formatSubduedDate(note.updatedAt)}
                         </td>
                       ) : null}

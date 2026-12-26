@@ -1,6 +1,7 @@
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button as AntButton, Checkbox, Input, Select } from 'antd';
 import { detectApplicationFromFileName, fileTypeOf, filterWorkSpaceFiles, sortWorkSpaceFiles } from '@cwos/domain';
+import { PageHead } from '../components/PageHead';
 import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
 import { anchorPanelStart } from '../components/anchorPanel';
@@ -1033,15 +1034,10 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      {page ? (
-        <div className="cw-mywork-head">
-          <div><h1>{page.title}</h1><p>{page.note}</p></div>
-          {!page.projects && addTools ? <div className="cw-mywork-tools">{addTools}</div> : null}
-        </div>
-      ) : null}
-      <div data-testid="ws-toolbar" className="cw-page-toolbar" role="toolbar" aria-label={`${areaName} tools`}>
-        {page ? page.switcher : addTools}
-        <ViewPanel plain align="start" ariaLabel="View" testId="ws-view" count={chips.length}>{(close) => (<>
+      <PageHead level={page ? 1 : 2} title={page?.title ?? 'Files'} note={page ? page.note : 'The folders and files of this Project. They stay in your own storage.'} toolsLabel={`${areaName} tools`} toolsTestId="ws-toolbar"
+        tools={<>
+        {page?.projects ? null : addTools}
+        <ViewPanel ariaLabel="View" testId="ws-view" count={chips.length}>{(close) => (<>
           <LayoutChoice value={preferences.viewMode} onChange={(viewMode) => onUpdatePreferences({ ...preferences, viewMode })} />
           <ViewChoice heading="Sort" value={preferences.sortBy} options={SORT_FIELDS.map((field) => ({ ...field, testId: `sort-${field.id}` }))} onChange={(by) => saveSort(by, preferences.sortDirection)} />
           <ViewChoice heading="Order" value={preferences.sortDirection} options={[{ id: 'asc', label: 'Ascending', testId: 'sort-asc' }, { id: 'desc', label: 'Descending', testId: 'sort-desc' }]} onChange={(direction) => saveSort(preferences.sortBy, direction)} />
@@ -1057,7 +1053,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           {canEditWorkSpace ? <Button data-testid="restore-hidden" disabled={isOffline} onClick={() => { close(); setRestoring({ showedBefore: includeHidden }); if (!includeHidden) onToggleIncludeHidden(true); }}>Restore Hidden Items…</Button> : null}
           <Button data-testid="reset-view" onClick={() => onUpdatePreferences({ ...(area === 'workspace' ? WORKSPACE_FILE_VIEW : DEFAULT_FILE_VIEW), expandedFolderKeys: otherKeys })}>Reset View</Button>
         </>)}</ViewPanel>
-        <PopoverMenu triggerLabel="⋯" triggerTestId="ws-more" align="start" menuWidth={270} ariaLabel={`More ${areaName} actions`} items={[
+        <PopoverMenu triggerLabel="⋯" triggerTestId="ws-more" menuWidth={270} ariaLabel={`More ${areaName} actions`} items={[
           ...(page && desktopApp && canEditWorkSpace ? [{ id: 'add-on-desktop', group: 'add', label: 'Add files in the desktop app…', icon: <ExternalSquare size={14} />, onSelect: () => setAddingOnDesktop(true) }] : []),
           { id: 'refresh', label: 'Refresh', icon: <RefreshIcon size={14} />, disabled: !onReload, onSelect: () => onReload?.() },
           ...(hasDesktopCompanion ? [{ id: 'open-current', group: 'folder', label: `Open Current Folder in ${FILE_MANAGER}`, icon: <ExternalSquare size={14} />, disabled: !current?.folderEntry, onSelect: () => void onShowInFolder(current!.folderEntry!) }] : []),
@@ -1067,7 +1063,9 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
             ...(area === 'workspace' ? [] : [{ id: 'show-hidden', group: 'hidden', label: includeHidden ? 'Do Not Show Hidden Items' : 'Show Hidden Items', icon: <PreviewIcon size={14} />, onSelect: () => onToggleIncludeHidden(!includeHidden) }])
           ] : [])
         ]} />
-      </div>
+        </>}>
+        {page?.switcher}
+      </PageHead>
       <FilterChips chips={chips} onClear={clearFilters} />
       {page?.projects ? <>{page.projects}<h2 className="cw-mywork-others">Others</h2></> : null}
 

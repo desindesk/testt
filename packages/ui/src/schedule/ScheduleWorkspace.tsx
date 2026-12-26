@@ -1,3 +1,4 @@
+import { PageHead } from '../components/PageHead';
 import { useItemDrag } from '../components/useItemDrag';
 import { formatDateTime, localDateTime } from '../components/dateTime';
 import { ChevronLeft, ChevronRight, RepeatIcon, WarningIcon } from '../components/Icons';
@@ -372,21 +373,36 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      {/* Header + Calendar / Reminders Tabs */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          {scope === 'project' ? <h2 className="cw-page-title">Schedule</h2> : <h1>Schedule</h1>}
-          {scope === 'project' && activeTab === 'calendar' && orientationSummary ? (
-            <p
-              data-testid="project-schedule-orientation"
-              style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}
-            >
-              {orientationSummary}
-            </p>
+      <PageHead level={scope === 'project' ? 2 : 1} title="Schedule" noteTestId={scope === 'project' ? 'project-schedule-orientation' : undefined}
+        note={scope === 'my_work' ? 'Your Events, Meetings and Reminders.' : activeTab === 'calendar' ? orientationSummary : null}
+        tools={<>
+          {canCreate && !isRestricted ? (
+            <PopoverMenu triggerLabel="+ New" triggerVariant="primary" ariaLabel="New Event, Meeting or Reminder" triggerTestId="schedule-new" menuWidth={270} items={[
+              { id: 'event', label: 'Event', note: 'Something at a time, such as a site visit', onSelect: () => openNewPopover('event') },
+              { id: 'meeting', label: 'Meeting', note: 'With people, an agenda and minutes', onSelect: () => openNewPopover('meeting') },
+              { id: 'reminder', label: 'Reminder', note: 'Tells you something when the time comes', onSelect: openNewReminder }
+            ]} />
           ) : null}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
+          {activeTab === 'calendar' ? (
+            <>
+              <ViewPanel label="Filter" ariaLabel="Calendar filters" testId="schedule-filter"
+                count={[typeFilter !== 'all', scope === 'my_work' && projectFilter, participantFilter, prefs.showCancelled, prefs.hideDeclined].filter(Boolean).length}>
+                <ViewSelect label="Type" value={typeFilter} onChange={(value) => setTypeFilter(value as 'all' | ScheduleItemKind)} options={[['all', 'All types'], ['event', 'Events'], ['meeting', 'Meetings']]} />
+                {scope === 'my_work' ? (
+                  <ViewSelect label="Project" value={projectFilter} onChange={setProjectFilter} options={[['', 'All Projects'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
+                ) : null}
+                {members.length > 0 || teams.length > 0 ? (
+                  <ViewSelect label="Participant" value={participantFilter} onChange={setParticipantFilter}
+                    options={[['', 'Everyone'], ...members.map((m) => [m.membershipId, m.displayName] as const), ...teams.map((t) => [t.teamId, `Team: ${t.name}`] as const)]} />
+                ) : null}
+                <Checkbox checked={prefs.showCancelled} onChange={(e) => void onUpdatePreferences({ showCancelled: e.target.checked })}>Show cancelled</Checkbox>
+                <Checkbox checked={prefs.hideDeclined} onChange={(e) => void onUpdatePreferences({ hideDeclined: e.target.checked })}>Hide declined</Checkbox>
+                <Button onClick={() => { setTypeFilter('all'); setProjectFilter(''); setParticipantFilter(''); if (prefs.showCancelled || prefs.hideDeclined) void onUpdatePreferences({ showCancelled: false, hideDeclined: false }); }}>Clear filters</Button>
+              </ViewPanel>
+              <PopoverMenu triggerLabel="⋯" ariaLabel="Schedule actions" items={[{ id: 'trash', label: 'Trash', disabled: isRestricted, onSelect: () => setDeletedOpen(true) }]} />
+            </>
+          ) : null}
+        </>}>
           <SegmentedControl
             ariaLabel="Schedule tabs"
             value={activeTab}
@@ -396,25 +412,8 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
               { id: 'reminders', label: 'Reminders' }
             ]}
           />
-          {canCreate && !isRestricted ? (
-            <PopoverMenu triggerLabel="+ New" triggerVariant="primary" ariaLabel="New Event, Meeting or Reminder" triggerTestId="schedule-new" menuWidth={270} items={[
-              { id: 'event', label: 'Event', note: 'Something at a time, such as a site visit', onSelect: () => openNewPopover('event') },
-              { id: 'meeting', label: 'Meeting', note: 'With people, an agenda and minutes', onSelect: () => openNewPopover('meeting') },
-              { id: 'reminder', label: 'Reminder', note: 'Tells you something when the time comes', onSelect: openNewReminder }
-            ]} />
-          ) : null}
-        </div>
-      </div>
-
-      {activeTab === 'reminders' ? (
-        <RemindersPanel
-          reminders={reminders} loadState={loadState} onReload={onReload} canCreate={canCreate} isRestricted={isRestricted} people={people} projects={projects}
-          fixedProjectId={scope === 'project' ? (currentProjectId ?? null) : null} actions={reminderActions} creating={creatingReminder} onCreatingChange={setCreatingReminder}
-        />
-      ) : (
-        <>
-          {/* Calendar Toolbar: Today · Prev/Next · Range · Month/Week/Agenda · Filters · + New */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '13px' }}>
+        {activeTab === 'calendar' ? (
+          <>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <Button
                 variant="secondary"
@@ -440,8 +439,6 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                 {rangeLabel}
               </span>
             </div>
-
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}>
               <SegmentedControl
                 mode="group"
                 ariaLabel="Calendar view"
@@ -453,25 +450,17 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                   { id: 'agenda', label: 'Agenda', testId: 'calendar-view-agenda' }
                 ]}
               />
+          </>
+        ) : null}
+      </PageHead>
 
-              <ViewPanel label="Filter" ariaLabel="Calendar filters" testId="schedule-filter"
-                count={[typeFilter !== 'all', scope === 'my_work' && projectFilter, participantFilter, prefs.showCancelled, prefs.hideDeclined].filter(Boolean).length}>
-                <ViewSelect label="Type" value={typeFilter} onChange={(value) => setTypeFilter(value as 'all' | ScheduleItemKind)} options={[['all', 'All types'], ['event', 'Events'], ['meeting', 'Meetings']]} />
-                {scope === 'my_work' ? (
-                  <ViewSelect label="Project" value={projectFilter} onChange={setProjectFilter} options={[['', 'All Projects'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
-                ) : null}
-                {members.length > 0 || teams.length > 0 ? (
-                  <ViewSelect label="Participant" value={participantFilter} onChange={setParticipantFilter}
-                    options={[['', 'Everyone'], ...members.map((m) => [m.membershipId, m.displayName] as const), ...teams.map((t) => [t.teamId, `Team: ${t.name}`] as const)]} />
-                ) : null}
-                <Checkbox checked={prefs.showCancelled} onChange={(e) => void onUpdatePreferences({ showCancelled: e.target.checked })}>Show cancelled</Checkbox>
-                <Checkbox checked={prefs.hideDeclined} onChange={(e) => void onUpdatePreferences({ hideDeclined: e.target.checked })}>Hide declined</Checkbox>
-                <Button onClick={() => { setTypeFilter('all'); setProjectFilter(''); setParticipantFilter(''); if (prefs.showCancelled || prefs.hideDeclined) void onUpdatePreferences({ showCancelled: false, hideDeclined: false }); }}>Clear filters</Button>
-              </ViewPanel>
-              <PopoverMenu triggerLabel="⋯" ariaLabel="Schedule actions" items={[{ id: 'trash', label: 'Trash', disabled: isRestricted, onSelect: () => setDeletedOpen(true) }]} />
-            </div>
-          </div>
-
+      {activeTab === 'reminders' ? (
+        <RemindersPanel
+          reminders={reminders} loadState={loadState} onReload={onReload} canCreate={canCreate} isRestricted={isRestricted} people={people} projects={projects}
+          fixedProjectId={scope === 'project' ? (currentProjectId ?? null) : null} actions={reminderActions} creating={creatingReminder} onCreatingChange={setCreatingReminder}
+        />
+      ) : (
+        <>
           {errorBanner ? (
             <SemanticBanner tone="error" announce title={errorBanner} />
           ) : null}
@@ -491,14 +480,16 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                     <EmptyState title="Nothing scheduled" description="Events and Meetings you can see appear here." action={canCreate && !isRestricted ? <Button variant="primary" onClick={() => openNewPopover('event')}>New Event</Button> : undefined} />
                   ) : (
                     agendaGroups.map((grp) => (
-                      <div key={grp.date} style={{ border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-md)', padding: '10px 12px', background: 'var(--cw-bg-surface)' }}>
-                        <h2 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-strong)' }}>
+                      <div key={grp.date} className="cw-list-part">
+                        <h2>
                           {dayHeading(grp.date, todayIso)}
                         </h2>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <div className="cw-person-list">
                           {grp.items.map((item) => (
                             <div
                               key={item.id}
+                              className="cw-person-row"
+                              data-open={selectedItemId === item.id}
                               role="button"
                               tabIndex={0}
                               onClick={() => {
@@ -509,18 +500,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                   select(item.id);
                                 }
                               }}
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                padding: '8px 10px',
-                                borderRadius: 'var(--cw-radius-sm)',
-                                border: `1px solid ${selectedItemId === item.id ? 'var(--cw-selection-border)' : 'var(--cw-border-subtle)'}`,
-                                background: selectedItemId === item.id ? 'var(--cw-selection-bg)' : 'var(--cw-bg-daylight)',
-                                cursor: 'pointer',
-                                fontSize: '13px',
-                                textDecoration: item.status === 'cancelled' ? 'line-through' : 'none'
-                              }}
+                              style={{ justifyContent: 'space-between', textDecoration: item.status === 'cancelled' ? 'line-through' : 'none' }}
                             >
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                 <span style={{ color: 'var(--cw-text-secondary)' }}>

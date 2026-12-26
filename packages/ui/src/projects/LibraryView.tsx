@@ -1,3 +1,4 @@
+import { PageHead } from '../components/PageHead';
 import { useFileDrop } from '../components/useFileDrop';
 import { useRowKeys } from '../components/useRowKeys';
 import { useNarrow } from '../components/useNarrow';
@@ -248,7 +249,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return all;
   }, [tree]);
   const byId = (id: string | null | undefined) => (id ? nodeById.get(id)?.entry : undefined);
-  const inside = libraryTrail(tree, { folder: folderId, item: focusId }).at(-1) ?? onlyLibraryFolder(tree);
+  const only = onlyLibraryFolder(tree);
+  const inside = libraryTrail(tree, { folder: folderId, item: focusId }).at(-1) ?? only;
   const missing = Boolean(folderId && !nodeById.has(folderId) && entries.length > 0);
   const searching = Boolean(searchQuery.trim());
   useProvideHeaderSearch({ label: `Search ${heading}`, value: searchQuery, testId: 'library-search-input', onChange: setSearchQuery });
@@ -570,20 +572,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const menuEntry = byId(contextMenu?.entry.inclusionId);
   const details = byId(detailsId);
-  const Title = scope === 'organisation_library' ? 'h1' : 'h2';
 
   return (
     <div
       data-testid={scope === 'organisation_library' ? 'org-library-view' : 'project-library-view'}
-      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
-      <div className="cw-page-toolbar cw-lib-head">
-        <Title className="cw-page-title">{heading}</Title>
+      <PageHead level={scope === 'organisation_library' ? 1 : 2} title={heading} toolsLabel={`${heading} tools`}
+        note={<>{scope === 'project_library' ? 'Only for this Project. What the whole studio reuses is in Library, in the sidebar.' : 'Files the whole studio reuses, such as standards and templates.'}{!folderId && only ? <> From the folder <strong>{only.entry.displayName}</strong>.</> : null}</>}
+        tools={<>
         {canManageSection ? (
           <AddFilesButton primary testId="library-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
             more={[{ id: 'new-folder', group: 'new', label: inside ? `New Folder in ${inside.entry.displayName}` : 'New Folder', onSelect: () => setNewFolder({ parent: inside && isReachable(inside.entry) ? inside.entry : null }) }]} />
         ) : null}
-        <ViewPanel plain align="start" ariaLabel="View" testId="library-view-btn">
+        {needsAttention.count > 0 ? (
+          <Button variant={needsAttentionActive ? 'primary' : 'secondary'} data-testid="library-needs-attention-btn" onClick={() => setNeedsAttentionActive((v) => !v)}>Needs Attention ({needsAttention.count})</Button>
+        ) : null}
+        <ViewPanel ariaLabel="View" testId="library-view-btn">
           <LayoutChoice value={gallery ? 'tiles' : 'details'} onChange={(mode) => void onUpdatePreferences({ layout: mode === 'tiles' ? 'gallery' : 'list' })} />
           <ViewChoice heading="Sort" value={preferences.sortBy} options={SORTS.map((sort) => ({ ...sort, testId: `sort-${sort.id}` }))} onChange={(sortBy) => void onUpdatePreferences({ sortBy })} />
           <div className="cw-view-group">
@@ -592,13 +597,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             {canManageSection ? <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReload(e.target.checked); }}>Hidden items</Checkbox> : null}
           </div>
         </ViewPanel>
-        {canManageSection ? <PopoverMenu triggerLabel="⋯" align="start" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
-        {needsAttention.count > 0 ? (
-          <Button variant={needsAttentionActive ? 'primary' : 'secondary'} data-testid="library-needs-attention-btn" onClick={() => setNeedsAttentionActive((v) => !v)}>Needs Attention ({needsAttention.count})</Button>
-        ) : null}
+        {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+        </>}>
         {isOffline ? <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill> : null}
-      </div>
-      {scope === 'project_library' ? <p className="cw-note" style={{ margin: 0 }}>Only for this Project. What the whole studio reuses is in Library, in the top bar.</p> : null}
+      </PageHead>
 
       <PartlyReadNote sources={connections} />
       <FileProblems message={feedbackError} failures={failures} onDismiss={() => { setFeedbackError(null); setFailures(null); }} />

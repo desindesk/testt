@@ -22,6 +22,7 @@ export * from './components/useRowKeys';
 export * from './components/DateInput';
 export * from './components/SelectionBar';
 export * from './components/ViewPanel';
+export * from './components/PageHead';
 export * from './components/useRemembered';
 export * from './components/PinRecords';
 export * from './components/SegmentedControl';

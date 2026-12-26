@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { PageHead } from '../components/PageHead';
 import { LearnMore } from '../components/LearnMore';
 import { Button } from '../components/Button';
 import { CloseIcon, ChevronIcon } from '../components/Icons';
@@ -137,24 +138,9 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 'var(--cw-space-3)'
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600 }}>Project Team</h2>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Who works on {projectName}, and what they may do. <LearnMore topic="people_permissions" about="access" />
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+      <PageHead level={2} title="Project Team" note={<>Who works on {projectName}, and what they may do. <LearnMore topic="people_permissions" about="access" /></>}
+        tools={<>
           {isFull ? (
             <>
               <Button
@@ -205,8 +191,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
               Manage Project Access
             </Button>
           ) : null}
-        </div>
-      </div>
+        </>} />
 
       {localError ? (
         <div
@@ -224,11 +209,8 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         </div>
       ) : null}
 
-      <section aria-label="Project Team Members" data-testid="project-team-members-section">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: '10px' }}>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Members</h3>
-          <StatusPill tone="neutral">{data.members.length}</StatusPill>
-        </div>
+      <section aria-label="Project Team Members" className="cw-list-part" data-testid="project-team-members-section">
+        <h3>Members ({data.members.length})</h3>
 
         {data.members.length === 0 ? (
           <ContextualState
@@ -237,24 +219,15 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             message="Choose Add Members to bring people of your Organisation into this Project."
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+          <div className="cw-person-list">
             {data.members.map((member) => (
               <div
                 key={member.membershipId}
                 data-testid={`project-team-member-${member.membershipId}`}
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '10px',
-                  padding: '10px 12px',
-                  borderRadius: 'var(--cw-radius-md)',
-                  border: '1px solid var(--cw-border-subtle)',
-                  background: 'var(--cw-bg-surface)'
-                }}
+                className="cw-person-row"
+                style={{ justifyContent: 'space-between' }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0, overflowWrap: 'anywhere' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: '14px' }}>{member.displayName}</strong>
                     <StatusPill tone="neutral">{ACCESS_LABELS[member.effectiveAccess]}</StatusPill>
@@ -288,11 +261,8 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         )}
       </section>
 
-      <section aria-label="Linked Organisation Teams" data-testid="project-team-linked-teams-section">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: '10px' }}>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Teams</h3>
-          <StatusPill tone="neutral">{data.linkedTeams.length}</StatusPill>
-        </div>
+      <section aria-label="Linked Organisation Teams" className="cw-list-part" data-testid="project-team-linked-teams-section">
+        <h3>Teams ({data.linkedTeams.length})</h3>
 
         {data.linkedTeams.length === 0 ? (
           <ContextualState
@@ -301,22 +271,15 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
             message="Choose Add Team to give a whole Team access at once."
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+          <div className="cw-person-list">
             {data.linkedTeams.map((team) => {
               const isOpen = expandedTeams[team.teamId] ?? false;
               return (
                 <div
                   key={team.teamId}
                   data-testid={`project-linked-team-${team.teamId}`}
-                  style={{
-                    borderRadius: 'var(--cw-radius-md)',
-                    border: '1px solid var(--cw-border-subtle)',
-                    background: 'var(--cw-bg-surface)',
-                    padding: '10px 12px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 'var(--cw-space-2)'
-                  }}
+                  className="cw-person-row"
+                  style={{ flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center' }}
                 >
                   <div
                     style={{
@@ -410,12 +373,9 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       </section>
 
       {data.groups.length > 0 ? (
-        <section aria-label="Project Groups" data-testid="project-team-groups-section">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: '6px' }}>
-            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Groups</h3>
-            <StatusPill tone="neutral">{data.groups.length}</StatusPill>
-          </div>
-          <p style={{ margin: '0 0 10px', fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
+        <section aria-label="Project Groups" className="cw-list-part" data-testid="project-team-groups-section">
+          <h3>Groups ({data.groups.length})</h3>
+          <p className="cw-note">
             Groups sort the people of this Project. They change nobody's access.
           </p>
 
