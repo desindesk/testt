@@ -115,8 +115,8 @@ async function samplesFor(apiUrl: string, sessionToken: string, at: FoundStudio 
   let shared: string | null = null;
   if (process.platform === 'win32') {
     const { share } = (await fetch(`${apiUrl}/v1/demo/share`, { headers: { Authorization: `Bearer ${sessionToken}` } }).then((r) => r.json()).catch(() => ({ share: null }))) as { share: { host: string; account: string; password: string } | null };
-    if (!at || at.address === '127.0.0.1') shared = (await readShare(shareFile())) ? SHARED_FOLDER : null;
-    else if (share) {
+    if (await readShare(shareFile())) shared = SHARED_FOLDER;
+    else if (at && share) {
       shared = await openShare(at.address, share).catch((cause: Error) => {
         void dialog.showMessageBox({ type: 'warning', message: `The shared folder of ${at.name} cannot be opened`, detail: `Files of Projects cannot be opened on this computer now. Check that both computers are on the same private network, then sign in again.\n\n${cause.message}` });
         return `\\\\${at.address}\\Populate CWOS`;

@@ -180,10 +180,10 @@ const shot = async ({ page }, name) => { await page.waitForTimeout(700); await p
           await one.electron.evaluate(({ shell }) => { shell.openPath = async (file) => { globalThis.openedFile = file; return ''; }; });
           let file = '';
           for (const until = Date.now() + 60_000; !file.startsWith('\\\\'); await one.page.waitForTimeout(1500)) {
-            if (Date.now() > until) throw new Error(`${computer} did not open the shared file: ${file}`);
+            if (Date.now() > until) throw new Error(`${computer} did not open the shared file: ${file} ${(await one.page.locator('body').innerText()).slice(-500)}`);
             await one.page.getByText('Design brief.docx').first().dblclick();
             await one.page.waitForTimeout(800);
-            file = (await one.electron.evaluate(() => globalThis.openedFile)) ?? '';
+            file = (await one.electron.evaluate(() => { const last = globalThis.openedFile; globalThis.openedFile = ''; return last; })) ?? '';
           }
           // In Explorer, too: this process is on the same computer, so it has the same connection.
           assert.equal(fs.readdirSync(path.dirname(file)).includes('05 Fees'), seesFees, `${computer} in Explorer`);
