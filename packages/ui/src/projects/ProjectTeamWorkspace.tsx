@@ -5,6 +5,7 @@ import { Button } from '../components/Button';
 import { CloseIcon, ChevronIcon } from '../components/Icons';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { Avatar } from '../chat/ChatParts';
 import { ContextualState } from '../components/StructureAndForms';
 import {
   ProjectGroupView,
@@ -131,7 +132,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
     try {
       await fn();
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Operation failed');
+      setLocalError(err instanceof Error ? err.message : 'That did not work. Try again.');
     } finally {
       setBusy(false);
     }
@@ -215,8 +216,8 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         {data.members.length === 0 ? (
           <ContextualState
             kind="empty"
-            title="Nobody added yet"
-            message="Choose Add Members to bring people of your Organisation into this Project."
+            title={data.linkedTeams.length ? 'Nobody added one by one' : 'Nobody added yet'}
+            message={data.linkedTeams.length ? 'The people of the Teams below can open this Project. Choose Add Members for anyone else.' : 'Choose Add Members to bring people of your Organisation into this Project.'}
           />
         ) : (
           <div className="cw-person-list">
@@ -227,7 +228,8 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                 className="cw-person-row"
                 style={{ justifyContent: 'space-between' }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0, overflowWrap: 'anywhere' }}>
+                <Avatar name={member.displayName} size={32} />
+                <div style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: '4px', minWidth: 0, overflowWrap: 'anywhere' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: '14px' }}>{member.displayName}</strong>
                     <StatusPill tone="neutral">{ACCESS_LABELS[member.effectiveAccess]}</StatusPill>
@@ -235,7 +237,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                   <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                     {member.email ? <span>{member.email}</span> : null}
                     {member.orgTeams.length > 0 ? (
-                      <span>Org Teams: {member.orgTeams.map((t) => t.name).join(', ')}</span>
+                      <span>{member.orgTeams.length === 1 ? 'Team' : 'Teams'}: {member.orgTeams.map((t) => t.name).join(', ')}</span>
                     ) : null}
                   </div>
                 </div>
@@ -313,7 +315,8 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       <StatusPill tone="neutral">
                         {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}
                       </StatusPill>
-                      <StatusPill tone="accent">{ACCESS_LABELS[team.level]}</StatusPill>
+                      {/* Who may change it sees it in the field beside this. */}
+                      {isFull ? null : <StatusPill tone="accent">{ACCESS_LABELS[team.level]}</StatusPill>}
                     </button>
 
                     {isFull ? (
@@ -353,7 +356,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                     >
                       {team.members.length === 0 ? (
                         <span style={{ fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-                          No active members in this Organisation Team.
+                          Nobody is in this Team right now.
                         </span>
                       ) : (
                         team.members.map((tm) => (
@@ -702,7 +705,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                 </div>
 
                 {row.isOrgAdminOrOwner ? (
-                  <StatusPill tone="accent">Full Access (Org {row.orgRole})</StatusPill>
+                  <StatusPill tone="accent">Full Access ({row.orgRole === 'owner' ? 'Owner' : 'Admin'})</StatusPill>
                 ) : (
                   <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                     <Select
@@ -721,10 +724,10 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       }}
                       style={{ minWidth: 120 }}
                     >
-                      <Select.Option value="none">Nothing set for this person (now: {ACCESS_LABELS[row.effectiveAccess]})</Select.Option>
-                      <Select.Option value="view">Direct: View</Select.Option>
-                      <Select.Option value="edit">Direct: Edit</Select.Option>
-                      <Select.Option value="full">Direct: Full Access</Select.Option>
+                      <Select.Option value="none">{row.directGrantLevel ? 'Nothing for this person' : row.effectiveAccess === 'none' ? 'No access' : `${ACCESS_LABELS[row.effectiveAccess]}, through their Team`}</Select.Option>
+                      <Select.Option value="view">View</Select.Option>
+                      <Select.Option value="edit">Edit</Select.Option>
+                      <Select.Option value="full">Full Access</Select.Option>
                     </Select>
                   </div>
                 )}

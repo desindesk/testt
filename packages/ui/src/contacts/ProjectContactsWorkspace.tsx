@@ -165,7 +165,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         <ChatMark kind={item.contactKind === 'person' ? 'direct' : 'company'} name={item.name} size={32} />
         <div style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: '2px', minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <AntButton type="text" onClick={() => onOpenContactDetails(item.contactKind, item.contactId)}>
+            <AntButton type="text" style={{ height: 'auto', padding: 0, whiteSpace: 'normal', textAlign: 'start' }} onClick={() => onOpenContactDetails(item.contactKind, item.contactId)}>
               {item.name}
             </AntButton>
             {item.contactLifecycle === 'archived' ? <StatusPill tone="neutral">Archived</StatusPill> : null}
@@ -274,7 +274,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
             <ListStatus state={loadState} label="People" onRetry={onReload} />
           ) : filtered.people.length === 0 ? (
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No external People added to this Project yet.
+              Nobody from outside your studio yet, such as the client or an engineer.
             </p>
           ) : (
             <div className="cw-person-list">
@@ -296,7 +296,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
             <ListStatus state={loadState} label="Companies" onRetry={onReload} />
           ) : filtered.companies.length === 0 ? (
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              No external Companies added to this Project yet.
+              No Company yet, such as the builder.
             </p>
           ) : (
             <div className="cw-person-list">

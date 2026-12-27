@@ -218,7 +218,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // Manage Project Access -> give Member B direct Edit WITHOUT adding Member B to Project Team; verify Owner cannot be lowered!
     await page.getByTestId('manage-project-access-btn').click();
     const memBRow = page.getByTestId(`project-access-row-${memB.membershipId}`);
-    await chooseOption(page, memBRow.getByRole('combobox'), 'Direct: Edit');
+    await chooseOption(page, memBRow.getByRole('combobox'), 'Edit');
     await expect(page.getByTestId('manage-project-access-btn')).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
     await expect(page.getByTestId('project-team-members-section')).not.toContainText('member.b@atelier.test');

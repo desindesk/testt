@@ -163,10 +163,10 @@ export interface PeopleWorkspaceActions {
   listManageMembers: (q?: string) => Promise<{ members: ManageMemberItem[] }>;
   listManageInvitations: (q?: string) => Promise<{ invitations: ManageInvitationItem[] }>;
   listFormerMembers: (q?: string) => Promise<{ formerMembers: FormerMemberItem[] }>;
-  inviteMember: (email: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean }>;
-  resendInvitation: (inviteId: string) => Promise<{ invitationId: string; resent: true }>;
+  inviteMember: (email: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }>;
+  resendInvitation: (inviteId: string) => Promise<{ invitationId: string; resent: true; emailOff?: boolean }>;
   cancelInvitation: (inviteId: string) => Promise<{ invitationId: string; cancelled: true }>;
-  reinviteFormerMember: (membershipId: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean }>;
+  reinviteFormerMember: (membershipId: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }>;
   changeMemberRole: (membershipId: string, role: 'member' | 'admin') => Promise<{ membershipId: string; role: 'member' | 'admin' }>;
   previewOffboarding: (membershipId: string) => Promise<OffboardingImpactSummaryView>;
   offboardMember: (membershipId: string) => Promise<{ offboarded: true; nextGeneration: number }>;

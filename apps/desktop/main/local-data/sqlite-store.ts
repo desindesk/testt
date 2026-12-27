@@ -1462,7 +1462,7 @@ export class LocalSqliteStore {
       | { op_id: string; record_kind: string; record_id: string; encrypted_payload: string }
       | undefined;
     if (!qRow) {
-      throw new DomainError('NOT_FOUND', 'Quarantined operation not found');
+      throw new DomainError('NOT_FOUND', 'This change is not on this computer any more.');
     }
 
     const envelope = JSON.parse(
@@ -1472,7 +1472,7 @@ export class LocalSqliteStore {
     if (envelope.activationGeneration !== session.activationGeneration) {
       throw new DomainError(
         'FORBIDDEN',
-        'Membership generation changed since draft creation; stale offline edit remains quarantined'
+        'You left this Organisation and came back since then, so the change cannot be sent. Make it once more.'
       );
     }
 

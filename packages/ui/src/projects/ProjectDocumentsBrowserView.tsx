@@ -9,7 +9,8 @@ import { ABOUT_DOCUMENTS, AddFilesButton, type DesktopApp,
   cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
-import { ChevronIcon, FileIcon, FolderIcon } from '../components/Icons';
+import { ChevronIcon } from '../components/Icons';
+import { FileTypeIcon, FolderMark } from '../explorer/Explorer';
 import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -558,6 +559,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
   const dragSelection = (entry: ProjectDocumentEntry) =>
     selectedIds.has(entry.inclusionId) ? entries.filter((item) => selectedIds.has(item.inclusionId) && isReachable(item)) : [entry];
 
+  const countFiles = (node: ProjectDocumentTreeNode): number => node.children.reduce((sum, child) => sum + (child.entry.isDirectory ? countFiles(child) : 1), 0);
+  const filesText = (node: ProjectDocumentTreeNode) => { const count = countFiles(node); return count === 1 ? '1 file' : `${count} files`; };
+
   const renderNode = (node: ProjectDocumentTreeNode): React.ReactNode => {
     const { entry } = node;
     const isExpanded = entry.isDirectory && expandedKeys.has(node.key);
@@ -568,7 +572,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     return (
       <div key={node.key} data-testid={`doc-node-${entry.inclusionId}`}>
         <div
-          className="cw-pinnable-row cw-virtual-row"
+          className="cw-pinnable-row cw-virtual-row cw-doc-row"
           role="treeitem"
           aria-level={node.depth + 1}
           aria-label={entry.displayName}
@@ -626,11 +630,8 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '8px',
-            padding: '7px 10px',
-            paddingLeft: `${10 + node.depth * 20}px`,
-            borderRadius: 'var(--cw-radius-sm)',
-            background: isSelected ? 'var(--cw-selection-bg)' : 'transparent',
-            border: '1px solid transparent',
+            padding: '4px 8px',
+            paddingLeft: `${8 + node.depth * 20}px`,
             opacity: entry.hiddenFromSection ? 0.6 : 1,
             cursor: 'pointer',
             userSelect: 'none'
@@ -638,19 +639,19 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
             {entry.isDirectory ? (
-              <AntButton type="text" aria-label={isExpanded ? `Collapse ${entry.displayName}` : `Expand ${entry.displayName}`} onClick={(e) => {
+              <AntButton type="text" className="cw-fold" aria-label={isExpanded ? `Collapse ${entry.displayName}` : `Expand ${entry.displayName}`} onClick={(e) => {
                   e.stopPropagation();
                   toggleFolder(node.key);
                 }}>
                 <ChevronIcon expanded={isExpanded} size={12} />
               </AntButton>
             ) : (
-              <span style={{ width: '16px', display: 'inline-block' }} aria-hidden="true" />
+              <span style={{ width: '24px', flex: 'none' }} aria-hidden="true" />
             )}
-            {entry.isDirectory ? <FolderIcon size={16} /> : <FileIcon size={16} />}
+            {entry.isDirectory ? <FolderMark /> : <FileTypeIcon name={entry.displayName} />}
             <span
               style={{
-                fontSize: '14px',
+                fontSize: '13px',
                 fontWeight: entry.isDirectory ? 600 : 400,
                 color: 'var(--cw-text-primary)',
                 overflow: 'hidden',
@@ -675,6 +676,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             onClick={(e) => e.stopPropagation()}
             style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}
           >
+            {entry.isDirectory ? <span className="cw-quiet" style={{ fontSize: '12px', marginInlineEnd: '8px' }}>{filesText(node)}</span> : null}
             {canPinEntry(entry) && onTogglePinEntry ? (
               <PinToggle
                 pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))}
@@ -700,8 +702,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             {node.children.length === 0 ? (
               <div
                 style={{
-                  padding: '6px 10px',
-                  paddingLeft: `${34 + (node.depth + 1) * 20}px`,
+                  padding: '10px 8px',
+                  paddingLeft: `${40 + (node.depth + 1) * 20}px`,
+                  borderBottom: '1px solid var(--cw-border-subtle)',
                   fontSize: '12px',
                   color: 'var(--cw-text-secondary)'
                 }}
@@ -826,15 +829,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         aria-label="Documents"
         {...keys}
         data-testid="documents-tree"
-        style={{
-          background: 'var(--cw-bg-surface)',
-          border: '1px solid var(--cw-border-subtle)',
-          borderRadius: 'var(--cw-radius-lg)',
-          padding: 'var(--cw-space-3)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '2px'
-        }}
+        className="cw-person-list"
       >
         {entries.length === 0 && loadState !== 'ready' ? (
           <ListStatus state={loadState} label="Project Documents" columns={2} onRetry={onReload} />

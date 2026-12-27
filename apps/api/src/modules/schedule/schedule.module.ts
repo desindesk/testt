@@ -147,6 +147,10 @@ function formatWhen(row: RawScheduleRow): string {
   return `${start.date} ${start.time}–${localDateTimeInZone(row.ends_at, row.timezone).time} (${row.timezone})`;
 }
 
+/** The same for a guest, who reads it in an email or on the answer page and not in the app: `Thu 31 Dec 2026, 08:30–10:00 (Asia/Kolkata)`. */
+const guestWhen = (row: RawScheduleRow): string => formatWhen(row).replace(/(\d{4}-\d{2}-\d{2})( (?=\d))?/g, (_, day: string, time?: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(',', '') + (time ? ', ' : ''));
+
 function computeRelativeReminderAt(startsAtIso: string, offsetMinutes: number): string {
   const ms = Date.parse(startsAtIso);
   return new Date(ms + offsetMinutes * 60_000).toISOString();
@@ -1146,7 +1150,7 @@ export class ScheduleService {
           topic: kind === 'cancel' ? 'schedule.itip.cancel' : 'schedule.itip.request',
           idempotencyKey: `${opId}:${email}`,
           payload: {
-            scheduleItemId: itemId, participantIds: mine.map((row) => row.id), recipientEmail: email, title: cur.title, when, seriesText: wholeSeries ? `${rows.length} dates` : null,
+            scheduleItemId: itemId, participantIds: mine.map((row) => row.id), recipientEmail: email, title: cur.title, when: `${guestWhen(cur)}${cur.location ? ` · ${cur.location}` : ''}`, seriesText: wholeSeries ? `${rows.length} dates` : null,
             organiser: cur.organizer_display_name, organiserEmail: cur.organizer_email, isUpdate: kind === 'update', rsvpToken: kind === 'cancel' ? null : token,
             icalUid: seriesUid(first), sequence: nextSequence, ics
           }
@@ -1268,7 +1272,7 @@ export class ScheduleService {
     const answer = row.rsvp_status === 'accepted' || row.rsvp_status === 'tentative' || row.rsvp_status === 'declined' ? row.rsvp_status : null;
     return {
       title: item.title, location: item.location, organiser: item.organizer_display_name, answer,
-      when: Number(row.dates) > 1 ? `${row.dates} dates, first ${formatWhen(item)}` : formatWhen(item)
+      when: Number(row.dates) > 1 ? `${row.dates} dates, first ${guestWhen(item)}` : guestWhen(item)
     };
   }
 

@@ -22,12 +22,12 @@ export async function validateAndPrepareImageFile(file: File, small = false): Pr
 
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Unable to read the selected image file.'));
+    reader.onerror = () => reject(new Error('This picture could not be read. Choose another one.'));
     reader.onload = () => {
       if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
         resolve(reader.result);
       } else {
-        reject(new Error('Unable to decode the selected image file.'));
+        reject(new Error('This picture could not be read. Choose another one.'));
       }
     };
     reader.readAsDataURL(file);
@@ -123,7 +123,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
       const prepared = await validateAndPrepareImageFile(file);
       setStagedUrl(prepared);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to load the selected image.');
+      setErrorMsg(err instanceof Error ? err.message : 'This picture could not be opened. Choose another one.');
     } finally {
       setProcessingFile(false);
     }

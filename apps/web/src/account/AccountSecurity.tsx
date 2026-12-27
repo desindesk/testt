@@ -220,13 +220,13 @@ export const AccountSecurity: React.FC<{
         <Button variant="secondary" disabled={isOffline} onClick={props.onOpenPersonalExport}>Export My Data</Button>
       </section>
 
-      <section style={{ ...settingsCard, borderColor: 'var(--cw-danger-border)' }} aria-labelledby="acct-manage">
+      <section style={props.isPrimaryOwner ? settingsCard : { ...settingsCard, borderColor: 'var(--cw-danger-border)' }} aria-labelledby="acct-manage">
         <h2 id="acct-manage" style={{ margin: 0, fontSize: '15px' }}>Account management</h2>
         <div><strong>Role:</strong> {props.roleLabel}</div>
         {props.isPrimaryOwner ? (
           <>
             <div>You are the Primary Owner. Transfer that role before you leave the Organisation or delete your account.</div>
-            <Button variant="secondary" onClick={props.onOpenOwnership}>Open Organisation Management</Button>
+            <Button variant="secondary" onClick={props.onOpenOwnership}>Open Ownership</Button>
           </>
         ) : (
           <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>

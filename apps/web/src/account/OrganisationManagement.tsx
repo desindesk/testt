@@ -14,7 +14,7 @@ type Pending =
   | { kind: 'demote' | 'remove'; membershipId: string; name: string }
   | { kind: 'step-down' | 'delete' };
 
-/** Organisation Settings, Organisation Management: Owners only (UX §10.5, §10.6). */
+/** Organisation Settings, Ownership (Organisation Management in the specification): Owners only (UX §10.5, §10.6). */
 export const OrganisationManagement: React.FC<{
   orgId: string;
   orgName: string;
@@ -97,7 +97,7 @@ export const OrganisationManagement: React.FC<{
       optionFilterProp="label"
       aria-label={label}
       placeholder="Choose a Member"
-      style={{ minWidth: 'min(260px, 100%)' }}
+      style={{ flex: '0 1 340px', minWidth: 0 }}
       disabled={disabled}
       value={value ?? undefined}
       onChange={onChange}
@@ -131,7 +131,7 @@ export const OrganisationManagement: React.FC<{
             Waiting for {request.targetDisplayName} to accept {request.requestKind === 'add_owner' ? 'the Owner role' : 'Primary Ownership'}, until {formatDate(request.expiresAt)}.
           </div>
         ))}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', width: '100%', gap: 'var(--cw-space-2)' }}>
           {choose(newOwner, setNewOwner, 'New Owner', isOwner)}
           <Button variant="secondary" disabled={disabled || !newOwner} onClick={() => setPending({ kind: 'add', membershipId: newOwner!, name: nameOf(newOwner!) })}>Add Owner</Button>
         </div>
@@ -147,7 +147,7 @@ export const OrganisationManagement: React.FC<{
         <section style={settingsCard} aria-labelledby="own-transfer">
           <h2 id="own-transfer" style={{ margin: 0, fontSize: '15px' }}>Transfer Primary Ownership</h2>
           <div style={muted}>There is always exactly one Primary Owner. Only they can remove other Owners or delete the Organisation. After a transfer you stay an Owner.</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', width: '100%', gap: 'var(--cw-space-2)' }}>
             {choose(successor, setSuccessor, 'New Primary Owner', (id) => id === membershipId)}
             <Button variant="secondary" disabled={disabled || !successor || transferPending} onClick={() => setPending({ kind: 'transfer', membershipId: successor!, name: nameOf(successor!) })}>Transfer</Button>
           </div>

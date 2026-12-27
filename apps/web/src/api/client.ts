@@ -459,14 +459,14 @@ export const webApiClient = {
   inviteMember(
     orgId: string,
     email: string
-  ): Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean }> {
+  ): Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }> {
     return apiFetch(`/v1/orgs/${encodeURIComponent(orgId)}/invite`, {
       method: 'POST',
       body: JSON.stringify({ email })
     });
   },
 
-  resendInvitation(orgId: string, inviteId: string): Promise<{ invitationId: string; resent: true }> {
+  resendInvitation(orgId: string, inviteId: string): Promise<{ invitationId: string; resent: true; emailOff?: boolean }> {
     return apiFetch(
       `/v1/orgs/${encodeURIComponent(orgId)}/invitations/${encodeURIComponent(inviteId)}/resend`,
       { method: 'POST', body: '{}' }
@@ -483,7 +483,7 @@ export const webApiClient = {
   reinviteFormerMember(
     orgId: string,
     membershipId: string
-  ): Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean }> {
+  ): Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }> {
     return apiFetch(
       `/v1/orgs/${encodeURIComponent(orgId)}/members/${encodeURIComponent(membershipId)}/reinvite`,
       { method: 'POST', body: '{}' }

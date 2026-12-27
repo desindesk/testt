@@ -641,7 +641,7 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
 }): Promise<{ requeued: boolean; opId: string }> {
   const scope = requireScope();
   if (params.orgLifecycle !== 'active') {
-    throw new Error(`Cannot retry quarantined edit while organisation is ${params.orgLifecycle}.`);
+    throw new Error('This Organisation is read-only now, so the change cannot be sent.');
   }
   const db = await openBrowserDb();
   const nowIso = new Date().toISOString();
@@ -657,7 +657,7 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
       qReq.onsuccess = () => {
         const q = qReq.result as BrowserQuarantineRecord | undefined;
         if (!q || q.accountId !== scope.accountId || q.orgId !== scope.orgId) {
-          reject(new Error('Quarantined item not found for active session.'));
+          reject(new Error('This change is not on this device any more.'));
           return;
         }
         const opReq = opStore.get(params.opId);
@@ -665,11 +665,11 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
           const op = opReq.result as BrowserPendingOperation | undefined;
           const env = op?.envelope;
           if (!op || !env) {
-            reject(new Error('Original operation envelope missing; cannot resubmit safely.'));
+            reject(new Error('This change cannot be sent again. Make it once more.'));
             return;
           }
           if (env.activationGeneration !== (scope.activationGeneration ?? 1)) {
-            reject(new Error('Membership generation changed; stale draft remains quarantined.'));
+            reject(new Error('You left this Organisation and came back since then, so the change cannot be sent. Make it once more.'));
             return;
           }
           const targetProjectId =
@@ -684,7 +684,7 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
             effectiveAccess !== 'edit' &&
             effectiveAccess !== 'full'
           ) {
-            reject(new Error('Project Edit or Full Access required before resubmitting held draft.'));
+            reject(new Error('You need Edit or Full Access in this Project to send this.'));
             return;
           }
           op.state = 'pending_local';
@@ -714,7 +714,7 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
         };
       };
       tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error('Quarantine retry failed'));
+      tx.onerror = () => reject(tx.error ?? new Error('The change could not be sent. Try again.'));
     });
     return { requeued: true, opId: params.opId };
   } finally {
@@ -818,7 +818,7 @@ export async function applyBrowserBootstrapSnapshot(
             orgId: scope.orgId,
             recordKind: op.envelope?.recordKind ?? 'record',
             recordId: op.recordId,
-            reason: isTask ? 'This Task is no longer available to you' : 'Project access revoked or Project trashed',
+            reason: isTask ? 'This Task is no longer available to you' : 'You can no longer change this Project, or it is in the Trash.',
             quarantinedAt: nowIso
           } satisfies BrowserQuarantineRecord);
         } else {

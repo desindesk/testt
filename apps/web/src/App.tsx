@@ -1644,8 +1644,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }, [isOffline]);
 
   useEffect(() => {
-    void probeBrowserPersistenceDiagnostics().then(setPersistenceDiag);
-  }, []);
+    // The desktop app keeps its own copy, so nothing about a browser is true there.
+    if (!desktopBridge) void probeBrowserPersistenceDiagnostics().then(setPersistenceDiag);
+  }, [desktopBridge]);
 
   /** What this computer keeps, in the desktop app: Sections, Projects, and the Notes of everybody in them. */
   const readDesktopStore = useCallback(async () => {
@@ -2494,7 +2495,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             };
             if (saved.state !== initialIntent.callbackState) {
               if (!active) return;
-              setAuthError('Authentication state verification failed. Please sign in again.');
+              setAuthError('The sign-in could not be checked. Sign in again.');
               setStage('entry');
               return;
             }
@@ -2749,7 +2750,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           await applyBootstrap(b);
         }
       } catch (err) {
-        setAuthError(err instanceof Error ? err.message : 'Unable to start browser authentication.');
+        setAuthError(err instanceof Error ? err.message : 'The browser could not be opened to sign in. Try again.');
       } finally {
         setAwaitingBrowserAuth(false);
         setSubmitting(false);
@@ -2838,7 +2839,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
       setAuthError(
         err instanceof Error
           ? err.message
-          : 'Unable to create account with the supplied credentials. Check your details or try signing in.'
+          : 'The account could not be made. Check your details, or sign in if you already have one.'
       );
     } finally {
       setSubmitting(false);
@@ -4427,11 +4428,11 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         gap: 'var(--cw-space-2)'
       }}
     >
-      <strong>{quarantinedItems.length} offline edit(s) held in isolated quarantine</strong>
+      <strong>{quarantinedItems.length === 1 ? '1 change you made offline was not saved for others' : `${quarantinedItems.length} changes you made offline were not saved for others`}</strong>
       {quarantinedItems.map((q) => (
         <div key={q.opId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--cw-space-2)' }}>
           <span>
-            {q.recordKind}: {q.reason}
+            {({ task: 'Task', project: 'Project', project_note: 'Note', project_about: 'About', work_space_metadata: 'File details' } as Record<string, string>)[q.recordKind] ?? 'Change'}: {q.reason}
           </span>
           <div style={{ display: 'flex', gap: '6px' }}>
             <Button
@@ -4439,7 +4440,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               data-testid={`quarantine-retry-${q.opId}`}
               onClick={() => void handleRetryQuarantinedItem(q)}
             >
-              Retry if permitted
+              Try again
             </Button>
             <Button
               variant="ghost"
@@ -4485,7 +4486,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         case 'chat': return last('Chat');
         case 'people': return [{ label: 'People', onOpen: () => setRoute({ view: 'people' }) }, ...last(route.list === 'teams' ? 'Teams' : route.list === 'manage' ? 'Manage Members' : 'Members')];
         case 'contacts': return [{ label: 'Contacts', onOpen: () => setRoute({ view: 'contacts' }) }, { label: route.list === 'companies' ? 'Companies' : 'People', onOpen: () => setRoute({ view: 'contacts', list: route.list }) }, ...(route.item ? last((route.list === 'companies' ? selectedCompanyDetails?.company.name : selectedPersonDetails?.person.name) ?? 'Contact') : [])];
-        case 'org_settings': return [{ label: 'Organisation Settings', onOpen: () => setRoute({ view: 'org_settings', tab: 'general' }) }, ...last({ general: 'Studio details', connections: 'Connections', billing: 'Subscription & Billing', management: 'Organisation Management' }[route.tab])];
+        case 'org_settings': return [{ label: 'Organisation Settings', onOpen: () => setRoute({ view: 'org_settings', tab: 'general' }) }, ...last({ general: 'Studio details', connections: 'Connections', billing: 'Subscription & Billing', management: 'Ownership' }[route.tab])];
         case 'profile': return [{ label: 'Settings', onOpen: () => setRoute({ view: 'profile', tab: 'preferences' }) }, ...last({ info: 'My Profile', security: 'Account & Security', preferences: 'General', notifications: 'Notifications', shortcuts: 'Keyboard shortcuts' }[route.tab])];
         case 'notifications': return last('Notifications');
         case 'help': return [{ label: 'Help & Guides', onOpen: () => setRoute({ view: 'help' }) }];
@@ -4966,7 +4967,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     showToast(`“${entry.displayName}” is deleted from your storage.`);
                     await refreshProjectWorkSpace(files.id);
                   } catch (err) {
-                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Delete failed');
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'It could not be deleted. Try again.');
                   }
                 }}
                 onSetClipboard={async (intent, entry) => {
@@ -4979,7 +4980,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                         sourceContextId: files.id
                       })
                       .catch((err) =>
-                        setWorkSpaceActionError(err instanceof Error ? err.message : 'Clipboard failed')
+                        setWorkSpaceActionError(err instanceof Error ? err.message : 'It could not be copied. Try again.')
                       );
                   }
                   setWorkSpaceClipboard({
@@ -5054,7 +5055,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                     });
                     await refreshProjectWorkSpace(files.id);
                   } catch (err) {
-                    setWorkSpaceActionError(err instanceof Error ? err.message : 'Pin update failed');
+                    setWorkSpaceActionError(err instanceof Error ? err.message : 'The Pin could not be changed. Try again.');
                   }
                 }}
                 onDisconnectConnection={(conn) => actions.onDisconnectSource(conn.connectionId)}
@@ -5534,7 +5535,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   .reorderProjectHierarchy(payload)
                   .then(() => syncWorkspaceState())
                   .catch((err) => {
-                    setProjectActionError(err instanceof Error ? err.message : 'Unable to reorder hierarchy');
+                    setProjectActionError(err instanceof Error ? err.message : 'The order could not be changed. Try again.');
                   })
               }
               onMoveProject={(projectId, sectionId, subsectionId, expectedHierarchyRevision) =>
@@ -6127,7 +6128,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         const safeTab = role !== 'owner' && route.tab === 'management' ? 'general' : route.tab;
         return (
           <section className="cw-settings-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-            <h1>{{ general: 'Studio details', connections: 'Connections', billing: 'Subscription & Billing', management: 'Organisation Management' }[safeTab]}</h1>
+            <h1>{{ general: 'Studio details', connections: 'Connections', billing: 'Subscription & Billing', management: 'Ownership' }[safeTab]}</h1>
             {safeTab === 'general' ? (
               <>
               <OrgSettingsGeneralPanel
@@ -6845,7 +6846,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
           groups: [
             { label: 'My account', items: ([['info', 'My Profile', <ProfileIcon key="i" />], ['security', 'Account & Security', <ShieldIcon key="i" />], ['preferences', 'General', <ProfileSettingsIcon key="i" />], ['notifications', 'Notifications', <BellIcon key="i" size={15} />], ['shortcuts', 'Keyboard shortcuts', <KeyboardIcon key="i" />]] as Array<[ProfileTab, string, React.ReactNode]>)
               .map(([id, label, icon]) => ({ id, label, icon, active: route.view === 'profile' && route.tab === id, onSelect: () => setRoute({ view: 'profile', tab: id }) })) },
-            ...(role === 'admin' || role === 'owner' ? [{ label: 'Organisation', items: ([['general', 'Studio details', <OrganisationIcon key="i" />], ['connections', 'Connections', <StorageIcon key="i" size={15} />], ['billing', 'Subscription & Billing', <BillingIcon key="i" />], ...(role === 'owner' ? [['management', 'Organisation Management', <MeetingsIcon key="i" size={15} />]] : [])] as Array<[OrgSettingsTab, string, React.ReactNode]>)
+            ...(role === 'admin' || role === 'owner' ? [{ label: 'Organisation', items: ([['general', 'Studio details', <OrganisationIcon key="i" />], ['connections', 'Connections', <StorageIcon key="i" size={15} />], ['billing', 'Subscription & Billing', <BillingIcon key="i" />], ...(role === 'owner' ? [['management', 'Ownership', <MeetingsIcon key="i" size={15} />]] : [])] as Array<[OrgSettingsTab, string, React.ReactNode]>)
               .map(([id, label, icon]) => ({ id: `org-${id}`, label, icon, active: route.view === 'org_settings' && route.tab === id, onSelect: () => setRoute({ view: 'org_settings', tab: id }) })) }] : []),
             { label: 'Help', items: [{ id: 'help', label: 'Help & Guides', icon: <HelpIcon />, active: route.view === 'help', onSelect: () => setRoute({ view: 'help' }) }] }
           ]

@@ -255,7 +255,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'invite_people',
     category: 'People and Contacts',
     title: 'Invite people and write to them',
-    summary: 'Admins and Owners choose Invite Member on the People page. Put a comma between several addresses. Each person gets an email with a link and joins as a Member. Manage Members, Invitations shows who has not joined yet, and sends the email again. Choose a person in the list to see their phone, email and Teams, and choose Message to open a chat.',
+    summary: 'Admins and Owners choose Invite Member on the People page. Put a comma between several addresses. Each person gets an email with a link and joins as a Member. The People page says how many invitations wait for an answer. See invitations shows them, and sends an email again. Where no email service is set up, the app says so: then tell the person to sign up with the address you invited. Choose a person in the list to see their phone, email and Teams, and choose Message to open a chat.',
     pages: ['people'],
     targetRoute: { view: 'people' },
     targetLabel: 'Open People'
@@ -274,17 +274,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'primary_owner_gone',
     category: 'Your account and settings',
     title: 'The Primary Owner is not there any more',
-    summary: 'There is always one Primary Owner. Only they can remove other Owners, hand the place on or delete the Organisation, so nobody inside the app can take it from them, also not several Owners together. If they can still sign in, they choose Transfer in Organisation Settings, Organisation Management. If not, write to the service that runs Creative Work OS for you. It checks who you are and that the studio agrees, and this can take some days. Everything else in the studio goes on as usual.',
+    summary: 'There is always one Primary Owner. Only they can remove other Owners, hand the place on or delete the Organisation, so nobody inside the app can take it from them, also not several Owners together. If they can still sign in, they choose Transfer in Organisation Settings, Ownership. If not, write to the service that runs Creative Work OS for you. It checks who you are and that the studio agrees, and this can take some days. Everything else in the studio goes on as usual.',
     pages: ['org_settings'],
     roles: ['owner'],
     targetRoute: { view: 'org_settings', tab: 'management' },
-    targetLabel: 'Open Organisation Management'
+    targetLabel: 'Open Ownership'
   },
   {
     id: 'people_permissions',
     category: 'People and Contacts',
     title: 'Roles, and access to Projects',
-    summary: 'Admins and Owners change a role in People, Manage Members, in the menu of a person, and Undo takes it back. Owners are added in Organisation Settings, Organisation Management. The list of People shows who is an Owner or Admin. A role decides who runs the studio. Access to a Project is set in that Project, on its Team page.',
+    summary: 'Admins and Owners change a role in People, Manage Members, in the menu of a person, and Undo takes it back. Owners are added in Organisation Settings, Ownership. The list of People shows who is an Owner or Admin. A role decides who runs the studio. Access to a Project is set in that Project, on its Team page.',
     pages: ['people', 'team'],
     targetRoute: { view: 'people' },
     targetLabel: 'Open People'

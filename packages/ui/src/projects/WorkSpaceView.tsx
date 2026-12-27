@@ -424,7 +424,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     onUpdatePreferences({ ...preferences, columnOrder: rest });
   };
   /** Deep folders stop moving to the right at half of the column, so every name stays readable. */
-  const indent = (depth: number) => Math.min(depth * 22, Math.round(widthOf('name', NAME_WIDTH) * 0.45));
+  const indent = (depth: number) => Math.min(depth * (phone ? 10 : 22), Math.round(widthOf('name', NAME_WIDTH) * 0.45));
   /** Free space goes to the name and the description, until a person sets a width. */
   const sized = (id: string) => dragWidth?.id === id || id in preferences.columnWidths;
   const gridTemplateColumns = `minmax(${widthOf('name', NAME_WIDTH)}px, 3fr) ${shownColumns.map((col) => (col.id === 'description' && !sized(col.id) ? `minmax(${col.width}px, 2fr)` : `${widthOf(col.id, col.width)}px`)).join(' ')} 72px`;
@@ -1187,6 +1187,9 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           {!rows.length ? <p className="cw-ws-none">{narrowed ? <>Nothing here matches. <Button variant="ghost" onClick={clearFilters}>Clear search and filters</Button></> : 'This folder is empty.'}</p> : null}
         </div>
         )
+      ) : null}
+      {hasAnySources && !missing && !narrowed && canChangeFiles && rows.length > 0 && entries.every((entry) => entry.isFolderRoot) ? (
+        <p className="cw-note" data-testid="ws-first-files">Nothing is in this folder yet. Choose Add, or put files into the folder on your computer. They show here.</p>
       ) : null}
 
       {chosen.length > 1 || (selecting && chosen.length) ? (

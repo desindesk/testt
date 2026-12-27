@@ -1012,6 +1012,10 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
 /* Long lists: rows outside the scrolled view skip layout and paint, but stay in the page for keyboard, find and
    screen readers. "auto" remembers each row's real height once it has been seen. A row that is focused or holds an
    open menu or picker renders normally, because containment would clip panels that open inside it. */
+/* A row of Documents looks like a row of Files and of the Library. */
+.cw-doc-row { min-height: 40px; box-sizing: border-box; border-bottom: 1px solid var(--cw-border-subtle); }
+.cw-doc-row:hover { background: var(--cw-bg-hover); }
+.cw-doc-row[aria-selected='true'] { background: var(--cw-selection-bg); }
 .cw-virtual-row { content-visibility: auto; contain-intrinsic-size: auto 44px; }
 .cw-virtual-row:focus-within,
 .cw-virtual-row:has([aria-expanded='true']) { content-visibility: visible; }
@@ -1283,6 +1287,17 @@ body:has(.ant-modal-wrap:not([style*='display: none'])) .cw-toast-region { inset
 .cw-letters button { min-width: 24px; height: 20px; padding: 0; border: 0; background: none; color: var(--cw-text-secondary); font: inherit; font-size: 11px; cursor: pointer; }
 .cw-letters button:hover, .cw-letters button:focus-visible { color: var(--cw-selection-text); font-weight: 600; }
 .cw-reach { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.cw-person-row.cw-notice-row { position: relative; align-items: flex-start; }
+.cw-notice-row:hover { background: var(--cw-bg-hover); }
+.cw-notice-row .ant-btn.cw-notice-open:is(*, :hover, :active) { position: static; justify-content: flex-start; height: auto; margin: 0; padding: 0; text-align: start; white-space: normal; background: transparent; }
+/* The whole row opens the notice. Its menu lies above that. */
+.cw-notice-row .cw-notice-open::after { content: ''; position: absolute; inset: 0; }
+.cw-notice-row .cw-notice-open:focus-visible { outline: none; }
+.cw-notice-row .cw-notice-open:focus-visible::after { outline: 2px solid var(--cw-selection); outline-offset: -2px; }
+.cw-notice-end { position: relative; z-index: 1; display: flex; flex-shrink: 0; align-items: center; gap: 6px; font-size: 12px; color: var(--cw-text-muted); }
+.cw-notice-end time { pointer-events: none; }
+.cw-notice-dot { flex-shrink: 0; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; }
+.cw-notice-dot[data-unread='true'] { background: var(--cw-link); }
 .cw-row-action.ant-btn { opacity: 0; }
 tr:is(:hover, :focus, :focus-within) .cw-row-action.ant-btn { opacity: 1; }
 @media (hover: none) { .cw-row-action.ant-btn { opacity: 1; } }
@@ -1380,11 +1395,11 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-help-subjects > button:hover { background: var(--cw-bg-hover); }
 .cw-help-subjects > button[aria-pressed='true'] { border-color: var(--cw-selection); background: var(--cw-selection-bg); color: var(--cw-selection-text); font-weight: 600; }
 .cw-help-subjects > button:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 2px; }
-.cw-keys { display: grid; grid-template-columns: minmax(180px, 280px) minmax(120px, auto) minmax(0, 1fr); align-items: center; gap: 8px 16px; font-size: 13px; }
+.cw-keys { display: grid; grid-template-columns: minmax(180px, 280px) 200px minmax(0, 1fr); align-items: center; gap: 8px 16px; font-size: 13px; }
 .cw-keys > span:nth-child(3n) { color: var(--cw-text-secondary); font-size: 12px; }
 @media (max-width: 768px) {
   .cw-facts { grid-template-columns: minmax(84px, 110px) minmax(0, 1fr); }
-  .cw-keys { grid-template-columns: minmax(0, 1fr) auto; }
+  .cw-keys { grid-template-columns: minmax(0, 1fr) fit-content(50%); }
   .cw-keys > span:nth-child(3n) { display: none; }
 }
 .cw-ws-list { max-height: calc(100dvh - var(--cw-header-height) - 24px); overflow: auto; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); background: var(--cw-bg-surface); font-size: 13px; }
@@ -1427,7 +1442,9 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 @media (max-width: 767px) {
   /* On a phone the list is the name and the Stage. A tap on a row shows the rest. */
   .cw-ws-row, .cw-ws-folder { min-width: 0; }
+  .cw-ws-list:not(.cw-lib-list) { --cw-indent-step: 10px; }
   .cw-ws-row { grid-template-columns: minmax(0, 1fr) minmax(76px, 27%) 48px !important; }
+  .cw-ws-row > [data-col='stage'] { font-size: 11px; }
   .cw-ws-row > [data-col]:not([data-col='stage'], [data-col='name']) { display: none; }
   .cw-ws-folder .cw-ws-tools { margin-inline-start: auto; }
   .cw-ws-tools .cw-pin-btn { display: none; }
@@ -1677,7 +1694,7 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 
 /* Lines that lead the eye from a folder to what is in it. One for each step in. */
 .cw-ws-list .cw-ws-name { position: relative; height: 100%; }
-.cw-ws-list .cw-ws-name::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 11px; width: var(--cw-indent, 0); background: repeating-linear-gradient(to right, var(--cw-border-subtle) 0 1px, transparent 1px 22px); pointer-events: none; }
+.cw-ws-list .cw-ws-name::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 11px; width: var(--cw-indent, 0); background: repeating-linear-gradient(to right, var(--cw-border-subtle) 0 1px, transparent 1px var(--cw-indent-step, 22px)); pointer-events: none; }
 
 /* ─── Projects: grey groups, lighter groups inside them, and a row for each Project ─── */
 .cw-project-list { display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid var(--cw-border-subtle); border-radius: var(--cw-radius-lg); }
@@ -1742,8 +1759,8 @@ span.cw-project-mark { display: grid !important; place-items: center; color: var
 .cw-file-preview-none { margin-top: 8px; }
 .cw-file-details .cw-ws-edit { max-width: 100%; white-space: normal; text-align: start; }
 .cw-file-details .cw-ws-edit[data-empty='true'] { color: var(--cw-text-secondary); }
-.cw-overview-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.cw-overview-head h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; }
+.cw-overview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cw-overview-head h2 { flex: 1 0 auto; margin: 0; font-size: 16px; font-weight: 600; }
 .cw-overview-list { margin: 0; padding: 0; list-style: none; }
 .cw-overview-list button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--cw-radius-sm); background: none; color: var(--cw-text-primary); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
 .cw-note-line { display: block; overflow: hidden; color: var(--cw-text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
@@ -1752,7 +1769,7 @@ span.cw-project-mark { display: grid !important; place-items: center; color: var
 .cw-overview-list button:hover { background: var(--cw-bg-hover); }
 .cw-overview-list button:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: -2px; }
 .cw-overview-list button > .cw-quiet { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cw-overview-list button > span:not(.cw-quiet, .anticon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-overview-list button > span:not(.cw-quiet, .anticon, .cw-folder-icon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cw-menu-panel .cw-shared-menu.ant-menu .ant-menu-item:has(.cw-menu-noted) { height: auto; padding-block: 6px; line-height: 1.4; }
 .cw-menu-noted small { display: block; color: var(--cw-text-secondary); font-size: 12px; white-space: normal; }
 .cw-menu-panel .cw-shared-menu.ant-menu .ant-menu-item-divider { margin-block: 4px; }

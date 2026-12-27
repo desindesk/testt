@@ -75,7 +75,7 @@ export class OwnershipGovernanceService {
       });
     }
     if (auth.activeMembership.role !== 'owner') {
-      throw new DomainError('FORBIDDEN', 'Organisation Management governance is visible to Owners only');
+      throw new DomainError('FORBIDDEN', 'Only an Owner can open this.');
     }
 
     const ownersRes = await this.db.query<{
@@ -282,7 +282,7 @@ export class OwnershipGovernanceService {
         [input.targetMembershipId, orgId]
       );
       if (targetRes.rows.length === 0 || targetRes.rows[0]!.state !== 'active') {
-        throw new DomainError('PRECONDITION_FAILED', 'Successor must be an active Organisation Member');
+        throw new DomainError('PRECONDITION_FAILED', 'Choose someone who is a Member of this Organisation now.');
       }
       const target = targetRes.rows[0]!;
 

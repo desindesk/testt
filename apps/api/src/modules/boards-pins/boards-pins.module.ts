@@ -810,7 +810,7 @@ export class BoardsPinsService {
           projectId: null,
           label: 'Unavailable item',
           status: 'unavailable',
-          unavailableReason: 'Access revoked or source unavailable',
+          unavailableReason: 'You can no longer open this, or it is not there any more',
           sortOrder: p.sort_order
         });
       } else {

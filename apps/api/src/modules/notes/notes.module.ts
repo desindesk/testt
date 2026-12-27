@@ -1235,7 +1235,7 @@ export class NotesService {
       }
       const conn = connRes.rows[0]!;
       if (conn.disconnected_at !== null || conn.connection_state === 'permission_revoked') {
-        throw new DomainError('FORBIDDEN', 'Selected storage connection is disconnected or permission-revoked');
+        throw new DomainError('FORBIDDEN', 'This storage is disconnected, or you can no longer open it.');
       }
 
       const identRes = await tx.query<{ id: string; is_directory: boolean }>(
@@ -1244,7 +1244,7 @@ export class NotesService {
         [input.physicalIdentityId, actor.orgId, conn.provider_kind]
       );
       if (identRes.rows.length === 0) {
-        throw new DomainError('NOT_FOUND', 'Verified physical file identity not found on this storage connection');
+        throw new DomainError('NOT_FOUND', 'This file was not found in the storage you chose.');
       }
       if (identRes.rows[0]!.is_directory) {
         throw new DomainError('VALIDATION_ERROR', 'Note attachments must reference a file, not a folder');
@@ -1426,7 +1426,7 @@ export class NotesService {
         [input.physicalIdentityId, actor.orgId, conn.provider_kind]
       );
       if (identRes.rows.length === 0) {
-        throw new DomainError('NOT_FOUND', 'Uploaded file physical identity was not verified at destination');
+        throw new DomainError('NOT_FOUND', 'The copy was not found at its new place, so it was not attached.');
       }
 
       const inclusionId = crypto.randomUUID();

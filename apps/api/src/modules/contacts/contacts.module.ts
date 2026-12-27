@@ -915,7 +915,7 @@ export class ContactsService {
   async mergeContacts(auth: AuthenticatedRequestContext, input: MergeContactsRequest) {
     const actor = this.assertActiveOrgMember(auth);
     if (actor.role !== 'owner' && actor.role !== 'admin') {
-      throw new DomainError('FORBIDDEN', 'Contact merges are restricted to Organisation Owner or Admin');
+      throw new DomainError('FORBIDDEN', 'Only an Admin or Owner can merge Contacts.');
     }
     if (input.primaryContactId === input.duplicateContactId) {
       throw new DomainError('VALIDATION_ERROR', 'Cannot merge a Contact with itself');

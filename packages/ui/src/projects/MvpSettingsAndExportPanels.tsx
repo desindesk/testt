@@ -86,7 +86,7 @@ export const OrgSubscriptionBillingPanel: React.FC<{
       ? 'Read-only'
       : billing?.lifecycle === 'pending_deletion'
         ? 'Being deleted'
-        : billing?.cancelAtPeriodEnd ? 'Cancelled, still active' : paid ? 'Active' : '30-day trial';
+        : billing?.cancelAtPeriodEnd ? 'Cancelled, still active' : paid ? 'Active' : 'Trial';
 
   return (
     <div data-testid="org-subscription-billing-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>

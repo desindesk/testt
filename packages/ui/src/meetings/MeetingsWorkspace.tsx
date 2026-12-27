@@ -607,7 +607,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
         </section>
       ) : null}
 
-      {loadState === 'ready' && filterTime !== 'upcoming' ? (
+      {loadState === 'ready' && filterTime !== 'upcoming' && (filterTime === 'past' || wanted || filteredPast.length + filteredUpcoming.length > 0) ? (
         <section aria-label="Past" className="cw-list-part">
           <h2>
             Past ({filteredPast.length})

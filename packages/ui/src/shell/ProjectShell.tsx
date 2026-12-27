@@ -94,8 +94,8 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
 
   return (
     <div className="cw-project-page">
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
-        <h1>{projectName}</h1>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
+        <h1 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{projectName}</h1>
         <Button data-testid="project-dashboard-button" aria-pressed={dashboardOpen} className={dashboardOpen ? 'cw-pressed' : undefined} onClick={onOpenDashboard}><AboutLabel id="project_dashboard">Dashboard</AboutLabel></Button>
         {actions.length ? <OverflowMenu label={`Actions for ${projectName}`} actions={actions} /> : null}
       </div>

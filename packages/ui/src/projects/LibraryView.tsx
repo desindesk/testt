@@ -349,7 +349,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           break;
       }
     } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : 'Action failed');
+      setFeedbackError(err instanceof Error ? err.message : 'That did not work. Try again.');
     }
   };
 

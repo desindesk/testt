@@ -78,6 +78,11 @@ export async function fillPopulatedStudios(api: string, tokenFor: (email: string
     const owner = owners[s]!;
     await call(owner, 'PUT', `/v1/projects/${project(i)}/about`, { content: `<p>${name} is built around light, shade and local material.</p><p>The client wants to move in within eighteen months.</p>`, expectedAboutRevision: 1 });
     await call(owner, 'PUT', `/v1/projects/${project(i)}/linked-teams/${teams[s]![i % teams[s]!.length]}`, { level: 'edit' });
+    await call(owner, 'POST', `/v1/projects/${project(i)}/team/members`, { membershipIds: [crewOf(i, s, 0), crewOf(i, s, 1)].map(member), level: 'edit' });
+    // The people of the studio's own Contacts: the first ninety belong to the first studio, then thirty to each other.
+    const guests = [0, 90, 120][s]! + 1 + (i % 9) * 3, firms = s * 6 + 1;
+    for (const [k, role] of ['Client', 'Structural engineer', 'Site manager'].entries()) await call(owner, 'POST', `/v1/projects/${project(i)}/contacts`, { contactKind: 'person', contactId: uuid('c1000001', guests + k), projectRole: role });
+    await call(owner, 'POST', `/v1/projects/${project(i)}/contacts`, { contactKind: 'company', contactId: uuid('c2000001', firms + (i % 6)), projectRole: 'Builder' });
     const made: string[] = [];
     for (const [k, [title, days, status, priority, description]] of TASKS.entries()) {
       if (k >= 5 && i % 2) continue;

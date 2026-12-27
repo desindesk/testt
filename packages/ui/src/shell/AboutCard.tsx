@@ -69,7 +69,7 @@ const PAGES = {
   'settings-org-general': { icon: OrganisationIcon, title: 'Studio details', text: 'The name, the logo and the Stages of your studio.' },
   'settings-org-connections': { icon: StorageIcon, title: 'Connections', text: 'Where the files of the studio are.' },
   'settings-org-billing': { icon: BillingIcon, title: 'Subscription & Billing', text: 'Your plan, your payments and how much AI is used.' },
-  'settings-org-management': { icon: MeetingsIcon, title: 'Organisation Management', text: 'Who owns the studio, and deleting it.' },
+  'settings-org-management': { icon: MeetingsIcon, title: 'Ownership', text: 'Who owns the studio, and deleting it.' },
   'settings-help': { icon: InfoIcon, title: 'Help & Guides', text: 'Short answers, by subject.' }
 } satisfies Record<string, About>;
 

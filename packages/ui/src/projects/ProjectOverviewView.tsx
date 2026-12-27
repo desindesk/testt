@@ -17,7 +17,8 @@ import {
   stripRichTextToPlainText
 } from '@cwos/domain';
 import { useMenuDismissal } from '../components/useTemporaryOverlay';
-import { ArrowLeft, ChevronDown, FileIcon, FileTextOutlinedIcon, FolderIcon } from '../components/Icons';
+import { ArrowLeft, ChevronDown, FileIcon, FileTextOutlinedIcon } from '../components/Icons';
+import { FolderMark } from '../explorer/Explorer';
 import { changedWords, formatDate as formatSubduedDate } from '../components/dateTime';
 import { EmptyState } from '../components/DesignSystemPrimitives';
 import { ContextualState } from '../components/StructureAndForms';
@@ -323,7 +324,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
 
       if (evalRes.status === 'invalid_cleared_existing_title') {
         setEditorValidationError(
-          `Title cannot be blank. Last valid saved title ("${lastValidTitle}") is preserved and invalid sync is blocked.`
+          `A Note needs a title. It keeps the last one, “${lastValidTitle}”, until you write a new one.`
         );
         return;
       }
@@ -389,7 +390,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     }
     if (evalRes.status === 'invalid_cleared_existing_title') {
       setEditorValidationError(
-        `Title cannot be blank. Last valid saved title ("${lastValidTitle}") is preserved and invalid sync is blocked.`
+        `A Note needs a title. It keeps the last one, “${lastValidTitle}”, until you write a new one.`
       );
       return;
     }
@@ -1267,7 +1268,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                             }} />
                         ) : null}
                         <span style={{ minWidth: 0 }}>
-                          <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" onClick={() => onOpenNote(note.id)}>
+                          <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start', maxWidth: '100%', height: 'auto', whiteSpace: 'normal', overflowWrap: 'anywhere' }} type="text" onClick={() => onOpenNote(note.id)}>
                             {note.title}
                           </AntButton>
                           <span className="cw-note-line cw-note-line--row">{firstLine(note.content)}</span>
@@ -1374,7 +1375,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 600 }}>Kept at top</h2>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {keptLinks.map((link) => (
-            <li key={link.id}><Button variant="ghost" onClick={link.open}>{link.kind === 'note' ? <FileTextOutlinedIcon size={14} /> : link.folder ? <FolderIcon size={14} /> : <FileIcon size={14} />} {link.label}</Button></li>
+            <li key={link.id}><Button variant="ghost" onClick={link.open}>{link.kind === 'note' ? <FileTextOutlinedIcon size={14} /> : link.folder ? <FolderMark size={14} /> : <FileIcon size={14} />} {link.label}</Button></li>
           ))}
         </ul>
       </section>
@@ -1479,7 +1480,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         {!notesHere.length && loadState !== 'ready' ? <ListStatus state={loadState} label="Notes" onRetry={onReload} />
           : !notesHere.length ? <p className="cw-note">{canEdit ? 'Write down decisions, site observations and briefs.' : 'No Notes yet.'}</p> : (
             <ul className="cw-overview-list" data-testid="overview-notes-preview-list">
-              {notesHere.slice(0, 5).map((note) => <li key={note.id}><button type="button" title={note.title} onClick={() => onOpenPage('notes', note.id)}><FileTextOutlinedIcon size={14} /><span>{note.title}<span className="cw-note-line">{firstLine(note.content)}</span></span><span className="cw-quiet">{[note.updatedByName, changedWords(note.updatedAt)].filter(Boolean).join(' · ')}</span></button></li>)}
+              {notesHere.slice(0, 5).map((note) => <li key={note.id}><button type="button" title={note.title} onClick={() => onOpenPage('notes', note.id)}><FileTextOutlinedIcon size={14} /><span>{note.title}<span className="cw-note-line">{firstLine(note.content)}</span></span><span className="cw-quiet">{note.updatedByName ? <span className="cw-wide-only">{note.updatedByName} · </span> : null}{changedWords(note.updatedAt)}</span></button></li>)}
             </ul>
           )}
       </section>
@@ -1492,7 +1493,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         {!allDocumentsEntries.length && loadState !== 'ready' ? <ListStatus state={loadState} label="Documents" onRetry={onReload} />
           : !allDocumentsEntries.length ? <p className="cw-note">{ABOUT_DOCUMENTS}</p> : (
             <ul className="cw-overview-list" data-testid="overview-documents-preview-list">
-              {documentsHere.map((doc) => <li key={doc.inclusionId}><button type="button" title={doc.displayName} onClick={() => (doc.isDirectory ? onOpenPage('documents', doc.inclusionId) : void onOpenDocumentFile(doc))}>{doc.isDirectory ? <FolderIcon size={14} /> : <FileIcon size={14} />}<span>{doc.displayName}</span>{doc.isDirectory ? <span className="cw-quiet">{filesIn(doc)}</span> : null}</button></li>)}
+              {documentsHere.map((doc) => <li key={doc.inclusionId}><button type="button" title={doc.displayName} onClick={() => (doc.isDirectory ? onOpenPage('documents', doc.inclusionId) : void onOpenDocumentFile(doc))}>{doc.isDirectory ? <FolderMark size={14} /> : <FileIcon size={14} />}<span>{doc.displayName}</span>{doc.isDirectory ? <span className="cw-quiet">{filesIn(doc)}</span> : null}</button></li>)}
             </ul>
           )}
       </section>

@@ -1,6 +1,6 @@
 import { LearnMore } from '../components/LearnMore';
 import { LoadingRows } from '../components/Loading';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { formatDate } from '../components/dateTime';
 import { StatusPill, TextField } from '../components/InputsAndPills';
@@ -40,6 +40,8 @@ function getErrMessage(err: unknown): string {
   if (err instanceof Error && err.message) return err.message;
   return 'Request could not be completed. Please try again.';
 }
+
+const noEmailWords = (email: string) => `${email} is invited, but no email was sent, because no email service is set up here. Tell them to sign up with this address.`;
 
 export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   orgName,
@@ -104,6 +106,16 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     }, () => undefined);
     return () => { current = false; };
   }, [inviteOpen, actions]);
+  /** Someone who has just invited a person looks for them here, where only Members stand. */
+  const [waiting, setWaiting] = useState(0);
+  const latestActions = useRef(actions);
+  latestActions.current = actions;
+  useEffect(() => {
+    if (!isAdminOrOwner || isOffline || inviteOpen || mainTab !== 'members') return;
+    let current = true;
+    latestActions.current.listManageInvitations().then(({ invitations }) => { if (current) setWaiting(invitations.length); }, () => undefined);
+    return () => { current = false; };
+  }, [inviteOpen, isAdminOrOwner, isOffline, mainTab]);
   const [offboardTarget, setOffboardTarget] = useState<{
     member: ManageMemberItem;
     impact: OffboardingImpactSummaryView;
@@ -298,7 +310,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     for (const email of emails) {
       try {
         const res = await actions.inviteMember(email);
-        last = res.alreadyPending ? `Invitation is already pending for ${res.invitedEmail}.` : `Invitation sent to ${res.invitedEmail}.`;
+        last = res.emailOff ? noEmailWords(res.invitedEmail) : res.alreadyPending ? `Invitation is already pending for ${res.invitedEmail}.` : `Invitation sent to ${res.invitedEmail}.`;
       } catch (err) {
         failed.push({ email, reason: getErrMessage(err) });
       }
@@ -583,6 +595,12 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                 </table>
               </div>
             )}
+            {isAdminOrOwner && waiting && !memberSearch ? (
+              <p className="cw-note" data-testid="people-waiting">
+                {waiting === 1 ? '1 invitation is waiting for an answer.' : `${waiting} invitations are waiting for an answer.`}{' '}
+                <Button variant="ghost" onClick={() => { setManageSubTab('invitations'); setManageSearch(''); setMainTab('manage'); }}>See invitations</Button>
+              </p>
+            ) : null}
           </div>
 
           {memberDetails ? (
@@ -768,7 +786,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for the invitation to ${inv.invitedEmail}`} disabled={isOffline} items={[
                         {
                           id: 'resend', label: 'Send again', onSelect: () => void actions.resendInvitation(inv.id)
-                            .then(() => { showToast(`Invitation sent again to ${inv.invitedEmail}.`); return loadManageData(manageSearch); })
+                            .then((res) => { showToast(res.emailOff ? noEmailWords(inv.invitedEmail) : `Invitation sent again to ${inv.invitedEmail}.`); return loadManageData(manageSearch); })
                             .catch((err) => setErrorBanner(getErrMessage(err)))
                         },
                         {
@@ -809,9 +827,9 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                           onClick={() => {
                             void actions
                               .reinviteFormerMember(fm.membershipId)
-                              .then(() => {
+                              .then((res) => {
                                 showToast(
-                                  `Reinvitation sent to ${fm.canonicalEmail}. They come back as a Member, without their earlier Teams and Projects.`
+                                  `${res.emailOff ? noEmailWords(fm.canonicalEmail) : `Reinvitation sent to ${fm.canonicalEmail}.`} They come back as a Member, without their earlier Teams and Projects.`
                                 );
                                 return loadManageData(manageSearch);
                               })

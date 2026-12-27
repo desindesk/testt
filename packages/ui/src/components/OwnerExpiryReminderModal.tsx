@@ -33,8 +33,8 @@ export const OwnerExpiryReminderModal: React.FC<OwnerExpiryReminderModalProps> =
   const body = !reminder
     ? ''
     : reminder.isExpired
-      ? `${orgName} is now in read-only Restricted mode. Your studio files and records remain safe. Renew to restore full editing access.`
-      : `${orgName}'s ${subject} ends on ${formatDate(reminder.expiresAtIso)}. Renew before expiry to avoid interruption and keep full editing access for your studio.`;
+      ? `${orgName} is read-only now: everything can be read, and nothing can be changed. Your files and records are safe. Renew to work again.`
+      : `${orgName}'s ${subject} ends on ${formatDate(reminder.expiresAtIso)}. Renew before that day, so the work goes on without a break.`;
 
   return (
     <Modal

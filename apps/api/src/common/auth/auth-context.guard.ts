@@ -187,7 +187,7 @@ export async function auth0DatabaseSignup(params: {
     // Keep public error neutral against account enumeration (Product §3A.1)
     throw new DomainError(
       'VALIDATION_ERROR',
-      'Unable to create account with the supplied credentials. Check your details or try signing in.'
+      'The account could not be made. Check your details, or sign in if you already have one.'
     );
   }
   const body = (await response.json()) as {
@@ -674,14 +674,14 @@ async function resolveAuthenticatedContext(
       [tokenHash]
     );
     if (sessRes.rows.length === 0) {
-      throw new DomainError('UNAUTHENTICATED', 'Session is invalid or has expired');
+      throw new DomainError('UNAUTHENTICATED', 'You are signed out. Sign in again.');
     }
     const sess = sessRes.rows[0]!;
     if (sess.account_status !== 'active') {
       throw new DomainError('UNAUTHENTICATED', 'Account is not active');
     }
     if (sess.revoked_at || Date.parse(sess.expires_at) <= Date.now()) {
-      throw new DomainError('UNAUTHENTICATED', 'Session has been revoked or expired');
+      throw new DomainError('UNAUTHENTICATED', 'You are signed out. Sign in again.');
     }
     accountId = sess.account_id;
     canonicalEmail = sess.canonical_email;
@@ -742,7 +742,7 @@ async function resolveAuthenticatedContext(
       }
       const sess = sessRes.rows[0]!;
       if (sess.revoked_at || Date.parse(sess.expires_at) <= Date.now()) {
-        throw new DomainError('UNAUTHENTICATED', 'Session has been revoked or expired');
+        throw new DomainError('UNAUTHENTICATED', 'You are signed out. Sign in again.');
       }
       if (sess.reauthenticated_at) {
         const reauthMs = Date.parse(sess.reauthenticated_at);

@@ -41,7 +41,8 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     await page.getByTestId('open-invite-member-btn').click();
     await page.getByLabel(/Work or Studio Email/i).fill('kiran.p2@atlas.test');
     await page.getByTestId('confirm-send-invite').click();
-    await expect(page.getByText(/Invitation sent to kiran\.p2@atlas\.test/i)).toBeVisible();
+    // No email service is set up for this run, and the app says so instead of claiming that an email went out.
+    await expect(page.getByText(/kiran\.p2@atlas\.test is invited, but no email was sent/i)).toBeVisible();
 
     await page.getByRole('tab', { name: 'Invitations' }).click();
     await expect(
@@ -49,7 +50,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
     ).toBeVisible();
     await page.getByRole('button', { name: /^Actions for the invitation to kiran\.p2@atlas\.test/ }).click();
     await page.getByRole('menuitem', { name: 'Send again' }).click();
-    await expect(page.getByText(/Invitation sent again to kiran\.p2@atlas\.test/i)).toBeVisible();
+    await expect(page.getByText(/kiran\.p2@atlas\.test is invited, but no email was sent/i).last()).toBeVisible();
 
     const invOutbox = await request.get(
       '/__test/outbox-latest?topic=send_org_invitation&recipient=kiran.p2@atlas.test'
@@ -158,7 +159,7 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       const formerRow = page.locator('[data-testid^="former-member-row-"]').filter({ hasText: 'Kiran Joshi' });
       await expect(formerRow).toContainText('AT-014');
       await formerRow.getByRole('button', { name: 'Reinvite' }).click();
-      await expect(page.getByText(/Reinvitation sent to kiran\.p2@atlas\.test/i)).toBeVisible();
+      await expect(page.getByText(/kiran\.p2@atlas\.test is invited, but no email was sent.*They come back as a Member/i)).toBeVisible();
 
       const reinvOutbox = await request.get(
         '/__test/outbox-latest?topic=send_org_invitation&recipient=kiran.p2@atlas.test'

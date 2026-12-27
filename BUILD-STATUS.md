@@ -352,3 +352,7 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **Boards (UX 94):** `sharedBy` in the list of `GET /v1/visual-boards`, only for Boards of others. Tests: `visual-boards-api.test.ts`, `boards-page.spec.ts`.
 - **Contacts (UX 95):** `ChatMark` for people and Companies, wider email column. Test: `people-settings-help.spec.ts`.
 - **People (UX 96):** `phone` in `GET /v1/people/members`, Members as `cw-list-table`, Chat from the row. Tests: `phase02-people-teams-governance.test.ts`, `people-settings-help.spec.ts`.
+
+## Four rounds: Settings, inside a Project, a new user, a phone · 2026-12-27
+
+UX amendments 97 to 101. The desktop app was walked through as somebody new, from sign-up to the first Task and the first invitation, and 24 pages were looked at in the size of a phone. The demo studio now has people and Contacts in each Project. Tests: `tests/e2e/easy-to-follow.spec.ts`, `tests/unit/date-time.test.ts`. Not tried: a real phone, a real email service, people who have never seen the app.

@@ -205,7 +205,7 @@ export class FileOperationsBroker {
   authorizeDiscardPreservedMetadata(inclusionId: string, contextId: string): void {
     const session = this.localStore.getActiveSession();
     if (session.orgLifecycle !== 'active') {
-      throw new DomainError('FORBIDDEN', 'Discarding preserved metadata requires active organisation');
+      throw new DomainError('FORBIDDEN', 'This Organisation is read-only now, so nothing can be changed.');
     }
     const inc = this.registry.getInclusion(inclusionId);
     if (inc.contextId !== contextId) {
@@ -340,7 +340,7 @@ export class FileOperationsBroker {
     if (!destAdapter.assessment.implemented) {
       throw new DomainError(
         'PRECONDITION_FAILED',
-        destAdapter.assessment.unavailableReason ?? 'Destination storage provider unavailable'
+        destAdapter.assessment.unavailableReason ?? 'The place you chose cannot be reached now.'
       );
     }
 
@@ -383,7 +383,7 @@ export class FileOperationsBroker {
       if (!srcAdapter.assessment.implemented) {
         throw new DomainError(
           'PRECONDITION_FAILED',
-          srcAdapter.assessment.unavailableReason ?? 'Source storage provider unavailable'
+          srcAdapter.assessment.unavailableReason ?? 'The place of this file cannot be reached now.'
         );
       }
 
@@ -676,7 +676,7 @@ export class FileOperationsBroker {
     if (lease && !leaseStatus.valid) {
       pending.state = transitionPhysicalOpState(pending.state, 'blocked');
       this.persistOpTransition(pending, `Lease invalid at execution boundary: ${leaseStatus.reason}`);
-      throw new DomainError('FORBIDDEN', 'Offline lease expired before physical execution');
+      throw new DomainError('FORBIDDEN', 'You have been offline too long. Connect once, then try again.');
     }
 
     const destConn = this.registry.getConnection(pending.input.destinationConnectionId);
@@ -836,7 +836,7 @@ export class FileOperationsBroker {
               destinationPath: destDirForExec,
               verifiedSha256Match: true,
               sourceStillExists: true,
-              message: 'Skipped cross-provider transfer due to collision'
+              message: 'A file with this name is there already, so nothing was changed.'
             };
             resolvedTargetName = '';
           } else if (pending.input.collisionPolicy === 'keep_both') {
@@ -867,7 +867,7 @@ export class FileOperationsBroker {
               destinationPath: candidatePath,
               verifiedSha256Match: true,
               sourceStillExists: true,
-              message: 'Skipped cross-provider transfer due to collision'
+              message: 'A file with this name is there already, so nothing was changed.'
             };
             resolvedTargetName = '';
           } else if (pending.input.collisionPolicy === 'keep_both') {
@@ -936,7 +936,7 @@ export class FileOperationsBroker {
             state: 'partial_requires_review',
             verifiedSha256Match: false,
             sourceStillExists: true,
-            message: err instanceof Error ? err.message : 'Cross-provider transfer requires review'
+            message: err instanceof Error ? err.message : 'It could not be finished. Check both places before you try again.'
           };
         }
       }

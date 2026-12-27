@@ -68,6 +68,9 @@ export * from './utility/utility-runner';
 
 let showPage: ((page: string) => void) | null = null;
 
+/** Says which app a sign-in came from, so the person finds this computer in Active sessions. */
+const APP_AGENT = `CreativeWorkOS (${process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'Macintosh' : 'Linux'})`;
+
 const STATIC_MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -268,7 +271,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     async completePkceCallback(input) {
       const res = await fetch(`${apiBaseUrl}/v1/auth/pkce/callback`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': APP_AGENT },
         body: JSON.stringify(input)
       });
       if (!res.ok) {
@@ -519,7 +522,7 @@ async function bootstrapDesktopApp(): Promise<void> {
         return new Response(null, { status: 404 });
       }
       const current = desktopAuth.getActiveSessionForMainProcess();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': APP_AGENT };
       if (current && !emailLogin) headers.Authorization = 'Bearer ' + current.sessionToken;
       try {
         if (current && !localStore.isLocked() && (url.pathname === '/v1/pins' || url.pathname.startsWith('/v1/pins/'))) {

@@ -60,6 +60,7 @@ import {
   PeopleGovernanceSharedModule
 } from '../people-teams/continuity-reconciliation.service';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { emailOff } from '../identity/identity.service';
 import { OwnershipGovernanceController, OwnershipGovernanceService } from './ownership-governance';
 
 function hashInviteToken(raw: string): string {
@@ -251,7 +252,7 @@ export class OrganisationsService {
     auth: AuthenticatedRequestContext,
     orgId: string,
     input: InviteMemberRequest
-  ): Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean }> {
+  ): Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }> {
     this.policy.assertOrgAction(auth, orgId, 'invite_member');
     const canonicalEmail = normalizeCanonicalEmail(input.email);
 
@@ -281,7 +282,8 @@ export class OrganisationsService {
           return {
             invitationId: pendingRow.id,
             invitedEmail: canonicalEmail,
-            alreadyPending: true
+            alreadyPending: true,
+            ...(emailOff() ? { emailOff: true } : {})
           };
         }
         await tx.query(`UPDATE org_invitations SET state = 'expired' WHERE id = $1`, [
@@ -313,7 +315,7 @@ export class OrganisationsService {
         }
       });
 
-      return { invitationId, invitedEmail: canonicalEmail };
+      return { invitationId, invitedEmail: canonicalEmail, ...(emailOff() ? { emailOff: true } : {}) };
     });
   }
 
@@ -321,7 +323,7 @@ export class OrganisationsService {
     auth: AuthenticatedRequestContext,
     orgId: string,
     inviteId: string
-  ): Promise<{ invitationId: string; resent: true }> {
+  ): Promise<{ invitationId: string; resent: true; emailOff?: boolean }> {
     this.policy.assertOrgAction(auth, orgId, 'invite_member');
 
     return this.db.withTransaction(async (tx) => {
@@ -368,7 +370,7 @@ export class OrganisationsService {
         }
       });
 
-      return { invitationId: inviteId, resent: true as const };
+      return { invitationId: inviteId, resent: true as const, ...(emailOff() ? { emailOff: true } : {}) };
     });
   }
 
@@ -1010,7 +1012,7 @@ export class OrganisationsService {
         [input.targetMembershipId, orgId]
       );
       if (targetRes.rows.length === 0 || targetRes.rows[0]!.state !== 'active') {
-        throw new DomainError('PRECONDITION_FAILED', 'Successor must be an active Organisation Member');
+        throw new DomainError('PRECONDITION_FAILED', 'Choose someone who is a Member of this Organisation now.');
       }
 
       if (targetRes.rows[0]!.role !== 'owner') {

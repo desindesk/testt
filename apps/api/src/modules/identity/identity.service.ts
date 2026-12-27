@@ -57,6 +57,9 @@ import { AuthRateLimitService } from './auth-rate-limit.service';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const VERIFICATION_TOKEN_TTL_MINUTES = 30;
 
+/** A trial on one computer has no email service. Then nobody may be told that an email was sent. */
+export const emailOff = (): boolean => process.env.NODE_ENV !== 'production' && !hasConfiguredExternalEmailProvider();
+
 function hasConfiguredExternalEmailProvider(): boolean {
   return Boolean(
     process.env.RESEND_API_KEY?.trim() ||
@@ -808,7 +811,7 @@ export class IdentityService {
     const neutral = {
       accepted: true as const,
       // The same words whether the address has an account or not.
-      message: process.env.NODE_ENV !== 'production' && !hasConfiguredExternalEmailProvider()
+      message: emailOff()
         ? 'No email service is set up here, so no link can be sent.'
         : 'If this address has an account with a password, an email with a link is on its way. It can take a minute, and it may be in the spam folder.'
     };
@@ -1179,8 +1182,7 @@ export class IdentityService {
     let devVerificationHint: { code: string; link: string } | null = null;
     if (
       !emailVerified &&
-      process.env.NODE_ENV !== 'production' &&
-      !hasConfiguredExternalEmailProvider()
+      emailOff()
     ) {
       const latestVer = await this.db.query<{ verification_token: string | null }>(
         `SELECT payload->>'verificationToken' AS verification_token
