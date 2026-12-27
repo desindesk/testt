@@ -152,6 +152,8 @@ export interface VisualBoardMeta {
   backgroundStyle: BoardBackgroundStyle;
   sharingMode: 'private' | 'shared';
   accessLevel: 'owner' | BoardShareAccessLevel;
+  /** In the list: whose Board this is, when it is somebody else's. */
+  sharedBy?: string | null;
   sortOrder: number;
   rowRevision: number;
   lifecycle: 'active' | 'trashed';

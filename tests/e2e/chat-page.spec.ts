@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { acceptTerms, persona, post, seedProject, startOwner } from './adaptive-ui-helpers';
 
 const shot = async (page: Page, name: string) => { if (process.env.WALK) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.WALK}/${name}.png` }); } };
+/** A dialog that still grows into place moves away from under a click. */
+const opened = (page: Page) => expect.poll(() => page.locator('.ant-modal').evaluateAll((all) => all.length > 0 && all.every((one) => one.getAnimations({ subtree: true }).length === 0))).toBe(true);
 const row = (page: Page, name: string) => page.getByTestId('chat-conversation').filter({ has: page.locator('.cw-chat-row-title', { hasText: name }) });
 
 test('Chat page: one list, pins on top, one click to start, actions on a message, and room on a phone', async ({ page, request, browser }, info) => {
@@ -45,6 +47,7 @@ test('Chat page: one list, pins on top, one click to start, actions on a message
   await page.reload();
   for (let i = 0; i < 2; i += 1) {
     await page.getByRole('button', { name: 'New', exact: true }).click();
+    await opened(page);
     await page.getByRole('dialog').getByRole('button', { name: /Gita Bose/ }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Gita Bose' })).toBeVisible();
   }
@@ -52,6 +55,7 @@ test('Chat page: one list, pins on top, one click to start, actions on a message
   const gitaChat = page.url().match(/chat\/([0-9a-f-]{36})/)![1]!;
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await shot(page, 'D2-new');
+  await opened(page);
   await page.getByRole('dialog').getByRole('button', { name: /Ben Das/ }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Ben Das' })).toBeVisible();
   const benChat = page.url().match(/chat\/([0-9a-f-]{36})/)![1]!;

@@ -28,7 +28,8 @@ test('Dashboard: Tasks first, the sidebar stays in view, rows open their record,
   await page.setViewportSize({ width: 1000, height: 600 });
   await page.mouse.wheel(0, 3000);
   await expect(page.getByTestId('global-org-identity')).toBeInViewport({ ratio: 1 });
-  expect(await page.getByTestId('global-org-identity').evaluate((node) => { const b = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(b.x + 5, b.y + b.height / 2)); })).toBe(true);
+  // The page is drawn again for the smaller window, so it is read until that is done.
+  await expect.poll(() => page.getByTestId('global-org-identity').evaluate((node) => { const b = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(b.x + 5, b.y + b.height / 2)); })).toBe(true);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.mouse.wheel(0, -5000);
   if (process.env.WALK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.WALK}/D1-dashboard.png` }); }

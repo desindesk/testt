@@ -358,14 +358,16 @@ export class VisualBoardsService {
       lifecycle: 'active' | 'trashed';
       updated_at: string;
       shared_level: BoardShareAccessLevel | null;
+      owner_name: string | null;
       item_count: string;
     }>(
       `SELECT b.id, b.owner_account_id, b.name, b.description, b.parent_board_id, b.project_id,
               b.icon, b.cover_color, b.background_style, b.sharing_mode, b.sort_order,
               b.row_revision::text, b.lifecycle, b.updated_at::text,
-              bs.access_level AS shared_level,
+              bs.access_level AS shared_level, NULLIF(btrim(o.display_name), '') AS owner_name,
               (SELECT count(*)::text FROM board_canvas_items ci WHERE ci.board_id = b.id) AS item_count
          FROM private_boards b
+         JOIN accounts o ON o.id = b.owner_account_id
          LEFT JOIN board_shares bs
            ON bs.board_id = b.id AND bs.org_id = b.org_id AND bs.shared_with_account_id = $2
         WHERE b.org_id = $1
@@ -400,6 +402,7 @@ export class VisualBoardsService {
         backgroundStyle: r.background_style,
         sharingMode: r.sharing_mode,
         accessLevel: r.owner_account_id === actor.accountId ? 'owner' : (r.shared_level ?? 'view'),
+        sharedBy: r.owner_account_id === actor.accountId ? null : r.owner_name,
         sortOrder: r.sort_order,
         rowRevision: Number(r.row_revision),
         lifecycle: r.lifecycle,

@@ -1494,6 +1494,12 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-board-card-text > div:not(:last-child) { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; color: var(--cw-text-secondary); }
 .cw-board-card-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--cw-text-primary); }
 .cw-board-card-text > :is(button, .cw-popover, div:last-child) { position: relative; z-index: 2; }
+.cw-board-card-who { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.cw-board-card-who > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The handle lies on the picture, so every name starts at the same line. It shows when it can be used. */
+.cw-board-card > .cw-move-handle { position: absolute; top: 8px; inset-inline-start: 8px; z-index: 2; border: 1px solid var(--cw-border-subtle); background: var(--cw-bg-surface); opacity: 0; transition: opacity var(--cw-motion-fast) var(--cw-ease); }
+.cw-board-card:hover > .cw-move-handle, .cw-board-card > .cw-move-handle:focus-visible { opacity: 1; }
+@media (hover: none) { .cw-board-card > .cw-move-handle { opacity: 1; } }
 .cw-board-card-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cw-board-picture { display: grid; place-items: center; height: 130px; padding: 8px; background: var(--cw-bg-subtle); color: var(--cw-text-secondary); }
 .cw-board-picture svg { width: 100%; height: 100%; min-height: 0; }

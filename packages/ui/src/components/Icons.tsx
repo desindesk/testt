@@ -4,6 +4,7 @@
 import {
   AppleFilled,
   AppstoreOutlined,
+  LockOutlined,
   UsergroupAddOutlined,
   ArrowDownOutlined,
   ArrowLeftOutlined,
@@ -132,6 +133,7 @@ export const PictureIcon = wrap(PictureOutlined, 18);
 export const BoardsIcon = wrap(AppstoreOutlined, 18);
 export const TasksIcon = wrap(CheckSquareOutlined, 18);
 export const ScheduleIcon = wrap(CalendarOutlined, 18);
+export const LockIcon = wrap(LockOutlined, 12);
 export const GroupIcon = wrap(UsergroupAddOutlined, 18);
 export const MeetingsIcon = wrap(TeamOutlined, 18);
 export const PinIcon = wrap(PushpinOutlined, 18);

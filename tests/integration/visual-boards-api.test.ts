@@ -181,6 +181,11 @@ describe('Visual Boards (Milanote-style Infinite Canvas) API Integration', () =>
     };
     expect(childAfterSync.items.find((i) => i.id === noteB.id)?.payload.content).toBe('v2 updated everywhere');
 
+    // The list says whose Board it is, to those it is shared with and to nobody else.
+    await db.query(`UPDATE accounts SET display_name = 'Lena Lead' WHERE id = $1`, [owner.accountId]);
+    const listOf = async (actor: typeof owner) => ((await (await req('/v1/visual-boards', { headers: actor.headers })).json()) as { boards: Array<{ id: string; sharedBy: string | null }> }).boards;
+    expect(await listOf(colleague)).toEqual([]);
+
     // 5. Explicit Sharing (comment access): colleague can view + comment, CANNOT edit, and Confidential Villa is REDACTED!
     await req(`/v1/visual-boards/${legacyBoardId}/shares`, {
       method: 'POST',
@@ -192,6 +197,8 @@ describe('Visual Boards (Milanote-style Infinite Canvas) API Integration', () =>
       items: Array<{ kind: string; sourceStatus?: string; payload: { label?: string } }>;
     };
     expect(sharedWs.board.accessLevel).toBe('comment');
+    expect((await listOf(colleague)).map((b) => [b.id, b.sharedBy])).toEqual([[legacyBoardId, 'Lena Lead']]);
+    expect((await listOf(owner)).every((b) => b.sharedBy === null)).toBe(true);
     const redactedCard = sharedWs.items.find((i) => i.kind === 'cwos_record');
     expect(redactedCard?.sourceStatus).toBe('unavailable');
     expect(redactedCard?.payload.label).toBe('Unavailable item');

@@ -14,7 +14,7 @@ import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { Dialog, PopoverMenu } from '../components/Overlays';
 import { showToast } from '../components/Toast';
-import { BoardsIcon } from '../components/Icons';
+import { BoardsIcon, LockIcon, MeetingsIcon } from '../components/Icons';
 import { changedWords } from '../components/dateTime';
 import { BoardPicture } from './BoardPicture';
 import { ContextualState } from '../components/StructureAndForms';
@@ -211,12 +211,13 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                 {/* The whole card opens the Board. The other controls lie above this button. */}
                 <button type="button" className="cw-board-card-open" onClick={() => onOpenBoard(b.id)} aria-label={`Open ${b.name}`} />
                 <BoardPicture preview={b.preview} />
+                {movable ? <MoveHandle label={b.name} drag={drag.source(true, () => [b.id])} onMove={(delta) => reorder(b.id, ownRootIds.indexOf(b.id) + delta)} /> : null}
                 <div className="cw-board-card-text">
-                  {movable ? <MoveHandle label={b.name} drag={drag.source(true, () => [b.id])} onMove={(delta) => reorder(b.id, ownRootIds.indexOf(b.id) + delta)} /> : null}
                   <div>
                     <strong>{b.name}</strong>
-                    <span>{[`${b.itemCount ?? 0} ${b.itemCount === 1 ? 'item' : 'items'}`, b.sharingMode === 'shared' ? 'Shared' : 'Private', subBoards.length ? `${subBoards.length} ${subBoards.length === 1 ? 'Board' : 'Boards'} inside` : ''].filter(Boolean).join(' · ')}</span>
-                    <span>{changedWords(b.updatedAt)}</span>
+                    <span className="cw-board-card-who">{b.accessLevel === 'owner' && b.sharingMode === 'private' ? <><LockIcon size={12} /> Private</>
+                      : <><MeetingsIcon size={12} /> <span>{b.accessLevel === 'owner' ? 'Shared by you' : b.sharedBy ? `Shared by ${b.sharedBy}` : 'Shared with you'}</span></>}</span>
+                    <span>{[`${b.itemCount ?? 0} ${b.itemCount === 1 ? 'item' : 'items'}`, subBoards.length ? `${subBoards.length} ${subBoards.length === 1 ? 'Board' : 'Boards'} inside` : '', changedWords(b.updatedAt)].filter(Boolean).join(' · ')}</span>
                     {b.description ? <span className="cw-board-card-note">{b.description}</span> : null}
                   </div>
                   <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${b.name}`} items={[

@@ -349,3 +349,4 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **Projects, Schedule and Dashboard (UX 85 to 89, Product 25):** Trash as one icon (`TrashButton`), Archived in View, Add Section as a button; search on Schedule over all days; whole lines in Week; the Dashboard without its own Ask field.
 - **Hover cards, tab icons and Meetings by day (UX 90 to 92):** `AboutCard.tsx`, mounted once in `apps/web/src/main.tsx`. Test: `tests/e2e/about-card.spec.ts`.
 - **Chat (UX 93):** `ChatMark` in `ChatParts.tsx`, the last read chat opens by itself (`lastTalk` in `ChatWorkspace.tsx`), icons on the filters. Test: `tests/e2e/chat-page.spec.ts`.
+- **Boards (UX 94):** `sharedBy` in the list of `GET /v1/visual-boards`, only for Boards of others. Tests: `visual-boards-api.test.ts`, `boards-page.spec.ts`.

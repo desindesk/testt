@@ -25,8 +25,17 @@ test('An open Board has one row above it, fills the page, and nothing moves or l
   // The list: what is on it, who sees it, when it changed, and a picture with a box for each item.
   await page.goto('/my-work/boards');
   const card = page.getByTestId(`visual-board-card-${board.id}`);
-  await expect(card).toContainText('2 items · Private');
-  await expect(card).toContainText('Changed today');
+  await expect(card).toContainText('2 items · Changed today');
+  await expect(card.locator('.cw-board-card-who')).toHaveText('Private');
+  await expect(card.locator('.cw-board-card-who .anticon-lock')).toBeVisible();
+  // The handle comes with the pointer or the keyboard and moves no name out of line.
+  const handle = card.getByRole('button', { name: 'Move Facade ideas' });
+  await page.mouse.move(700, 740);
+  await expect(handle).toHaveCSS('opacity', '0');
+  await card.hover();
+  await expect(handle).toHaveCSS('opacity', '1');
+  const lefts = await page.locator('.cw-board-card').evaluateAll((all) => all.map((one) => Math.round(one.querySelector('strong')!.getBoundingClientRect().left - one.getBoundingClientRect().left)));
+  expect(new Set(lefts).size, lefts.join()).toBe(1);
   await expect(card.locator('svg rect')).toHaveCount(2);
   await expect(card).not.toContainText('Ground floor');
   await shot(page, 'V1-list');
