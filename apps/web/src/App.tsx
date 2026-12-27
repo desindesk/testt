@@ -6093,7 +6093,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
             desktop={Boolean(desktopBridge)}
             projects={taskProjects}
             selected={route.conversationId ? { conversationId: route.conversationId, messageId: route.messageId ?? null } : null}
-            onSelect={(next) => setRoute({ view: 'chat', ...next })}
+            onSelect={(next, how) => setRoute({ view: 'chat', ...next }, how)}
             onOpenProject={(projectId) => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'work_space', dashboardOpen: false })}
             onOpenRecord={openChatRecord}
             onBack={() => goBack.current()}

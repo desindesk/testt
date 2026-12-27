@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { formatDate } from '../components/dateTime';
 import { StatusPill, TextField } from '../components/InputsAndPills';
-import { Avatar } from '../chat/ChatParts';
+import { Avatar, ChatMark } from '../chat/ChatParts';
 import { Reach } from '../contacts/ContactsWorkspace';
 import { PageHead } from '../components/PageHead';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
@@ -822,7 +822,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                 {teams.map((t) => (
                     <div key={t.teamId} className="cw-person-row" data-testid={`team-row-${t.teamId}`} data-open={t.teamId === selectedTeamId} style={{ padding: showArchivedTeams ? undefined : 0 }}>
                       <button type="button" className="cw-person-row" style={{ borderBottom: 0, ...(showArchivedTeams ? { padding: 0 } : {}) }} onClick={() => setSelectedTeamId(t.teamId)}>
-                        <Avatar name={t.name} size={32} />
+                        <ChatMark kind="team" name={t.name} size={32} />
                         <span className="cw-person-text"><strong>{t.name}</strong><span>{t.activeMemberCount} {t.activeMemberCount === 1 ? 'person' : 'people'}</span></span>
                       </button>
                       {showArchivedTeams && isAdminOrOwner ? (

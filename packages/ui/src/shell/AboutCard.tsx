@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Popover } from 'antd';
 import {
-  Bell, BillingIcon, BulletListIcon, DashboardIcon, DestinationIcon, FileTextOutlinedIcon, FolderIcon, InfoIcon, MailIcon, MeetingsIcon, OrganisationIcon, PanelIcon, ProfileIcon, ProfileSettingsIcon,
+  Bell, BillingIcon, BulletListIcon, DashboardIcon, DestinationIcon, FileTextOutlinedIcon, FolderIcon, GroupIcon, InfoIcon, MailIcon, MeetingsIcon, OrganisationIcon, PanelIcon, ProfileIcon, ProfileSettingsIcon,
   ProjectTileIcon, ReplyIcon, ScheduleIcon, ShieldIcon, KeyboardIcon, StorageIcon, TasksIcon, TextFileIcon
 } from '../components/Icons';
 import { currentShortcutKey, workspaceShortcutLabel, type WorkspaceShortcut } from '../components/workspaceShortcuts';
@@ -43,6 +43,12 @@ const PAGES = {
   project_dashboard: { icon: DashboardIcon, title: 'Dashboard', text: 'What comes next, open Tasks and the state of the files, at a glance.' },
   notes: { icon: FileTextOutlinedIcon, title: 'Notes', text: 'Decisions, site observations and briefs. Everyone in the Project can read them.' },
   documents: { icon: TextFileIcon, title: 'Documents', text: 'Contracts, permits and letters of this Project.' },
+
+  chat_all: { icon: BulletListIcon, title: 'All chats', text: 'Everything in one list, the newest first.' },
+  chat_direct: { icon: ProfileIcon, title: 'People', text: 'Chats with one person. Only the two of you read them.' },
+  chat_group: { icon: GroupIcon, title: 'Groups', text: 'Chats with several people you choose. Only they read them.' },
+  chat_project: { icon: FolderIcon, title: 'Projects', text: 'One chat for each Project, for everyone who may open it.' },
+  chat_team: { icon: MeetingsIcon, title: 'Teams', text: 'One chat for each Team, for its members.' },
 
   calendar: { icon: ScheduleIcon, title: 'Calendar', text: 'Events and Meetings by month, week or day.' },
   reminders: { icon: Bell, title: 'Reminders', text: 'What you want to be told, and when.' },

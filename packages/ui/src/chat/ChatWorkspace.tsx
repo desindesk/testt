@@ -1,3 +1,4 @@
+import { AboutLabel } from '../shell/AboutCard';
 import { formatDateTime } from '../components/dateTime';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -19,7 +20,7 @@ import {
   type ChatDirectoryItem, type ChatDirectoryPerson
 } from './ChatDialogs';
 import {
-  AttachmentChip, Avatar, MessageText, QUICK_REACTIONS, canEditMessage, dayLabel, fileSize, isImageAttachment, listTime, referenceLabel, timeLabel
+  AttachmentChip, ChatMark, MessageText, QUICK_REACTIONS, canEditMessage, dayLabel, fileSize, isImageAttachment, listTime, referenceLabel, timeLabel
 } from './ChatParts';
 import { useChatTimeline } from './useChatTimeline';
 import { Checkbox, Input, Button as AntButton } from 'antd';
@@ -33,7 +34,8 @@ export interface ChatWorkspaceProps {
   readOnly: boolean;
   externalLinks: boolean;
   selected: { conversationId: string; messageId: string | null } | null;
-  onSelect: (selection: { conversationId: string; messageId: string | null } | null) => void;
+  /** `replace` leaves no step for Back, for what the page opened by itself. */
+  onSelect: (selection: { conversationId: string; messageId: string | null } | null, how?: 'push' | 'replace') => void;
   /** Leaves Chat. It stands beside the title, so Chat has one row at the top. */
   onBack: () => void;
   /** Where uploads are turned on. Used only for someone who may do that. */
@@ -56,6 +58,8 @@ type ChatFilter = 'all' | ChatConversation['kind'];
 const FILTERS: Array<{ id: ChatFilter; label: string }> = [
   { id: 'all', label: 'All' }, { id: 'direct', label: 'People' }, { id: 'group', label: 'Groups' }, { id: 'project', label: 'Projects' }, { id: 'team', label: 'Teams' }
 ];
+
+const ABOUT_FILTER = { all: 'chat_all', direct: 'chat_direct', group: 'chat_group', project: 'chat_project', team: 'chat_team' } as const;
 
 /** Opens a context menu by right click, keyboard or long press. */
 function useContextTrigger<T>(open: (target: T, x: number, y: number) => void) {
@@ -185,6 +189,11 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
   // A filter is empty only when nothing older matches it either.
   const lookFurther = loadState === 'ready' && !searching && recent.length === 0 && cursor;
   useEffect(() => { if (lookFurther) void loadMore().catch(() => setError('More conversations could not be loaded.')); }, [lookFurther]);
+  // Beside the list there is always a chat to read: the last one that was written in. One with something unread stays closed,
+  // so nothing counts as read before the person chose it.
+  const lastTalk = narrow || selectedId || archived || searching || loadState !== 'ready' ? undefined
+    : conversations.filter((c) => c.lastMessage && !c.unreadCount).reduce<ChatConversation | undefined>((last, c) => (!last || c.lastMessageAt > last.lastMessageAt ? c : last), undefined)?.id;
+  useEffect(() => { if (lastTalk) onSelect({ conversationId: lastTalk, messageId: null }, 'replace'); }, [lastTalk]);
   const showArchived = (next: boolean) => { setConversations([]); setCursor(null); setArchived(next); };
   const canStart = !readOnly && !isOffline;
   const start = none ? (
@@ -199,7 +208,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
       aria-label={`${item.title}${item.unreadCount ? `, ${item.unreadCount} unread` : ''}${item.muted ? ', muted' : ''}`}
       onClick={() => { setQuery(''); onSelect({ conversationId: item.id, messageId: null }); }}
       onKeyDown={(event) => { const at = contextMenuKeyboardAnchor(event); if (at) setMenu({ item, ...at }); }} {...trigger(item)}>
-      <Avatar name={item.title} />
+      <ChatMark kind={item.kind} name={item.title} />
       <span className="cw-chat-row-text">
         <span className="cw-chat-row-top"><span className="cw-chat-row-title">{item.title}</span><time dateTime={item.lastMessageAt}>{listTime(item.lastMessageAt)}</time></span>
         <span className="cw-chat-row-top">
@@ -234,7 +243,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = (props) => {
           <SegmentedControl mode="group" size="sm" className="cw-chat-filters" ariaLabel="Show chats" value={filter} onChange={setFilter}
             options={FILTERS.map(({ id, label }) => {
               const count = unread(id);
-              return { id, ariaLabel: count ? `${label}, ${count} unread` : label, testId: `chat-filter-${id}`, label: <>{label}{count ? <b>{count > 99 ? '99+' : count}</b> : null}</> };
+              return { id, ariaLabel: count ? `${label}, ${count} unread` : label, testId: `chat-filter-${id}`, label: <><AboutLabel id={ABOUT_FILTER[id]}>{label}</AboutLabel>{count ? <b>{count > 99 ? '99+' : count}</b> : null}</> };
             })} />
         ) : null}
         {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
@@ -414,7 +423,7 @@ const ConversationPane: React.FC<ChatWorkspaceProps & {
       onDrop={(e) => { if (!files(e) || !canPost) return; e.preventDefault(); dragDepth.current = 0; setDragging(false); setDropped([...e.dataTransfer.files]); }}>
       <header className="cw-chat-header">
         {narrow ? <AntButton type="text" className="cw-icon-button" aria-label="Back to conversations" onClick={() => onSelect(null)}><ArrowLeft size={16} /></AntButton> : null}
-        <Avatar name={conversation.title} size={32} />
+        <ChatMark kind={conversation.kind} name={conversation.title} size={32} />
         <button type="button" className="cw-chat-title" onClick={() => setModal({ kind: 'details' })} title="View details">
           <h2>{conversation.title}</h2>
           <small>{typingNames.length ? `${typingNames.slice(0, 2).join(' and ')} ${typingNames.length === 1 ? 'is' : 'are'} typing…`

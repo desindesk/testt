@@ -348,3 +348,4 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **One layout for every page (UX 81 to 84):** `PageHead.tsx` on 23 pages, one frame for every list, and the search of every page in the header (`useProvideHeaderSearch` takes null while there is nothing to look through). `tests/e2e/page-layout.spec.ts` measures each page on a computer and a phone.
 - **Projects, Schedule and Dashboard (UX 85 to 89, Product 25):** Trash as one icon (`TrashButton`), Archived in View, Add Section as a button; search on Schedule over all days; whole lines in Week; the Dashboard without its own Ask field.
 - **Hover cards, tab icons and Meetings by day (UX 90 to 92):** `AboutCard.tsx`, mounted once in `apps/web/src/main.tsx`. Test: `tests/e2e/about-card.spec.ts`.
+- **Chat (UX 93):** `ChatMark` in `ChatParts.tsx`, the last read chat opens by itself (`lastTalk` in `ChatWorkspace.tsx`), icons on the filters. Test: `tests/e2e/chat-page.spec.ts`.

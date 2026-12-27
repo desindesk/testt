@@ -20,7 +20,7 @@ export function ChatDestination({
   desktop: boolean;
   projects: TaskProjectOption[];
   selected: ChatSelection;
-  onSelect: (next: ChatSelection) => void;
+  onSelect: (next: ChatSelection, how?: 'push' | 'replace') => void;
   onOpenRecord: (attachment: ChatAttachment) => void;
   onOpenProject: (projectId: string) => void;
   onBack: () => void;

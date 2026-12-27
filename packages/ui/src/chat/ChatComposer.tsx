@@ -66,7 +66,8 @@ export const ChatComposer: React.FC<{
     const node = input.current;
     if (!node) return;
     node.style.height = 'auto';
-    node.style.height = `${Math.min(node.scrollHeight, 160)}px`;
+    // The border counts too, or one line already gets a scroll bar.
+    node.style.height = `${Math.min(node.scrollHeight + node.offsetHeight - node.clientHeight, 160)}px`;
   };
   useLayoutEffect(resize, [body]);
   useEffect(() => { if (!editing) drafts.set(conversationId, body); }, [body, editing, conversationId]);

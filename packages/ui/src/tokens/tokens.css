@@ -798,7 +798,7 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
 .cw-app-main:not(:has(> .cw-shell-header)) > .cw-main-workspace--fill { height: 100dvh; }
 .cw-main-workspace--fill > * { flex: 1; min-height: 0; padding: 0 !important; }
 .cw-chat { display: flex; flex: 1 1 0; height: 100%; min-width: 0; min-height: 0; background: var(--cw-bg-surface); font-size: 13px; color: var(--cw-text-primary); }
-.cw-chat-list { display: flex; flex-direction: column; gap: var(--cw-space-2); width: clamp(260px, 28%, 340px); flex-shrink: 0; min-height: 0; padding: var(--cw-space-3); border-inline-end: 1px solid var(--cw-border-subtle); }
+.cw-chat-list { display: flex; flex-direction: column; gap: var(--cw-space-2); width: clamp(260px, 36%, 380px); flex-shrink: 0; min-height: 0; padding: var(--cw-space-3); border-inline-end: 1px solid var(--cw-border-subtle); }
 .cw-chat[data-view="list"] .cw-chat-list { width: 100%; border: 0; }
 .cw-chat[data-view="conversation"] .cw-chat-list { display: none; }
 .cw-chat-list > header h1 { flex: 1; min-width: 0; margin: 0; }
@@ -811,7 +811,17 @@ h1 + .cw-nav-tabs > .ant-tabs > .ant-tabs-nav { margin-bottom: 0; }
 .cw-chat-search:focus-visible { outline: 2px solid var(--cw-selection); outline-offset: 0; }
 .cw-chat-filters.ant-segmented { align-self: flex-start; max-width: 100%; }
 .cw-chat-filters .ant-segmented-group { flex-wrap: wrap; }
-.cw-chat-filters .ant-segmented-item-label { padding-inline: 6px; font-size: 12px; }
+.cw-chat-filters .ant-segmented-item-label { padding-inline: 3px; font-size: 12px; }
+.cw-chat-filters .ant-segmented-item-label > span { display: inline-flex; align-items: center; }
+.cw-chat-filters .cw-about-label { gap: 3px; }
+.cw-chat-filters .cw-about-label > .anticon { font-size: 12px !important; }
+/* In a narrow list the words matter more than the icons, and one row more than both. */
+@media (min-width: 769px) and (max-width: 1279px) { .cw-chat-filters .cw-about-label > .anticon { display: none; } }
+/* Square, so it is not taken for a person. */
+.cw-chat-mark { display: grid; place-items: center; flex: none; border-radius: 8px; background: var(--cw-selection-bg); color: var(--cw-selection-text); }
+.cw-chat-mark[data-kind='group'] { background: var(--cw-home-tile-1-bg); color: var(--cw-home-tile-1-fg); }
+.cw-chat-mark[data-kind='project'] { background: none; }
+.cw-chat-mark > .cw-project-mark { width: 100%; height: 100%; }
 .cw-chat-filters b { margin-inline-start: 3px; color: var(--cw-selection-text, var(--cw-link)); font-weight: 600; }
 .cw-chat-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .cw-chat-row {

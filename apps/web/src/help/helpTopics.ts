@@ -487,7 +487,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Chat',
     title: 'Send messages in Chat',
     summary:
-      'Open Chat from the workspace sidebar, below Meetings, or press Alt+Shift+0 from any screen. All chats are in one list, the newest first. All, People, Groups, Projects and Teams narrow it, and a number shows where something is unread. Choose New and click a name to write to that person, or start a group, or open the chat of a Project or Team you belong to. Right-click a chat and choose Pin to the top to keep it above the others with every filter. Archived chats are under the three dots beside New, and a new message brings one back. Press Enter to send and Shift+Enter for a new line. The count beside Chat shows messages you have not read. Chat is not shown on Home.',
+      'Open Chat from the workspace sidebar, below Meetings, or press Alt+Shift+0 from any screen. All chats are in one list, the newest first. On a computer your last chat opens beside it. All, People, Groups, Projects and Teams narrow it, and a number shows where something is unread. Choose New and click a name to write to that person, or start a group, or open the chat of a Project or Team you belong to. Right-click a chat and choose Pin to the top to keep it above the others with every filter. Archived chats are under the three dots beside New, and a new message brings one back. Press Enter to send and Shift+Enter for a new line. The count beside Chat shows messages you have not read. Chat is not shown on Home.',
     targetRoute: { view: 'chat' },
     targetLabel: 'Open Chat'
   },

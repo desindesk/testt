@@ -66,8 +66,24 @@ test('Chat page: one list, pins on top, one click to start, actions on a message
   await say(gita.page, gitaChat, 'Can we move the site visit to 4 pm?');
 
   // All kinds are in one list, and each filter says where the unread ones are.
+  await page.goto('/my-work/tasks');
+  await page.getByTestId('sidebar-chat').click();
+  await expect(page.getByTestId('chat-conversation')).toHaveCount(3);
+  // The last chat stands open beside the list. Those with something unread wait for a click, and Back leaves Chat at once.
+  await expect(page.getByRole('heading', { level: 2, name: 'Ben Das' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/chat/${benChat}`));
+  expect(((await (await page.request.get('/v1/chat/unread')).json()) as { unread: number }).unread).toBeGreaterThan(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/my-work\/tasks$/);
   await page.goto('/chat');
   await expect(page.getByTestId('chat-conversation')).toHaveCount(3);
+  // A Project is told from a person at a glance.
+  await expect(row(page, 'Hill View Villa').locator('.cw-chat-mark[data-kind="project"]')).toBeVisible();
+  await expect(row(page, 'Ben Das').locator('.cw-chat-mark')).toHaveCount(0);
+  await page.getByTestId('chat-filter-project').hover();
+  await expect(page.getByTestId('about-card')).toContainText('One chat for each Project');
+  await shot(page, 'D2b-hover');
+  await page.mouse.move(700, 700);
   await expect(page.getByTestId('page-back')).toHaveCount(1);
   const filter = (id: string) => page.getByTestId(`chat-filter-${id}`);
   const total = Number(await page.getByTestId('chat-unread-badge').innerText());
@@ -75,6 +91,10 @@ test('Chat page: one list, pins on top, one click to start, actions on a message
   await expect(filter('project')).toHaveText('Projects1');
   await expect(filter('group')).toHaveText('Groups');
   await expect(filter('team')).toBeInViewport({ ratio: 1 });
+  expect(await page.getByPlaceholder('Write a message').evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+  // All five stand in one row, with their counts.
+  const tops = await Promise.all(['all', 'direct', 'group', 'project', 'team'].map(async (id) => Math.round((await filter(id).boundingBox())!.y)));
+  expect(Math.max(...tops) - Math.min(...tops), tops.join()).toBeLessThan(4);
   await shot(page, 'D3-list');
 
   // A pinned chat stands on top and stays there with every filter, after a reload too.

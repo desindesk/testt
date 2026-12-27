@@ -5,7 +5,7 @@ import { ListStatus, LoadingRows } from '../components/Loading';
 import { Dialog } from '../components/Overlays';
 import { SegmentedControl } from '../components/SegmentedControl';
 import type { ChatApi, ChatNewConversation, ChatShareItem } from './chatApi';
-import { Avatar, referenceLabel } from './ChatParts';
+import { Avatar, ChatMark, referenceLabel } from './ChatParts';
 import { Input, Checkbox, Button as AntButton } from 'antd';
 
 export interface ChatDirectoryPerson { accountId: string; displayName: string; detail?: string }
@@ -95,7 +95,7 @@ export const NewConversationDialog: React.FC<{
           <div className="cw-chat-picker-list">
             {found.length === 0 ? <p className="cw-menu-note">{choices.length ? 'Nothing matches.' : kind === 'direct' ? ALONE : kind === 'project' ? 'You have no Projects yet.' : 'You are in no Team yet.'}</p> : found.map((c) => (
               <AntButton type="text" key={c.id} className="cw-menu-row" disabled={busy} onClick={() => void start(c.input)}>
-                <Avatar name={c.name} size={26} /><span>{c.name}{c.detail ? <small>{c.detail}</small> : null}</span>
+                <ChatMark kind={kind} name={c.name} size={26} /><span>{c.name}{c.detail ? <small>{c.detail}</small> : null}</span>
               </AntButton>
             ))}
           </div>
@@ -174,7 +174,7 @@ export const ForwardDialog: React.FC<{ api: ChatApi; onClose: () => void; onForw
               setBusy(c.id);
               setError('');
               onForward(c).catch((cause: unknown) => { setError(message(cause, 'The message could not be forwarded.')); setBusy(''); });
-            }}><Avatar name={c.title} size={26} /><span>{c.title}</span></AntButton>
+            }}><ChatMark kind={c.kind} name={c.title} size={26} /><span>{c.title}</span></AntButton>
           ))}
         </div>
       </div>
