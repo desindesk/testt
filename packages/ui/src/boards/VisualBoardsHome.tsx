@@ -146,7 +146,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
 
   return (
     <section data-testid="visual-boards-home" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <PageHead title="Boards" note="Pictures, notes and links to your work, side by side."
+      <PageHead title="Boards" about="boards"
         tools={<>
           {!isRestricted ? (
             <>

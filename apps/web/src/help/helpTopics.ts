@@ -363,7 +363,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'page_tips',
     category: 'Start here',
     title: 'Tips on each page',
-    summary: 'A short tip appears the first time you open each main page. Close it with the cross. To stop the guide and all tips, turn off Show guide and tips in Settings, General.'
+    summary: 'Rest the pointer on the name of a page, on a tab or on an entry of the sidebar, and a card says what it is for. On a phone the line stands below the name. A short tip also appears the first time you open some pages. Close it with the cross. To stop the guide and all tips, turn off Show guide and tips in Settings, General.'
   },
   {
     id: 'theme_appearance',

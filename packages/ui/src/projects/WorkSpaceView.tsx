@@ -2,6 +2,7 @@ import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMe
 import { Alert, Button as AntButton, Checkbox, Input, Select } from 'antd';
 import { detectApplicationFromFileName, fileTypeOf, filterWorkSpaceFiles, sortWorkSpaceFiles } from '@cwos/domain';
 import { PageHead } from '../components/PageHead';
+import type { AboutId } from '../shell/AboutCard';
 import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
 import { anchorPanelStart } from '../components/anchorPanel';
@@ -77,7 +78,7 @@ export interface WorkSpaceViewProps {
   /** Makes a new Project from these files and folders. My Work only. */
   onConvertToProject?: (entries: WorkSpaceEntryItem[]) => void;
   /** The heading of My Work, its switch, and in All the Projects that stand above the files. */
-  page?: { title: string; note: string; switcher: React.ReactNode; projects?: React.ReactNode };
+  page?: { title: string; about: AboutId; switcher: React.ReactNode; projects?: React.ReactNode };
   /** Opens the list of Projects for these files and folders. */
   onAddToProjects?: (entries: WorkSpaceEntryItem[]) => void;
   onCreateFolder: (params: {
@@ -1034,7 +1035,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <PageHead level={page ? 1 : 2} title={page?.title ?? 'Files'} note={page ? page.note : 'The folders and files of this Project. They stay in your own storage.'} toolsLabel={`${areaName} tools`} toolsTestId="ws-toolbar"
+      <PageHead level={page ? 1 : 2} title={page?.title ?? 'Files'} about={page ? page.about : 'project_work_space'} toolsLabel={`${areaName} tools`} toolsTestId="ws-toolbar"
         tools={<>
         {page?.projects ? null : addTools}
         <ViewPanel ariaLabel="View" testId="ws-view" count={chips.length}>{(close) => (<>

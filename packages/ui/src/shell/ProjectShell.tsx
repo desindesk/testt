@@ -1,3 +1,4 @@
+import { ABOUT, AboutLabel, aboutOf } from './AboutCard';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { OverflowMenu, type MenuAction } from '../components/OverflowMenu';
 import { Button } from '../components/Button';
@@ -39,6 +40,8 @@ export const PROJECT_TABS: Array<{ id: ProjectDestination; label: string }> = [
   { id: 'project_schedule', label: 'Schedule' }
 ];
 const MORE_TABS: typeof PROJECT_TABS = [{ id: 'team', label: 'Team' }, { id: 'contacts', label: 'Contacts' }];
+const aboutTab = (id: ProjectDestination) => aboutOf(`project_${id}`)!;
+const tabIcon = (id: ProjectDestination) => { const Icon = ABOUT[aboutTab(id)].icon; return <Icon size={14} />; };
 /** The tab a page belongs to. */
 export const projectTabOf = (destination: ProjectDestination): ProjectDestination => (destination === 'notes' || destination === 'documents' ? 'about' : destination);
 export const projectTabLabel = (destination: ProjectDestination) => [...PROJECT_TABS, ...MORE_TABS].find((tab) => tab.id === projectTabOf(destination))!.label;
@@ -93,22 +96,22 @@ export const ProjectShell: React.FC<ProjectShellProps> = ({
     <div className="cw-project-page">
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-3)' }}>
         <h1>{projectName}</h1>
-        <Button data-testid="project-dashboard-button" aria-pressed={dashboardOpen} className={dashboardOpen ? 'cw-pressed' : undefined} onClick={onOpenDashboard}>Dashboard</Button>
+        <Button data-testid="project-dashboard-button" aria-pressed={dashboardOpen} className={dashboardOpen ? 'cw-pressed' : undefined} onClick={onOpenDashboard}><AboutLabel id="project_dashboard">Dashboard</AboutLabel></Button>
         {actions.length ? <OverflowMenu label={`Actions for ${projectName}`} actions={actions} /> : null}
       </div>
 
       <nav ref={nav} aria-label="Project destinations" className="cw-project-tabs">
         <div ref={ruler} className="cw-project-tab-ruler" aria-hidden="true">
-          {PROJECT_TABS.map((tab) => <span key={tab.id} className="cw-project-tab">{tab.label}</span>)}
+          {PROJECT_TABS.map((tab) => <span key={tab.id} className="cw-project-tab"><AboutLabel id={aboutTab(tab.id)}>{tab.label}</AboutLabel></span>)}
           <span className="cw-project-tab">More: Contacts ⌄</span>
         </div>
         {row.map((tab) => (
-          <button key={tab.id} type="button" className="cw-project-tab" aria-current={active === tab.id ? 'page' : undefined} data-testid={`project-tab-${tab.id}`} onClick={() => onSelectDestination(tab.id)}>{tab.label}</button>
+          <button key={tab.id} type="button" className="cw-project-tab" aria-current={active === tab.id ? 'page' : undefined} data-testid={`project-tab-${tab.id}`} onClick={() => onSelectDestination(tab.id)}><AboutLabel id={aboutTab(tab.id)}>{tab.label}</AboutLabel></button>
         ))}
         <PopoverMenu triggerLabel={openUnderMore ? `More: ${openUnderMore.label}` : 'More'} triggerClassName="cw-project-tab" triggerTestId="project-tabs-more" triggerCurrent={Boolean(openUnderMore)} align="end" menuWidth={220}
           ariaLabel={openUnderMore ? `More, ${openUnderMore.label} is open` : 'More Project destinations'}
           items={[
-            ...under.map((tab) => ({ id: tab.id, testId: `more-tab-${tab.id}`, label: tab.label, current: tab.id === active, onSelect: () => onSelectDestination(tab.id) })),
+            ...under.map((tab) => ({ id: tab.id, testId: `more-tab-${tab.id}`, label: tab.label, icon: tabIcon(tab.id), current: tab.id === active, onSelect: () => onSelectDestination(tab.id) })),
             ...moreActions.map((action) => ({ ...action, group: 'actions', testId: `more-${action.id}` }))
           ]} />
       </nav>

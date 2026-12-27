@@ -1300,7 +1300,13 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 /* ─── One head for every page: the name and a line at the left, the tools at the right, the parts below ─── */
 .cw-page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--cw-space-2) var(--cw-space-4); }
 .cw-page-name { flex: 1 1 240px; min-width: 0; }
-.cw-page-name > .cw-page-title { min-height: 32px; line-height: 32px; overflow-wrap: anywhere; }
+.cw-page-title-line { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.cw-page-info { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--cw-text-secondary); cursor: help; }
+.cw-page-title-line:hover > .cw-page-info { color: var(--cw-selection-text); }
+/* With a mouse the card says it. Where there is none, the line stands below the name. */
+.cw-page-name > .cw-page-about { display: none; }
+@media (hover: none) { .cw-page-info { display: none; } .cw-page-name > .cw-page-about { display: block; } }
+.cw-page-name .cw-page-title { min-height: 32px; line-height: 32px; overflow-wrap: anywhere; }
 .cw-page-name > p { margin: 0; color: var(--cw-text-secondary); font-size: 13px; }
 .cw-page-name > p .ant-btn { height: auto; min-height: 0; padding: 0; border: 0; color: var(--cw-link); }
 .cw-page-tools, .cw-page-parts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cw-space-2); min-width: 0; }
@@ -1317,6 +1323,15 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-page-parts > .cw-nav-tabs:not(:last-child) { margin-inline-end: var(--cw-space-3); }
 .cw-page-parts .ant-tabs-nav::before { display: none; }
 /* ─── A part of a list: its name, then the rows in one frame ─── */
+.cw-about-label { display: inline-flex; align-items: center; gap: 6px; }
+.cw-about-card { display: flex; align-items: flex-start; gap: 12px; max-width: 280px; font-size: 13px; }
+.cw-about-card > span:last-child > * { display: block; }
+.cw-about-card strong { font-weight: 600; }
+.cw-about-card strong + span { margin-top: 2px; color: var(--cw-text-secondary); }
+.cw-about-card kbd { margin-inline-start: 8px; padding: 1px 6px; border: 1px solid var(--cw-border-subtle); border-radius: 5px; color: var(--cw-text-secondary); font: inherit; font-size: 11px; font-weight: 400; }
+.cw-about-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--cw-selection-bg); color: var(--cw-selection-text); }
+.cw-list-day { margin: 0; padding: 10px 14px 6px; border-bottom: 1px solid var(--cw-border-subtle); background: var(--cw-bg-subtle); font-size: 12px; font-weight: 600; }
+.cw-list-day > span { color: var(--cw-text-secondary); font-weight: 400; }
 .cw-list-part { display: flex; flex-direction: column; gap: var(--cw-space-2); }
 .cw-list-part > :is(h2, h3) { margin: 0; font-size: 13px; font-weight: 600; color: var(--cw-text-primary); }
 .cw-cell-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -1554,11 +1569,11 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 .cw-recent .ant-btn { max-width: 220px; justify-content: flex-start; }
 .cw-recent .cw-project-mark { width: 26px; height: 26px; border: 0; background: none; }
 .cw-recent .ant-btn > span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.cw-mywork-switch { flex: 0 1 260px; width: 260px; }
+.cw-mywork-switch { flex: 0 1 310px; width: 310px; }
 /* The track lies in the page, and the chosen part stands above it. */
 .cw-mywork-switch .ant-segmented { box-shadow: inset 0 1px 2px color-mix(in srgb, var(--cw-text-primary) 10%, transparent); }
 .cw-mywork-switch .ant-segmented :is(.ant-segmented-item-selected, .ant-segmented-thumb) { box-shadow: 0 1px 2px color-mix(in srgb, var(--cw-text-primary) 14%, transparent), 0 2px 6px color-mix(in srgb, var(--cw-text-primary) 10%, transparent); }
-@media (max-width: 768px) { .cw-mywork-switch { flex: 1 1 190px; width: auto; max-width: 260px; } }
+@media (max-width: 768px) { .cw-mywork-switch { flex: 1 1 190px; width: auto; max-width: 310px; } }
 .cw-sidebar .ant-menu-item-group-title { padding: 10px 14px 4px; color: var(--cw-text-secondary); font-size: 12px; }
 .cw-mywork-section { display: flex; flex-direction: column; gap: var(--cw-space-2); }
 .cw-mywork-section-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cw-space-2); }

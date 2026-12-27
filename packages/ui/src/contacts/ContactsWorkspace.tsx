@@ -384,11 +384,11 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
     <div data-testid="org-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       {/* An open Contact has the page to itself. The path and Back lead to the list. */}
       {open ? null : (
-        <PageHead title="Contacts" note="Clients, consultants and suppliers of your studio."
+        <PageHead title="Contacts" about="contacts"
           tools={!canMutate ? null : activeTab === 'people'
             ? <Button variant="primary" data-testid="add-person-contact-btn" onClick={() => openAddPerson()}>+ Add Person</Button>
             : <Button variant="primary" data-testid="add-company-contact-btn" onClick={openAddCompany}>+ Add Company</Button>}>
-          <SegmentedControl ariaLabel="Contacts directory tabs" value={activeTab} onChange={setActiveTab} options={[{ id: 'people', label: 'People' }, { id: 'companies', label: 'Companies' }]} />
+          <SegmentedControl ariaLabel="Contacts directory tabs" value={activeTab} onChange={setActiveTab} options={[{ id: 'people', label: 'People', about: 'contact_people' }, { id: 'companies', label: 'Companies', about: 'companies' }]} />
           <SegmentedControl mode="group" ariaLabel="Contacts lifecycle filter" value={viewLifecycle} onChange={setViewLifecycle} options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived' }]} />
         </PageHead>
       )}

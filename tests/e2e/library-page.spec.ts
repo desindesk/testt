@@ -144,7 +144,9 @@ test('Library works like Files: folders open, one row of tools, no grey button, 
 
   // The Library of a Project says whose it is, and its folders have an address as well.
   await page.goto(`/projects/${s.projectId}/library`);
-  await expect(page.getByText('Only for this Project.')).toBeVisible();
+  await page.getByRole('heading', { level: 2, name: 'Library' }).hover();
+  await expect(page.getByTestId('about-card')).toContainText('only for this Project');
+  await page.mouse.move(0, 0);
   const own = await addLibrary(page, 'Project references', [['', 0], ['Lighting', 0], ['Lighting/Lamp.pdf', MB]], s.projectId);
   await page.reload();
   await page.getByTestId(`library-folder-${own.Lighting}`).dblclick();

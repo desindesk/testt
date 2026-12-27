@@ -65,7 +65,7 @@ export const HelpPage: React.FC<{
 
   return (
     <section ref={root} className="cw-settings-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <PageHead title={page && !needle ? `Help for ${PAGE_NAMES[page]}` : 'Help & Guides'} note="Short answers, by subject. Search them above."
+      <PageHead title={page && !needle ? `Help for ${PAGE_NAMES[page]}` : 'Help & Guides'} about="help"
         tools={<>
           {page ? <Button onClick={() => onOpen()}>All topics</Button> : null}
           {/* Not shown while it cannot work, so nobody meets a button that is off without a reason. */}

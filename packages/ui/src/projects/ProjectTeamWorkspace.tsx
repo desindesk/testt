@@ -139,7 +139,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      <PageHead level={2} title="Project Team" note={<>Who works on {projectName}, and what they may do. <LearnMore topic="people_permissions" about="access" /></>}
+      <PageHead level={2} title="Project Team" about="project_team" note={<LearnMore topic="people_permissions" about="access" />}
         tools={<>
           {isFull ? (
             <>

@@ -910,7 +910,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}
       >
         {renderConflictsPanel()}
-        <PageHead level={2} title={showingRecentlyDeleted ? 'Trash' : 'Notes'} note={showingRecentlyDeleted ? 'Deleted Notes stay here for 30 days.' : 'Decisions, site observations and briefs. Everyone in the Project can read them.'}
+        <PageHead level={2} title={showingRecentlyDeleted ? 'Trash' : 'Notes'} note={showingRecentlyDeleted ? 'Deleted Notes stay here for 30 days.' : null} about={showingRecentlyDeleted ? undefined : 'notes'}
           tools={showingRecentlyDeleted ? (
             <Button variant="secondary" onClick={() => setShowingRecentlyDeleted(false)}><ArrowLeft size={14} /> Notes</Button>
           ) : (

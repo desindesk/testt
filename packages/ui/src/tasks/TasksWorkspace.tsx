@@ -299,7 +299,8 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', color: 'var(--cw-text-primary)' }}
     >
       <PageHead level={scope === 'project' ? 2 : 1} title={recovering ? 'Trash' : 'Tasks'} noteTestId={scope === 'project' && !recovering ? 'project-tasks-orientation' : undefined}
-        note={recovering ? 'Deleted Tasks stay here for 30 days.' : scope === 'my_work' ? 'Tasks for you and your Teams. The others are in their Projects.' : props.loadState === 'ready' ? orientation : null}
+        note={recovering ? 'Deleted Tasks stay here for 30 days.' : scope === 'project' && props.loadState === 'ready' ? orientation : null}
+        about={recovering ? undefined : scope === 'project' ? 'project_project_tasks' : 'tasks'}
         tools={recovering ? (
           <Button onClick={() => { setRecovering(false); setChosen([]); }}><ArrowLeft size={14} /> Tasks</Button>
         ) : <>

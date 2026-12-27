@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { Tabs as AntTabs } from 'antd';
 import { EmptyState, LoadingState, SemanticBanner } from './DesignSystemPrimitives';
 import { Button } from './Button';
+import { AboutLabel, type AboutId } from '../shell/AboutCard';
 import { useLeaveGuard } from './SidePanel';
 
 export interface TabItem {
@@ -10,6 +11,8 @@ export interface TabItem {
   testId?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  /** Gives the tab an icon, and a card on hover that says what it is for. */
+  about?: AboutId;
 }
 
 /**
@@ -47,7 +50,7 @@ export const Tabs: React.FC<{
               <span data-testid={item.testId} aria-label={item.ariaLabel}>
                 {item.label}
               </span>
-            ) : (
+            ) : item.about ? <AboutLabel id={item.about}>{item.label}</AboutLabel> : (
               item.label
             )
         }))}

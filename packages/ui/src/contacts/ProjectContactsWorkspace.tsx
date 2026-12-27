@@ -213,7 +213,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
 
   return (
     <div data-testid="project-contacts-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <PageHead level={2} title="Contacts" note="The clients, consultants and suppliers of this Project."
+      <PageHead level={2} title="Contacts" about="project_contacts"
         tools={<>
           {canEditProjectContacts ? (
             <>

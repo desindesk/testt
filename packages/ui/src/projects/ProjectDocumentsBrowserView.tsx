@@ -757,7 +757,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
       {fileDrop.dialog}
-      <PageHead level={2} title="Documents" note="Contracts, permits and letters of this Project." toolsLabel="Documents tools" toolsTestId="documents-toolbar"
+      <PageHead level={2} title="Documents" about="documents" toolsLabel="Documents tools" toolsTestId="documents-toolbar"
         tools={<>
         {canEdit ? (
           <>

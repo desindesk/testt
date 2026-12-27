@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Segmented } from 'antd';
+import type { AboutId } from '../shell/AboutCard';
 import { Tabs } from './StructureAndForms';
 
 export interface SegmentedOption<T extends string = string> {
@@ -8,6 +9,8 @@ export interface SegmentedOption<T extends string = string> {
   testId?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  /** For a tab: its icon, and a card on hover. */
+  about?: AboutId;
 }
 
 export interface SegmentedControlProps<T extends string = string> {

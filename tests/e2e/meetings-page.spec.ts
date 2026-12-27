@@ -12,10 +12,19 @@ test('Meetings: says who has not been told, who is in it, one Make Task, one way
   await make('Focus time', 2, []);
   await make('Kick-off', -3, [guest('ravi@guest.test'), guest('mina@guest.test')]);
   const shot = async (name: string) => { if (process.env.WALK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.WALK}/${name}.png` }); } };
+  // The name of the Project stands in the row only when the title does not say it.
+  const { projectId } = await post<{ projectId: string }>(page, '/v1/projects', { name: 'Pier House', idempotencyKey: crypto.randomUUID() });
+  for (const title of ['Pier House: site walk', 'Steel order']) await post(page, '/v1/schedule', { itemKind: 'meeting', title, projectId, startsAt: await at(1, 14), endsAt: await at(1, 15), participants: [] });
   await page.goto('/my-work/meetings');
   const row = (title: string) => page.getByRole('main').getByRole('button').filter({ hasText: title });
 
-  await expect(row('Client review')).toContainText('Tomorrow, 10:00 – 11:00');
+  // The day is said once, above its Meetings.
+  const days = page.getByRole('region', { name: 'Upcoming' }).getByRole('heading', { level: 3 });
+  await expect(days).toHaveText([/^Tomorrow, \w+day \d+ \w+( \d+)? 3$/, /^\w+day \d+ \w+( \d+)? 1$/]);
+  await expect(row('Client review')).toContainText('10:00 – 11:00');
+  await expect(row('Client review')).not.toContainText('Tomorrow');
+  await expect(row('Steel order')).toContainText('· Pier House');
+  await expect(row('Pier House: site walk')).not.toContainText('· Pier House');
   await expect(row('Client review')).toContainText('You and ravi@guest.test');
   await expect(row('Client review')).toContainText('Not invited yet');
   await expect(row('Focus time')).toContainText('Only you');

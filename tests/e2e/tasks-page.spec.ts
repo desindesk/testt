@@ -17,7 +17,10 @@ test('Tasks: my own by day, a new one is mine, and done ones are one step away',
   const group = (label: string) => page.getByTestId('task-group').and(page.getByLabel(label, { exact: true }));
 
   // The page says whose Tasks these are, and that is what it lists.
-  await expect(page.getByText('Tasks for you and your Teams.')).toBeVisible();
+  await page.getByRole('heading', { level: 1, name: 'Tasks' }).hover();
+  await expect(page.getByTestId('about-card')).toContainText('Tasks for you and your Teams.');
+  await page.mouse.move(700, 700);
+  await expect(page.getByTestId('about-card')).toHaveCount(0);
   await expect(group('Overdue')).toContainText('Order stone');
   await expect(group('Today')).toContainText('Book train');
   await expect(row('Book train')).toContainText('Today');

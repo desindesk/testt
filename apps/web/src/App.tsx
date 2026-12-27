@@ -5187,8 +5187,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         return accountIdState ? (
           <div className="cw-project-page">
             {renderFiles({ id: accountIdState, projectId: null, name: 'My Work', scope: 'personal_workspace', access: orgLifecycle === 'active' ? 'full' : 'view', lifecycle: 'active' }, inOthers(route)
-              ? { title: 'Others', note: 'Your own files and folders, outside Projects. Only you see them here.', switcher: myWorkSwitch('Others') }
-              : { title: 'My Work', note: 'Your Projects, and your own files and folders.', switcher: myWorkSwitch('All'), projects: (
+              ? { title: 'Others', about: 'others' as const, switcher: myWorkSwitch('Others') }
+              : { title: 'My Work', about: 'my_work' as const, switcher: myWorkSwitch('All'), projects: (
                 <MyWorkProjects projects={browserProjects} loadState={listState('projects')} recentProjectIds={recentProjectIds} facts={projectFacts} onOpen={(projectId) => setRoute({ view: 'project', origin: 'projects', projectId, destination: 'work_space', dashboardOpen: false })}
                   onShowAll={() => setRoute({ view: 'projects_browser' })} onNewProject={orgLifecycle !== 'restricted' ? openNewProjectDialog : undefined} onReload={() => void syncWorkspaceState()} />
               ) })}

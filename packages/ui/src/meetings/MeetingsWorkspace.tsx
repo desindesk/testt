@@ -12,7 +12,8 @@ import {
   TaskSummaryRecord,
   computeProjectMeetingsOrientation,
   describeRecurrence,
-  resolveDefaultMeetingTab
+  resolveDefaultMeetingTab,
+  viewerCalendarDate
 } from '@cwos/domain';
 import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
@@ -31,7 +32,7 @@ import { RichTextEditor, RichTextView } from '../projects/RichTextEditor';
 import { ItemSupport } from '../schedule/ItemSupport';
 import { ScheduleEditor } from '../schedule/ScheduleEditor';
 import { RecentlyDeletedDialog, ReferencePickerDialog, ScheduleActionDialog, SendReviewDialog, type PendingAction } from '../schedule/ScheduleDialogs';
-import { SomeoneLeft, ParticipantList, RsvpButtons, deleteScheduleItem, describeWhen, linkOf, owedText, removalActions, sendLabel } from '../schedule/ScheduleItemDetails';
+import { SomeoneLeft, ParticipantList, RsvpButtons, deleteScheduleItem, dayHeading, describeTime, describeWhen, startDay, linkOf, owedText, removalActions, sendLabel } from '../schedule/ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from '../schedule/scheduleActions';
 import { Alert, Input, Checkbox } from 'antd';
 import { usePinItem } from '../components/PinRecords';
@@ -222,6 +223,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     (!filterPerson || m.organizerMembershipId === filterPerson || m.participants.some((p) => p.membershipId === filterPerson || p.teamId === filterPerson));
   const filteredUpcoming = upcoming.filter(matches);
   const filteredPast = past.filter(matches);
+  const upcomingDays = [...filteredUpcoming.reduce((days, m) => { const day = startDay(m); return days.set(day, [...(days.get(day) ?? []), m]); }, new Map<string, ScheduleItemSummary[]>())].sort(([a], [b]) => a.localeCompare(b));
   const openId = activeMeeting?.meeting.id ?? null;
   useEffect(() => { setEditing(false); setSending(false); setPicking(null); setErrorBanner(null); setTaskLine(null); }, [openId]);
   const attempt = (work: Promise<unknown>, fallback: string) => { setErrorBanner(null); work.catch((error: unknown) => setErrorBanner(messageOf(error, fallback))); };
@@ -340,9 +342,9 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           value={activeTab}
           onChange={(key) => setTabByMeeting((prev) => ({ ...prev, [meeting.id]: key }))}
           options={[
-            { id: 'agenda', label: 'Agenda' },
-            { id: 'minutes', label: 'Minutes' },
-            { id: 'related_tasks', label: 'Related Tasks' }
+            { id: 'agenda', label: 'Agenda', about: 'agenda' },
+            { id: 'minutes', label: 'Minutes', about: 'minutes' },
+            { id: 'related_tasks', label: 'Related Tasks', about: 'related_tasks' }
           ]}
         />
 
@@ -546,8 +548,9 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             <RepeatIcon size={12} aria-label="Repeats" style={{ marginInlineStart: 6 }} />
           ) : null}
           <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            {describeWhen(m)}
-            {scope === 'my_work' && m.permissions.canSeeProjectRelationship && m.projectName
+            {past ? describeWhen(m) : describeTime(m)}
+            {/* Not once more what the title says already. */}
+            {scope === 'my_work' && m.permissions.canSeeProjectRelationship && m.projectName && !m.title.toLowerCase().includes(m.projectName.toLowerCase())
               ? ` · ${m.projectName}`
               : ''}
           </div>
@@ -563,7 +566,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <PageHead level={scope === 'project' ? 2 : 1} title="Meetings" noteTestId={scope === 'project' ? 'project-meetings-orientation' : undefined}
-        note={scope === 'my_work' ? 'Your Meetings, each with its agenda and minutes.' : loadState === 'ready' ? orientationSummary : null}
+        about={scope === 'project' ? 'project_project_meetings' : 'meetings'} note={scope === 'project' && loadState === 'ready' ? orientationSummary : null}
         tools={<>
           {canCreate && !isRestricted ? (
             <Button variant="primary" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
@@ -592,7 +595,14 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
           {filteredUpcoming.length === 0 && wanted ? <p className="cw-note">No Meeting matches.</p> : filteredUpcoming.length === 0 ? (
             <EmptyState title="No upcoming Meetings" description="Agenda, Minutes and follow-up Tasks stay together in one Meeting." action={canCreate && !isRestricted ? <Button variant="primary" onClick={openNewMeeting}>New Meeting</Button> : undefined} />
           ) : (
-            <div className="cw-person-list">{renderRows(filteredUpcoming)}</div>
+            <div className="cw-person-list">
+              {upcomingDays.map(([day, list]) => (
+                <React.Fragment key={day}>
+                  <h3 className="cw-list-day">{dayHeading(day, viewerCalendarDate())} <span>{list.length}</span></h3>
+                  {renderRows(list)}
+                </React.Fragment>
+              ))}
+            </div>
           )}
         </section>
       ) : null}

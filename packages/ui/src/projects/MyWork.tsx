@@ -7,6 +7,7 @@ import { ListStatus, type ListLoadState } from '../components/Loading';
 import { Dialog } from '../components/Overlays';
 import { ProjectMark } from '../explorer/ProjectMark';
 import type { ProjectFacts } from '../explorer/projectFacts';
+import { AboutLabel } from '../shell/AboutCard';
 import { useHeaderSearch } from '../shell/headerSearch';
 import type { AddProblem } from './AddToProjects';
 import type { ProjectBrowserItem, ProjectSectionModel, ProjectSubsectionModel } from './ProjectsTypes';
@@ -17,7 +18,7 @@ export type MyWorkPart = 'Projects' | 'Others' | 'All';
 /** The three views of My Work, on each of its pages. */
 export const MyWorkSwitch: React.FC<{ value: MyWorkPart; onChange: (part: MyWorkPart) => void }> = ({ value, onChange }) => (
   <div className="cw-mywork-switch" data-testid="mywork-switch">
-    <Segmented<MyWorkPart> block aria-label="My Work" options={['Projects', 'Others', 'All']} value={value} onChange={onChange} />
+    <Segmented<MyWorkPart> block aria-label="My Work" options={([['Projects', 'projects'], ['Others', 'others'], ['All', 'all']] as const).map(([part, about]) => ({ value: part, label: <AboutLabel id={about}>{part}</AboutLabel> }))} value={value} onChange={onChange} />
   </div>
 );
 

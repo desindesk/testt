@@ -7,7 +7,7 @@ import { StatusPill } from '../components/InputsAndPills';
 import { AskSearchComposer } from './AskSearchComposer';
 import type { ComposerDraft } from './composerServices';
 import { CustomizeHomeDialog } from './CustomizeHome';
-import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
+import { useShortcutHints } from '../components/workspaceShortcuts';
 import { Badge, Button, Tooltip } from 'antd';
 import { ProfileMenu, type ProfileMenuProps } from './ProfileMenu';
 
@@ -116,28 +116,23 @@ export function computeTimeOfDayGreeting(
   return resolved ? `${salutation}, ${resolved.replace(/\.$/, '')}.` : `${salutation}.`;
 }
 
-const DESTINATION_COMMANDS: Partial<Record<HomeDestination, WorkspaceShortcut>> = {
-  my_work: 'goMyWork', library: 'goLibrary', people: 'goPeople', contacts: 'goContacts', org_settings: 'goSettings',
-  boards: 'goBoards', tasks: 'goTasks', schedule: 'goSchedule', meetings: 'goMeetings', notifications: 'openNotifications'
-};
-
-interface HomeShortcut extends PanelDefinition { id: HomeDestination; about: string; adminOnly?: boolean }
+interface HomeShortcut extends PanelDefinition { id: HomeDestination; adminOnly?: boolean }
 
 /** Every place Home can lead to. The first five stand there until a person chooses otherwise. Projects are in My Work, and Chat stays in the sidebar. */
 const HOME_SHORTCUTS: HomeShortcut[] = [
-  { id: 'my_work', label: 'My Work', about: 'Your Projects, and your own files' },
-  { id: 'library', label: 'Library', about: 'Files the whole studio uses again' },
-  { id: 'people', label: 'People', about: 'Who works here, and in which Team' },
-  { id: 'contacts', label: 'Contacts', about: 'Clients, consultants and suppliers' },
-  { id: 'org_settings', label: 'Organisation Settings', about: 'Studio details, storage and subscription', adminOnly: true },
-  { id: 'tasks', label: 'Tasks', about: 'What you have to do', defaultHidden: true },
-  { id: 'schedule', label: 'Schedule', about: 'Your Events, Meetings and Reminders', defaultHidden: true },
-  { id: 'meetings', label: 'Meetings', about: 'Agendas, minutes and what was decided', defaultHidden: true },
-  { id: 'boards', label: 'Boards', about: 'Ideas and things to sort, on a canvas', defaultHidden: true },
-  { id: 'storage', label: 'Storage & Connection', about: 'Where the files of the studio are', adminOnly: true, defaultHidden: true },
-  { id: 'notifications', label: 'Notifications', about: 'What changed for you', defaultHidden: true },
-  { id: 'settings', label: 'Settings', about: 'Your own preferences', defaultHidden: true },
-  { id: 'help', label: 'Help & Guides', about: 'How things are done here', defaultHidden: true }
+  { id: 'my_work', label: 'My Work' },
+  { id: 'library', label: 'Library' },
+  { id: 'people', label: 'People' },
+  { id: 'contacts', label: 'Contacts' },
+  { id: 'org_settings', label: 'Organisation Settings', adminOnly: true },
+  { id: 'tasks', label: 'Tasks', defaultHidden: true },
+  { id: 'schedule', label: 'Schedule', defaultHidden: true },
+  { id: 'meetings', label: 'Meetings', defaultHidden: true },
+  { id: 'boards', label: 'Boards', defaultHidden: true },
+  { id: 'storage', label: 'Storage & Connection', adminOnly: true, defaultHidden: true },
+  { id: 'notifications', label: 'Notifications', defaultHidden: true },
+  { id: 'settings', label: 'Settings', defaultHidden: true },
+  { id: 'help', label: 'Help & Guides', defaultHidden: true }
 ];
 
 /** What this person may open. A place that needs a role is not even offered without it. */
@@ -187,8 +182,8 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           {onResume ? <Button type="link" className="cw-home-resume" data-testid="home-resume-conversation-btn" onClick={onResume}>Resume conversation</Button> : null}
         </div>
         <nav aria-label="Workspace destinations" className="cw-home-dock" data-destination-count={shown.length}>
-          {shown.map(({ id, label, about }) => (
-            <Button type="text" key={id} className="cw-home-dest" aria-label={id === counted && unreadNotifications > 0 ? `${label}, ${unreadNotifications} unread ${unreadNotifications === 1 ? 'notification' : 'notifications'}` : undefined} data-testid={`home-dest-${id}`} title={`${about}\n${DESTINATION_COMMANDS[id] ? withShortcutHint(label, DESTINATION_COMMANDS[id]!) : label}`} onClick={() => onNavigate(id)}>
+          {shown.map(({ id, label }) => (
+            <Button type="text" key={id} className="cw-home-dest" aria-label={id === counted && unreadNotifications > 0 ? `${label}, ${unreadNotifications} unread ${unreadNotifications === 1 ? 'notification' : 'notifications'}` : undefined} data-testid={`home-dest-${id}`} data-about={id} onClick={() => onNavigate(id)}>
               <Badge count={id === counted ? unreadNotifications : 0} overflowCount={99} size="small" data-testid="home-unread" title=""><span className="cw-home-tile-icon" aria-hidden="true"><DestinationIcon kind={id} size={22} /></span></Badge>
               <span>{label}</span>
             </Button>

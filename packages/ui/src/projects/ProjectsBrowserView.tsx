@@ -443,7 +443,8 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
       <PageHead toolsLabel="Projects tools"
         title={lifecycleFilter === 'trashed' ? 'Trash' : lifecycleFilter === 'archived' ? 'Archived Projects' : openSubsection?.name ?? openSection?.name ?? 'Projects'}
         note={lifecycleFilter === 'trashed' ? 'Deleted Projects stay here for 30 days. The files in your storage are never deleted.' : lifecycleFilter === 'archived' ? 'Nobody can change these until they are restored.'
-          : openSection || openSubsection ? null : 'Your studio’s Projects, with their files, folders, and teams.'}
+          : null}
+        about={lifecycleFilter !== 'active' || openSection || openSubsection ? undefined : 'projects'}
         tools={lifecycleFilter !== 'active' ? (
           <Button data-testid="projects-filter-active" onClick={() => onChangeLifecycleFilter?.('active')}><ArrowLeft size={14} /> Projects</Button>
         ) : <>

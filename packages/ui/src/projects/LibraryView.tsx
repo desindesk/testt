@@ -579,7 +579,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
       <PageHead level={scope === 'organisation_library' ? 1 : 2} title={heading} toolsLabel={`${heading} tools`}
-        note={<>{scope === 'project_library' ? 'Only for this Project. What the whole studio reuses is in Library, in the sidebar.' : 'Files the whole studio reuses, such as standards and templates.'}{!folderId && only ? <> From the folder <strong>{only.entry.displayName}</strong>.</> : null}</>}
+        about={scope === 'project_library' ? 'project_project_library' : 'library'} note={!folderId && only ? <>From the folder <strong>{only.entry.displayName}</strong>.</> : null}
         tools={<>
         {canManageSection ? (
           <AddFilesButton primary testId="library-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}

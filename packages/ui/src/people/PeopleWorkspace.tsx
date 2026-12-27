@@ -477,11 +477,11 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       {mainTab === 'manage' && isAdminOrOwner ? (
         <PageHead title="Manage Members" note={<>Invitations, roles and former Members. <LearnMore topic="invite_people" about="inviting people" /></>}
           tools={<Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}>
-          <Tabs ariaLabel="Manage Members sections" items={[{ id: 'members', label: 'Members' }, { id: 'invitations', label: 'Invitations' }, { id: 'former', label: 'Former Members' }]}
+          <Tabs ariaLabel="Manage Members sections" items={[{ id: 'members', label: 'Members', about: 'members' }, { id: 'invitations', label: 'Invitations', about: 'invitations' }, { id: 'former', label: 'Former Members', about: 'former' }]}
             activeId={manageSubTab} onSelect={(id) => setManageSubTab(id as 'members' | 'invitations' | 'former')} />
         </PageHead>
       ) : (
-        <PageHead title="People" note={mainTab === 'teams' ? 'A Team can be added to a Project in one step.' : `The people of ${orgName}. Clients and consultants are in Contacts.`}
+        <PageHead title="People" about={mainTab === 'teams' ? 'teams' : 'people'}
           tools={isAdminOrOwner ? (
             <>
               {mainTab === 'teams'
@@ -490,7 +490,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
               <Button variant="secondary" data-testid="manage-members-btn" onClick={() => { setManageSubTab('members'); setManageSearch(''); setMainTab('manage'); }}>Manage Members</Button>
             </>
           ) : null}>
-          <Tabs ariaLabel="People sections" items={[{ id: 'members', label: 'Members' }, { id: 'teams', label: 'Teams' }]} activeId={mainTab}
+          <Tabs ariaLabel="People sections" items={[{ id: 'members', label: 'Members', about: 'members' }, { id: 'teams', label: 'Teams', about: 'teams' }]} activeId={mainTab}
             onSelect={(id) => { setErrorBanner(null); setMainTab(id as 'members' | 'teams'); }} />
           {mainTab === 'teams' ? (
             <SegmentedControl mode="group" ariaLabel="Teams lifecycle filter" value={showArchivedTeams ? 'archived' : 'active'}

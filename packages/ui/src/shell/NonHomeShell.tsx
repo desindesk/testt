@@ -14,7 +14,7 @@ import {
 } from '../components/Icons';
 import { AskSearchComposer } from './AskSearchComposer';
 import { PageNav, type PageNavProps } from './PageNav';
-import { useShortcutHints, withShortcutHint, type WorkspaceShortcut } from '../components/workspaceShortcuts';
+import { useShortcutHints, withShortcutHint } from '../components/workspaceShortcuts';
 import { GlobalHeader, type GlobalHeaderProps } from './GlobalHeader';
 import { ProfileMenu, type ProfileMenuProps } from './ProfileMenu';
 
@@ -52,15 +52,15 @@ export interface MyWorkSidebarProps {
   chatUnread?: number;
 }
 
-const DESTINATIONS: Array<{ id: SidebarDestination; label: string; command: WorkspaceShortcut }> = [
-  { id: 'home', label: 'Home', command: 'goHome' },
-  { id: 'my_work', label: 'My Work', command: 'goMyWork' },
-  { id: 'library', label: 'Library', command: 'goLibrary' },
-  { id: 'boards', label: 'Boards', command: 'goBoards' },
-  { id: 'tasks', label: 'Tasks', command: 'goTasks' },
-  { id: 'schedule', label: 'Schedule', command: 'goSchedule' },
-  { id: 'meetings', label: 'Meetings', command: 'goMeetings' },
-  { id: 'chat', label: 'Chat', command: 'goChat' }
+const DESTINATIONS: Array<{ id: SidebarDestination; label: string }> = [
+  { id: 'home', label: 'Home' },
+  { id: 'my_work', label: 'My Work' },
+  { id: 'library', label: 'Library' },
+  { id: 'boards', label: 'Boards' },
+  { id: 'tasks', label: 'Tasks' },
+  { id: 'schedule', label: 'Schedule' },
+  { id: 'meetings', label: 'Meetings' },
+  { id: 'chat', label: 'Chat' }
 ];
 
 const SIDEBAR_WIDTH_KEY = 'cwos-sidebar-width';
@@ -233,10 +233,10 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps & { rail: boolean }> = (
   const unread = chatUnread ? (chatUnread > 99 ? '99+' : String(chatUnread)) : null;
   return (
     <>
-    <SiderMenu label="Main" active={active} onSelect={(key) => onNavigate(key as SidebarDestination)} items={DESTINATIONS.map(({ id, label, command }) => {
+    <SiderMenu label="Main" active={active} onSelect={(key) => onNavigate(key as SidebarDestination)} items={DESTINATIONS.map(({ id, label }) => {
       const badge = id === 'chat' && chatUnread ? <Badge count={chatUnread} overflowCount={99} size="small" className="cw-sidebar-badge" data-testid="chat-unread-badge" /> : null;
       return {
-        key: id, role: 'link', title: withShortcutHint(label, command), 'data-testid': `sidebar-${id}`, 'aria-label': badge ? `Chat, ${unread} unread` : label, 'aria-current': active === id ? 'page' : undefined,
+        key: id, role: 'link', 'data-about': id, 'data-testid': `sidebar-${id}`, 'aria-label': badge ? `Chat, ${unread} unread` : label, 'aria-current': active === id ? 'page' : undefined,
         icon: <span className="cw-sidebar-nav-icon"><DestinationIcon kind={id} size={16} />{rail ? badge : null}</span>,
         label: <span className="cw-sider-label">{label}{rail ? null : badge}</span>
       };
@@ -523,7 +523,7 @@ const SettingsMenu: React.FC<SettingsMenuProps & { rail: boolean }> = ({ title, 
       { key: 'back', role: 'link', label: backLabel, title: backLabel, icon: <ArrowLeft size={14} />, 'data-testid': 'settings-back' } as NonNullable<MenuProps['items']>[number],
       ...groups.map((group, index) => ({
         type: 'group' as const, key: `group-${index}`, label: rail ? null : group.label,
-        children: group.items.map((item) => ({ key: item.id, role: 'link', title: item.label, label: item.label, icon: item.icon, 'data-testid': `settings-${item.id}`, 'aria-current': item.active ? 'page' as const : undefined }))
+        children: group.items.map((item) => ({ key: item.id, role: 'link', 'data-about': `settings-${item.id}`, label: item.label, icon: item.icon, 'data-testid': `settings-${item.id}`, 'aria-current': item.active ? 'page' as const : undefined }))
       }))
     ]} />
   );

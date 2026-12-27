@@ -22,8 +22,7 @@ import {
   detectPersonScheduleConflicts,
   formatCalendarRangeLabel,
   navigateCalendarCursor,
-  scheduleItemSpansDate,
-  taskDay
+  scheduleItemSpansDate
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
@@ -33,7 +32,7 @@ import { Checkbox, Popover, Button as AntButton } from 'antd';
 import { RemindersPanel, type ReminderActions } from './RemindersPanel';
 import { ScheduleEditor, VIEWER_ZONE } from './ScheduleEditor';
 import { RecentlyDeletedDialog, ScheduleActionDialog, type PendingAction } from './ScheduleDialogs';
-import { ScheduleItemDetails } from './ScheduleItemDetails';
+import { dayHeading, ScheduleItemDetails } from './ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from './scheduleActions';
 
 export interface ScheduleProjectOption {
@@ -85,13 +84,6 @@ export const placeTime = (zone: string, short: string) => {
   const place = zone.includes('/') && !zone.startsWith('Etc/') ? zone.split('/').at(-1)!.replaceAll('_', ' ') : '';
   return place ? `${FORMER_NAMES[place] ?? place} time` : short;
 };
-/** "Today, Friday 25 December". Another year is named. */
-const dayHeading = (dayIso: string, todayIso: string) => {
-  const day = new Date(`${dayIso}T00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(dayIso.slice(0, 4) === todayIso.slice(0, 4) ? {} : { year: 'numeric' }) }).replace(',', '');
-  const near = taskDay(dayIso, todayIso);
-  return near === 'Today' || near === 'Tomorrow' ? `${near}, ${day}` : day;
-};
-
 function startOfWeekUtc(date: Date): Date {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   const day = d.getUTCDay();
@@ -394,7 +386,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       <PageHead level={scope === 'project' ? 2 : 1} title="Schedule" noteTestId={scope === 'project' ? 'project-schedule-orientation' : undefined}
-        note={scope === 'my_work' ? 'Your Events, Meetings and Reminders.' : activeTab === 'calendar' ? orientationSummary : null}
+        about={scope === 'project' ? 'project_project_schedule' : 'schedule'} note={scope === 'project' && activeTab === 'calendar' ? orientationSummary : null}
         tools={<>
           {canCreate && !isRestricted ? (
             <PopoverMenu triggerLabel="+ New" triggerVariant="primary" ariaLabel="New Event, Meeting or Reminder" triggerTestId="schedule-new" menuWidth={270} items={[
@@ -428,8 +420,8 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
             value={activeTab}
             onChange={setActiveTab}
             options={[
-              { id: 'calendar', label: 'Calendar' },
-              { id: 'reminders', label: 'Reminders' }
+              { id: 'calendar', label: 'Calendar', about: 'calendar' },
+              { id: 'reminders', label: 'Reminders', about: 'reminders' }
             ]}
           />
         {activeTab === 'calendar' && !wanted ? (

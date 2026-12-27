@@ -19,6 +19,20 @@ const dayOf = (at: string) => {
   const near = taskDay(day, viewerCalendarDate());
   return near === 'Today' || near === 'Tomorrow' ? near : formatDate(day);
 };
+/** "Today, Friday 25 December". Another year is named. */
+export const dayHeading = (dayIso: string, todayIso: string) => {
+  const day = new Date(`${dayIso}T00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(dayIso.slice(0, 4) === todayIso.slice(0, 4) ? {} : { year: 'numeric' }) }).replace(',', '');
+  const near = taskDay(dayIso, todayIso);
+  return near === 'Today' || near === 'Tomorrow' ? `${near}, ${day}` : day;
+};
+/** The day something begins, as the reader's calendar has it. */
+export const startDay = (item: Pick<ScheduleItemSummary, 'isAllDay' | 'startsAt' | 'allDayStartDate'>) => (item.isAllDay && item.allDayStartDate) || localDateTime(item.startsAt).slice(0, 10);
+/** Only the time, for a list that names the day above. */
+export function describeTime(item: Pick<ScheduleItemSummary, 'isAllDay' | 'startsAt' | 'endsAt' | 'allDayStartDate' | 'allDayEndDate'>): string {
+  if (item.isAllDay) return item.allDayEndDate && item.allDayEndDate !== item.allDayStartDate ? `All day, until ${dayOf(item.allDayEndDate)}` : 'All day';
+  const to = dayOf(item.endsAt);
+  return `${formatTime(item.startsAt)} – ${to === dayOf(item.startsAt) ? '' : `${to}, `}${formatTime(item.endsAt)}`;
+}
 export function describeWhen(item: Pick<ScheduleItemSummary, 'isAllDay' | 'startsAt' | 'endsAt' | 'allDayStartDate' | 'allDayEndDate'>): string {
   if (item.isAllDay) {
     const from = item.allDayStartDate ?? item.startsAt;

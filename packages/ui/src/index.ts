@@ -23,6 +23,7 @@ export * from './components/DateInput';
 export * from './components/SelectionBar';
 export * from './components/ViewPanel';
 export * from './components/PageHead';
+export { AboutCards, AboutLabel, type AboutId } from './shell/AboutCard';
 export * from './components/useRemembered';
 export * from './components/PinRecords';
 export * from './components/SegmentedControl';
