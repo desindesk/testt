@@ -56,6 +56,7 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('The acc
   let share: StudioShare;
   const account = (n: number) => `${share.host}\\${share.people[n]!.account}`;
   const as: Array<string> = [];
+  let before: string[];
   const listed = (folder: string) => execFileSync('icacls.exe', [folder, '/T', '/C'], { encoding: 'utf8' });
 
   beforeAll(async () => {
@@ -65,8 +66,12 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('The acc
     // Something that somebody opened to everyone before.
     execFileSync('icacls.exe', [path.join(villa, 'Fees', 'Offer.pdf'), '/grant', '*S-1-1-0:F']);
     await saveWindowsAccess(villa, backup);
-    // Each address counts as a computer of its own for Windows, so one test can be five people at once.
-    for (let n = 0; n < share.people.length; n++) as[n] = path.join(await openShare(`127.0.0.${n + 2}`, { host: share.host, ...share.people[n]! }), 'Studio', 'Projects');
+    // Each name of this machine counts as a computer of its own for Windows, so one test can be four people at once.
+    const own = Object.values(os.networkInterfaces()).flat().find((one) => one && !one.internal && one.family === 'IPv4')!.address;
+    const open = async (address: string, n: number) => path.join(await openShare(address, { host: share.host, ...share.people[n]! }), 'Studio', 'Projects');
+    before = await fs.readdir(await open('127.0.0.1', 0));
+    // The next person on the same computer takes the place of the one before.
+    for (const [n, address] of [[1, '127.0.0.1'], [2, 'localhost'], [3, share.host], [4, own]] as const) as[n] = await open(address, n);
   }, 180_000);
   afterAll(async () => {
     await removeShare(kept).catch(() => undefined);
@@ -74,7 +79,8 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('The acc
   }, 120_000);
 
   it('lets nobody in before the app has said who may', async () => {
-    for (const place of as) expect(await fs.readdir(place)).toEqual([]);
+    expect(before).toEqual([]);
+    for (const place of as.slice(1)) expect(await fs.readdir(place)).toEqual([]);
   });
 
   it('gives View, Edit and a folder for few, and nothing to the rest', async () => {
