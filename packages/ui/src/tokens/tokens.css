@@ -1283,6 +1283,11 @@ body:has(.ant-modal-wrap:not([style*='display: none'])) .cw-toast-region { inset
 .cw-letters button { min-width: 24px; height: 20px; padding: 0; border: 0; background: none; color: var(--cw-text-secondary); font: inherit; font-size: 11px; cursor: pointer; }
 .cw-letters button:hover, .cw-letters button:focus-visible { color: var(--cw-selection-text); font-weight: 600; }
 .cw-reach { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.cw-contact-phone { width: 156px; }
+@media (max-width: 768px) { .cw-contact-phone { width: 46%; } }
+/* The copy button lies over the end of the cell and takes no room from the address. */
+td > .cw-reach { position: relative; display: flex; }
+td > .cw-reach .ant-btn { position: absolute; inset-inline-end: 0; background: var(--cw-bg-surface); }
 .cw-reach a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--cw-link); }
 .cw-reach .ant-btn { opacity: 0; }
 tr:hover .cw-reach .ant-btn, .cw-reach:focus-within .ant-btn, dd .cw-reach .ant-btn { opacity: 1; }

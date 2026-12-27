@@ -127,6 +127,23 @@ test('Contacts: an open Contact has the page to itself, a save that fails says s
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId('toast')).toContainText('Ravi Mason is saved.');
 
+  // Initials for a person, a building for a Company, and a long address is there to its end.
+  await post(page, '/v1/contacts/people', { name: 'Anita Fernandes', designation: 'Structural Engineer', companyId: company.id, phones: ['+91-98000-10035'], emails: ['anita.fernandes@oak-iron-joinery.example'] });
+  await page.reload();
+  const anita = page.getByTestId('contact-row').filter({ hasText: 'Anita Fernandes' });
+  await expect(anita.locator('.cw-chat-avatar')).toHaveText('AF');
+  const whole = () => anita.getByRole('link', { name: /^anita\.fernandes@/ }).evaluate((node) => node.scrollWidth <= node.clientWidth);
+  expect(await whole()).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 768 });
+  await expect.poll(whole).toBe(true);
+  // The name stays on one line too.
+  expect(await anita.getByText('Anita Fernandes', { exact: true }).evaluate((node) => node.getClientRects().length)).toBe(1);
+  await shot(page, 'Q5b-people');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.getByRole('tab', { name: 'Companies' }).click();
+  await expect(page.getByTestId('contact-row').filter({ hasText: 'Mehta Stones' }).locator('.cw-chat-mark[data-kind="company"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'People' }).click();
+
   await page.getByTestId('contact-row').filter({ hasText: 'Ravi Mason' }).click();
   const details = page.getByTestId('person-contact-details');
   await expect(details.getByRole('heading', { level: 1, name: 'Ravi Mason' })).toBeVisible();

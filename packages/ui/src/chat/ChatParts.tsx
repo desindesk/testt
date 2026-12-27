@@ -1,7 +1,7 @@
 import { pageOfLink } from '../components/links';
 import React, { useEffect, useState } from 'react';
 import type { ChatAttachment, ChatConversation, ChatMessage } from '@cwos/domain';
-import { AttachIcon, CloseIcon, GroupIcon, MeetingsIcon } from '../components/Icons';
+import { AttachIcon, CloseIcon, GroupIcon, MeetingsIcon, OrganisationIcon } from '../components/Icons';
 import { ProjectMark } from '../explorer/ProjectMark';
 import { Avatar as AntAvatar, Button } from 'antd';
 
@@ -23,11 +23,11 @@ export const Avatar: React.FC<{ name: string; size?: number; photo?: string | nu
   </AntAvatar>
 );
 
-/** A person is a circle with initials, a Project its folder, a group and a Team an icon of their own, so the kinds are told apart at a glance. */
-export const ChatMark: React.FC<{ kind: ChatConversation['kind']; name: string; size?: number }> = ({ kind, name, size = 36 }) => (
+/** A person is a circle with initials, a Project its folder, a group, a Team and a Company an icon of their own, so the kinds are told apart at a glance. */
+export const ChatMark: React.FC<{ kind: ChatConversation['kind'] | 'company'; name: string; size?: number }> = ({ kind, name, size = 36 }) => (
   kind === 'direct' ? <Avatar name={name} size={size} />
     : <span className="cw-chat-mark" data-kind={kind} aria-hidden="true" style={{ width: size, height: size }}>
-      {kind === 'project' ? <ProjectMark name={name} /> : kind === 'group' ? <GroupIcon size={size * 0.5} /> : <MeetingsIcon size={size * 0.5} />}
+      {kind === 'project' ? <ProjectMark name={name} /> : kind === 'group' ? <GroupIcon size={size * 0.5} /> : kind === 'company' ? <OrganisationIcon size={size * 0.5} /> : <MeetingsIcon size={size * 0.5} />}
     </span>
 );
 

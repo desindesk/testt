@@ -14,6 +14,7 @@ import {
 import { Button } from '../components/Button';
 import { PageHead } from '../components/PageHead';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
+import { ChatMark } from '../chat/ChatParts';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
@@ -161,7 +162,8 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
         className="cw-person-row"
         style={{ justifyContent: 'space-between' }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+        <ChatMark kind={item.contactKind === 'person' ? 'direct' : 'company'} name={item.name} size={32} />
+        <div style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: '2px', minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <AntButton type="text" onClick={() => onOpenContactDetails(item.contactKind, item.contactId)}>
               {item.name}

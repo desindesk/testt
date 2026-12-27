@@ -19,6 +19,7 @@ import { EmptyState } from '../components/DesignSystemPrimitives';
 import { CopyIcon } from '../components/Icons';
 import { Facts } from '../components/StructureAndForms';
 import { PageHead } from '../components/PageHead';
+import { ChatMark } from '../chat/ChatParts';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
@@ -126,7 +127,7 @@ const firstOfLetter = (list: Array<{ name: string }>, index: number) => { const 
 /** Calls or writes with a click, and copies with the button beside it. */
 export const Reach: React.FC<{ kind: 'phone' | 'email'; value?: string }> = ({ kind, value }) => value ? (
   <span className="cw-reach" onClick={(e) => e.stopPropagation()}>
-    <a href={`${kind === 'phone' ? 'tel' : 'mailto'}:${kind === 'phone' ? value.replace(/[^+\d]/g, '') : encodeURIComponent(value).replace('%40', '@')}`}>{value}</a>
+    <a href={`${kind === 'phone' ? 'tel' : 'mailto'}:${kind === 'phone' ? value.replace(/[^+\d]/g, '') : encodeURIComponent(value).replace('%40', '@')}`} title={value}>{value}</a>
     <Button size="row" variant="ghost" aria-label={`Copy ${value}`} title="Copy" onClick={() => navigator.clipboard.writeText(value).then(() => showToast(`${value} copied`), () => showToast('It could not be copied.'))}><CopyIcon size={12} /></Button>
   </span>
 ) : null;
@@ -141,12 +142,17 @@ export const webAddress = (typed: string): string | null => {
   } catch { return null; }
 };
 
-const ContactRow: React.FC<{ id: string; name: string; quiet: string; archived: boolean; letter: string | null; cells: string[]; phone?: string; email?: string; onOpen: () => void }> = (p) => (
+const ContactRow: React.FC<{ kind: 'direct' | 'company'; id: string; name: string; quiet: string; archived: boolean; letter: string | null; cells: string[]; phone?: string; email?: string; onOpen: () => void }> = (p) => (
   <tr data-row={p.id} data-testid="contact-row" className="cw-task-row" id={p.letter ? `contact-letter-${p.letter}` : undefined} aria-label={p.name} onClick={p.onOpen}
     onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter') { e.preventDefault(); p.onOpen(); } }}>
     <td style={{ height: 44 }}>
-      <span style={{ fontWeight: 500 }}>{p.name}</span> {p.archived ? <StatusPill tone="neutral">Archived</StatusPill> : null}
-      {p.quiet ? <div className="cw-narrow-only" style={{ fontSize: 12, color: 'var(--cw-text-secondary)' }}>{p.quiet}</div> : null}
+      <span className="cw-cell-line" style={{ gap: 10 }}>
+        <ChatMark kind={p.kind} name={p.name} size={28} />
+        <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+          <span style={{ fontWeight: 500 }}>{p.name}</span> {p.archived ? <StatusPill tone="neutral">Archived</StatusPill> : null}
+          {p.quiet ? <span className="cw-narrow-only" style={{ fontSize: 12, color: 'var(--cw-text-secondary)' }}>{p.quiet}</span> : null}
+        </span>
+      </span>
     </td>
     {p.cells.map((cell, index) => <td key={index} className="cw-wide-only">{cell}</td>)}
     <td><Reach kind="phone" value={p.phone} /></td>
@@ -463,18 +469,18 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
               <thead>
                 <tr>
                   <th>Name</th>
-                  {activeTab === 'people' ? <th className="cw-wide-only">Company</th> : null}
-                  {activeTab === 'people' ? <th className="cw-wide-only">Role</th> : null}
-                  <th>Phone</th>
-                  <th className="cw-wide-only">Email</th>
+                  {activeTab === 'people' ? <th className="cw-wide-only" style={{ width: '17%' }}>Company</th> : null}
+                  {activeTab === 'people' ? <th className="cw-wide-only" style={{ width: '15%' }}>Role</th> : null}
+                  <th className="cw-contact-phone">Phone</th>
+                  <th className="cw-wide-only" style={{ width: activeTab === 'people' ? '29%' : '36%' }}>Email</th>
                 </tr>
               </thead>
               <tbody>
                 {activeTab === 'people' ? visiblePeople.map((person, index) => (
-                  <ContactRow key={person.id} id={person.id} name={person.name} archived={person.lifecycle === 'archived'} letter={firstOfLetter(visiblePeople, index)} onOpen={() => void onSelectPerson(person.id)}
+                  <ContactRow kind="direct" key={person.id} id={person.id} name={person.name} archived={person.lifecycle === 'archived'} letter={firstOfLetter(visiblePeople, index)} onOpen={() => void onSelectPerson(person.id)}
                     quiet={[person.designation, person.companyName].filter(Boolean).join(' · ')} cells={[person.companyName ?? '', person.designation]} phone={person.phones[0]} email={person.emails[0]} />
                 )) : visibleCompanies.map((company, index) => (
-                  <ContactRow key={company.id} id={company.id} name={company.name} archived={company.lifecycle === 'archived'} letter={firstOfLetter(visibleCompanies, index)} onOpen={() => void onSelectCompany(company.id)}
+                  <ContactRow kind="company" key={company.id} id={company.id} name={company.name} archived={company.lifecycle === 'archived'} letter={firstOfLetter(visibleCompanies, index)} onOpen={() => void onSelectCompany(company.id)}
                     quiet="" cells={[]} phone={company.phone} email={company.generalEmail} />
                 ))}
               </tbody>
