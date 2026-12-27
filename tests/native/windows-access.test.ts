@@ -60,6 +60,8 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('The acc
   const listed = (folder: string) => execFileSync('icacls.exe', [folder, '/T', '/C'], { encoding: 'utf8' });
 
   beforeAll(async () => {
+    // As when the app is started from PowerShell 7.
+    process.env.PSModulePath = 'C:\\Program Files\\PowerShell\\7\\Modules';
     share = await makeShare(kept, ['Studio'], root);
     for (const folder of ['Plans', 'Fees/Old', 'Moved']) await fs.mkdir(path.join(villa, folder), { recursive: true });
     for (const file of ['Plans/Ground.dwg', 'Fees/Offer.pdf', 'Fees/Old/2025.pdf', 'Moved/Bill.pdf']) await fs.writeFile(path.join(villa, file), file);

@@ -12,9 +12,11 @@ const tool = (name: string) => path.join(process.env.SystemRoot ?? 'C:\\Windows'
 /** Runs a fixed script. What changes, such as names and paths, travels as data on its input and is never part of a command. */
 export function runPowerShell(script: string, data: unknown): Promise<string> {
   const prepared = `$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))|ConvertFrom-Json\n${script}`;
+  // Started from PowerShell 7, the app inherits a module path that Windows PowerShell cannot use. Without it, it finds its own.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^psmodulepath$/i.test(name)));
   return new Promise((resolve, reject) => {
     const child = execFile(tool('WindowsPowerShell\\v1.0\\powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(prepared, 'utf16le').toString('base64')],
-      { windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 15 * 60_000 }, (error, stdout, stderr) => (error ? reject(new Error(plainProblem(stderr || error.message))) : resolve(stdout)));
+      { env, windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 15 * 60_000 }, (error, stdout, stderr) => (error ? reject(new Error(plainProblem(stderr || error.message))) : resolve(stdout)));
     child.stdin!.on('error', () => undefined);
     child.stdin!.end(Buffer.from(JSON.stringify(data), 'utf8').toString('base64'));
   });
