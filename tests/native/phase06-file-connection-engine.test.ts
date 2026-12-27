@@ -602,7 +602,7 @@ describe('Phase 06 Comprehensive Native File Connection Engine & Production Perm
           confirmDeleteFromStorage: true
         }
       )
-    ).rejects.toThrow(/delete authority|write\/delete permission denied/i);
+    ).rejects.toThrow(/Your storage does not let you delete this|write\/delete permission denied/i);
 
     // Restore write bit so afterEach cleanup succeeds
     await fs.chmod(lockedChild, 0o644);
