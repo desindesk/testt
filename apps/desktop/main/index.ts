@@ -416,9 +416,10 @@ async function bootstrapDesktopApp(): Promise<void> {
       await syncClient?.bootstrapAndApply().catch(() => undefined);
     }
     void publishProjectFolders();
-    if (studio) void linkSampleFolders(session.accountId, membership.orgId, studio.samplesFor(session.sessionToken)).catch(() => undefined);
+    if (studio) linking = linkSampleFolders(session.accountId, membership.orgId, studio.samplesFor(session.sessionToken)).catch(() => undefined);
   };
 
+  let linking: Promise<void> = Promise.resolve(), shareWanted = true;
   /** Populate CWOS: every computer has the files of the studio, so what the lists show opens here as well. */
   const linkSampleFolders = async (accountId: string, orgId: string, samples: Promise<LinkedSampleFolder[]>) => {
     for (const sample of (await samples).filter((one) => one.orgId === orgId)) {
@@ -433,6 +434,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     // On the main computer the shared folder follows the access of the app from here on.
     const followed = new Set((await windowsAccess?.list(accountId))?.map((one) => one.connectionId));
     for (const sample of await samples) {
+      if (!shareWanted) return;
       if (!windowsAccess || sample.orgId !== orgId || followed.has(sample.connectionId) || sample.section === 'personal_workspace' || !sample.folder.startsWith(`${SHARED_FOLDER}${path.sep}`)) continue;
       await windowsAccess.turnOn(accountId, sample.connectionId, sample.folder).catch(() => undefined);
     }
@@ -756,8 +758,10 @@ async function bootstrapDesktopApp(): Promise<void> {
     const changed = async (on: boolean) => {
       const now = desktopAuth.getActiveSessionForMainProcess();
       const membership = now ? await fetchActiveMembership(now.sessionToken) : null;
+      shareWanted = on;
+      await linking;
       if (!on && now) for (const one of (await windowsAccess?.list(now.accountId)) ?? []) await windowsAccess!.turnOff(one.connectionId).catch(() => undefined);
-      if (on && now && membership) void linkSampleFolders(now.accountId, membership.orgId, studio.samplesFor(now.sessionToken)).catch(() => undefined);
+      if (on && now && membership) linking = linkSampleFolders(now.accountId, membership.orgId, studio.samplesFor(now.sessionToken)).catch(() => undefined);
     };
     const open = (onlyOnce = false) => void showShare(demo?.password ?? '', changed, onlyOnce).catch(() => undefined);
     mainWindow.setMenu(Menu.buildFromTemplate([{ label: 'Shared folder and sign-ins', click: () => open() }]));

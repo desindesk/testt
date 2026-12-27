@@ -20,8 +20,11 @@ const step = async (name, run) => { const from = Date.now(); try { await run(); 
 async function start(folder, choose) {
   const electron = await _electron.launch({ args: [app, `--user-data-dir=${path.join(work, folder)}`, '--no-sandbox'], env: { ...process.env, CWOS_ALLOW_TEST_KEYRING: 'true', NODE_ENV: 'test' }, executablePath: require('electron') });
   opened.push(electron);
-  await electron.evaluate(({ app: a, safeStorage }, documents) => {
+  await electron.evaluate(({ app: a, safeStorage, Menu }, documents) => {
     a.setPath('documents', documents);
+    // Playwright cannot click a menu of the window itself.
+    const build = Menu.buildFromTemplate.bind(Menu);
+    Menu.buildFromTemplate = (template) => { globalThis.lastMenu = template; return build(template); };
     if (process.platform === 'linux') Object.assign(safeStorage, { isAsyncEncryptionAvailable: async () => true, isEncryptionAvailable: () => true, encryptString: (text) => Buffer.from(`test:${text}`), decryptString: (data) => data.toString().slice(5) });
     const Module = process.getBuiltinModule('module');
     const main = process.getBuiltinModule('path').join(a.getAppPath(), 'dist', 'main', 'index.js');
@@ -146,6 +149,50 @@ const shot = async ({ page }, name) => { await page.waitForTimeout(700); await p
           await shot(one, `06b-${computer}`);
         } catch (e) { await one.page.screenshot({ path: path.join(out, `failed-${computer}.png`) }).catch(() => undefined); throw e; } finally { opened.splice(opened.indexOf(one.electron), 1); await one.electron.close(); }
       }));
+    });
+    // Makes Windows accounts and a share, so only on the build machine, and everything goes away again.
+    if (process.platform === 'win32' && process.env.CI) await step('Windows gives the same access: shared folder, five accounts, two people on it, and all of it away again', async () => {
+      const { execFileSync } = require('node:child_process');
+      const windowOf = async () => {
+        await main.electron.evaluate(() => { globalThis.lastMenu.find((item) => item.label === 'Shared folder and sign-ins').click(); });
+        for (const until = Date.now() + 20_000; Date.now() < until; await new Promise((r) => setTimeout(r, 300))) for (const w of main.electron.windows()) if ((await w.title().catch(() => '')) === 'Shared folder and sign-ins') return w;
+        throw new Error('The window for the shared folder did not open');
+      };
+      const house = 'C:\\Populate CWOS\\Meridian Architecture Studio\\Projects\\Courtyard House';
+      const rights = (folder) => { try { return execFileSync('icacls.exe', [folder], { encoding: 'utf8' }); } catch { return ''; } };
+      const setUp = await windowOf();
+      await setUp.getByRole('button', { name: 'Set up the shared folder' }).click();
+      await setUp.getByText(/cwos_ananya/).waitFor({ timeout: 90_000 });
+      await setUp.screenshot({ path: path.join(out, '06c-shared-folder.png') });
+      const from = Date.now();
+      while (!/cwos_vikram/.test(rights(house))) { if (Date.now() - from > 240_000) throw new Error(`No permissions: ${rights(house)}`); await new Promise((r) => setTimeout(r, 1500)); }
+      steps.push(`      The first Project had its permissions after ${Math.round((Date.now() - from) / 1000)} s`);
+      const fees = rights(`${house}\\05 Fees`);
+      assert.ok(/cwos_ananya/.test(fees) && !/cwos_vikram|cwos_kavya/.test(fees), fees);
+      assert.ok(/cwos_kavya:.*\(RX\)/.test(rights(house)) && !/cwos_deepak/.test(rights(house)), rights(house));
+      for (const [computer, seesFees] of [['ananya', true], ['vikram', false]]) {
+        const one = await start(computer);
+        try {
+          await one.page.getByTestId('home-workspace').waitFor();
+          await go(one, `${project}/work-space`);
+          await one.page.getByText('Design brief.docx').first().waitFor();
+          await one.electron.evaluate(({ shell }) => { shell.openPath = async (file) => { globalThis.openedFile = file; return ''; }; });
+          let file = '';
+          for (const until = Date.now() + 60_000; !file.startsWith('\\\\'); await one.page.waitForTimeout(1500)) {
+            if (Date.now() > until) throw new Error(`${computer} did not open the shared file: ${file}`);
+            await one.page.getByText('Design brief.docx').first().dblclick();
+            await one.page.waitForTimeout(800);
+            file = (await one.electron.evaluate(() => globalThis.openedFile)) ?? '';
+          }
+          // In Explorer, too: this process is on the same computer, so it has the same connection.
+          assert.equal(fs.readdirSync(path.dirname(file)).includes('05 Fees'), seesFees, `${computer} in Explorer`);
+        } finally { opened.splice(opened.indexOf(one.electron), 1); await one.electron.close(); }
+      }
+      const remove = await windowOf();
+      await remove.getByRole('button', { name: 'Take it all away' }).last().click();
+      await remove.getByRole('button', { name: 'Set up the shared folder' }).waitFor({ timeout: 300_000 });
+      assert.ok(!/cwos_/.test(execFileSync('net.exe', ['user'], { encoding: 'utf8' })));
+      assert.ok(!/cwos_/.test(rights(house)), rights(house));
     });
     await step('A Task made by one person is there for the other', async () => {
       await go(main, `${project}/tasks`);
