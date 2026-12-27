@@ -429,7 +429,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       // Someone else signed in meanwhile.
       if (session?.accountId !== accountId || session.orgId !== orgId) return;
       // The folder can have moved: from a copy on this computer to the shared folder of the main computer, or back.
-      if (sourceRegistry.hasPlaceFor(sample.connectionId) && sourceRegistry.getConnection(sample.connectionId).rootPath !== path.resolve(sample.folder)) sourceRegistry.forgetConnection(sample.connectionId);
+      for (const id of sourceRegistry.idsHere(sample.connectionId)) if (sourceRegistry.getConnection(id).rootPath !== path.resolve(sample.folder)) sourceRegistry.forgetConnection(id);
       if (!sourceRegistry.hasPlaceFor(sample.connectionId) && operationsBroker.mayRead(sample.contextId, sample.section))
         await sourceRegistry.connectFolder({ contextId: sample.contextId, folderPath: sample.folder, providerKind: isNetworkUncOrSmbPath(sample.folder) ? 'nas_smb' : 'local_fs', sectionScope: sample.section, mapsConnectionId: sample.connectionId }).catch(() => undefined);
     }
