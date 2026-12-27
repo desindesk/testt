@@ -3106,6 +3106,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   openSectionRef.current = openSection;
   const refreshSectionRef = useRef(refreshSection);
   refreshSectionRef.current = refreshSection;
+  useEffect(() => desktopBridge?.onFilesChanged?.(() => { if (openSectionRef.current) void refreshSectionRef.current(openSectionRef.current); }), [desktopBridge]);
   /** Reads the real folders again. True when there is a folder to read. */
   const readFoldersAgain = useCallback(async (contextId: string, sectionScope: FileScope) => {
     if (!desktopBridge) return false;

@@ -201,6 +201,11 @@ const desktopApi: CreativeWorkDesktopApi = {
     const listener = (_event: unknown, page: unknown) => { if (typeof page === 'string') open(page); };
     ipcRenderer.on('cwos:app:open-page', listener);
     return () => { ipcRenderer.removeListener('cwos:app:open-page', listener); };
+  },
+  onFilesChanged: (changed: () => void) => {
+    const listener = () => changed();
+    ipcRenderer.on('cwos:app:files-changed', listener);
+    return () => { ipcRenderer.removeListener('cwos:app:files-changed', listener); };
   }
 };
 

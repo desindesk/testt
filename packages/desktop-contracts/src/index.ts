@@ -719,6 +719,8 @@ export interface WindowsAccessFolder { connectionId: string; at: string | null; 
 export interface CreativeWorkDesktopApi {
   /** A link in the browser asked for a page. Returns the way to stop listening. */
   onOpenPage?(open: (page: string) => void): () => void;
+  /** Files or folders came or went without a command of this window: a folder was limited, or its place was found. */
+  onFilesChanged?(changed: () => void): () => void;
   /** `locationId` starts in, and stays inside, one connected storage. */
   selectSourceFolder(contextId: string, locationId?: string): Promise<SourceSelectionTicket>;
   selectSourceFiles(contextId: string): Promise<MultiFileSelectionTicketResult>;

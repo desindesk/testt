@@ -367,8 +367,10 @@ async function bootstrapDesktopApp(): Promise<void> {
     try {
       const { closed } = await askApi<{ closed: string[] }>('GET', '/v1/sources/closed-folders');
       if (localStore.isLocked() || localStore.getActiveSession().accountId !== accountId) return;
+      const before = localStore.readClosedFolders();
       localStore.saveClosedFolders(closed);
       sourceRegistry.setClosedFolders(closed);
+      if ([...before].sort().join() !== [...closed].sort().join()) mainWindow?.webContents.send('cwos:app:files-changed');
     } catch { /* The last answer stays. */ }
   };
   const windowsAccess = process.platform === 'win32'
@@ -431,6 +433,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       if (!sourceRegistry.hasPlaceFor(sample.connectionId) && operationsBroker.mayRead(sample.contextId, sample.section))
         await sourceRegistry.connectFolder({ contextId: sample.contextId, folderPath: sample.folder, providerKind: isNetworkUncOrSmbPath(sample.folder) ? 'nas_smb' : 'local_fs', sectionScope: sample.section, mapsConnectionId: sample.connectionId }).catch(() => undefined);
     }
+    mainWindow?.webContents.send('cwos:app:files-changed');
     // On the main computer the shared folder follows the access of the app from here on.
     const followed = new Set((await windowsAccess?.list(accountId))?.map((one) => one.connectionId));
     for (const sample of await samples) {

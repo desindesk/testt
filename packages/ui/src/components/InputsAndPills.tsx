@@ -58,7 +58,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({
     success: 'success'
   };
   return (
-    <StatusTag tone={toneMap[tone]} data-testid={testId}>
+    <StatusTag tone={toneMap[tone]} data-testid={testId} title={typeof children === 'string' ? children : undefined}>
       {children}
     </StatusTag>
   );

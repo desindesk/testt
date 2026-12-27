@@ -1420,6 +1420,8 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
 .cw-ws-folder .cw-ws-tools { position: sticky; inset-inline-end: 0; flex: 0 0 72px; height: 100%; padding-inline-end: 8px; background: inherit; }
 .cw-ws-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .cw-ws-name > span:not([class]) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A mark gives way before the name of the file does. */
+.cw-ws-name > .ant-tag { flex: 0 1000 auto; min-width: 28px; overflow: hidden; text-overflow: ellipsis; }
 .cw-ws-name > svg, .cw-ws-name > .anticon { flex: none; color: var(--cw-text-secondary); }
 .cw-ws-text { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cw-text-secondary); font-size: 13px; }
 .cw-ws-text[data-tone='warning'] { color: var(--cw-status-warning-text); }
