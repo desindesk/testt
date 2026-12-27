@@ -1,11 +1,14 @@
+import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, dialog } from 'electron';
 import type { EmbeddedLocalDemo } from '../local-demo';
 import { studioFolders, writeSampleFiles, type SampleFolder } from './sample-files';
+import { SHARED_FOLDER, makeShare, openShare, readShare, removeShare, sharePage } from './studio-share';
+import { STUDIO_ORGS } from './studio-list';
 import { choiceOf, choicePage, connectToStudio, findStudios, openToNetwork, ownAddresses, reaches, readRole, saveRole, type FoundStudio, type StudioRole } from './studio-network';
 
 export interface LinkedSampleFolder { orgId: string; contextId: string; section: SampleFolder['section']; connectionId: string; folder: string }
-interface OpenedStudio { apiUrl: string; title: string; here: EmbeddedLocalDemo | null; samples: Promise<LinkedSampleFolder[]>; close: () => void }
+interface OpenedStudio { apiUrl: string; title: string; here: EmbeddedLocalDemo | null; samplesFor: (sessionToken: string) => Promise<LinkedSampleFolder[]>; close: () => void }
 
 let person = 1;
 /** What all windows of this computer share: which computer is the main one, and the studio itself when it is this one. */
@@ -46,11 +49,11 @@ export async function openStudio({ startHere, say, showSplash }: {
     say('Opening the studio. The first time takes about a minute...');
     const here = await startHere(sharedFolder);
     const network = await openToNetwork(here.apiUrl);
-    return opened(here.apiUrl, `Populate CWOS · Main computer${ownAddresses()[0] ? ` · ${ownAddresses()[0]}` : ''}`, here, network.close);
+    return opened(here.apiUrl, `Populate CWOS · Main computer${ownAddresses()[0] ? ` · ${ownAddresses()[0]}` : ''}`, here, network.close, null);
   };
   const follow = async (studio: FoundStudio): Promise<OpenedStudio> => {
     const link = await connectToStudio(studio);
-    return opened(link.apiUrl, `Populate CWOS · ${studio.address === '127.0.0.1' ? `Window ${person}` : `Connected to ${studio.name}`}`, null, link.close);
+    return opened(link.apiUrl, `Populate CWOS · ${studio.address === '127.0.0.1' ? `Window ${person}` : `Connected to ${studio.name}`}`, null, link.close, studio);
   };
 
   // One more window on a computer whose studio is open already uses that studio.
@@ -95,14 +98,56 @@ export async function openStudio({ startHere, say, showSplash }: {
   }
 }
 
-function opened(apiUrl: string, title: string, here: EmbeddedLocalDemo | null, close: () => void): OpenedStudio {
-  return { apiUrl, title, here, close, samples: samplesHere(apiUrl).catch(() => []) };
+/** Where the main computer keeps the five Windows accounts of its shared folder. Only the studio of this computer reads it. */
+const shareFile = () => path.join(sharedFolder, 'studio-populate-data', 'share.json');
+
+function opened(apiUrl: string, title: string, here: EmbeddedLocalDemo | null, close: () => void, at: FoundStudio | null): OpenedStudio {
+  return { apiUrl, title, here, close, samplesFor: (sessionToken) => samplesFor(apiUrl, sessionToken, at) };
 }
 
-/** Writes the files of the studio on this computer, and says where each folder of the server is here. */
-async function samplesHere(apiUrl: string): Promise<LinkedSampleFolder[]> {
+/**
+ * Says where each folder of the server is for the person who signed in. With the shared folder of the main computer everybody works on the
+ * same files, as their own Windows account. Without it every computer has a copy of its own. Own files are always on the own computer.
+ */
+async function samplesFor(apiUrl: string, sessionToken: string, at: FoundStudio | null): Promise<LinkedSampleFolder[]> {
   const { folders: known, people } = (await fetch(`${apiUrl}/v1/demo/folders`).then((r) => r.json())) as { folders: Array<Omit<LinkedSampleFolder, 'folder'> & { studio: string; place: string }>; people: Parameters<typeof studioFolders>[0] };
-  const root = path.join(app.getPath('documents'), 'Populate CWOS');
-  await writeSampleFiles(root, studioFolders(people));
-  return known.map(({ orgId, contextId, section, connectionId, studio, place }) => ({ orgId, contextId, section, connectionId, folder: path.join(root, studio, place) }));
+  const own = path.join(app.getPath('documents'), 'Populate CWOS');
+  let shared: string | null = null;
+  if (process.platform === 'win32') {
+    const { share } = (await fetch(`${apiUrl}/v1/demo/share`, { headers: { Authorization: `Bearer ${sessionToken}` } }).then((r) => r.json()).catch(() => ({ share: null }))) as { share: { host: string; account: string; password: string } | null };
+    if (!at || at.address === '127.0.0.1') shared = (await readShare(shareFile())) ? SHARED_FOLDER : null;
+    else if (share) {
+      shared = await openShare(at.address, share).catch((cause: Error) => {
+        void dialog.showMessageBox({ type: 'warning', message: `The shared folder of ${at.name} cannot be opened`, detail: `Files of Projects cannot be opened on this computer now. Check that both computers are on the same private network, then sign in again.\n\n${cause.message}` });
+        return `\\\\${at.address}\\Populate CWOS`;
+      });
+    }
+  }
+  const personal = (section: SampleFolder['section']) => section === 'personal_workspace';
+  const all = studioFolders(people);
+  await writeSampleFiles(own, all.filter((folder) => !shared || personal(folder.section)));
+  if (shared === SHARED_FOLDER) await writeSampleFiles(shared, all.filter((folder) => !personal(folder.section)));
+  return known.map(({ orgId, contextId, section, connectionId, studio, place }) => ({ orgId, contextId, section, connectionId, folder: path.join(shared && !personal(section) ? shared : own, studio, place) }));
+}
+
+/** On the main computer: the five sign-ins, and the shared folder with Windows permissions. `changed` runs after it was made or taken away. */
+export async function showShare(password: string, changed: (on: boolean) => Promise<void>, onlyOnce = false): Promise<void> {
+  const asked = path.join(sharedFolder, 'share-asked');
+  if (onlyOnce && ((await readShare(shareFile())) || fs.existsSync(asked))) return;
+  fs.writeFileSync(asked, '');
+  const window = new BrowserWindow({ width: 860, height: 620, title: 'Shared folder and sign-ins', backgroundColor: '#101010', autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  const show = async (problem?: string) => { if (!window.isDestroyed()) await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(sharePage(await readShare(shareFile()), password, ownAddresses(), problem))}`); };
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault();
+    const wanted = URL.canParse(url) && new URL(url).origin === 'https://populate.invalid' ? new URL(url).pathname.slice(1) : '';
+    if (wanted === 'close') window.close();
+    if (wanted !== 'share-on' && wanted !== 'share-off') return;
+    window.setProgressBar(2);
+    void (async () => {
+      if (wanted === 'share-on') { await makeShare(shareFile(), STUDIO_ORGS.map((org) => org.name)); await changed(true); }
+      else { await changed(false); await removeShare(shareFile()); }
+    })().then(() => show(), (cause: Error) => show(cause.message)).finally(() => { if (!window.isDestroyed()) window.setProgressBar(-1); });
+  });
+  await show();
 }

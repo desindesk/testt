@@ -372,6 +372,43 @@ export class SourceCapabilityRegistry {
     return { connection, fullPath: connection.rootPath, entry: { relativePath: '', name, isDirectory: true, evidence: { providerKind: connection.providerKind, observedName: name } } as ObservedFileEntry, inclusion };
   }
 
+  private closedMarks: ReadonlySet<string> = new Set();
+  /** Folders of a Project that are not open to this person. The server names them only by their marks. */
+  setClosedFolders(marks: readonly string[]): void {
+    this.closedMarks = new Set(marks);
+  }
+
+  /** What the server calls a folder of this computer. The two have ids of their own. */
+  serverIdOf(connectionId: string): string | undefined {
+    const conn = this.connections.get(connectionId);
+    return conn?.mapsConnectionId ?? conn?.publication?.serverConnectionId;
+  }
+
+  /** The other way round: every place on this computer that stands for it. */
+  idsHere(serverConnectionId: string): string[] {
+    return [...this.connections.keys()].filter((id) => this.serverIdOf(id) === serverConnectionId);
+  }
+
+  /** The folder itself, or anything in it. The server marks folders with its own id. */
+  isClosed(connectionId: string, relativePath: string): boolean {
+    if (this.closedMarks.size === 0) return false;
+    const id = this.serverIdOf(connectionId);
+    if (!id) return false;
+    const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
+    for (let n = 0; n <= parts.length; n++) {
+      if (this.closedMarks.has(crypto.createHash('sha256').update(`${id}/${parts.slice(0, n).join('/').toLowerCase()}`).digest('hex'))) return true;
+    }
+    return false;
+  }
+
+  /** A folder cannot be moved, renamed or deleted by someone who cannot see all of it. */
+  hasClosedInside(connectionId: string, relativePath: string): boolean {
+    if (this.closedMarks.size === 0) return false;
+    const above = relativePath ? `${relativePath.replace(/\\/g, '/')}/` : '';
+    return [...(this.connections.get(connectionId)?.entriesByIdentityId.values() ?? [])].some(({ entry }) =>
+      entry.isDirectory && entry.relativePath.replace(/\\/g, '/').startsWith(above) && this.isClosed(connectionId, entry.relativePath));
+  }
+
   isRootFolder(id: string): boolean {
     return Boolean(this.rootOf(id));
   }
@@ -623,7 +660,7 @@ export class SourceCapabilityRegistry {
     inclusion: BoundInclusionState;
   } {
     const root = this.rootOf(sourceIdentityId);
-    if (root) return root;
+    if (root && !this.isClosed(root.connection.connectionId, '')) return root;
     const connIds = this.identityToConnections.get(sourceIdentityId);
     if (!connIds || connIds.size === 0) {
       throw new DomainError('FORBIDDEN', 'This file is no longer listed here. Read the folder again.');
@@ -641,7 +678,7 @@ export class SourceCapabilityRegistry {
       const match = conn.entriesByIdentityId.get(sourceIdentityId);
       if (!match) continue;
       const inc = this.inclusions.get(match.inclusionId);
-      if (!inc || inc.isDisconnected) continue;
+      if (!inc || inc.isDisconnected || this.isClosed(cid, match.entry.relativePath)) continue;
       candidates.push({ connection: conn, match, inclusion: inc });
     }
 
@@ -1392,7 +1429,7 @@ export class SourceCapabilityRegistry {
   }): ListSourceEntriesResult {
     const matchingInclusions: SourceInclusionRecord[] = [];
     for (const inc of this.inclusions.values()) {
-      if (inc.contextId !== params.contextId || inc.sectionScope !== params.sectionScope) continue;
+      if (inc.contextId !== params.contextId || inc.sectionScope !== params.sectionScope || this.isClosed(inc.connectionId, inc.relativePath)) continue;
       matchingInclusions.push({
         inclusionId: asBrand(inc.inclusionId),
         connectionId: asBrand(inc.connectionId),

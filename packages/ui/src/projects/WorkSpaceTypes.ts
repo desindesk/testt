@@ -79,6 +79,8 @@ export interface WorkSpaceEntryItem {
   lastModifiedAt: string | null;
   storageLocationLabel: string | null;
   pinned: boolean;
+  /** Only chosen people open this folder. */
+  locked?: boolean;
   syncState?: string;
   /** In a folder on another computer, so it cannot be opened here. */
   elsewhere?: boolean;

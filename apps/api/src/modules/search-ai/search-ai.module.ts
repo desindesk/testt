@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import { Body, Controller, Get, HttpCode, Inject, Injectable, Module, Optional, Post, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import crypto from 'node:crypto';
@@ -408,7 +409,7 @@ export class SearchAiService {
       project_id: string | null; section_scope: string; provider_kind: 'nas_smb'; consent_mode: AiConsentMode | null;
     }>(
       `SELECT si.project_id, si.section_scope, sc.provider_kind, ac.consent_mode
-         FROM source_inclusions si
+         FROM ${openFiles(auth)} si
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
          LEFT JOIN ai_source_consents ac ON ac.connection_id = sc.id AND ac.org_id = sc.org_id AND ac.revoked_at IS NULL
         WHERE si.id = $1 AND si.org_id = $2 AND si.disconnected_at IS NULL AND NOT si.hidden_from_section`,
@@ -555,7 +556,7 @@ export class SearchAiService {
          FROM project_note_attachments a
          JOIN project_notes n ON n.id = a.note_id AND n.org_id = a.org_id AND n.lifecycle = 'active'
          JOIN storage_connections sc ON sc.id = a.connection_id AND sc.org_id = a.org_id
-         JOIN source_inclusions si ON si.id = a.source_inclusion_id AND si.org_id = a.org_id
+         JOIN ${openFiles(auth)} si ON si.id = a.source_inclusion_id AND si.org_id = a.org_id
         WHERE a.org_id = $1
           AND ($2::uuid IS NULL OR a.project_id = $2::uuid)
           AND sc.connection_state = 'connected'
@@ -606,7 +607,7 @@ export class SearchAiService {
               si.is_directory,
               si.relative_path,
               psi.last_verified_at::text
-         FROM source_inclusions si
+         FROM ${openFiles(auth)} si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
         WHERE si.org_id = $1
@@ -670,7 +671,7 @@ export class SearchAiService {
               sfc.description,
               si.relative_path,
               psi.last_verified_at::text
-         FROM source_inclusions si
+         FROM ${openFiles(auth)} si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
          LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id AND sfc.org_id = si.org_id
@@ -840,7 +841,7 @@ export class SearchAiService {
               sfc.reference_number,
               si.relative_path,
               psi.last_verified_at::text
-         FROM source_inclusions si
+         FROM ${openFiles(auth)} si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
          LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id AND sfc.org_id = si.org_id
@@ -1182,7 +1183,7 @@ export class SearchAiService {
         case 'file_metadata': {
           const found = await row<{ project_id: string | null; section_scope: string; owner: string | null; name: string; description: string | null; reference_number: string | null }>(
             `SELECT si.project_id, si.section_scope, sc.owner_account_id AS owner, COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS name, sfc.description, sfc.reference_number
-               FROM source_inclusions si
+               FROM ${openFiles(auth)} si
                JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
                JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
                LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id AND sfc.org_id = si.org_id

@@ -330,6 +330,12 @@ export class LocalSqliteStore {
         connection_id TEXT NOT NULL,
         PRIMARY KEY (account_id, org_id, connection_id)
       );
+      CREATE TABLE IF NOT EXISTS local_closed_folders (
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        marks TEXT NOT NULL,
+        PRIMARY KEY (account_id, org_id)
+      );
       CREATE TABLE IF NOT EXISTS local_last_seen (
         account_id TEXT NOT NULL,
         org_id TEXT NOT NULL,
@@ -3112,6 +3118,18 @@ export class LocalSqliteStore {
   }
 
   /** The last answers of the server, by page. The address is a digest, so it does not name a Project outside the encryption. */
+  /** Marks of the folders that are closed to this person, so they stay closed without a connection. A mark does not tell the name. */
+  saveClosedFolders(marks: readonly string[]): void {
+    const { accountId, orgId } = this.getActiveSession();
+    this.db.prepare(`INSERT INTO local_closed_folders (account_id, org_id, marks) VALUES (?, ?, ?) ON CONFLICT (account_id, org_id) DO UPDATE SET marks = excluded.marks`).run(accountId, orgId, JSON.stringify(marks));
+  }
+
+  readClosedFolders(): string[] {
+    const { accountId, orgId } = this.getActiveSession();
+    const row = this.db.prepare(`SELECT marks FROM local_closed_folders WHERE account_id = ? AND org_id = ?`).get(accountId, orgId) as { marks: string } | undefined;
+    return row ? (JSON.parse(row.marks) as string[]) : [];
+  }
+
   saveLastSeen(url: string, body: string): void {
     const { session, key } = this.getSessionKey();
     const page = pageKey(url), scope = [session.accountId, session.orgId] as const;

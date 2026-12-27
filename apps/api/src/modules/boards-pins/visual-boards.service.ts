@@ -1,3 +1,4 @@
+import { isClosedFile, openFiles } from '../../common/files/open-files';
 import { groupBy } from '../../common/group-by';
 import crypto from 'node:crypto';
 import {
@@ -210,6 +211,7 @@ export class VisualBoardsService {
         `SELECT si.section_scope, sc.owner_account_id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`, [targetId, orgId])).rows[0];
       if (file?.section_scope === 'personal_workspace' && file.owner_account_id !== auth.accountId) return { accessible: false };
     }
+    if (/^[0-9a-f-]{36}$/i.test(targetId) && (await this.db.query<{ closed: boolean }>(`SELECT ${isClosedFile(auth, '$1::uuid')} AS closed`, [targetId])).rows[0]?.closed) return { accessible: false };
     return { accessible: true };
   }
 
@@ -224,7 +226,7 @@ export class VisualBoardsService {
     if (!fileIds.length) return found;
     const files = await this.db.query<{ id: string; project_id: string | null; section_scope: string; owner_account_id: string; progress: string | null; row_revision: string | null; field_revisions: Record<string, number> | null }>(
       `SELECT si.id, si.project_id, si.section_scope, sc.owner_account_id, sfc.progress, sfc.row_revision::text, sfc.field_revisions
-         FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id
+         FROM ${openFiles(auth)} si JOIN storage_connections sc ON sc.id = si.connection_id LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id
         WHERE si.org_id = $1 AND si.id = ANY($2::uuid[]) AND si.section_scope IN ('work_space', 'personal_workspace') AND NOT si.is_directory AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL`,
       [orgId, fileIds]
     );

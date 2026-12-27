@@ -160,6 +160,10 @@ import {
   linkTo,
   setSharedAddress,
   RecordToolsProvider,
+  FolderAccessDialog,
+  FolderAccessProvider,
+  type FolderAccessTools,
+  type WindowsFolder,
   SummariseRecordDialog,
   type RecordRef,
   type RecordTools,
@@ -366,7 +370,7 @@ function clearOfflineSessionHint(): void {
 const PKCE_STORAGE_KEY = 'cwos_pending_pkce_v1';
 /** Opens a file with its own program, and says so when it was a copy for reading. */
 const openOnComputer = async (bridge: Pick<CreativeWorkDesktopApi, 'openVerifiedSource'>, input: Parameters<CreativeWorkDesktopApi['openVerifiedSource']>[0]) => {
-  if ((await bridge.openVerifiedSource(input)).readingCopy) showToast('This is a copy for reading. The file of the studio stays as it is. To work on it, choose Use in a Project.');
+  if ((await bridge.openVerifiedSource(input)).readingCopy) showToast('You can look at this file but not change it, so a copy for reading opened. The file of the studio stays as it is.');
 };
 
 /** A place whose files are listed: a Project, or the person's own Workspace, whose id is their account. */
@@ -3912,6 +3916,18 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
   }), [layouts, layoutCacheKey]);
 
   const [askCapabilities, setAskCapabilities] = useState<Awaited<ReturnType<typeof webApiClient.getSearchCapabilities>>['attachments'] | null>(null);
+  const [limiting, setLimiting] = useState<{ inclusionId: string; displayName: string } | null>(null);
+  const [windowsFolders, setWindowsFolders] = useState<WindowsFolder[] | null>(null);
+  const readWindowsFolders = useCallback(async () => {
+    const now = await desktopBridge?.getWindowsAccess?.();
+    setWindowsFolders(now?.supported ? now.folders : null);
+  }, [desktopBridge]);
+  // What Windows says is read again on each page with files, because the app sets it in the background.
+  useEffect(() => { if (stage === 'workspace') void readWindowsFolders().catch(() => undefined); }, [readWindowsFolders, stage, route.view, 'destination' in route ? route.destination : null]);
+  const folderAccess = useMemo<FolderAccessTools | null>(() => (isOffline || orgLifecycle !== 'active' ? null : {
+    open: ({ inclusionId, displayName }) => setLimiting({ inclusionId, displayName }),
+    windows: windowsFolders ? { folders: windowsFolders, set: async (connectionId, on) => { try { await desktopBridge!.setWindowsAccess({ connectionId, on }); } finally { await readWindowsFolders(); } } } : undefined
+  }), [desktopBridge, isOffline, orgLifecycle, readWindowsFolders, windowsFolders]);
   const [summarising, setSummarising] = useState<RecordRef | null>(null);
   const submitQueryRef = useRef(submitQuery);
   submitQueryRef.current = submitQuery;
@@ -6261,6 +6277,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
               listManageMembers: (q) => webApiClient.listManageMembers(q),
               listManageInvitations: (q) => webApiClient.listManageInvitations(q),
               listFormerMembers: (q) => webApiClient.listFormerMembers(q),
+              listWindowsAccounts: () => webApiClient.listWindowsAccounts(),
+              setWindowsAccount: (id, account) => webApiClient.setWindowsAccount(id, account),
               inviteMember: (email) => webApiClient.inviteMember(orgId, email),
               resendInvitation: (inviteId) => webApiClient.resendInvitation(orgId, inviteId),
               cancelInvitation: (inviteId) => webApiClient.cancelInvitation(orgId, inviteId),
@@ -6784,6 +6802,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     <LayoutContext.Provider value={layoutStore}>
     <PinContext.Provider value={pinStore}>
     <RecordToolsProvider value={recordTools}>
+    <FolderAccessProvider value={folderAccess}>
     <ComposerServicesContext.Provider value={composerServices}>
     <ReauthenticationProvider
       methods={signInMethods}
@@ -6927,6 +6946,8 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
         }}
       />
 
+      {limiting ? <FolderAccessDialog key={limiting.inclusionId} name={limiting.displayName} load={() => webApiClient.getFolderAccess(limiting.inclusionId)} save={(choice) => webApiClient.setFolderAccess(limiting.inclusionId, choice)}
+        onSaved={() => { if (route.view === 'project') for (const again of [refreshProjectWorkSpace, refreshProjectDocuments, refreshProjectLibrary]) void again(route.projectId); }} onClose={() => setLimiting(null)} /> : null}
       {summarising ? <SummariseRecordDialog record={summarising} onClose={() => setSummarising(null)} run={(requestId) => webApiClient.summariseRecord({ kind: summarising.kind, id: summarising.id, requestId })} /> : null}
       {addingToProjects ? (
         <AddToProjectsDialog items={addingToProjects} canCopy={Boolean(desktopBridge) && !isOffline} onClose={() => setAddingToProjects(null)}
@@ -7245,6 +7266,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     </div>
     </ReauthenticationProvider>
     </ComposerServicesContext.Provider>
+    </FolderAccessProvider>
     </RecordToolsProvider>
     </PinContext.Provider>
     </LayoutContext.Provider>

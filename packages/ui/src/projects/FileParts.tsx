@@ -1,9 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Alert, Breadcrumb, Checkbox, Input, Select, Tree, type InputRef, type TreeDataNode } from 'antd';
+import { Alert, Breadcrumb, Checkbox, Input, Select, Tooltip, Tree, type InputRef, type TreeDataNode } from 'antd';
 import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { CloseIcon, FolderIcon, SearchIcon } from '../components/Icons';
+import { CloseIcon, FolderIcon, LockIcon, SearchIcon } from '../components/Icons';
+import { WindowsAccessSwitch } from './FolderAccess';
 import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { formatDateTime } from '../components/dateTime';
 import { showToast } from '../components/Toast';
@@ -23,6 +24,7 @@ export interface FilePlace { connectionId: string; /** Missing for the top folde
 
 /** The file is there and can be changed. Search cannot read inside a DWG, for example, but that does not make it unavailable. */
 /** For a file in a folder that a colleague added on their computer. */
+export const LockMark: React.FC = () => <Tooltip title="Only chosen people open this folder"><span className="cw-file-icon" role="img" aria-label="Only chosen people open this folder"><LockIcon size={12} /></span></Tooltip>;
 export const ELSEWHERE = 'On another computer';
 export const isReachable = (item: { availability: string }) => item.availability === 'available' || item.availability === 'unindexed_unsupported';
 
@@ -359,6 +361,7 @@ export const SourcesDialog: React.FC<{
                       {onForget && canForget(source) ? <Button onClick={() => setAsking({ kind: 'forget', source })}>Delete its details…</Button> : null}
                     </>
                   ) : <Button onClick={() => setAsking({ kind: 'disconnect', source })}>Disconnect…</Button>}
+                  {!off && !personal && canEdit && canForget(source) && source.isFolderRoot && source.storageLocationLabel && ['local_fs', 'nas_smb'].includes(source.providerKind) ? <WindowsAccessSwitch connectionId={source.connectionId} name={source.displayName} /> : null}
                 </li>
               );
             })}

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { SAMPLE_STAGES, sampleId, studioFolders, type SampleFolder } from '../main/populate/sample-files';
+import { FEES, SAMPLE_STAGES, sampleId, studioFolders, type SampleFolder } from '../main/populate/sample-files';
 import { STUDIO_ORGS, STUDIO_PROJECT_NAMES, projectStudio, uuid } from '../main/populate/studio-list';
 import { buildPopulatedAccounts } from './studio-populate-seed';
 
@@ -20,6 +20,32 @@ const TASKS: Array<[title: string, days: number, status: 'open' | 'in_progress' 
   ['Survey of the site', -8, 'completed', 'none', 'Levels and trees are in the plan now.'],
   ['Write the site visit report', 1, 'open', 'low', 'Use the template in the Library.']
 ];
+/** What a computer would tell about a folder: everything in it, sorted by its id. */
+function contentsOf(folder: SampleFolder, modifiedAt: string) {
+  const key = `${folder.studio}/${folder.place}`;
+  const dirs = [...new Set(folder.files.flatMap(({ path }) => path.split('/').slice(0, -1).map((_, k, parts) => parts.slice(0, k + 1).join('/'))))];
+  return [...dirs.map((path) => ({ path, size: undefined as number | undefined })), ...folder.files.map((f) => ({ path: f.path, size: f.bytes().length }))]
+    .map(({ path, size }) => ({ id: sampleId(`${key}/${path}`), identityId: sampleId(`${key}/${path}#`), relativePath: path, isDirectory: size === undefined, ...(size === undefined ? {} : { sizeBytes: size }), modifiedAt })).sort((x, y) => (x.id < y.id ? -1 : 1));
+}
+
+/**
+ * The folder with the fees, open to Ananya only beside the people with Full Access. A studio that was made by an earlier version gets
+ * it when it opens the next time. It is done once, so somebody who changes who may open it keeps what they chose.
+ */
+export async function addFeesFolder(api: string, tokenFor: (email: string, name: string) => string, linked: readonly LinkedSample[]): Promise<void> {
+  const people = buildPopulatedAccounts(), owner = people[0]!;
+  const folder = studioFolders(people.map(({ index, displayName, orgIndex }) => ({ index, name: displayName, studio: orgIndex })))[0]!;
+  const connectionId = linked.find((one) => one.studio === folder.studio && one.place === folder.place)?.connectionId;
+  if (!connectionId) return;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(api + path, { method, headers: { Authorization: `Bearer ${tokenFor(owner.email, owner.displayName)}`, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    return { status: res.status, body: (await res.json().catch(() => null)) as Json };
+  };
+  const place = `/v1/sources/inclusions/${sampleId(`${folder.studio}/${folder.place}/${FEES}`)}/access`;
+  if ((await call('GET', place)).status === 404) await call('POST', `/v1/sources/connections/${connectionId}/contents`, { items: contentsOf(folder, new Date().toISOString()), after: null, upTo: null });
+  await call('PUT', place, { everyone: false, membershipIds: [member(6)], teamIds: [] });
+}
+
 /**
  * Fills the studios the way people do: through the API, as the person who would have done it. So every rule of the app holds,
  * colleagues get their notifications, and other computers hear of it.
@@ -140,9 +166,7 @@ export async function fillPopulatedStudios(api: string, tokenFor: (email: string
     const key = `${folder.studio}/${folder.place}`, contextId = folder.person ? account(folder.person) : folder.projectIndex === undefined ? STUDIO_ORGS[s]!.id : project(folder.projectIndex);
     const { connectionId } = await call(owner, 'POST', '/v1/sources', { providerKind: 'local_fs', displayName: folder.name, providerAccountRef: 'project-folder', deviceId: sampleId('sample-computer'), scopeOwnership: folder.person ? 'personal' : 'organisation' });
     await call(owner, 'POST', '/v1/sources/inclusions', { connectionId, ...(folder.projectIndex === undefined ? {} : { projectId: contextId }), sectionScope: folder.section, id: sampleId(key), localIdentityId: sampleId(`${key}#`), isFolderRoot: true, isDirectory: true, displayNameSnapshot: folder.name });
-    const dirs = [...new Set(folder.files.flatMap(({ path }) => path.split('/').slice(0, -1).map((_, k, parts) => parts.slice(0, k + 1).join('/'))))];
-    const items = [...dirs.map((path) => ({ path, size: undefined })), ...folder.files.map((f) => ({ path: f.path, size: f.bytes().length }))]
-      .map(({ path, size }) => ({ id: sampleId(`${key}/${path}`), identityId: sampleId(`${key}/${path}#`), relativePath: path, isDirectory: size === undefined, ...(size === undefined ? {} : { sizeBytes: size }), modifiedAt: at(-2, 12) })).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const items = contentsOf(folder, at(-2, 12));
     await call(owner, 'POST', `/v1/sources/connections/${connectionId}/contents`, { items, after: null, upTo: null });
     for (const file of folder.files) {
       const details = folder.section === 'work_space' ? { description: file.description, stage: file.stage, progress: file.progress, referenceNumber: file.number } : { description: file.description };

@@ -1,3 +1,4 @@
+import { isClosedFile, openFiles } from '../../common/files/open-files';
 import { Body, Controller, Delete, Get, Injectable, Module, Param, Post, Put, UseGuards } from '@nestjs/common';
 import crypto from 'node:crypto';
 import { z } from 'zod';
@@ -140,7 +141,7 @@ export class MyWorkBoundaryService {
         `SELECT si.project_id, CASE WHEN si.section_scope = 'personal_workspace' THEN (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = si.connection_id) END AS private_to,
                 COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label,
                 si.disconnected_at::text
-           FROM source_inclusions si
+           FROM ${openFiles(auth)} si
            JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
           WHERE si.id = $1 AND si.org_id = $2`,
         [input.targetId, actor.orgId]
@@ -236,7 +237,7 @@ export class MyWorkBoundaryService {
         `SELECT si.project_id, CASE WHEN si.section_scope = 'personal_workspace' THEN (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = si.connection_id) END AS private_to,
                 COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label,
                 si.disconnected_at::text
-           FROM source_inclusions si
+           FROM ${openFiles(auth)} si
            JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
           WHERE si.id = $1 AND si.org_id = $2`,
         [input.targetId, actor.orgId]
@@ -292,7 +293,7 @@ export class MyWorkBoundaryService {
            ON up.target_kind = 'source_inclusion' AND si.id = up.target_id AND si.org_id = up.org_id
          LEFT JOIN storage_connections sc
            ON si.connection_id = sc.id AND sc.org_id = up.org_id
-        WHERE up.org_id = $1 AND up.owner_account_id = $2
+        WHERE up.org_id = $1 AND up.owner_account_id = $2 AND NOT ${isClosedFile(auth, 'up.target_id')}
         ORDER BY up.created_at DESC`,
       [actor.orgId, actor.accountId]
     );

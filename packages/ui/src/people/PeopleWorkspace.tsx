@@ -106,10 +106,33 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     }, () => undefined);
     return () => { current = false; };
   }, [inviteOpen, actions]);
+  /** Accounts of Windows, so a folder there can follow the access of the app. Read only on the page where they are set. */
+  const [windowsAccounts, setWindowsAccounts] = useState<Record<string, string> | null>(null);
+  const [windowsFor, setWindowsFor] = useState<{ membershipId: string; displayName: string } | null>(null);
+  const [windowsValue, setWindowsValue] = useState('');
+  const [windowsError, setWindowsError] = useState('');
+  const windowsMenu = (m: { membershipId: string; displayName: string }) => (windowsAccounts && actions.setWindowsAccount
+    ? [{ id: 'windows', label: 'Windows account…', onSelect: () => { setWindowsError(''); setWindowsValue(windowsAccounts[m.membershipId] ?? ''); setWindowsFor(m); } }] : []);
+  const saveWindowsAccount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const account = windowsValue.trim() || null;
+    try {
+      await actions.setWindowsAccount!(windowsFor!.membershipId, account);
+      setWindowsAccounts((now) => { const next = { ...now }; if (account) next[windowsFor!.membershipId] = account; else delete next[windowsFor!.membershipId]; return next; });
+      showToast(account ? `${windowsFor!.displayName} is ${account} in Windows.` : `${windowsFor!.displayName} has no Windows account here any more.`);
+      setWindowsFor(null);
+    } catch (cause) { setWindowsError(getErrMessage(cause)); }
+  };
   /** Someone who has just invited a person looks for them here, where only Members stand. */
   const [waiting, setWaiting] = useState(0);
   const latestActions = useRef(actions);
   latestActions.current = actions;
+  useEffect(() => {
+    if (!isAdminOrOwner || isOffline || mainTab !== 'manage') return;
+    let current = true;
+    latestActions.current.listWindowsAccounts?.().then(({ accounts }) => { if (current) setWindowsAccounts(accounts); }, () => undefined);
+    return () => { current = false; };
+  }, [isAdminOrOwner, isOffline, mainTab]);
   useEffect(() => {
     if (!isAdminOrOwner || isOffline || inviteOpen || mainTab !== 'members') return;
     let current = true;
@@ -723,10 +746,14 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                     <StatusPill tone={m.role === 'owner' ? 'accent' : m.role === 'admin' ? 'success' : 'neutral'}>
                       {roleName(m)}
                     </StatusPill>
+                    {windowsAccounts?.[m.membershipId] ? <StatusPill tone="neutral">{windowsAccounts[m.membershipId]}</StatusPill> : null}
                     {m.role === 'owner' ? (
-                      <span style={{ fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-                        Changed in Organisation Settings
-                      </span>
+                      <>
+                        <span style={{ fontSize: '12px', color: 'var(--cw-text-muted)' }}>
+                          Changed in Organisation Settings
+                        </span>
+                        {windowsMenu(m).length ? <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${m.displayName}`} disabled={isOffline || isRestricted} items={windowsMenu(m)} /> : null}
+                      </>
                     ) : (
                       <>
                         <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${m.displayName}`} disabled={isOffline || isRestricted} items={[
@@ -742,6 +769,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                                 .catch((err) => setErrorBanner(getErrMessage(err)));
                             }
                           },
+                          ...windowsMenu(m),
                           ...(m.membershipId !== currentMembershipId ? [{
                             id: 'remove', label: 'Remove from Organisation…', onSelect: () => {
                               void actions
@@ -990,6 +1018,17 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             <Button type="submit" variant="primary" data-testid="confirm-send-invite" disabled={inviting || !inviteEmail.trim()}>
               {inviting ? 'Sending…' : 'Send Invitation'}
             </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={windowsFor !== null} title={`Windows account of ${windowsFor?.displayName ?? ''}`} description="The name this person signs in to Windows with. Then a folder of a Project can give the same access in Windows as in the app." onClose={() => setWindowsFor(null)}>
+        <form onSubmit={(e) => void saveWindowsAccount(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+          <TextField label="Windows account" value={windowsValue} onChange={(e) => setWindowsValue(e.target.value)} placeholder="STUDIO\anna" hint="The name of the server or domain, a backslash and the user name. Leave it empty to take it away." />
+          <Problem text={windowsError} />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
+            <Button variant="secondary" onClick={() => setWindowsFor(null)}>Cancel</Button>
+            <Button type="submit" variant="primary" data-testid="save-windows-account">Save</Button>
           </div>
         </form>
       </Dialog>

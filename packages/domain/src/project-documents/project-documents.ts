@@ -32,6 +32,8 @@ export interface ProjectDocumentEntry {
   providerKind: StorageProviderKind;
   displayName: string;
   isDirectory: boolean;
+  /** A folder that only chosen people open. */
+  locked?: boolean;
   isFolderRoot: boolean;
   relativePath: string;
   parentRelativePath: string;

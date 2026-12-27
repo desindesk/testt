@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { WindowsAccessKeeper } from '../storage/windows-access';
 import {
   AuthorizeCloudProviderInputSchema,
   CancelFileActionInputSchema,
@@ -60,6 +61,12 @@ const ContextIdSchema = z.object({
   contextId: z.string().uuid()
 });
 
+/** Before any of these the app makes sure that it knows which folders are closed to this person now. */
+const TOUCHES_FILES: ReadonlySet<string> = new Set([
+  DESKTOP_IPC_CHANNELS.LIST_SOURCE_ENTRIES, DESKTOP_IPC_CHANNELS.OPEN_VERIFIED_SOURCE, DESKTOP_IPC_CHANNELS.PREVIEW_SOURCE, DESKTOP_IPC_CHANNELS.READ_SOURCE_FOR_ATTACHMENT,
+  DESKTOP_IPC_CHANNELS.PREPARE_FILE_ACTION, DESKTOP_IPC_CHANNELS.EXECUTE_FILE_ACTION, DESKTOP_IPC_CHANNELS.SHOW_IN_FOLDER, DESKTOP_IPC_CHANNELS.ADD_SOURCE_TO_PROJECT
+]);
+
 export function validateIpcSenderOrigin(senderUrl: string, allowedOrigins: readonly string[]): void {
   if (!senderUrl) {
     throw new DomainError('FORBIDDEN', 'Missing IPC sender origin');
@@ -96,7 +103,10 @@ export class DesktopIpcBroker {
     private readonly authService?: DesktopAuthService,
     private readonly syncClient?: DesktopSyncClient,
     private readonly projectStorage?: ProjectStorage,
-    private readonly afterSync?: () => Promise<void> | void
+    private readonly afterSync?: () => Promise<void> | void,
+    /** Asks the server which folders are closed to this person, when the last answer is old. Without a connection the last answer stays. */
+    private readonly refreshFolderAccess?: () => Promise<void>,
+    private readonly windowsAccess?: WindowsAccessKeeper
   ) {
     this.registerAllowlistedHandlers();
   }
@@ -284,6 +294,28 @@ export class DesktopIpcBroker {
     });
     this.handlers.set(DESKTOP_IPC_CHANNELS.LIST_LAST_SEEN, async () => ({ urls: this.localStore.listLastSeen() }));
     this.handlers.set(DESKTOP_IPC_CHANNELS.FORGET_LAST_SEEN, async (_caller, raw) => ({ forgotten: this.localStore.forgetLastSeen(ForgetLastSeenInputSchema.parse(raw).urls) }));
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.GET_WINDOWS_ACCESS, async () => {
+      const { accountId } = this.localStore.getActiveSession();
+      const kept = (await this.windowsAccess?.list(accountId)) ?? [];
+      // Kept by the id of the server, and shown by the ids that the lists of this computer use.
+      const folders = kept.flatMap((one) => this.sourceRegistry.idsHere(one.connectionId).map((connectionId) => ({ ...one, connectionId })));
+      return { supported: Boolean(this.windowsAccess), folders };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.SET_WINDOWS_ACCESS, async (_caller, raw) => {
+      const { accountId } = this.localStore.getActiveSession();
+      const input = z.object({ connectionId: z.string().uuid(), on: z.boolean() }).parse(raw);
+      if (!this.windowsAccess) throw new DomainError('PRECONDITION_FAILED', 'This works for folders on Windows only.');
+      const connection = this.sourceRegistry.getConnection(input.connectionId);
+      if (connection.sectionScope === 'personal_workspace' || !connection.isFolderRoot || !['local_fs', 'nas_smb'].includes(connection.providerKind)) throw new DomainError('PRECONDITION_FAILED', 'This works for a folder of a Project or of the Library.');
+      if (this.localStore.resolveEffectiveProjectAccess(connection.contextId, connection.sectionScope) !== 'full') throw new DomainError('FORBIDDEN', 'You need Full Access in this Project to do this.');
+      const serverId = this.sourceRegistry.serverIdOf(input.connectionId);
+      if (!serverId) throw new DomainError('PRECONDITION_FAILED', 'The server does not know this folder yet. Try again in a minute.');
+      if (input.on) await this.windowsAccess.turnOn(accountId, serverId, connection.rootPath);
+      else await this.windowsAccess.turnOff(serverId);
+      return { on: input.on };
+    });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.SHARE_SOURCES, async () => {
       this.localStore.getActiveSession();
@@ -685,6 +717,7 @@ export class DesktopIpcBroker {
       throw new DomainError('FORBIDDEN', `IPC channel '${channel}' is not on the allowlist`);
     }
     try {
+      if (TOUCHES_FILES.has(channel)) await this.refreshFolderAccess?.();
       return await handler(caller, payload);
     } catch (cause) {
       // The list of what does not fit a schema is for the log, not for a person.

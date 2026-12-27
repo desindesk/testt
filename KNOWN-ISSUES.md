@@ -182,3 +182,12 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **Undo after Convert to Project** is not offered. The Project can be moved to Trash, and the files were never touched.
 - **All draws every file of the person on one page.** The page scrolls, and long lists are drawn in parts.
 - **Fixed on 2026-12-27:** in a browser, a Task that was made and then changed offline could leave the list on reconnecting, with the change held back as if access was lost, when sending was slower than the answer about what the server has. Test: `tests/e2e/offline-new-task.spec.ts`. What remains: if only sending fails while everything else answers, a new Task is out of the list until the next round, and stays saved on the device.
+
+## Access to a folder · 2026-12-27
+
+- **Not tried on two real Windows computers.** The permissions are tested on the Windows machine of CI, with real accounts over a real share of the same machine.
+- **Edit includes deleting in Windows.** NTFS has no useful permission that lets a program save a file but not delete it.
+- **Copies stay.** Who opened or copied a file before a folder was limited still has that copy.
+- **A file moved in Explorer into a limited folder** can keep its old permissions for up to an hour, until the app goes over the whole folder again. The app has to be open on the computer that turned it on.
+- **Windows accounts have to be known to that computer.** On a NAS or another server the accounts of a domain work; local accounts of another computer do not.
+- **Folders in OneDrive, Dropbox or Google Drive** cannot be limited in Windows, because their service decides who gets them. The app itself still hides a limited folder.

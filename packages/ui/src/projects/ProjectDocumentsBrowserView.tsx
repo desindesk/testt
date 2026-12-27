@@ -5,8 +5,9 @@ import { showToast } from '../components/Toast';
 import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
 import { formatDateTime } from '../components/dateTime';
+import { useFolderAccess } from './FolderAccess';
 import { ABOUT_DOCUMENTS, AddFilesButton, type DesktopApp,
-  cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog,
+  cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, LockMark, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon } from '../components/Icons';
@@ -187,6 +188,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
     (effectiveAccess === 'edit' || effectiveAccess === 'full') &&
     orgLifecycle === 'active' &&
     projectLifecycle === 'active';
+  const folderAccess = useFolderAccess();
   const canFullAccess =
     effectiveAccess === 'full' && orgLifecycle === 'active' && projectLifecycle === 'active';
 
@@ -452,6 +454,9 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         }
       });
     }
+    if (entry.isDirectory && folderAccess && canFullAccess && !isOffline) {
+      items.push({ id: 'folder-access', label: 'Who can open this…', onSelect: () => folderAccess.open(entry) });
+    }
     if (allowed.includes('rename')) {
       items.push({ id: 'rename', label: 'Rename', onSelect: () => void handleAction('rename', entry) });
     }
@@ -668,6 +673,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             ) : null}
             {needle && entry.parentRelativePath ? <span className="cw-note" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.parentRelativePath}</span> : null}
             {keptIds?.has(entry.inclusionId) ? <StatusPill>At top</StatusPill> : null}
+            {entry.locked ? <LockMark /> : null}
             {entry.hiddenFromSection ? <StatusPill tone="neutral">Hidden</StatusPill> : null}
             {avail ? <StatusPill tone={avail.tone}>{avail.label}</StatusPill> : null}
           </div>

@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import { Body, Controller, HttpCode, Injectable, Module, Post, UseGuards } from '@nestjs/common';
 import { DomainError, stripRichTextToPlainText, tellingWords, type SearchEvidenceRecord } from '@cwos/domain';
 import { z } from 'zod';
@@ -100,7 +101,7 @@ export class RecordAiService {
     const files = async (identities: string): Promise<RelatedItem[]> => {
       const rows = (await this.db.query<{ id: string; project_id: string | null; section_scope: string; name: string; relative_path: string }>(
         `SELECT DISTINCT ON (si.physical_identity_id) si.id, si.project_id, si.section_scope, COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS name, si.relative_path
-           FROM source_inclusions si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id JOIN storage_connections sc ON sc.id = si.connection_id
+           FROM ${openFiles(auth)} si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id JOIN storage_connections sc ON sc.id = si.connection_id
           WHERE si.org_id = $2 AND si.physical_identity_id IN (${identities}) AND si.section_scope IN ('work_space', 'project_documents', 'project_library', 'organisation_library')
             AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL AND NOT si.hidden_from_section ORDER BY si.physical_identity_id, si.created_at`, [ref.id, orgId])).rows;
       const open: RelatedItem[] = [];
@@ -121,10 +122,10 @@ export class RecordAiService {
     if (ref.kind === 'file') {
       const file = (await this.db.query<{ project_id: string | null; section_scope: string; owner: string | null; name: string }>(
         `SELECT si.project_id, si.section_scope, sc.owner_account_id AS owner, COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS name
-           FROM source_inclusions si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`, [ref.id, orgId])).rows[0];
+           FROM ${openFiles(auth)} si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`, [ref.id, orgId])).rows[0];
       const mine = file?.section_scope === 'personal_workspace' ? file.owner === auth.accountId : file?.project_id ? await this.mayRead(auth, file.project_id) : file?.section_scope === 'organisation_library';
       if (!file || !mine) throw new DomainError('NOT_FOUND', 'This file is not available to you');
-      const same = `(SELECT physical_identity_id FROM source_inclusions WHERE id = $1 AND org_id = $2)`;
+      const same = `(SELECT physical_identity_id FROM ${openFiles(auth)} WHERE id = $1 AND org_id = $2)`;
       const notes = await all(await ids(`SELECT DISTINCT note_id AS id FROM project_note_attachments WHERE physical_identity_id = ${same}`), async (id) => {
         const note = await this.note(auth, id).catch(() => null);
         return note ? [{ sourceType: 'project_note' as const, sourceRecordId: id, projectId: note.project_id, sourceTitle: note.title, citableExcerptOrField: 'Note' }] : [];

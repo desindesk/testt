@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import {
   Body,
   Controller,
@@ -349,7 +350,7 @@ export class ProjectsService {
       this.db.query<{ project_id: string; stage: string | null; complete: boolean; count: number }>(
         `SELECT project_id, stage, complete, count(*)::int AS count FROM (
            SELECT DISTINCT ON (si.project_id, si.physical_identity_id) si.project_id, NULLIF(btrim(c.stage), '') AS stage, COALESCE(c.progress = 'Complete', false) AS complete
-             FROM source_inclusions si
+             FROM ${openFiles(auth)} si
              JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
              JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id AND sc.disconnected_at IS NULL
              LEFT JOIN section_file_contexts c ON c.inclusion_id = si.id AND c.org_id = si.org_id

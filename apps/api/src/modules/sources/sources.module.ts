@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import {
   Body,
   Controller,
@@ -88,6 +89,7 @@ import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+import { FolderAccessController, FolderAccessService } from './folder-access';
 
 @Injectable()
 export class SourcesService {
@@ -162,7 +164,7 @@ export class SourcesService {
       `SELECT si.project_id, si.section_scope, sc.owner_account_id, si.connection_id, si.physical_identity_id, si.relative_path, COALESCE(si.is_directory, psi.is_directory) AS is_directory,
               COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS name, sc.provider_kind, sc.connection_state,
               COALESCE(si.disconnected_at, sc.disconnected_at)::text AS disconnected_at, si.hidden_from_section AS hidden
-         FROM source_inclusions si
+         FROM ${openFiles(auth)} si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
         WHERE si.id = $1 AND si.org_id = $2`,
@@ -1401,6 +1403,7 @@ export class SourcesService {
       details_updated_at: string | null;
       details_updated_by: string | null;
       is_pinned: boolean;
+      is_locked: boolean;
     }>(
       `SELECT si.id AS inclusion_id, si.connection_id, sc.display_name AS connection_display_name,
               sc.provider_kind, si.physical_identity_id, si.section_scope, si.is_folder_root,
@@ -1426,8 +1429,9 @@ export class SourcesService {
                      'organisation_library_item'
                    )
                    AND up.target_id = si.id
-              ) AS is_pinned
-         FROM source_inclusions si
+              ) AS is_pinned,
+              EXISTS (SELECT 1 FROM folder_locks fl WHERE fl.inclusion_id = si.id) AS is_locked
+         FROM ${openFiles(auth)} si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
          LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id AND sfc.org_id = si.org_id
@@ -1550,6 +1554,8 @@ export class SourcesService {
         lastModifiedAt: isRevoked ? null : (r.modified_at_source ?? r.last_verified_at),
         storageLocationLabel,
         pinned: r.is_pinned,
+        /** Open to chosen people only, and this reader is one of them. */
+        locked: r.is_locked,
         // Project Documents NEVER exposes Work Space metadata silently (§5)
         contextMetadata
       };
@@ -1603,7 +1609,7 @@ export class SourcesService {
       is_directory: boolean;
     }>(
       `SELECT id, project_id, section_scope, (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = connection_id) AS owner_account_id, COALESCE(is_directory, false) AS is_directory
-         FROM source_inclusions
+         FROM ${openFiles(auth)}
         WHERE id = $1 AND org_id = $2`,
       [inclusionId, actor.orgId]
     );
@@ -1768,7 +1774,7 @@ export class SourcesService {
       `SELECT si.project_id, si.section_scope, (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = si.connection_id) AS owner_account_id,
               si.physical_identity_id, psi.provider_kind, psi.provider_object_id,
               psi.os_device_id, psi.os_inode, psi.size_bytes::text, psi.header_sha256, psi.last_verified_name
-         FROM source_inclusions si
+         FROM ${openFiles(auth)} si
          JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
         WHERE si.id = $1 AND si.org_id = $2`,
       [inclusionId, actor.orgId]
@@ -1908,7 +1914,7 @@ export class SourcesService {
       owner_account_id: string;
       disconnected_at: string | null;
     }>(
-      `SELECT project_id, section_scope, (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = connection_id) AS owner_account_id, disconnected_at::text FROM source_inclusions WHERE id = $1 AND org_id = $2`,
+      `SELECT project_id, section_scope, (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = connection_id) AS owner_account_id, disconnected_at::text FROM ${openFiles(auth)} WHERE id = $1 AND org_id = $2`,
       [inclusionId, actor.orgId]
     );
     const inc = incRes.rows[0];
@@ -1937,7 +1943,7 @@ export class SourcesService {
       section_scope: SectionScopeKind;
       owner_account_id: string;
     }>(
-      `SELECT project_id, section_scope, (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = connection_id) AS owner_account_id FROM source_inclusions WHERE id = $1 AND org_id = $2`,
+      `SELECT project_id, section_scope, (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = connection_id) AS owner_account_id FROM ${openFiles(auth)} WHERE id = $1 AND org_id = $2`,
       [inclusionId, actor.orgId]
     );
     const inc = incRes.rows[0];
@@ -1962,11 +1968,14 @@ export class SourcesService {
     const actor = this.policy.toActorContext(auth);
     const inc = (await this.db.query<{ project_id: string | null; section_scope: SectionScopeKind; owner_account_id: string; connection_id: string; relative_path: string; is_directory: boolean }>(
       `SELECT si.project_id, si.section_scope, sc.owner_account_id, si.connection_id, si.relative_path, COALESCE(si.is_directory, false) AS is_directory
-         FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`,
+         FROM ${openFiles(auth)} si JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`,
       [inclusionId, actor.orgId]
     )).rows[0];
     if (!inc) throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
     await this.assertCanManageInclusion(auth, inc);
+    const closedInside = await this.db.query(
+      `SELECT 1 FROM closed_folders($1) WHERE connection_id = $2 AND ($3 = '' OR left(path, length($3) + 1) = $3 || '/') LIMIT 1`, [actor.membershipId, inc.connection_id, inc.relative_path]);
+    if (inc.is_directory && closedInside.rows.length) throw new DomainError('FORBIDDEN', 'There is something in this folder that you cannot open, so you cannot remove the folder. Someone with Full Access can.');
     return { ...inc, orgId: actor.orgId };
   }
 
@@ -2051,7 +2060,9 @@ export class SourcesService {
       await tx.query(
         `UPDATE source_inclusions SET disconnected_at = now(), gone_from_storage = true
           WHERE connection_id = $1 AND org_id = $2 AND relative_path <> '' AND disconnected_at IS NULL
-            AND ($3::uuid IS NULL OR id > $3::uuid) AND ($4::uuid IS NULL OR id <= $4::uuid) AND NOT (id = ANY($5::uuid[]))`,
+            AND ($3::uuid IS NULL OR id > $3::uuid) AND ($4::uuid IS NULL OR id <= $4::uuid) AND NOT (id = ANY($5::uuid[]))
+            -- Windows hides a closed folder from this person's app, so its silence says nothing about what is in there.
+            AND id IN (SELECT o.id FROM ${openFiles(auth)} o WHERE o.connection_id = $1)`,
         [connectionId, actor.orgId, input.after, input.upTo, ids]
       );
     });
@@ -2168,7 +2179,7 @@ export class SourcesService {
     }>(
       `SELECT si.id AS inclusion_id, si.connection_id, si.project_id, si.section_scope,
               si.physical_identity_id, sc.provider_kind, sc.connection_state, si.disconnected_at::text
-         FROM source_inclusions si
+         FROM ${openFiles(auth)} si
          JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
         WHERE si.id = $1 AND si.org_id = $2`,
       [input.sourceInclusionId, actor.orgId]
@@ -2664,8 +2675,8 @@ export class SourcesController {
 
 @Module({
   imports: [PolicyModule, AuditJobsModule],
-  controllers: [SourcesController],
-  providers: [SourcesService],
+  controllers: [SourcesController, FolderAccessController],
+  providers: [SourcesService, FolderAccessService],
   exports: [SourcesService]
 })
 export class SourcesModule {}

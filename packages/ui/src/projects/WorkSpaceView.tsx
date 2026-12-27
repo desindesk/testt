@@ -1,4 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFolderAccess } from './FolderAccess';
 import { Alert, Button as AntButton, Checkbox, Input, Select } from 'antd';
 import { detectApplicationFromFileName, fileTypeOf, filterWorkSpaceFiles, sortWorkSpaceFiles } from '@cwos/domain';
 import { PageHead } from '../components/PageHead';
@@ -8,7 +9,7 @@ import { Button } from '../components/Button';
 import { anchorPanelStart } from '../components/anchorPanel';
 import { formatDateTime } from '../components/dateTime';
 import {
-  ChevronDown, ChevronIcon, CopyIcon, DeleteIcon, DisconnectIcon, EditIcon, ExternalSquare, FileTextOutlinedIcon, FolderIcon, HideIcon, InfoIcon, LinkIcon, MoveIcon, BoardsIcon, PinIcon, PinnedIcon, PlusIcon, PreviewIcon, ProjectTileIcon, RefreshIcon, SearchIcon, StageIcon, StorageIcon, TasksIcon
+  ChevronDown, LockIcon, ChevronIcon, CopyIcon, DeleteIcon, DisconnectIcon, EditIcon, ExternalSquare, FileTextOutlinedIcon, FolderIcon, HideIcon, InfoIcon, LinkIcon, MoveIcon, BoardsIcon, PinIcon, PinnedIcon, PlusIcon, PreviewIcon, ProjectTileIcon, RefreshIcon, SearchIcon, StageIcon, StorageIcon, TasksIcon
 } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { LoadingRows } from '../components/Loading';
@@ -30,7 +31,7 @@ import { focusHeaderSearch, useProvideHeaderSearch } from '../shell/headerSearch
 import { DRAW_ALL, useRowHeight, useWindowRows } from '../explorer/useWindowRows';
 import {
   canPreview, cleanPath, DeleteFileDialog, DesktopOnlyDialog, type DesktopApp, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, folderPlaces, FilePreview, fileSizeText, freeName, NameEditor, NewFolderDialog, OpenElsewhereDialog, SourcesDialog, STORAGE_NAMES, PartlyReadNote, toastMoved, TransferDialog,
-  type FileFailure, type FilePlace, type TransferOptions
+  type FileFailure, type FilePlace, type TransferOptions, LockMark
 } from './FileParts';
 import { InlineStageEditor, type InlineStageConfiguration } from './InlineStageEditor';
 import type {
@@ -141,7 +142,7 @@ export interface WorkSpaceViewProps {
 }
 
 /** What people do with a file nearly every time. In a Project that includes its Stage and Progress. The rest is behind More…. */
-const OFTEN = new Set(['open-file', 'open-folder', 'preview', 'details', 'add-to-projects', 'convert-to-project', 'pin-toggle', 'copy-link', 'rename', 'locate-file', 'remove-ref', 'disconnect-folder', 'toggle-hide']);
+const OFTEN = new Set(['open-file', 'open-folder', 'preview', 'details', 'add-to-projects', 'convert-to-project', 'pin-toggle', 'copy-link', 'rename', 'locate-file', 'remove-ref', 'disconnect-folder', 'toggle-hide', 'folder-access']);
 const OFTEN_IN_PROJECT = new Set([...[...OFTEN].filter((id) => id !== 'add-to-projects'), 'set-stage', 'set-progress']);
 const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
   'Not Started',
@@ -263,6 +264,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   /** Real files can change only where the storage is, and only while the server can confirm access. */
   const canChangeFiles = canEditWorkSpace && !isOffline && hasDesktopCompanion;
   const phone = useNarrow();
+  const folderAccess = useFolderAccess();
 
   const recordTools = useRecordTools();
   const [dismissedEmptyPrompt, setDismissedEmptyPrompt] = useState(false);
@@ -606,6 +608,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
     if (onAddToProjects && canEditWorkSpace && !isOffline) add('add', 'add-to-projects', area === 'workspace' ? 'Add to Projects…' : 'Add to other Projects…', <ProjectTileIcon size={14} />, () => onAddToProjects([entry]));
     if (onConvertToProject && canEditWorkSpace && !isOffline) add('add', 'convert-to-project', 'Convert to Project…', <PlusIcon size={14} />, () => onConvertToProject([entry]));
+    if (!file && folderAccess && area === 'project' && effectiveAccess === 'full' && !isOffline) add('add', 'folder-access', 'Who can open this…', <LockIcon size={14} />, () => folderAccess.open(entry));
     if (onAddToBoard && !isOffline && orgLifecycle === 'active' && (!entry.syncState || entry.syncState === 'server_accepted')) add('add', 'add-to-board', 'Add to Board', <BoardsIcon size={14} />, () => onAddToBoard(entry));
     if (canPinEntry(entry)) add('add', 'pin-toggle', entry.pinned ? 'Unpin' : 'Pin', entry.pinned ? <PinnedIcon size={14} /> : <PinIcon size={14} />, () => void togglePins([entry]));
 
@@ -773,8 +776,9 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     if (col === 'description') return textCell(entry, col);
     return <span className="cw-ws-text">{STORAGE_NAMES[entry.providerKind]}</span>;
   };
-  const marks = (entry: { elsewhere?: boolean; hiddenFromSection: boolean; availability: WorkSpaceEntryItem['availability']; syncState?: string }) => (
+  const marks = (entry: { locked?: boolean; elsewhere?: boolean; hiddenFromSection: boolean; availability: WorkSpaceEntryItem['availability']; syncState?: string }) => (
     <>
+      {entry.locked ? <LockMark /> : null}
       {entry.hiddenFromSection ? <StatusPill>Hidden</StatusPill> : null}
       {entry.elsewhere ? <StatusPill tone="neutral">{ELSEWHERE}</StatusPill> : availabilityLabel(entry.availability) ? <StatusPill tone="warning">{availabilityLabel(entry.availability)}</StatusPill> : null}
       {entry.syncState && entry.syncState !== 'server_accepted' ? <StatusPill tone="warning">Not sent yet</StatusPill> : null}
@@ -935,7 +939,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
           <AntButton type="text" size="small" className="cw-fold" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${node.displayName}`} disabled={narrowed} onClick={(e) => { e.stopPropagation(); toggleFolder(node.key); }} onDoubleClick={(e) => e.stopPropagation()}><ChevronIcon expanded={expanded} size={12} /></AntButton>
           <FolderMark />
           {(node.folderEntry && nameEditor(node.folderEntry)) ?? <span title={node.displayName}>{node.displayName}</span>}
-          {marks(node)}
+          {marks({ ...node, locked: node.folderEntry?.locked })}
         </div>
         <div role="gridcell" className="cw-ws-count"><OpenButton name={node.displayName} onOpen={() => openFolder(node)} />{preferences.hideFolderCounts ? null : <span data-testid={`ws-folder-counts-${node.key}`}>{countText(node)}</span>}</div>
         {node.folderEntry ? rowTools(node.folderEntry, `Folder actions for ${node.displayName}`) : <div role="gridcell" className="cw-ws-tools" />}
@@ -944,7 +948,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   };
   const renderFolderTile = (node: FolderNode) => (
     <ExplorerTile key={node.key} id={node.id} kind="folder" name={node.displayName} nameEditor={node.folderEntry ? nameEditor(node.folderEntry) : undefined} testId={`ws-folder-tile-${node.id}`} selected={selected.includes(node.id)} faded={node.hiddenFromSection} icon={<FolderMark size={40} />}
-      note={preferences.hideFolderCounts ? '' : countText(node)} marks={marks(node)} tools={node.folderEntry ? rowTools(node.folderEntry, `Folder actions for ${node.displayName}`) : undefined} {...folderEvents(node)} />
+      note={preferences.hideFolderCounts ? '' : countText(node)} marks={marks({ ...node, locked: node.folderEntry?.locked })} tools={node.folderEntry ? rowTools(node.folderEntry, `Folder actions for ${node.displayName}`) : undefined} {...folderEvents(node)} />
   );
 
   const places = useMemo(() => (transfer || newFolder ? folderPlaces(entries, connections, (entry) => entry.sourceIdentityId) : []), [transfer, newFolder, entries, connections]);

@@ -1,3 +1,4 @@
+import { isClosedFile } from '../../common/files/open-files';
 import { Body, Controller, Delete, Get, Injectable, Module, Param, ParseUUIDPipe, Put, UseGuards } from '@nestjs/common';
 import { DomainError } from '@cwos/domain';
 import { z } from 'zod';
@@ -127,8 +128,11 @@ export class AskConversationsService {
         UNION SELECT id FROM company_contacts WHERE org_id = $1 AND id = ANY($2::uuid[])
         UNION SELECT id FROM source_inclusions WHERE org_id = $1 AND id = ANY($2::uuid[]) AND section_scope = 'organisation_library'
                  AND disconnected_at IS NULL AND NOT hidden_from_section`);
+    // What an earlier answer says about a file goes when the folder of the file is closed to this person.
+    const fileIds = [...new Set(evidence.filter((e) => e.projectId && z.string().uuid().safeParse(e.sourceRecordId).success).map((e) => e.sourceRecordId))];
+    const closed = new Set(fileIds.length ? (await this.db.query<{ id: string }>(`SELECT id FROM unnest($1::uuid[]) AS id WHERE ${isClosedFile(auth, 'id')}`, [fileIds])).rows.map((row) => row.id) : []);
     return (e: Turn['evidence'][number]) =>
-      e.sourceType === 'attachment' || (e.projectId ? openProjects.has(e.projectId) : open.has(e.sourceRecordId));
+      !closed.has(e.sourceRecordId) && (e.sourceType === 'attachment' || (e.projectId ? openProjects.has(e.projectId) : open.has(e.sourceRecordId)));
   }
 
   async save(auth: AuthenticatedRequestContext, id: string, input: SaveConversation) {

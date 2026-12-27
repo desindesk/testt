@@ -1,3 +1,4 @@
+import { isClosedFile, openFiles } from '../../common/files/open-files';
 import crypto from 'node:crypto';
 import {
   Body,
@@ -172,10 +173,11 @@ export class BoardsPinsService {
           hidden_from_section: boolean;
           disconnected_at: string | null;
           last_verified_name: string;
+          closed: boolean;
         }>(
           `SELECT si.project_id, si.section_scope, COALESCE(si.is_directory, psi.is_directory) AS is_folder_root, si.hidden_from_section,
                   si.disconnected_at::text, (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = si.connection_id) AS owner_account_id,
-                  COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS last_verified_name
+                  COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS last_verified_name, ${isClosedFile(auth, 'si.id')} AS closed
              FROM source_inclusions si
              JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
             WHERE si.id = $1 AND si.org_id = $2`,
@@ -195,6 +197,7 @@ export class BoardsPinsService {
           }
           return { accessible: false };
         }
+        if (row.closed) return { accessible: false };
         if (projectId && row.project_id && row.project_id !== projectId) {
           return { accessible: false };
         }
@@ -491,7 +494,7 @@ export class BoardsPinsService {
                 COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS display_name,
                 si.relative_path,
                 si.is_folder_root AS is_directory
-           FROM source_inclusions si
+           FROM ${openFiles(auth)} si
            JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
            JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
           WHERE si.org_id = $1

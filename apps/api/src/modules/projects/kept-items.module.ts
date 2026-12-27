@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import { Controller, Delete, Get, Injectable, Module, Param, ParseUUIDPipe, Put, UseGuards } from '@nestjs/common';
 import { DomainError } from '@cwos/domain';
 import { AuthContextGuard, AuthenticatedRequestContext, CurrentAuth } from '../../common/auth/auth-context.guard';
@@ -29,7 +30,7 @@ export class KeptItemsService {
       const found = await tx.query(
         kindOf(kind) === 'note'
           ? `SELECT 1 FROM project_notes WHERE id = $1 AND org_id = $2 AND project_id = $3 AND lifecycle = 'active'`
-          : `SELECT 1 FROM source_inclusions WHERE id = $1 AND org_id = $2 AND project_id = $3 AND section_scope = 'project_documents' AND disconnected_at IS NULL`,
+          : `SELECT 1 FROM ${openFiles(auth)} WHERE id = $1 AND org_id = $2 AND project_id = $3 AND section_scope = 'project_documents' AND disconnected_at IS NULL`,
         [targetId, actor.orgId, projectId]);
       if (!found.rows.length) throw new DomainError('NOT_FOUND', 'This item is not in the Project');
       await tx.query(

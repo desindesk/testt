@@ -34,6 +34,8 @@ const CHANNELS = {
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
   RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
   SHARE_SOURCES: 'cwos:source:share',
+  GET_WINDOWS_ACCESS: 'cwos:source:get-windows-access',
+  SET_WINDOWS_ACCESS: 'cwos:source:set-windows-access',
   READ_LAST_SEEN: 'cwos:seen:read',
   SAVE_LAST_SEEN: 'cwos:seen:save',
   LIST_LAST_SEEN: 'cwos:seen:list',
@@ -116,6 +118,8 @@ const desktopApi: CreativeWorkDesktopApi = {
   restoreInclusion: (input: { inclusionId: string; contextId: string }) =>
     invoke(CHANNELS.RESTORE_INCLUSION, input),
   shareSources: () => invoke(CHANNELS.SHARE_SOURCES),
+  getWindowsAccess: () => invoke(CHANNELS.GET_WINDOWS_ACCESS),
+  setWindowsAccess: (input) => invoke(CHANNELS.SET_WINDOWS_ACCESS, input),
   readLastSeen: (input) => invoke(CHANNELS.READ_LAST_SEEN, input),
   saveLastSeen: (input) => invoke(CHANNELS.SAVE_LAST_SEEN, input),
   listLastSeen: () => invoke(CHANNELS.LIST_LAST_SEEN),

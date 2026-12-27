@@ -19,6 +19,8 @@ export const DESKTOP_IPC_CHANNELS = {
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
   RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
   SHARE_SOURCES: 'cwos:source:share',
+  GET_WINDOWS_ACCESS: 'cwos:source:get-windows-access',
+  SET_WINDOWS_ACCESS: 'cwos:source:set-windows-access',
   READ_LAST_SEEN: 'cwos:seen:read',
   SAVE_LAST_SEEN: 'cwos:seen:save',
   LIST_LAST_SEEN: 'cwos:seen:list',
@@ -711,6 +713,9 @@ export interface DesktopOfflineAuthFallback {
  * Narrow typed API exposed to the sandboxed React renderer via Electron contextBridge.
  * Conceptually `window.creativeWorkDesktop` (Tech Spec §40.3).
  */
+/** `unknown` are accounts this computer does not know, `missing` people without an account. Neither can open the folder in Windows. */
+export interface WindowsAccessFolder { connectionId: string; at: string | null; unknown: string[]; missing: string[]; problem: string | null }
+
 export interface CreativeWorkDesktopApi {
   /** A link in the browser asked for a page. Returns the way to stop listening. */
   onOpenPage?(open: (page: string) => void): () => void;
@@ -733,6 +738,9 @@ export interface CreativeWorkDesktopApi {
   restoreInclusion(input: { inclusionId: string; contextId: string }): Promise<{ restored: boolean }>;
   /** Tells the server about new files now, and resolves when it has them. */
   shareSources(): Promise<{ shared: boolean }>;
+  /** Folders of this computer whose permissions in Windows follow the access of the app. `supported` is false outside Windows. */
+  getWindowsAccess(): Promise<{ supported: boolean; folders: WindowsAccessFolder[] }>;
+  setWindowsAccess(input: { connectionId: string; on: boolean }): Promise<{ on: boolean }>;
   /** The last answer of the server for a page, kept encrypted for this account so it can be read without a connection. */
   readLastSeen(input: { url: string }): Promise<{ url: string; body: string; seenAt: string } | null>;
   saveLastSeen(input: { url: string; body: string }): Promise<{ saved: boolean }>;

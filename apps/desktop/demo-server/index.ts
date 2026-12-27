@@ -24,7 +24,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { DatabaseService, JsonWebKeyWithKid, createConfiguredNestApp } from '@cwos/api';
 import { STUDIO_ORGS, uuid } from '../main/populate/studio-list';
 import { buildPopulatedAccounts, POPULATED_PASSWORD, seedStudioPopulateDatabase } from './studio-populate-seed';
-import { fillPopulatedStudios, type LinkedSample } from './studio-populate-fill';
+import { addFeesFolder, fillPopulatedStudios, type LinkedSample } from './studio-populate-fill';
 
 /** Fixed so the browser address stays the same between launches; a free port is used if it's taken. */
 export const LOCAL_DEMO_PREFERRED_PORT = 47321;
@@ -344,6 +344,31 @@ export async function startLocalDemoServer(
     nestApp.use('/v1/demo/folders', (_req: Request, res: Response) => { res.json({ folders: fs.existsSync(samplesFile) ? JSON.parse(fs.readFileSync(samplesFile, 'utf8')) as LinkedSample[] : [], people: buildPopulatedAccounts().map(({ index, displayName, orgIndex }) => ({ index, name: displayName, studio: orgIndex })) }); });
   }
 
+  if (populated) {
+    /**
+     * The Windows account of the person who asks, for the shared folder of the main computer (see main/populate/studio-share.ts). The main
+     * computer leaves them in a file, so nothing that comes over the network can set them. Each person gets their own and no other.
+     */
+    let told = '';
+    nestApp.use('/v1/demo/share', (req: Request, res: Response) => {
+      void (async () => {
+        const text = fs.existsSync(path.join(dataDir, 'share.json')) ? fs.readFileSync(path.join(dataDir, 'share.json'), 'utf8') : '';
+        const api = `http://127.0.0.1:${(nestApp.getHttpServer().address() as AddressInfo).port}`;
+        const who = text && req.headers.authorization ? ((await fetch(`${api}/v1/auth/bootstrap`, { headers: { Authorization: req.headers.authorization } }).then((r) => (r.ok ? r.json() : null))) as { account?: { canonicalEmail?: string } } | null)?.account?.canonicalEmail : null;
+        if (!text || !who) return void res.json({ share: null });
+        const share = JSON.parse(text) as { host: string; people: Array<{ email: string; account: string; password: string }> };
+        if (told !== text) {
+          const everybody = buildPopulatedAccounts(), owner = everybody[0]!;
+          for (const one of share.people) await fetch(`${api}/v1/sources/windows-accounts/${uuid('c0000001', everybody.find((p) => p.email === one.email)!.index)}`, {
+            method: 'PUT', headers: { Authorization: `Bearer ${issueToken(users[owner.email]!.userId, owner.email, owner.displayName)}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ account: `${share.host}\\${one.account}` }) });
+          told = text;
+        }
+        const mine = share.people.find((one) => one.email === who);
+        res.json({ share: mine ? { host: share.host, account: mine.account, password: mine.password } : null });
+      })().catch(() => res.json({ share: null }));
+    });
+  }
+
   // Serve the web app from the same origin as the API (registered before the API routes so "/" is the app).
   const webIndex = options.webDistDir ? path.join(options.webDistDir, 'index.html') : '';
   const webServed = Boolean(webIndex && fs.existsSync(webIndex));
@@ -373,15 +398,20 @@ export async function startLocalDemoServer(
   }
   const apiUrl = (await nestApp.getUrl()).replace('[::1]', '127.0.0.1').replace('localhost', '127.0.0.1');
 
+  const tokenFor = (email: string, name: string) => issueToken(users[email]!.userId, email, name);
   if (populated && !fs.existsSync(samplesFile)) {
-    const names = new Map(buildPopulatedAccounts().map((p) => [p.email, users[p.email]!.userId]));
-    const linked = await fillPopulatedStudios(apiUrl, (email, name) => issueToken(names.get(email)!, email, name), options.onProgress ?? (() => undefined));
+    const linked = await fillPopulatedStudios(apiUrl, tokenFor, options.onProgress ?? (() => undefined));
     // Everything was made just now. Real work lies further back in some Projects than in others.
     const DAYS = [0, 1, 0, 3, 9, 1, 16, 0, 5, 2, 24, 12, 1, 40, 60, 0, 6, 2, 0, 13, 30, 0, 4, 1, 19];
     for (const [i, days] of DAYS.entries()) for (const [table, column, own] of [['projects', 'updated_at', 'id'], ['continuity_task_records', 'updated_at', 'project_id'], ['project_notes', 'updated_at', 'project_id'], ['continuity_schedule_items', 'updated_at', 'project_id'], ['source_inclusions', 'modified_at_source', 'project_id'], ['section_file_contexts', 'updated_at', 'inclusion_id']] as const)
       if (days) await db.query(`UPDATE ${table} SET ${column} = now() - make_interval(days => $2) WHERE ${own === 'inclusion_id' ? 'inclusion_id IN (SELECT id FROM source_inclusions WHERE project_id = $1)' : `${own} = $1`}`, [uuid('d0000001', i + 1), days]);
     // Written last: a studio that was filled only in part is made anew at the next start.
     fs.writeFileSync(samplesFile, JSON.stringify(linked), 'utf8');
+  }
+  const feesDone = path.join(dataDir, 'fees-folder.done');
+  if (populated && !fs.existsSync(feesDone)) {
+    await addFeesFolder(apiUrl, tokenFor, JSON.parse(fs.readFileSync(samplesFile, 'utf8')) as LinkedSample[]);
+    fs.writeFileSync(feesDone, '', 'utf8');
   }
 
   return {

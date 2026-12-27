@@ -1,4 +1,5 @@
 import { SERVER_AWAY, isKept, lastSeen } from '../offline/lastSeen';
+import type { FolderAccess, FolderAccessChoice } from '@cwos/ui';
 import type { ProjectFacts, SavedViewPreferences } from '@cwos/ui';
 import type {
   ActiveMemberItem,
@@ -454,6 +455,16 @@ export const webApiClient = {
   listFormerMembers(q?: string): Promise<{ formerMembers: FormerMemberItem[] }> {
     const query = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
     return apiFetch(`/v1/people/manage/former-members${query}`, { method: 'GET' });
+  },
+
+  /** Who can open one folder of a Project. Needs Full Access. */
+  getFolderAccess(inclusionId: string): Promise<FolderAccess> { return apiFetch(`/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/access`, { method: 'GET' }); },
+  setFolderAccess(inclusionId: string, choice: FolderAccessChoice): Promise<FolderAccess> {
+    return apiFetch(`/v1/sources/inclusions/${encodeURIComponent(inclusionId)}/access`, { method: 'PUT', body: JSON.stringify(choice) });
+  },
+  listWindowsAccounts(): Promise<{ accounts: Record<string, string> }> { return apiFetch('/v1/sources/windows-accounts', { method: 'GET' }); },
+  setWindowsAccount(membershipId: string, account: string | null): Promise<{ account: string | null }> {
+    return apiFetch(`/v1/sources/windows-accounts/${encodeURIComponent(membershipId)}`, { method: 'PUT', body: JSON.stringify({ account }) });
   },
 
   inviteMember(

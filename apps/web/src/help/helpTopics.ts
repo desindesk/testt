@@ -290,6 +290,24 @@ export const HELP_TOPICS: HelpTopic[] = [
     targetLabel: 'Open People'
   },
   {
+    id: 'folder_access',
+    category: 'Projects and files',
+    title: 'Who can open a folder',
+    summary: 'With Full Access in a Project, right-click a folder in Project Files, Documents or Project Library and choose Who can open this. Pick people and Teams. For everyone else in the Project the folder is not there, also not in Search. Admins, Owners and people with Full Access always open it. People with View get a copy for reading when they open a file. To limit a single file, put it in a folder of its own.',
+    pages: ['work_space', 'documents', 'library'],
+    targetRoute: { view: 'projects_browser' },
+    targetLabel: 'Open Projects'
+  },
+  {
+    id: 'windows_access',
+    category: 'Projects and files',
+    title: 'The same access in Windows Explorer',
+    summary: 'First set the Windows account of each person in People, Manage Members. Then open Manage Sources in the Project, in the desktop app on Windows, and turn on Same access in Windows for the folder. Windows then lets each person do there what the app lets them do, also outside the app. Edit includes deleting, because Windows does not tell the two apart. Keep the app open on that computer, so changes arrive. Turning it off brings back the permissions from before.',
+    pages: ['work_space', 'people'],
+    targetRoute: { view: 'people' },
+    targetLabel: 'Open People'
+  },
+  {
     id: 'notify_later',
     category: 'Finding your way',
     title: 'Put a notification off',

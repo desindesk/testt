@@ -76,6 +76,7 @@ export * from './components/RecordTools';
 export * from './projects/RichTextEditor';
 export * from './projects/ProjectOverviewView';
 export * from './projects/ProjectDocumentsBrowserView';
+export * from './projects/FolderAccess';
 export * from './projects/LibraryView';
 export * from './projects/OrgSettingsPanels';
 export * from './projects/MvpSettingsAndExportPanels';

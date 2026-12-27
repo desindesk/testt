@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import { Controller, Get, Injectable, Module, Param, Query, UseGuards } from '@nestjs/common';
 import {
   computeDashboardNeedsAttention,
@@ -61,7 +62,7 @@ export class ProjectDashboardService {
                 si.physical_identity_id,
                 sfc.progress,
                 sfc.stage AS stage_name
-           FROM source_inclusions si
+           FROM ${openFiles(auth)} si
            JOIN physical_source_identities psi ON psi.id = si.physical_identity_id
            LEFT JOIN section_file_contexts sfc
              ON sfc.inclusion_id = si.id AND sfc.org_id = si.org_id
@@ -77,7 +78,7 @@ export class ProjectDashboardService {
         `SELECT count(*)::text AS total,
                 count(DISTINCT sc.id) FILTER (WHERE sc.connection_state <> 'connected')::text AS unavailable,
                 max(psi.last_verified_at) FILTER (WHERE sc.connection_state <> 'connected')::text AS last_read_at
-           FROM source_inclusions si
+           FROM ${openFiles(auth)} si
            JOIN physical_source_identities psi ON psi.id = si.physical_identity_id
            JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
           WHERE si.org_id = $1 AND si.project_id = $2

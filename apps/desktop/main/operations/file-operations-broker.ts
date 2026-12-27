@@ -306,14 +306,17 @@ export class FileOperationsBroker {
   }
 
   /**
-   * A Library file is a master of the studio. Someone who does not manage the Library gets a copy that cannot be written, when
-   * this computer would let them change the real file. Null means the file itself opens: it is read-only already, or theirs to manage.
+   * Someone who may only look, at a file of a Project or at a master in the Library, gets a copy that cannot be written, when this
+   * computer would let them change the real file. Null means the file itself opens: it is read-only already, or theirs to change.
    * shortcut: a drawing that points to files beside it does not find them from the copy, open the whole folder as a Project copy then.
    */
   async copyForReading(input: { sourceIdentityId: string; contextId: string }, verifiedPath: string, folder: string): Promise<string | null> {
-    const { connection } = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
-    if (connection.sectionScope !== 'organisation_library' || this.resolveAccessForScope(connection.contextId, connection.sectionScope) === 'full') return null;
-    if (!(await fs.access(verifiedPath, fs.constants.W_OK).then(() => true, () => false))) return null;
+    const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
+    const level = this.resolveSourceAccess(resolved);
+    if (level === 'full' || (level === 'edit' && resolved.connection.sectionScope !== 'organisation_library')) return null;
+    // Windows calls a file writable that its permissions protect, so the only honest check is to open it for writing. Nothing is written.
+    const refused = await fs.open(verifiedPath, 'r+').then(async (file) => { await file.close(); return false; }, (cause: NodeJS.ErrnoException) => ['EACCES', 'EPERM', 'EROFS'].includes(cause.code ?? ''));
+    if (refused) return null;
     const place = path.join(folder, crypto.randomUUID());
     await fs.mkdir(place, { recursive: true });
     const copy = path.join(place, path.basename(verifiedPath));
@@ -375,6 +378,9 @@ export class FileOperationsBroker {
       }
       if (input.operation !== 'copy' && this.registry.isRootFolder(input.sourceIdentityId)) {
         throw new DomainError('FORBIDDEN', 'This is the registered folder itself. Move, rename or delete it in your file manager, then connect it again.');
+      }
+      if (resolved.entry.isDirectory && this.registry.hasClosedInside(resolved.connection.connectionId, resolved.entry.relativePath)) {
+        throw new DomainError('FORBIDDEN', 'There is something in this folder that you cannot open, so you cannot do this with the whole folder. Someone with Full Access can.');
       }
       const srcAdapter = this.createAdapterForConnection(
         resolved.connection.connectionId,

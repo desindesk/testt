@@ -1,3 +1,4 @@
+import { isClosedFile, openFiles } from '../../common/files/open-files';
 import { Body, Controller, Get, HttpCode, HttpStatus, Injectable, Module, Param, Post, Query, UseGuards } from '@nestjs/common';
 import crypto from 'node:crypto';
 import { z } from 'zod';
@@ -1947,7 +1948,7 @@ export class SyncService {
       section_scope: string;
     }>(
       // A Workspace file of another person is as good as missing.
-      `SELECT si.id, si.project_id, si.section_scope FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id
+      `SELECT si.id, si.project_id, si.section_scope FROM ${openFiles(auth)} si JOIN storage_connections sc ON sc.id = si.connection_id
         WHERE si.id = $1 AND si.org_id = $2 AND (si.project_id IS NOT NULL OR si.section_scope = 'organisation_library' OR sc.owner_account_id = $3)`,
       [op.recordId, actor.orgId, actor.accountId]
     );
@@ -2465,7 +2466,7 @@ export class SyncService {
       `SELECT id, board_id, section_name, target_kind, target_id, project_id, label_snapshot,
               status, unavailable_reason, row_revision::text, sort_order
          FROM board_placements
-        WHERE org_id = $1 AND owner_account_id = $2
+        WHERE org_id = $1 AND owner_account_id = $2 AND NOT ${isClosedFile(auth, 'target_id')}
         ORDER BY section_name ASC, sort_order ASC`,
       [actor.orgId, actor.accountId]
     );
@@ -2496,7 +2497,7 @@ export class SyncService {
       created_at: string;
     }>(
       `SELECT id, target_kind, target_id, project_id, label_snapshot, created_at::text
-         FROM user_pins WHERE org_id = $1 AND owner_account_id = $2 ORDER BY created_at DESC`,
+         FROM user_pins WHERE org_id = $1 AND owner_account_id = $2 AND NOT ${isClosedFile(auth, 'target_id')} ORDER BY created_at DESC`,
       [actor.orgId, actor.accountId]
     );
 

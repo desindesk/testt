@@ -102,6 +102,51 @@ const shot = async ({ page }, name) => { await page.waitForTimeout(700); await p
       await shot(main, '06-files-main');
       await shot(other, '07-files-other');
     });
+    await step('The five test people, each on a computer of their own, see and open what their access allows', async () => {
+      await go(main, `${project}/work-space`);
+      const fees = main.page.locator('[data-row]').filter({ hasText: '05 Fees' }).first();
+      await fees.getByRole('img', { name: 'Only chosen people open this folder' }).waitFor();
+      await fees.click({ button: 'right', position: { x: 160, y: 12 } });
+      await main.page.getByRole('menuitem', { name: 'Who can open this…' }).click();
+      await main.page.getByRole('checkbox', { name: /Ananya Sharma/ }).waitFor();
+      assert.ok(await main.page.getByRole('checkbox', { name: /Ananya Sharma/ }).isChecked());
+      assert.ok(!(await main.page.getByRole('checkbox', { name: /Vikram Desai/ }).isChecked()));
+      await shot(main, '06a-who-can-open');
+      await main.page.getByRole('button', { name: 'Cancel' }).click();
+      // Two at a time, so a slow computer is not asked for more than people really open.
+      const people = [['Ananya Sharma', 'edit', true], ['Vikram Desai', 'edit', false], ['Kavya Reddy', 'view', false], ['Deepak Malhotra', 'none', false]];
+      for (let i = 0; i < people.length; i += 2) await Promise.all(people.slice(i, i + 2).map(async ([name, may, seesFees], k) => {
+        await new Promise((r) => setTimeout(r, k * 4000));
+        const computer = name.split(' ')[0].toLowerCase(), one = await start(computer, /^Connect to /);
+        try {
+          await signIn(one, name);
+          await go(one, `${project}/work-space`);
+          if (may === 'none') {
+            await one.page.waitForTimeout(3000);
+            assert.equal(await one.page.getByText('Design brief.docx').count(), 0, name);
+            assert.ok(!/Fees|Courtyard/.test(await one.page.locator('body').innerText()), name);
+          } else {
+            await one.page.getByText('Design brief.docx').first().waitFor();
+            await one.electron.evaluate(({ shell }) => { shell.openPath = async (file) => { globalThis.openedFile = file; return ''; }; });
+            let file = '';
+            for (const until = Date.now() + 40_000; !file; await one.page.waitForTimeout(1500)) {
+              if (Date.now() > until) throw new Error(`Not opened for ${name}`);
+              await one.page.getByText('Design brief.docx').first().dblclick();
+              await one.page.waitForTimeout(800);
+              file = (await one.electron.evaluate(() => globalThis.openedFile)) ?? '';
+              if (!file) { await one.page.reload(); await one.page.getByText('Design brief.docx').first().waitFor(); }
+            }
+            assert.equal(file.startsWith(path.join(work, `${computer}-documents`)), may === 'edit', `${name}: ${file}`);
+            if (may === 'view' && process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o222, 0, file);
+            await one.page.reload();
+            await one.page.getByText('Design brief.docx').first().waitFor();
+            await one.page.waitForTimeout(2500);
+            assert.equal((await one.page.getByText('05 Fees').count()) > 0, seesFees, `${name} and 05 Fees`);
+          }
+          await shot(one, `06b-${computer}`);
+        } catch (e) { await one.page.screenshot({ path: path.join(out, `failed-${computer}.png`) }).catch(() => undefined); throw e; } finally { opened.splice(opened.indexOf(one.electron), 1); await one.electron.close(); }
+      }));
+    });
     await step('A Task made by one person is there for the other', async () => {
       await go(main, `${project}/tasks`);
       await main.page.getByRole('button', { name: '+ New Task' }).first().click();

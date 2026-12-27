@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import crypto from 'node:crypto';
 import {
   Body,
@@ -1096,12 +1097,12 @@ export class NotesService {
          FROM project_note_attachments a
          -- Where the file is listed now, with its present name and place. It is what the desktop app opens.
          LEFT JOIN LATERAL (
-           SELECT f.id, f.section_scope, f.relative_path, f.display_name_snapshot FROM source_inclusions f JOIN storage_connections fc ON fc.id = f.connection_id
+           SELECT f.id, f.section_scope, f.relative_path, f.display_name_snapshot FROM ${openFiles(auth)} f JOIN storage_connections fc ON fc.id = f.connection_id
             WHERE f.org_id = a.org_id AND f.physical_identity_id = a.physical_identity_id AND f.disconnected_at IS NULL AND fc.disconnected_at IS NULL AND (f.project_id = a.project_id OR f.section_scope = 'organisation_library')
               AND NOT EXISTS (SELECT 1 FROM project_note_attachments o WHERE o.source_inclusion_id = f.id)
             ORDER BY f.connection_id = a.connection_id DESC LIMIT 1
          ) here ON true
-         JOIN source_inclusions si ON si.id = a.source_inclusion_id AND si.org_id = a.org_id
+         JOIN ${openFiles(auth)} si ON si.id = a.source_inclusion_id AND si.org_id = a.org_id
          JOIN storage_connections sc ON sc.id = a.connection_id AND sc.org_id = a.org_id
         WHERE a.org_id = $1 AND a.project_id = $2 AND a.note_id = $3
         ORDER BY a.created_at ASC`,
@@ -1162,7 +1163,7 @@ export class NotesService {
       if (!note?.title.trim()) throw new DomainError('VALIDATION_ERROR', 'Give the Note a title first. Then you can attach files.');
       const file = (await tx.query<{ connection_id: string; physical_identity_id: string; relative_path: string; name: string }>(
         `SELECT si.connection_id, si.physical_identity_id, si.relative_path, COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS name
-           FROM source_inclusions si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id JOIN storage_connections sc ON sc.id = si.connection_id
+           FROM ${openFiles(auth)} si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id JOIN storage_connections sc ON sc.id = si.connection_id
           WHERE si.id = $1 AND si.org_id = $2 AND NOT si.is_directory AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL
             AND ((si.project_id = $3 AND (si.section_scope IN ('work_space', 'project_documents', 'project_library') OR (si.section_scope = 'note_attachment' AND sc.owner_account_id = $4)))
               OR si.section_scope = 'organisation_library')`,

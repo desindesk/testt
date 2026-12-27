@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import { Injectable } from '@nestjs/common';
 import {
   CHAT_EDIT_WINDOW_MS,
@@ -866,7 +867,7 @@ export class ChatService {
         const sql = {
           project: 'SELECT name AS label, id AS project_id FROM projects WHERE id = $1 AND org_id = $2',
           note: `SELECT title AS label, project_id FROM project_notes WHERE id = $1 AND org_id = $2 AND lifecycle = 'active'`,
-          project_file: FILE_REFERENCE, library_document: FILE_REFERENCE
+          project_file: fileReference(auth), library_document: fileReference(auth)
         }[kind];
         const row = (await this.db.query<{ label: string; project_id: string | null; section_scope?: string }>(sql, [id, orgId])).rows[0];
         if (!row) return null;
@@ -1084,6 +1085,6 @@ interface AttachmentRow {
 
 const ATTACHMENT_SELECT = `SELECT id, message_id, kind, ref_kind, ref_id, ref_project_id, file_name, media_type, byte_size::text, storage_key
   FROM chat_attachments`;
-const FILE_REFERENCE = `SELECT COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label, si.project_id, si.section_scope
-  FROM source_inclusions si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
+const fileReference = (auth: AuthenticatedRequestContext) => `SELECT COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label, si.project_id, si.section_scope
+  FROM ${openFiles(auth)} si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
  WHERE si.id = $1 AND si.org_id = $2 AND si.disconnected_at IS NULL AND NOT si.hidden_from_section`;

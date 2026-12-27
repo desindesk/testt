@@ -352,6 +352,8 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
       await page.mouse.move(0, 0);
       await expect(btn).toHaveAttribute('aria-current', 'page');
       await expect.soft(btn).toHaveCSS('background-color', SELECTED_BG);
+      // The icon fades to its colour a moment after the background.
+      await expect.poll(async () => (await readSidebarItemStyles(btn)).iconColor).toBe(PRIMARY_TEXT);
       const s = await readSidebarItemStyles(btn);
       expect.soft(s.bg).toBe(SELECTED_BG);
       expect.soft(s.color).toBe(PRIMARY_TEXT);

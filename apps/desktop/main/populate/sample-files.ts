@@ -71,6 +71,13 @@ const xlsx = (sheet: string, rows: string[][]) => office('xl/workbook.xml', 'spr
 ], '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
 const dxf = () => { const box: Array<[number, number]> = [[0, 0], [12000, 0], [12000, 8000], [0, 8000], [0, 0]]; return Buffer.from(`0\nSECTION\n2\nENTITIES\n${box.slice(1).map(([x, y], i) => `0\nLINE\n8\nWalls\n10\n${box[i]![0]}\n20\n${box[i]![1]}\n11\n${x}\n21\n${y}\n`).join('')}0\nLINE\n8\nWalls\n10\n6000\n20\n0\n11\n6000\n21\n8000\n0\nENDSEC\n0\nEOF\n`); };
 
+/** Only chosen people open this folder: the example for access to a single folder. It is in the first Project. */
+export const FEES = '05 Fees';
+const feeFiles = (name: string): SampleFile[] => [
+  { path: `${FEES}/Fee agreement.pdf`, bytes: () => pdf(`Fee agreement - ${name}`, ['Concept 15 %, design 25 %, tender 20 %, construction 40 %.']), description: 'Signed' },
+  { path: `${FEES}/Invoices.xlsx`, bytes: () => xlsx('Invoices', [['No.', 'Part', 'Paid'], ['1', 'Concept', 'Yes'], ['2', 'Design', 'No']]) }
+];
+
 export const SAMPLE_STAGES = ['Concept', 'Design Development', 'Tender', 'Construction'];
 
 function projectFiles(name: string, n: number): SampleFile[] {
@@ -93,7 +100,7 @@ function projectFiles(name: string, n: number): SampleFile[] {
 export function studioFolders(people: ReadonlyArray<{ index: number; name: string; studio: 0 | 1 | 2 }>): SampleFolder[] {
   return [
     ...STUDIO_PROJECT_NAMES.flatMap((name, i): SampleFolder[] => (i === 14 ? [] : [
-      { studio: STUDIO_ORGS[projectStudio(i)].name, place: `Projects/${name}`, section: 'work_space', projectIndex: i, name, files: projectFiles(name, i % 10) },
+      { studio: STUDIO_ORGS[projectStudio(i)].name, place: `Projects/${name}`, section: 'work_space', projectIndex: i, name, files: [...projectFiles(name, i % 10), ...(i === 0 ? feeFiles(name) : [])] },
       ...(i % 2 ? [] : [{ studio: STUDIO_ORGS[projectStudio(i)].name, place: `Documents/${name}/Contracts and permits`, section: 'project_documents' as const, projectIndex: i, name: 'Contracts and permits', files: [
         { path: 'Agreement.pdf', bytes: () => pdf(`Agreement - ${name}`, ['Between the client and the studio.', 'The fee is paid in five parts.']) },
         { path: 'Planning permit.pdf', bytes: () => pdf(`Planning permit - ${name}`, ['Wall height up to three metres.', 'Valid for three years.']) },

@@ -163,6 +163,9 @@ export interface PeopleWorkspaceActions {
   listManageMembers: (q?: string) => Promise<{ members: ManageMemberItem[] }>;
   listManageInvitations: (q?: string) => Promise<{ invitations: ManageInvitationItem[] }>;
   listFormerMembers: (q?: string) => Promise<{ formerMembers: FormerMemberItem[] }>;
+  /** The account a person uses in Windows, by membership. */
+  listWindowsAccounts?: () => Promise<{ accounts: Record<string, string> }>;
+  setWindowsAccount?: (membershipId: string, account: string | null) => Promise<unknown>;
   inviteMember: (email: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }>;
   resendInvitation: (inviteId: string) => Promise<{ invitationId: string; resent: true; emailOff?: boolean }>;
   cancelInvitation: (inviteId: string) => Promise<{ invitationId: string; cancelled: true }>;

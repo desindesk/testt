@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { WindowsAccessKeeper, type WindowsPlan } from './storage/windows-access';
 import http from 'node:http';
 import path from 'node:path';
 import {
@@ -44,10 +45,11 @@ import {
   startEmbeddedLocalDemo
 } from './local-demo';
 import { LocalSqliteStore } from './local-data/sqlite-store';
-import { choosePersonFolder, openStudio } from './populate/studio';
+import { choosePersonFolder, openStudio, showShare } from './populate/studio';
+import { SHARED_FOLDER } from './populate/studio-share';
 import type { LinkedSampleFolder } from './populate/studio';
 import { FileOperationsBroker } from './operations/file-operations-broker';
-import { SourceCapabilityRegistry } from './source-registry/capability-registry';
+import { SourceCapabilityRegistry, isNetworkUncOrSmbPath } from './source-registry/capability-registry';
 import { ProjectStorage } from './storage/project-storage';
 import { DesktopSyncClient } from './sync/desktop-sync-client';
 import { HttpSyncTransport } from './sync/http-sync-transport';
@@ -348,6 +350,36 @@ async function bootstrapDesktopApp(): Promise<void> {
     }
   };
 
+  /** One request of the main process itself, as the person who is signed in. */
+  const askApi = async <T>(method: string, route: string, body?: unknown): Promise<T> => {
+    const sessionToken = desktopAuth.getActiveSessionForMainProcess()?.sessionToken;
+    if (!sessionToken) throw new Error('Nobody is signed in');
+    const res = await fetch(apiBaseUrl + route, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(`Refused (${res.status})`);
+    return (await res.json()) as T;
+  };
+  let folderAccessAt = 0;
+  /** Which folders are closed to this person. The last answer is kept, so they stay closed without a connection too. */
+  const refreshFolderAccess = async (olderThan = 5000): Promise<void> => {
+    if (localStore.isLocked() || Date.now() - folderAccessAt < olderThan) return;
+    folderAccessAt = Date.now();
+    const { accountId } = localStore.getActiveSession();
+    try {
+      const { closed } = await askApi<{ closed: string[] }>('GET', '/v1/sources/closed-folders');
+      if (localStore.isLocked() || localStore.getActiveSession().accountId !== accountId) return;
+      localStore.saveClosedFolders(closed);
+      sourceRegistry.setClosedFolders(closed);
+    } catch { /* The last answer stays. */ }
+  };
+  const windowsAccess = process.platform === 'win32'
+    ? new WindowsAccessKeeper(path.join(app.getPath('userData'), 'windows-access'), async (connectionIds) => (await askApi<{ plans: WindowsPlan[] }>('POST', '/v1/sources/windows-plans', { connectionIds })).plans)
+    : undefined;
+  setInterval(() => {
+    if (localStore.isLocked()) return;
+    void refreshFolderAccess();
+    void windowsAccess?.refresh(localStore.getActiveSession().accountId).catch(() => undefined);
+  }, 30_000).unref();
+
   const openLocalWorkspace = (session: Pick<DesktopEstablishedSession, 'accountId' | 'deviceId'>, membership: DesktopEstablishedMembership): void => {
     localStore.unlockSession({
       accountId: session.accountId,
@@ -360,6 +392,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       authorizationEpoch: membership.authorizationEpoch
     });
     localStore.recoverAuthExpiredOps(session.accountId);
+    sourceRegistry.setClosedFolders(localStore.readClosedFolders());
     projectStorage.restore();
   };
 
@@ -367,6 +400,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     const membership = session.activeMembership ?? (await fetchActiveMembership(session.sessionToken));
     if (!membership) return;
     openLocalWorkspace(session, membership);
+    await refreshFolderAccess(0);
 
     try {
       const lease = await syncTransport.issueOfflineLease(session.deviceId, membership.orgId);
@@ -382,7 +416,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       await syncClient?.bootstrapAndApply().catch(() => undefined);
     }
     void publishProjectFolders();
-    if (studio) void linkSampleFolders(session.accountId, membership.orgId, studio.samples).catch(() => undefined);
+    if (studio) void linkSampleFolders(session.accountId, membership.orgId, studio.samplesFor(session.sessionToken)).catch(() => undefined);
   };
 
   /** Populate CWOS: every computer has the files of the studio, so what the lists show opens here as well. */
@@ -391,8 +425,16 @@ async function bootstrapDesktopApp(): Promise<void> {
       const session = localStore.isLocked() ? null : localStore.getActiveSession();
       // Someone else signed in meanwhile.
       if (session?.accountId !== accountId || session.orgId !== orgId) return;
+      // The folder can have moved: from a copy on this computer to the shared folder of the main computer, or back.
+      if (sourceRegistry.hasPlaceFor(sample.connectionId) && sourceRegistry.getConnection(sample.connectionId).rootPath !== path.resolve(sample.folder)) sourceRegistry.forgetConnection(sample.connectionId);
       if (!sourceRegistry.hasPlaceFor(sample.connectionId) && operationsBroker.mayRead(sample.contextId, sample.section))
-        await sourceRegistry.connectFolder({ contextId: sample.contextId, folderPath: sample.folder, providerKind: 'local_fs', sectionScope: sample.section, mapsConnectionId: sample.connectionId });
+        await sourceRegistry.connectFolder({ contextId: sample.contextId, folderPath: sample.folder, providerKind: isNetworkUncOrSmbPath(sample.folder) ? 'nas_smb' : 'local_fs', sectionScope: sample.section, mapsConnectionId: sample.connectionId }).catch(() => undefined);
+    }
+    // On the main computer the shared folder follows the access of the app from here on.
+    const followed = new Set((await windowsAccess?.list(accountId))?.map((one) => one.connectionId));
+    for (const sample of await samples) {
+      if (!windowsAccess || sample.orgId !== orgId || followed.has(sample.connectionId) || sample.section === 'personal_workspace' || !sample.folder.startsWith(`${SHARED_FOLDER}${path.sep}`)) continue;
+      await windowsAccess.turnOn(accountId, sample.connectionId, sample.folder).catch(() => undefined);
     }
   };
 
@@ -476,7 +518,9 @@ async function bootstrapDesktopApp(): Promise<void> {
     desktopAuth,
     syncClient ?? undefined,
     projectStorage,
-    publishProjectFolders
+    publishProjectFolders,
+    () => refreshFolderAccess(),
+    windowsAccess
   );
 
   // Strict CSP header & default-deny Chromium permission handlers on Electron defaultSession
@@ -705,6 +749,20 @@ async function bootstrapDesktopApp(): Promise<void> {
     await mainWindow.loadURL(firstPage === '/' ? devRendererUrl : new URL(firstPage, devRendererUrl).href);
   } else if (rendererServer) {
     await mainWindow.loadURL(`${rendererServer.origin}${firstPage}`);
+  }
+
+  if (studio?.here) {
+    const { demo } = (await fetch(`${apiBaseUrl}/v1/auth/entry-config`).then((r) => r.json()).catch(() => ({}))) as { demo?: { password: string } };
+    const changed = async (on: boolean) => {
+      const now = desktopAuth.getActiveSessionForMainProcess();
+      const membership = now ? await fetchActiveMembership(now.sessionToken) : null;
+      if (!on && now) for (const one of (await windowsAccess?.list(now.accountId)) ?? []) await windowsAccess!.turnOff(one.connectionId).catch(() => undefined);
+      if (on && now && membership) void linkSampleFolders(now.accountId, membership.orgId, studio.samplesFor(now.sessionToken)).catch(() => undefined);
+    };
+    const open = (onlyOnce = false) => void showShare(demo?.password ?? '', changed, onlyOnce).catch(() => undefined);
+    mainWindow.setMenu(Menu.buildFromTemplate([{ label: 'Shared folder and sign-ins', click: () => open() }]));
+    mainWindow.setMenuBarVisibility(true);
+    if (process.platform === 'win32' && process.env.NODE_ENV !== 'test') open(true);
   }
 
   let localDemoStopped = false;

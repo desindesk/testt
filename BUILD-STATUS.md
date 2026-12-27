@@ -360,3 +360,12 @@ UX amendments 97 to 101. The desktop app was walked through as somebody new, fro
 ## Stage on the row, Pin in the menu, names of the Project tabs · 2026-12-27
 
 Three changes by the owner, UX amendments 102 to 104. The tests that expected a pin under the pointer and the short names now expect the new behaviour.
+
+## Access to a folder, in the app and in Windows · 2026-12-27
+
+Product amendment 26, UX amendments 105 to 107.
+
+- **Server:** migration `0034_folder_access.sql`, `common/files/open-files.ts`, `sources/folder-access.ts`. Tests: `tests/integration/folder-access.test.ts`.
+- **Desktop app:** closed folders in `capability-registry.ts`, read-only copies in `file-operations-broker.ts`, Windows permissions in `storage/windows-access.ts`. Tests: `tests/native/folder-access-fs.test.ts`, `tests/native/windows-access.test.ts`. The second one makes real Windows accounts and a real share, and runs only on the Windows machine of CI.
+- **Screens:** `packages/ui/src/projects/FolderAccess.tsx`, Windows account in Manage Members. Test: `tests/e2e/folder-access.spec.ts`.
+- **Populate CWOS:** shared folder and five test people (`main/populate/studio-share.ts`), folder `05 Fees` in Courtyard House. Checked with `populate-journey.cjs`, each of the five on a computer of their own.

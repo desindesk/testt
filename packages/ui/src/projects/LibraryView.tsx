@@ -8,8 +8,9 @@ import { ViewChoice, ViewHeading, ViewPanel } from '../components/ViewPanel';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { ColumnHeads, ExplorerTile, FileTypeIcon, FolderMark, LayoutChoice, OpenButton } from '../explorer/Explorer';
 import { formatDateTime } from '../components/dateTime';
+import { useFolderAccess } from './FolderAccess';
 import {
-  AddFilesButton, cleanPath, DeleteFileDialog, DesktopOnlyDialog, eachFile, ELSEWHERE, FileDetails, FilePicture, FilePreview, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, NewFolderDialog,
+  AddFilesButton, cleanPath, DeleteFileDialog, DesktopOnlyDialog, eachFile, ELSEWHERE, FileDetails, FilePicture, FilePreview, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, LockMark, NewFolderDialog,
   OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog, type DesktopApp, type FileFailure, type FilePlace
 } from './FileParts';
 import { ChevronIcon } from '../components/Icons';
@@ -189,6 +190,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       : orgLifecycle === 'active' &&
         projectLifecycle === 'active' &&
         (projectAccess === 'edit' || projectAccess === 'full');
+  const folderAccess = useFolderAccess();
   const canFullDelete =
     scope === 'organisation_library'
       ? orgLifecycle === 'active' && isAdminOrOwner
@@ -382,6 +384,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       ...(canUse(entry) ? [{ id: 'use', group: 'open', label: useLabel, note: desktopApp ? 'In the desktop app' : undefined, onSelect: () => useInProject([entry]) }] : []),
       ...(can('details') ? [{ id: 'details', group: 'open', label: 'Details', hint: entry.isDirectory ? undefined : 'Space', onSelect: act('details') }] : []),
       ...(canPinEntry(entry) && onTogglePinEntry ? [{ id: 'pin-toggle', group: 'open', label: isPinned ? 'Unpin' : 'Pin', onSelect: () => void onTogglePinEntry(entry, isPinned) }] : []),
+      ...(entry.isDirectory && scope === 'project_library' && folderAccess && canFullDelete && !isOffline ? [{ id: 'folder-access', group: 'open', label: 'Who can open this…', onSelect: () => folderAccess.open(entry) }] : []),
       ...(change && can('rename') ? [{ id: 'rename', group: 'change', label: 'Rename', onSelect: act('rename') }] : []),
       ...(entry.isDirectory && canManageSection && !isOffline && hasDesktopCompanion ? [{ id: 'new-sub', group: 'change', label: 'New Folder', onSelect: () => setNewFolder({ parent: entry }) }] : []),
       ...(change && can('cut') ? [
@@ -481,6 +484,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   });
   const marks = (entry: LibraryEntry) => (
     <>
+      {entry.locked ? <LockMark /> : null}
       {entry.hiddenFromSection ? <StatusPill>Hidden</StatusPill> : null}
       {isReachable(entry) ? null : <StatusPill tone={entry.elsewhere ? 'neutral' : 'warning'}>{entry.elsewhere ? ELSEWHERE : 'Cannot be reached now'}</StatusPill>}
     </>
