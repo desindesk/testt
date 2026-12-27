@@ -12,6 +12,8 @@ import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
+import { ChatIcon } from '../components/Icons';
+import { useRowKeys } from '../components/useRowKeys';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState, Facts, StructuredFormWrapper, Tabs } from '../components/StructureAndForms';
 import {
@@ -55,6 +57,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   const isAdminOrOwner = currentUserRole === 'admin' || currentUserRole === 'owner';
   const isRestricted = orgLifecycle === 'restricted';
 
+  const memberKeys = useRowKeys();
   const mainTab = list;
   const setMainTab = (tab: 'members' | 'teams' | 'manage') => onOpen(tab, null);
   // The address says which person or Team is open.
@@ -545,15 +548,39 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                 action={memberSearch ? <Button onClick={() => setMemberSearch('')}>Clear search</Button> : undefined}
               />
             ) : (
-              <div className="cw-person-list">
-                {members.map((m) => (
-                  <button key={m.membershipId} type="button" className="cw-person-row" data-testid={`member-row-${m.membershipId}`} data-open={m.membershipId === selectedMemberId} onClick={() => setSelectedMemberId(m.membershipId)}>
-                    <Avatar name={m.displayName} size={32} photo={m.avatarUrl} />
-                    <span className="cw-person-text"><strong>{m.displayName}{m.membershipId === currentMembershipId ? ' (you)' : ''}</strong>{m.designation ? <span>{m.designation}</span> : null}</span>
-                    {/* Whom to ask, when something says "ask your Owner or Admin". */}
-                    {m.role === 'member' ? null : <StatusPill tone="neutral">{m.role === 'owner' ? 'Owner' : 'Admin'}</StatusPill>}
-                  </button>
-                ))}
+              <div {...memberKeys}>
+                <table className="cw-list-table" aria-label="Members">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th className="cw-wide-only" style={{ width: '30%' }}>Email</th>
+                      <th className="cw-wide-only" style={{ width: 156 }}>Phone</th>
+                      <th style={{ width: 84 }}><span className="cw-sr-only">Role</span></th>
+                      <th style={{ width: 56 }}><span className="cw-sr-only">Chat</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.map((m) => (
+                      <tr key={m.membershipId} data-row={m.membershipId} data-testid={`member-row-${m.membershipId}`} className="cw-task-row" data-selected={m.membershipId === selectedMemberId} aria-label={m.displayName}
+                        onClick={() => setSelectedMemberId(m.membershipId)} onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter') { e.preventDefault(); setSelectedMemberId(m.membershipId); } }}>
+                        <td style={{ height: 56 }}>
+                          <span className="cw-cell-line" style={{ gap: 12 }}>
+                            <Avatar name={m.displayName} size={32} photo={m.avatarUrl} />
+                            <span className="cw-person-text"><strong>{m.displayName}{m.membershipId === currentMembershipId ? ' (you)' : ''}</strong>{m.designation ? <span>{m.designation}</span> : null}</span>
+                          </span>
+                        </td>
+                        <td className="cw-wide-only"><Reach kind="email" value={m.canonicalEmail} /></td>
+                        <td className="cw-wide-only"><Reach kind="phone" value={m.phone ?? undefined} /></td>
+                        {/* Whom to ask, when something says "ask your Owner or Admin". */}
+                        <td>{m.role === 'member' ? null : <StatusPill tone="neutral">{m.role === 'owner' ? 'Owner' : 'Admin'}</StatusPill>}</td>
+                        <td>{onMessage && m.membershipId !== currentMembershipId && !isOffline && !isRestricted ? (
+                          <AntButton type="text" className="cw-row-action" data-testid={`member-chat-${m.membershipId}`} aria-label={`Message ${m.displayName}`} title={`Message ${m.displayName}`} icon={<ChatIcon size={16} />}
+                            onClick={(e) => { e.stopPropagation(); setErrorBanner(null); onMessage(m.accountId).catch((err) => setErrorBanner(getErrMessage(err))); }} />
+                        ) : null}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

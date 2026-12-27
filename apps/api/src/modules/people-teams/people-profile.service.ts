@@ -62,6 +62,7 @@ export class PeopleProfileService {
       display_name: string | null;
       canonical_email: string;
       designation: string | null;
+      phone: string | null;
       avatar_url: string | null;
       role: OrganisationRole;
       is_primary_owner: boolean;
@@ -71,6 +72,7 @@ export class PeopleProfileService {
               a.display_name,
               a.canonical_email::text AS canonical_email,
               a.designation,
+              a.phone,
               a.avatar_url,
               m.role,
               (o.primary_owner_membership_id = m.id) AS is_primary_owner
@@ -84,6 +86,7 @@ export class PeopleProfileService {
             OR LOWER(COALESCE(a.display_name, '')) LIKE $2
             OR LOWER(COALESCE(a.designation, '')) LIKE $2
             OR LOWER(a.canonical_email::text) LIKE $2
+            OR a.phone LIKE $2
           )
         ORDER BY LOWER(COALESCE(NULLIF(btrim(a.display_name), ''), a.canonical_email::text)) ASC,
                  m.id ASC`,
@@ -97,6 +100,7 @@ export class PeopleProfileService {
         displayName: r.display_name?.trim() || r.canonical_email,
         canonicalEmail: r.canonical_email,
         designation: r.designation,
+        phone: r.phone,
         avatarUrl: r.avatar_url,
         role: r.role,
         isPrimaryOwner: r.is_primary_owner

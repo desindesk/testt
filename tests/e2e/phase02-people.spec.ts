@@ -97,14 +97,14 @@ test.describe('Creative Work OS — Phase 02 People, Member Details, Manage Memb
       await goHome(memberPage);
       await openModule(memberPage, 'people');
       await expect(memberPage.getByTestId('manage-members-btn')).toHaveCount(0);
-      await memberPage.locator('[data-testid^="member-row-"]').filter({ hasText: 'Kiran Joshi' }).first().click();
+      await memberPage.locator('[data-testid^="member-row-"]').filter({ hasText: 'Kiran Joshi' }).first().getByText('Kiran Joshi').click();
       await expect(memberPage.getByTestId('member-details-panel')).toContainText('+91-9000012345');
 
       // 5. Founder sees Kiran Joshi's unified profile, edits org-managed Employee ID & Extension
       await page.getByLabel(/Search Members/i).fill('Kiran');
       const founderKiranRow = page.locator('[data-testid^="member-row-"]').filter({ hasText: 'Kiran Joshi' }).first();
       await expect(founderKiranRow).toBeVisible();
-      await founderKiranRow.click();
+      await founderKiranRow.getByText('Kiran Joshi').click();
       await page.getByTestId('member-details-panel').getByRole('button', { name: 'Edit' }).click();
       await page.getByLabel('Extension').fill('312');
       await page.getByLabel('Employee ID').fill('AT-014');

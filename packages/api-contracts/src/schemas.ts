@@ -687,6 +687,7 @@ export const ActiveMemberListItemSchema = z.object({
   displayName: z.string(),
   canonicalEmail: z.string().email(),
   designation: z.string().nullable(),
+  phone: z.string().nullable(),
   avatarUrl: z.string().nullable(),
   role: z.enum(['member', 'admin', 'owner']),
   isPrimaryOwner: z.boolean()

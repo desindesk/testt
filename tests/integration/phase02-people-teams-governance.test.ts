@@ -238,6 +238,9 @@ describe('Phase 02 Integration & Concurrency — People, Teams, Offboarding Cont
     expect(detailViewedByPeer.displayName).toBe('Alex M. Studio');
     expect(detailViewedByPeer.designation).toBe('Senior Architect');
     expect(detailViewedByPeer.phone).toBe('+91-9876543210');
+    // The list has it too, and finds a person by it.
+    const byPhone = (await (await req('/v1/people/members?q=98765', { headers: { Authorization: `Bearer ${m3.token}` } })).json()) as { members: Array<{ displayName: string; phone: string | null }> };
+    expect(byPhone.members.map((m) => [m.displayName, m.phone])).toEqual([['Alex M. Studio', '+91-9876543210']]);
     expect(detailViewedByPeer.teams.map((t) => t.name)).toEqual(['Architecture', 'Interiors']);
     expect(detailViewedByPeer.capabilities.editableFields).toEqual([]);
 

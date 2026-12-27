@@ -351,3 +351,4 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 - **Chat (UX 93):** `ChatMark` in `ChatParts.tsx`, the last read chat opens by itself (`lastTalk` in `ChatWorkspace.tsx`), icons on the filters. Test: `tests/e2e/chat-page.spec.ts`.
 - **Boards (UX 94):** `sharedBy` in the list of `GET /v1/visual-boards`, only for Boards of others. Tests: `visual-boards-api.test.ts`, `boards-page.spec.ts`.
 - **Contacts (UX 95):** `ChatMark` for people and Companies, wider email column. Test: `people-settings-help.spec.ts`.
+- **People (UX 96):** `phone` in `GET /v1/people/members`, Members as `cw-list-table`, Chat from the row. Tests: `phase02-people-teams-governance.test.ts`, `people-settings-help.spec.ts`.

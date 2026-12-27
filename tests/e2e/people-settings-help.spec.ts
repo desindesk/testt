@@ -48,7 +48,22 @@ test('People: invite from the page, several at once, one clear card for a person
   const { teamId } = await post<{ teamId: string }>(page, '/v1/teams', { name: 'Site crew' });
   await page.request.post(`/v1/teams/${teamId}/members`, { data: { membershipIds: [benId] } });
   await page.reload();
-  await page.getByTestId(`member-row-${benId}`).click();
+  // Email and phone are in the list, and an icon leads straight to Chat. Nobody writes to themselves.
+  const benRow = page.getByTestId(`member-row-${benId}`);
+  await expect(benRow.getByRole('link', { name: 'ben@people.test' })).toHaveAttribute('href', 'mailto:ben@people.test');
+  const write = page.getByTestId(`member-chat-${benId}`);
+  await page.mouse.move(0, 0);
+  await expect(write).toHaveCSS('opacity', '0');
+  await benRow.hover();
+  await expect(write).toHaveCSS('opacity', '1');
+  await shot(page, 'Q2b-members');
+  await expect(page.locator('[data-testid^="member-chat-"]')).toHaveCount(1);
+  await write.click();
+  await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Ben Das' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/people$/);
+  await benRow.getByText('Ben Das').click();
   const card = page.getByTestId('member-details-panel');
   await expect(card.getByRole('button', { name: /close/i })).toHaveCount(1);
   await expect(card.getByRole('link', { name: 'ben@people.test' })).toHaveAttribute('href', 'mailto:ben@people.test');
@@ -94,7 +109,7 @@ test('People: invite from the page, several at once, one clear card for a person
   await expect(ben.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
   await expect(ben.getByTestId('manage-members-btn')).toHaveCount(0);
   await expect(ben.getByTestId('invite-member-btn')).toHaveCount(0);
-  await ben.locator('[data-testid^="member-row-"]').filter({ hasText: 'Asha Rao' }).click();
+  await ben.locator('[data-testid^="member-row-"]').filter({ hasText: 'Asha Rao' }).getByText('Asha Rao').click();
   await expect(ben.getByTestId('member-details-panel').getByRole('button', { name: 'Edit' })).toHaveCount(0);
   await ben.getByTestId('member-message-btn').click();
   await expect(ben).toHaveURL(/\/chat\/[0-9a-f-]{36}/);

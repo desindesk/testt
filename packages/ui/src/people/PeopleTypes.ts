@@ -11,6 +11,7 @@ export interface ActiveMemberItem {
   displayName: string;
   canonicalEmail: string;
   designation: string | null;
+  phone?: string | null;
   avatarUrl: string | null;
   role: OrganisationRole;
   isPrimaryOwner: boolean;
