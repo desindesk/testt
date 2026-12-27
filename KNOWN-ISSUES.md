@@ -181,3 +181,4 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **Overview names who changed a Note last** only for the version the server knows. Offline, and right after a change here, the date stands alone.
 - **Undo after Convert to Project** is not offered. The Project can be moved to Trash, and the files were never touched.
 - **All draws every file of the person on one page.** The page scrolls, and long lists are drawn in parts.
+- **Fixed on 2026-12-27:** in a browser, a Task that was made and then changed offline could leave the list on reconnecting, with the change held back as if access was lost, when sending was slower than the answer about what the server has. Test: `tests/e2e/offline-new-task.spec.ts`. What remains: if only sending fails while everything else answers, a new Task is out of the list until the next round, and stays saved on the device.

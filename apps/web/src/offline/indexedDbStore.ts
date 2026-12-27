@@ -797,6 +797,8 @@ export async function applyBrowserBootstrapSnapshot(
       );
 
       const snapshotTaskIds = new Set((snapshot.tasks ?? []).map((t) => t.id));
+      // The server cannot name a Task it was not sent yet. A change to one that is new here goes the way of its creation.
+      const newTaskIds = new Set(scopedOps.filter((o) => o.envelope?.operationType === 'task_create').map((o) => o.recordId));
       const activePendingRecordIds = new Set<string>();
       for (const op of scopedOps) {
         const projectPermitted =
@@ -804,7 +806,7 @@ export async function applyBrowserBootstrapSnapshot(
         const isTask = op.envelope?.recordKind === 'task';
         const permitted = isTask
           ? snapshotTaskIds.has(op.recordId) ||
-            (op.envelope?.operationType === 'task_create' && (op.projectId === '' || projectPermitted))
+            (newTaskIds.has(op.recordId) && (op.projectId === '' || projectPermitted))
           : projectPermitted;
         if (!permitted) {
           // Keep the held Task edit itself so a later permitted retry can still send it.

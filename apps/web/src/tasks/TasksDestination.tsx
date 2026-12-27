@@ -188,7 +188,12 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
       }
       try {
         if (isOffline) throw new TypeError('offline');
-        const loaded = await webApiClient.getTaskDetails(taskId);
+        const loaded = await webApiClient.getTaskDetails(taskId).catch(async (err: unknown) => {
+          // One that is still on its way from this device is not known there yet. It is sent first and asked for once more.
+          if (!isUnavailable(err) || !(await store.list().catch(() => [])).some((l) => l.task.id === taskId && l.pending)) throw err;
+          await onSync();
+          return webApiClient.getTaskDetails(taskId);
+        });
         if (selectedId.current === taskId) setDetails(loaded);
       } catch (err) {
         if (isConnectionFailure(err)) {
@@ -210,7 +215,7 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
         throw err;
       }
     },
-    [isOffline, store]
+    [isOffline, onSync, store]
   );
 
   const refreshOpen = useCallback(async () => {

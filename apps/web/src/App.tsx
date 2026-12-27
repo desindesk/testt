@@ -1731,7 +1731,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     }
   }, [isOffline]);
 
-  const syncWorkspaceState = useCallback(async () => {
+  const syncOnce = useCallback(async () => {
     if (desktopBridge) {
       if (!isOffline) {
         await desktopBridge.syncNow().catch(() => undefined);
@@ -1824,6 +1824,18 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
 
     await hydrateFromBrowserStore();
   }, [desktopBridge, hydrateFromBrowserStore, isOffline, readDesktopStore]);
+
+  // One at a time. A second one beside it would ask the server what it has before the first one has sent what is new here,
+  // and that answer would then take the new work off the page. Whoever asks meanwhile waits for one more round.
+  const latestSync = useRef(syncOnce);
+  latestSync.current = syncOnce;
+  const syncing = useRef<{ running: Promise<void> | null; next: Promise<void> | null }>({ running: null, next: null });
+  const syncWorkspaceState = useCallback((): Promise<void> => {
+    const state = syncing.current;
+    const begin = () => { state.running = latestSync.current().finally(() => { state.running = null; }); return state.running; };
+    if (!state.running) return begin();
+    return (state.next ??= state.running.catch(() => undefined).then(() => { state.next = null; return begin(); }));
+  }, [syncOnce]);
 
   const archiveProjectWithUndo = async (projectId: string) => {
     const name = projects.find((p) => p.id === projectId)?.name ?? 'Project';

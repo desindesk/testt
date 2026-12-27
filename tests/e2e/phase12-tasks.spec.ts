@@ -277,8 +277,9 @@ test.describe('Phase 12 — Tasks', () => {
     await chooseOption(page, row(page, 'Order stone samples').getByRole('combobox'), 'In Progress');
     await expect(row(page, 'Order stone samples')).toContainText('Saved on this device');
 
-    await page.context().setOffline(false);
+    // Nothing may slip out between the two, or the Task is sent and no longer only on this device.
     await page.route('**/v1/**', (r) => r.abort('internetdisconnected'));
+    await page.context().setOffline(false);
     await page.reload();
     await openModule(page, 'my_work');
     await page.getByTestId('sidebar-tasks').click();
