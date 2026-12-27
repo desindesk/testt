@@ -1,4 +1,4 @@
-import { PageHead } from '../components/PageHead';
+import { PageHead, TrashButton } from '../components/PageHead';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useMemo, useRef, useState } from 'react';
@@ -158,7 +158,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
               </Button>
             </>
           ) : null}
-          {onLoadTrashedBoards ? <PopoverMenu triggerLabel="⋯" ariaLabel="Boards options" items={[{ id: 'trash', label: 'Trash', onSelect: () => { setTrashOpen(true); void onLoadTrashedBoards().then(setTrashed); } }]} /> : null}
+          {onLoadTrashedBoards ? <TrashButton onClick={() => { setTrashOpen(true); void onLoadTrashedBoards().then(setTrashed); }} /> : null}
         </>} />
 
       {/* Live Search Results */}

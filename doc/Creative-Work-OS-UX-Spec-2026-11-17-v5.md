@@ -2436,3 +2436,11 @@ Recorded from the product owner's instructions of December 2026. It supersedes c
 82. **One search (completing 74 and 79).** Tasks, Meetings, Boards, People, Teams, Contacts, the Contacts of a Project, Notes, Documents, Keyboard shortcuts and Help are searched with the field in the header as well. No page has a second search field. Schedule, Project Team, Overview and Dashboard search everything. Chat has no header on a computer and keeps its own field.
 83. **One kind of list.** Rows stand in one frame with thin lines between them, with a quiet heading row where there are columns. Tasks, Notes, Contacts, Meetings, Reminders, Agenda, People and the Team of a Project all look like this.
 84. **Tasks.** Red is for what is overdue. A Priority is written in the colour of the text, and High is bold. The reader's own name is "You" and comes first.
+
+### Owner's decisions of 2026-12-27
+
+85. **Projects page (over 76).** No tabs for Active, Archived and Trash. The page shows the active Projects. Add Section is a button beside New Project. Archived Projects are under View, with their number. Trash is an icon at the end of the tools. Archived Projects and Trash have their own name, say what they hold, and lead back with one button.
+86. **Trash is the same icon on every page that has one:** Projects, Tasks, Schedule, Meetings, Boards and Notes. It is the last of the tools. It is no longer in View or under three dots there.
+87. **Schedule (completing 82).** The field in the header finds Events and Meetings on any day, and Reminders on their tab. What is still to come stands first. Choosing one goes to its day. A block in Week shows whole lines of the name and its time, and an hour is 54 px high.
+88. **Dashboard (over 21.5).** It has no field of its own to ask or search in. The Ask or search button is on this page as on every other, and a question asked there is about the open Project. The rows of a card stand in the card with thin lines between them, without a frame each.
+89. **Tips.** A page has a tip only for what the line under its name does not say. Library, Schedule and Meetings have none.

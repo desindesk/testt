@@ -8,10 +8,8 @@ import {
   DashboardUpNextItem
 } from '@cwos/domain';
 import { dayWords, formatDateTime } from '../components/dateTime';
-import type { ComposerDraft } from '../shell/composerServices';
 import { FolderIcon, MeetingsIcon, TasksIcon } from '../components/Icons';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
-import { AskSearchComposer } from '../shell/AskSearchComposer';
 import { Button as AntButton } from 'antd';
 
 export interface ProjectDashboardPayload {
@@ -41,7 +39,6 @@ export interface ProjectDashboardViewProps {
   isOffline?: boolean;
   /** Where this account's hidden charts are remembered. */
   chartsKey: string;
-  onSubmitAskQuery?: (query: string, draft: ComposerDraft) => void;
   onOpenSchedule?: () => void;
   onOpenWorkSpace?: () => void;
   onOpenMeeting?: (meetingId: string) => void;
@@ -198,7 +195,6 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
   data,
   isOffline,
   chartsKey,
-  onSubmitAskQuery,
   onOpenSchedule,
   onOpenWorkSpace,
   onOpenMeeting,
@@ -240,13 +236,6 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         />
       ) : null}
 
-      {/* 1. Project Ask / Search */}
-      <AskSearchComposer
-        variant="dashboard"
-        draftKey={`dashboard:${data.projectId}`}
-        onSubmit={(query, draft) => onSubmitAskQuery?.(query, draft)}
-      />
-
       {empty ? (
         <div className="cw-dash-section" data-testid="dashboard-start">
           <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>{firstSteps.length ? 'How do you want to start?' : 'Nothing to show yet'}</h2>
@@ -269,7 +258,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
         {data.upNext.length === 0 ? (
           <div style={{ color: 'var(--cw-text-secondary)' }}>No Events or Meetings are planned.</div>
         ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <ul className="cw-dash-rows">
             {data.upNext.map((item) => (
               <li key={item.id}>
                 <button type="button" className="cw-dash-metric cw-dash-row" onClick={() => (item.itemKind === 'meeting' ? onOpenMeeting : onOpenEvent)?.(item.id)}>
@@ -288,7 +277,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           <h2 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-text-primary)' }}>Tasks</h2>
           {data.tasks.activeCount === 0 ? (
             <div style={{ color: 'var(--cw-text-secondary)' }}>No open Tasks.{onAddTask ? <AntButton type="text" className="cw-text-link" onClick={onAddTask}>Add a Task</AntButton> : null}</div>
-          ) : <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          ) : <div className="cw-dash-rows">
             {(
               [
                 ['active', `${data.tasks.activeCount} active ${data.tasks.activeCount === 1 ? 'Task' : 'Tasks'}`, 'var(--cw-link-accent)'],
@@ -298,10 +287,10 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
                 ['high_priority', `${data.tasks.highPriorityCount} high priority`, 'var(--cw-warning-accent)']
               ] as const
             ).map(([metric, label, dotColor]) => (
-              <AntButton style={{ justifyContent: 'flex-start', textAlign: 'start' }} type="text" key={metric} className="cw-dash-metric" onClick={() => onDrillDownTasks?.({ metric })}>
+              <button type="button" key={metric} className="cw-dash-metric cw-dash-row" onClick={() => onDrillDownTasks?.({ metric })}>
                 <span className="cw-dash-metric-dot" aria-hidden="true" style={{ background: dotColor }} />
                 <span>{label}</span>
-              </AntButton>
+              </button>
             ))}
           </div>}
         </div>
@@ -314,7 +303,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           {data.responsibility.visibleEntities.length === 0 ? (
             <div style={{ color: 'var(--cw-text-secondary)' }}>Nobody has an open Task here.</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div className="cw-dash-rows">
               {data.responsibility.visibleEntities.map((ent) => (
                 <button
                   key={`${ent.entityKind}:${ent.entityId}`}
@@ -327,8 +316,8 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
                 </button>
               ))}
               {data.responsibility.omittedAssigneeCount > 0 ? (
-                <div style={{ color: 'var(--cw-text-secondary)', fontSize: '12px', marginTop: '4px' }}>
-                  + {data.responsibility.omittedAssigneeCount} others with open Tasks
+                <div style={{ color: 'var(--cw-text-secondary)', fontSize: '12px', padding: '8px 8px 0' }}>
+                  {data.responsibility.omittedAssigneeCount === 1 ? '1 more person has' : `${data.responsibility.omittedAssigneeCount} more people have`} open Tasks
                 </div>
               ) : null}
               <AntButton type="text" className="cw-text-link" style={{ alignSelf: 'flex-start' }} onClick={() => onDrillDownTasks?.({ metric: 'by_assignee' })}>Show Tasks by person</AntButton>
@@ -384,7 +373,7 @@ export const ProjectDashboardView: React.FC<ProjectDashboardViewProps> = ({
           ...(data.needsAttention.length > 0 ? [{ id: 'needs_attention', label: 'Needs Attention', required: true, content: (
         <div className="cw-dash-section">
           <h2 style={{ margin: '0 0 8px', fontSize: '15px', fontWeight: 600, color: 'var(--cw-warning)' }}>Needs Attention</h2>
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+          <ul className="cw-dash-rows">
             {data.needsAttention.map((ex) => (
               <li key={ex.id}>
                 <button type="button" className="cw-dash-metric cw-dash-row" onClick={() => onOpenEvent?.(ex.targetId)}>

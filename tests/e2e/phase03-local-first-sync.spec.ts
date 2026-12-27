@@ -37,8 +37,7 @@ test.describe('Creative Work OS — Phase 03 Local-First Offline, Sync, Hierarch
 
     // 2. Navigate to Projects & create a Shared Project Hierarchy Section
     await openModule(page, 'projects');
-    await page.getByRole('button', { name: 'Projects page actions' }).click();
-    await page.getByRole('menuitem', { name: 'Add Section' }).click();
+    await page.getByTestId('add-section-open').click();
     await page.getByLabel(/^Section name/).fill('Civic Work');
     await page.getByTestId('add-section-btn').click();
     await expect(page.getByTestId('shared-hierarchy-sections')).toContainText('Civic Work');

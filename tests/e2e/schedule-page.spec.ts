@@ -62,6 +62,29 @@ test('Schedule: the time now, where it is, what to choose, and days in words', a
   await expect(page.getByTestId('schedule-empty-hint')).toHaveCount(0);
   await expect(week.getByText('Client review')).toBeVisible();
   await shot('W3-planned');
+  // A block of one hour shows whole lines and its time, however long the name is.
+  await post(page, '/v1/schedule', { itemKind: 'meeting', title: 'Heritage House Restoration: client meeting with the conservation officer', startsAt: at(0, 14).toISOString(), endsAt: at(0, 15).toISOString() });
+  await page.reload();
+  const long = week.getByRole('button', { name: /^Heritage House/ });
+  await expect(long).toContainText('14:00–15:00');
+  expect(await long.evaluate((block) => {
+    const box = block.getBoundingClientRect(), [title, time] = [block.querySelector('.cw-cal-title')!.getBoundingClientRect(), block.querySelector('.cw-cal-time')!.getBoundingClientRect()];
+    return title.top >= box.top && time.top >= title.bottom - 1 && time.bottom <= box.bottom;
+  })).toBe(true);
+  await shot('W3b-long');
+  // The field in the header finds it on any day, and the calendar goes there.
+  const search = page.getByTestId('schedule-search');
+  await search.fill('zebra');
+  await expect(page.getByText('Nothing found for “zebra”.')).toBeVisible();
+  await search.fill('tender');
+  await expect(page.getByText('1 found.')).toBeVisible();
+  await expect(week).toHaveCount(0);
+  await shot('W3c-found');
+  await page.getByTestId('calendar-agenda-view').getByRole('button', { name: /Tender due/ }).click();
+  await expect(search).toHaveValue('');
+  await expect(week.getByText('Tender due')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Tender due' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByTestId('calendar-view-agenda').click();
   const heads = page.getByTestId('calendar-agenda-view').getByRole('heading');
   await expect(heads.nth(0)).toHaveText(/^Today, \w+day \d+ \w+$/);

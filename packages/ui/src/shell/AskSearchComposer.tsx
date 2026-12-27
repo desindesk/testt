@@ -8,7 +8,7 @@ import { ArrowRight, ArrowUpIcon, PlusIcon, SearchIcon, Sparkle, StopIcon } from
 import { attachmentDetail, ComposerServicesContext, EMPTY_DRAFT, type ComposerDraft, type ComposerFile, type ComposerSuggestion } from './composerServices';
 
 export interface AskSearchComposerProps {
-  variant: 'home' | 'bottom' | 'dashboard';
+  variant: 'home' | 'bottom';
   /** Under this name the unsent question is kept while the person is elsewhere. */
   draftKey?: string;
   /** An answer is being written in this conversation, so the arrow becomes Stop. */
@@ -23,7 +23,7 @@ const FilePreview: React.FC<{ item: ComposerFile; onRemove: () => void }> = ({ i
 const SUGGEST_AFTER_MS = 180;
 
 /**
- * The one field for questions and searches: on Home, on a Project Dashboard and in the AI & Search window.
+ * The one field for questions and searches: on Home and in the AI & Search window.
  * One line until there is more to show. What fits the typed words is offered while typing, and never stands in the way of it.
  */
 export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, draftKey, generating = false, onStop, onSubmit }) => {
@@ -51,7 +51,7 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, d
   const fileInput = useRef<HTMLInputElement>(null);
   const attachMenu = useRef<HTMLDivElement>(null);
   const query = text.trim();
-  const label = variant === 'dashboard' ? 'Ask or search this Project' : 'Ask or search workspace';
+  const label = 'Ask or search workspace';
   const attached = files.length + records.length > 0;
   const suggesting = listOpen && query.length > 1 && !attached && Boolean(services);
 
@@ -67,11 +67,11 @@ export const AskSearchComposer: React.FC<AskSearchComposerProps> = ({ variant, d
     if (!suggesting || !suggest) { setFound([]); return; }
     const reading = new AbortController();
     // Only the last words typed are looked up, and an answer that comes late is dropped.
-    const timer = window.setTimeout(() => suggest(query, variant === 'dashboard', reading.signal).then(
+    const timer = window.setTimeout(() => suggest(query, reading.signal).then(
       (list) => { if (!reading.signal.aborted) setFound(list); },
       () => { if (!reading.signal.aborted) setFound([]); }), SUGGEST_AFTER_MS);
     return () => { window.clearTimeout(timer); reading.abort(); };
-  }, [query, suggesting, suggest, variant]);
+  }, [query, suggesting, suggest]);
 
   const addFiles = (added: ComposerFile[]) => {
     if (!added.length) return;

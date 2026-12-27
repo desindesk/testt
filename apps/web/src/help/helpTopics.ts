@@ -183,14 +183,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'view_filter',
     category: 'Projects and files',
     title: 'Search, sort and filter a list',
-    summary: 'The field at the top searches the list that is open, on every page. On Schedule, Overview and other pages without a list it searches everything. Sort and filters are under View or Filter at the right of the page name. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
+    summary: 'The field at the top searches the list that is open, on every page. On Schedule it finds Events, Meetings and Reminders on any day, and choosing one goes there. On Overview, Dashboard and other pages without a list it searches everything. Sort and filters are under View or Filter at the right of the page name. Each filter that is on shows as a label above the list. Choose its cross to turn that one off.',
     pages: ['work_space', 'library', 'tasks']
   },
   {
     id: 'task_done',
     category: 'Tasks, Schedule and Meetings',
     title: 'Finish, delete and restore a Task',
-    summary: 'Choose the circle at the start of a row to finish a Task, and Undo to bring it back to the Status it had. Deleting asks nothing, because the message has Undo and Trash, under View, keeps the Task for 30 days. Tasks in the sidebar shows what is for you and your Teams, by day. Show done Tasks under the list brings back the finished ones.',
+    summary: 'Choose the circle at the start of a row to finish a Task, and Undo to bring it back to the Status it had. Deleting asks nothing, because the message has Undo and Trash, the bin at the top right, keeps the Task for 30 days. Tasks in the sidebar shows what is for you and your Teams, by day. Show done Tasks under the list brings back the finished ones.',
     pages: ['tasks']
   },
   {
@@ -232,7 +232,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'trash',
     category: 'Tasks, Schedule and Meetings',
     title: 'Bring back something you deleted',
-    summary: 'Tasks, Notes, Events, Meetings and Boards stay in Trash for 30 days. Open Trash from the View or page menu of the same page and choose Restore. Restoring a Meeting sends nothing.',
+    summary: 'Tasks, Notes, Events, Meetings and Boards stay in Trash for 30 days. Choose the bin at the top right of the same page, then Restore. Restoring a Meeting sends nothing.',
     pages: ['tasks', 'schedule', 'meetings', 'notes', 'boards']
   },
   {
@@ -463,7 +463,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     pages: ['projects'],
     category: 'Projects and files',
     title: 'Group Projects in Sections',
-    summary: 'On Projects, open the page actions menu beside New Project and choose Add Section. Then drag a Project onto the Section, or right-click it and choose Move. Only people who can manage Sections see this menu.',
+    summary: 'On Projects, choose Add Section beside New Project. Then drag a Project onto the Section, or right-click it and choose Move. Only people who can manage Sections see this button.',
     roles: ['owner', 'admin']
   },
   {
@@ -472,7 +472,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Projects and files',
     title: 'Archive a Project and bring it back',
     summary:
-      'Archive makes a Project read-only for everyone and moves it to Archived. Choose Undo in the message that follows, or open Projects, Archived and restore it later. Files in your storage are not changed.'
+      'Archive makes a Project read-only for everyone and moves it to Archived. Choose Undo in the message that follows, or open Projects, View, Archived Projects and restore it later. Files in your storage are not changed.'
   },
   {
     id: 'fixed_files_area',

@@ -17,11 +17,11 @@ async function studio(page: Page, request: APIRequestContext, email: string) {
   const places: Array<[path: string, name: string, search: string]> = [
     ['/projects', 'Projects', 'Search Projects'], ['/workspace', 'My Work', 'Search files and folders'], ['/workspace/others', 'Others', 'Search files and folders'],
     ['/library', 'Library', 'Search Library'], ['/my-work/boards', 'Boards', 'Search Boards'], ['/my-work/tasks', 'Tasks', 'Search Tasks'],
-    ['/my-work/schedule', 'Schedule', 'Search everything'], ['/my-work/meetings', 'Meetings', 'Search Meetings'],
+    ['/my-work/schedule', 'Schedule', 'Search Schedule'], ['/my-work/meetings', 'Meetings', 'Search Meetings'],
     ['/people', 'People', 'Search Members'], ['/people/teams', 'People', 'Search Teams'], ['/people/manage', 'Manage Members', 'Search by name or email'],
     ['/contacts', 'Contacts', 'Search people'], ['/contacts/companies', 'Contacts', 'Search Companies'], ['/help', 'Help & Guides', 'Search Help'],
     [project, 'Files', 'Search files and folders'], [`${project}/tasks`, 'Tasks', 'Search Tasks'], [`${project}/meetings`, 'Meetings', 'Search Meetings'],
-    [`${project}/library`, 'Library', 'Search Library'], [`${project}/schedule`, 'Schedule', 'Search everything'], [`${project}/team`, 'Project Team', 'Search everything'],
+    [`${project}/library`, 'Library', 'Search Library'], [`${project}/schedule`, 'Schedule', 'Search Schedule'], [`${project}/team`, 'Project Team', 'Search everything'],
     [`${project}/contacts`, 'Contacts', 'Search Project Contacts'], [`${project}/notes`, 'Notes', 'Search Notes'], [`${project}/documents`, 'Documents', 'Search Documents']
   ];
   return { project, places };

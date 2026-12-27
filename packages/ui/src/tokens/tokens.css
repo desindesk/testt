@@ -251,16 +251,10 @@ html:has(.cw-shell-header) { scroll-padding-top: calc(var(--cw-header-height) + 
   border-color: var(--cw-warning-border-light);
 }
 
-.cw-dash-metric {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 12px;
-  border-radius: var(--cw-radius-md);
-  border: 1px solid var(--cw-border-subtle);
-  background: var(--cw-bg-daylight);
-  font-size: 13px;
-}
+/* The card is the frame. Its rows have only a thin line between them. */
+.cw-dash-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.cw-dash-rows > :not(:last-child):is(li, .cw-dash-metric) { border-bottom: 1px solid var(--cw-border-subtle); }
+.cw-dash-metric { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 6px 8px; border: 0; background: transparent; font-size: 13px; }
 
 .cw-dash-row { width: 100%; font-family: inherit; color: var(--cw-text-primary); text-align: start; cursor: pointer; }
 .cw-dash-row:hover { background: var(--cw-bg-hover); }
@@ -1154,6 +1148,10 @@ body:has(.cw-ai-pill) .cw-chat-composer { padding-inline-end: 262px; }
 .cw-person-tag button { border: 0; background: none; color: inherit; cursor: pointer; }
 .cw-cal-block { display: flex; flex-direction: column; justify-content: flex-start; font-family: inherit; line-height: 1.35; }
 .cw-month .cw-cal-block { display: block; }
+/* Whole lines only, with … at the end. */
+.cw-cal-title { flex: none; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; }
+.cw-cal-time { flex: none; overflow: hidden; color: var(--cw-text-secondary); font-size: 10px; white-space: nowrap; text-overflow: ellipsis; }
+.cw-cal-time[hidden] { display: none; }
 /* A week needs readable days, so on small screens it scrolls inside its own frame. */
 @media (max-width: 900px) { .cw-week > * { min-width: 720px; } }
 /* With a mouse, + shows on the day under it. A free hour does the same, so seven of them are only noise. */

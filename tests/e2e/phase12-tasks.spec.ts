@@ -178,12 +178,10 @@ test.describe('Phase 12 — Tasks', () => {
     await page.keyboard.press('Shift+F10');
     await ctxMenu.getByRole('menuitem', { name: 'Delete Task' }).click();
     await expect(row(page, 'Order stone samples')).toHaveCount(0);
-    await page.getByRole('button', { name: 'View' }).click();
     await page.getByRole('button', { name: 'Trash' }).click();
     await page.getByRole('button', { name: 'Restore' }).click();
     await expect(page.getByText('Trash is empty')).toBeVisible();
-    await page.getByRole('button', { name: 'View' }).click();
-    await page.getByRole('button', { name: 'Back to Tasks' }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Tasks', exact: true }).click();
     await expect(row(page, 'Order stone samples')).toBeVisible();
 
     // --- Project Tasks: fixed Project, orientation line, no Project column, assignment

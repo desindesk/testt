@@ -52,7 +52,7 @@ export interface ComposerServices {
   attachments: ComposerAttachments | null;
   /** An answer is written. Without it a question finds records only, and the field says Search. */
   asks: boolean;
-  suggest: (query: string, inProject: boolean, signal: AbortSignal) => Promise<ComposerSuggestion[]>;
+  suggest: (query: string, signal: AbortSignal) => Promise<ComposerSuggestion[]>;
   attachFromWorkspace: () => Promise<{ files: ComposerFile[]; records: ComposerRecord[] }>;
   /** Unsent questions by field. They outlive the page they were typed on, and belong to one account. */
   drafts: Map<string, ComposerDraft>;

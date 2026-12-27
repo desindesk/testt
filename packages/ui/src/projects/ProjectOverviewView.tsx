@@ -1,4 +1,4 @@
-import { PageHead } from '../components/PageHead';
+import { PageHead, TrashButton } from '../components/PageHead';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { CustomPanels, MoveHandle } from '../components/CustomPanels';
 import { useItemDrag } from '../components/useItemDrag';
@@ -1146,20 +1146,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                 ) : null}
               </div>
 
-              <PopoverMenu
-                triggerLabel="⋯"
-                ariaLabel="Notes list actions"
-                items={[
-                  {
-                    id: 'trash',
-                    label: 'Trash',
-                    onSelect: () => {
-                      setShowingRecentlyDeleted(true);
-                      void onLoadTrashedNotes();
-                    }
-                  }
-                ]}
-              />
+              <TrashButton onClick={() => { setShowingRecentlyDeleted(true); void onLoadTrashedNotes(); }} />
             </>
           )} />
 

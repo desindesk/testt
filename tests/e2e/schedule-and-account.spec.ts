@@ -74,8 +74,7 @@ test('plans, edits, sends, deletes and restores an Event, and works with its fil
   await page.getByRole('radio', { name: 'Entire series' }).check();
   await page.locator('.ant-modal').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByTestId('calendar-agenda-view')).not.toContainText('Site walk');
-  await page.getByRole('button', { name: 'Schedule actions' }).click();
-  await page.getByRole('menuitem', { name: 'Trash' }).click();
+  await page.getByRole('button', { name: 'Trash' }).click();
   await page.getByRole('button', { name: /^Restore Site walk/ }).click();
   await expect(page.getByTestId('schedule-recently-deleted')).toContainText('Nothing was deleted');
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click();
@@ -102,7 +101,8 @@ test('moves an Event by drag and by keyboard, and draws its real length', async 
   await page.mouse.move(box.x + 10, box.y + 10);
   await page.mouse.down();
   await page.mouse.move(box.x + 12, box.y + 60, { steps: 4 });
-  await page.mouse.move(box.x + 12, box.y + 42 * 4.2, { steps: 6 });
+  const hour = (await page.locator('[data-slot$="-10"]').first().boundingBox())!.height;
+  await page.mouse.move(box.x + 12, box.y + hour * 4.2, { steps: 6 });
   await page.mouse.up();
   await expect(review).toContainText('13:30');
   await page.getByRole('button', { name: 'Undo' }).click();

@@ -47,15 +47,13 @@ export function guideStepsFor(options: { role: 'owner' | 'admin' | 'member'; rea
   return options.role !== 'member' && !options.readOnly ? MANAGER_STEPS : MEMBER_STEPS;
 }
 
+/** Only what the line under the name of the page does not say already. */
 export const PAGE_TIPS: Record<string, string> = {
   projects: 'Click the name or the picture of a Project to open it. Right-click it for more actions.',
-  work_space: 'Set a Stage and progress beside each file. Your files stay in your own storage.',
-  library: 'Library holds files the whole studio reuses, such as standards and templates.',
-  contacts: 'Keep clients, consultants and suppliers here. Contacts cannot sign in or see your Projects.',
-  boards: 'Collect references and ideas on a Board. A Board is private until you share it.',
-  tasks: 'Choose the circle beside a Task when it is done. Undo brings it back.',
-  schedule: 'Schedule shows Events and Meetings. Reminders come at the time you set.',
-  meetings: 'Write the agenda before a Meeting and the minutes after it, in one place.'
+  work_space: 'Set a Stage and progress beside each file, right in the list.',
+  contacts: 'Contacts cannot sign in or see your Projects.',
+  boards: 'A Board is private until you share it.',
+  tasks: 'Choose the circle beside a Task when it is done. Undo brings it back.'
 };
 
 /** One slot under the Home search: the offer, a way back into the guide, or the first Project line. Never two at once. */

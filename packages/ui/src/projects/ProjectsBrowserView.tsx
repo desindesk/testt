@@ -1,14 +1,13 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button as AntButton, Checkbox, Select } from 'antd';
 import { moveItem } from '@cwos/domain';
-import { PageHead } from '../components/PageHead';
+import { PageHead, TrashButton } from '../components/PageHead';
 import { Button } from '../components/Button';
-import { BoardsIcon, ChevronIcon, DeleteIcon, EditIcon, ExternalSquare, FileTextOutlinedIcon, FolderIcon, LinkIcon, MoveIcon, PictureIcon, PinIcon, PinnedIcon, RefreshIcon, StorageIcon } from '../components/Icons';
+import { ArrowLeft, BoardsIcon, ChevronIcon, DeleteIcon, EditIcon, ExternalSquare, FileTextOutlinedIcon, FolderIcon, LinkIcon, MoveIcon, PictureIcon, PinIcon, PinnedIcon, RefreshIcon, StorageIcon } from '../components/Icons';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, Dialog, PopoverMenu, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import { PinToggle } from '../components/PinToggle';
-import { SegmentedControl } from '../components/SegmentedControl';
 import { SelectionBar } from '../components/SelectionBar';
 import { ContextualState } from '../components/StructureAndForms';
 import { useItemDrag } from '../components/useItemDrag';
@@ -441,29 +440,31 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <PageHead title={openSubsection?.name ?? openSection?.name ?? 'Projects'} note={openSection || openSubsection ? null : 'Your studio’s Projects, with their files, folders, and teams.'} toolsLabel="Projects tools"
-        tools={<>
-          {canCreateProject && onOpenNewProject && lifecycleFilter === 'active' ? <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>+ New Project</Button> : null}
-          {inLifecycle.length || narrowed ? (
-              <ViewPanel ariaLabel="View" testId="projects-view" count={chips.length}>
+      <PageHead toolsLabel="Projects tools"
+        title={lifecycleFilter === 'trashed' ? 'Trash' : lifecycleFilter === 'archived' ? 'Archived Projects' : openSubsection?.name ?? openSection?.name ?? 'Projects'}
+        note={lifecycleFilter === 'trashed' ? 'Deleted Projects stay here for 30 days. The files in your storage are never deleted.' : lifecycleFilter === 'archived' ? 'Nobody can change these until they are restored.'
+          : openSection || openSubsection ? null : 'Your studio’s Projects, with their files, folders, and teams.'}
+        tools={lifecycleFilter !== 'active' ? (
+          <Button data-testid="projects-filter-active" onClick={() => onChangeLifecycleFilter?.('active')}><ArrowLeft size={14} /> Projects</Button>
+        ) : <>
+          {canCreateProject && onOpenNewProject ? <Button variant="primary" data-testid="new-project-button" onClick={onOpenNewProject}>+ New Project</Button> : null}
+          {manage && onCreateSection ? <Button data-testid="add-section-open" onClick={() => { setNewSectionName(''); setAddingSection(true); }}>+ Add Section</Button> : null}
+          {inLifecycle.length || narrowed || counts.archived ? (
+              <ViewPanel ariaLabel="View" testId="projects-view" count={chips.length}>{(close) => (<>
                 <LayoutChoice value={tiles ? 'tiles' : 'details'} onChange={(viewMode) => onChangeView?.({ viewMode })} />
                 <ShowChoice heading="Show" options={[['description', 'Description'], ['storage', 'Storage']]} shown={(id) => Boolean(id === 'description' ? view.showDescription : view.showStorage)} onToggle={(id, on) => onChangeView?.(id === 'description' ? { showDescription: on } : { showStorage: on })} />
                 {tiles || !folderIds.length ? null : <FoldChoice expanded={narrowed || !folderIds.some((id) => folded.has(id))} collapsed={narrowed || folderIds.every((id) => folded.has(id))} onExpand={() => saveFolded(new Set())} onCollapse={() => saveFolded(new Set([...sections, ...subsections].map((s) => s.id)))} />}
                 <div className="cw-view-group"><strong>Only</strong><Checkbox checked={Boolean(filter.mine)} onChange={(event) => setFilter({ mine: event.target.checked || undefined })}>Projects I work on</Checkbox></div>
                 <Button data-testid="reset-view" onClick={() => { setFolded(new Set()); onChangeView?.({ viewMode: 'details', showDescription: false, showStorage: false, collapsed: [] }); }}>Reset View</Button>
-              </ViewPanel>
+                {onChangeLifecycleFilter ? <Button data-testid="projects-filter-archived" onClick={() => { close(); onChangeLifecycleFilter('archived'); }}>Archived Projects{counts.archived ? ` (${counts.archived})` : ''}</Button> : null}
+              </>)}</ViewPanel>
           ) : null}
-          {manage && onCreateSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Projects page actions" items={[{ id: 'add-section', label: 'Add Section', onSelect: () => { setNewSectionName(''); setAddingSection(true); } }]} /> : null}
+          {onChangeLifecycleFilter ? <TrashButton testId="projects-filter-trashed" onClick={() => onChangeLifecycleFilter('trashed')} /> : null}
         </>}>
-        {switcher}
-        {onChangeLifecycleFilter ? (
-          <SegmentedControl ariaLabel="Project lifecycle filter" value={lifecycleFilter} onChange={onChangeLifecycleFilter} options={([['active', 'Active'], ['archived', 'Archived'], ['trashed', 'Trash']] as const).map(([id, label]) => (
-            { id, label: counts[id] ? `${label} (${counts[id]})` : label, testId: `projects-filter-${id}` }))} />
-        ) : null}
+        {lifecycleFilter === 'active' ? switcher : null}
       </PageHead>
 
       <FilterChips chips={chips} onClear={clearFilters} />
-      {lifecycleFilter === 'trashed' && inLifecycle.length ? <p className="cw-note">Deleted Projects stay in Trash for 30 days. The files in your storage are never deleted.</p> : null}
 
       {recent.length ? (
         <nav className="cw-recent" aria-label="Recent Projects" data-testid="recent-projects">

@@ -1,4 +1,4 @@
-import { PageHead } from '../components/PageHead';
+import { PageHead, TrashButton } from '../components/PageHead';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { useItemDrag } from '../components/useItemDrag';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
@@ -25,7 +25,7 @@ import {
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { LoadingRows } from '../components/Loading';
-import { CheckIcon, DeleteIcon } from '../components/Icons';
+import { ArrowLeft, CheckIcon, DeleteIcon } from '../components/Icons';
 import { DateInput } from '../components/DateInput';
 import { SelectionBar } from '../components/SelectionBar';
 import { SidePanel } from '../components/SidePanel';
@@ -298,57 +298,48 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
       data-testid="tasks-workspace"
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', color: 'var(--cw-text-primary)' }}
     >
-      <PageHead level={scope === 'project' ? 2 : 1} title="Tasks" noteTestId={scope === 'project' ? 'project-tasks-orientation' : undefined}
-        note={scope === 'my_work' ? 'Tasks for you and your Teams. The others are in their Projects.' : props.loadState === 'ready' ? orientation : null}
-        tools={<>
-          {props.canCreateTask && !recovering ? (
+      <PageHead level={scope === 'project' ? 2 : 1} title={recovering ? 'Trash' : 'Tasks'} noteTestId={scope === 'project' && !recovering ? 'project-tasks-orientation' : undefined}
+        note={recovering ? 'Deleted Tasks stay here for 30 days.' : scope === 'my_work' ? 'Tasks for you and your Teams. The others are in their Projects.' : props.loadState === 'ready' ? orientation : null}
+        tools={recovering ? (
+          <Button onClick={() => { setRecovering(false); setChosen([]); }}><ArrowLeft size={14} /> Tasks</Button>
+        ) : <>
+          {props.canCreateTask ? (
             <Button variant="primary" data-testid="new-task-btn" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
               + New Task
             </Button>
           ) : null}
           <ViewPanel ariaLabel="Task view">
-            {(close) => (
-              <>
-                {recovering ? null : (
-                  <>
-                    <ViewSelect label="Group by" value={prefs.groupBy} onChange={(v) => savePrefs({ groupBy: v as TaskGroupBy })} options={[
-                      ['due', 'Day'], ['status', 'Status'], ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []), ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'None']]} />
-                    <ViewSelect label="Sort" value={prefs.sortBy} onChange={(v) => savePrefs({ sortBy: v as TaskSortBy })} options={[
-                      ['due_date', 'Due date'], ['priority', 'Priority'], ['updated_at', 'Recently updated'], ['title', 'Title']]} />
-                    <Checkbox checked={prefs.showCompleted} onChange={(e) => savePrefs({ showCompleted: e.target.checked })}>Show done Tasks</Checkbox>
-                    <ViewHeading>Filters</ViewHeading>
-                    <ViewSelect label="Assignee" value={f.assigneeIds[0] ?? ''} onChange={(v) => setFilter({ assigneeIds: v ? [v] : [] })} options={[
-                      ['', 'Anyone'], ['__unassigned__', 'Unassigned'], ...teams.map((t) => [t.teamId, `${t.name} (Team)`] as const), ...members.map((m) => [m.membershipId, m.displayName] as const)]} />
-                    {scope === 'my_work' ? (
-                      <ViewSelect label="Project" value={f.projectIds[0] ?? ''} onChange={(v) => setFilter({ projectIds: v ? [v] : [] })} options={[
-                        ['', 'Any Project'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
-                    ) : null}
-                    <ViewSelect label="Priority" value={f.priorities[0] ?? ''} onChange={(v) => setFilter({ priorities: v ? [v as TaskPriority] : [] })} options={[
-                      ['', 'Any Priority'], ...TASK_PRIORITY_ORDER.map((p) => [p, TASK_PRIORITY_LABELS[p]] as const)]} />
-                    <ViewSelect label="Due" value={f.due} onChange={(v) => setFilter({ due: v as TaskDueFilter })} options={Object.entries(DUE_LABELS)} />
-                    <ViewSelect label="Status" value={f.statuses[0] ?? ''} onChange={(v) => setFilter({ statuses: v ? [v as TaskStatus] : [] })} options={[
-                      ['', 'Any Status'], ...TASK_STATUS_ORDER.map((s) => [s, TASK_STATUS_LABELS[s]] as const)]} />
-                    <ViewHeading>Columns</ViewHeading>
-                    {(['status', 'project', 'assignee', 'due', 'priority'] as const).filter((c) => scope === 'my_work' || c !== 'project').map((c) => (
-                      <Checkbox key={c} checked={prefs.visibleColumns[c]} onChange={(e) => savePrefs({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })}>
-                        {{ status: 'Status', project: 'Project', assignee: 'Assignee', due: 'Due', priority: 'Priority' }[c]}
-                      </Checkbox>
-                    ))}
-                  </>
-                )}
-                <Button disabled={isOffline && !recovering} onClick={() => {
-                  close();
-                  setRecovering(!recovering);
-                  setCreating(false);
-                  setChosen([]);
-                  void props.onSelectTask(null);
-                  if (!recovering) void run(props.onLoadTrashed, 'Trash could not be loaded');
-                }}>
-                  {recovering ? 'Back to Tasks' : 'Trash'}
-                </Button>
-              </>
-            )}
+            <ViewSelect label="Group by" value={prefs.groupBy} onChange={(v) => savePrefs({ groupBy: v as TaskGroupBy })} options={[
+              ['due', 'Day'], ['status', 'Status'], ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []), ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'None']]} />
+            <ViewSelect label="Sort" value={prefs.sortBy} onChange={(v) => savePrefs({ sortBy: v as TaskSortBy })} options={[
+              ['due_date', 'Due date'], ['priority', 'Priority'], ['updated_at', 'Recently updated'], ['title', 'Title']]} />
+            <Checkbox checked={prefs.showCompleted} onChange={(e) => savePrefs({ showCompleted: e.target.checked })}>Show done Tasks</Checkbox>
+            <ViewHeading>Filters</ViewHeading>
+            <ViewSelect label="Assignee" value={f.assigneeIds[0] ?? ''} onChange={(v) => setFilter({ assigneeIds: v ? [v] : [] })} options={[
+              ['', 'Anyone'], ['__unassigned__', 'Unassigned'], ...teams.map((t) => [t.teamId, `${t.name} (Team)`] as const), ...members.map((m) => [m.membershipId, m.displayName] as const)]} />
+            {scope === 'my_work' ? (
+              <ViewSelect label="Project" value={f.projectIds[0] ?? ''} onChange={(v) => setFilter({ projectIds: v ? [v] : [] })} options={[
+                ['', 'Any Project'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
+            ) : null}
+            <ViewSelect label="Priority" value={f.priorities[0] ?? ''} onChange={(v) => setFilter({ priorities: v ? [v as TaskPriority] : [] })} options={[
+              ['', 'Any Priority'], ...TASK_PRIORITY_ORDER.map((p) => [p, TASK_PRIORITY_LABELS[p]] as const)]} />
+            <ViewSelect label="Due" value={f.due} onChange={(v) => setFilter({ due: v as TaskDueFilter })} options={Object.entries(DUE_LABELS)} />
+            <ViewSelect label="Status" value={f.statuses[0] ?? ''} onChange={(v) => setFilter({ statuses: v ? [v as TaskStatus] : [] })} options={[
+              ['', 'Any Status'], ...TASK_STATUS_ORDER.map((s) => [s, TASK_STATUS_LABELS[s]] as const)]} />
+            <ViewHeading>Columns</ViewHeading>
+            {(['status', 'project', 'assignee', 'due', 'priority'] as const).filter((c) => scope === 'my_work' || c !== 'project').map((c) => (
+              <Checkbox key={c} checked={prefs.visibleColumns[c]} onChange={(e) => savePrefs({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })}>
+                {{ status: 'Status', project: 'Project', assignee: 'Assignee', due: 'Due', priority: 'Priority' }[c]}
+              </Checkbox>
+            ))}
           </ViewPanel>
+          <TrashButton disabled={isOffline} onClick={() => {
+            setRecovering(true);
+            setCreating(false);
+            setChosen([]);
+            void props.onSelectTask(null);
+            void run(props.onLoadTrashed, 'Trash could not be loaded');
+          }} />
         </>} />
 
       {error ? <Notice kind="error" onDismiss={() => setError(null)}>{error}</Notice> : null}
@@ -741,7 +732,6 @@ const TrashedTasks: React.FC<{
   onRestore: (taskId: string) => void;
 }> = ({ tasks, todayIso, isOffline, onRestore }) => (
   <section aria-label="Trash">
-    <h2 style={{ margin: '0 0 8px', fontSize: '15px' }}>Trash</h2>
     {tasks.length === 0 ? (
       <ContextualState kind="empty" title="Trash is empty" message="Deleted Tasks stay here for 30 days. You can restore them until then." />
     ) : (

@@ -1,4 +1,4 @@
-import { PageHead } from '../components/PageHead';
+import { PageHead, TrashButton } from '../components/PageHead';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
 import React, { useEffect, useRef, useState } from 'react';
@@ -26,7 +26,6 @@ import { ArrowLeft, RepeatIcon } from '../components/Icons';
 import { CreatePanel, type TaskCreateInput } from '../tasks/TasksWorkspace';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { OverflowMenu } from '../components/OverflowMenu';
-import { PopoverMenu } from '../components/Overlays';
 import type { PersonChoice } from '../components/RemindWhom';
 import { RichTextEditor, RichTextView } from '../projects/RichTextEditor';
 import { ItemSupport } from '../schedule/ItemSupport';
@@ -580,7 +579,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
             ) : null}
             <Checkbox checked={showCancelled} onChange={(e) => { setShowCancelled(e.target.checked); onToggleShowCancelled?.(e.target.checked); }}>Show cancelled</Checkbox>
           </ViewPanel>
-          <PopoverMenu triggerLabel="⋯" ariaLabel="Meetings actions" items={[{ id: 'trash', label: 'Trash', disabled: isRestricted, onSelect: () => setDeletedOpen(true) }]} />
+          <TrashButton disabled={isRestricted} onClick={() => setDeletedOpen(true)} />
         </>} />
 
       {loadState !== 'ready' ? <ListStatus state={loadState} label="Meetings" rowHeight={52} onRetry={onReload} /> : null}

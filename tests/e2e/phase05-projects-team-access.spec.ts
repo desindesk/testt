@@ -38,10 +38,9 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     // 2. Navigate to Global Projects, verify compact UI, build Section + Subsection hierarchy, reorder, rename & create Project
     await openModule(page, 'projects');
     await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Active', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('projects-filter-trashed')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Projects page actions' }).click();
-    await page.getByRole('menuitem', { name: 'Add Section' }).click();
+    await page.getByTestId('add-section-open').click();
     await page.getByLabel(/^Section name/).focus();
     await page.keyboard.press('Alt+Shift+p');
     await expect(page.getByTestId('confirm-new-project')).toHaveCount(0);
@@ -50,8 +49,7 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByLabel(/^Section name/).fill('Architecture');
     await page.getByTestId('add-section-btn').click();
     await expect(page.locator('[data-testid^="hierarchy-section-"]', { hasText: 'Architecture' })).toBeVisible();
-    await page.getByRole('button', { name: 'Projects page actions' }).click();
-    await page.getByRole('menuitem', { name: 'Add Section' }).click();
+    await page.getByTestId('add-section-open').click();
     await page.getByLabel(/^Section name/).fill('Interiors');
     await page.getByTestId('add-section-btn').click();
     await expect(page.locator('[data-testid^="hierarchy-section-"]', { hasText: 'Interiors' })).toBeVisible();
@@ -258,18 +256,21 @@ test.describe('Phase 05 — Projects, My Projects, Shared Hierarchy, Team, Group
     await page.getByRole('dialog').getByRole('button', { name: 'Archive Project' }).click();
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toHaveCount(0);
 
+    await page.getByTestId('projects-view').click();
     await page.getByTestId('projects-filter-archived').click();
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toBeVisible();
     await page.getByTestId(`project-name-${museum.projectId}`).click();
     await expect(page.getByTestId('project-archived-banner')).toContainText('archived and read-only');
 
     await openModule(page, 'projects');
+    await page.getByTestId('projects-view').click();
     await page.getByTestId('projects-filter-archived').click();
     await page.getByRole('button', { name: 'More actions for Museum North' }).click();
     await page.getByRole('menuitem', { name: 'Move to Trash…' }).click();
     await expect(page.getByRole('dialog')).toContainText('The files in your storage are never deleted.');
     await page.getByRole('button', { name: 'Move to Trash' }).click();
 
+    await page.getByTestId('projects-filter-active').click();
     await page.getByTestId('projects-filter-trashed').click();
     await expect(page.getByTestId(`project-row-${museum.projectId}`)).toBeVisible();
 

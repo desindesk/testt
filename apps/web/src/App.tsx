@@ -3969,10 +3969,9 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
     asks: aiReady,
     drafts: drafts.current,
     attachFromWorkspace: () => new Promise((resolve) => setAttaching(() => resolve)),
-    suggest: async (query, inProject, signal) => {
+    suggest: async (query, signal) => {
       if (isOffline) return [];
-      const at = liveRoute.current;
-      const { evidence } = await webApiClient.queryWorkspace(query, inProject && at.view === 'project' ? at.projectId : undefined, false, signal);
+      const { evidence } = await webApiClient.queryWorkspace(query, undefined, false, signal);
       return rankResults(evidence, query).slice(0, 6).map((item) => ({
         id: item.sourceRecordId, title: item.sourceTitle ?? 'Untitled', icon: <ResultIcon item={item} />, open: () => openSearchResultRef.current(item),
         about: [kindName(item), item.projectId && item.sourceType !== 'project' ? projectNameRef.current(item.projectId) : undefined].filter(Boolean).join(' · ')
@@ -5600,7 +5599,6 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                   projectName={proj.name}
                   data={projectDashboardData}
                   isOffline={isOffline}
-                  onSubmitAskQuery={submitQuery}
                   onOpenSchedule={() =>
                     setRoute({ ...route, dashboardOpen: false, destination: 'project_schedule', item: undefined, folder: undefined })
                   }

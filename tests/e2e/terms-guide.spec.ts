@@ -79,13 +79,13 @@ test('asks for the terms once, then offers the guide and tips without blocking w
   await page.keyboard.press('Escape');
 
   // A tip shows once per page, and closing it is remembered.
-  await openModule(page, 'library');
+  await page.goto('/my-work/tasks');
   await expect(page.getByTestId('page-tip')).toBeVisible();
   await shot(page, info, '06-tip');
   await page.getByRole('button', { name: 'Close tip' }).click();
   await expect(page.getByTestId('page-tip')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId('org-library-view')).toBeVisible();
+  await expect(page.getByTestId('tasks-workspace')).toBeVisible();
   await page.waitForTimeout(500);
   await expect(page.getByTestId('page-tip')).toHaveCount(0);
 

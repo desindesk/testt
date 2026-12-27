@@ -55,7 +55,14 @@ test('Projects: Sections are offered once, the last Projects are at hand, and a 
   expect(covered).toBe(0);
   await page.keyboard.press('Escape');
 
+  // Trash is one icon and Archived is in View. Each says where it is and leads back.
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await page.getByTestId('projects-view').click();
+  await page.getByTestId('projects-filter-archived').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Archived Projects' })).toBeVisible();
+  await page.getByTestId('projects-filter-active').click();
   await page.getByTestId('projects-filter-trashed').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Trash' })).toBeVisible();
   await expect(page.getByText('Trash is empty')).toBeVisible();
   await expect(page.getByTestId('new-project-button')).toHaveCount(0);
   await expect(recent).toHaveCount(0);

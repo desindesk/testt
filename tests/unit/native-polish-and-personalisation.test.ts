@@ -114,7 +114,7 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
 
   describe('Neutral Ask/Search composer & Send icon', () => {
     it('removes rainbow dd-search classes and Ask / Search button text across all variants', () => {
-      for (const variant of ['home', 'bottom', 'dashboard'] as const) {
+      for (const variant of ['home', 'bottom'] as const) {
         const html = renderToStaticMarkup(
           React.createElement(AskSearchComposer, {
             variant,

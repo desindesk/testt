@@ -4,9 +4,10 @@ import { startOwner } from './adaptive-ui-helpers';
 test('without a connection, Schedule, Meetings, Contacts and a Board that was opened are still there to read', async ({ page, request, context }) => {
   test.setTimeout(120_000);
   await startOwner(page, request, 'offline.reader@explorer.test', 'Asha Rao', 'Offline Studio');
-  const at = (hour: number) => new Date(Date.now() + 86_400_000 + hour * 3_600_000).toISOString();
+  // Today, because tomorrow is in another week on a Sunday.
+  const at = (hour: number) => page.evaluate((h) => { const time = new Date(); time.setHours(12 + h, 0, 0, 0); return time.toISOString(); }, hour);
   const send = async (route: string, data: object) => { const made = await page.request.post(route, { data }); expect(made.status(), route).toBe(201); return made.json(); };
-  const base = { startsAt: at(0), endsAt: at(1), isAllDay: false, timezone: 'UTC', location: '', linkUrl: '', isOrgWide: false, participants: [] };
+  const base = { startsAt: await at(0), endsAt: await at(1), isAllDay: false, timezone: 'UTC', location: '', linkUrl: '', isOrgWide: false, participants: [] };
   await send('/v1/schedule', { ...base, itemKind: 'event', title: 'Slab pour' });
   await send('/v1/schedule', { ...base, itemKind: 'meeting', title: 'Kitchen review' });
   await send('/v1/contacts/people', { name: 'Ravi Mason' });

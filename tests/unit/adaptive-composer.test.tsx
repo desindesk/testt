@@ -14,8 +14,8 @@ const type = (value: string) => fireEvent.change(field(), { target: { value } })
 
 it('has one quiet hint that does not change, and sends one question for a double submit', () => {
   const onSubmit = vi.fn();
-  render(<AskSearchComposer variant="dashboard" onSubmit={onSubmit} />);
-  expect(screen.getByRole('textbox', { name: 'Ask or search this Project' }).getAttribute('placeholder')).toBe('Ask or search your workspace...');
+  render(<AskSearchComposer variant="home" onSubmit={onSubmit} />);
+  expect(screen.getByRole('textbox', { name: 'Ask or search workspace' }).getAttribute('placeholder')).toBe('Ask or search your workspace...');
   type('Plan');
   act(() => { fireEvent.submit(screen.getByRole('search')); fireEvent.submit(screen.getByRole('search')); });
   expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -47,7 +47,7 @@ it('while an answer is written the arrow is Stop, and Enter sends nothing', () =
 it('a late list of records never replaces a newer one, and a failed one leaves only the question', async () => {
   vi.useFakeTimers();
   const waiting = new Map<string, { done: (names: string[]) => void; fail: () => void; signal: AbortSignal }>();
-  const suggest: ComposerServices['suggest'] = (query, _inProject, signal) => new Promise((resolve, reject) => waiting.set(query, {
+  const suggest: ComposerServices['suggest'] = (query, signal) => new Promise((resolve, reject) => waiting.set(query, {
     signal, fail: () => reject(new Error('no')), done: (names) => resolve(names.map((name) => ({ id: name, title: name, about: 'Task', icon: null, open: () => undefined })))
   }));
   render(<ComposerServicesContext.Provider value={services({ suggest })}><AskSearchComposer variant="home" onSubmit={() => undefined} /></ComposerServicesContext.Provider>);

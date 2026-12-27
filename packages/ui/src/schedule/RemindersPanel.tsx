@@ -111,6 +111,8 @@ export const ReminderEditor: React.FC<{
 /** The Reminders tab of Schedule (UX §25.13). */
 export const RemindersPanel: React.FC<{
   reminders: { overdue: ReminderOccurrenceView[]; upcoming: ReminderOccurrenceView[]; past: ReminderOccurrenceView[] };
+  /** The list holds only what fits the words in the search field. */
+  searching?: boolean;
   loadState: ListLoadState;
   onReload?: () => void;
   canCreate: boolean;
@@ -122,7 +124,7 @@ export const RemindersPanel: React.FC<{
   /** Raised by the shell to open the form from a shortcut. */
   creating: boolean;
   onCreatingChange: (creating: boolean) => void;
-}> = ({ reminders, loadState, onReload, canCreate, isRestricted, people, projects, fixedProjectId, actions, creating, onCreatingChange }) => {
+}> = ({ reminders, searching, loadState, onReload, canCreate, isRestricted, people, projects, fixedProjectId, actions, creating, onCreatingChange }) => {
   const [editing, setEditing] = useState<ReminderOccurrenceView | null>(null);
   const [removing, setRemoving] = useState<ReminderOccurrenceView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +134,7 @@ export const RemindersPanel: React.FC<{
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
       {error ? <SemanticBanner tone="error" announce title={error} /> : null}
       {loadState !== 'ready' ? <ListStatus state={loadState} label="Reminders" onRetry={onReload} /> : null}
-      {loadState === 'ready' && total === 0 ? <EmptyState title="No reminders" description="A reminder tells you, or people you choose, at a time you set." action={canCreate && !isRestricted ? <Button variant="primary" onClick={() => onCreatingChange(true)}>New Reminder</Button> : undefined} /> : null}
+      {loadState === 'ready' && total === 0 ? searching ? <p role="status" className="cw-note">No reminder matches.</p> : <EmptyState title="No reminders" description="A reminder tells you, or people you choose, at a time you set." action={canCreate && !isRestricted ? <Button variant="primary" onClick={() => onCreatingChange(true)}>New Reminder</Button> : undefined} /> : null}
       {loadState === 'ready' ? ([['Overdue', reminders.overdue], ['Upcoming', reminders.upcoming], ['Past', reminders.past]] as const).filter(([, rows]) => rows.length).map(([label, rows]) => (
         <section key={label} aria-label={label} className="cw-list-part">
           <h3>{label} ({rows.length})</h3>

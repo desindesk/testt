@@ -383,9 +383,11 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await pinVillaBtn.click();
     await expect(page.getByRole('heading', { name: 'Residential Villa' })).toBeVisible();
 
-    // Part B: Project Dashboard cards have neutral borders (no coloured top accent lines) + the shared composer
+    // Part B: Project Dashboard cards have neutral borders (no coloured top accent lines), and no second field to ask in
     await page.getByTestId('project-dashboard-button').click();
-    await expect(page.locator('[data-testid="ask-search-composer-dashboard"] [data-testid="ask-search-send-btn"] .anticon-arrow-right')).toBeVisible();
+    await expect(page.locator('.cw-dash-section').first()).toBeVisible();
+    await expect(page.getByRole('main').locator('.cw-composer')).toHaveCount(0);
+    await expect(page.getByTestId('ai-search-pill')).toBeVisible();
     const dashBorders = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.cw-dash-section, .cw-metric-card.ant-card')];
       return cards.map((el) => {
@@ -404,22 +406,22 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     }
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '12-project-dashboard-neutral-cards.png') });
 
-    // Part C: Active / Archived / Trash segmented control uses Indigo active highlight
+    // Part C: the sidebar marks My Work, and the Projects page has no tabs for Active, Archived and Trash
     await openModule(page, 'projects');
     await page.mouse.move(0, 0);
     await expect(page.getByTestId('sidebar-my_work')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('sidebar-my_work')).toHaveCSS('background-color', SELECTED_BG);
     await expect.soft(page.getByTestId('sidebar-tasks')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    const activeTab = page.getByRole('tab', { name: /^Active( \(\d+\))?$/ });
-    const archivedTab = page.getByRole('tab', { name: /^Archived( \(\d+\))?$/ });
-    await expect(activeTab).toHaveAttribute('aria-selected', 'true');
-    // Official Ant Design tabs: the active one has the brand colour and no box.
-    await expect(activeTab).toHaveCSS('color', PRIMARY_TEXT);
-    await expect(activeTab).toHaveCSS('background-color', CLEAR);
+    // The chosen part of My Work stands out, and Archived has its own name and way back.
+    const parts = page.getByTestId('mywork-switch');
+    await expect(parts.getByRole('radio', { name: 'Projects' })).toBeChecked();
+    await expect(parts.getByRole('radio', { name: 'All' })).not.toBeChecked();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '13-projects-segmented-control.png') });
-    await archivedTab.click();
-    await expect(archivedTab).toHaveAttribute('aria-selected', 'true');
-    await expect(activeTab).toHaveAttribute('aria-selected', 'false');
+    await page.getByTestId('projects-view').click();
+    await page.getByTestId('projects-filter-archived').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Archived Projects' })).toBeVisible();
+    await page.getByTestId('projects-filter-active').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
 
     // Switch to Dark appearance -> verify Dark mode on Home & capture screenshot
     await enterWorkspace(page);

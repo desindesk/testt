@@ -98,7 +98,7 @@ test('projects and shell', async ({ page, request }) => {
   await open(page, '/projects');
   await nameOf(page, 'Beach House').click({ button: 'right' }); await item(page, 'Archive').click(); await page.getByRole('dialog').getByRole('button', { name: 'Archive Project' }).click();
   await expect(row(page, 'Beach House')).toHaveCount(0);
-  await page.getByTestId('projects-filter-archived').click(); await row(page, 'Beach House').waitFor(); await shot(page, '03-PROJECTS/22-archived');
+  await page.getByTestId('projects-view').click(); await page.getByTestId('projects-filter-archived').click(); await row(page, 'Beach House').waitFor(); await shot(page, '03-PROJECTS/22-archived');
   await page.getByTestId('projects-filter-active').click(); await nameOf(page, 'West Park').click({ button: 'right' }); await item(page, /^Move to Trash/, false).click(); await shot(page, '03-PROJECTS/24-trash-asks'); await page.getByRole('button', { name: 'Move to Trash', exact: true }).click();
   await page.getByTestId('projects-filter-trashed').click(); await row(page, 'West Park').waitFor(); await shot(page, '03-PROJECTS/23-trash');
   await nameOf(page, 'West Park').click({ button: 'right' }); await shot(page, '03-PROJECTS/24-restore-menu'); await item(page, 'Restore').click(); await expect(row(page, 'West Park')).toHaveCount(0);

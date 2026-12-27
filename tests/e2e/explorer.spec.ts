@@ -37,8 +37,6 @@ test('Projects: one hierarchy in the page, List and Gallery, and Back that retur
   const list = page.getByRole('treegrid', { name: 'Projects' });
   const villa = page.getByTestId(`project-row-${s.projectId}`);
   // A number stands only where there is something to count.
-  await expect(page.getByTestId('projects-filter-active')).toHaveText('Active (8)');
-  await expect(page.getByTestId('projects-filter-archived')).toHaveText('Archived');
   // Two Subsections have the same name and stay apart.
   await expect(list.getByText('Residential', { exact: true })).toHaveCount(2);
   await expect(page.getByTestId(`hierarchy-section-${s.sections.Architecture}`)).toContainText('(4)');

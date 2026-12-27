@@ -55,7 +55,7 @@ test('My Work has three views with one switch, and the search of the header filt
   // Where a page has no list of its own, the same field looks everything up. It never asks the AI service.
   let asked = 0;
   page.on('request', (r) => { if (r.url().endsWith('/v1/search/ask')) asked += 1; });
-  await page.goto('/my-work/schedule');
+  await page.goto(`/projects/${s.projectId}/dashboard`);
   await search(page).fill('Market Hall');
   await search(page).press('Enter');
   await expect(page.getByTestId('ai-search-window')).toContainText('Market Hall');

@@ -118,8 +118,10 @@ test.describe('Creative Work OS — Phase 01 Full-Stack Auth, Pre-Home, Invitati
     // The tabs stay, so the way back is where it always is (UX-118).
     await expect(page.getByRole('navigation', { name: 'Project destinations' })).toBeVisible();
     await expect(page.getByTestId('project-dashboard-button')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('textbox', { name: 'Ask or search this Project' })).toBeVisible();
-    const dashSearch = page.getByRole('search').getByRole('textbox');
+    // No field of its own on the Dashboard: the button opens the one window, and it asks about this Project.
+    await expect(page.locator('main .cw-composer')).toHaveCount(0);
+    await page.getByTestId('ai-search-pill').click();
+    const dashSearch = page.getByTestId('ask-search-composer-bottom').getByRole('textbox');
     await expect(dashSearch).toHaveCount(1);
     await dashSearch.fill('materials');
     await dashSearch.press('Enter');
