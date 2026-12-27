@@ -1,3 +1,4 @@
+import { isClosedFile, openFiles } from '../../common/files/open-files';
 import { Body, Controller, Delete, Get, Injectable, Module, Param, Post, Put, UseGuards } from '@nestjs/common';
 import crypto from 'node:crypto';
 import { z } from 'zod';
@@ -42,7 +43,7 @@ export class MyWorkBoundaryService {
   ) {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Restricted mode disables new Board writes');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so Boards cannot be changed.');
     }
     const boardId = crypto.randomUUID();
     await this.db.query(
@@ -135,18 +136,19 @@ export class MyWorkBoundaryService {
         project_id: string | null;
         label: string;
         disconnected_at: string | null;
+        private_to: string | null;
       }>(
-        `SELECT si.project_id,
+        `SELECT si.project_id, CASE WHEN si.section_scope = 'personal_workspace' THEN (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = si.connection_id) END AS private_to,
                 COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label,
                 si.disconnected_at::text
-           FROM source_inclusions si
+           FROM ${openFiles(auth)} si
            JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
           WHERE si.id = $1 AND si.org_id = $2`,
         [input.targetId, actor.orgId]
       );
       const inc = incRes.rows[0];
-      if (!inc) {
-        throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      if (!inc || (inc.private_to && inc.private_to !== actor.accountId)) {
+        throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
       }
       if (inc.disconnected_at !== null) {
         throw new DomainError('PRECONDITION_FAILED', 'Cannot create Pin for disconnected source');
@@ -191,7 +193,7 @@ export class MyWorkBoundaryService {
         targetId: input.targetId
       });
       if (!placementCheck.allowed) {
-        throw new DomainError('CONFLICT', 'Item is already placed in this Board section');
+        throw new DomainError('CONFLICT', 'This item is on the Board already.');
       }
 
       const id = crypto.randomUUID();
@@ -221,7 +223,7 @@ export class MyWorkBoundaryService {
   async setPin(auth: AuthenticatedRequestContext, input: SetUserPinRequest) {
     const actor = this.policy.toActorContext(auth);
     if (auth.activeMembership!.orgLifecycle === 'restricted') {
-      throw new DomainError('RESTRICTED_READ_ONLY', 'Restricted mode disables new Pins');
+      throw new DomainError('RESTRICTED_READ_ONLY', 'This Organisation is read-only, so nothing new can be pinned.');
     }
     let projectId = input.projectId ?? (input.targetKind === 'project' ? input.targetId : undefined);
     let labelSnapshot: string = input.targetKind;
@@ -230,18 +232,19 @@ export class MyWorkBoundaryService {
         project_id: string | null;
         label: string;
         disconnected_at: string | null;
+        private_to: string | null;
       }>(
-        `SELECT si.project_id,
+        `SELECT si.project_id, CASE WHEN si.section_scope = 'personal_workspace' THEN (SELECT sc.owner_account_id FROM storage_connections sc WHERE sc.id = si.connection_id) END AS private_to,
                 COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label,
                 si.disconnected_at::text
-           FROM source_inclusions si
+           FROM ${openFiles(auth)} si
            JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
           WHERE si.id = $1 AND si.org_id = $2`,
         [input.targetId, actor.orgId]
       );
       const inc = incRes.rows[0];
-      if (!inc) {
-        throw new DomainError('NOT_FOUND', 'Source inclusion not found');
+      if (!inc || (inc.private_to && inc.private_to !== actor.accountId)) {
+        throw new DomainError('NOT_FOUND', 'This file is no longer listed here.');
       }
       if (inc.disconnected_at !== null) {
         throw new DomainError('PRECONDITION_FAILED', 'Cannot create Pin for disconnected source');
@@ -290,7 +293,7 @@ export class MyWorkBoundaryService {
            ON up.target_kind = 'source_inclusion' AND si.id = up.target_id AND si.org_id = up.org_id
          LEFT JOIN storage_connections sc
            ON si.connection_id = sc.id AND sc.org_id = up.org_id
-        WHERE up.org_id = $1 AND up.owner_account_id = $2
+        WHERE up.org_id = $1 AND up.owner_account_id = $2 AND NOT ${isClosedFile(auth, 'up.target_id')}
         ORDER BY up.created_at DESC`,
       [actor.orgId, actor.accountId]
     );

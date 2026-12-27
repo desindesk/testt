@@ -1,3 +1,4 @@
+import { isClosedFile, openFiles } from '../../common/files/open-files';
 import { Body, Controller, Get, HttpCode, HttpStatus, Injectable, Module, Param, Post, Query, UseGuards } from '@nestjs/common';
 import crypto from 'node:crypto';
 import { z } from 'zod';
@@ -1946,11 +1947,13 @@ export class SyncService {
       project_id: string | null;
       section_scope: string;
     }>(
-      `SELECT id, project_id, section_scope FROM source_inclusions WHERE id = $1 AND org_id = $2`,
-      [op.recordId, actor.orgId]
+      // A Workspace file of another person is as good as missing.
+      `SELECT si.id, si.project_id, si.section_scope FROM ${openFiles(auth)} si JOIN storage_connections sc ON sc.id = si.connection_id
+        WHERE si.id = $1 AND si.org_id = $2 AND (si.project_id IS NOT NULL OR si.section_scope = 'organisation_library' OR sc.owner_account_id = $3)`,
+      [op.recordId, actor.orgId, actor.accountId]
     );
     const inc = incRes.rows[0];
-    if (!inc) {
+    if (!inc || (inc.section_scope === 'organisation_library' && actor.role === 'member')) {
       return {
         opId: op.opId,
         status: 'permanent_validation_failure',
@@ -2057,8 +2060,8 @@ export class SyncService {
       };
       await tx.query(
         `INSERT INTO section_file_contexts (
-           org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now())
+           org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at, updated_by_account_id
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now(), $9)
          ON CONFLICT (inclusion_id) DO UPDATE SET
            description = EXCLUDED.description,
            stage = EXCLUDED.stage,
@@ -2066,7 +2069,7 @@ export class SyncService {
            reference_number = EXCLUDED.reference_number,
            row_revision = EXCLUDED.row_revision,
            field_revisions = EXCLUDED.field_revisions,
-           updated_at = now()`,
+           updated_at = now(), updated_by_account_id = EXCLUDED.updated_by_account_id`,
         [
           actor.orgId,
           op.recordId,
@@ -2075,7 +2078,8 @@ export class SyncService {
           resolvedState.progress,
           resolvedState.referenceNumber,
           nextRev,
-          JSON.stringify(resolvedState.fieldRevisions)
+          JSON.stringify(resolvedState.fieldRevisions),
+          actor.accountId
         ]
       );
       return {
@@ -2141,8 +2145,8 @@ export class SyncService {
     const merged = mergeRes.mergedState;
     await tx.query(
       `INSERT INTO section_file_contexts (
-         org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now())
+         org_id, inclusion_id, description, stage, progress, reference_number, row_revision, field_revisions, updated_at, updated_by_account_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now(), $9)
        ON CONFLICT (inclusion_id) DO UPDATE SET
          description = EXCLUDED.description,
          stage = EXCLUDED.stage,
@@ -2150,7 +2154,7 @@ export class SyncService {
          reference_number = EXCLUDED.reference_number,
          row_revision = EXCLUDED.row_revision,
          field_revisions = EXCLUDED.field_revisions,
-         updated_at = now()`,
+         updated_at = now(), updated_by_account_id = EXCLUDED.updated_by_account_id`,
       [
         actor.orgId,
         op.recordId,
@@ -2159,7 +2163,8 @@ export class SyncService {
         merged.progress,
         merged.referenceNumber,
         nextRev,
-        JSON.stringify(merged.fieldRevisions)
+        JSON.stringify(merged.fieldRevisions),
+        actor.accountId
       ]
     );
     return {
@@ -2226,7 +2231,8 @@ export class SyncService {
         WHERE org_id = $1
           AND seq > $2
           AND (stream_scope = 'org_shared' OR owner_account_id = $3)
-        ORDER BY seq ASC
+        -- With the table named, or the text of the answer is sorted: 1, 10, 100, 2. A page then skips changes for good.
+        ORDER BY sync_change_log.seq ASC
         LIMIT $4`,
       [actor.orgId, sinceSeq, actor.accountId, limit + 1]
     );
@@ -2460,7 +2466,7 @@ export class SyncService {
       `SELECT id, board_id, section_name, target_kind, target_id, project_id, label_snapshot,
               status, unavailable_reason, row_revision::text, sort_order
          FROM board_placements
-        WHERE org_id = $1 AND owner_account_id = $2
+        WHERE org_id = $1 AND owner_account_id = $2 AND NOT ${isClosedFile(auth, 'target_id')}
         ORDER BY section_name ASC, sort_order ASC`,
       [actor.orgId, actor.accountId]
     );
@@ -2491,7 +2497,7 @@ export class SyncService {
       created_at: string;
     }>(
       `SELECT id, target_kind, target_id, project_id, label_snapshot, created_at::text
-         FROM user_pins WHERE org_id = $1 AND owner_account_id = $2 ORDER BY created_at DESC`,
+         FROM user_pins WHERE org_id = $1 AND owner_account_id = $2 AND NOT ${isClosedFile(auth, 'target_id')} ORDER BY created_at DESC`,
       [actor.orgId, actor.accountId]
     );
 
@@ -2625,7 +2631,7 @@ export class SyncService {
       }
       const conflict = cRes.rows[0]!;
       if (conflict.status !== 'open') {
-        throw new DomainError('CONFLICT', 'Conflict has already been resolved');
+        throw new DomainError('CONFLICT', 'This was decided already.');
       }
       if (conflict.record_kind === 'task') {
         // Applying a local version is authorised field by field in handleTaskOperation.

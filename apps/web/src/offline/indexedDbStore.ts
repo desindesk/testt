@@ -122,12 +122,13 @@ export interface BrowserPersistenceDiagnostics {
 }
 
 const DB_NAME = 'cwos_browser_offline_v1';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_RECORDS = 'local_records_v2';
 const STORE_PENDING_OPS = 'pending_ops_v2';
 const STORE_CONFLICTS = 'sync_conflicts_v3';
 const STORE_QUARANTINE = 'quarantine_v3';
 const STORE_META = 'sync_meta_v3';
+const STORE_SEEN = 'last_seen_v4';
 
 /**
  * The active device-local cache scope. It is only populated after an authenticated
@@ -200,6 +201,9 @@ function openBrowserDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_META)) {
         db.createObjectStore(STORE_META, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STORE_SEEN)) {
+        db.createObjectStore(STORE_SEEN, { keyPath: 'key' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -637,7 +641,7 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
 }): Promise<{ requeued: boolean; opId: string }> {
   const scope = requireScope();
   if (params.orgLifecycle !== 'active') {
-    throw new Error(`Cannot retry quarantined edit while organisation is ${params.orgLifecycle}.`);
+    throw new Error('This Organisation is read-only now, so the change cannot be sent.');
   }
   const db = await openBrowserDb();
   const nowIso = new Date().toISOString();
@@ -653,7 +657,7 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
       qReq.onsuccess = () => {
         const q = qReq.result as BrowserQuarantineRecord | undefined;
         if (!q || q.accountId !== scope.accountId || q.orgId !== scope.orgId) {
-          reject(new Error('Quarantined item not found for active session.'));
+          reject(new Error('This change is not on this device any more.'));
           return;
         }
         const opReq = opStore.get(params.opId);
@@ -661,11 +665,11 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
           const op = opReq.result as BrowserPendingOperation | undefined;
           const env = op?.envelope;
           if (!op || !env) {
-            reject(new Error('Original operation envelope missing; cannot resubmit safely.'));
+            reject(new Error('This change cannot be sent again. Make it once more.'));
             return;
           }
           if (env.activationGeneration !== (scope.activationGeneration ?? 1)) {
-            reject(new Error('Membership generation changed; stale draft remains quarantined.'));
+            reject(new Error('You left this Organisation and came back since then, so the change cannot be sent. Make it once more.'));
             return;
           }
           const targetProjectId =
@@ -680,7 +684,7 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
             effectiveAccess !== 'edit' &&
             effectiveAccess !== 'full'
           ) {
-            reject(new Error('Project Edit or Full Access required before resubmitting held draft.'));
+            reject(new Error('You need Edit or Full Access in this Project to send this.'));
             return;
           }
           op.state = 'pending_local';
@@ -710,7 +714,7 @@ export async function retryBrowserQuarantinedOpIfPermitted(params: {
         };
       };
       tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error('Quarantine retry failed'));
+      tx.onerror = () => reject(tx.error ?? new Error('The change could not be sent. Try again.'));
     });
     return { requeued: true, opId: params.opId };
   } finally {
@@ -793,6 +797,8 @@ export async function applyBrowserBootstrapSnapshot(
       );
 
       const snapshotTaskIds = new Set((snapshot.tasks ?? []).map((t) => t.id));
+      // The server cannot name a Task it was not sent yet. A change to one that is new here goes the way of its creation.
+      const newTaskIds = new Set(scopedOps.filter((o) => o.envelope?.operationType === 'task_create').map((o) => o.recordId));
       const activePendingRecordIds = new Set<string>();
       for (const op of scopedOps) {
         const projectPermitted =
@@ -800,7 +806,7 @@ export async function applyBrowserBootstrapSnapshot(
         const isTask = op.envelope?.recordKind === 'task';
         const permitted = isTask
           ? snapshotTaskIds.has(op.recordId) ||
-            (op.envelope?.operationType === 'task_create' && (op.projectId === '' || projectPermitted))
+            (newTaskIds.has(op.recordId) && (op.projectId === '' || projectPermitted))
           : projectPermitted;
         if (!permitted) {
           // Keep the held Task edit itself so a later permitted retry can still send it.
@@ -812,7 +818,7 @@ export async function applyBrowserBootstrapSnapshot(
             orgId: scope.orgId,
             recordKind: op.envelope?.recordKind ?? 'record',
             recordId: op.recordId,
-            reason: isTask ? 'This Task is no longer available to you' : 'Project access revoked or Project trashed',
+            reason: isTask ? 'This Task is no longer available to you' : 'You can no longer change this Project, or it is in the Trash.',
             quarantinedAt: nowIso
           } satisfies BrowserQuarantineRecord);
         } else {
@@ -1158,6 +1164,36 @@ export async function removeBrowserTask(taskId: string): Promise<void> {
   db.close();
 }
 
+/** The last answers of the server, by address. See lastSeen.ts. */
+const inSeen = async <T,>(mode: IDBTransactionMode, work: (store: IDBObjectStore, scope: BrowserOfflineScope) => IDBRequest<T>): Promise<T> => {
+  const scope = requireScope(), db = await openBrowserDb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(STORE_SEEN, mode), request = work(tx.objectStore(STORE_SEEN), scope);
+      tx.oncomplete = () => resolve(request.result);
+      tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('The page could not be kept on this device'));
+    });
+  } finally {
+    db.close();
+  }
+};
+const SEEN_AT_MOST = 400;
+export const lastSeenStore = {
+  read: async (url: string) => (await inSeen('readonly', (store, scope) => store.get(scopedKey(scope, url)) as IDBRequest<{ url: string; body: string; seenAt: string } | undefined>)) ?? null,
+  async write(seen: { url: string; body: string; seenAt: string }) {
+    await inSeen('readwrite', (store, scope) => store.put({ ...seen, key: scopedKey(scope, seen.url) }));
+    if ((await inSeen('readonly', (store) => store.count())) <= SEEN_AT_MOST) return;
+    const all = await inSeen('readonly', (store) => store.getAll() as IDBRequest<Array<{ key: string; seenAt: string }>>);
+    const old = all.sort((a, b) => (a.seenAt < b.seenAt ? 1 : -1)).slice(SEEN_AT_MOST - 50);
+    await inSeen('readwrite', (store) => old.reduce<IDBRequest>((_, one) => store.delete(one.key), store.count()));
+  },
+  async forget(match: (url: string) => boolean) {
+    const scope = requireScope(), start = scopedKey(scope, '');
+    const keys = (await inSeen('readonly', (store) => store.getAllKeys())).map(String).filter((key) => key.startsWith(start) && match(key.slice(start.length)));
+    await inSeen('readwrite', (store) => keys.reduce<IDBRequest>((_, key) => store.delete(key), store.count()));
+  }
+};
+
 export async function clearBrowserOfflineDataOnSignOut(): Promise<void> {
   clearChatOnSignOut();
   const db = await openBrowserDb();
@@ -1166,7 +1202,8 @@ export async function clearBrowserOfflineDataOnSignOut(): Promise<void> {
     STORE_PENDING_OPS,
     STORE_CONFLICTS,
     STORE_QUARANTINE,
-    STORE_META
+    STORE_META,
+    STORE_SEEN
   ].filter((name) => db.objectStoreNames.contains(name));
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(stores, 'readwrite');

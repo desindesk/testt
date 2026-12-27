@@ -103,6 +103,22 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  *
  * Every method takes the caller's executor: work inside a transaction must never touch the pool.
  */
+interface TaskNotice {
+  orgId: string;
+  membershipId: string;
+  accountId: string;
+  category: TaskNotificationCategory;
+  dedupeKey: string;
+  title: string;
+  body: string;
+  targetKind: string;
+  targetId: string | null;
+  metadata: Record<string, unknown>;
+}
+
+/** Notices held back, by account, while several Tasks change together. */
+export type TaskNoticeDigest = Map<string, TaskNotice[]>;
+
 @Injectable()
 export class TaskCoreService {
   constructor(
@@ -293,6 +309,14 @@ export class TaskCoreService {
     const actor = this.requireMember(auth);
     const row = await this.loadRow(executor ?? this.db.db, actor.orgId, taskId);
     return row ? ((await this.hydrate(executor, auth, [row]))[0] ?? null) : null;
+  }
+
+  /** The active Tasks among these that the caller may see. */
+  async listVisibleByIds(auth: AuthenticatedRequestContext, taskIds: readonly string[]): Promise<TaskSummaryRecord[]> {
+    if (!taskIds.length) return [];
+    const actor = this.requireMember(auth);
+    const res = await this.db.query<TaskRow>(`${TASK_SELECT} WHERE t.org_id = $1 AND t.id = ANY($2::uuid[]) AND t.lifecycle = 'active'`, [actor.orgId, taskIds]);
+    return this.hydrate(null, auth, res.rows);
   }
 
   async listMyWork(auth: AuthenticatedRequestContext, lifecycle: 'active' | 'trashed') {
@@ -574,7 +598,8 @@ export class TaskCoreService {
     tx: SqlExecutor,
     auth: AuthenticatedRequestContext,
     row: TaskRow,
-    patch: TaskPatch
+    patch: TaskPatch,
+    digest?: TaskNoticeDigest
   ): Promise<TaskSummaryRecord | null> {
     const actor = this.requireWritableMember(auth);
     const before = (await this.hydrate(tx, auth, [row]))[0];
@@ -698,7 +723,7 @@ export class TaskCoreService {
       before: new Set(before.effectiveAssignees.map((a) => a.accountId)),
       after: afterAudience,
       assigneesChanged: membersChange || teamsChange
-    });
+    }, digest);
     return (await this.hydrate(tx, auth, [after]))[0] ?? null;
   }
 
@@ -996,7 +1021,8 @@ export class TaskCoreService {
       dedupeSuffix: string;
       directAccountIds?: readonly string[];
       alreadyNotified?: ReadonlySet<string>;
-    }
+    },
+    digest?: TaskNoticeDigest
   ): Promise<Set<string>> {
     const followers = new Set<string>();
     const unfollowed: string[] = [];
@@ -1029,7 +1055,7 @@ export class TaskCoreService {
             Array.from(await this.memberPermissions(tx, row, recipients), ([id, m]) => [id, m.membershipId])
           );
     for (const [accountId, membershipId] of permitted) {
-      await this.insertNotification(tx, {
+      const notice: TaskNotice = {
         orgId: row.org_id,
         membershipId,
         accountId,
@@ -1040,7 +1066,9 @@ export class TaskCoreService {
         targetKind: 'task',
         targetId: row.id,
         metadata: { event: event.event }
-      });
+      };
+      if (digest) digest.set(accountId, [...(digest.get(accountId) ?? []), notice]);
+      else await this.insertNotification(tx, notice);
     }
     return new Set(permitted.keys());
   }
@@ -1078,7 +1106,8 @@ export class TaskCoreService {
     actorAccountId: string,
     before: TaskRow,
     after: TaskRow,
-    assignees: { before: ReadonlySet<string>; after: ReadonlySet<string>; assigneesChanged: boolean }
+    assignees: { before: ReadonlySet<string>; after: ReadonlySet<string>; assigneesChanged: boolean },
+    digest?: TaskNoticeDigest
   ) {
     const rev = after.row_revision;
     const added = await this.notify(tx, after, {
@@ -1089,7 +1118,7 @@ export class TaskCoreService {
       body: 'You were assigned to this Task.',
       dedupeSuffix: `assigned:${rev}`,
       directAccountIds: Array.from(assignees.after).filter((id) => !assignees.before.has(id))
-    });
+    }, digest);
     const removed = await this.notify(tx, after, {
       actorAccountId,
       category: 'task_assignment',
@@ -1098,7 +1127,7 @@ export class TaskCoreService {
       body: 'You are no longer assigned to this Task.',
       dedupeSuffix: `unassigned:${rev}`,
       directAccountIds: Array.from(assignees.before).filter((id) => !assignees.after.has(id))
-    });
+    }, digest);
 
     const changes: string[] = [];
     if (after.status !== before.status) {
@@ -1125,24 +1154,30 @@ export class TaskCoreService {
       body: changes.join(' '),
       dedupeSuffix: `changed:${rev}`,
       alreadyNotified: new Set([...added, ...removed])
-    });
+    }, digest);
   }
 
-  private async insertNotification(
-    tx: SqlExecutor,
-    n: {
-      orgId: string;
-      membershipId: string;
-      accountId: string;
-      category: TaskNotificationCategory;
-      dedupeKey: string;
-      title: string;
-      body: string;
-      targetKind: string;
-      targetId: string | null;
-      metadata: Record<string, unknown>;
+  /** Tells each person once about Tasks changed together. The summary counts Tasks and names none. */
+  async sendDigest(tx: SqlExecutor, digest: TaskNoticeDigest, key: string) {
+    for (const notices of digest.values()) {
+      const first = notices[0]!;
+      if (notices.length === 1) {
+        await this.insertNotification(tx, first);
+        continue;
+      }
+      const assigned = notices.filter((n) => n.metadata.event === 'assigned').length;
+      await this.personalNotify.send(tx, {
+        orgId: first.orgId, membershipId: first.membershipId, accountId: first.accountId,
+        category: assigned ? 'task_assignment' : 'task_activity',
+        dedupeKey: `tasks:${key}`,
+        title: assigned === notices.length ? `${assigned} Tasks assigned to you` : `${notices.length} Tasks updated`,
+        body: assigned && assigned !== notices.length ? `${assigned} of them are now assigned to you.` : 'Open Tasks to see them.',
+        targetKind: 'my_work_tasks'
+      });
     }
-  ) {
+  }
+
+  private async insertNotification(tx: SqlExecutor, n: TaskNotice) {
     // project_id stays null: Task alerts follow Task authority, which can exist without Project access.
     const { notificationId } = await this.personalNotify.send(tx, n);
     if (!notificationId) return;

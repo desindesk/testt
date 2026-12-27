@@ -194,6 +194,17 @@ describe('Phase 17 Integration — Project Dashboard API', () => {
     expect(dash.workSpace.totalFiles).toBe(2);
     expect(count('In Progress')).toBe(1);
     expect(count('Not set')).toBe(1);
-    expect(dash.workSpace.stageBuckets).toEqual([{ label: 'Not set', count: 2 }]);
+    expect(dash.workSpace.stageBuckets).toEqual([{ label: 'Not set', count: 2, position: 0 }]);
+
+    // Stages stand in the studio's order whichever file comes first, and a renamed one stays one Stage.
+    await post('/v1/sources/orgs/stages', { stages: ['Concept', 'Design', 'Tender'].map((label, sortOrder) => ({ label, sortOrder, isActive: true })) });
+    const give = async (name: string, stage?: string) => {
+      const id = await include(await identity(name, `nas:p17-${name}`, false), false, '', '', false);
+      if (stage) expect((await req(`/v1/sources/inclusions/${id}/metadata`, { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ stage }) })).status).toBeLessThan(300);
+    };
+    await give('t.pdf', 'Tender'); await give('c.pdf', 'Concept'); await give('t2.pdf', 'Tender');
+    await db.query(`UPDATE org_work_space_stages SET label = 'Bidding', previous_labels = ARRAY['Tender'] WHERE org_id = $1 AND label = 'Tender'`, [owner.orgId]);
+    const again = (await (await req(`/v1/projects/${projectId}/dashboard`, { headers: owner.headers })).json()) as typeof dash;
+    expect(again.workSpace.stageBuckets).toEqual([{ label: 'Concept', count: 1, position: 0 }, { label: 'Bidding', count: 2, position: 2 }, { label: 'Not set', count: 2, position: 3 }]);
   });
 });

@@ -41,6 +41,19 @@ async function main() {
     { codeChallenge: string; sub: string; email: string; emailVerified: boolean; name: string }
   >();
 
+  /** Stands in for the AI service. Off unless a test turns it on, so every other test sees an app without AI. */
+  const ai = { on: false, delayMs: 0, answer: '', fail: false, last: '' };
+  const openAiOptions = {
+    get apiKey() { return ai.on ? 'e2e-stand-in' : undefined; },
+    fetchImpl: (async (_url: unknown, init?: RequestInit) => {
+      ai.last = String(init?.body ?? '');
+      await new Promise((done) => setTimeout(done, ai.delayMs));
+      if (ai.fail) return new Response('{}', { status: 503 });
+      const source = /sourceRecordId=\\?"([^"\\]+)\\?" sourceVersion=\\?"([^"\\]+)/.exec(ai.last);
+      return new Response(JSON.stringify({ output_text: ai.answer.replace('{source}', source ? `[source:${source[1]}@${source[2]}]` : ''), usage: { input_tokens: 10, output_tokens: 5 } }), { status: 200 });
+    }) as typeof fetch
+  };
+
   let oidcBaseUrl = '';
   let nextOAuthPersona = {
     sub: 'google-oauth2|e2e-google-1',
@@ -114,6 +127,12 @@ async function main() {
       nextOAuthPersona = { ...nextOAuthPersona, ...(body as Partial<typeof nextOAuthPersona>) };
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (reqUrl.pathname === '/__test/ai') {
+      if (req.method === 'POST') Object.assign(ai, body);
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(ai));
       return;
     }
 
@@ -325,6 +344,7 @@ async function main() {
       storageDir: path.join(os.tmpdir(), `cwos-e2e-chat-${process.pid}`),
       encryptionKey: crypto.randomBytes(32).toString('base64')
     },
+    openAiOptions,
     auth0Options: {
       domain: `127.0.0.1:${oidcAddr.port}`,
       clientId: auth0ClientId,

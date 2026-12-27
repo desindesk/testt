@@ -1,7 +1,7 @@
 import { OrganisationLifecycle, OrganisationRole } from '../types';
 
 export type AuthEntryIntent = 'signin' | 'signup';
-export type AuthEntryMethod = 'google' | 'microsoft' | 'email';
+export type AuthEntryMethod = 'google' | 'microsoft' | 'apple' | 'email';
 
 export type PreHomeRouteDestination =
   | 'entry'
@@ -17,6 +17,7 @@ export type PreHomeRouteDestination =
 
 const ALLOWED_DEEP_LINK_PREFIXES = [
   '/home',
+  '/workspace',
   '/my-work',
   '/projects',
   '/chat',

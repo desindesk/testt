@@ -129,7 +129,7 @@ export function InlineStageEditor({ mode, configuration, onClose, onDraftChange 
       {loadState === 'error' ? (
         <>
           <p role="alert">Stages could not be loaded.</p>
-          <Button size="sm" onClick={() => { setLoadState('loading'); setAttempt((n) => n + 1); }}>Try again</Button>
+          <Button onClick={() => { setLoadState('loading'); setAttempt((n) => n + 1); }}>Try again</Button>
         </>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
@@ -159,16 +159,16 @@ export function InlineStageEditor({ mode, configuration, onClose, onDraftChange 
             >
               <span title="Drag to reorder"><DragHandleIcon /></span>
               <span className="cw-inline-stage-name" data-inactive={!stage.isActive}>{stage.label}{stage.isActive ? '' : ' (Inactive)'}</span>
-              <Button size="sm" variant="ghost" aria-label={`Move ${stage.label} up`} title="Move up" disabled={saving || index === 0} onClick={() => move(index, -1)}><ChevronUp size={12} /></Button>
-              <Button size="sm" variant="ghost" aria-label={`Move ${stage.label} down`} title="Move down" disabled={saving || index === stages.length - 1} onClick={() => move(index, 1)}><ChevronDown size={12} /></Button>
+              <Button variant="ghost" aria-label={`Move ${stage.label} up`} title="Move up" disabled={saving || index === 0} onClick={() => move(index, -1)}><ChevronUp size={12} /></Button>
+              <Button variant="ghost" aria-label={`Move ${stage.label} down`} title="Move down" disabled={saving || index === stages.length - 1} onClick={() => move(index, 1)}><ChevronDown size={12} /></Button>
               {stage.id ? (
-                <Button size="sm" variant="ghost" aria-label={`Rename Stage ${stage.label}`} disabled={saving || renameBlocked}
+                <Button variant="ghost" aria-label={`Rename Stage ${stage.label}`} disabled={saving || renameBlocked}
                   title={renameBlocked ? 'Save or cancel your other changes first' : 'Rename'}
                   onClick={() => { setError(''); setRenaming({ id: stage.id!, expectedLabel: stage.label, label: stage.label }); }}>
                   <EditIcon />
                 </Button>
               ) : null}
-              <Button size="sm" variant="ghost" disabled={saving} aria-label={`${stage.isActive ? 'Deactivate' : 'Reactivate'} ${stage.label}`}
+              <Button variant="ghost" disabled={saving} aria-label={`${stage.isActive ? 'Deactivate' : 'Reactivate'} ${stage.label}`}
                 title={stage.isActive ? 'Stop offering this Stage. Files that use it keep it.' : 'Offer this Stage again'}
                 onClick={() => {
                   setDirty(true);
@@ -182,24 +182,24 @@ export function InlineStageEditor({ mode, configuration, onClose, onDraftChange 
         <form onSubmit={(event) => { event.preventDefault(); rename(); }}>
           <Input autoFocus aria-label="New Stage name" maxLength={80} value={renaming.label} disabled={saving}
             onChange={(event) => setRenaming({ ...renaming, label: event.target.value })} />
-          <Button type="submit" size="sm" disabled={saving}>{saving ? <LoadingSpinner size={12} label="Saving" /> : 'Rename'}</Button>
-          <Button size="sm" variant="ghost" disabled={saving} onClick={() => { setRenaming(null); setError(''); }}>Cancel</Button>
+          <Button type="submit" disabled={saving}>{saving ? <LoadingSpinner size={12} label="Saving" /> : 'Rename'}</Button>
+          <Button variant="ghost" disabled={saving} onClick={() => { setRenaming(null); setError(''); }}>Cancel</Button>
         </form>
       ) : null}
       {loaded && !renaming ? (
         <form onSubmit={(event) => { event.preventDefault(); add(); }}>
           <Input ref={(field) => { input.current = field?.input ?? null; }} aria-label="Stage name" maxLength={80} value={label} disabled={saving}
             aria-invalid={Boolean(error)} onChange={(event) => { setLabel(event.target.value); setError(''); }} placeholder="Stage name" />
-          <Button type="submit" size="sm" variant={mode === 'add' ? 'primary' : 'secondary'} disabled={saving}>
+          <Button type="submit" variant={mode === 'add' ? 'primary' : 'secondary'} disabled={saving}>
             {saving && mode === 'add' ? <LoadingSpinner size={12} label="Saving" /> : 'Add'}
           </Button>
-          {mode === 'add' ? <Button size="sm" variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button> : null}
+          {mode === 'add' ? <Button variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button> : null}
         </form>
       ) : null}
       {!renaming && (mode === 'configure' || !loaded) ? <div className="cw-inline-stage-actions">
-        <Button size="sm" variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button>
+        <Button variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button>
         {mode === 'configure' ? (
-          <Button variant="primary" size="sm" disabled={!loaded || saving}
+          <Button variant="primary" disabled={!loaded || saving}
             onClick={() => {
               const next = label.trim() ? withNewStage() : stages;
               if (next) void save(next);

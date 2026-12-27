@@ -134,7 +134,7 @@ describe('Electron Renderer, Preload & IPC Security Boundaries (§40)', () => {
           sectionScope: 'work_space'
         }
       )
-    ).rejects.toThrow(/Invalid or consumed source selection capability token/);
+    ).rejects.toThrow(/Choose the file or folder again/);
 
     const ticket = (await broker.dispatch(
       DESKTOP_IPC_CHANNELS.SELECT_SOURCE_FOLDER,
@@ -179,7 +179,7 @@ describe('Electron Renderer, Preload & IPC Security Boundaries (§40)', () => {
           collisionPolicy: 'keep_both'
         }
       )
-    ).rejects.toThrow(/Requires Project Edit or Full Access|Storage structural operation requires Project Edit or Full Access/i);
+    ).rejects.toThrow(/You need Edit or Full Access in this Project/i);
 
     // Revoke Project access completely: OPEN_VERIFIED_SOURCE also fails closed!
     store.applyRedactionDirective('project', contextId, 'access_revoked');
@@ -189,7 +189,7 @@ describe('Electron Renderer, Preload & IPC Security Boundaries (§40)', () => {
         { senderOriginUrl: trustedOrigin },
         { sourceIdentityId: sampleIdentityId, contextId }
       )
-    ).rejects.toThrow(/No Project access/i);
+    ).rejects.toThrow(/You cannot open this Project/i);
 
     // Grant Edit access: create_folder works, delete_from_storage STILL blocked (requires Full Access)
     store.upsertProjectAccessSnapshots([
@@ -236,7 +236,7 @@ describe('Electron Renderer, Preload & IPC Security Boundaries (§40)', () => {
         { senderOriginUrl: trustedOrigin },
         { preparedActionId: prepared.preparedActionId, confirmationId: prepared.confirmationId }
       )
-    ).rejects.toThrow(/already been consumed/);
+    ).rejects.toThrow(/was done already/);
 
     store.close();
     await fs.rm(tmpDir, { recursive: true, force: true });

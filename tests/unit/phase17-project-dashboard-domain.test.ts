@@ -74,5 +74,9 @@ describe('Phase 17 Domain — Project Dashboard', () => {
     ]);
     expect(attn).toHaveLength(1);
     expect(attn[0]?.kind).toBe('unsent_invitation');
+    expect(computeDashboardNeedsAttention([
+      { id: '3', title: 'Site visit', status: 'scheduled', lifecycle: 'active', hasPendingSend: false, review: 'organiser_left' },
+      { id: '4', title: 'Off', status: 'cancelled', lifecycle: 'active', hasPendingSend: false, review: 'people_left' }
+    ]).map((one) => [one.kind, one.targetId])).toEqual([['someone_left', '3']]);
   });
 });

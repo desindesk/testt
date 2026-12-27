@@ -1,3 +1,4 @@
+import { linkTo, pageOfLink } from '@cwos/ui';
 import { CHAT_OUTBOX_PREFIX } from './chatStorage';
 import { mergeRequests } from './mergeRequests';
 import type { ChatAttachment, ChatCapabilities, ChatConversation, ChatMessage, ChatParticipant, ChatRealtimeEvent, ChatReferenceKind } from '@cwos/domain';
@@ -238,7 +239,7 @@ export function createChatClient(accountId: string, orgId: string) {
     discardUpload: async (id) => { await apiFetch(`${ROOT}/attachments/${id}`, { method: 'DELETE' }); },
     attachmentUrl: (id) => `${ROOT}/attachments/${id}`,
     summarise: async (id, messageIds, mode, requestId) => (await apiFetch<{ answer: string }>(`${conversation(id)}/summarise`, json('POST', { messageIds, mode, requestId }))).answer,
-    link: (id, messageId) => `${window.location.origin}/chat/${id}/${messageId}`
+    link: (id, messageId) => linkTo(`/chat/${id}/${messageId}`)
   };
 
   return {
@@ -268,6 +269,6 @@ export const updateChatOrgSettings = (input: Partial<Pick<ChatOrgSettings, 'uplo
 /** Reads `/chat/<conversation>/<message>` from a pasted or shared link. */
 export function parseChatLink(url: string): { conversationId: string; messageId: string | null } | null {
   const id = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-  const match = new RegExp(`^/chat/(${id})(?:/(${id}))?/?$`, 'i').exec(new URL(url, window.location.origin).pathname);
+  const match = new RegExp(`^/chat/(${id})(?:/(${id}))?/?$`, 'i').exec(pageOfLink(url) ?? '');
   return match ? { conversationId: match[1]!, messageId: match[2] ?? null } : null;
 }

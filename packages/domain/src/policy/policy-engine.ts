@@ -208,7 +208,7 @@ export function evaluateEffectiveProjectAccess(params: {
       level: 'none',
       provenance: 'denied',
       grantSourceIds: [],
-      reason: 'Cross-organisation boundary denied'
+      reason: 'This is not in your Organisation.'
     };
   }
 
@@ -217,7 +217,7 @@ export function evaluateEffectiveProjectAccess(params: {
       level: 'none',
       provenance: 'denied',
       grantSourceIds: [],
-      reason: 'Membership is inactive'
+      reason: 'You are not in this Organisation any more.'
     };
   }
 
@@ -226,7 +226,7 @@ export function evaluateEffectiveProjectAccess(params: {
       level: 'none',
       provenance: 'denied',
       grantSourceIds: [],
-      reason: 'Organisation is deleted'
+      reason: 'This Organisation was deleted.'
     };
   }
 
@@ -243,7 +243,7 @@ export function evaluateEffectiveProjectAccess(params: {
       level: 'none',
       provenance: 'denied',
       grantSourceIds: [],
-      reason: 'Organisation pending deletion suspends normal workspace access'
+      reason: 'This Organisation is being deleted. Only its Primary Owner can still open it.'
     };
   }
 
@@ -322,7 +322,7 @@ export function evaluateEffectiveProjectAccess(params: {
     level: 'none',
     provenance: 'denied',
     grantSourceIds: [],
-    reason: 'No active Organisation role, explicit grant, or linked Team grant'
+    reason: 'You cannot open this Project.'
   };
 }
 
@@ -354,7 +354,7 @@ export function canAccessPrivateRecord(params: {
     return {
       allowed: false,
       code: 'DENY_CROSS_ORG',
-      reason: 'Private record belongs to another Organisation context'
+      reason: 'This is not in your Organisation.'
     };
   }
 
@@ -362,7 +362,7 @@ export function canAccessPrivateRecord(params: {
     return {
       allowed: false,
       code: 'DENY_ORG_DELETED',
-      reason: 'Organisation has been deleted'
+      reason: 'This Organisation was deleted.'
     };
   }
 
@@ -370,7 +370,7 @@ export function canAccessPrivateRecord(params: {
     return {
       allowed: false,
       code: 'DENY_ORG_PENDING_DELETION',
-      reason: 'Organisation pending deletion blocks workspace operations'
+      reason: 'This Organisation is being deleted. Only its Primary Owner can still open it.'
     };
   }
 
@@ -378,7 +378,7 @@ export function canAccessPrivateRecord(params: {
     return {
       allowed: false,
       code: 'DENY_RESTRICTED_READ_ONLY',
-      reason: 'Restricted Organisation blocks new shared or Board writes'
+      reason: 'This Organisation is read-only now, so nothing can be changed. An Owner can renew it in Subscription & Billing.'
     };
   }
 
@@ -394,13 +394,13 @@ export function canPerformOrgAction(params: {
   const { actor, targetOrgId, orgLifecycle, action } = params;
 
   if (actor.orgId !== targetOrgId) {
-    return { allowed: false, code: 'DENY_CROSS_ORG', reason: 'Cross-organisation access denied' };
+    return { allowed: false, code: 'DENY_CROSS_ORG', reason: 'This is not in your Organisation.' };
   }
   if (actor.membershipState !== 'active') {
-    return { allowed: false, code: 'DENY_INACTIVE_MEMBERSHIP', reason: 'Membership is inactive' };
+    return { allowed: false, code: 'DENY_INACTIVE_MEMBERSHIP', reason: 'You are not in this Organisation any more.' };
   }
   if (orgLifecycle === 'deleted') {
-    return { allowed: false, code: 'DENY_ORG_DELETED', reason: 'Organisation is deleted' };
+    return { allowed: false, code: 'DENY_ORG_DELETED', reason: 'This Organisation was deleted.' };
   }
 
   if (orgLifecycle === 'pending_deletion') {
@@ -411,12 +411,12 @@ export function canPerformOrgAction(params: {
     ) {
       return actor.recentlyReauthenticated || action === 'export_organisation_data'
         ? { allowed: true, code: 'ALLOWED', reason: 'Primary Owner pending-deletion recovery/export' }
-        : { allowed: false, code: 'DENY_REAUTH_REQUIRED', reason: 'Fresh reauthentication required' };
+        : { allowed: false, code: 'DENY_REAUTH_REQUIRED', reason: 'Confirm that it is you, then try again.' };
     }
     return {
       allowed: false,
       code: 'DENY_ORG_PENDING_DELETION',
-      reason: 'Normal operations are suspended while Organisation deletion is pending'
+      reason: 'This Organisation is being deleted. Only its Primary Owner can still open it.'
     };
   }
 
@@ -435,7 +435,7 @@ export function canPerformOrgAction(params: {
       return {
         allowed: false,
         code: 'DENY_RESTRICTED_READ_ONLY',
-        reason: 'Organisation is read-only (Restricted)'
+        reason: 'This Organisation is read-only now, so nothing can be changed. An Owner can renew it in Subscription & Billing.'
       };
     }
   }
@@ -451,31 +451,31 @@ export function canPerformOrgAction(params: {
         return {
           allowed: false,
           code: 'DENY_PRIMARY_OWNER_ONLY',
-          reason: 'Primary Owner must transfer Primary Ownership before leaving the Organisation'
+          reason: 'You are the Primary Owner. Make someone else Primary Owner before you leave.'
         };
       }
       if (actor.role === 'owner' && !actor.recentlyReauthenticated) {
         return {
           allowed: false,
           code: 'DENY_REAUTH_REQUIRED',
-          reason: 'Owner leaving requires fresh reauthentication'
+          reason: 'Confirm that it is you, then try again.'
         };
       }
       return { allowed: true, code: 'ALLOWED', reason: 'Active non-Primary Member may leave Organisation' };
 
     case 'voluntary_step_down_owner':
       if (actor.role !== 'owner') {
-        return { allowed: false, code: 'DENY_INSUFFICIENT_ROLE', reason: 'Requires Owner role' };
+        return { allowed: false, code: 'DENY_INSUFFICIENT_ROLE', reason: 'Only an Owner can do this.' };
       }
       if (actor.isPrimaryOwner) {
         return {
           allowed: false,
           code: 'DENY_PRIMARY_OWNER_ONLY',
-          reason: 'Primary Owner must transfer Primary Ownership before stepping down'
+          reason: 'You are the Primary Owner. Make someone else Primary Owner before you step down.'
         };
       }
       if (!actor.recentlyReauthenticated) {
-        return { allowed: false, code: 'DENY_REAUTH_REQUIRED', reason: 'Fresh reauthentication required' };
+        return { allowed: false, code: 'DENY_REAUTH_REQUIRED', reason: 'Confirm that it is you, then try again.' };
       }
       return { allowed: true, code: 'ALLOWED', reason: 'Non-Primary Owner may step down' };
 
@@ -493,15 +493,15 @@ export function canPerformOrgAction(params: {
     case 'export_organisation_data':
       return actor.role === 'admin' || actor.role === 'owner'
         ? { allowed: true, code: 'ALLOWED', reason: `Permitted for Organisation ${actor.role}` }
-        : { allowed: false, code: 'DENY_INSUFFICIENT_ROLE', reason: 'Requires Admin or Owner role' };
+        : { allowed: false, code: 'DENY_INSUFFICIENT_ROLE', reason: 'Only an Admin or Owner can do this.' };
 
     case 'add_owner':
     case 'cancel_subscription':
       if (actor.role !== 'owner') {
-        return { allowed: false, code: 'DENY_INSUFFICIENT_ROLE', reason: 'Requires Owner role' };
+        return { allowed: false, code: 'DENY_INSUFFICIENT_ROLE', reason: 'Only an Owner can do this.' };
       }
       if (!actor.recentlyReauthenticated) {
-        return { allowed: false, code: 'DENY_REAUTH_REQUIRED', reason: 'Fresh reauthentication required' };
+        return { allowed: false, code: 'DENY_REAUTH_REQUIRED', reason: 'Confirm that it is you, then try again.' };
       }
       return { allowed: true, code: 'ALLOWED', reason: 'Permitted for reauthenticated Owner' };
 
@@ -513,11 +513,11 @@ export function canPerformOrgAction(params: {
         return {
           allowed: false,
           code: 'DENY_PRIMARY_OWNER_ONLY',
-          reason: 'Action is reserved strictly for the designated Primary Owner'
+          reason: 'Only the Primary Owner can do this.'
         };
       }
       if (!actor.recentlyReauthenticated) {
-        return { allowed: false, code: 'DENY_REAUTH_REQUIRED', reason: 'Fresh reauthentication required' };
+        return { allowed: false, code: 'DENY_REAUTH_REQUIRED', reason: 'Confirm that it is you, then try again.' };
       }
       return { allowed: true, code: 'ALLOWED', reason: 'Permitted for reauthenticated Primary Owner' };
   }
@@ -533,7 +533,7 @@ export function canPerformProjectAction(params: {
   const { effectiveAccess, orgLifecycle, projectLifecycle, action, narrowParticipation } = params;
 
   if (orgLifecycle === 'deleted') {
-    return { allowed: false, code: 'DENY_ORG_DELETED', reason: 'Organisation is deleted' };
+    return { allowed: false, code: 'DENY_ORG_DELETED', reason: 'This Organisation was deleted.' };
   }
 
   const isReadOrExport =
@@ -546,7 +546,7 @@ export function canPerformProjectAction(params: {
     return {
       allowed: false,
       code: 'DENY_ORG_PENDING_DELETION',
-      reason: 'Organisation pending deletion suspends normal Project actions'
+      reason: 'This Organisation is being deleted. Only its Primary Owner can still open it.'
     };
   }
 
@@ -554,7 +554,7 @@ export function canPerformProjectAction(params: {
     return {
       allowed: false,
       code: 'DENY_RESTRICTED_READ_ONLY',
-      reason: 'Restricted Organisation blocks Project writes'
+      reason: 'This Organisation is read-only now, so nothing can be changed. An Owner can renew it in Subscription & Billing.'
     };
   }
 
@@ -562,7 +562,7 @@ export function canPerformProjectAction(params: {
     return {
       allowed: false,
       code: 'DENY_PROJECT_TRASHED',
-      reason: 'Project is in Trash; restore it before accessing or modifying children'
+      reason: 'This Project is in the Trash. Restore it first.'
     };
   }
 
@@ -570,7 +570,7 @@ export function canPerformProjectAction(params: {
     return {
       allowed: false,
       code: 'DENY_PROJECT_ARCHIVED_WRITE',
-      reason: 'Archived Project is read-only until restored'
+      reason: 'This Project is archived. Restore it to change it.'
     };
   }
 
@@ -586,7 +586,7 @@ export function canPerformProjectAction(params: {
         reason: 'Assigned Task participant may progress own status without Project Edit rights'
       };
     }
-    return { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'Requires assignment or Project Edit' };
+    return { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'You need Edit access, or this Task has to be given to you.' };
   }
 
   if (action === 'manage_own_rsvp') {
@@ -597,7 +597,7 @@ export function canPerformProjectAction(params: {
         reason: 'Invited participant may manage own RSVP'
       };
     }
-    return { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'Requires direct invitation' };
+    return { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'Only someone who was invited can answer.' };
   }
 
   const rank = PROJECT_ACCESS_RANK[effectiveAccess];
@@ -606,7 +606,7 @@ export function canPerformProjectAction(params: {
     case 'view_project':
       return rank >= 1
         ? { allowed: true, code: 'ALLOWED', reason: 'Project View or higher' }
-        : { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'No Project access' };
+        : { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'You cannot open this Project.' };
 
     case 'edit_content':
     case 'edit_metadata':
@@ -615,7 +615,7 @@ export function canPerformProjectAction(params: {
     case 'cancel_or_delete_task':
       return rank >= 2
         ? { allowed: true, code: 'ALLOWED', reason: 'Project Edit or Full Access' }
-        : { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'Requires Project Edit or Full Access' };
+        : { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'You need Edit or Full Access in this Project.' };
 
     case 'manage_project_access':
     case 'manage_project_team':
@@ -627,7 +627,7 @@ export function canPerformProjectAction(params: {
     case 'delete_from_storage':
       return rank >= 3
         ? { allowed: true, code: 'ALLOWED', reason: 'Project Full Access' }
-        : { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'Requires Project Full Access' };
+        : { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'You need Full Access in this Project.' };
   }
 }
 
@@ -644,26 +644,26 @@ export function canPerformPhysicalStorageAction(params: {
   const { effectiveProjectAccess, orgLifecycle, providerAuthority, operation } = params;
 
   if (orgLifecycle === 'deleted') {
-    return { allowed: false, code: 'DENY_ORG_DELETED', reason: 'Organisation deleted' };
+    return { allowed: false, code: 'DENY_ORG_DELETED', reason: 'This Organisation was deleted.' };
   }
   if (orgLifecycle === 'pending_deletion') {
     return {
       allowed: false,
       code: 'DENY_ORG_PENDING_DELETION',
-      reason: 'Organisation pending deletion'
+      reason: 'This Organisation is being deleted. Only its Primary Owner can still open it.'
     };
   }
 
   // Open File remains permitted in Restricted mode if product view + physical read are both valid!
   if (operation === 'open') {
     if (PROJECT_ACCESS_RANK[effectiveProjectAccess] < 1) {
-      return { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'No Project access' };
+      return { allowed: false, code: 'DENY_PROJECT_ACCESS', reason: 'You cannot open this Project.' };
     }
     if (!providerAuthority.providerConnected || !providerAuthority.canRead) {
       return {
         allowed: false,
         code: 'DENY_PROVIDER_AUTHORITY',
-        reason: 'Storage provider read authority unavailable'
+        reason: 'Your storage does not let you open this.'
       };
     }
     return { allowed: true, code: 'ALLOWED', reason: 'Both product read and provider read verified' };
@@ -673,7 +673,7 @@ export function canPerformPhysicalStorageAction(params: {
     return {
       allowed: false,
       code: 'DENY_RESTRICTED_READ_ONLY',
-      reason: 'Restricted mode forbids storage-mutating operations'
+      reason: 'This Organisation is read-only now, so nothing can be changed. An Owner can renew it in Subscription & Billing.'
     };
   }
 
@@ -682,14 +682,14 @@ export function canPerformPhysicalStorageAction(params: {
       return {
         allowed: false,
         code: 'DENY_PROJECT_ACCESS',
-        reason: 'Delete from Storage requires Project Full Access'
+        reason: 'You need Full Access in this Project to delete a file from storage.'
       };
     }
     if (!providerAuthority.providerConnected || !providerAuthority.canDelete) {
       return {
         allowed: false,
         code: 'DENY_PROVIDER_AUTHORITY',
-        reason: 'Storage provider delete authority denied'
+        reason: 'Your storage does not let you delete this.'
       };
     }
     return {
@@ -704,14 +704,14 @@ export function canPerformPhysicalStorageAction(params: {
     return {
       allowed: false,
       code: 'DENY_PROJECT_ACCESS',
-      reason: 'Storage structural operation requires Project Edit or Full Access'
+      reason: 'You need Edit or Full Access in this Project.'
     };
   }
   if (!providerAuthority.providerConnected || !providerAuthority.canWrite) {
     return {
       allowed: false,
       code: 'DENY_PROVIDER_AUTHORITY',
-      reason: 'Storage provider write authority denied'
+      reason: 'Your storage does not let you change this.'
     };
   }
   return {
@@ -731,7 +731,7 @@ export function canAccessExport(params: {
   const { actor, orgLifecycle, scope, targetOwnerAccountId, effectiveProjectAccess } = params;
 
   if (orgLifecycle === 'deleted') {
-    return { allowed: false, code: 'DENY_ORG_DELETED', reason: 'Organisation deleted' };
+    return { allowed: false, code: 'DENY_ORG_DELETED', reason: 'This Organisation was deleted.' };
   }
 
   if (scope === 'personal') {
@@ -739,7 +739,7 @@ export function canAccessExport(params: {
       return {
         allowed: false,
         code: 'DENY_PRIVATE_OWNER_ONLY',
-        reason: 'Personal export is strictly limited to the account owner'
+        reason: 'You can only export your own data.'
       };
     }
     return { allowed: true, code: 'ALLOWED', reason: 'Personal export permitted to account owner' };
@@ -752,12 +752,12 @@ export function canAccessExport(params: {
         : {
             allowed: false,
             code: 'DENY_PRIMARY_OWNER_ONLY',
-            reason: 'Pending-deletion export reserved for Primary Owner'
+            reason: 'Only the Primary Owner can do this.'
           };
     }
     return actor.role === 'admin' || actor.role === 'owner'
       ? { allowed: true, code: 'ALLOWED', reason: 'Organisation export permitted for Admin/Owner' }
-      : { allowed: false, code: 'DENY_INSUFFICIENT_ROLE', reason: 'Requires Org Admin or Owner' };
+      : { allowed: false, code: 'DENY_INSUFFICIENT_ROLE', reason: 'Only an Admin or Owner can do this.' };
   }
 
   // scope === 'project'
@@ -766,7 +766,7 @@ export function canAccessExport(params: {
       return {
         allowed: false,
         code: 'DENY_ORG_PENDING_DELETION',
-        reason: 'Pending deletion limits recovery exports to Primary Owner'
+        reason: 'Only the Primary Owner can do this.'
       };
     }
     return { allowed: true, code: 'ALLOWED', reason: 'Project export permitted for Project Full Access' };
@@ -775,6 +775,6 @@ export function canAccessExport(params: {
   return {
     allowed: false,
     code: 'DENY_PROJECT_ACCESS',
-    reason: 'Project export requires current Project Full Access'
+    reason: 'You need Full Access in this Project to export it.'
   };
 }

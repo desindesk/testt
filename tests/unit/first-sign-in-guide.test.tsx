@@ -7,9 +7,9 @@ import { DesignSystemProvider, GuideCard, HomeGuideSlot, OrgSubscriptionBillingP
 afterEach(cleanup);
 const wrap = (node: React.ReactNode) => render(<DesignSystemProvider appearance="light">{node}</DesignSystemProvider>);
 const state = (patch: Partial<OnboardingState> = {}): OnboardingState => ({ enabled: true, guide: 'new', step: 0, tipsSeen: [], ...patch });
-const slot = (onboarding: OnboardingState | null, canCreateFirstProject = true) => (
-  <HomeGuideSlot onboarding={onboarding} guideOpen={false} stepCount={5} canCreateFirstProject={canCreateFirstProject}
-    onStart={() => undefined} onContinue={() => undefined} onSkip={() => undefined} onCreateFirstProject={() => undefined} />
+const slot = (onboarding: OnboardingState | null) => (
+  <HomeGuideSlot onboarding={onboarding} guideOpen={false} stepCount={5}
+    onStart={() => undefined} onContinue={() => undefined} onSkip={() => undefined} />
 );
 
 describe('First sign-in guide', () => {
@@ -22,16 +22,15 @@ describe('First sign-in guide', () => {
   });
 
   it.each([
-    ['loading', null, false, false],
-    ['new', state(), true, false],
-    ['closed part way', state({ guide: 'active', step: 2 }), true, false],
-    ['skipped', state({ guide: 'skipped' }), false, true],
-    ['done', state({ guide: 'done' }), false, true],
-    ['turned off', state({ enabled: false }), false, true]
-  ] as const)('Home never shows the offer and the first Project line together: %s', (_name, onboarding, offer, line) => {
+    ['loading', null, false],
+    ['new', state(), true],
+    ['closed part way', state({ guide: 'active', step: 2 }), true],
+    ['skipped', state({ guide: 'skipped' }), false],
+    ['done', state({ guide: 'done' }), false],
+    ['turned off', state({ enabled: false }), false]
+  ] as const)('is offered only until it was taken or skipped: %s', (_name, onboarding, offer) => {
     wrap(slot(onboarding));
     expect(Boolean(screen.queryByTestId('home-guide-offer'))).toBe(offer);
-    expect(Boolean(screen.queryByTestId('home-first-project'))).toBe(line);
   });
 
   it('does not suggest a first Project to people who should not see it', () => {

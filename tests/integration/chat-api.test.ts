@@ -173,6 +173,11 @@ describe('Integrated Chat, AI attachments and layouts', () => {
     expect(await other()).toMatchObject({ deliveredSeq: 0, readSeq: 0 });
     await ok(ben, 'POST', `/v1/chat/conversations/${direct}/receipts`, { deliveredSeq: 999 });
     expect(await other()).toMatchObject({ deliveredSeq: 1, readSeq: 0 });
+    // The count beside Chat is what the list shows, so an archived chat is not in it until something new comes.
+    expect((await ok(ben, 'GET', '/v1/chat/unread')).unread).toBe(1);
+    await ok(ben, 'PATCH', `/v1/chat/conversations/${direct}/state`, { archived: true });
+    expect((await ok(ben, 'GET', '/v1/chat/unread')).unread).toBe(0);
+    await ok(ben, 'PATCH', `/v1/chat/conversations/${direct}/state`, { archived: false });
     await ok(ben, 'POST', `/v1/chat/conversations/${direct}/receipts`, { readSeq: 1 });
     expect(await other()).toMatchObject({ readSeq: 1 });
     expect((await ok(ben, 'GET', '/v1/chat/unread')).unread).toBe(0);

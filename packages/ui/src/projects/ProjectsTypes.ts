@@ -6,6 +6,8 @@ export interface ProjectBrowserItem {
   sectionId?: string | null;
   subsectionId?: string | null;
   thumbnailUrl?: string | null;
+  /** The first words of About. */
+  description?: string | null;
   lifecycle?: ProjectLifecycleState;
   trashedAt?: string | null;
   scheduledPurgeAt?: string | null;

@@ -8,7 +8,7 @@ export class ZodValidationPipe<T> implements PipeTransform {
   transform(value: unknown): T {
     const parsed = this.schema.safeParse(value);
     if (!parsed.success) {
-      throw new DomainError('VALIDATION_ERROR', 'Invalid request payload', {
+      throw new DomainError('VALIDATION_ERROR', 'Something here is not right. Check what you entered and try again.', {
         statusCode: 400,
         details: {
           issues: parsed.error.issues.map((i) => ({

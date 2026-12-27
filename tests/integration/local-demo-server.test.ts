@@ -58,17 +58,27 @@ describe('Local Demo Edition embedded server', () => {
       expect(posted.status).toBe(302);
       const code = new URL(posted.headers.get('location')!).searchParams.get('code')!;
 
-      const exchange = { code, codeVerifier: start.codeVerifier, redirectUri: REDIRECT, mode: 'signup', deviceId: crypto.randomUUID() };
+      const exchange = { code, codeVerifier: start.codeVerifier, redirectUri: REDIRECT, mode: 'signin', deviceId: crypto.randomUUID() };
       const established = await json<Established>(server.apiUrl, 'POST', '/v1/auth/pkce/callback', exchange);
       expect(established.status).toBe(200);
       expect(established.body.bootstrap.account.emailVerified).toBe(true);
       expect((await json(server.apiUrl, 'POST', '/v1/auth/pkce/callback', exchange)).status).not.toBe(200);
 
+      // Someone new who came through Sign in has not seen the terms, so nothing opens before they continue.
       expect((await json(server.apiUrl, 'POST', '/v1/orgs', { displayName: 'Demo Studio' }, established.body.sessionToken)).status).toBe(403);
       expect((await json(server.apiUrl, 'POST', '/v1/auth/accept-terms', { termsVersion: 'draft' }, established.body.sessionToken)).status).toBe(200);
 
       const org = await json(server.apiUrl, 'POST', '/v1/orgs', { displayName: 'Demo Studio' }, established.body.sessionToken);
       expect(org.status).toBe(201);
+
+      // The sign-up page says that continuing accepts them, so the same sign-in from there goes straight on.
+      const again = await json<{ authorizationUrl: string; codeVerifier: string }>(server.apiUrl, 'POST', '/v1/auth/pkce/start', { provider: 'google', mode: 'signup', redirectUri: REDIRECT });
+      const second = new URL(again.body.authorizationUrl);
+      const sent = await fetch(`${second.origin}/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({
+        redirect_uri: REDIRECT, state: second.searchParams.get('state')!, code_challenge: second.searchParams.get('code_challenge')!, name: 'Dev Rao', email: 'dev@studio.example'
+      }) });
+      const joined = await json<Established>(server.apiUrl, 'POST', '/v1/auth/pkce/callback', { code: new URL(sent.headers.get('location')!).searchParams.get('code')!, codeVerifier: again.body.codeVerifier, redirectUri: REDIRECT, mode: 'signup', shownTermsVersion: 'draft', deviceId: crypto.randomUUID() });
+      expect((await json(server.apiUrl, 'POST', '/v1/orgs', { displayName: 'Second Studio' }, joined.body.sessionToken)).status).toBe(201);
 
       const signup = await json(server.apiUrl, 'POST', '/v1/auth/signup/email', { email: 'ben@studio.example', password: 'LocalDemo#2026', termsAccepted: true, privacyAcknowledged: true, marketingOptIn: false });
       expect(signup.status).toBe(201);

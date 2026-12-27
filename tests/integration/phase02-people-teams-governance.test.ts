@@ -238,6 +238,9 @@ describe('Phase 02 Integration & Concurrency — People, Teams, Offboarding Cont
     expect(detailViewedByPeer.displayName).toBe('Alex M. Studio');
     expect(detailViewedByPeer.designation).toBe('Senior Architect');
     expect(detailViewedByPeer.phone).toBe('+91-9876543210');
+    // The list has it too, and finds a person by it.
+    const byPhone = (await (await req('/v1/people/members?q=98765', { headers: { Authorization: `Bearer ${m3.token}` } })).json()) as { members: Array<{ displayName: string; phone: string | null }> };
+    expect(byPhone.members.map((m) => [m.displayName, m.phone])).toEqual([['Alex M. Studio', '+91-9876543210']]);
     expect(detailViewedByPeer.teams.map((t) => t.name)).toEqual(['Architecture', 'Interiors']);
     expect(detailViewedByPeer.capabilities.editableFields).toEqual([]);
 
@@ -452,6 +455,23 @@ describe('Phase 02 Integration & Concurrency — People, Teams, Offboarding Cont
     expect(schedAfter.rows[0]!.status).toBe('scheduled');
     expect(schedAfter.rows[0]!.needs_review).toBe(true);
     expect(schedAfter.rows[0]!.external_calendar_sent).toBe(true);
+
+    // The people who can do something about it see that someone left, on the Meeting and in the attention lists, until it is settled.
+    const asOwner = { Authorization: `Bearer ${poToken}`, 'Content-Type': 'application/json' };
+    const reviewOf = async (token = poToken) => ((await (await req(`/v1/schedule/${futureMeetingId}`, { headers: { Authorization: `Bearer ${token}` } })).json()) as { item?: { review?: string } }).item?.review;
+    const attention = async () => ((await (await req(`/v1/projects/${proj.projectId}/dashboard`, { headers: asOwner })).json()) as { needsAttention: Array<{ kind: string; targetId: string }> }).needsAttention.filter((one) => one.kind === 'someone_left');
+    expect(await reviewOf()).toBe('people_left');
+    expect(await attention()).toEqual([expect.objectContaining({ targetId: futureMeetingId })]);
+    expect((await req(`/v1/schedule/${futureMeetingId}/reviewed`, { method: 'POST', headers: asOwner, body: '{}' })).status).toBe(201);
+    expect(await reviewOf()).toBeUndefined();
+    expect(await attention()).toEqual([]);
+    // When it was the organiser who left, looking at it is not enough: someone has to take it over.
+    await db.query(`UPDATE continuity_schedule_items SET organizer_membership_id = $1, needs_review = true WHERE id = $2`, [mDep.membershipId, futureMeetingId]);
+    expect(await reviewOf()).toBe('organiser_left');
+    expect((await req(`/v1/schedule/${futureMeetingId}/reviewed`, { method: 'POST', headers: asOwner, body: '{}' })).status).toBe(409);
+    expect((await req(`/v1/schedule/${futureMeetingId}/take-over-organiser`, { method: 'POST', headers: asOwner, body: '{}' })).status).toBe(201);
+    expect(await reviewOf()).toBeUndefined();
+    await db.query(`UPDATE continuity_schedule_items SET organizer_membership_id = $1 WHERE id = $2`, [mStay.membershipId, futureMeetingId]);
 
     // Private Board remains inaccessible to Primary Owner (403 FORBIDDEN)
     expect(

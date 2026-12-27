@@ -28,6 +28,7 @@ import { MeetingsModule } from './modules/meetings/meetings.module';
 import { RemindersNotificationsModule } from './modules/reminders/reminders.module';
 import { ItemReferencesModule } from './modules/schedule/item-references.module';
 import { RsvpPageModule } from './modules/schedule/rsvp-page.controller';
+import { EmailRepliesModule } from './modules/schedule/email-replies';
 import { ScheduleMeetingsModule } from './modules/schedule/schedule.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { IdentityModule } from './modules/identity/identity.module';
@@ -39,12 +40,14 @@ import { OrgSettingsModule } from './modules/organisations/org-settings.module';
 import { PeopleTeamsModule } from './modules/people-teams/people-teams.module';
 import { PolicyModule } from './modules/policy/policy.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { KeptItemsModule } from './modules/projects/kept-items.module';
 import {
   OPENAI_ADAPTER_OPTIONS,
   OpenAiAdapterOptions,
   SearchAiModule
 } from './modules/search-ai/search-ai.module';
 import { WorkOverviewModule } from './modules/search-ai/work-overview.module';
+import { RecordAiModule } from './modules/search-ai/record-ai.module';
 import { AskConversationsModule } from './modules/search-ai/ask-conversations.module';
 import { SourcesModule } from './modules/sources/sources.module';
 import { SyncModule } from './modules/sync/sync.module';
@@ -107,12 +110,14 @@ export class AppModule {
         PolicyModule,
         PeopleTeamsModule,
         ProjectsModule,
+        KeptItemsModule,
         NotesModule,
         MyWorkModule,
         BoardsPinsModule,
         TasksModule,
         ScheduleMeetingsModule,
         RsvpPageModule,
+        EmailRepliesModule,
         ItemReferencesModule,
         MeetingsModule,
         RemindersNotificationsModule,
@@ -124,6 +129,7 @@ export class AppModule {
         SearchAiModule,
         AskConversationsModule,
         WorkOverviewModule,
+        RecordAiModule,
         ChatModule,
         LayoutsModule,
         BillingModule,

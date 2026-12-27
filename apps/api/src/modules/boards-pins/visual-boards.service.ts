@@ -1,3 +1,5 @@
+import { isClosedFile, openFiles } from '../../common/files/open-files';
+import { groupBy } from '../../common/group-by';
 import crypto from 'node:crypto';
 import {
   Body,
@@ -39,7 +41,9 @@ import {
   BoardBreadcrumbItem,
   BoardCanvasItem,
   BoardCanvasItemKind,
+  BOARD_WORK_SPACE_PROGRESS_VALUES,
   BoardConnectorItem,
+  BoardRecordProgress,
   BoardShareAccessLevel,
   BoardTemplateDefinition,
   ConnectorCurveType,
@@ -58,12 +62,17 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { PolicyService } from '../policy/policy.module';
+import { TaskCoreService } from '../tasks/task-core.service';
+
+/** In the small picture of a Board these are plain boxes. What they point to may be closed to someone the Board is shared with. */
+const POINTS_ELSEWHERE = new Set<BoardCanvasItemKind>(['cwos_record', 'file_ref', 'folder_ref', 'nested_board']);
 
 @Injectable()
 export class VisualBoardsService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly policy: PolicyService
+    private readonly policy: PolicyService,
+    private readonly tasks: TaskCoreService
   ) {}
 
   private assertActiveMember(auth: AuthenticatedRequestContext) {
@@ -147,6 +156,12 @@ export class VisualBoardsService {
     return { actor, boardRow, accessLevel: share.access_level };
   }
 
+  /** The name of a Board this person may open. Refused otherwise. */
+  async nameForReader(auth: AuthenticatedRequestContext, boardId: string): Promise<string | null> {
+    const { boardRow } = await this.resolveBoardAccess(auth, boardId);
+    return boardRow.lifecycle === 'active' ? boardRow.name : null;
+  }
+
   private assertCanEdit(
     actor: ReturnType<VisualBoardsService['assertActiveMember']>,
     accessLevel: 'owner' | BoardShareAccessLevel
@@ -190,7 +205,46 @@ export class VisualBoardsService {
         return { accessible: false };
       }
     }
+    if (!effectiveProjectId && ['source_inclusion', 'work_space_file', 'work_space_folder'].includes(targetKind)) {
+      // A Workspace file on a shared Board opens, and shows its name, for its owner only.
+      const file = (await this.db.query<{ section_scope: string; owner_account_id: string }>(
+        `SELECT si.section_scope, sc.owner_account_id FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id WHERE si.id = $1 AND si.org_id = $2`, [targetId, orgId])).rows[0];
+      if (file?.section_scope === 'personal_workspace' && file.owner_account_id !== auth.accountId) return { accessible: false };
+    }
+    if (/^[0-9a-f-]{36}$/i.test(targetId) && (await this.db.query<{ closed: boolean }>(`SELECT ${isClosedFile(auth, '$1::uuid')} AS closed`, [targetId])).rows[0]?.closed) return { accessible: false };
     return { accessible: true };
+  }
+
+  /** Progress of the files and status of the Tasks on a Board, as this reader may see them. A record they cannot open is left out. */
+  private async progressOfRecords(auth: AuthenticatedRequestContext, orgId: string, records: ReadonlyArray<{ kind: string | null | undefined; id: string | null | undefined }>): Promise<Map<string, BoardRecordProgress>> {
+    const idsOf = (kind: string) => [...new Set(records.flatMap((one) => (one.kind === kind && one.id ? [one.id] : [])))];
+    const found = new Map<string, BoardRecordProgress>();
+    for (const task of await this.tasks.listVisibleByIds(auth, idsOf('task'))) {
+      found.set(task.id, { value: task.status, options: task.permissions.canProgressStatus ? [...new Set([task.status, ...task.permissions.allowedStatuses])] : [], rowRevision: task.rowRevision, fieldRevisions: task.fieldRevisions });
+    }
+    const fileIds = idsOf('work_space_file');
+    if (!fileIds.length) return found;
+    const files = await this.db.query<{ id: string; project_id: string | null; section_scope: string; owner_account_id: string; progress: string | null; row_revision: string | null; field_revisions: Record<string, number> | null }>(
+      `SELECT si.id, si.project_id, si.section_scope, sc.owner_account_id, sfc.progress, sfc.row_revision::text, sfc.field_revisions
+         FROM ${openFiles(auth)} si JOIN storage_connections sc ON sc.id = si.connection_id LEFT JOIN section_file_contexts sfc ON sfc.inclusion_id = si.id
+        WHERE si.org_id = $1 AND si.id = ANY($2::uuid[]) AND si.section_scope IN ('work_space', 'personal_workspace') AND NOT si.is_directory AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL`,
+      [orgId, fileIds]
+    );
+    const active = auth.activeMembership!.orgLifecycle === 'active';
+    const access = new Map<string, 'none' | 'view' | 'edit'>();
+    for (const projectId of new Set(files.rows.flatMap((file) => (file.project_id ? [file.project_id] : [])))) {
+      const { effective, projectLifecycle } = await this.policy.resolveEffectiveProjectAccess(null, auth, projectId);
+      access.set(projectId, effective.level === 'none' || projectLifecycle === 'trashed' ? 'none' : active && projectLifecycle === 'active' && effective.level !== 'view' ? 'edit' : 'view');
+    }
+    for (const file of files.rows) {
+      const level = file.project_id ? access.get(file.project_id)! : file.section_scope === 'personal_workspace' && file.owner_account_id === auth.accountId ? (active ? 'edit' : 'view') : 'none';
+      if (level === 'none') continue;
+      found.set(file.id, {
+        value: file.progress, options: level === 'edit' ? [...BOARD_WORK_SPACE_PROGRESS_VALUES] : [], rowRevision: Number(file.row_revision ?? '1'),
+        fieldRevisions: file.field_revisions ?? { description: 1, stage: 1, progress: 1, referenceNumber: 1 }
+      });
+    }
+    return found;
   }
 
   /**
@@ -306,14 +360,16 @@ export class VisualBoardsService {
       lifecycle: 'active' | 'trashed';
       updated_at: string;
       shared_level: BoardShareAccessLevel | null;
+      owner_name: string | null;
       item_count: string;
     }>(
       `SELECT b.id, b.owner_account_id, b.name, b.description, b.parent_board_id, b.project_id,
               b.icon, b.cover_color, b.background_style, b.sharing_mode, b.sort_order,
               b.row_revision::text, b.lifecycle, b.updated_at::text,
-              bs.access_level AS shared_level,
+              bs.access_level AS shared_level, NULLIF(btrim(o.display_name), '') AS owner_name,
               (SELECT count(*)::text FROM board_canvas_items ci WHERE ci.board_id = b.id) AS item_count
          FROM private_boards b
+         JOIN accounts o ON o.id = b.owner_account_id
          LEFT JOIN board_shares bs
            ON bs.board_id = b.id AND bs.org_id = b.org_id AND bs.shared_with_account_id = $2
         WHERE b.org_id = $1
@@ -322,9 +378,22 @@ export class VisualBoardsService {
         ORDER BY b.sort_order ASC, b.updated_at DESC`,
       [actor.orgId, actor.accountId]
     );
+    const shapes = await this.db.query<{ board_id: string; kind: BoardCanvasItemKind; x: number; y: number; width: number; height: number | null; color: string | null }>(
+      `SELECT board_id, kind, x::float8, y::float8, width::float8, height::float8, color
+         FROM (SELECT board_id, kind, x, y, width, height, z_index,
+                      COALESCE(payload->>'color', payload->>'hex', payload->>'fillColor') AS color,
+                      row_number() OVER (PARTITION BY board_id ORDER BY z_index) AS n
+                 FROM board_canvas_items
+                WHERE board_id = ANY($1::uuid[]) AND parent_column_id IS NULL AND NOT in_unsorted AND kind <> 'comment_pin') first_items
+        WHERE n <= 30
+        ORDER BY board_id, z_index`,
+      [res.rows.map((r) => r.id)]
+    );
+    const preview = groupBy(shapes.rows, (row) => row.board_id);
 
     return {
       boards: res.rows.map((r) => ({
+        preview: (preview.get(r.id) ?? []).map(({ kind, x, y, width, height, color }) => (POINTS_ELSEWHERE.has(kind) ? { kind: 'shape' as const, x, y, width, height: height ?? 120, color: null } : { kind, x, y, width, height: height ?? 120, color: color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : null })),
         id: r.id,
         name: r.name,
         description: r.description,
@@ -335,6 +404,7 @@ export class VisualBoardsService {
         backgroundStyle: r.background_style,
         sharingMode: r.sharing_mode,
         accessLevel: r.owner_account_id === actor.accountId ? 'owner' : (r.shared_level ?? 'view'),
+        sharedBy: r.owner_account_id === actor.accountId ? null : r.owner_name,
         sortOrder: r.sort_order,
         rowRevision: Number(r.row_revision),
         lifecycle: r.lifecycle,
@@ -474,6 +544,7 @@ export class VisualBoardsService {
     ]);
 
     // Revalidate source access for CWOS record / file / folder cards independently of Board access!
+    const progress = await this.progressOfRecords(auth, actor.orgId, itemsRes.rows.map((row) => ({ kind: row.source_target_kind, id: row.source_target_id })));
     const items: BoardCanvasItem[] = [];
     for (const row of itemsRes.rows) {
       let sourceStatus: 'active' | 'unavailable' = 'active';
@@ -530,6 +601,7 @@ export class VisualBoardsService {
         sourceTargetId: row.source_target_id,
         sourceProjectId: row.source_project_id,
         sourceStatus,
+        ...(sourceStatus === 'active' && row.source_target_id && progress.has(row.source_target_id) ? { recordProgress: progress.get(row.source_target_id) } : {}),
         payload,
         rowRevision: Number(row.row_revision),
         updatedAt: row.updated_at
@@ -737,8 +809,10 @@ export class VisualBoardsService {
       ]
     );
     await this.db.query(`UPDATE private_boards SET updated_at = now() WHERE id = $1`, [boardId]);
+    const progress = input.sourceTargetId ? (await this.progressOfRecords(auth, actor.orgId, [{ kind: input.sourceTargetKind, id: input.sourceTargetId }])).get(input.sourceTargetId) : undefined;
 
     return {
+      ...(progress ? { recordProgress: progress } : {}),
       id,
       boardId,
       kind: input.kind,

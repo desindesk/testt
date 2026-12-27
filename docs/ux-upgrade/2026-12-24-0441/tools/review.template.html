@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CWOS UX upgrade review</title>
+<style>
+:root{--bg:#fafafc;--card:#fff;--line:#e3e5ea;--text:#182137;--soft:#5b6275;--sel:#eaf2fc;--blue:#24569e;--ok:#1d6b4c;--okb:#e3f4ec;--part:#6b4e00;--partb:#fff5d9}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1117;--card:#181b23;--line:#2c313c;--text:#e9ebf0;--soft:#a5acbb;--sel:#1b2c47;--blue:#8db9f2;--ok:#7fd3b0;--okb:#15362a;--part:#ffd66e;--partb:#3a2f10}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+header,main{max-width:1180px;margin:0 auto;padding:20px}h1{font-size:24px;margin:8px 0}h2{font-size:19px;margin:28px 0 10px}h3{font-size:16px;margin:0}
+.soft{color:var(--soft)}.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}.bar>div{max-width:1180px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:38px}button{cursor:pointer}button:hover{border-color:var(--soft)}
+:focus-visible{outline:2px solid #4385de;outline-offset:2px}input[type=search]{flex:1 1 220px;min-width:0}
+article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:12px 0;scroll-margin-top:80px}
+.head{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}.tag{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}.PASS{background:var(--okb);color:var(--ok);border-color:transparent}.PARTIAL{background:var(--partb);color:var(--part);border-color:transparent}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:10px}.cols p{margin:4px 0}.pics{display:flex;gap:10px;overflow-x:auto;padding:4px 0}.pics button{padding:0;border-radius:6px;overflow:hidden;flex:none;max-width:320px;min-height:0;background:none}
+.pics img{display:block;width:300px;height:188px;object-fit:cover;object-position:top}.pics small{display:block;padding:4px 8px;text-align:start;color:var(--soft)}.tall img{width:150px;height:300px}
+textarea{width:100%;min-height:60px;margin-top:6px}dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 12px;margin:10px 0;font-size:14px}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:start;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}.scroll{overflow-x:auto}a{color:var(--blue)}
+dialog{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:rgba(10,12,18,.94);color:#fff}dialog .top{display:flex;gap:8px;align-items:center;padding:10px;height:58px}dialog button{background:#1e2433;color:#fff;border-color:#3a4257}dialog #cap{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}dialog .view{height:calc(100vh - 58px);overflow:auto;display:grid;place-items:center}dialog img{max-width:98vw;max-height:calc(100vh - 70px)}dialog img.full{max-width:none;max-height:none}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:98vw}.compare img{max-width:100%}
+</style></head><body>
+<header><h1>Creative Work OS: UX upgrade</h1><p>24 December 2026. All 52 recommendations are in the application on the local branch <code>suggestions</code>. __PASS__ are checked and pass, __PARTIAL__ are partly checked. __TOTALS__</p>
+<p class="soft">Your notes stay in this browser. Use Export notes to keep a copy.</p></header>
+<div class="bar"><div><input id="q" type="search" aria-label="Search" placeholder="Search words, files or a number"><select id="area" aria-label="Area"><option value="">All areas</option></select><select id="ver" aria-label="Verification"><option value="">All results</option><option>PASS</option><option>PARTIAL</option></select><select id="pri" aria-label="Priority"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select><button id="export">Export notes</button><span id="count" class="soft" role="status"></span></div></div>
+<main><div id="list"></div><h2>Dark theme</h2><div id="dark" class="pics"></div><h2>Phone</h2><div id="mobile" class="pics tall"></div><h2>Desktop app with real folders</h2><div id="desktop" class="pics"></div><h2>Automated checks</h2><div class="scroll"><table id="tests"></table></div><h2>Documents</h2><ul id="docs"></ul></main>
+<dialog id="box" aria-label="Picture"><div class="top"><button id="prev">Previous</button><button id="next">Next</button><button id="zoom">Real size</button><button id="cmp">Before and after</button><span id="cap"></span><button id="close">Close</button></div><div class="view"></div></dialog>
+<script>
+const items=__ITEMS__,pics=__PICS__,gallery=__GALLERY__,docs=__DOCS__,tests=__TESTS__;
+const $=(s,r=document)=>r.querySelector(s),el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a))n in e&&n!=='list'?e[n]=v:e.setAttribute(n,v);e.append(...k.filter(x=>x!=null));return e};
+let store;try{store=localStorage;store.getItem('x')}catch{const m={};store={getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=v}}}
+const key=id=>'cwos-ux-note:'+id,name=p=>p.split('/').pop().replace('.png','');
+let set=[],at=0,pair=null;
+const thumb=(p,list,item)=>el('button',{type:'button',ariaLabel:'Enlarge '+name(p),onclick:()=>open(list,list.indexOf(p),item)},el('img',{src:pics[p],alt:name(p),loading:'lazy'}),el('small',{},name(p)));
+function draw(){const q=$('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean),a=$('#area').value,v=$('#ver').value,r=$('#pri').value;let n=0;for(const i of items){const text=JSON.stringify([i.id,i.title,i.was,i.now,i.files,i.note,i.area]).toLowerCase(),ok=q.every(w=>text.includes(w))&&(!a||i.area===a)&&(!v||i.ver===v)&&(!r||i.pri===r);i.node.hidden=!ok;n+=ok}$('#count').textContent=n+' of '+items.length}
+for(const i of items){const all=[...i.before,...i.after],row=l=>[el('dt',{},l[0]),el('dd',{},l[1])];
+i.node=el('article',{id:i.id},el('div',{className:'head'},el('h3',{},i.id+': '+i.title),el('span',{className:'tag '+i.ver},i.ver),el('span',{className:'tag'},i.pri),el('span',{className:'tag'},'Option '+i.opt),el('span',{className:'soft'},i.area)),
+el('div',{className:'cols'},el('div',{},el('strong',{},'Before'),el('p',{className:'soft'},i.was)),el('div',{},el('strong',{},'Now'),el('p',{},i.now),i.note?el('p',{className:'soft'},i.note):null)),
+all.length?el('div',{className:'pics'},...all.map(p=>thumb(p,all,i))):null,el('dl',{},...[['Checked with',i.how],['Files',i.files],['Specification',i.spec]].flatMap(row)),
+el('label',{},el('span',{className:'soft'},'Your note'),el('textarea',{value:store.getItem(key(i.id))??'',oninput:e=>store.setItem(key(i.id),e.target.value)})));$('#list').append(i.node)}
+for(const a of [...new Set(items.map(i=>i.area))].sort())$('#area').append(el('option',{},a));
+for(const g of ['dark','mobile','desktop'])for(const p of gallery[g])$('#'+g).append(thumb(p,gallery[g]));
+$('#tests').append(el('thead',{},el('tr',{},...['Check','Command','Exit','Result','Note'].map(h=>el('th',{},h)))),el('tbody',{},...tests.map(t=>el('tr',{},...t.map(c=>el('td',{},String(c)))))));
+for(const d of docs)$('#docs').append(el('li',{},el('a',{href:d},d)));
+for(const id of ['q','area','ver','pri'])$('#'+id).addEventListener('input',draw);
+const box=$('#box'),view=$('.view');
+function show(){const p=set[at];view.replaceChildren(el('img',{src:pics[p],alt:name(p)}));$('#cap').textContent=(at+1)+' of '+set.length+': '+name(p);$('#zoom').textContent='Real size'}
+function open(list,index,item){set=list;at=index;pair=item&&item.before.length&&item.after.length?item:null;$('#cmp').hidden=!pair;show();if(!box.open)box.showModal()}
+const step=d=>{at=(at+d+set.length)%set.length;show()};
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#close').onclick=()=>box.close();
+$('#zoom').onclick=()=>{const i=$('img',view);if(i)$('#zoom').textContent=i.classList.toggle('full')?'Fit':'Real size'};
+$('#cmp').onclick=()=>{view.replaceChildren(el('div',{className:'compare'},...[['Before',pair.before[0]],['After',pair.after[0]]].map(([t,p])=>el('div',{},el('p',{},t),el('img',{src:pics[p],alt:t+' '+name(p)})))));$('#cap').textContent=pair.id+': before and after'};
+box.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+$('#export').onclick=()=>{const rows=items.map(i=>[i.id,i.title,i.ver,store.getItem(key(i.id))??'']),csv='\ufeff'+[['ID','Recommendation','Verification','Note'],...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"').join(',')).join('\r\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));el('a',{href:u,download:'cwos-ux-upgrade-notes.csv'}).click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+draw();
+</script></body></html>

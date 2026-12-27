@@ -80,7 +80,8 @@ export interface ChatConversation {
 }
 
 export interface ChatCapabilities {
-  uploads: { enabled: boolean; reason: string | null; maxBytes: number; accept: string[] };
+  /** `canTurnOn`: this person may allow uploads in Organisation Settings. */
+  uploads: { enabled: boolean; reason: string | null; canTurnOn: boolean; maxBytes: number; accept: string[] };
   aiAvailable: boolean;
 }
 

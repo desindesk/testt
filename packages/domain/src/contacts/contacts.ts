@@ -46,6 +46,9 @@ export interface ProjectContactItem {
   companyName: string | null;
   companyLifecycle: ContactLifecycle | null;
   contactLifecycle: ContactLifecycle;
+  /** The first phone number and address, so nobody has to open the Contact to call or write (UX-134). */
+  phone?: string;
+  email?: string;
 }
 
 export interface DuplicateSuggestion<T> {

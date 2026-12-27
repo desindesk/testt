@@ -37,7 +37,11 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-bg-surface': token.colorBgContainer,
     '--cw-bg-elevated': token.colorBgElevated,
     '--cw-bg-mask': token.colorBgMask,
+    // Lighter than behind a dialog: Home stays recognisable behind the AI & Search window.
+    '--cw-ai-dim': isDark ? token.colorBgMask : `color-mix(in srgb, ${COLOR_FOUNDATION.carbon.base} 14%, transparent)`,
     '--cw-bg-subtle': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.sectionHover,
+    // The page scrolls behind the header, so in Dark it may not be a see-through colour.
+    '--cw-bg-header': isDark ? token.colorBgContainer : COLOR_FOUNDATION.neutral.daylight,
     '--cw-bg-daylight': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.daylight,
     '--cw-surface-daylight': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.daylight,
     '--cw-surface-section': isDark ? token.colorFillQuaternary : COLOR_FOUNDATION.neutral.sectionHover,
@@ -53,6 +57,10 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-border-strong': token.colorBorder,
     '--cw-border-control': isDark ? token.colorBorder : COLOR_FOUNDATION.neutral.controlBorder,
     '--cw-profile-outline': token.colorText,
+    // The dark message bar: Ant Design's own spotlight colour
+    '--cw-toast-bg': isDark ? token.colorBgSpotlight : COLOR_FOUNDATION.carbon.base,
+    '--cw-toast-text': token.colorTextLightSolid,
+    '--cw-toast-hover': COLOR_FOUNDATION.carbon.strongSecondary,
     // Primary actions (Carbon in Light mode; official AntD primary in Dark mode)
     '--cw-primary-action': isDark ? primary.base : COLOR_FOUNDATION.carbon.base,
     '--cw-primary-hover': isDark ? primary.hover : COLOR_FOUNDATION.carbon.strongSecondary,
@@ -146,7 +154,7 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-home-tile-7-border': isDark ? token.colorBorderSecondary : COLOR_FOUNDATION.red.soft,
     '--cw-home-tile-7-fg': isDark ? token.colorText : COLOR_FOUNDATION.red.functional,
     // Links and information
-    '--cw-link': token.colorLink,
+    '--cw-link': isDark ? token.blue8 : token.colorLink,
     '--cw-link-accent': token.colorLinkHover,
     '--cw-link-bg': token.colorInfoBg,
     '--cw-link-soft': token.colorInfoBg,
@@ -201,6 +209,9 @@ export function buildAntdCssVariables(token: GlobalToken, isDark = false): Recor
     '--cw-chart-5': COLOR_FOUNDATION.orange.spectrum,
     '--cw-chart-6': COLOR_FOUNDATION.indigo.spectrum,
     '--cw-chart-unset': token.colorFill,
+    // The familiar colour of a folder. Always beside its name.
+    '--cw-folder': COLOR_FOUNDATION.yellow.spectrum,
+    '--cw-folder-text': COLOR_FOUNDATION.carbon.base,
     // Geometry
     '--cw-radius-sm': px(token.borderRadiusSM),
     '--cw-radius-md': px(token.borderRadius),

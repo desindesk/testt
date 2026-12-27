@@ -1,0 +1,132 @@
+File,Folder,Recommendation,Size,Version,Taken in,Theme
+evidence/after/UX-101-connections-after.png,after,UX-101,1440x900,suggestions,Chromium,light
+evidence/after/UX-102-new-project-after.png,after,UX-102,1440x900,suggestions,Chromium,light
+evidence/after/UX-105-view-panel-after.png,after,UX-105,1440x900,suggestions,Chromium,light
+evidence/after/UX-106-work-space-after.png,after,UX-106,1440x900,suggestions,Chromium,light
+evidence/after/UX-107-file-details-after.png,after,UX-107,1440x900,suggestions,Chromium,light
+evidence/after/UX-108-selection-bar-after.png,after,UX-108,1440x900,suggestions,Chromium,light
+evidence/after/UX-109-hide-with-undo-after.png,after,UX-109,1440x900,suggestions,Chromium,light
+evidence/after/UX-111-open-in-browser-after.png,after,UX-111,1440x900,suggestions,Chromium,light
+evidence/after/UX-112-reload-keeps-the-page-after.png,after,UX-112,1440x900,suggestions,Chromium,light
+evidence/after/UX-113-top-bar-people-after.png,after,UX-113,1440x900,suggestions,Chromium,light
+evidence/after/UX-115-more-panel-after.png,after,UX-115,1440x900,suggestions,Chromium,light
+evidence/after/UX-116-about-after.png,after,UX-116,1440x900,suggestions,Chromium,light
+evidence/after/UX-116-documents-after.png,after,UX-116,1440x900,suggestions,Chromium,light
+evidence/after/UX-116-notes-after.png,after,UX-116,1440x900,suggestions,Chromium,light
+evidence/after/UX-118-dashboard-after.png,after,UX-118,1440x900,suggestions,Chromium,light
+evidence/after/UX-119-tasks-after.png,after,UX-119,1440x900,suggestions,Chromium,light
+evidence/after/UX-120-new-task-after.png,after,UX-120,1440x900,suggestions,Chromium,light
+evidence/after/UX-121-many-tasks-after.png,after,UX-121,1440x900,suggestions,Chromium,light
+evidence/after/UX-123-task-detail-after.png,after,UX-123,1440x900,suggestions,Chromium,light
+evidence/after/UX-124-new-menu-after.png,after,UX-124,1440x900,suggestions,Chromium,light
+evidence/after/UX-125-month-calendar-after.png,after,UX-125,1440x900,suggestions,Chromium,light
+evidence/after/UX-126-week-overlap-after.png,after,UX-126,1440x900,suggestions,Chromium,light
+evidence/after/UX-128-new-event-after.png,after,UX-128,1440x900,suggestions,Chromium,light
+evidence/after/UX-128-new-meeting-after.png,after,UX-128,1440x900,suggestions,Chromium,light
+evidence/after/UX-129-minutes-after.png,after,UX-129,1440x900,suggestions,Chromium,light
+evidence/after/UX-130-boards-after.png,after,UX-130,1440x900,suggestions,Chromium,light
+evidence/after/UX-131-board-editor-after.png,after,UX-131,1440x900,suggestions,Chromium,light
+evidence/after/UX-131-more-tools-after.png,after,UX-131,1440x900,suggestions,Chromium,light
+evidence/after/UX-132-record-picker-after.png,after,UX-132,1440x900,suggestions,Chromium,light
+evidence/after/UX-132-templates-after.png,after,UX-132,1440x900,suggestions,Chromium,light
+evidence/after/UX-133-members-after.png,after,UX-133,1440x900,suggestions,Chromium,light
+evidence/after/UX-134-add-person-after.png,after,UX-134,1440x900,suggestions,Chromium,light
+evidence/after/UX-134-contacts-after.png,after,UX-134,1440x900,suggestions,Chromium,light
+evidence/after/UX-135-search-after.png,after,UX-135,1440x900,suggestions,Chromium,light
+evidence/after/UX-136-home-hint-after.png,after,UX-136,1440x900,suggestions,Chromium,light
+evidence/after/UX-136-nothing-found-after.png,after,UX-136,1440x900,suggestions,Chromium,light
+evidence/after/UX-137-projects-after.png,after,UX-137,1440x900,suggestions,Chromium,light
+evidence/after/UX-138-notifications-after.png,after,UX-138,1440x900,suggestions,Chromium,light
+evidence/after/UX-139-sessions-after.png,after,UX-139,1440x900,suggestions,Chromium,light
+evidence/after/UX-140-general-after.png,after,UX-140,1440x900,suggestions,Chromium,light
+evidence/after/UX-140-notifications-after.png,after,UX-140,1440x900,suggestions,Chromium,light
+evidence/after/UX-140-shortcuts-after.png,after,UX-140,1440x900,suggestions,Chromium,light
+evidence/after/UX-141-help-after.png,after,UX-141,1440x900,suggestions,Chromium,light
+evidence/after/UX-141-help-for-this-page-after.png,after,UX-141,1440x900,suggestions,Chromium,light
+evidence/after/UX-142-billing-after.png,after,UX-142,1440x900,suggestions,Chromium,light
+evidence/after/UX-151-library-empty-after.png,after,UX-151,1440x900,suggestions,Chromium,light
+evidence/after/UX-152-reminders-after.png,after,UX-152,1440x900,suggestions,Chromium,light
+evidence/before/UX-101-connections-before.png,before,UX-101,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-102-new-project-before.png,before,UX-102,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-103-move-before.png,before,UX-103,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-105-view-menu-before.png,before,UX-105,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-107-file-details-before.png,before,UX-107,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-108-multi-select-before.png,before,UX-108,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-109-hide-before.png,before,UX-109,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-111-open-in-browser-before.png,before,UX-111,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-112-reload-returns-home-before.png,before,UX-112,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-113-top-bar-people-before.png,before,UX-113,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-115-project-tabs-before.png,before,UX-115,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-116-overview-before.png,before,UX-116,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-118-dashboard-before.png,before,UX-118,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-119-tasks-before.png,before,UX-119,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-120-new-task-before.png,before,UX-120,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-123-task-detail-before.png,before,UX-123,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-125-month-calendar-before.png,before,UX-125,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-126-week-overlap-before.png,before,UX-126,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-128-new-event-before.png,before,UX-128,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-128-new-meeting-before.png,before,UX-128,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-129-minutes-before.png,before,UX-129,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-130-boards-before.png,before,UX-130,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-131-board-editor-before.png,before,UX-131,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-132-templates-before.png,before,UX-132,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-133-members-before.png,before,UX-133,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-134-add-person-before.png,before,UX-134,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-134-contacts-before.png,before,UX-134,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-135-search-before.png,before,UX-135,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-136-home-hint-before.png,before,UX-136,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-137-projects-before.png,before,UX-137,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-138-notifications-before.png,before,UX-138,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-139-sessions-before.png,before,UX-139,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-140-preferences-before.png,before,UX-140,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-141-help-before.png,before,UX-141,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-142-billing-before.png,before,UX-142,1440x900,fac2d0d,Chromium,light
+evidence/before/UX-149-phone-schedule-before.png,before,UX-149,390x844,fac2d0d,Chromium,light
+evidence/before/UX-149-phone-work-space-before.png,before,UX-149,390x844,fac2d0d,Chromium,light
+evidence/before/UX-152-reminders-before.png,before,UX-152,1440x900,fac2d0d,Chromium,light
+evidence/dark/about-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/billing-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/boards-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/chat-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/contacts-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/dashboard-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/help-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/home-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/library-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/meetings-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/my-projects-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/notifications-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/people-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/projects-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/schedule-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/settings-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/tasks-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/dark/work-space-dark.png,dark,,1440x900,suggestions,Chromium,dark
+evidence/desktop/01-home.png,desktop,,1440x900,suggestions,Electron on Linux,light
+evidence/desktop/02-new-project.png,desktop,,1440x900,suggestions,Electron on Linux,light
+evidence/desktop/03-work-space.png,desktop,,1440x900,suggestions,Electron on Linux,light
+evidence/desktop/04-selection-bar.png,desktop,,1440x900,suggestions,Electron on Linux,light
+evidence/desktop/05-move-to-folder.png,desktop,,1440x900,suggestions,Electron on Linux,light
+evidence/desktop/06-moved.png,desktop,,1440x900,suggestions,Electron on Linux,light
+evidence/desktop/07-hidden-with-undo.png,desktop,,1440x900,suggestions,Electron on Linux,light
+evidence/desktop/08-delete-asks.png,desktop,,1440x900,suggestions,Electron on Linux,light
+evidence/desktop/09-connections.png,desktop,,1440x900,suggestions,Electron on Linux,light
+evidence/mobile/about-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/billing-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/boards-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/chat-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/contacts-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/dashboard-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/help-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/home-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/library-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/meetings-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/my-projects-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/notifications-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/people-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/projects-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/schedule-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/settings-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/tasks-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/work-space-details-phone.png,mobile,,390x844,suggestions,Browser as a phone,light
+evidence/mobile/work-space-phone.png,mobile,,390x844,suggestions,Browser as a phone,light

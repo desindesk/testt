@@ -12,6 +12,7 @@ import {
   isMyWorkTask,
   isTaskOverdue,
   resolveEffectiveAssignees,
+  taskDay,
   resolveTaskReminderInstant,
   validateTaskDates,
   viewerCalendarDate
@@ -161,6 +162,12 @@ describe('Phase 12 Domain — Tasks', () => {
 
     const withDone = groupAndSortTasks(tasks, { scope: 'my_work', todayIso: TODAY, showCompleted: true });
     expect(withDone.map((g) => g.label)).toEqual(['In Progress', 'Not Started', 'Done', 'Cancelled']);
+
+    // By day, from the viewer's own date. TODAY is a Thursday, and the week ends on Sunday.
+    const days = [['late', '2026-12-09'], ['now', '2026-12-10'], ['soon', '2026-12-13'], ['then', '2026-12-14'], ['open', null]].map(([id, dueDate]) => task({ id: id!, dueDate: dueDate ?? null }));
+    const byDay = groupAndSortTasks([...days, task({ id: 'old', status: 'completed', dueDate: '2026-12-01' })], { scope: 'my_work', groupBy: 'due', todayIso: '2026-12-10', showCompleted: true });
+    expect(byDay.filter((g) => g.tasks.length).map((g) => [g.label, ...g.tasks.map((t) => t.id)])).toEqual([['Overdue', 'late'], ['Today', 'now'], ['This week', 'soon'], ['Later', 'then'], ['No date', 'open'], ['Done', 'old']]);
+    expect(['2026-12-10', '2026-12-11', '2026-12-12'].map((d) => taskDay(d, '2026-12-10'))).toEqual(['Today', 'Tomorrow', '12 Dec']);
 
     // Project grouping unavailable in Project Tasks -> falls back to Status
     const projScope = groupAndSortTasks(tasks, { scope: 'project', groupBy: 'project', todayIso: TODAY });

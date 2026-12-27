@@ -57,6 +57,15 @@ export interface TableCardPayload {
   rows: string[][];
 }
 
+/** The Progress of the file, or the status of the Task, that a card stands for. It is read from the record each time. */
+export interface BoardRecordProgress {
+  value: string | null;
+  /** What this person may choose now. Empty when they may only look. */
+  options: string[];
+  rowRevision: number;
+  fieldRevisions: Record<string, number>;
+}
+
 export interface BoardCanvasItem {
   id: string;
   boardId: string;
@@ -78,6 +87,7 @@ export interface BoardCanvasItem {
   sourceTargetId: string | null;
   sourceProjectId: string | null;
   sourceStatus?: 'active' | 'unavailable';
+  recordProgress?: BoardRecordProgress;
   payload: Record<string, unknown>;
   rowRevision: number;
   updatedAt: string;
@@ -142,11 +152,15 @@ export interface VisualBoardMeta {
   backgroundStyle: BoardBackgroundStyle;
   sharingMode: 'private' | 'shared';
   accessLevel: 'owner' | BoardShareAccessLevel;
+  /** In the list: whose Board this is, when it is somebody else's. */
+  sharedBy?: string | null;
   sortOrder: number;
   rowRevision: number;
   lifecycle: 'active' | 'trashed';
   updatedAt: string;
   itemCount?: number;
+  /** Where the first items are, for a small picture. Records, files and Boards are plain boxes, because not everyone may open them. */
+  preview?: Array<{ kind: BoardCanvasItemKind; x: number; y: number; width: number; height: number; color: string | null }>;
 }
 
 export interface VisualBoardWorkspacePayload {

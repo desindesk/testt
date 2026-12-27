@@ -7,8 +7,8 @@ import {
   TaskStatus,
   TaskSummaryRecord
 } from '@cwos/domain';
-import dayjs from 'dayjs';
-import { DatePicker, Input, Select, Checkbox, Alert } from 'antd';
+import { DateInput } from '../components/DateInput';
+import { Input, Select, Alert } from 'antd';
 
 export interface TaskReminderItem {
   id: string;
@@ -19,6 +19,8 @@ export interface TaskReminderItem {
   wallTime: string | null;
   timeZone: string | null;
   status: 'active' | 'dismissed' | 'stopped';
+  forName?: string | null;
+  setByName?: string | null;
 }
 
 export interface TaskReassignmentRequestItem {
@@ -38,7 +40,7 @@ export interface TaskDetailsPayload {
 
 export interface TaskMentionable {
   members: Array<{ membershipId: string; displayName: string }>;
-  teams: Array<{ teamId: string; name: string }>;
+  teams: Array<{ teamId: string; name: string; membershipIds?: string[] }>;
 }
 
 export interface TaskMemberOption {
@@ -72,11 +74,12 @@ export interface TaskFieldPatch {
 export const TASK_STATUS_ORDER: TaskStatus[] = ['open', 'in_progress', 'completed', 'cancelled'];
 export const TASK_PRIORITY_ORDER: TaskPriority[] = ['none', 'low', 'medium', 'high'];
 
+/** Red is for what is late. A Priority speaks by weight only. */
 export const PRIORITY_STYLE: Record<TaskPriority, React.CSSProperties> = {
   none: { color: 'var(--cw-text-muted)' },
   low: { color: 'var(--cw-text-secondary)' },
-  medium: { color: 'var(--cw-status-warning-text)' },
-  high: { color: 'var(--cw-status-danger-text)', fontWeight: 600 }
+  medium: { color: 'var(--cw-text-primary)' },
+  high: { color: 'var(--cw-text-primary)', fontWeight: 600 }
 };
 
 /** Fields fill their column; their look is Ant Design's own. */
@@ -147,10 +150,13 @@ export const PrioritySelect: React.FC<{
   </Select>
 );
 
-export function assigneeSummary(task: TaskSummaryRecord): string {
+/** With the membership of the reader, their own name is “You” and comes first. */
+export function assigneeSummary(task: TaskSummaryRecord, me?: string): string {
+  const own = task.directAssignees.some((m) => m.membershipId === me);
   const current = [
+    ...(own ? ['You'] : []),
     ...task.assignedTeams.map((t) => t.teamName),
-    ...task.directAssignees.map((m) => m.displayName)
+    ...task.directAssignees.filter((m) => m.membershipId !== me).map((m) => m.displayName)
   ];
   const former = task.historicalAssigneeNames.map((n) => `${n} (former)`);
   return [...current, ...former].join(', ') || 'Unassigned';
@@ -197,6 +203,8 @@ export const InlineText: React.FC<{
   };
 
   const common = {
+    // Escape cancels this edit before it can close the panel around it.
+    'data-escape': 'self',
     'aria-label': label,
     value: draft,
     disabled,
@@ -222,85 +230,32 @@ export const InlineText: React.FC<{
   );
 };
 
-/** Commits a date once its year is complete, so typing 2026 never saves year 0002. */
 export const DateField: React.FC<{
   label: string;
   value: string | null;
   disabled?: boolean;
   onCommit: (next: string | null) => void;
-}> = ({ label, value, disabled, onCommit }) => {
-  const [draft, setDraft] = useState(value ?? '');
-  useEffect(() => setDraft(value ?? ''), [value]);
-  return (
-    <Field label={label}>
-      <DatePicker
-        value={draft ? dayjs(draft) : null}
-        disabled={disabled}
-        onChange={(_date, dateString) => {
-          const next = typeof dateString === 'string' ? dateString : '';
-          setDraft(next);
-          onCommit(next || null);
-        }}
-        style={{ ...fieldStyle, width: '100%' }}
-        placeholder="Select Date"
-      />
-    </Field>
-  );
-};
+}> = ({ label, value, disabled, onCommit }) => <Field label={label}><DateInput value={value} disabled={disabled} onChange={onCommit} /></Field>;
 
+/** Members and Teams in one closed list that filters as you type. */
 export const AssigneePicker: React.FC<{
   members: TaskMemberOption[];
   teams: TaskTeamOption[];
   memberIds: string[];
   teamIds: string[];
   onChange: (next: { memberIds: string[]; teamIds: string[] }) => void;
-}> = ({ members, teams, memberIds, teamIds, onChange }) => {
-  const [query, setQuery] = useState('');
-  const matches = (name: string) => name.toLowerCase().includes(query.trim().toLowerCase());
-  const toggle = (list: string[], id: string) =>
-    list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
-  const option = (key: string, name: string, checked: boolean, onToggle: () => void) => (
-    <Checkbox checked={checked} onChange={onToggle} key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 2px' }}><span style={{ overflowWrap: 'anywhere' }}>{name}</span></Checkbox>
-  );
-  const heading = (text: string) => (
-    <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cw-text-muted)', marginTop: '4px' }}>{text}</div>
-  );
-  const shownTeams = teams.filter((t) => matches(t.name));
-  const shownMembers = members.filter((m) => matches(m.displayName));
-  return (
-    <div
-      role="group"
-      aria-label="Assignees"
-      style={{
-        border: '1px solid var(--cw-border-strong)',
-        borderRadius: 'var(--cw-radius-md)',
-        padding: '8px',
-        fontSize: '13px'
-      }}
-    >
-      {members.length + teams.length > 8 ? (
-        <Input
-          aria-label="Find a Member or Team"
-          placeholder="Find a Member or Team"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          style={fieldStyle}
-        />
-      ) : null}
-      <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
-        {shownTeams.length > 0 ? heading('Teams') : null}
-        {shownTeams.map((t) =>
-          option(t.teamId, t.name, teamIds.includes(t.teamId), () =>
-            onChange({ memberIds, teamIds: toggle(teamIds, t.teamId) })
-          )
-        )}
-        {shownMembers.length > 0 ? heading('Members') : null}
-        {shownMembers.map((m) =>
-          option(m.membershipId, m.displayName, memberIds.includes(m.membershipId), () =>
-            onChange({ memberIds: toggle(memberIds, m.membershipId), teamIds })
-          )
-        )}
-      </div>
-    </div>
-  );
-};
+}> = ({ members, teams, memberIds, teamIds, onChange }) => (
+  <Select
+    mode="multiple"
+    aria-label="Assignee"
+    placeholder="Unassigned"
+    optionFilterProp="label"
+    value={[...teamIds, ...memberIds]}
+    onChange={(ids: string[]) => onChange({ teamIds: ids.filter((id) => teams.some((t) => t.teamId === id)), memberIds: ids.filter((id) => !teams.some((t) => t.teamId === id)) })}
+    options={[
+      ...(teams.length ? [{ label: 'Teams', options: teams.map((t) => ({ value: t.teamId, label: t.name })) }] : []),
+      { label: 'Members', options: members.map((m) => ({ value: m.membershipId, label: m.displayName })) }
+    ]}
+    style={fieldStyle}
+  />
+);

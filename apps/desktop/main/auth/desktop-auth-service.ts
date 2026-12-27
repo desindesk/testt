@@ -13,7 +13,7 @@ import { SafeStorageBackend } from './key-provider';
 
 export interface DesktopAuthBackendClient {
   startPkce(input: {
-    provider: 'google' | 'microsoft' | 'email';
+    provider: 'google' | 'microsoft' | 'apple' | 'email';
     mode: 'signin' | 'signup';
     redirectUri: string;
     deepLinkPath?: string;
@@ -32,6 +32,7 @@ export interface DesktopAuthBackendClient {
     mode: 'signin' | 'signup';
     deviceId: string;
     deepLinkPath?: string;
+    shownTermsVersion?: string;
   }): Promise<{
     sessionToken: string;
     expiresAt: string;
@@ -49,7 +50,7 @@ export interface DesktopAuthBackendClient {
   /** Sends proof for the current session. It returns nothing the renderer could use. */
   proveIdentity(input: {
     purpose: 'reauthenticate' | 'link';
-    provider: 'google' | 'microsoft';
+    provider: 'google' | 'microsoft' | 'apple';
     code: string;
     codeVerifier: string;
     redirectUri: string;
@@ -98,6 +99,7 @@ interface PendingPkceAttempt {
   mode: 'signin' | 'signup';
   pendingDeepLinkPath: string | null;
   pendingInviteToken: string | null;
+  shownTermsVersion?: string;
   expiresAtMs: number;
   consumed: boolean;
   /** Set when the browser visit confirms the current session instead of opening a new one. */
@@ -154,12 +156,13 @@ export class DesktopAuthService {
       const wrapped = fs.readFileSync(this.sessionFilePath);
       const rawJson = this.options.safeStorage.decryptString(wrapped);
       const parsed = JSON.parse(rawJson) as PersistedDesktopAuthSession;
-      if (!parsed.sessionToken || Date.parse(parsed.expiresAt) <= this.getNowMs()) {
+      if (!parsed.sessionToken) {
         fs.rmSync(this.sessionFilePath, { force: true });
         return;
       }
+      // An ended session still says whose work is on this device. The offline lease decides whether it may be opened (Technical §36.1).
       this.activeSession = parsed;
-      this.status = 'authenticated';
+      this.status = Date.parse(parsed.expiresAt) > this.getNowMs() ? 'authenticated' : 'expired';
     } catch {
       this.activeSession = null;
       this.status = 'idle';
@@ -195,21 +198,20 @@ export class DesktopAuthService {
     };
   }
 
-  getSanitizedAuthState(): DesktopAuthStateSummary {    const active =
-      this.activeSession && Date.parse(this.activeSession.expiresAt) > this.getNowMs()
-        ? this.activeSession
-        : null;
+  /** Who signed in last on this device and did not sign out. Only for opening the local work; it gives no right at the server. */
+  getKnownIdentity(): Omit<DesktopEstablishedSession, 'sessionToken'> | null {
+    const known = this.activeSession;
+    return known && { accountId: known.accountId, deviceId: known.deviceId, expiresAt: known.expiresAt, activeMembership: known.activeMembership ?? null };
+  }
 
-    if (!active && this.activeSession) {
-      this.activeSession = null;
-      if (this.status === 'authenticated') {
-        this.status = 'expired';
-      }
-    }
+  getSanitizedAuthState(): DesktopAuthStateSummary {
+    const active = this.activeSession;
+    const live = Boolean(active && Date.parse(active.expiresAt) > this.getNowMs());
+    if (active && !live && this.status === 'authenticated') this.status = 'expired';
 
     return {
-      status: active ? 'authenticated' : this.status,
-      authenticated: Boolean(active),
+      status: live ? 'authenticated' : this.status,
+      authenticated: live,
       organisation: active?.activeMembership ? {
         orgId: active.activeMembership.orgId,
         membershipId: active.activeMembership.membershipId,
@@ -311,6 +313,7 @@ export class DesktopAuthService {
       mode: input.mode,
       pendingDeepLinkPath: sanitizedDeepLink,
       pendingInviteToken: input.inviteToken ?? null,
+      shownTermsVersion: input.shownTermsVersion,
       expiresAtMs: this.getNowMs() + ttlMs,
       consumed: false
     };
@@ -411,7 +414,8 @@ export class DesktopAuthService {
       redirectUri: attempt.redirectUri,
       mode: attempt.mode,
       deviceId,
-      deepLinkPath: attempt.pendingDeepLinkPath ?? undefined
+      deepLinkPath: attempt.pendingDeepLinkPath ?? undefined,
+      shownTermsVersion: attempt.shownTermsVersion
     });
 
     await this.acceptBackendSession(established, deviceId);
@@ -446,7 +450,7 @@ export class DesktopAuthService {
   async refreshBackendMembership(
     sessionToken: string,
     membership: DesktopEstablishedMembership | null,
-    account?: { displayName?: string | null; providerIdentity?: string | null }
+    account?: { displayName?: string | null; providerIdentity?: string | null; emailVerified?: boolean }
   ): Promise<void> {
     const current = this.activeSession;
     if (!current || current.sessionToken !== sessionToken) return;
@@ -464,11 +468,14 @@ export class DesktopAuthService {
       (prev?.authorizationEpoch ?? null) !== (membership?.authorizationEpoch ?? null);
     const metadataChanged =
       JSON.stringify(prev) !== JSON.stringify(membership) ||
+      (account?.emailVerified ?? current.emailVerified) !== current.emailVerified ||
       (current.displayName ?? null) !== (nextDisplayName ?? null) ||
       (current.providerIdentity ?? null) !== (nextProviderIdentity ?? null);
     if (!metadataChanged) return;
 
     current.displayName = nextDisplayName;
+    // Often confirmed after the first sign-in on this device.
+    current.emailVerified = account?.emailVerified ?? current.emailVerified;
     current.providerIdentity = nextProviderIdentity;
     if (scopeChanged) {
       this.options.onLockLocalWorkspace();

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SourceAvailabilityState } from '@cwos/domain';
-import { ObservedFileEntry, matchObservedIdentity } from '../file-identity/file-identity';
+import { ObservedFileEntry, indexObserved, matchObservedIdentity } from '../file-identity/file-identity';
 import { scanDirectoryBounded } from '../scanning/scanner';
 
 export interface WatchedSourceState {
@@ -83,9 +83,10 @@ export class SourceDirectoryMonitor {
     const renamedMappings: Array<{ previousName: string; currentName: string; relativePath: string }> = [];
 
     if (prior) {
+      const seen = indexObserved(scan.entries);
       for (const oldEntry of prior.lastEntries) {
         if (oldEntry.isDirectory) continue;
-        const matchResult = matchObservedIdentity(oldEntry.evidence, scan.entries);
+        const matchResult = matchObservedIdentity(oldEntry.evidence, seen);
         if (matchResult.status === 'ambiguous') {
           ambiguousNames.push(oldEntry.name);
         } else if (matchResult.status === 'absent') {

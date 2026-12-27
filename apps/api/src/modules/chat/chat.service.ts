@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import { Injectable } from '@nestjs/common';
 import {
   CHAT_EDIT_WINDOW_MS,
@@ -341,7 +342,7 @@ export class ChatService {
            LEFT JOIN chat_members s ON s.conversation_id = c.id AND s.account_id = $2
            JOIN chat_messages m ON m.conversation_id = c.id AND m.deleted_at IS NULL AND m.sender_account_id <> $2
             AND m.seq > GREATEST(COALESCE(s.last_read_seq, 0), COALESCE(s.visible_from_seq, 0))
-          WHERE c.org_id = $1 AND NOT COALESCE(s.muted, false) AND ${VISIBLE} LIMIT 100) u`,
+          WHERE c.org_id = $1 AND NOT COALESCE(s.muted, false) AND s.archived_at IS NULL AND ${VISIBLE} LIMIT 100) u`,
       [actor.orgId, actor.accountId, actor.membershipId, actor.activationGeneration, actor.role === 'admin' || actor.role === 'owner']
     );
     return { unread: Number(res.rows[0]?.n ?? 0) };
@@ -866,7 +867,7 @@ export class ChatService {
         const sql = {
           project: 'SELECT name AS label, id AS project_id FROM projects WHERE id = $1 AND org_id = $2',
           note: `SELECT title AS label, project_id FROM project_notes WHERE id = $1 AND org_id = $2 AND lifecycle = 'active'`,
-          project_file: FILE_REFERENCE, library_document: FILE_REFERENCE
+          project_file: fileReference(auth), library_document: fileReference(auth)
         }[kind];
         const row = (await this.db.query<{ label: string; project_id: string | null; section_scope?: string }>(sql, [id, orgId])).rows[0];
         if (!row) return null;
@@ -907,12 +908,15 @@ export class ChatService {
 
   async capabilities(auth: AuthenticatedRequestContext): Promise<ChatCapabilities> {
     const enabled = (await this.orgSettings(auth)).uploadsEnabled;
+    const { role } = this.member(auth);
+    const canTurnOn = this.files.configured && !enabled && (role === 'admin' || role === 'owner') && auth.activeMembership!.orgLifecycle === 'active';
     return {
       uploads: {
         enabled: this.files.configured && enabled,
         reason: !this.files.configured
           ? 'File storage for Chat is not set up for this workspace. You can still share Projects, Tasks, Meetings, Notes and files already in Creative Work OS.'
-          : enabled ? null : 'Uploading to Chat is off. An Owner or Admin can turn it on in Organisation Settings.',
+          : enabled ? null : canTurnOn ? 'Uploading to Chat is off for your studio.' : 'Uploading to Chat is off. Ask your Owner or Admin to turn it on.',
+        canTurnOn,
         maxBytes: this.files.maxBytes,
         accept: UPLOAD_ACCEPT
       },
@@ -1081,6 +1085,6 @@ interface AttachmentRow {
 
 const ATTACHMENT_SELECT = `SELECT id, message_id, kind, ref_kind, ref_id, ref_project_id, file_name, media_type, byte_size::text, storage_key
   FROM chat_attachments`;
-const FILE_REFERENCE = `SELECT COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label, si.project_id, si.section_scope
-  FROM source_inclusions si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
+const fileReference = (auth: AuthenticatedRequestContext) => `SELECT COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS label, si.project_id, si.section_scope
+  FROM ${openFiles(auth)} si JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
  WHERE si.id = $1 AND si.org_id = $2 AND si.disconnected_at IS NULL AND NOT si.hidden_from_section`;

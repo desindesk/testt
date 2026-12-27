@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Select } from 'antd';
 import type { ActiveMemberItem } from '@cwos/ui';
-import { Button, ConfirmDialog, SemanticBanner, formatDate } from '@cwos/ui';
+import { Button, ConfirmDialog, LearnMore, SemanticBanner, formatDate } from '@cwos/ui';
 import { webApiClient, type GovernanceSummary, type MyOwnershipRequest } from '../api/client';
 import { settingsCard } from './AccountSecurity';
 import { useReauthentication } from './Reauthentication';
@@ -14,7 +14,7 @@ type Pending =
   | { kind: 'demote' | 'remove'; membershipId: string; name: string }
   | { kind: 'step-down' | 'delete' };
 
-/** Organisation Settings, Organisation Management: Owners only (UX §10.5, §10.6). */
+/** Organisation Settings, Ownership (Organisation Management in the specification): Owners only (UX §10.5, §10.6). */
 export const OrganisationManagement: React.FC<{
   orgId: string;
   orgName: string;
@@ -97,7 +97,7 @@ export const OrganisationManagement: React.FC<{
       optionFilterProp="label"
       aria-label={label}
       placeholder="Choose a Member"
-      style={{ minWidth: 'min(260px, 100%)' }}
+      style={{ flex: '0 1 340px', minWidth: 0 }}
       disabled={disabled}
       value={value ?? undefined}
       onChange={onChange}
@@ -111,15 +111,16 @@ export const OrganisationManagement: React.FC<{
       {status ? <div data-testid="org-management-status"><SemanticBanner tone={status.tone} announce title={status.text} /></div> : null}
 
       <section style={settingsCard} aria-labelledby="own-list">
-        <h2 id="own-list" style={{ margin: 0, fontSize: '15px' }}>Organisation ownership</h2>
+        <h2 id="own-list" style={{ margin: 0, fontSize: '15px' }}>Owners</h2>
+        <p style={{ ...muted, margin: 0 }}>An Owner can do everything an Admin can, and also add other Owners. The person you choose has to accept.</p>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, width: '100%', display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
           {owners.map((owner) => (
             <li key={owner.membershipId} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
               <span><strong>{owner.displayName}</strong><span style={muted}> · {owner.canonicalEmail} · {owner.isPrimaryOwner ? 'Primary Owner' : 'Owner'}</span></span>
               {isPrimaryOwner && !owner.isPrimaryOwner ? (
                 <span style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-                  <Button size="sm" variant="secondary" disabled={disabled} aria-label={`Make ${owner.displayName} a Member`} onClick={() => setPending({ kind: 'demote', membershipId: owner.membershipId, name: owner.displayName })}>Make Member</Button>
-                  <Button size="sm" variant="danger" disabled={disabled} aria-label={`Remove ${owner.displayName} from Organisation`} onClick={() => setPending({ kind: 'remove', membershipId: owner.membershipId, name: owner.displayName })}>Remove</Button>
+                  <Button variant="secondary" disabled={disabled} aria-label={`Make ${owner.displayName} a Member`} onClick={() => setPending({ kind: 'demote', membershipId: owner.membershipId, name: owner.displayName })}>Make Member</Button>
+                  <Button variant="secondary" disabled={disabled} aria-label={`Remove ${owner.displayName} from Organisation`} onClick={() => setPending({ kind: 'remove', membershipId: owner.membershipId, name: owner.displayName })}>Remove</Button>
                 </span>
               ) : null}
             </li>
@@ -130,20 +131,25 @@ export const OrganisationManagement: React.FC<{
             Waiting for {request.targetDisplayName} to accept {request.requestKind === 'add_owner' ? 'the Owner role' : 'Primary Ownership'}, until {formatDate(request.expiresAt)}.
           </div>
         ))}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', width: '100%', gap: 'var(--cw-space-2)' }}>
           {choose(newOwner, setNewOwner, 'New Owner', isOwner)}
-          <Button size="sm" variant="secondary" disabled={disabled || !newOwner} onClick={() => setPending({ kind: 'add', membershipId: newOwner!, name: nameOf(newOwner!) })}>Add Owner</Button>
+          <Button variant="secondary" disabled={disabled || !newOwner} onClick={() => setPending({ kind: 'add', membershipId: newOwner!, name: nameOf(newOwner!) })}>Add Owner</Button>
         </div>
-        {!isPrimaryOwner ? <Button size="sm" variant="secondary" disabled={disabled} onClick={() => setPending({ kind: 'step-down' })}>Step Down as Owner</Button> : null}
+        {!isPrimaryOwner ? (
+          <>
+            <div style={muted}>Is the Primary Owner not there any more? Nobody inside the app can take over their place. <LearnMore topic="primary_owner_gone" about="a Primary Owner who is not there" /></div>
+            <div><Button variant="secondary" disabled={disabled} onClick={() => setPending({ kind: 'step-down' })}>Step Down as Owner</Button></div>
+          </>
+        ) : null}
       </section>
 
       {isPrimaryOwner ? (
         <section style={settingsCard} aria-labelledby="own-transfer">
           <h2 id="own-transfer" style={{ margin: 0, fontSize: '15px' }}>Transfer Primary Ownership</h2>
           <div style={muted}>There is always exactly one Primary Owner. Only they can remove other Owners or delete the Organisation. After a transfer you stay an Owner.</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', width: '100%', gap: 'var(--cw-space-2)' }}>
             {choose(successor, setSuccessor, 'New Primary Owner', (id) => id === membershipId)}
-            <Button size="sm" variant="secondary" disabled={disabled || !successor || transferPending} onClick={() => setPending({ kind: 'transfer', membershipId: successor!, name: nameOf(successor!) })}>Transfer</Button>
+            <Button variant="secondary" disabled={disabled || !successor || transferPending} onClick={() => setPending({ kind: 'transfer', membershipId: successor!, name: nameOf(successor!) })}>Transfer</Button>
           </div>
         </section>
       ) : null}
@@ -155,8 +161,8 @@ export const OrganisationManagement: React.FC<{
             Everyone loses access to {orgName} at once. For 30 days only you can bring it back or export its data. After that, its Creative Work OS data is deleted for good. Files in your own storage are never deleted. Cancelling a subscription is a different action.
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
-            <Button size="sm" variant="secondary" disabled={isOffline} onClick={onExport}>Export Organisation Data First</Button>
-            <Button size="sm" variant="danger" disabled={isOffline || busy} onClick={() => setPending({ kind: 'delete' })}>Delete Organisation</Button>
+            <Button variant="secondary" disabled={isOffline} onClick={onExport}>Export Organisation Data First</Button>
+            <Button variant="danger" disabled={isOffline || busy} onClick={() => setPending({ kind: 'delete' })}>Delete Organisation</Button>
           </div>
         </section>
       ) : null}
@@ -199,7 +205,7 @@ export const OwnershipRequests: React.FC<{ orgId: string; orgName: string; isOff
           <span>{request.requestKind === 'add_owner'
             ? 'You would have Full Access to every Project and could cancel the subscription.'
             : 'You alone could then remove Owners, transfer Primary Ownership or delete the Organisation.'} The request ends on {formatDate(request.expiresAt)}. If you do nothing, nothing changes.</span>
-          <Button size="sm" variant="primary" disabled={isOffline || busy} onClick={() => {
+          <Button variant="primary" disabled={isOffline || busy} onClick={() => {
             setBusy(true);
             setError(null);
             void confirmed(() => webApiClient.governanceAction(orgId, `requests/${request.id}/accept`, { accept: true }))

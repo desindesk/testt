@@ -6,7 +6,9 @@ const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
 const MAX_DIMENSION_PX = 512;
 
-export async function validateAndPrepareImageFile(file: File): Promise<string> {
+/** `small` always makes a new, small picture: a list can show hundreds of them. */
+export async function validateAndPrepareImageFile(file: File, small = false): Promise<string> {
+  const limit = small ? 320 : MAX_DIMENSION_PX;
   const mime = (file.type || '').toLowerCase();
   if (!ALLOWED_IMAGE_MIMES.has(mime)) {
     throw new Error('Unsupported file type. Choose a PNG, JPEG, or WebP image.');
@@ -20,12 +22,12 @@ export async function validateAndPrepareImageFile(file: File): Promise<string> {
 
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Unable to read the selected image file.'));
+    reader.onerror = () => reject(new Error('This picture could not be read. Choose another one.'));
     reader.onload = () => {
       if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
         resolve(reader.result);
       } else {
-        reject(new Error('Unable to decode the selected image file.'));
+        reject(new Error('This picture could not be read. Choose another one.'));
       }
     };
     reader.readAsDataURL(file);
@@ -46,12 +48,12 @@ export async function validateAndPrepareImageFile(file: File): Promise<string> {
   });
 
   // Downscale large images safely while preserving aspect ratio and transparency
-  if (img.naturalWidth <= MAX_DIMENSION_PX && img.naturalHeight <= MAX_DIMENSION_PX) {
+  if (!small && img.naturalWidth <= limit && img.naturalHeight <= limit) {
     return rawDataUrl;
   }
 
   try {
-    const scale = Math.min(MAX_DIMENSION_PX / img.naturalWidth, MAX_DIMENSION_PX / img.naturalHeight);
+    const scale = Math.min(1, limit / img.naturalWidth, limit / img.naturalHeight);
     const width = Math.max(1, Math.round(img.naturalWidth * scale));
     const height = Math.max(1, Math.round(img.naturalHeight * scale));
     const canvas = document.createElement('canvas');
@@ -62,6 +64,7 @@ export async function validateAndPrepareImageFile(file: File): Promise<string> {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, width, height);
+    if (small) return canvas.toDataURL('image/webp', 0.85);
     const outputMime = mime === 'image/jpeg' ? 'image/jpeg' : 'image/png';
     return canvas.toDataURL(outputMime, 0.92);
   } catch {
@@ -76,6 +79,8 @@ export interface ImageAssetPickerProps {
   canEdit: boolean;
   saving?: boolean;
   emptyHint: string;
+  /** Stands where the picture will be, such as the initials of a person. */
+  emptyMark?: React.ReactNode;
   onSave: (nextDataUrl: string | null) => Promise<void>;
   testIdPrefix: string;
 }
@@ -92,6 +97,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
   canEdit,
   saving = false,
   emptyHint,
+  emptyMark,
   onSave,
   testIdPrefix
 }) => {
@@ -117,7 +123,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
       const prepared = await validateAndPrepareImageFile(file);
       setStagedUrl(prepared);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to load the selected image.');
+      setErrorMsg(err instanceof Error ? err.message : 'This picture could not be opened. Choose another one.');
     } finally {
       setProcessingFile(false);
     }
@@ -204,7 +210,7 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
             />
           ) : (
             <span style={{ fontSize: '11px', color: 'var(--cw-text-muted)', textAlign: 'center', padding: '4px' }}>
-              None
+              {emptyMark ?? 'None'}
             </span>
           )}
         </div>
@@ -213,17 +219,15 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
             <Button
               variant="secondary"
-              size="sm"
               disabled={!canEdit || busy}
               data-testid={`${testIdPrefix}-choose-btn`}
               onClick={() => inputRef.current?.click()}
             >
-              {processingFile ? 'Validating…' : chooseLabel}
+              {processingFile ? 'Checking…' : chooseLabel}
             </Button>
             {previewUrl ? (
               <Button
                 variant="ghost"
-                size="sm"
                 disabled={!canEdit || busy}
                 data-testid={`${testIdPrefix}-remove-btn`}
                 onClick={() => {
@@ -261,7 +265,6 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
           </span>
           <Button
             variant="ghost"
-            size="sm"
             disabled={busy}
             data-testid={`${testIdPrefix}-cancel-btn`}
             onClick={handleCancel}
@@ -270,7 +273,6 @@ export const ImageAssetPicker: React.FC<ImageAssetPickerProps> = ({
           </Button>
           <Button
             variant="primary"
-            size="sm"
             disabled={!canEdit || busy}
             data-testid={`${testIdPrefix}-save-btn`}
             onClick={() => void handleConfirmSave()}

@@ -1,6 +1,8 @@
+import { pageOfLink } from '../components/links';
 import React, { useEffect, useState } from 'react';
-import type { ChatAttachment, ChatMessage } from '@cwos/domain';
-import { AttachIcon, CloseIcon } from '../components/Icons';
+import type { ChatAttachment, ChatConversation, ChatMessage } from '@cwos/domain';
+import { AttachIcon, CloseIcon, GroupIcon, MeetingsIcon, OrganisationIcon } from '../components/Icons';
+import { ProjectMark } from '../explorer/ProjectMark';
 import { Avatar as AntAvatar, Button } from 'antd';
 
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅'];
@@ -15,10 +17,18 @@ export const initials = (name: string) => {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts.at(-1)![0] : parts[0]?.[1] ?? '')).toUpperCase() || '?';
 };
 
-export const Avatar: React.FC<{ name: string; size?: number }> = ({ name, size = 36 }) => (
-  <AntAvatar size={size} className="cw-chat-avatar" aria-hidden="true" style={{ backgroundColor: 'var(--cw-avatar-bg)', fontSize: size * 0.36, flexShrink: 0 }}>
+export const Avatar: React.FC<{ name: string; size?: number; photo?: string | null }> = ({ name, size = 36, photo }) => (
+  <AntAvatar size={size} src={photo || undefined} className="cw-chat-avatar" aria-hidden="true" style={{ backgroundColor: 'var(--cw-avatar-bg)', fontSize: size * 0.36, flexShrink: 0 }}>
     {initials(name)}
   </AntAvatar>
+);
+
+/** A person is a circle with initials, a Project its folder, a group, a Team and a Company an icon of their own, so the kinds are told apart at a glance. */
+export const ChatMark: React.FC<{ kind: ChatConversation['kind'] | 'company'; name: string; size?: number }> = ({ kind, name, size = 36 }) => (
+  kind === 'direct' ? <Avatar name={name} size={size} />
+    : <span className="cw-chat-mark" data-kind={kind} aria-hidden="true" style={{ width: size, height: size }}>
+      {kind === 'project' ? <ProjectMark name={name} /> : kind === 'group' ? <GroupIcon size={size * 0.5} /> : kind === 'company' ? <OrganisationIcon size={size * 0.5} /> : <MeetingsIcon size={size * 0.5} />}
+    </span>
 );
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
@@ -28,12 +38,12 @@ export function dayLabel(iso: string, now = new Date()): string {
   yesterday.setDate(now.getDate() - 1);
   if (sameDay(date, now)) return 'Today';
   if (sameDay(date, yesterday)) return 'Yesterday';
-  return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
-export const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+export const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 export function listTime(iso: string, now = new Date()): string {
   const date = new Date(iso);
-  return sameDay(date, now) ? timeLabel(iso) : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return sameDay(date, now) ? timeLabel(iso) : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 export const fileSize = (bytes: number) =>
@@ -46,19 +56,16 @@ export const referenceLabel = (kind: keyof typeof REF_LABEL) => REF_LABEL[kind];
 export const MessageText: React.FC<{
   body: string;
   mentionNames: string[];
-  externalLinks: boolean;
   onOpenLink: (url: string) => boolean;
-}> = ({ body, mentionNames, externalLinks, onOpenLink }) => {
+}> = ({ body, mentionNames, onOpenLink }) => {
   const names = mentionNames.map((n) => `@${n}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
-  const pattern = new RegExp(`(https?://[^\\s<>"']+${names.length ? `|${names.join('|')}` : ''})`, 'gu');
+  const pattern = new RegExp(`((?:https?|creativeworkos)://[^\\s<>"']+${names.length ? `|${names.join('|')}` : ''})`, 'gu');
   return (
     <>
       {body.split(pattern).map((part, i) => {
         if (i % 2 === 0) return part;
         if (part.startsWith('@')) return <span key={i} className="cw-chat-mention">{part}</span>;
-        const internal = typeof window !== 'undefined' && part.startsWith(`${window.location.origin}/`);
-        // The desktop window blocks outside pages, so show those addresses as plain text there.
-        if (!internal && !externalLinks) return part;
+        const internal = pageOfLink(part) !== null;
         return (
           <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow" onClick={(event) => { if (internal && onOpenLink(part)) event.preventDefault(); }}>
             {part}

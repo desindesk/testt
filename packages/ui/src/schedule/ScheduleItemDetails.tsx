@@ -1,21 +1,71 @@
 import React, { useState } from 'react';
-import { describeRecurrence, type RecurrenceScope, type ScheduleItemSummary } from '@cwos/domain';
+import { Alert } from 'antd';
+import { describeRecurrence, taskDay, viewerCalendarDate, type RecurrenceScope, type ScheduleItemSummary } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { formatDate, formatDateTime, formatTime } from '../components/dateTime';
+import { formatDate, formatTime, localDateTime } from '../components/dateTime';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
+import { PopoverMenu } from '../components/Overlays';
+import { SidePanel } from '../components/SidePanel';
+import { showToast } from '../components/Toast';
 import { ItemSupport } from './ItemSupport';
 import { SendReviewDialog, type PendingAction } from './ScheduleDialogs';
 import { messageOf, repeats, type ScheduleItemActions } from './scheduleActions';
 
 const RSVP = { not_sent: 'Not sent', no_response: 'No response', accepted: 'Accepted', tentative: 'Tentative', declined: 'Declined' } as const;
 
+/** "Today" and "Tomorrow" when it is that near, otherwise the date. */
+const dayOf = (at: string) => {
+  const day = localDateTime(at.length === 10 ? `${at}T00:00` : at).slice(0, 10);
+  const near = taskDay(day, viewerCalendarDate());
+  return near === 'Today' || near === 'Tomorrow' ? near : formatDate(day);
+};
+/** "Today, Friday 25 December". Another year is named. */
+export const dayHeading = (dayIso: string, todayIso: string) => {
+  const day = new Date(`${dayIso}T00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(dayIso.slice(0, 4) === todayIso.slice(0, 4) ? {} : { year: 'numeric' }) }).replace(',', '');
+  const near = taskDay(dayIso, todayIso);
+  return near === 'Today' || near === 'Tomorrow' ? `${near}, ${day}` : day;
+};
+/** The day something begins, as the reader's calendar has it. */
+export const startDay = (item: Pick<ScheduleItemSummary, 'isAllDay' | 'startsAt' | 'allDayStartDate'>) => (item.isAllDay && item.allDayStartDate) || localDateTime(item.startsAt).slice(0, 10);
+/** Only the time, for a list that names the day above. */
+export function describeTime(item: Pick<ScheduleItemSummary, 'isAllDay' | 'startsAt' | 'endsAt' | 'allDayStartDate' | 'allDayEndDate'>): string {
+  if (item.isAllDay) return item.allDayEndDate && item.allDayEndDate !== item.allDayStartDate ? `All day, until ${dayOf(item.allDayEndDate)}` : 'All day';
+  const to = dayOf(item.endsAt);
+  return `${formatTime(item.startsAt)} – ${to === dayOf(item.startsAt) ? '' : `${to}, `}${formatTime(item.endsAt)}`;
+}
 export function describeWhen(item: Pick<ScheduleItemSummary, 'isAllDay' | 'startsAt' | 'endsAt' | 'allDayStartDate' | 'allDayEndDate'>): string {
   if (item.isAllDay) {
     const from = item.allDayStartDate ?? item.startsAt;
-    return `${formatDate(from)}${item.allDayEndDate && item.allDayEndDate !== item.allDayStartDate ? ` – ${formatDate(item.allDayEndDate)}` : ''}, all day`;
+    return `${dayOf(from)}${item.allDayEndDate && item.allDayEndDate !== item.allDayStartDate ? ` – ${dayOf(item.allDayEndDate)}` : ''}, all day`;
   }
-  return `${formatDateTime(item.startsAt)} – ${formatDate(item.startsAt) === formatDate(item.endsAt) ? formatTime(item.endsAt) : formatDateTime(item.endsAt)}`;
+  const [from, to] = [dayOf(item.startsAt), dayOf(item.endsAt)];
+  return `${from}, ${formatTime(item.startsAt)} – ${from === to ? '' : `${to}, `}${formatTime(item.endsAt)}`;
 }
+
+/** People and Teams that were added and have not been told. Saving tells nobody. */
+const notInvited = (item: ScheduleItemSummary) => item.participants.filter((p) => p.role !== 'organizer' && !p.viaTeam && p.invitationState === 'not_sent');
+export const sendLabel = (item: ScheduleItemSummary) => (notInvited(item).length ? 'Send invitations…' : 'Send changes…');
+/** What is still to be sent, in one sentence. Null when everybody knows. */
+export function owedText(item: ScheduleItemSummary): string | null {
+  if (!item.permissions.canSendInvitations || !item.hasPendingSend || item.status === 'cancelled') return null;
+  const waiting = notInvited(item);
+  if (!waiting.length) return 'The people in it have not been told about your last changes.';
+  const who = waiting.some((p) => p.kind === 'team') ? (waiting.length === 1 ? '1 Team has' : `${waiting.length} people and Teams have`) : waiting.length === 1 ? '1 person has' : `${waiting.length} people have`;
+  return `${who} not been invited yet.`;
+}
+
+/** Someone it depends on has left the studio. Nothing was cancelled or changed, so a person has to look at it. */
+export const SomeoneLeft: React.FC<{ item: ScheduleItemSummary; actions: Pick<ScheduleItemActions, 'takeOver' | 'markReviewed'>; onError: (message: string) => void }> = ({ item, actions, onError }) => {
+  if (!item.review) return null;
+  const run = (doing: Promise<void>) => void doing.catch((cause: unknown) => onError(messageOf(cause, 'That did not work. Try again.')));
+  return item.review === 'organiser_left' ? (
+    <Alert type="warning" showIcon data-testid="someone-left" title="The organiser has left the studio" description="It still takes place, and nobody was told anything. Someone has to take it over."
+      action={item.permissions.canTakeOverOrganiser ? <Button onClick={() => run(actions.takeOver(item.id))}>Become organiser</Button> : undefined} />
+  ) : (
+    <Alert type="warning" showIcon data-testid="someone-left" title="Someone who was needed here has left" description="Check who takes part. Nothing was changed, and nobody was told."
+      action={item.permissions.canEdit ? <Button onClick={() => run(actions.markReviewed(item.id))}>It is fine as it is</Button> : undefined} />
+  );
+};
 
 export function linkOf(url: string): React.ReactNode {
   return /^https?:\/\//i.test(url) ? <a href={url} target="_blank" rel="noreferrer noopener">{url}</a> : url;
@@ -44,7 +94,7 @@ export const RsvpButtons: React.FC<{ item: ScheduleItemSummary; actions: Pick<Sc
   return (
     <div role="group" aria-label="Your answer" style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
       {([['accepted', 'Accept'], ['tentative', 'Tentative'], ['declined', 'Decline']] as const).map(([status, label]) => (
-        <Button key={status} size="sm" disabled={busy} variant={item.myRsvpStatus === status ? 'primary' : 'secondary'} aria-pressed={item.myRsvpStatus === status}
+        <Button key={status} disabled={busy} variant={item.myRsvpStatus === status ? 'primary' : 'secondary'} aria-pressed={item.myRsvpStatus === status}
           onClick={() => answer(status, repeats(item) ? 'entire_series' : 'this')}>{label}</Button>
       ))}
     </div>
@@ -64,13 +114,22 @@ export function removalActions(item: ScheduleItemSummary, actions: ScheduleItemA
     },
     trash: {
       ...base, title: `Delete ${item.title}?`, confirmLabel: 'Delete',
-      consequence: `You can restore it from Recently deleted for 30 days. Linked files stay where they are.${invited && item.status !== 'cancelled' ? ' To tell the people you invited, cancel it and send first.' : ''}`,
+      consequence: `You can restore it from Trash for 30 days. Linked files stay where they are.${invited && item.status !== 'cancelled' ? ' To tell the people you invited, cancel it and send first.' : ''}`,
       run: async (scope) => { await actions.trash(item.id, scope); done('trash'); }
     }
   };
 }
 
-/** The popover for an existing Event or Meeting (UX §25.3). */
+/** Deletes at once with Undo. A repeating item, or one other people were invited to, still asks first. */
+export function deleteScheduleItem(item: ScheduleItemSummary, actions: ScheduleItemActions, onAsk: (action: PendingAction) => void, ask: PendingAction, onDone: () => void, onError: (cause: unknown) => void) {
+  if (repeats(item) || item.participants.some((p) => p.invitationState === 'sent')) return onAsk(ask);
+  actions.trash(item.id, 'this').then(() => {
+    onDone();
+    showToast(`“${item.title}” moved to Trash`, () => actions.restore(item.id).catch(() => showToast('It could not be restored. It is in Trash.')));
+  }, onError);
+}
+
+/** The panel for an existing Event or Meeting (UX §25.3). */
 export const ScheduleItemDetails: React.FC<{
   item: ScheduleItemSummary;
   conflict: boolean;
@@ -80,9 +139,10 @@ export const ScheduleItemDetails: React.FC<{
   onAsk: (action: PendingAction) => void;
   onConverted: () => void;
   onAddToBoard: () => void;
+  onCopyLink: () => void;
   onOpenInMeetings?: () => void;
   onClose: () => void;
-}> = ({ item, conflict, isRestricted, actions, onEdit, onAsk, onConverted, onAddToBoard, onOpenInMeetings, onClose }) => {
+}> = ({ item, conflict, isRestricted, actions, onEdit, onAsk, onConverted, onAddToBoard, onCopyLink, onOpenInMeetings, onClose }) => {
   const [expanded, setExpanded] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,11 +150,16 @@ export const ScheduleItemDetails: React.FC<{
   const { permissions: may } = item;
   const removal = removalActions(item, actions, (action) => { if (action === 'trash') onClose(); });
   return (
-    <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '8px' }}>
-        <strong style={{ overflowWrap: 'anywhere' }}>{item.title}</strong>
-        <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
-      </div>
+    <SidePanel title={item.title} testId="schedule-details" onClose={onClose} actions={(
+      <PopoverMenu triggerLabel="⋯" ariaLabel={`Actions for ${item.title}`} items={isRestricted ? [{ id: 'copy-link', label: 'Copy Link', onSelect: onCopyLink }] : [
+        { id: 'copy-link', label: 'Copy Link', onSelect: onCopyLink },
+        { id: 'board', label: 'Add to Board', onSelect: onAddToBoard },
+        ...(may.canTakeOverOrganiser ? [{ id: 'organiser', label: 'Become organiser', onSelect: () => void actions.takeOver(item.id).catch(fail('You could not become the organiser.')) }] : []),
+        ...(may.canConvertToMeeting && item.status !== 'cancelled' ? [{ id: 'convert', label: 'Convert to meeting', onSelect: () => void actions.convertToMeeting(item.id).then(onConverted, fail('It could not be converted.')) }] : []),
+        ...(may.canCancel && item.status !== 'cancelled' ? [{ id: 'cancel', label: `Cancel ${item.itemKind === 'meeting' ? 'Meeting' : 'Event'}`, onSelect: () => onAsk(removal.cancel) }] : []),
+        ...(may.canDelete ? [{ id: 'delete', label: 'Delete', onSelect: () => deleteScheduleItem(item, actions, onAsk, removal.trash, onClose, fail('It could not be deleted.')) }] : [])
+      ]} />
+    )}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
         {item.itemKind === 'meeting' ? <StatusTag tone="information">Meeting</StatusTag> : null}
         {item.status === 'cancelled' ? <StatusTag tone="error">Cancelled</StatusTag> : null}
@@ -113,29 +178,21 @@ export const ScheduleItemDetails: React.FC<{
       {!expanded && item.attachmentCount ? <div>{item.attachmentCount} {item.attachmentCount === 1 ? 'attachment' : 'attachments'}</div> : null}
       {may.canRsvp && item.status !== 'cancelled' && !isRestricted ? <RsvpButtons item={item} actions={actions} onError={setError} /> : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        {may.canSendInvitations && item.hasPendingSend && !isRestricted ? <Button variant="primary" size="sm" onClick={() => setSending(true)}>Send…</Button> : null}
-        {may.canEdit && item.status !== 'cancelled' && !isRestricted ? <Button variant="secondary" size="sm" onClick={onEdit}>Edit</Button> : null}
-        {item.itemKind === 'meeting' && onOpenInMeetings ? <Button variant="secondary" size="sm" onClick={onOpenInMeetings}>Open in Meetings</Button> : null}
-        <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>{expanded ? 'Show less' : 'Show more'}</Button>
+        {may.canSendInvitations && item.hasPendingSend && !isRestricted ? <Button variant="primary" onClick={() => setSending(true)}>{sendLabel(item)}</Button> : null}
+        {may.canEdit && item.status !== 'cancelled' && !isRestricted ? <Button variant="secondary" onClick={onEdit}>Edit</Button> : null}
+        {item.itemKind === 'meeting' && onOpenInMeetings ? <Button variant="secondary" onClick={onOpenInMeetings}>Open in Meetings</Button> : null}
+        <Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>{expanded ? 'Show less' : 'Show more'}</Button>
       </div>
-      {may.canSendInvitations && item.hasPendingSend ? <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>Saved changes have not been sent.</span> : null}
+      {isRestricted ? null : <SomeoneLeft item={item} actions={actions} onError={setError} />}
+      {owedText(item) ? <Alert type="warning" showIcon title={owedText(item)} /> : null}
       {expanded ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '1px solid var(--cw-border-subtle)', paddingTop: '10px' }}>
           <div><strong>Participants</strong><ParticipantList item={item} /></div>
           {item.itemKind === 'event' && item.description ? <div style={{ whiteSpace: 'pre-wrap' }}><strong>Description</strong><br />{item.description}</div> : null}
           <ItemSupport itemId={item.id} startsAt={item.startsAt} canEdit={may.canEdit} readOnly={isRestricted} show={{ reminders: item.status !== 'cancelled', attachments: item.itemKind === 'event' }} actions={actions} />
-          {isRestricted ? null : (
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <Button variant="secondary" size="sm" onClick={onAddToBoard}>Add to Board</Button>
-              {may.canTakeOverOrganiser ? <Button variant="secondary" size="sm" onClick={() => void actions.takeOver(item.id).catch(fail('You could not become the organiser.'))}>Become organiser</Button> : null}
-              {may.canConvertToMeeting && item.status !== 'cancelled' ? <Button variant="secondary" size="sm" onClick={() => void actions.convertToMeeting(item.id).then(onConverted, fail('It could not be converted.'))}>Convert to meeting</Button> : null}
-              {may.canCancel && item.status !== 'cancelled' ? <Button variant="secondary" size="sm" onClick={() => onAsk(removal.cancel)}>Cancel {item.itemKind}</Button> : null}
-              {may.canDelete ? <Button variant="danger" size="sm" onClick={() => onAsk(removal.trash)}>Delete</Button> : null}
-            </div>
-          )}
         </div>
       ) : null}
       <SendReviewDialog item={sending ? item : null} repeating={repeats(item)} actions={actions} onClose={() => setSending(false)} />
-    </>
+    </SidePanel>
   );
 };

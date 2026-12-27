@@ -241,6 +241,16 @@ describe('Phase 08 Integration — Overview, About, Project Notes, Categories, A
     expect(overview.notesPreview).toHaveLength(5);
     expect(overview.totalActiveNotes).toBe(6);
 
+    // Each Note names who changed it last, at the revision that person wrote.
+    const editors = async () => ((await (await req(`/v1/projects/${proj.id}/overview`, { headers: owner.headers })).json()) as { noteEditors: Array<{ id: string; rowRevision: number; name: string | null }> }).noteEditors;
+    expect((await editors()).map((editor) => editor.name)).toEqual(Array(6).fill('Studio Lead'));
+    const colleague = await seedActor({ email: 'colleague@p8.test', sub: 'p8-colleague', name: 'Priya Nair', orgId: owner.orgId, role: 'admin' });
+    const last = createdNotes[5]!;
+    const changed = await req(`/v1/projects/${proj.id}/notes/${last.id}`, { method: 'PATCH', headers: colleague.headers, body: JSON.stringify({ content: '<p>Oak, not teak</p>', expectedRevision: last.rowRevision }) });
+    expect(changed.status).toBe(200);
+    expect((await editors()).find((editor) => editor.id === last.id)).toEqual({ id: last.id, rowRevision: last.rowRevision + 1, name: 'Priya Nair' });
+    expect((await editors()).filter((editor) => editor.name === 'Studio Lead')).toHaveLength(5);
+
     // Clearing existing Note's Title is rejected and preserves last valid saved Title
     const targetNote = createdNotes[0]!;
     const blankRes = await req(`/v1/projects/${proj.id}/notes/${targetNote.id}`, {

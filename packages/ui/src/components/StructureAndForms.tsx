@@ -1,8 +1,9 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Tabs as AntTabs, Button as AntButton } from 'antd';
+import React, { useLayoutEffect, useRef } from 'react';
+import { Tabs as AntTabs } from 'antd';
 import { EmptyState, LoadingState, SemanticBanner } from './DesignSystemPrimitives';
 import { Button } from './Button';
-import { ChevronIcon } from './Icons';
+import { AboutLabel, type AboutId } from '../shell/AboutCard';
+import { useLeaveGuard } from './SidePanel';
 
 export interface TabItem {
   id: string;
@@ -10,6 +11,8 @@ export interface TabItem {
   testId?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  /** Gives the tab an icon, and a card on hover that says what it is for. */
+  about?: AboutId;
 }
 
 /**
@@ -47,89 +50,12 @@ export const Tabs: React.FC<{
               <span data-testid={item.testId} aria-label={item.ariaLabel}>
                 {item.label}
               </span>
-            ) : (
+            ) : item.about ? <AboutLabel id={item.about}>{item.label}</AboutLabel> : (
               item.label
             )
         }))}
       />
     </div>
-  );
-};
-
-export interface HierarchyNode {
-  id: string;
-  label: string;
-  kind: 'section' | 'subsection' | 'project';
-  children?: HierarchyNode[];
-}
-
-/**
- * Shared hierarchy tree adhering strictly to UX §20.1:
- * Left sidebar My Projects tree shows names and expand chevrons ONLY
- * (zero folder/file icons, thumbnails, metadata, or counts).
- */
-export const HierarchyTree: React.FC<{
-  nodes: HierarchyNode[];
-  selectedProjectId?: string | null;
-  onSelectProject: (projectId: string) => void;
-}> = ({ nodes, selectedProjectId, onSelectProject }) => {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-
-  const renderNode = (node: HierarchyNode, depth: number) => {
-    const isGroup = node.kind === 'section' || node.kind === 'subsection';
-    const isOpen = expanded[node.id] ?? true;
-
-    if (isGroup) {
-      return (
-        <div key={node.id} style={{ paddingLeft: `${depth * 12}px` }}>
-          <AntButton type="text" aria-expanded={isOpen} onClick={() => setExpanded((prev) => ({ ...prev, [node.id]: !isOpen }))} style={{ justifyContent: 'flex-start', textAlign: 'start', display: 'flex', alignItems: 'center', gap: '4px', width: '100%' }}>
-            <ChevronIcon expanded={isOpen} size={12} />
-            <span>{node.label}</span>
-          </AntButton>
-          {isOpen && node.children ? node.children.map((child) => renderNode(child, depth + 1)) : null}
-        </div>
-      );
-    }
-
-    const active = selectedProjectId === node.id;
-    return (
-      <AntButton type="text" key={node.id} className="cw-sidebar-tree-btn" style={depth > 0 ? { paddingInlineStart: '31px' } : undefined} aria-current={active ? 'page' : undefined} onClick={() => onSelectProject(node.id)}>
-        {node.label}
-      </AntButton>
-    );
-  };
-
-  return <div role="tree">{nodes.map((node) => renderNode(node, 0))}</div>;
-};
-
-export const SidePanel: React.FC<{
-  open: boolean;
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}> = ({ open, title, onClose, children }) => {
-  if (!open) return null;
-  return (
-    <aside
-      aria-label={title}
-      style={{
-        width: 'min(420px, 100%)',
-        background: 'var(--cw-bg-surface)',
-        borderLeft: '1px solid var(--cw-border-subtle)',
-        padding: 'var(--cw-space-5)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--cw-space-4)'
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>{title}</h3>
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-      {children}
-    </aside>
   );
 };
 
@@ -142,7 +68,7 @@ export const ContextualState: React.FC<{
 }> = ({ kind, title, message, headingLevel, action }) => {
   const heading =
     headingLevel === 1 ? (
-      <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>{title}</h1>
+      <h1>{title}</h1>
     ) : headingLevel === 2 ? (
       <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>{title}</h2>
     ) : headingLevel === 3 ? (
@@ -188,45 +114,18 @@ export const ContextualState: React.FC<{
   );
 };
 
-export const ToastUndoBanner: React.FC<{
-  message: string;
-  onUndo?: () => void;
-  onDismiss: () => void;
-}> = ({ message, onUndo, onDismiss }) => (
-  <div
-    role="status"
-    style={{
-      position: 'fixed',
-      bottom: '24px',
-      right: '24px',
-      background: 'var(--cw-primary-action)',
-      color: 'var(--cw-text-on-accent)',
-      borderRadius: 'var(--cw-radius-md)',
-      padding: '10px 14px',
-      boxShadow: 'var(--cw-shadow-lg)',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 'var(--cw-space-3)',
-      zIndex: 60
-    }}
-  >
-    <span style={{ fontSize: '13px' }}>{message}</span>
-    {onUndo ? (
-      <AntButton type="text" onClick={onUndo}>
-        Undo
-      </AntButton>
-    ) : null}
-    <AntButton type="text" aria-label="Dismiss" onClick={onDismiss}>
-      ×
-    </AntButton>
-  </div>
-);
-
 /**
  * Structured multi-field form contract (UX §14.1):
  * Explicit Edit -> Save / Cancel, preserving uncommitted edits on failed Save,
- * and guarding dirty navigation with Stay / Discard changes.
+ * and asking before the person leaves the page with unsaved changes.
  */
+/** What is known about one thing, each name beside its value. With `quiet`, a missing value says so; without it, the row is left out. */
+export const Facts: React.FC<{ rows: ReadonlyArray<readonly [string, React.ReactNode]>; quiet?: boolean; testId?: string }> = ({ rows, quiet, testId }) => (
+  <dl className="cw-facts" data-testid={testId}>
+    {rows.filter(([, value]) => quiet || value).map(([name, value]) => <React.Fragment key={name}><dt>{name}</dt><dd>{value || <span className="cw-quiet">Not set</span>}</dd></React.Fragment>)}
+  </dl>
+);
+
 export const StructuredFormWrapper: React.FC<{
   title: string;
   editing: boolean;
@@ -238,10 +137,11 @@ export const StructuredFormWrapper: React.FC<{
   onCancel: () => void;
   children: React.ReactNode;
 }> = ({ title, editing, dirty, saving, canEdit = true, onStartEdit, onSave, onCancel, children }) => {
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const { ask, question } = useLeaveGuard(editing && dirty);
 
   return (
     <section
+      data-unsaved
       style={{
         border: '1px solid var(--cw-border-subtle)',
         background: 'var(--cw-bg-surface)',
@@ -255,7 +155,7 @@ export const StructuredFormWrapper: React.FC<{
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>{title}</h3>
         {!editing && canEdit ? (
-          <Button variant="secondary" size="sm" onClick={onStartEdit}>
+          <Button variant="secondary" onClick={onStartEdit}>
             Edit
           </Button>
         ) : null}
@@ -267,7 +167,7 @@ export const StructuredFormWrapper: React.FC<{
             variant="secondary"
             disabled={saving}
             onClick={() => {
-              if (dirty) setConfirmDiscard(true);
+              if (dirty) ask(onCancel);
               else onCancel();
             }}
           >
@@ -278,30 +178,7 @@ export const StructuredFormWrapper: React.FC<{
           </Button>
         </div>
       ) : null}
-      {confirmDiscard ? (
-        <SemanticBanner
-          tone="warning"
-          announce
-          title="You have unsaved changes."
-          action={
-            <div style={{ display: 'flex', gap: 'var(--cw-space-2)' }}>
-              <Button size="sm" variant="secondary" onClick={() => setConfirmDiscard(false)}>
-                Stay
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => {
-                  setConfirmDiscard(false);
-                  onCancel();
-                }}
-              >
-                Discard changes
-              </Button>
-            </div>
-          }
-        />
-      ) : null}
+      {question}
     </section>
   );
 };

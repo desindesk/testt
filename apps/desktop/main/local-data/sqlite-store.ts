@@ -72,6 +72,8 @@ export interface LocalStoreSession {
   authorizationEpoch?: number;
 }
 
+const pageKey = (url: string) => crypto.createHash('sha256').update(url).digest('hex');
+
 /**
  * Single-writer device-local SQLite persistence coordinator.
  * - Atomically commits (1) local record materialisation, (2) draft revision, (3) pending sync operation.
@@ -322,6 +324,26 @@ export class LocalSqliteStore {
         updated_at TEXT NOT NULL,
         PRIMARY KEY (account_id, org_id, record_kind, record_id)
       );
+      CREATE TABLE IF NOT EXISTS local_forgotten_sources (
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        connection_id TEXT NOT NULL,
+        PRIMARY KEY (account_id, org_id, connection_id)
+      );
+      CREATE TABLE IF NOT EXISTS local_closed_folders (
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        marks TEXT NOT NULL,
+        PRIMARY KEY (account_id, org_id)
+      );
+      CREATE TABLE IF NOT EXISTS local_last_seen (
+        account_id TEXT NOT NULL,
+        org_id TEXT NOT NULL,
+        page TEXT NOT NULL,
+        encrypted_payload TEXT NOT NULL,
+        seen_at TEXT NOT NULL,
+        PRIMARY KEY (account_id, org_id, page)
+      );
     `);
 
     this.db
@@ -427,7 +449,7 @@ export class LocalSqliteStore {
 
   getActiveSession(): LocalStoreSession {
     if (this.locked || !this.activeSession) {
-      throw new DomainError('UNAUTHENTICATED', 'Local workspace session is locked');
+      throw new DomainError('UNAUTHENTICATED', 'The work on this computer is locked. Sign in to see it.');
     }
     return this.activeSession;
   }
@@ -535,6 +557,11 @@ export class LocalSqliteStore {
 
     if (sectionScope === 'organisation_library' && contextId === session.orgId) {
       return session.role === 'admin' || session.role === 'owner' ? 'full' : 'view';
+    }
+
+    // The person's own Workspace files. Nobody else's account unlocks this store.
+    if (sectionScope === 'personal_workspace') {
+      return contextId !== session.accountId ? 'none' : session.orgLifecycle === 'active' ? 'full' : 'view';
     }
 
     const row = this.db
@@ -696,7 +723,7 @@ export class LocalSqliteStore {
     if (!leaseCheck.status.valid) {
       throw new DomainError(
         'OFFLINE_LEASE_EXPIRED',
-        `Offline workspace lease invalid: ${leaseCheck.status.reason}`
+        `Connect to the internet once to keep working on this computer. (${leaseCheck.status.reason})`
       );
     }
 
@@ -736,7 +763,7 @@ export class LocalSqliteStore {
                 ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
                 ...(input.priority ? { priority: input.priority } : {})
               }
-            : { projectId: input.projectId, title: input.title, content: input.content };
+            : { projectId: input.projectId, title: input.title, content: input.content, ...(input.categoryId === undefined ? {} : { categoryId: input.categoryId }) };
 
     const payloadDigest = computePayloadDigest(payload);
     const envelope: SyncOperationEnvelope = {
@@ -763,6 +790,7 @@ export class LocalSqliteStore {
       projectId: input.projectId,
       sectionId: input.sectionId ?? null,
       subsectionId: input.subsectionId ?? null,
+      ...(input.recordKind === 'project_note' ? { categoryId: input.categoryId ?? null } : {}),
       dueDate: input.dueDate ?? null,
       priority: input.priority,
       status: input.status,
@@ -1317,6 +1345,7 @@ export class LocalSqliteStore {
         projectId?: string | null;
         sectionId?: string | null;
         subsectionId?: string | null;
+        categoryId?: string | null;
         dueDate?: string | null;
         priority?: 'none' | 'low' | 'medium' | 'high';
         summary?: TaskSummaryRecord;
@@ -1336,6 +1365,7 @@ export class LocalSqliteStore {
         content: dec.content,
         sectionId: dec.sectionId ?? null,
         subsectionId: dec.subsectionId ?? null,
+        ...(r.record_kind === 'project_note' ? { categoryId: dec.categoryId ?? null } : {}),
         dueDate: dec.dueDate ?? null,
         priority: dec.priority,
         status: dec.status,
@@ -1438,7 +1468,7 @@ export class LocalSqliteStore {
       | { op_id: string; record_kind: string; record_id: string; encrypted_payload: string }
       | undefined;
     if (!qRow) {
-      throw new DomainError('NOT_FOUND', 'Quarantined operation not found');
+      throw new DomainError('NOT_FOUND', 'This change is not on this computer any more.');
     }
 
     const envelope = JSON.parse(
@@ -1448,7 +1478,7 @@ export class LocalSqliteStore {
     if (envelope.activationGeneration !== session.activationGeneration) {
       throw new DomainError(
         'FORBIDDEN',
-        'Membership generation changed since draft creation; stale offline edit remains quarantined'
+        'You left this Organisation and came back since then, so the change cannot be sent. Make it once more.'
       );
     }
 
@@ -1754,6 +1784,8 @@ export class LocalSqliteStore {
           .run(nextCt, session.accountId, s.org_id, s.record_kind, s.record_id);
       }
 
+      // Only copies of what the server has. They fill again with use.
+      this.db.prepare(`DELETE FROM local_last_seen WHERE account_id = ?`).run(session.accountId);
       this.db.exec('COMMIT;');
       this.keyProvider.commitRotatedAccountDataKey(session.accountId, nextKey);
       return { rotatedRecords: rotated };
@@ -2585,6 +2617,7 @@ export class LocalSqliteStore {
       title: String(payload.title ?? ''),
       content: String(payload.content ?? ''),
       projectId: payload.projectId ?? null,
+      categoryId: payload.categoryId ?? null,
       lifecycle: payload.lifecycle ?? 'active',
       contentRevisionId: payload.contentRevisionId ?? null
     };
@@ -3082,6 +3115,73 @@ export class LocalSqliteStore {
         `DELETE FROM local_source_metadata WHERE account_id = ? AND org_id = ? AND inclusion_id = ?`
       )
       .run(session.accountId, session.orgId, inclusionId);
+  }
+
+  /** The last answers of the server, by page. The address is a digest, so it does not name a Project outside the encryption. */
+  /** Marks of the folders that are closed to this person, so they stay closed without a connection. A mark does not tell the name. */
+  saveClosedFolders(marks: readonly string[]): void {
+    const { accountId, orgId } = this.getActiveSession();
+    this.db.prepare(`INSERT INTO local_closed_folders (account_id, org_id, marks) VALUES (?, ?, ?) ON CONFLICT (account_id, org_id) DO UPDATE SET marks = excluded.marks`).run(accountId, orgId, JSON.stringify(marks));
+  }
+
+  readClosedFolders(): string[] {
+    const { accountId, orgId } = this.getActiveSession();
+    const row = this.db.prepare(`SELECT marks FROM local_closed_folders WHERE account_id = ? AND org_id = ?`).get(accountId, orgId) as { marks: string } | undefined;
+    return row ? (JSON.parse(row.marks) as string[]) : [];
+  }
+
+  saveLastSeen(url: string, body: string): void {
+    const { session, key } = this.getSessionKey();
+    const page = pageKey(url), scope = [session.accountId, session.orgId] as const;
+    this.db.prepare(`INSERT INTO local_last_seen (account_id, org_id, page, encrypted_payload, seen_at) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(account_id, org_id, page) DO UPDATE SET encrypted_payload = excluded.encrypted_payload, seen_at = excluded.seen_at`)
+      .run(...scope, page, encryptPayloadAesGcm(key, `seen:${session.accountId}:${session.orgId}:${page}`, JSON.stringify({ url, body })), new Date().toISOString());
+    this.db.prepare(`DELETE FROM local_last_seen WHERE account_id = ? AND org_id = ? AND page NOT IN (SELECT page FROM local_last_seen WHERE account_id = ? AND org_id = ? ORDER BY seen_at DESC LIMIT 400)`).run(...scope, ...scope);
+  }
+
+  private lastSeenRows(page?: string): Array<{ url: string; body: string; seenAt: string }> {
+    const { session, key } = this.getSessionKey();
+    // Known to be revoked: nothing that was seen before may be shown.
+    if (session.knownRevoked || !this.evaluateCurrentOfflineLease().status.valid) return [];
+    const rows = this.db.prepare(`SELECT page, encrypted_payload, seen_at FROM local_last_seen WHERE account_id = ? AND org_id = ?${page ? ' AND page = ?' : ''}`)
+      .all(session.accountId, session.orgId, ...(page ? [page] : [])) as Array<{ page: string; encrypted_payload: string; seen_at: string }>;
+    return rows.flatMap((row) => {
+      try {
+        return [{ ...JSON.parse(decryptPayloadAesGcm(key, `seen:${session.accountId}:${session.orgId}:${row.page}`, row.encrypted_payload)) as { url: string; body: string }, seenAt: row.seen_at }];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  readLastSeen(url: string) {
+    return this.lastSeenRows(pageKey(url))[0] ?? null;
+  }
+
+  listLastSeen(): string[] {
+    return this.lastSeenRows().map((row) => row.url);
+  }
+
+  forgetLastSeen(urls: readonly string[]): number {
+    const session = this.getActiveSession();
+    const gone = this.db.prepare(`DELETE FROM local_last_seen WHERE account_id = ? AND org_id = ? AND page = ?`);
+    return urls.reduce((count, url) => count + Number(gone.run(session.accountId, session.orgId, pageKey(url)).changes), 0);
+  }
+
+  /** Folders whose details were deleted here, by the id the server gave them, until the server has deleted its own. */
+  rememberForgotten(connectionId: string): void {
+    const session = this.getActiveSession();
+    this.db.prepare(`INSERT OR IGNORE INTO local_forgotten_sources (account_id, org_id, connection_id) VALUES (?, ?, ?)`).run(session.accountId, session.orgId, connectionId);
+  }
+
+  listForgotten(): string[] {
+    const session = this.getActiveSession();
+    return (this.db.prepare(`SELECT connection_id FROM local_forgotten_sources WHERE account_id = ? AND org_id = ?`).all(session.accountId, session.orgId) as Array<{ connection_id: string }>).map((row) => row.connection_id);
+  }
+
+  serverForgot(connectionId: string): void {
+    const session = this.getActiveSession();
+    this.db.prepare(`DELETE FROM local_forgotten_sources WHERE account_id = ? AND org_id = ? AND connection_id = ?`).run(session.accountId, session.orgId, connectionId);
   }
 
   /** Registered folders ('source') and folders a person authorised ('location'). They never leave this device. */

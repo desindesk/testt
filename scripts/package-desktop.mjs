@@ -5,6 +5,7 @@
 //   --dir                 unpacked app only, no installer
 //   --edition=local-demo  Local Demo Edition: embeds the API, a saved local database and built-in local sign-in
 //                         (single computer, not for production). Separate name, app id, data folder and output folder.
+//   --edition=populate    Populate CWOS: the Local Demo filled with three studios, for several computers of one network.
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -88,7 +89,7 @@ if (process.platform !== 'win32' && !builderEnv.ELECTRON_BUILDER_WINE_TOOLSET_DI
 const rootPkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const electronVersion = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/electron/package.json'), 'utf8')).version;
 const productName = isPopulate
-  ? 'creative os populate'
+  ? 'Populate CWOS'
   : isDemo
     ? 'Creative Work OS Local Demo'
     : 'Creative Work OS';
@@ -96,11 +97,11 @@ fs.writeFileSync(
   path.join(stage, 'package.json'),
   JSON.stringify(
     {
-      name: isPopulate ? 'creative-os-populate' : isDemo ? 'creative-work-os-local-demo' : 'creative-work-os',
+      name: isPopulate ? 'populate-cwos' : isDemo ? 'creative-work-os-local-demo' : 'creative-work-os',
       productName,
       version: rootPkg.version,
       description: isPopulate
-        ? 'creative os populate — Populated Architecture Studio QA Environment'
+        ? 'Populate CWOS: three studios with made-up people and work, for several computers of one network'
         : isDemo
           ? 'Creative Work OS Local Demo (single computer, not for production)'
           : 'Creative Work OS desktop',

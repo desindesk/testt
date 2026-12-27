@@ -3,6 +3,7 @@ import type {
   AuthorizeCloudProviderInput,
   ChooseProjectFolderInput,
   ConnectCloudSourceInput,
+  AddSourceToProjectInput,
   ConnectSourceInput,
   CreateProjectInFolderInput,
   CreativeWorkDesktopApi,
@@ -29,7 +30,16 @@ const CHANNELS = {
   REVOKE_CLOUD_PROVIDER: 'cwos:source:revoke-cloud',
   DISCONNECT_SOURCE: 'cwos:source:disconnect',
   RECONNECT_SOURCE: 'cwos:source:reconnect',
+  FORGET_SOURCE: 'cwos:source:forget',
   REMOVE_INCLUSION: 'cwos:source:remove-inclusion',
+  RESTORE_INCLUSION: 'cwos:source:restore-inclusion',
+  SHARE_SOURCES: 'cwos:source:share',
+  GET_WINDOWS_ACCESS: 'cwos:source:get-windows-access',
+  SET_WINDOWS_ACCESS: 'cwos:source:set-windows-access',
+  READ_LAST_SEEN: 'cwos:seen:read',
+  SAVE_LAST_SEEN: 'cwos:seen:save',
+  LIST_LAST_SEEN: 'cwos:seen:list',
+  FORGET_LAST_SEEN: 'cwos:seen:forget',
   SET_SOURCE_VISIBILITY: 'cwos:source:set-visibility',
   LOCATE_SOURCE: 'cwos:source:locate',
   LIST_SOURCE_ENTRIES: 'cwos:source:list-entries',
@@ -40,11 +50,13 @@ const CHANNELS = {
   GET_SOURCE_STATUS: 'cwos:source:get-status',
   OPEN_VERIFIED_SOURCE: 'cwos:source:open-verified',
   READ_SOURCE_FOR_ATTACHMENT: 'cwos:source:read-for-attachment',
+  PREVIEW_SOURCE: 'cwos:source:preview',
   OBSERVE_SOURCE: 'cwos:source:observe',
   PREPARE_FILE_ACTION: 'cwos:file-op:prepare',
   EXECUTE_FILE_ACTION: 'cwos:file-op:execute',
   CANCEL_FILE_ACTION: 'cwos:file-op:cancel',
   GET_PHYSICAL_OP_STATE: 'cwos:file-op:get-state',
+  ADD_SOURCE_TO_PROJECT: 'cwos:source:add-to-project',
   SET_FILE_CLIPBOARD: 'cwos:file-op:set-clipboard',
   CLEAR_FILE_CLIPBOARD: 'cwos:file-op:clear-clipboard',
   GET_LOCAL_SYNC_STATUS: 'cwos:sync:get-status',
@@ -67,6 +79,9 @@ const CHANNELS = {
   GET_STORAGE_OVERVIEW: 'cwos:storage:overview',
   CHOOSE_PROJECT_FOLDER: 'cwos:storage:choose-folder',
   CONNECT_STORAGE: 'cwos:storage:connect',
+  SIGN_IN_TO_CLOUD: 'cwos:storage:sign-in',
+  LIST_CLOUD_FOLDERS: 'cwos:storage:cloud-folders',
+  CONNECT_CLOUD_FOLDER: 'cwos:storage:connect-cloud-folder',
   RECHECK_STORAGE: 'cwos:storage:recheck',
   DISCONNECT_STORAGE: 'cwos:storage:disconnect',
   CREATE_PROJECT_IN_FOLDER: 'cwos:storage:create-project'
@@ -79,12 +94,14 @@ const invoke = (channel: string, ...args: unknown[]) =>
   });
 
 const desktopApi: CreativeWorkDesktopApi = {
-  selectSourceFolder: (contextId: string) =>
-    invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId }),
+  selectSourceFolder: (contextId: string, locationId?: string) =>
+    invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId, ...(locationId ? { locationId } : {}) }),
   selectSourceFiles: (contextId: string) =>
     invoke(CHANNELS.SELECT_SOURCE_FILES, { contextId }),
   connectSource: (input: ConnectSourceInput) =>
     invoke(CHANNELS.CONNECT_SOURCE, input),
+  addToProject: (input: AddSourceToProjectInput) =>
+    invoke(CHANNELS.ADD_SOURCE_TO_PROJECT, input),
   authorizeCloudProvider: (input: AuthorizeCloudProviderInput) =>
     invoke(CHANNELS.AUTHORIZE_CLOUD_PROVIDER, input),
   connectCloudSource: (input: ConnectCloudSourceInput) =>
@@ -93,24 +110,34 @@ const desktopApi: CreativeWorkDesktopApi = {
     invoke(CHANNELS.REVOKE_CLOUD_PROVIDER, input),
   disconnectSource: (input: { connectionId: string; confirmDisconnect: boolean }) =>
     invoke(CHANNELS.DISCONNECT_SOURCE, input),
-  reconnectSource: (input: { connectionId: string; selectionToken: string }) =>
+  reconnectSource: (input: { connectionId: string; selectionToken?: string }) =>
     invoke(CHANNELS.RECONNECT_SOURCE, input),
+  forgetSource: (input: { connectionId: string }) => invoke(CHANNELS.FORGET_SOURCE, input),
   removeInclusion: (input: { inclusionId: string; contextId: string }) =>
     invoke(CHANNELS.REMOVE_INCLUSION, input),
+  restoreInclusion: (input: { inclusionId: string; contextId: string }) =>
+    invoke(CHANNELS.RESTORE_INCLUSION, input),
+  shareSources: () => invoke(CHANNELS.SHARE_SOURCES),
+  getWindowsAccess: () => invoke(CHANNELS.GET_WINDOWS_ACCESS),
+  setWindowsAccess: (input) => invoke(CHANNELS.SET_WINDOWS_ACCESS, input),
+  readLastSeen: (input) => invoke(CHANNELS.READ_LAST_SEEN, input),
+  saveLastSeen: (input) => invoke(CHANNELS.SAVE_LAST_SEEN, input),
+  listLastSeen: () => invoke(CHANNELS.LIST_LAST_SEEN),
+  forgetLastSeen: (input) => invoke(CHANNELS.FORGET_LAST_SEEN, input),
   setSourceVisibility: (input: { inclusionId: string; contextId: string; hiddenFromSection: boolean }) =>
     invoke(CHANNELS.SET_SOURCE_VISIBILITY, input),
   locateSource: (input: { sourceIdentityId: string; selectionToken: string; confirmUseAsReplacement?: boolean }) =>
     invoke(CHANNELS.LOCATE_SOURCE, input),
   listSourceEntries: (input: {
     contextId: string;
-    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
+    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace';
     includeHidden?: boolean;
     offset?: number;
     limit?: number;
   }) => invoke(CHANNELS.LIST_SOURCE_ENTRIES, input),
   listSourceConnections: (input: {
     contextId: string;
-    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library';
+    sectionScope: 'work_space' | 'project_documents' | 'organisation_library' | 'project_library' | 'personal_workspace';
   }) => invoke(CHANNELS.LIST_SOURCE_CONNECTIONS, input),
   updateSourceMetadata: (input: UpdateSourceMetadataInput) =>
     invoke(CHANNELS.UPDATE_SOURCE_METADATA, input),
@@ -120,6 +147,7 @@ const desktopApi: CreativeWorkDesktopApi = {
     invoke(CHANNELS.DISCARD_SOURCE_METADATA, input),
   getSourceStatus: (connectionId: string) =>
     invoke(CHANNELS.GET_SOURCE_STATUS, { connectionId }),
+  previewSource: (input) => invoke(CHANNELS.PREVIEW_SOURCE, input),
   readSourceForAttachment: (input: { sourceIdentityId: string; contextId: string }) =>
     invoke(CHANNELS.READ_SOURCE_FOR_ATTACHMENT, input),
   openVerifiedSource: (input: { sourceIdentityId: string; contextId: string }) =>
@@ -162,10 +190,23 @@ const desktopApi: CreativeWorkDesktopApi = {
   discardQuarantinedOp: (opId: string) => invoke(CHANNELS.DISCARD_QUARANTINED_OP, { opId }),
   getStorageOverview: () => invoke(CHANNELS.GET_STORAGE_OVERVIEW),
   chooseProjectFolder: (input: ChooseProjectFolderInput) => invoke(CHANNELS.CHOOSE_PROJECT_FOLDER, input),
+  signInToCloud: (input) => invoke(CHANNELS.SIGN_IN_TO_CLOUD, input),
+  listCloudFolders: (input) => invoke(CHANNELS.LIST_CLOUD_FOLDERS, input),
+  connectCloudFolder: (input) => invoke(CHANNELS.CONNECT_CLOUD_FOLDER, input),
   connectStorage: (input: { provider: ExternalStorageProvider }) => invoke(CHANNELS.CONNECT_STORAGE, input),
   recheckStorage: (input: { locationId: string }) => invoke(CHANNELS.RECHECK_STORAGE, input),
   disconnectStorage: (input: { locationId: string }) => invoke(CHANNELS.DISCONNECT_STORAGE, input),
-  createProjectInFolder: (input: CreateProjectInFolderInput) => invoke(CHANNELS.CREATE_PROJECT_IN_FOLDER, input)
+  createProjectInFolder: (input: CreateProjectInFolderInput) => invoke(CHANNELS.CREATE_PROJECT_IN_FOLDER, input),
+  onOpenPage: (open: (page: string) => void) => {
+    const listener = (_event: unknown, page: unknown) => { if (typeof page === 'string') open(page); };
+    ipcRenderer.on('cwos:app:open-page', listener);
+    return () => { ipcRenderer.removeListener('cwos:app:open-page', listener); };
+  },
+  onFilesChanged: (changed: () => void) => {
+    const listener = () => changed();
+    ipcRenderer.on('cwos:app:files-changed', listener);
+    return () => { ipcRenderer.removeListener('cwos:app:files-changed', listener); };
+  }
 };
 
 contextBridge.exposeInMainWorld('creativeWorkDesktop', desktopApi);

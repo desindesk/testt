@@ -1,3 +1,4 @@
+import type { PersonChoice, WhomChoice } from '../components/RemindWhom';
 import type { RecurrenceRule, RecurrenceScope, ScheduleItemKind, ScheduleItemSummary, ScheduleParticipantView } from '@cwos/domain';
 
 export interface ScheduleParticipantInput {
@@ -34,8 +35,11 @@ export interface ScheduleReminder {
   remindAt: string | null;
   relativeOffsetMinutes: number | null;
   status: 'active' | 'dismissed' | 'stopped';
+  /** Someone else is reminded, or someone else set it. */
+  forName?: string | null;
+  setByName?: string | null;
 }
-export type NewScheduleReminder = { reminderKind: 'relative'; relativeOffsetMinutes: number } | { reminderKind: 'fixed'; remindAt: string };
+export type NewScheduleReminder = ({ reminderKind: 'relative'; relativeOffsetMinutes: number } | { reminderKind: 'fixed'; remindAt: string }) & { forMembershipIds?: string[] };
 
 export interface RecordReference { targetKind: string; targetId: string; label: string; detail: string; projectId: string | null }
 /** `target` is null when this person cannot open the file. Its name is then unknown to them too. */
@@ -82,7 +86,13 @@ export interface ScheduleItemActions {
   restore: (itemId: string) => Promise<void>;
   convertToMeeting: (itemId: string) => Promise<void>;
   undoConvert: (itemId: string) => Promise<void>;
+  /** Nothing has to change after someone left. */
+  markReviewed: (itemId: string) => Promise<void>;
   takeOver: (itemId: string) => Promise<void>;
+  /** People who can open the item, without the person who asks. */
+  loadPeople: (itemId: string) => Promise<PersonChoice[]>;
+  /** For a reminder: people, and Teams that stand for the people in them. */
+  loadWhom: (itemId: string) => Promise<WhomChoice[]>;
   addReminder: (itemId: string, reminder: NewScheduleReminder) => Promise<void>;
   removeReminder: (itemId: string, reminderId: string) => Promise<void>;
   findReferences: (itemId: string, query: string, withEvents: boolean) => Promise<RecordReference[]>;

@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import {
   Body,
   Controller,
@@ -14,6 +15,7 @@ import {
   UseGuards
 } from '@nestjs/common';
 import crypto from 'node:crypto';
+import { groupBy } from '../../common/group-by';
 import {
   AddProjectTeamMembersRequest,
   AddProjectTeamMembersRequestSchema,
@@ -35,6 +37,8 @@ import {
   SetProjectLinkedTeamRequestSchema,
   UpdateProjectAboutRequest,
   UpdateProjectAboutRequestSchema,
+  UpdateProjectDetailsRequest,
+  UpdateProjectDetailsRequestSchema,
   UpdateProjectGroupRequest,
   UpdateProjectGroupRequestSchema,
   UpdateProjectSectionRequest,
@@ -330,6 +334,70 @@ export class ProjectsService {
     return { projects: accessible };
   }
 
+  /**
+   * What the Projects page shows beside each name. A Project has no Stage or Progress of its own, so these are counts of
+   * its Work Space files. Hidden and disconnected files are left out, as on the Dashboard, and a file listed twice counts once.
+   */
+  async listProjectFacts(auth: AuthenticatedRequestContext) {
+    const actor = this.policy.toActorContext(auth);
+    const ids = (await this.listAccessibleProjects(auth)).projects.map((project) => project.id);
+    const [owners, files, storage, changes] = await Promise.all([
+      this.db.query<{ id: string; name: string }>(
+        `SELECT p.id, a.display_name AS name FROM projects p
+           JOIN memberships m ON m.id = p.creator_membership_id AND m.org_id = p.org_id
+           JOIN accounts a ON a.id = m.account_id
+          WHERE p.org_id = $1 AND p.id = ANY($2::uuid[])`, [actor.orgId, ids]),
+      this.db.query<{ project_id: string; stage: string | null; complete: boolean; count: number }>(
+        `SELECT project_id, stage, complete, count(*)::int AS count FROM (
+           SELECT DISTINCT ON (si.project_id, si.physical_identity_id) si.project_id, NULLIF(btrim(c.stage), '') AS stage, COALESCE(c.progress = 'Complete', false) AS complete
+             FROM ${openFiles(auth)} si
+             JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
+             JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id AND sc.disconnected_at IS NULL
+             LEFT JOIN section_file_contexts c ON c.inclusion_id = si.id AND c.org_id = si.org_id
+            WHERE si.org_id = $1 AND si.project_id = ANY($2::uuid[]) AND si.section_scope = 'work_space'
+              AND si.disconnected_at IS NULL AND NOT si.hidden_from_section AND NOT COALESCE(si.is_directory, psi.is_directory)
+            ORDER BY si.project_id, si.physical_identity_id, c.stage NULLS LAST) f
+          GROUP BY project_id, stage, complete`, [actor.orgId, ids]),
+      this.db.query<{ project_id: string; kind: string; state: string }>(
+        `SELECT DISTINCT si.project_id, sc.provider_kind AS kind, sc.connection_state AS state
+           FROM source_inclusions si JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id
+          WHERE si.org_id = $1 AND si.project_id = ANY($2::uuid[]) AND si.section_scope = 'work_space'
+            AND si.disconnected_at IS NULL AND sc.disconnected_at IS NULL`, [actor.orgId, ids]),
+      // A file whose own date lies in the future counts as changed now.
+      this.db.query<{ id: string; changed_at: string }>(
+        `SELECT id, LEAST(now(), max(at))::text AS changed_at FROM (
+           SELECT id, updated_at AS at FROM projects WHERE org_id = $1 AND id = ANY($2::uuid[])
+           UNION ALL SELECT project_id, max(updated_at) FROM continuity_task_records WHERE org_id = $1 AND project_id = ANY($2::uuid[]) GROUP BY project_id
+           UNION ALL SELECT project_id, max(updated_at) FROM project_notes WHERE org_id = $1 AND project_id = ANY($2::uuid[]) GROUP BY project_id
+           UNION ALL SELECT project_id, max(updated_at) FROM continuity_schedule_items WHERE org_id = $1 AND project_id = ANY($2::uuid[]) GROUP BY project_id
+           UNION ALL SELECT si.project_id, max(GREATEST(si.modified_at_source, c.updated_at)) FROM source_inclusions si LEFT JOIN section_file_contexts c ON c.inclusion_id = si.id AND c.org_id = si.org_id
+                      WHERE si.org_id = $1 AND si.project_id = ANY($2::uuid[]) AND NOT si.hidden_from_section GROUP BY si.project_id) x
+          GROUP BY id`, [actor.orgId, ids])
+    ]);
+    const changedOf = new Map(changes.rows.map((row) => [row.id, new Date(row.changed_at).toISOString()]));
+    const ownerOf = new Map(owners.rows.map((row) => [row.id, row.name]));
+    const filesOf = groupBy(files.rows, (row) => row.project_id);
+    const storageOf = groupBy(storage.rows, (row) => row.project_id);
+    return {
+      facts: ids.map((projectId) => {
+        const rows = filesOf.get(projectId) ?? [];
+        const places = storageOf.get(projectId) ?? [];
+        const stages = new Map<string, number>();
+        for (const row of rows) if (row.stage) stages.set(row.stage, (stages.get(row.stage) ?? 0) + row.count);
+        return {
+          projectId,
+          createdBy: ownerOf.get(projectId) ?? null,
+          files: rows.reduce((sum, row) => sum + row.count, 0),
+          complete: rows.reduce((sum, row) => sum + (row.complete ? row.count : 0), 0),
+          stages: [...stages].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+          changedAt: changedOf.get(projectId) ?? null,
+          storage: [...new Set(places.map((row) => row.kind))].sort(),
+          storageReady: places.every((row) => row.state === 'connected')
+        };
+      })
+    };
+  }
+
   async getSharedHierarchy(auth: AuthenticatedRequestContext) {
     const actor = this.policy.toActorContext(auth);
     const secRes = await this.db.query<{
@@ -508,7 +576,7 @@ export class ProjectsService {
       const cur = existing.rows[0]!;
       const curRev = Number(cur.row_revision);
       if (input.expectedRevision !== undefined && input.expectedRevision !== curRev) {
-        throw new DomainError('CONFLICT', 'Project Section was modified concurrently');
+        throw new DomainError('CONFLICT', 'Someone else changed this Section meanwhile. Look again and try once more.');
       }
 
       const nextName = input.name !== undefined ? input.name.trim() : cur.name;
@@ -662,7 +730,7 @@ export class ProjectsService {
       const cur = existing.rows[0]!;
       const curRev = Number(cur.row_revision);
       if (input.expectedRevision !== undefined && input.expectedRevision !== curRev) {
-        throw new DomainError('CONFLICT', 'Project Subsection was modified concurrently');
+        throw new DomainError('CONFLICT', 'Someone else changed this Subsection meanwhile. Look again and try once more.');
       }
 
       const nextName = input.name !== undefined ? input.name.trim() : cur.name;
@@ -786,7 +854,7 @@ export class ProjectsService {
         input.expectedHierarchyRevision !== undefined &&
         input.expectedHierarchyRevision !== curHierarchyRev
       ) {
-        throw new DomainError('CONFLICT', 'Project hierarchy position changed concurrently');
+        throw new DomainError('CONFLICT', 'Someone else moved this Project meanwhile. Look again and try once more.');
       }
 
       if (input.sectionId) {
@@ -913,7 +981,7 @@ export class ProjectsService {
             conflictCopyId
           ]
         );
-        throw new DomainError('CONFLICT', 'Project About updated concurrently; conflicting draft preserved', {
+        throw new DomainError('CONFLICT', 'Someone else changed About meanwhile. Your text is kept.', {
           details: {
             conflictId,
             authoritativeRevision: curAboutRev,
@@ -1023,7 +1091,7 @@ export class ProjectsService {
         [targetMembershipId, actor.orgId]
       );
       if (memRes.rows.length === 0 || memRes.rows[0]!.state !== 'active') {
-        throw new DomainError('PRECONDITION_FAILED', 'Target membership must be active in this Organisation');
+        throw new DomainError('PRECONDITION_FAILED', 'This person is not a Member of the Organisation any more.');
       }
       const targetMem = memRes.rows[0]!;
       if (
@@ -1134,7 +1202,7 @@ export class ProjectsService {
         [teamId, actor.orgId]
       );
       if (teamRes.rows.length === 0 || teamRes.rows[0]!.archived_at !== null) {
-        throw new DomainError('PRECONDITION_FAILED', 'Active Organisation Team required');
+        throw new DomainError('PRECONDITION_FAILED', 'This Team is not active any more.');
       }
 
       await tx.query(
@@ -1971,6 +2039,25 @@ export class ProjectsService {
     return { removed: true as const };
   }
 
+  async updateDetails(auth: AuthenticatedRequestContext, projectId: string, input: UpdateProjectDetailsRequest): Promise<{ projectId: string; name: string; thumbnailUrl: string | null; rowRevision: number }> {
+    const actor = this.policy.toActorContext(auth);
+    return this.db.withTransaction(async (tx) => {
+      await this.policy.assertProjectAction(tx, auth, projectId, 'edit_metadata');
+      const row = (await tx.query<{ name: string; thumbnail_url: string | null; section_id: string | null; subsection_id: string | null; lifecycle: string; row_revision: string }>(
+        `UPDATE projects SET name = COALESCE($3, name), thumbnail_url = CASE WHEN $4 THEN $5 ELSE thumbnail_url END, row_revision = row_revision + 1, updated_at = now()
+          WHERE id = $1 AND org_id = $2 RETURNING name, thumbnail_url, section_id, subsection_id, lifecycle, row_revision::text`,
+        [projectId, actor.orgId, input.name ?? null, input.coverUrl !== undefined, input.coverUrl ?? null]
+      )).rows[0]!;
+      await tx.query(
+        `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+         VALUES ($1, 'org_shared', 'project', $2, $3, 'upsert', $4::jsonb)`,
+        [actor.orgId, projectId, Number(row.row_revision), JSON.stringify({ id: projectId, name: row.name, sectionId: row.section_id, subsectionId: row.subsection_id, lifecycle: row.lifecycle })]
+      );
+      await this.auditJobs.appendAudit(tx, { orgId: actor.orgId, actorAccountId: actor.accountId, targetKind: 'project', targetId: projectId, action: 'project_details_updated', metadata: { renamed: input.name !== undefined, coverChanged: input.coverUrl !== undefined } });
+      return { projectId, name: row.name, thumbnailUrl: row.thumbnail_url, rowRevision: Number(row.row_revision) };
+    });
+  }
+
   async transitionLifecycle(
     auth: AuthenticatedRequestContext,
     projectId: string,
@@ -1994,12 +2081,16 @@ export class ProjectsService {
         previous_section_id: string | null;
         previous_subsection_id: string | null;
         lifecycle: string;
+        over: boolean;
       }>(
-        `SELECT name, section_id, subsection_id, previous_section_id, previous_subsection_id, lifecycle
+        `SELECT name, section_id, subsection_id, previous_section_id, previous_subsection_id, lifecycle,
+                lifecycle = 'trashed' AND trashed_at <= now() - interval '30 days' AS over
            FROM projects WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [projectId, actor.orgId]
       );
-      const current = currentRes.rows[0]!;
+      const current = currentRes.rows[0];
+      if (!current) throw new DomainError('NOT_FOUND', 'This Project no longer exists.');
+      if (current.over) throw new DomainError('CONFLICT', 'This Project was deleted more than 30 days ago and cannot be restored.');
 
       let nextSectionId = current.section_id;
       let nextSubsectionId = current.subsection_id;
@@ -2115,6 +2206,11 @@ export class ProjectsController {
   @Get()
   list(@CurrentAuth() auth: AuthenticatedRequestContext) {
     return this.projectsService.listAccessibleProjects(auth);
+  }
+
+  @Get('facts')
+  facts(@CurrentAuth() auth: AuthenticatedRequestContext) {
+    return this.projectsService.listProjectFacts(auth);
   }
 
   @Get('hierarchy')
@@ -2278,6 +2374,15 @@ export class ProjectsController {
     @Body(new ZodValidationPipe(MoveProjectHierarchyRequestSchema)) body: MoveProjectHierarchyRequest
   ) {
     return this.projectsService.moveProjectHierarchy(auth, projectId, body);
+  }
+
+  @Patch(':projectId')
+  updateDetails(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('projectId') projectId: string,
+    @Body(new ZodValidationPipe(UpdateProjectDetailsRequestSchema)) body: UpdateProjectDetailsRequest
+  ) {
+    return this.projectsService.updateDetails(auth, projectId, body);
   }
 
   @Put(':projectId/about')

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { Checkbox, DatePicker, Input, Select } from 'antd';
 import {
@@ -6,6 +6,7 @@ import {
   type RecurrenceRule, type ScheduleItemKind, type ScheduleItemSummary
 } from '@cwos/domain';
 import { Button } from '../components/Button';
+import { SidePanel } from '../components/SidePanel';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Field } from '../tasks/TaskParts';
@@ -43,8 +44,6 @@ export interface ScheduleEditorProps {
   /** Fixed Project when created inside a Project. */
   fixedProject?: { projectId: string; name: string };
   canCreateOrgWide: boolean;
-  /** Shows only Title, When, Participants and Location until More options is chosen. */
-  compact: boolean;
   findConflicts: ScheduleItemActions['findConflicts'];
   onSave: (input: ScheduleItemInput, changed: Partial<ScheduleItemInput>, reminderOffsets: number[]) => Promise<void>;
   onCancel: () => void;
@@ -52,9 +51,9 @@ export interface ScheduleEditorProps {
 
 /** The one form for an Event or Meeting, new or existing. Saving sends nothing (UX §25.3 to §25.6). */
 export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
-  item, kind, onKindChange, start, end, people, projects, fixedProject, canCreateOrgWide, compact, findConflicts, onSave, onCancel
+  item, kind, onKindChange, start, end, people, projects, fixedProject, canCreateOrgWide, findConflicts, onSave, onCancel
 }) => {
-  const [expanded, setExpanded] = useState(!compact);
+  const [expanded, setExpanded] = useState(Boolean(item));
   const [title, setTitle] = useState(item?.title ?? '');
   const [allDay, setAllDay] = useState(item?.isAllDay ?? false);
   const [zone, setZone] = useState(item?.timezone ?? VIEWER_ZONE);
@@ -169,11 +168,20 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
 
   const picker = { allowClear: false, style: { width: '100%' }, showTime: allDay ? false as const : { format: 'HH:mm' }, format: allDay ? 'D MMM YYYY' : 'D MMM YYYY, HH:mm' };
   const conflicts = busyIds.map((id) => (id === people.myMembershipId ? 'You' : (people.members.find((m) => m.membershipId === id)?.displayName ?? 'Someone')));
+  const formId = useId();
+  const typed = JSON.stringify([title, allDay, zone, from, to, rule, location, linkUrl, description, projectId, orgWide, offsets, chosen.map((p) => [p.key, p.role])]);
+  const [untouched] = useState(typed);
   return (
-    <form onSubmit={(e) => void submit(e)} data-testid="schedule-editor" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
+    <SidePanel title={`${item ? 'Edit' : 'New'} ${kind === 'meeting' ? 'Meeting' : 'Event'}`} testId="schedule-panel" onClose={onCancel} dirty={typed !== untouched} footer={(
+      <>
+        <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" form={formId} variant="primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+      </>
+    )}>
+    <form id={formId} onSubmit={(e) => void submit(e)} data-testid="schedule-editor" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
       {error ? <SemanticBanner tone="error" announce title={error} /> : null}
       {onKindChange ? (
-        <SegmentedControl mode="group" size="sm" ariaLabel="Type" value={kind} onChange={onKindChange} options={[{ id: 'event', label: 'Event' }, { id: 'meeting', label: 'Meeting' }]} />
+        <SegmentedControl mode="group" ariaLabel="Type" value={kind} onChange={onKindChange} options={[{ id: 'event', label: 'Event' }, { id: 'meeting', label: 'Meeting' }]} />
       ) : null}
       <Field label="Title *"><Input autoFocus maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
       <Checkbox checked={allDay} onChange={(e) => setAllDay(e.target.checked)}>All day</Checkbox>
@@ -230,13 +238,8 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
         </>
       ) : null}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '8px' }}>
-        {compact ? <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>{expanded ? 'Fewer options' : 'More options'}</Button> : <span />}
-        <span style={{ display: 'flex', gap: '8px' }}>
-          <Button variant="secondary" size="sm" onClick={onCancel}>Cancel</Button>
-          <Button type="submit" variant="primary" size="sm" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
-        </span>
-      </div>
+      <div><Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>{expanded ? 'Fewer options' : 'More options'}</Button></div>
     </form>
+    </SidePanel>
   );
 };

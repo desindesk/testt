@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { panelSpan, resolvePanelLayout, snapPanelHeight, snapPanelSpan, type PanelLayout } from '@cwos/domain';
 import { PanelLayoutSchema } from '@cwos/api-contracts';
-import { CustomPanels, LayoutContext, useTabOrder } from '@cwos/ui';
+import { invokeWorkspaceShortcut, CustomPanels, LayoutContext, useTabOrder } from '@cwos/ui';
 
 afterEach(cleanup);
 
 const panels = [{ id: 'about', label: 'About' }, { id: 'notes', label: 'Notes', defaultHalf: true }];
 const base: PanelLayout = { order: ['about', 'notes'], hidden: [], collapsed: [], half: ['notes'] };
+
+/** The menu beside the name of a Project does this. The panels have no button for it. */
+const customise = () => act(() => { expect(screen.queryByRole('button', { name: /Customise|Done/ })).toBeNull(); expect(invokeWorkspaceShortcut('customiseLayout')).toBe(true); });
 
 describe('panel sizes', () => {
   it('snaps widths to a third, half, two thirds or full, and heights to 20px within limits', () => {
@@ -48,7 +51,7 @@ describe('resizing panels', () => {
     const save = vi.fn();
     render(view(save));
     expect(screen.queryByRole('button', { name: 'Resize About width' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Customise layout' }));
+    customise();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Resize Notes width' }), { key: 'ArrowRight' });
     expect(save).toHaveBeenLastCalledWith('k', expect.objectContaining({ half: [], spans: { notes: 8 } }));
     fireEvent.keyDown(screen.getByRole('button', { name: 'Resize About width' }), { key: 'ArrowLeft' });
@@ -62,7 +65,7 @@ describe('resizing panels', () => {
     const save = vi.fn();
     render(view(save, { k: { ...base, heights: { about: 400 } } }));
     expect(screen.getByText('About body').parentElement!.style.height).toBe('400px');
-    fireEvent.click(screen.getByRole('button', { name: 'Customise layout' }));
+    customise();
     fireEvent.click(screen.getByRole('button', { name: 'Fit About to its content' }));
     expect(save).toHaveBeenLastCalledWith('k', expect.objectContaining({ heights: {} }));
   });

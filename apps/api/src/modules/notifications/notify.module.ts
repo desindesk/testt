@@ -26,7 +26,7 @@ export interface PersonalNotice {
 export class NotifyService {
   constructor(private readonly auditJobs: AuditJobsService) {}
 
-  async send(tx: SqlExecutor, notice: PersonalNotice): Promise<{ notificationId: string | null }> {
+  async send(tx: Pick<SqlExecutor, 'query'>, notice: PersonalNotice): Promise<{ notificationId: string | null }> {
     const prefs = (await tx.query<{ notification_in_app: Record<string, boolean>; notification_email: Record<string, boolean> }>(
       `SELECT notification_in_app, notification_email FROM account_preferences WHERE account_id = $1`, [notice.accountId])).rows[0];
     const { sendInApp, sendEmail } = evaluateNotificationDeliveryChannels({

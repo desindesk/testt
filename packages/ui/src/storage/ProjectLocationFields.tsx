@@ -35,32 +35,38 @@ const joinPath = (folder: string, name: string) => {
 
 const labelStyle: React.CSSProperties = { fontSize: 13, fontWeight: 500 };
 
+/** The name the Project gets. An existing folder gives it its own name. */
+export const newProjectNameOf = (value: ProjectLocationValue, typed: string) => (value.mode === 'use_existing' ? value.folder?.name ?? '' : typed).trim();
+
 /** Where a new Project is saved. An available storage and a chosen folder are different things, and shown as such. */
 export const ProjectLocationFields: React.FC<{
   overview: StorageOverviewData | null;
   value: ProjectLocationValue;
   projectName: string;
+  /** The field for the name. Only a new folder needs one. */
+  nameField?: React.ReactNode;
   busy: boolean;
   onChange: (next: ProjectLocationValue) => void;
   onChooseFolder: () => void;
-}> = ({ overview, value, projectName, busy, onChange, onChooseFolder }) => {
+}> = ({ overview, value, projectName, nameField, busy, onChange, onChooseFolder }) => {
   const folder = effectiveProjectFolder(value, overview);
   const recent = value.mode === 'create_new' && value.storage === 'local_disk' ? (overview?.recentFolders ?? []) : [];
   const choices = folder && !recent.some((item) => item.locationId === folder.locationId) ? [folder, ...recent] : recent;
-  const name = projectName.trim();
+  const name = newProjectNameOf(value, projectName);
 
   return (
     <div role="group" aria-label="Project location" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <SegmentedControl
-        ariaLabel="Project folder"
+        ariaLabel="Which folder"
         mode="group"
         value={value.mode}
         onChange={(mode) => onChange({ ...value, mode, folder: null })}
         options={[
-          { id: 'create_new', label: 'Create new folder' },
+          { id: 'create_new', label: 'Project folder' },
           { id: 'use_existing', label: 'Use existing folder' }
         ]}
       />
+      {value.mode === 'create_new' ? nameField : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={labelStyle}>Storage</span>
         <Select
@@ -70,7 +76,7 @@ export const ProjectLocationFields: React.FC<{
           onChange={(storage: string) => onChange({ ...value, storage, folder: null })}
           options={[
             { value: 'local_disk', label: 'Local Disk' },
-            ...(overview?.connections ?? []).map((item) => ({
+            ...(overview?.connections ?? []).filter((item) => !item.account).map((item) => ({
               value: item.locationId,
               label: `${PROVIDER_NAME[item.provider]}: ${item.name}${item.state === 'connected' ? '' : item.state === 'read_only' ? ' (read-only)' : ' (not reachable)'}`,
               disabled: item.state !== 'connected'
@@ -79,11 +85,11 @@ export const ProjectLocationFields: React.FC<{
         />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={labelStyle}>{value.mode === 'create_new' ? 'Save in' : 'Project folder'}</span>
+        <span style={labelStyle}>Project folder destination</span>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
           {choices.length > 1 ? (
             <Select
-              aria-label="Save in"
+              aria-label="Project folder destination"
               style={{ flex: '1 1 220px', minWidth: 0 }}
               value={folder?.locationId}
               onChange={(id: string) => onChange({ ...value, folder: choices.find((item) => item.locationId === id) ?? null })}
@@ -91,11 +97,11 @@ export const ProjectLocationFields: React.FC<{
             />
           ) : (
             <span data-testid="new-project-folder" style={{ flex: '1 1 220px', minWidth: 0, fontSize: 13, overflowWrap: 'anywhere', color: folder ? undefined : 'var(--cw-text-secondary)' }}>
-              {folder?.path ?? (value.mode === 'create_new' ? 'Choose where to save this Project.' : 'Choose the folder this Project already has.')}
+              {folder?.path ?? (value.mode === 'create_new' ? 'Choose where to save this Project.' : 'Choose the existing project folder to add from your storage.')}
             </span>
           )}
           <Button type="button" variant="secondary" data-testid="new-project-choose-folder" disabled={busy || !overview} onClick={onChooseFolder}>
-            Choose folder
+            {value.mode === 'create_new' ? 'Choose destination' : 'Choose folder'}
           </Button>
         </div>
       </div>
@@ -112,7 +118,7 @@ export const ProjectLocationFields: React.FC<{
         <p data-testid="new-project-destination" style={{ margin: 0, fontSize: 12, color: 'var(--cw-text-secondary)', overflowWrap: 'anywhere' }}>
           {value.mode === 'create_new'
             ? `Creates the folder ${joinPath(folder.path, name)}`
-            : 'Uses this folder as it is. Nothing in it is moved or renamed.'}
+            : `The Project is called ${name}, like the folder. Nothing in it is moved or renamed.`}
         </p>
       ) : null}
     </div>

@@ -63,6 +63,21 @@ describe('Terms acceptance (UX-031) and first sign-in guide (UX-007)', () => {
     }
   });
 
+  it('takes signing up as acceptance only of the version the sign-up page showed', async () => {
+    const signUp = async (sub: string, extra: object) => {
+      const bearerToken = adapter.signToken({ issuer: 'https://idp.test', providerSubject: sub, email: `${sub.split('|')[1]}@studio.test`, emailVerified: true });
+      return (await call('POST', '/v1/auth/session/establish', undefined, { bearerToken, ...extra })).body as unknown as { bootstrap: PostAuthBootstrapResponse };
+    };
+    const { bootstrap } = await signUp('google-oauth2|shown', { mode: 'signup', shownTermsVersion: 'draft' });
+    expect(bootstrap.nextDestination).toBe('no_active_org');
+    expect((await rows(bootstrap.account.accountId)).map((r) => r.terms_version)).toEqual(['draft']);
+    for (const [sub, extra] of [['google-oauth2|stale', { mode: 'signup', shownTermsVersion: 'older' }], ['google-oauth2|wrongpage', { mode: 'signin', shownTermsVersion: 'draft' }]] as const) {
+      const other = (await signUp(sub, extra)).bootstrap;
+      expect(other.nextDestination).toBe('terms_required');
+      expect(await rows(other.account.accountId)).toEqual([]);
+    }
+  });
+
   it('records nothing when a person declines, and asks again next time', async () => {
     const { sessionToken, bootstrap } = await signIn('google-oauth2|decliner');
     expect((await call('POST', '/v1/auth/sign-out', sessionToken)).status).toBe(200);

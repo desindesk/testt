@@ -1,11 +1,21 @@
+import { LearnMore } from '../components/LearnMore';
 import { LoadingRows } from '../components/Loading';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { formatDate } from '../components/dateTime';
 import { StatusPill, TextField } from '../components/InputsAndPills';
-import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { Avatar, ChatMark } from '../chat/ChatParts';
+import { Reach } from '../contacts/ContactsWorkspace';
+import { PageHead } from '../components/PageHead';
+import { useProvideHeaderSearch } from '../shell/headerSearch';
+import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { SidePanel } from '../components/SidePanel';
+import { showToast } from '../components/Toast';
+import { useRemembered } from '../components/useRemembered';
+import { ChatIcon } from '../components/Icons';
+import { useRowKeys } from '../components/useRowKeys';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { ContextualState, StructuredFormWrapper, Tabs } from '../components/StructureAndForms';
+import { ContextualState, Facts, StructuredFormWrapper, Tabs } from '../components/StructureAndForms';
 import {
   ActiveMemberItem,
   FormerMemberItem,
@@ -18,20 +28,20 @@ import {
   PeopleWorkspaceProps,
   TeamImpactSummaryView
 } from './PeopleTypes';
-import { Checkbox } from 'antd';
+import { BILLING_BAND_NAMES, evaluateBillingBand } from '@cwos/domain';
+import { Button as AntButton, Checkbox } from 'antd';
 
-function initialsFor(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
-}
+const roleName = (m: { role: string; isPrimaryOwner: boolean }) => (m.isPrimaryOwner ? 'Primary Owner' : m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : 'Member');
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+const LEVEL: Record<string, string> = { none: 'no access', view: 'View', edit: 'Edit', full: 'Full Access' };
+const Problem: React.FC<{ text: string | null }> = ({ text }) => (text ? <p role="alert" className="cw-error-text" style={{ margin: 0 }}>{text}</p> : null);
 
 function getErrMessage(err: unknown): string {
   if (err instanceof Error && err.message) return err.message;
   return 'Request could not be completed. Please try again.';
 }
+
+const noEmailWords = (email: string) => `${email} is invited, but no email was sent, because no email service is set up here. Tell them to sign up with this address.`;
 
 export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   orgName,
@@ -39,21 +49,30 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   currentMembershipId,
   currentUserRole,
   isOffline,
+  list,
+  openId,
+  onOpen,
+  onMessage,
   actions,
   onMyProfileUpdated
 }) => {
   const isAdminOrOwner = currentUserRole === 'admin' || currentUserRole === 'owner';
   const isRestricted = orgLifecycle === 'restricted';
 
-  const [mainTab, setMainTab] = useState<'members' | 'teams' | 'manage'>('members');
+  const memberKeys = useRowKeys();
+  const mainTab = list;
+  const setMainTab = (tab: 'members' | 'teams' | 'manage') => onOpen(tab, null);
+  // The address says which person or Team is open.
+  const selectedMemberId = mainTab === 'members' ? openId : null;
+  const selectedTeamId = mainTab === 'teams' ? openId : null;
+  const setSelectedMemberId = (id: string | null) => onOpen('members', id);
+  const setSelectedTeamId = (id: string | null) => onOpen('teams', id);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
 
   // Active Members tab state
-  const [memberSearch, setMemberSearch] = useState('');
+  const [memberSearch, setMemberSearch] = useRemembered('people:search', '');
   const [members, setMembers] = useState<ActiveMemberItem[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [memberDetails, setMemberDetails] = useState<MemberDetailsViewModel | null>(null);
   const [editingMember, setEditingMember] = useState(false);
   const [savingMember, setSavingMember] = useState(false);
@@ -71,6 +90,55 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   const [formerMembers, setFormerMembers] = useState<FormerMemberItem[]>([]);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
+  const [inviting, setInviting] = useState(false);
+  const closeInvite = () => { setErrorBanner(null); setInviteOpen(false); };
+  const openInvite = () => { setErrorBanner(null); setInviteEmail(''); setInviteOpen(true); };
+  /** What it means for the bill when everyone invited joins. Counted when the dialog opens. */
+  const [seatNote, setSeatNote] = useState('');
+  useEffect(() => {
+    if (!inviteOpen) return;
+    let current = true;
+    setSeatNote('');
+    Promise.all([actions.listManageMembers(), actions.listManageInvitations()]).then(([{ members: now }, { invitations }]) => {
+      if (!current) return;
+      const before = evaluateBillingBand(now.length).band, after = evaluateBillingBand(now.length + invitations.length + 1).band;
+      setSeatNote(`This costs nothing until they join. ${before === after && after !== 'band_21_50' ? `Your plan size stays ${BILLING_BAND_NAMES[after]}.` : `When everyone you invited joins, your plan becomes “${BILLING_BAND_NAMES[after]}” from the next bill.`}`);
+    }, () => undefined);
+    return () => { current = false; };
+  }, [inviteOpen, actions]);
+  /** Accounts of Windows, so a folder there can follow the access of the app. Read only on the page where they are set. */
+  const [windowsAccounts, setWindowsAccounts] = useState<Record<string, string> | null>(null);
+  const [windowsFor, setWindowsFor] = useState<{ membershipId: string; displayName: string } | null>(null);
+  const [windowsValue, setWindowsValue] = useState('');
+  const [windowsError, setWindowsError] = useState('');
+  const windowsMenu = (m: { membershipId: string; displayName: string }) => (windowsAccounts && actions.setWindowsAccount
+    ? [{ id: 'windows', label: 'Windows account…', onSelect: () => { setWindowsError(''); setWindowsValue(windowsAccounts[m.membershipId] ?? ''); setWindowsFor(m); } }] : []);
+  const saveWindowsAccount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const account = windowsValue.trim() || null;
+    try {
+      await actions.setWindowsAccount!(windowsFor!.membershipId, account);
+      setWindowsAccounts((now) => { const next = { ...now }; if (account) next[windowsFor!.membershipId] = account; else delete next[windowsFor!.membershipId]; return next; });
+      showToast(account ? `${windowsFor!.displayName} is ${account} in Windows.` : `${windowsFor!.displayName} has no Windows account here any more.`);
+      setWindowsFor(null);
+    } catch (cause) { setWindowsError(getErrMessage(cause)); }
+  };
+  /** Someone who has just invited a person looks for them here, where only Members stand. */
+  const [waiting, setWaiting] = useState(0);
+  const latestActions = useRef(actions);
+  latestActions.current = actions;
+  useEffect(() => {
+    if (!isAdminOrOwner || isOffline || mainTab !== 'manage') return;
+    let current = true;
+    latestActions.current.listWindowsAccounts?.().then(({ accounts }) => { if (current) setWindowsAccounts(accounts); }, () => undefined);
+    return () => { current = false; };
+  }, [isAdminOrOwner, isOffline, mainTab]);
+  useEffect(() => {
+    if (!isAdminOrOwner || isOffline || inviteOpen || mainTab !== 'members') return;
+    let current = true;
+    latestActions.current.listManageInvitations().then(({ invitations }) => { if (current) setWaiting(invitations.length); }, () => undefined);
+    return () => { current = false; };
+  }, [inviteOpen, isAdminOrOwner, isOffline, mainTab]);
   const [offboardTarget, setOffboardTarget] = useState<{
     member: ManageMemberItem;
     impact: OffboardingImpactSummaryView;
@@ -80,7 +148,6 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   const [teamsSearch, setTeamsSearch] = useState('');
   const [showArchivedTeams, setShowArchivedTeams] = useState(false);
   const [teams, setTeams] = useState<OrgTeamSummary[]>([]);
-  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [teamDetails, setTeamDetails] = useState<OrgTeamDetailsViewModel | null>(null);
   const [newTeamOpen, setNewTeamOpen] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
@@ -223,7 +290,6 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     if (!memberDetails || isOffline || isRestricted) return;
     setSavingMember(true);
     setErrorBanner(null);
-    setNoticeBanner(null);
     try {
       const payload: Record<string, unknown> = {
         expectedProfileRevision: memberDetails.profileRevision,
@@ -242,7 +308,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       const updated = await actions.updateMemberProfile(memberDetails.membershipId, payload);
       setMemberDetails(updated);
       setEditingMember(false);
-      setNoticeBanner('Member details saved.');
+      showToast('Member details saved.');
       if (updated.membershipId === currentMembershipId && onMyProfileUpdated) {
         onMyProfileUpdated(updated);
       }
@@ -257,29 +323,39 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inviteEmail.trim() || isOffline) return;
+    const emails = [...new Set(inviteEmail.split(/[\s,;]+/).filter(Boolean))];
+    if (!emails.length || isOffline || inviting) return;
     setErrorBanner(null);
-    setNoticeBanner(null);
-    try {
-      const res = await actions.inviteMember(inviteEmail.trim());
+    setInviting(true);
+    const failed: Array<{ email: string; reason: string }> = [];
+    let last = '';
+    // One after the other, so one address that is refused does not stop the rest.
+    for (const email of emails) {
+      try {
+        const res = await actions.inviteMember(email);
+        last = res.emailOff ? noEmailWords(res.invitedEmail) : res.alreadyPending ? `Invitation is already pending for ${res.invitedEmail}.` : `Invitation sent to ${res.invitedEmail}.`;
+      } catch (err) {
+        failed.push({ email, reason: getErrMessage(err) });
+      }
+    }
+    setInviting(false);
+    const sent = emails.length - failed.length;
+    if (sent) showToast(sent === 1 ? last : `${sent} invitations sent.`);
+    if (failed.length) {
+      // The ones that did not go stay in the field, to correct and send again.
+      setInviteEmail(failed.map((one) => one.email).join(', '));
+      setErrorBanner(failed.map((one) => (emails.length > 1 ? `${one.email}: ${one.reason}` : one.reason)).join(' '));
+    } else {
       setInviteEmail('');
       setInviteOpen(false);
-      setNoticeBanner(
-        res.alreadyPending
-          ? `Invitation is already pending for ${res.invitedEmail}.`
-          : `Invitation sent to ${res.invitedEmail}.`
-      );
-      await loadManageData(manageSearch);
-    } catch (err) {
-      setErrorBanner(getErrMessage(err));
     }
+    await loadManageData(manageSearch);
   };
 
   const handleCreateTeamSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTeamName.trim() || isOffline || isRestricted) return;
     setErrorBanner(null);
-    setNoticeBanner(null);
     try {
       const created = await actions.createTeam(newTeamName.trim());
       setNewTeamName('');
@@ -287,7 +363,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setShowArchivedTeams(false);
       await loadTeams(false, teamsSearch);
       setSelectedTeamId(created.teamId);
-      setNoticeBanner(`Team "${created.name}" created.`);
+      showToast(`Team "${created.name}" created.`);
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -306,7 +382,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setRenameTeamOpen(false);
       await loadTeams(showArchivedTeams, teamsSearch);
       await loadTeamDetails(renamed.teamId);
-      setNoticeBanner(`Team renamed to "${renamed.name}".`);
+      showToast(`Team renamed to "${renamed.name}".`);
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -352,7 +428,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setAddImpactPreview(null);
       await loadTeams(false, teamsSearch);
       await loadTeamDetails(teamDetails.teamId);
-      setNoticeBanner('Members added to Team.');
+      showToast('Members added to Team.');
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -386,7 +462,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setRetainProjectIds([]);
       await loadTeams(false, teamsSearch);
       await loadTeamDetails(teamDetails.teamId);
-      setNoticeBanner('Member removed from Team.');
+      showToast('Member removed from Team.');
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -413,7 +489,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       setArchiveTeamImpact(null);
       setSelectedTeamId(null);
       await loadTeams(showArchivedTeams, teamsSearch);
-      setNoticeBanner(`Team "${teamDetails.name}" archived.`);
+      showToast(`Team "${teamDetails.name}" archived.`);
     } catch (err) {
       setErrorBanner(getErrMessage(err));
     }
@@ -430,66 +506,55 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   const currentTeamMemberIds = new Set(teamDetails?.members.map((m) => m.membershipId) ?? []);
   const eligibleAddMembers = members.filter((m) => !currentTeamMemberIds.has(m.membershipId));
 
-  return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 'var(--cw-space-3)',
-          flexWrap: 'wrap'
-        }}
-      >
-        <div>
-          <h1 style={{ margin: 0, fontSize: '20px' }}>People</h1>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Internal {orgName} Members and Organisation Teams. External Contacts live in Contacts.
-          </p>
-        </div>
+  useProvideHeaderSearch(mainTab === 'manage' ? { label: 'Search by name or email', testId: 'people-search', value: manageSearch, onChange: setManageSearch }
+    : mainTab === 'teams' ? { label: 'Search Teams', testId: 'teams-search', value: teamsSearch, onChange: setTeamsSearch }
+      : { label: 'Search Members', testId: 'members-search', value: memberSearch, onChange: setMemberSearch });
 
-        {isAdminOrOwner ? (
-          mainTab === 'manage' ? (
-            <Button
-              variant="secondary"
-              data-testid="back-to-people-btn"
-              onClick={() => setMainTab('members')}
-            >
-              ← Back to People
-            </Button>
-          ) : (
-            <Button
-              variant="secondary"
-              data-testid="manage-members-btn"
-              onClick={() => {
-                setManageSubTab('members');
-                setManageSearch('');
-                setMainTab('manage');
-              }}
-            >
-              Manage Members
-            </Button>
-          )
-        ) : null}
-      </div>
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+      {mainTab === 'manage' && isAdminOrOwner ? (
+        <PageHead title="Manage Members" note={<>Invitations, roles and former Members. <LearnMore topic="invite_people" about="inviting people" /></>}
+          tools={<Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}>
+          <Tabs ariaLabel="Manage Members sections" items={[{ id: 'members', label: 'Members', about: 'members' }, { id: 'invitations', label: 'Invitations', about: 'invitations' }, { id: 'former', label: 'Former Members', about: 'former' }]}
+            activeId={manageSubTab} onSelect={(id) => setManageSubTab(id as 'members' | 'invitations' | 'former')} />
+        </PageHead>
+      ) : (
+        <PageHead title="People" about={mainTab === 'teams' ? 'teams' : 'people'}
+          tools={isAdminOrOwner ? (
+            <>
+              {mainTab === 'teams'
+                ? <Button variant="primary" data-testid="new-team-btn" disabled={isOffline || isRestricted} onClick={() => { setErrorBanner(null); setNewTeamName(''); setNewTeamOpen(true); }}>+ New Team</Button>
+                : <Button variant="primary" data-testid="invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}
+              <Button variant="secondary" data-testid="manage-members-btn" onClick={() => { setManageSubTab('members'); setManageSearch(''); setMainTab('manage'); }}>Manage Members</Button>
+            </>
+          ) : null}>
+          <Tabs ariaLabel="People sections" items={[{ id: 'members', label: 'Members', about: 'members' }, { id: 'teams', label: 'Teams', about: 'teams' }]} activeId={mainTab}
+            onSelect={(id) => { setErrorBanner(null); setMainTab(id as 'members' | 'teams'); }} />
+          {mainTab === 'teams' ? (
+            <SegmentedControl mode="group" ariaLabel="Teams lifecycle filter" value={showArchivedTeams ? 'archived' : 'active'}
+              onChange={(next) => { setSelectedTeamId(null); setShowArchivedTeams(next === 'archived'); }}
+              options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived', testId: 'toggle-archived-teams-btn' }]} />
+          ) : null}
+        </PageHead>
+      )}
 
       {isOffline ? (
         <ContextualState
           kind="partial"
-          title="Offline mode"
-          message="Sensitive membership, Team, invitation, and role changes require an online connection."
+          title="You are offline"
+          message="You can look. Invitations, roles and Teams are changed when you are online again."
         />
       ) : null}
 
       {isRestricted ? (
         <ContextualState
           kind="restricted"
-          title="Organisation is in Restricted mode"
-          message="Profile, Team, and role edits are read-only while commercial access is suspended. Sending and accepting invitations remain available."
+          title="This Organisation is read-only"
+          message="Details, Teams and roles cannot be changed now. You can still send and accept invitations."
         />
       ) : null}
 
-      {errorBanner ? (
+      {errorBanner && !inviteOpen && !newTeamOpen && !renameTeamOpen && !addMembersOpen && !removeMemberTarget ? (
         <div
           role="alert"
           style={{
@@ -505,122 +570,66 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
         </div>
       ) : null}
 
-      {noticeBanner ? (
-        <div
-          role="status"
-          style={{
-            padding: '10px 12px',
-            borderRadius: 'var(--cw-radius-md)',
-            background: 'var(--cw-status-success-bg)',
-            border: '1px solid var(--cw-status-success-border)',
-            color: 'var(--cw-status-success-text)',
-            fontSize: '13px'
-          }}
-        >
-          {noticeBanner}
-        </div>
-      ) : null}
-
-      {mainTab !== 'manage' ? (
-        <Tabs
-          ariaLabel="People sections"
-          items={[
-            { id: 'members', label: 'Members' },
-            { id: 'teams', label: 'Teams' }
-          ]}
-          activeId={mainTab}
-          onSelect={(id) => {
-            setErrorBanner(null);
-            setMainTab(id as 'members' | 'teams');
-          }}
-        />
-      ) : null}
-
       {mainTab === 'members' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: selectedMemberId ? '1fr 1.2fr' : '1fr', gap: 'var(--cw-space-4)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 'var(--cw-space-4)' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-            <TextField
-              label="Search Members"
-              placeholder="Search by name or designation"
-              value={memberSearch}
-              onChange={(e) => setMemberSearch(e.target.value)}
-            />
             {membersLoading && members.length === 0 ? (
               <LoadingRows label="Loading Members" rowHeight={44} />
             ) : members.length === 0 ? (
               <ContextualState
                 kind="empty"
                 title="No active Members match"
-                message="Try clearing your search filter or invite team members from Manage Members."
+                message="Nobody matches your search."
+                action={memberSearch ? <Button onClick={() => setMemberSearch('')}>Clear search</Button> : undefined}
               />
             ) : (
-              <div
-                style={{
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: 'var(--cw-radius-lg)',
-                  background: 'var(--cw-bg-surface)',
-                  overflow: 'hidden'
-                }}
-              >
-                {members.map((m) => {
-                  const selected = m.membershipId === selectedMemberId;
-                  return (
-                    <button
-                      key={m.membershipId}
-                      type="button"
-                      data-testid={`member-row-${m.membershipId}`}
-                      onClick={() => setSelectedMemberId(m.membershipId)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 'var(--cw-space-3)',
-                        width: '100%',
-                        padding: '10px 14px',
-                        border: 'none',
-                        borderBottom: '1px solid var(--cw-border-subtle)',
-                        background: selected ? 'var(--cw-bg-active-soft)' : 'transparent',
-                        color: 'var(--cw-text-primary)',
-                        textAlign: 'left',
-                        font: 'inherit',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          borderRadius: 'var(--cw-radius-pill)',
-                          background: 'var(--cw-bg-subtle)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          flexShrink: 0
-                        }}
-                      >
-                        {initialsFor(m.displayName)}
-                      </span>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontWeight: 500, fontSize: '14px' }}>{m.displayName}</div>
-                        {m.designation ? (
-                          <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                            {m.designation}
-                          </div>
-                        ) : null}
-                      </div>
-                    </button>
-                  );
-                })}
+              <div {...memberKeys}>
+                <table className="cw-list-table" aria-label="Members">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th className="cw-wide-only" style={{ width: '30%' }}>Email</th>
+                      <th className="cw-wide-only" style={{ width: 156 }}>Phone</th>
+                      <th style={{ width: 84 }}><span className="cw-sr-only">Role</span></th>
+                      <th style={{ width: 56 }}><span className="cw-sr-only">Chat</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.map((m) => (
+                      <tr key={m.membershipId} data-row={m.membershipId} data-testid={`member-row-${m.membershipId}`} className="cw-task-row" data-selected={m.membershipId === selectedMemberId} aria-label={m.displayName}
+                        onClick={() => setSelectedMemberId(m.membershipId)} onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter') { e.preventDefault(); setSelectedMemberId(m.membershipId); } }}>
+                        <td style={{ height: 56 }}>
+                          <span className="cw-cell-line" style={{ gap: 12 }}>
+                            <Avatar name={m.displayName} size={32} photo={m.avatarUrl} />
+                            <span className="cw-person-text"><strong>{m.displayName}{m.membershipId === currentMembershipId ? ' (you)' : ''}</strong>{m.designation ? <span>{m.designation}</span> : null}</span>
+                          </span>
+                        </td>
+                        <td className="cw-wide-only"><Reach kind="email" value={m.canonicalEmail} /></td>
+                        <td className="cw-wide-only"><Reach kind="phone" value={m.phone ?? undefined} /></td>
+                        {/* Whom to ask, when something says "ask your Owner or Admin". */}
+                        <td>{m.role === 'member' ? null : <StatusPill tone="neutral">{m.role === 'owner' ? 'Owner' : 'Admin'}</StatusPill>}</td>
+                        <td>{onMessage && m.membershipId !== currentMembershipId && !isOffline && !isRestricted ? (
+                          <AntButton type="text" className="cw-row-action" data-testid={`member-chat-${m.membershipId}`} aria-label={`Message ${m.displayName}`} title={`Message ${m.displayName}`} icon={<ChatIcon size={16} />}
+                            onClick={(e) => { e.stopPropagation(); setErrorBanner(null); onMessage(m.accountId).catch((err) => setErrorBanner(getErrMessage(err))); }} />
+                        ) : null}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
+            {isAdminOrOwner && waiting && !memberSearch ? (
+              <p className="cw-note" data-testid="people-waiting">
+                {waiting === 1 ? '1 invitation is waiting for an answer.' : `${waiting} invitations are waiting for an answer.`}{' '}
+                <Button variant="ghost" onClick={() => { setManageSubTab('invitations'); setManageSearch(''); setMainTab('manage'); }}>See invitations</Button>
+              </p>
+            ) : null}
           </div>
 
           {memberDetails ? (
-            <div data-testid="member-details-panel">
+            <SidePanel title={memberDetails.displayName} testId="member-details-panel" onClose={() => setSelectedMemberId(null)} dirty={editingMember && isMemberDirty}>
               <StructuredFormWrapper
-                title="Member Details"
+                title="Details"
                 editing={editingMember}
                 dirty={isMemberDirty}
                 saving={savingMember}
@@ -678,7 +687,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       </>
                     ) : null}
                     <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                      <strong>Email:</strong> {memberDetails.canonicalEmail} (account holder only; changed in Profile → Account & Security)
+                      <strong>Email:</strong> {memberDetails.canonicalEmail}. Only {memberDetails.membershipId === currentMembershipId ? 'you' : memberDetails.displayName} can change it, in Settings, Account & Security.
                     </div>
                     {memberDetails.capabilities.canEditOrgManagedFields ? (
                       <>
@@ -696,161 +705,80 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                     ) : null}
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)', fontSize: '14px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong style={{ fontSize: '16px' }}>{memberDetails.displayName}</strong>
-                      <Button variant="ghost" size="sm" onClick={() => setSelectedMemberId(null)}>
-                        Close
-                      </Button>
-                    </div>
-                    <div>
-                      <strong>Email:</strong> {memberDetails.canonicalEmail}
-                    </div>
-                    {memberDetails.designation ? (
-                      <div>
-                        <strong>Designation:</strong> {memberDetails.designation}
-                      </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+                    <Avatar name={memberDetails.displayName} size={56} photo={memberDetails.avatarUrl} />
+                    <Facts rows={[
+                      ['Role', roleName(memberDetails)],
+                      ['Designation', memberDetails.designation],
+                      ['Email', <Reach key="email" kind="email" value={memberDetails.canonicalEmail} />],
+                      ['Phone', memberDetails.phone ? <Reach key="phone" kind="phone" value={memberDetails.phone} /> : null],
+                      ['Extension', memberDetails.extension],
+                      ['Employee ID', memberDetails.employeeId],
+                      ['Teams', memberDetails.teams.length ? memberDetails.teams.map((t) => <AntButton key={t.teamId} type="link" style={{ marginInlineEnd: 10 }} onClick={() => onOpen('teams', t.teamId)}>{t.name}</AntButton>) : 'In no Team']
+                    ]} />
+                    {onMessage && memberDetails.membershipId !== currentMembershipId && !isOffline && !isRestricted ? (
+                      <div><Button variant="secondary" data-testid="member-message-btn" onClick={() => { setErrorBanner(null); onMessage(memberDetails.accountId).catch((err) => setErrorBanner(getErrMessage(err))); }}>Message</Button></div>
                     ) : null}
-                    {memberDetails.phone ? (
-                      <div>
-                        <strong>Phone:</strong> {memberDetails.phone}
-                      </div>
-                    ) : null}
-                    {memberDetails.extension ? (
-                      <div>
-                        <strong>Extension:</strong> {memberDetails.extension}
-                      </div>
-                    ) : null}
-                    {memberDetails.employeeId ? (
-                      <div>
-                        <strong>Employee ID:</strong> {memberDetails.employeeId}
-                      </div>
-                    ) : null}
-                    <div>
-                      <strong>Teams:</strong>{' '}
-                      {memberDetails.teams.length > 0
-                        ? memberDetails.teams.map((t) => t.name).join(', ')
-                        : 'None'}
-                    </div>
-                    {!memberDetails.capabilities.canEditSelfFields &&
-                    !memberDetails.capabilities.canEditOrgManagedFields ? (
-                      <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-                        Read-only view. Only this Member or an Organisation Admin/Owner can update permitted fields when online and active.
-                      </p>
+                    {!memberDetails.capabilities.canEditSelfFields && !memberDetails.capabilities.canEditOrgManagedFields ? (
+                      <p className="cw-note" style={{ margin: 0 }}>{memberDetails.displayName}, an Admin or an Owner can change these details.</p>
                     ) : null}
                   </div>
                 )}
               </StructuredFormWrapper>
-            </div>
+            </SidePanel>
           ) : null}
         </div>
       ) : null}
 
       {mainTab === 'manage' && isAdminOrOwner ? (
         <section data-testid="manage-members-panel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--cw-space-3)' }}>
-            <Tabs
-              ariaLabel="Manage Members sections"
-              items={[
-                { id: 'members', label: 'Members' },
-                { id: 'invitations', label: 'Invitations' },
-                { id: 'former', label: 'Former Members' }
-              ]}
-              activeId={manageSubTab}
-              onSelect={(id) => setManageSubTab(id as 'members' | 'invitations' | 'former')}
-            />
-            <Button
-              variant="primary"
-              data-testid="open-invite-member-btn"
-              disabled={isOffline}
-              onClick={() => {
-                setInviteEmail('');
-                setInviteOpen(true);
-              }}
-            >
-              Invite Member
-            </Button>
-          </div>
-
-          <TextField
-            label="Filter"
-            placeholder="Search by name or email"
-            value={manageSearch}
-            onChange={(e) => setManageSearch(e.target.value)}
-          />
-
           {manageSubTab === 'members' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+            <div className="cw-person-list">
               {manageMembers.map((m) => (
                 <div
                   key={m.membershipId}
                   data-testid={`manage-member-row-${m.membershipId}`}
-                  style={{
-                    border: '1px solid var(--cw-border-subtle)',
-                    borderRadius: 'var(--cw-radius-md)',
-                    padding: '10px 14px',
-                    background: 'var(--cw-bg-surface)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 'var(--cw-space-3)',
-                    flexWrap: 'wrap'
-                  }}
+                  className="cw-person-row"
                 >
-                  <div>
-                    <div style={{ fontWeight: 500, fontSize: '14px' }}>{m.displayName}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                      {m.canonicalEmail}
-                    </div>
-                  </div>
+                  <Avatar name={m.displayName} size={32} />
+                  <span className="cw-person-text"><strong>{m.displayName}{m.membershipId === currentMembershipId ? ' (you)' : ''}</strong><span>{m.canonicalEmail}</span></span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                     <StatusPill tone={m.role === 'owner' ? 'accent' : m.role === 'admin' ? 'success' : 'neutral'}>
-                      {m.isPrimaryOwner
-                        ? 'Primary Owner'
-                        : m.role === 'owner'
-                          ? 'Owner'
-                          : m.role === 'admin'
-                            ? 'Admin'
-                            : 'Member'}
+                      {roleName(m)}
                     </StatusPill>
+                    {windowsAccounts?.[m.membershipId] ? <StatusPill tone="neutral">{windowsAccounts[m.membershipId]}</StatusPill> : null}
                     {m.role === 'owner' ? (
-                      <span style={{ fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-                        Managed in Organisation Management
-                      </span>
+                      <>
+                        <span style={{ fontSize: '12px', color: 'var(--cw-text-muted)' }}>
+                          Changed in Organisation Settings
+                        </span>
+                        {windowsMenu(m).length ? <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${m.displayName}`} disabled={isOffline || isRestricted} items={windowsMenu(m)} /> : null}
+                      </>
                     ) : (
                       <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={isOffline || isRestricted}
-                          onClick={() => {
-                            const nextRole = m.role === 'member' ? 'admin' : 'member';
-                            void actions
-                              .changeMemberRole(m.membershipId, nextRole)
-                              .then(() => {
-                                setNoticeBanner(`${m.displayName} is now ${nextRole}.`);
-                                return loadManageData(manageSearch);
-                              })
-                              .catch((err) => setErrorBanner(getErrMessage(err)));
-                          }}
-                        >
-                          {m.role === 'member' ? 'Promote to Admin' : 'Demote to Member'}
-                        </Button>
-                        {m.membershipId !== currentMembershipId ? (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            disabled={isOffline || isRestricted}
-                            onClick={() => {
+                        <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${m.displayName}`} disabled={isOffline || isRestricted} items={[
+                          {
+                            id: 'role', label: m.role === 'member' ? 'Promote to Admin' : 'Demote to Member', onSelect: () => {
+                              const nextRole = m.role === 'member' ? 'admin' : 'member';
+                              void actions
+                                .changeMemberRole(m.membershipId, nextRole)
+                                .then(() => {
+                                  showToast(`${m.displayName} is now ${nextRole === 'admin' ? 'an Admin' : 'a Member'}.`, () => actions.changeMemberRole(m.membershipId, m.role as 'admin' | 'member').then(() => loadManageData(manageSearch)));
+                                  return loadManageData(manageSearch);
+                                })
+                                .catch((err) => setErrorBanner(getErrMessage(err)));
+                            }
+                          },
+                          ...windowsMenu(m),
+                          ...(m.membershipId !== currentMembershipId ? [{
+                            id: 'remove', label: 'Remove from Organisation…', onSelect: () => {
                               void actions
                                 .previewOffboarding(m.membershipId)
                                 .then((impact) => setOffboardTarget({ member: m, impact }))
                                 .catch((err) => setErrorBanner(getErrMessage(err)));
-                            }}
-                          >
-                            Remove from Organisation
-                          </Button>
-                        ) : null}
+                            }
+                          }] : [])
+                        ]} />
                       </>
                     )}
                   </div>
@@ -860,76 +788,44 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           ) : manageSubTab === 'invitations' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                Pending invitees join as Member once verified and do not consume paid seats until accepted.
+                People you invited who have not joined yet. This costs nothing until they join.
               </p>
               {manageInvites.length === 0 ? (
                 <ContextualState
                   kind="empty"
                   title="No pending invitations"
-                  message="Use Invite Member to send a Member invitation by email."
+                  message="People you invite by email show here until they accept."
                 />
               ) : (
-                manageInvites.map((inv) => (
+                <div className="cw-person-list">{manageInvites.map((inv) => (
                   <div
                     key={inv.id}
                     data-testid={`manage-invite-row-${inv.id}`}
-                    style={{
-                      border: '1px solid var(--cw-border-subtle)',
-                      borderRadius: 'var(--cw-radius-md)',
-                      padding: '10px 14px',
-                      background: 'var(--cw-bg-surface)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 'var(--cw-space-3)',
-                      flexWrap: 'wrap'
-                    }}
+                    className="cw-person-row"
                   >
-                    <div>
-                      <div style={{ fontWeight: 500, fontSize: '14px' }}>{inv.invitedEmail}</div>
-                      <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                        Sent {inv.resendCount + 1} time(s) · Expires {formatDate(inv.expiresAt)}
-                      </div>
+                    <div className="cw-person-text">
+                      <strong>{inv.invitedEmail}</strong>
+                      <span>{inv.state === 'expired' ? 'Expired' : 'Open until'} {formatDate(inv.expiresAt)}{inv.resendCount ? ` · Sent ${inv.resendCount + 1} times` : ''}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                       <StatusPill tone={inv.state === 'expired' ? 'warning' : 'neutral'}>
-                        {inv.state === 'expired' ? 'Expired' : 'Pending'}
+                        {inv.state === 'expired' ? 'Expired' : 'Waiting'}
                       </StatusPill>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={isOffline}
-                        onClick={() => {
-                          void actions
-                            .resendInvitation(inv.id)
-                            .then(() => {
-                              setNoticeBanner(`Resent invitation to ${inv.invitedEmail}.`);
-                              return loadManageData(manageSearch);
-                            })
-                            .catch((err) => setErrorBanner(getErrMessage(err)));
-                        }}
-                      >
-                        Resend
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        disabled={isOffline}
-                        onClick={() => {
-                          void actions
-                            .cancelInvitation(inv.id)
-                            .then(() => {
-                              setNoticeBanner(`Cancelled invitation for ${inv.invitedEmail}.`);
-                              return loadManageData(manageSearch);
-                            })
-                            .catch((err) => setErrorBanner(getErrMessage(err)));
-                        }}
-                      >
-                        Cancel
-                      </Button>
+                      <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for the invitation to ${inv.invitedEmail}`} disabled={isOffline} items={[
+                        {
+                          id: 'resend', label: 'Send again', onSelect: () => void actions.resendInvitation(inv.id)
+                            .then((res) => { showToast(res.emailOff ? noEmailWords(inv.invitedEmail) : `Invitation sent again to ${inv.invitedEmail}.`); return loadManageData(manageSearch); })
+                            .catch((err) => setErrorBanner(getErrMessage(err)))
+                        },
+                        {
+                          id: 'cancel', label: 'Cancel invitation', onSelect: () => void actions.cancelInvitation(inv.id)
+                            .then(() => { showToast(`Invitation to ${inv.invitedEmail} cancelled.`); return loadManageData(manageSearch); })
+                            .catch((err) => setErrorBanner(getErrMessage(err)))
+                        }
+                      ]} />
                     </div>
                   </div>
-                ))
+                ))}</div>
               )}
             </div>
           ) : (
@@ -941,43 +837,27 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                   message="Former Members stay listed here so you can review their history or invite them again."
                 />
               ) : (
-                formerMembers.map((fm) => (
+                <div className="cw-person-list">{formerMembers.map((fm) => (
                   <div
                     key={fm.membershipId}
                     data-testid={`former-member-row-${fm.membershipId}`}
-                    style={{
-                      border: '1px solid var(--cw-border-subtle)',
-                      borderRadius: 'var(--cw-radius-md)',
-                      padding: '10px 14px',
-                      background: 'var(--cw-bg-surface)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 'var(--cw-space-3)',
-                      flexWrap: 'wrap'
-                    }}
+                    className="cw-person-row"
                   >
-                    <div>
-                      <div style={{ fontWeight: 500, fontSize: '14px' }}>{fm.displayName}</div>
-                      <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                        {fm.canonicalEmail}
-                        {fm.employeeId ? ` · Employee ID: ${fm.employeeId}` : ''}
-                      </div>
-                    </div>
+                    <Avatar name={fm.displayName} size={32} />
+                    <span className="cw-person-text"><strong>{fm.displayName}</strong><span>{fm.canonicalEmail}{fm.employeeId ? ` · Employee ID: ${fm.employeeId}` : ''}</span></span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                       {fm.hasPendingReinvite ? (
-                        <StatusPill tone="warning">Reinvite pending</StatusPill>
+                        <StatusPill tone="neutral">Invited again</StatusPill>
                       ) : (
                         <Button
-                          size="sm"
                           variant="secondary"
                           disabled={isOffline}
                           onClick={() => {
                             void actions
                               .reinviteFormerMember(fm.membershipId)
-                              .then(() => {
-                                setNoticeBanner(
-                                  `Reinvitation sent to ${fm.canonicalEmail}. Rejoining returns as Member without restoring prior Teams or Project grants.`
+                              .then((res) => {
+                                showToast(
+                                  `${res.emailOff ? noEmailWords(fm.canonicalEmail) : `Reinvitation sent to ${fm.canonicalEmail}.`} They come back as a Member, without their earlier Teams and Projects.`
                                 );
                                 return loadManageData(manageSearch);
                               })
@@ -989,7 +869,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                       )}
                     </div>
                   </div>
-                ))
+                ))}</div>
               )}
             </div>
           )}
@@ -998,111 +878,36 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
 
       {mainTab === 'teams' ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-3)', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', gap: 'var(--cw-space-2)', alignItems: 'center', flex: 1 }}>
-              <div style={{ flex: 1, maxWidth: '340px' }}>
-                <TextField
-                  label="Search Teams"
-                  placeholder="Filter Teams by name"
-                  value={teamsSearch}
-                  onChange={(e) => setTeamsSearch(e.target.value)}
-                />
-              </div>
-              <SegmentedControl
-                mode="group"
-                size="sm"
-                ariaLabel="Teams lifecycle filter"
-                value={showArchivedTeams ? 'archived' : 'active'}
-                onChange={(next) => {
-                  setSelectedTeamId(null);
-                  setShowArchivedTeams(next === 'archived');
-                }}
-                options={[
-                  { id: 'active', label: 'Active' },
-                  { id: 'archived', label: 'Archived', testId: 'toggle-archived-teams-btn' }
-                ]}
-              />
-            </div>
-            {isAdminOrOwner ? (
-              <Button
-                variant="primary"
-                data-testid="new-team-btn"
-                disabled={isOffline || isRestricted}
-                onClick={() => {
-                  setNewTeamName('');
-                  setNewTeamOpen(true);
-                }}
-              >
-                + New Team
-              </Button>
-            ) : null}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: selectedTeamId ? '1fr 1.3fr' : '1fr', gap: 'var(--cw-space-4)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 'var(--cw-space-4)' }}>
             {teams.length === 0 ? (
               <ContextualState
                 kind="empty"
-                title={showArchivedTeams ? 'No archived Teams' : 'No Organisation Teams yet'}
+                title={teamsSearch.trim() ? 'No Team matches' : showArchivedTeams ? 'No archived Teams' : 'No Teams yet'}
+                action={teamsSearch.trim() ? <Button onClick={() => setTeamsSearch('')}>Clear search</Button> : undefined}
                 message={
-                  showArchivedTeams
-                    ? 'Archived Organisation Teams stay preserved here without auto-reactivating former Project links on Restore.'
-                    : 'Create reusable Teams such as Architecture or Interiors to link live across Projects.'
+                  teamsSearch.trim() ? `Nothing found for “${teamsSearch.trim()}”.` : showArchivedTeams
+                    ? 'Teams you archive are kept here. A restored Team is not linked to its former Projects again.'
+                    : `A Team is a group such as Architecture or Interiors. Link it to a Project, and everyone in it can open that Project.${isAdminOrOwner ? '' : ' An Admin or Owner makes Teams.'}`
                 }
               />
             ) : (
-              <div
-                style={{
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: 'var(--cw-radius-lg)',
-                  background: 'var(--cw-bg-surface)',
-                  overflow: 'hidden'
-                }}
-              >
-                {teams.map((t) => {
-                  const selected = t.teamId === selectedTeamId;
-                  return (
-                    <div
-                      key={t.teamId}
-                      data-testid={`team-row-${t.teamId}`}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '10px 14px',
-                        borderBottom: '1px solid var(--cw-border-subtle)',
-                        background: selected ? 'var(--cw-bg-active-soft)' : 'transparent'
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTeamId(t.teamId)}
-                        style={{
-                          flex: 1,
-                          border: 'none',
-                          background: 'transparent',
-                          textAlign: 'left',
-                          font: 'inherit',
-                          color: 'var(--cw-text-primary)',
-                          cursor: 'pointer',
-                          padding: 0
-                        }}
-                      >
-                        <div style={{ fontWeight: 500, fontSize: '14px' }}>{t.name}</div>
-                        <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                          {t.activeMemberCount} Member{t.activeMemberCount === 1 ? '' : 's'}
-                        </div>
+              <div className="cw-person-list">
+                {teams.map((t) => (
+                    <div key={t.teamId} className="cw-person-row" data-testid={`team-row-${t.teamId}`} data-open={t.teamId === selectedTeamId} style={{ padding: showArchivedTeams ? undefined : 0 }}>
+                      <button type="button" className="cw-person-row" style={{ borderBottom: 0, ...(showArchivedTeams ? { padding: 0 } : {}) }} onClick={() => setSelectedTeamId(t.teamId)}>
+                        <ChatMark kind="team" name={t.name} size={32} />
+                        <span className="cw-person-text"><strong>{t.name}</strong><span>{t.activeMemberCount} {t.activeMemberCount === 1 ? 'person' : 'people'}</span></span>
                       </button>
                       {showArchivedTeams && isAdminOrOwner ? (
                         <Button
-                          size="sm"
                           variant="secondary"
                           disabled={isOffline || isRestricted}
                           onClick={() => {
                             void actions
                               .restoreTeam(t.teamId)
                               .then(() => {
-                                setNoticeBanner(
-                                  `Restored "${t.name}". Previous Project links and Task/Schedule assignments stay inactive until deliberately relinked.`
+                                showToast(
+                                  `Restored "${t.name}". Link it to its Projects again where you need it.`
                                 );
                                 return loadTeams(true, teamsSearch);
                               })
@@ -1113,74 +918,27 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                         </Button>
                       ) : null}
                     </div>
-                  );
-                })}
+                ))}
               </div>
             )}
 
             {teamDetails ? (
-              <section
-                data-testid="team-details-panel"
-                style={{
-                  border: '1px solid var(--cw-border-subtle)',
-                  borderRadius: 'var(--cw-radius-lg)',
-                  background: 'var(--cw-bg-surface)',
-                  padding: 'var(--cw-space-5)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 'var(--cw-space-4)'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
-                  <div>
-                    <h2 style={{ margin: 0, fontSize: '16px' }}>{teamDetails.name}</h2>
-                    {teamDetails.archivedAt ? <StatusPill tone="warning">Archived</StatusPill> : null}
-                  </div>
-                  <div style={{ display: 'flex', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
-                    {isAdminOrOwner && !teamDetails.archivedAt ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={isOffline || isRestricted}
-                          onClick={() => {
-                            setRenameTeamValue(teamDetails.name);
-                            setRenameTeamOpen(true);
-                          }}
-                        >
-                          Rename
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          data-testid="team-add-members-btn"
-                          disabled={isOffline || isRestricted}
-                          onClick={() => void openAddMembersPicker()}
-                        >
-                          + Add Members
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          data-testid="archive-team-btn"
-                          disabled={isOffline || isRestricted}
-                          onClick={() => void requestArchiveTeam()}
-                        >
-                          Archive Team
-                        </Button>
-                      </>
-                    ) : null}
-                    <Button size="sm" variant="ghost" onClick={() => setSelectedTeamId(null)}>
-                      Close
-                    </Button>
-                  </div>
-                </div>
+              <SidePanel title={teamDetails.name} testId="team-details-panel" onClose={() => setSelectedTeamId(null)} actions={isAdminOrOwner && !teamDetails.archivedAt ? (
+                <PopoverMenu triggerLabel="⋯" ariaLabel={`Actions for ${teamDetails.name}`} disabled={isOffline || isRestricted} items={[
+                  { id: 'rename', label: 'Rename', onSelect: () => { setRenameTeamValue(teamDetails.name); setRenameTeamOpen(true); } },
+                  { id: 'archive', label: 'Archive Team…', testId: 'archive-team-btn', onSelect: () => void requestArchiveTeam() }
+                ]} />
+              ) : undefined}>
+                {teamDetails.archivedAt ? <div><StatusPill tone="warning">Archived</StatusPill></div> : null}
+                {isAdminOrOwner && !teamDetails.archivedAt ? (
+                  <div><Button variant="primary" data-testid="team-add-members-btn" disabled={isOffline || isRestricted} onClick={() => void openAddMembersPicker()}>+ Add Members</Button></div>
+                ) : null}
 
                 <div>
                   <strong style={{ fontSize: '13px' }}>Members ({teamDetails.members.length})</strong>
                   {teamDetails.members.length === 0 ? (
                     <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                      Zero Members. Active Members can be added now or later.
+                      No Members yet.
                     </p>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: 'var(--cw-space-2)' }}>
@@ -1202,7 +960,6 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                           </div>
                           {isAdminOrOwner && !teamDetails.archivedAt ? (
                             <Button
-                              size="sm"
                               variant="ghost"
                               disabled={isOffline || isRestricted}
                               onClick={() => void requestRemoveTeamMember(tm.membershipId, tm.displayName)}
@@ -1228,7 +985,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                     </div>
                   </div>
                 ) : null}
-              </section>
+              </SidePanel>
             ) : null}
           </div>
         </section>
@@ -1238,25 +995,40 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       <Dialog
         open={inviteOpen}
         title="Invite Member"
-        description="Invitees join as Member once verified. No Teams or Projects are assigned before acceptance."
-        onClose={() => setInviteOpen(false)}
+        description="They get an email with a link. After they join, add them to Teams and Projects."
+        onClose={closeInvite}
       >
         <form onSubmit={(e) => void handleInviteSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Work or Studio Email"
             type="email"
+            multiple
             required
             value={inviteEmail}
             onChange={(e) => setInviteEmail(e.target.value)}
-            placeholder="teammate@studio.example"
+            placeholder="name@studio.example"
+            hint="Several people? Put a comma between the addresses."
           />
+          <Problem text={errorBanner} />
+          {seatNote ? <p className="cw-note" data-testid="invite-seat-note">{seatNote}</p> : null}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
-            <Button variant="secondary" onClick={() => setInviteOpen(false)}>
+            <Button variant="secondary" onClick={closeInvite}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" data-testid="confirm-send-invite">
-              Send Invitation
+            <Button type="submit" variant="primary" data-testid="confirm-send-invite" disabled={inviting || !inviteEmail.trim()}>
+              {inviting ? 'Sending…' : 'Send Invitation'}
             </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={windowsFor !== null} title={`Windows account of ${windowsFor?.displayName ?? ''}`} description="The name this person signs in to Windows with. Then a folder of a Project can give the same access in Windows as in the app." onClose={() => setWindowsFor(null)}>
+        <form onSubmit={(e) => void saveWindowsAccount(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+          <TextField label="Windows account" value={windowsValue} onChange={(e) => setWindowsValue(e.target.value)} placeholder="STUDIO\anna" hint="The name of the server or domain, a backslash and the user name. Leave it empty to take it away." />
+          <Problem text={windowsError} />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
+            <Button variant="secondary" onClick={() => setWindowsFor(null)}>Cancel</Button>
+            <Button type="submit" variant="primary" data-testid="save-windows-account">Save</Button>
           </div>
         </form>
       </Dialog>
@@ -1267,7 +1039,9 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
         title={`Remove ${offboardTarget?.member.displayName ?? ''} from ${orgName}?`}
         consequence={
           offboardTarget
-            ? `Ends active Organisation & Project access without deleting their Creative Work OS account or shared work. Impact: ${offboardTarget.impact.affectedProjectCount} Project path(s), ${offboardTarget.impact.unassignedTaskCount} sole-assignee Task(s) becoming Unassigned (${offboardTarget.impact.preservedMultiAssigneeTaskCount} multi-assignee/Team Task(s) preserved), and ${offboardTarget.impact.flaggedFutureScheduleCount} future Schedule item(s) flagged for manual review.`
+            ? [`They lose access to ${orgName} at once${offboardTarget.impact.affectedProjectCount ? `, with ${count(offboardTarget.impact.affectedProjectCount, 'Project')}` : ''}. Their own account and everything they wrote stay.`,
+                offboardTarget.impact.unassignedTaskCount ? `${count(offboardTarget.impact.unassignedTaskCount, 'Task')} will have nobody.` : '',
+                offboardTarget.impact.flaggedFutureScheduleCount ? `${count(offboardTarget.impact.flaggedFutureScheduleCount, 'coming Schedule item')} should be checked.` : ''].filter(Boolean).join(' ')
             : ''
         }
         confirmLabel="Remove from Organisation"
@@ -1280,7 +1054,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           void actions
             .offboardMember(targetId)
             .then(() => {
-              setNoticeBanner('Member removed from Organisation; historical attribution preserved.');
+              showToast('Member removed from Organisation. What they wrote stays.');
               return loadManageData(manageSearch);
             })
             .catch((err) => setErrorBanner(getErrMessage(err)));
@@ -1291,7 +1065,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       <Dialog
         open={newTeamOpen}
         title="New Team"
-        description="Only Team Name is required; zero Members is valid."
+        description="Give it a name. You add people next."
         onClose={() => setNewTeamOpen(false)}
       >
         <form onSubmit={(e) => void handleCreateTeamSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -1302,6 +1076,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             onChange={(e) => setNewTeamName(e.target.value)}
             placeholder="Architecture"
           />
+          <Problem text={errorBanner} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setNewTeamOpen(false)}>
               Cancel
@@ -1317,7 +1092,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       <Dialog
         open={renameTeamOpen}
         title="Rename Team"
-        description="Renaming updates display across People and linked Projects without breaking Project links or history."
+        description="The new name shows everywhere. Projects and people stay linked."
         onClose={() => setRenameTeamOpen(false)}
       >
         <form onSubmit={(e) => void handleRenameTeamSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -1327,6 +1102,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             value={renameTeamValue}
             onChange={(e) => setRenameTeamValue(e.target.value)}
           />
+          <Problem text={errorBanner} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={() => setRenameTeamOpen(false)}>
               Cancel
@@ -1342,13 +1118,13 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       <Dialog
         open={addMembersOpen}
         title={`Add Members to ${teamDetails?.name ?? ''}`}
-        description="Select one or more active Organisation Members. Pending invitees and Former Members cannot be added."
+        description="People who were invited show here after they join."
         onClose={() => setAddMembersOpen(false)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '280px', overflowY: 'auto' }}>
           {eligibleAddMembers.length === 0 ? (
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-              All active Organisation Members are already in this Team.
+              Everyone in {orgName} is in this Team already.
             </p>
           ) : (
             eligibleAddMembers.map((m) => (
@@ -1371,6 +1147,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             {addImpactPreview.summaryText}
           </div>
         ) : null}
+        <Problem text={addMembersOpen ? errorBanner : null} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
           <Button variant="secondary" onClick={() => setAddMembersOpen(false)}>
             Cancel
@@ -1404,7 +1181,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                 }}
               >
                 <div>
-                  <strong>{delta.projectName ?? 'Linked Project'}</strong>: {delta.beforeLevel} → {delta.afterLevel}
+                  <strong>{delta.projectName ?? 'Linked Project'}</strong>: {LEVEL[delta.beforeLevel] ?? delta.beforeLevel} to {LEVEL[delta.afterLevel] ?? delta.afterLevel}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
                   {delta.preservedReason}
@@ -1416,7 +1193,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                             ? [...prev, delta.projectId]
                             : prev.filter((id) => id !== delta.projectId)
                         );
-                      }} style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '12px', cursor: 'pointer' }}><span>Retain individually as Project Team Member (Full Access action)</span></Checkbox>
+                      }} style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '12px', cursor: 'pointer' }}><span>Keep them in this Project on their own</span></Checkbox>
                 ) : null}
               </div>
             ))}
@@ -1426,8 +1203,8 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           <Button variant="secondary" onClick={() => setRemoveMemberTarget(null)}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={() => void confirmRemoveTeamMember()}>
-            Confirm Remove
+          <Button variant="primary" onClick={() => void confirmRemoveTeamMember()}>
+            Remove from Team
           </Button>
         </div>
       </Dialog>
@@ -1438,7 +1215,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
         title={`Archive Team "${teamDetails?.name ?? ''}"?`}
         consequence={
           archiveTeamImpact
-            ? `${archiveTeamImpact.summaryText} Restoring later makes the Team available again without automatically reinstating prior Project links, Tasks, or Schedule assignments.`
+            ? archiveTeamImpact.summaryText
             : ''
         }
         confirmLabel="Archive Team"

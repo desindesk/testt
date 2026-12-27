@@ -43,6 +43,8 @@ export interface StorageProviderAdapter {
   executePhysicalAction(input: SafeFileOperationInput): Promise<SafeFileOperationOutcome>;
   listChildren?(parentRef: string, pageToken?: string): Promise<{ items: ProviderEntryItem[]; nextPageToken?: string }>;
   observeChanges?(checkpoint?: string): Promise<ProviderChangesPage>;
+  /** The page of a file at its provider, for opening it there. */
+  webPage?(targetRef: string): Promise<string | null>;
   downloadBytes?(targetRef: string): Promise<{ bytes: Buffer; sha256: string }>;
   uploadBytes?(params: {
     parentRef: string;

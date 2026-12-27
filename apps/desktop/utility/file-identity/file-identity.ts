@@ -12,6 +12,30 @@ export interface ObservedFileEntry {
 
 const HEADER_BYTES_LIMIT = 65_536;
 
+/**
+ * What two pieces of evidence must share before evaluatePhysicalIdentityConfidence can call them certain. Looking up by
+ * these keeps a folder of ten thousand files quick. The rule itself still decides.
+ */
+export function identityKeys(evidence: PhysicalIdentityEvidence): string[] {
+  const keys: string[] = [];
+  if (evidence.providerObjectId) keys.push(JSON.stringify([evidence.providerKind, evidence.providerObjectId]));
+  if (evidence.osDeviceId && evidence.osInode) keys.push(JSON.stringify([evidence.providerKind, evidence.osDeviceId, evidence.osInode]));
+  return keys;
+}
+
+export interface ObservedIndex { byKey: Map<string, ObservedFileEntry[]>; names: Set<string> }
+
+export function indexObserved(entries: readonly ObservedFileEntry[]): ObservedIndex {
+  const byKey = new Map<string, ObservedFileEntry[]>();
+  for (const entry of entries) {
+    for (const key of identityKeys(entry.evidence)) {
+      const same = byKey.get(key);
+      if (same) same.push(entry); else byKey.set(key, [entry]);
+    }
+  }
+  return { byKey, names: new Set(entries.map((entry) => entry.name)) };
+}
+
 export async function extractFileIdentityEvidence(
   targetPath: string,
   providerKind: 'local_fs' | 'nas_smb' = 'local_fs'
@@ -52,9 +76,9 @@ export async function computeFullFileSha256(targetPath: string): Promise<string>
 
 export function matchObservedIdentity(
   prior: PhysicalIdentityEvidence,
-  candidates: readonly ObservedFileEntry[]
+  candidates: ObservedIndex
 ): { status: 'certain'; match: ObservedFileEntry } | { status: 'ambiguous' | 'absent' } {
-  const matches = candidates.filter(
+  const matches = [...new Set(identityKeys(prior).flatMap((key) => candidates.byKey.get(key) ?? []))].filter(
     (cand) => evaluatePhysicalIdentityConfidence(prior, cand.evidence) === 'certain'
   );
   if (matches.length === 1) {
@@ -66,8 +90,7 @@ export function matchObservedIdentity(
 
   // Even if an identically named file exists without verified OS/provider identity,
   // NEVER auto-relink by filename alone (Product §15; Tech §7.2)!
-  const nameMatches = candidates.filter((cand) => cand.name === prior.observedName);
-  if (nameMatches.length > 0) {
+  if (candidates.names.has(prior.observedName)) {
     return { status: 'ambiguous' };
   }
 

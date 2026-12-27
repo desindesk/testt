@@ -11,6 +11,7 @@ export interface ActiveMemberItem {
   displayName: string;
   canonicalEmail: string;
   designation: string | null;
+  phone?: string | null;
   avatarUrl: string | null;
   role: OrganisationRole;
   isPrimaryOwner: boolean;
@@ -162,10 +163,13 @@ export interface PeopleWorkspaceActions {
   listManageMembers: (q?: string) => Promise<{ members: ManageMemberItem[] }>;
   listManageInvitations: (q?: string) => Promise<{ invitations: ManageInvitationItem[] }>;
   listFormerMembers: (q?: string) => Promise<{ formerMembers: FormerMemberItem[] }>;
-  inviteMember: (email: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean }>;
-  resendInvitation: (inviteId: string) => Promise<{ invitationId: string; resent: true }>;
+  /** The account a person uses in Windows, by membership. */
+  listWindowsAccounts?: () => Promise<{ accounts: Record<string, string> }>;
+  setWindowsAccount?: (membershipId: string, account: string | null) => Promise<unknown>;
+  inviteMember: (email: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }>;
+  resendInvitation: (inviteId: string) => Promise<{ invitationId: string; resent: true; emailOff?: boolean }>;
   cancelInvitation: (inviteId: string) => Promise<{ invitationId: string; cancelled: true }>;
-  reinviteFormerMember: (membershipId: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean }>;
+  reinviteFormerMember: (membershipId: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }>;
   changeMemberRole: (membershipId: string, role: 'member' | 'admin') => Promise<{ membershipId: string; role: 'member' | 'admin' }>;
   previewOffboarding: (membershipId: string) => Promise<OffboardingImpactSummaryView>;
   offboardMember: (membershipId: string) => Promise<{ offboarded: true; nextGeneration: number }>;
@@ -194,6 +198,12 @@ export interface PeopleWorkspaceProps {
   currentMembershipId: string;
   currentUserRole: OrganisationRole;
   isOffline: boolean;
+  /** The open list and record, from the address. */
+  list: 'members' | 'teams' | 'manage';
+  openId: string | null;
+  onOpen: (list: 'members' | 'teams' | 'manage', id: string | null) => void;
+  /** Opens the chat with this person. */
+  onMessage?: (accountId: string) => Promise<void>;
   actions: PeopleWorkspaceActions;
   onMyProfileUpdated?: (updated: MemberDetailsViewModel) => void;
 }

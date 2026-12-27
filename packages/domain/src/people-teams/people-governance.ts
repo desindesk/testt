@@ -340,15 +340,15 @@ export function computeTeamMembershipChangeImpact(params: {
       const preservedViaOtherPath =
         operation !== 'add_members' && after.level !== 'none';
 
-      let preservedReason = after.reason;
+      let preservedReason = after.level === 'none' ? 'Cannot open this Project any more' : after.reason;
       if (operation === 'add_members' && before.level === after.level && before.provenance === 'explicit_direct_grant') {
-        preservedReason = `Explicit direct Project grant (${before.level}) remains authoritative over Team (${proj.teamLinkLevel})`;
+        preservedReason = `Has access of their own (${before.level}), and that counts before the Team (${proj.teamLinkLevel})`;
       } else if (operation !== 'add_members' && after.provenance === 'org_role_inherent') {
-        preservedReason = `Retains inherent Full Access via Organisation ${member.role}`;
+        preservedReason = `Keeps Full Access as ${member.role === 'owner' ? 'an Owner' : 'an Admin'}`;
       } else if (operation !== 'add_members' && after.provenance === 'explicit_direct_grant') {
-        preservedReason = `Retains independent direct Project grant (${after.level})`;
+        preservedReason = `Keeps access of their own (${after.level})`;
       } else if (operation !== 'add_members' && after.provenance === 'linked_org_team') {
-        preservedReason = `Retains Team-derived access (${after.level}) through another linked Team`;
+        preservedReason = `Keeps access through another Team (${after.level})`;
       }
 
       deltas.push({
@@ -379,13 +379,16 @@ export function computeTeamMembershipChangeImpact(params: {
     (d) => operation === 'add_members' && d.beforeLevel !== d.afterLevel
   ).length;
 
+  const many = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+  const sentence = (...parts: string[]) => { const text = parts.filter(Boolean).join(', '); return `${text}.`; };
+  const teamWork = [activeTeamTaskCount ? many(activeTeamTaskCount, 'Task') : '', futureTeamScheduleCount ? many(futureTeamScheduleCount, 'coming Schedule item') : ''].filter(Boolean).join(' and ');
   let summaryText: string;
   if (operation === 'archive_team') {
-    summaryText = `Archiving "${teamName}" turns off ${linkedProjects.length} linked Project relationship(s) (${lossCount} access loss(es), ${activeTeamTaskCount} Task(s), ${futureTeamScheduleCount} future Schedule item(s)). Restoring later does NOT auto-relink Projects.`;
+    summaryText = sentence(linkedProjects.length ? `“${teamName}” is no longer linked to ${many(linkedProjects.length, 'Project')}` : `“${teamName}” is linked to no Project`, lossCount ? `${lossCount === 1 ? '1 person loses' : `${lossCount} people lose`} access` : '', teamWork ? `${teamWork} will have no Team` : '') + ' You can restore the Team later, and link its Projects again then.';
   } else if (operation === 'remove_member') {
-    summaryText = `Removing from "${teamName}" affects ${linkedProjects.length} linked Project(s): ${lossCount} access loss(es), ${downgradeCount} level change(s), ${activeTeamTaskCount} Team Task(s), ${futureTeamScheduleCount} future Schedule item(s).`;
+    summaryText = linkedProjects.length ? sentence(`“${teamName}” is linked to ${many(linkedProjects.length, 'Project')}`, lossCount ? `access to ${many(lossCount, 'Project')} ends` : 'nobody loses access', downgradeCount ? `access to ${many(downgradeCount, 'Project')} changes` : '') : `“${teamName}” is linked to no Project, so access does not change.`;
   } else {
-    summaryText = `Adding to "${teamName}" updates ${linkedProjects.length} linked Project(s) (${gainCount} new/upgraded access grant(s), ${activeTeamTaskCount} Team Task(s), ${futureTeamScheduleCount} future Schedule item(s)).`;
+    summaryText = sentence(`“${teamName}” is linked to ${many(linkedProjects.length, 'Project')}`, gainCount ? `this gives new access ${gainCount} ${gainCount === 1 ? 'time' : 'times'}` : 'access does not change');
   }
 
   return {

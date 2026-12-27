@@ -1,3 +1,4 @@
+import { openFiles } from '../../common/files/open-files';
 import crypto from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { AddMeetingRelatedItemRequest } from '@cwos/api-contracts';
@@ -16,9 +17,9 @@ type Section = keyof typeof SECTION_KIND;
 export interface ReferenceView { targetKind: RelatedKind; targetId: string; label: string; detail: string; projectId: string | null }
 interface FileRow { id: string; identity_id: string; project_id: string | null; project_name: string | null; section_scope: Section; name: string; relative_path: string }
 
-const FILES = `SELECT si.id, si.physical_identity_id AS identity_id, si.project_id, p.name AS project_name, si.section_scope,
+const filesFor = (auth: AuthenticatedRequestContext) => `SELECT si.id, si.physical_identity_id AS identity_id, si.project_id, p.name AS project_name, si.section_scope,
          COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) AS name, si.relative_path
-    FROM source_inclusions si
+    FROM ${openFiles(auth)} si
     JOIN physical_source_identities psi ON psi.id = si.physical_identity_id AND psi.org_id = si.org_id
     JOIN storage_connections sc ON sc.id = si.connection_id AND sc.org_id = si.org_id AND sc.disconnected_at IS NULL
     LEFT JOIN projects p ON p.id = si.project_id
@@ -67,7 +68,7 @@ export class ItemReferencesService {
     const mayRead = this.projectReader(auth);
     const like = `%${query.trim().toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
     const files = await this.db.query<FileRow>(
-      `${FILES} AND lower(COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) || ' ' || si.relative_path) LIKE $2
+      `${filesFor(auth)} AND lower(COALESCE(NULLIF(si.display_name_snapshot, ''), psi.last_verified_name) || ' ' || si.relative_path) LIKE $2
         ORDER BY lower(psi.last_verified_name), si.id LIMIT 400`, [actor.orgId, like]);
     const items: ReferenceView[] = [];
     for (const file of files.rows) {
@@ -85,7 +86,7 @@ export class ItemReferencesService {
 
   async addAttachment(auth: AuthenticatedRequestContext, itemId: string, inclusionId: string) {
     const { actor } = await this.requireEditable(auth, itemId);
-    const file = (await this.db.query<FileRow>(`${FILES} AND si.id = $2`, [actor.orgId, inclusionId])).rows[0];
+    const file = (await this.db.query<FileRow>(`${filesFor(auth)} AND si.id = $2`, [actor.orgId, inclusionId])).rows[0];
     if (!file || (file.project_id && !(await this.projectReader(auth)(file.project_id)))) throw new DomainError('NOT_FOUND', 'This file is not available to you');
     const id = crypto.randomUUID();
     await this.db.query(
@@ -108,7 +109,7 @@ export class ItemReferencesService {
     const [links, files] = await Promise.all([
       this.db.query<{ id: string; source_identity_id: string; created_at: string }>(
         `SELECT id, source_identity_id, created_at::text FROM schedule_attachments WHERE org_id = $1 AND schedule_item_id = $2 ORDER BY created_at`, [orgId, itemId]),
-      this.db.query<FileRow>(`${FILES} AND si.physical_identity_id IN (SELECT source_identity_id FROM schedule_attachments WHERE schedule_item_id = $2) ORDER BY si.created_at`, [orgId, itemId])
+      this.db.query<FileRow>(`${filesFor(auth)} AND si.physical_identity_id IN (SELECT source_identity_id FROM schedule_attachments WHERE schedule_item_id = $2) ORDER BY si.created_at`, [orgId, itemId])
     ]);
     const mayRead = this.projectReader(auth);
     return Promise.all(links.rows.map(async (link) => {
@@ -125,7 +126,7 @@ export class ItemReferencesService {
       const found = await this.schedule.getItem(auth, id).catch(() => null);
       return found && found.item.lifecycle === 'active' ? { targetKind: 'schedule_event', targetId: id, label: found.item.title, detail: 'Event', projectId: null } : null;
     }
-    const file = (await this.db.query<FileRow>(`${FILES} AND si.id = $2`, [this.policy.toActorContext(auth).orgId, id])).rows[0];
+    const file = (await this.db.query<FileRow>(`${filesFor(auth)} AND si.id = $2`, [this.policy.toActorContext(auth).orgId, id])).rows[0];
     return file && SECTION_KIND[file.section_scope] === kind && (!file.project_id || (await mayRead(file.project_id))) ? this.toView(file) : null;
   }
 

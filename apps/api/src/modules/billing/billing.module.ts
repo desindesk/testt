@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Headers,
@@ -13,22 +14,31 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import crypto from 'node:crypto';
-import { BillingStatusResponse } from '@cwos/api-contracts';
+import { BillingStatusResponse, StartSubscriptionRequest, StartSubscriptionRequestSchema } from '@cwos/api-contracts';
 import { DomainError, OrganisationLifecycle, evaluateBillingBand } from '@cwos/domain';
 import {
   AuthContextGuard,
   AuthenticatedRequestContext,
   CurrentAuth
 } from '../../common/auth/auth-context.guard';
-import { DatabaseService } from '../../common/database/database.service';
+import { DatabaseService, SqlExecutor } from '../../common/database/database.service';
+import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
+import { AuditJobsModule, AuditJobsService } from '../audit-jobs/audit-jobs.module';
+import { NotifyModule, NotifyService } from '../notifications/notify.module';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
+
+export type BillingInterval = 'month' | 'year';
 
 export interface BillingProviderOptions {
   webhookSecret?: string;
   secretKey?: string;
+  prices?: Partial<Record<BillingInterval, string>>;
   fetchImpl?: typeof fetch;
   toleranceSeconds?: number;
 }
+
+/** How long a read-only Organisation is kept before it goes to deletion (Product §3A.5). */
+export const READ_ONLY_DAYS = 90;
 
 export const BILLING_PROVIDER_OPTIONS = Symbol('BILLING_PROVIDER_OPTIONS');
 
@@ -70,6 +80,11 @@ export class StripeBillingAdapter implements BillingProviderPort {
     return Boolean(this.options?.secretKey ?? process.env.STRIPE_SECRET_KEY?.trim());
   }
 
+  /** The provider's price for each period. The amounts are kept there and shown before anyone pays. */
+  get prices(): Partial<Record<BillingInterval, string>> {
+    return this.options?.prices ?? { month: process.env.STRIPE_PRICE_MONTHLY?.trim() || undefined, year: process.env.STRIPE_PRICE_YEARLY?.trim() || undefined };
+  }
+
   private async post<T>(path: string, form: Record<string, string>, idempotencyKey: string): Promise<T> {
     const key = this.options?.secretKey ?? process.env.STRIPE_SECRET_KEY?.trim();
     if (!key) throw new DomainError('PRECONDITION_FAILED', 'Online payment is not set up for this installation.');
@@ -87,6 +102,31 @@ export class StripeBillingAdapter implements BillingProviderPort {
   /** Stops the renewal at the provider. Without this the customer would still be charged. */
   async cancelAtPeriodEnd(subscriptionId: string): Promise<void> {
     await this.post(`subscriptions/${encodeURIComponent(subscriptionId)}`, { cancel_at_period_end: 'true' }, `cancel:${subscriptionId}:${new Date().toISOString().slice(0, 13)}`);
+  }
+
+  /** The renewal goes on after all. */
+  async keepSubscription(subscriptionId: string): Promise<void> {
+    await this.post(`subscriptions/${encodeURIComponent(subscriptionId)}`, { cancel_at_period_end: 'false' }, crypto.randomUUID());
+  }
+
+  /** More people are billed for the rest of the period. Fewer people lower the next bill, not this one. */
+  async setSeats(itemId: string, seats: number, before: number): Promise<void> {
+    await this.post(`subscription_items/${encodeURIComponent(itemId)}`, { quantity: String(seats), proration_behavior: seats > before ? 'create_prorations' : 'none' }, `seats:${itemId}:${before}:${seats}:${new Date().toISOString().slice(0, 13)}`);
+  }
+
+  /** The provider's page where a first subscription is paid. The same request within an hour opens the same page. */
+  async createCheckout(input: { orgId: string; interval: BillingInterval; seats: number; customerId: string | null; email: string; startsAt: Date | null; returnUrl: string }): Promise<string> {
+    const price = this.prices[input.interval];
+    if (!price) throw new DomainError('PRECONDITION_FAILED', 'Online payment is not set up for this installation.');
+    const startsAt = input.startsAt ? String(Math.floor(input.startsAt.getTime() / 1000)) : null;
+    const form: Record<string, string> = {
+      mode: 'subscription', 'line_items[0][price]': price, 'line_items[0][quantity]': String(input.seats), client_reference_id: input.orgId,
+      'metadata[cwos_org_id]': input.orgId, 'subscription_data[metadata][cwos_org_id]': input.orgId, ...(startsAt ? { 'subscription_data[trial_end]': startsAt } : {}),
+      ...(input.customerId ? { customer: input.customerId } : { customer_email: input.email }), billing_address_collection: 'auto',
+      success_url: `${input.returnUrl}?subscription=started`, cancel_url: input.returnUrl
+    };
+    const key = crypto.createHash('sha256').update(JSON.stringify(form)).digest('hex');
+    return (await this.post<{ url: string }>('checkout/sessions', form, `checkout:${key}:${new Date().toISOString().slice(0, 13)}`)).url;
   }
 
   /** The provider's own page for the card, plan and invoices. Card details never reach Creative Work OS. */
@@ -156,11 +196,39 @@ export interface StripeWebhookObject {
   cancel_at_period_end?: boolean;
   current_period_end?: number;
   metadata?: Record<string, string>;
+  items?: { data?: Array<{ id?: string; quantity?: number; current_period_end?: number; price?: { recurring?: { interval?: string } } }> };
+  /** An invoice says what it pays for in its lines. */
+  lines?: { data?: Array<{ period?: { end?: number } }> };
+}
+
+const SUBSCRIPTION_STATUSES = new Set(['trialing', 'active', 'past_due', 'canceled', 'unpaid', 'paused']);
+
+/** What one event says about the subscription. Null for events about something else, which are kept and change nothing. */
+function readSubscriptionEvent(event: StripeWebhookEventPayload) {
+  const obj = event.data.object, ofSubscription = event.type.startsWith('customer.subscription.');
+  const paid = event.type === 'invoice.payment_succeeded' || event.type === 'invoice.paid', failed = event.type === 'invoice.payment_failed';
+  // The first payment is still being made. Until it is done nothing has started.
+  if ((!ofSubscription && !paid && !failed) || obj.status === 'incomplete' || obj.status === 'incomplete_expired') return null;
+  const item = ofSubscription ? obj.items?.data?.[0] : undefined;
+  const ends = [obj.current_period_end, item?.current_period_end, ...(obj.lines?.data ?? []).map((line) => line.period?.end)].filter((end): end is number => typeof end === 'number');
+  const interval = item?.price?.recurring?.interval;
+  return {
+    ofSubscription,
+    status: event.type === 'customer.subscription.deleted' ? 'canceled' : failed ? 'past_due' : SUBSCRIPTION_STATUSES.has(obj.status ?? '') ? obj.status! : paid ? 'active' : 'unpaid',
+    subscriptionId: obj.subscription ?? (ofSubscription ? obj.id ?? null : null),
+    customerId: obj.customer ?? null,
+    periodEnd: ends.length ? new Date(Math.max(...ends) * 1000).toISOString() : null,
+    cancelling: ofSubscription ? Boolean(obj.cancel_at_period_end) : null,
+    itemId: item?.id ?? null, seats: item?.quantity ?? null,
+    interval: interval === 'month' || interval === 'year' ? interval : null,
+    at: new Date((event.created ?? Date.now() / 1000) * 1000).toISOString()
+  };
 }
 
 export interface StripeWebhookEventPayload {
   id: string;
   type: string;
+  created?: number;
   data: {
     object: StripeWebhookObject;
   };
@@ -171,7 +239,9 @@ export class BillingService {
   constructor(
     private readonly db: DatabaseService,
     private readonly policy: PolicyService,
-    private readonly stripeAdapter: StripeBillingAdapter
+    private readonly stripeAdapter: StripeBillingAdapter,
+    private readonly notify: NotifyService,
+    private readonly auditJobs: AuditJobsService
   ) {}
 
   async getBillingStatus(auth: AuthenticatedRequestContext): Promise<BillingStatusResponse> {
@@ -203,8 +273,9 @@ export class BillingService {
     );
     const ai = aiRes.rows[0]!;
 
-    const sub = (await this.db.query<{ subscription_status: string | null; cancel_at_period_end: boolean; external_customer_id: string | null }>(
-      `SELECT b.subscription_status, COALESCE(b.cancel_at_period_end, false) OR o.subscription_cancel_at_period_end AS cancel_at_period_end, b.external_customer_id
+    const sub = (await this.db.query<{ subscription_status: string | null; cancel_at_period_end: boolean; external_customer_id: string | null; external_subscription_id: string | null; billing_interval: BillingInterval | null; retention_ends: Date | null }>(
+      `SELECT b.subscription_status, COALESCE(b.cancel_at_period_end, false) OR o.subscription_cancel_at_period_end AS cancel_at_period_end, b.external_customer_id,
+              b.external_subscription_id, b.billing_interval, o.restricted_since + interval '${READ_ONLY_DAYS} days' AS retention_ends
          FROM organisations o LEFT JOIN org_billing_subscriptions b ON b.org_id = o.id WHERE o.id = $1`,
       [actor.orgId]
     )).rows[0];
@@ -224,6 +295,10 @@ export class BillingService {
       subscriptionStatus: sub?.subscription_status ?? null,
       cancelAtPeriodEnd: Boolean(sub?.cancel_at_period_end),
       onlinePaymentReady: this.stripeAdapter.configured && Boolean(sub?.external_customer_id),
+      subscribeFor: this.stripeAdapter.configured && !evalBand.requiresContactUs && !isLive(sub)
+        ? (['month', 'year'] as const).filter((interval) => this.stripeAdapter.prices[interval]) : [],
+      billingInterval: sub?.billing_interval ?? null,
+      retentionEndsAt: sub?.retention_ends ? new Date(sub.retention_ends).toISOString() : null,
       aiUse: { questionsThisMonth: Number(ai.questions), monthStart: ai.month_start, renewsAt: ai.renews_at }
     };
   }
@@ -234,7 +309,59 @@ export class BillingService {
     const row = (await this.db.query<{ external_customer_id: string | null }>(
       `SELECT external_customer_id FROM org_billing_subscriptions WHERE org_id = $1`, [actor.orgId])).rows[0];
     if (!row?.external_customer_id) throw new DomainError('CONFLICT', 'There is no paid subscription to manage yet.');
-    return { url: await this.stripeAdapter.createPortalSession(row.external_customer_id, returnUrl) };
+    const url = await this.stripeAdapter.createPortalSession(row.external_customer_id, returnUrl);
+    await this.recordOpened(actor.orgId, actor.accountId);
+    return { url };
+  }
+
+  /** The first subscription, or a new one after the last ended. A trial that still runs is used up first, so nothing is paid twice. */
+  async startSubscription(auth: AuthenticatedRequestContext, interval: BillingInterval, returnUrl: string): Promise<{ url: string }> {
+    const actor = this.policy.toActorContext(auth);
+    this.policy.assertOrgAction(auth, actor.orgId, 'manage_billing');
+    const org = (await this.db.query<{ lifecycle: OrganisationLifecycle; ends: Date | null; subscription_status: string | null; external_subscription_id: string | null; external_customer_id: string | null; members: string; email: string }>(
+      `SELECT o.lifecycle, o.entitlement_verified_through AS ends, b.subscription_status, b.external_subscription_id, b.external_customer_id,
+              (SELECT count(*) FROM memberships WHERE org_id = o.id AND state = 'active')::text AS members, (SELECT canonical_email FROM accounts WHERE id = $2) AS email
+         FROM organisations o LEFT JOIN org_billing_subscriptions b ON b.org_id = o.id WHERE o.id = $1`, [actor.orgId, actor.accountId])).rows[0];
+    if (!org || (org.lifecycle !== 'active' && org.lifecycle !== 'restricted')) throw new DomainError('CONFLICT', 'This Organisation cannot be subscribed now.');
+    if (isLive(org)) throw new DomainError('CONFLICT', 'There is a subscription already. Use Manage Plan and Payment to change it.');
+    if (evaluateBillingBand(Number(org.members)).requiresContactUs) throw new DomainError('CONFLICT', 'For more than 50 people, contact us and we set it up with you.');
+    // The provider takes a later start only when it is at least two days away.
+    const ends = org.lifecycle === 'active' && org.ends ? new Date(org.ends) : null;
+    const url = await this.stripeAdapter.createCheckout({
+      orgId: actor.orgId, interval, seats: Number(org.members), customerId: org.external_customer_id, email: org.email,
+      startsAt: ends && ends.getTime() - Date.now() > 49 * 3_600_000 ? ends : null, returnUrl
+    });
+    await this.recordOpened(actor.orgId, actor.accountId);
+    return { url };
+  }
+
+  /** Who opened the payment page last. The provider does not tell us who changed something there. */
+  private recordOpened(orgId: string, accountId: string) {
+    return this.auditJobs.appendAudit(this.db, { orgId, actorAccountId: accountId, targetKind: 'organisation', targetId: orgId, action: 'billing_page_opened' });
+  }
+
+  /** Every Owner hears about a change to the subscription, and which Admin had the payment page open (Product §3A.4). */
+  async tellOwners(tx: Pick<SqlExecutor, 'query'>, orgId: string, key: string, title: string, body: string, exceptAccountId?: string) {
+    const owners = await tx.query<{ id: string; account_id: string }>(`SELECT id, account_id FROM memberships WHERE org_id = $1 AND state = 'active' AND role = 'owner'`, [orgId]);
+    for (const owner of owners.rows) {
+      if (owner.account_id === exceptAccountId) continue;
+      await this.notify.send(tx, { orgId, membershipId: owner.id, accountId: owner.account_id, category: 'billing_expiry', dedupeKey: key, title, body, targetKind: 'subscription' });
+    }
+  }
+
+  /**
+   * The bill follows the number of people who work here. A change that the provider refuses is tried again with the next run.
+   */
+  async syncSeats(): Promise<void> {
+    const due = await this.db.query<{ org_id: string; external_item_id: string; billed_members: number; members: number }>(
+      `SELECT b.org_id, b.external_item_id, b.billed_members, m.members FROM org_billing_subscriptions b
+         JOIN organisations o ON o.id = b.org_id AND o.lifecycle IN ('active', 'restricted')
+         JOIN LATERAL (SELECT count(*)::int AS members FROM memberships WHERE org_id = b.org_id AND state = 'active') m ON true
+        WHERE b.external_item_id IS NOT NULL AND b.subscription_status IN ('active', 'trialing', 'past_due') AND b.billed_members <> m.members AND m.members > 0`);
+    for (const row of due.rows) {
+      await this.stripeAdapter.setSeats(row.external_item_id, row.members, row.billed_members);
+      await this.db.query(`UPDATE org_billing_subscriptions SET billed_members = $2, updated_at = now() WHERE org_id = $1`, [row.org_id, row.members]);
+    }
   }
 
   /**
@@ -295,96 +422,68 @@ export class BillingService {
         return { accepted: true as const, deduplicated: true, eventId: event.id, orgId };
       }
 
-      if (orgId) {
-        const orgRes = await tx.query<{ lifecycle: OrganisationLifecycle }>(
-          'SELECT lifecycle FROM organisations WHERE id = $1 FOR UPDATE',
-          [orgId]
-        );
-        const currentLifecycle = orgRes.rows[0]?.lifecycle;
-        const periodEndIso =
-          typeof obj.current_period_end === 'number'
-            ? new Date(obj.current_period_end * 1000).toISOString()
-            : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-
-        const normalizedSubStatus =
-          obj.status === 'trialing' ||
-          obj.status === 'active' ||
-          obj.status === 'past_due' ||
-          obj.status === 'canceled' ||
-          obj.status === 'unpaid' ||
-          obj.status === 'paused'
-            ? obj.status
-            : event.type === 'customer.subscription.deleted'
-              ? 'canceled'
-              : event.type === 'invoice.payment_failed'
-                ? 'past_due'
-                : 'active';
-
-        await tx.query(
-          `INSERT INTO org_billing_subscriptions (
-             org_id, provider, external_customer_id, external_subscription_id,
-             subscription_status, cancel_at_period_end, current_period_end, updated_at
-           )
-           VALUES ($1, 'stripe', $2, $3, $4, $5, $6, now())
-           ON CONFLICT (org_id) DO UPDATE SET
-             external_customer_id = COALESCE(EXCLUDED.external_customer_id, org_billing_subscriptions.external_customer_id),
-             external_subscription_id = COALESCE(EXCLUDED.external_subscription_id, org_billing_subscriptions.external_subscription_id),
-             subscription_status = EXCLUDED.subscription_status,
-             cancel_at_period_end = EXCLUDED.cancel_at_period_end,
-             current_period_end = EXCLUDED.current_period_end,
-             updated_at = now()`,
-          [
-            orgId,
-            obj.customer ?? null,
-            obj.subscription ?? (event.type.startsWith('customer.subscription.') ? obj.id ?? null : null),
-            normalizedSubStatus,
-            Boolean(obj.cancel_at_period_end),
-            periodEndIso
-          ]
-        );
-
-        // Deletion locks ('pending_deletion', 'deleted') ALWAYS take precedence over billing reactivation.
-        if (currentLifecycle && currentLifecycle !== 'pending_deletion' && currentLifecycle !== 'deleted') {
-          const shouldRestrict =
-            event.type === 'customer.subscription.deleted' ||
-            event.type === 'invoice.payment_failed' ||
-            normalizedSubStatus === 'unpaid' ||
-            normalizedSubStatus === 'canceled' ||
-            normalizedSubStatus === 'past_due';
-
-          const shouldReactivate =
-            event.type === 'invoice.payment_succeeded' ||
-            ((event.type === 'customer.subscription.updated' ||
-              event.type === 'customer.subscription.created') &&
-              (normalizedSubStatus === 'active' || normalizedSubStatus === 'trialing'));
-
-          if (shouldRestrict && currentLifecycle !== 'restricted') {
-            await tx.query(
-              `UPDATE organisations
-                  SET lifecycle = 'restricted',
-                      authorization_epoch = authorization_epoch + 1,
-                      updated_at = now()
-                WHERE id = $1`,
-              [orgId]
-            );
-          } else if (shouldReactivate) {
-            await tx.query(
-              `UPDATE organisations
-                  SET lifecycle = 'active',
-                      entitlement_verified_through = $2,
-                      authorization_epoch = authorization_epoch + 1,
-                      updated_at = now()
-                WHERE id = $1`,
-              [orgId, periodEndIso]
-            );
-          }
-        }
-      }
+      const said = readSubscriptionEvent(event);
+      if (orgId && said) await this.applySubscription(tx, orgId, event.type, said);
 
       return { accepted: true as const, deduplicated: false, eventId: event.id, orgId };
     });
   }
+
+  private async applySubscription(tx: SqlExecutor, orgId: string, eventType: string, said: NonNullable<ReturnType<typeof readSubscriptionEvent>>) {
+    const lifecycle = (await tx.query<{ lifecycle: OrganisationLifecycle }>('SELECT lifecycle FROM organisations WHERE id = $1 FOR UPDATE', [orgId])).rows[0]?.lifecycle;
+    const before = (await tx.query<{ subscription_status: string; external_subscription_id: string | null; cancel_at_period_end: boolean; billing_interval: BillingInterval | null; provider_updated_at: Date | null }>(
+      `SELECT subscription_status, external_subscription_id, cancel_at_period_end, billing_interval, provider_updated_at FROM org_billing_subscriptions WHERE org_id = $1`, [orgId])).rows[0];
+    // The end of an earlier subscription says nothing about the one that replaced it.
+    const other = Boolean(before?.external_subscription_id && said.subscriptionId && before.external_subscription_id !== said.subscriptionId);
+    if (other && isLive(before) && !(LIVE.has(said.status) && said.ofSubscription)) return;
+    // Events can arrive in another order than they happened.
+    if (!other && said.ofSubscription && before?.provider_updated_at && new Date(said.at) < new Date(before.provider_updated_at)) return;
+
+    await tx.query(
+      `INSERT INTO org_billing_subscriptions (org_id, provider, external_customer_id, external_subscription_id, subscription_status, cancel_at_period_end, current_period_end, billing_interval, external_item_id, billed_members, provider_updated_at, updated_at)
+       VALUES ($1, 'stripe', $2, $3, $4, COALESCE($5, false), $6, $7, $8, $9, $10, now())
+       ON CONFLICT (org_id) DO UPDATE SET
+         external_customer_id = COALESCE(EXCLUDED.external_customer_id, org_billing_subscriptions.external_customer_id),
+         external_subscription_id = COALESCE(EXCLUDED.external_subscription_id, org_billing_subscriptions.external_subscription_id),
+         subscription_status = EXCLUDED.subscription_status,
+         cancel_at_period_end = COALESCE($5, org_billing_subscriptions.cancel_at_period_end),
+         current_period_end = COALESCE(EXCLUDED.current_period_end, org_billing_subscriptions.current_period_end),
+         billing_interval = COALESCE(EXCLUDED.billing_interval, org_billing_subscriptions.billing_interval),
+         external_item_id = COALESCE(EXCLUDED.external_item_id, org_billing_subscriptions.external_item_id),
+         billed_members = COALESCE(EXCLUDED.billed_members, org_billing_subscriptions.billed_members),
+         provider_updated_at = COALESCE(EXCLUDED.provider_updated_at, org_billing_subscriptions.provider_updated_at),
+         updated_at = now()`,
+      [orgId, said.customerId, said.subscriptionId, said.status, said.cancelling, said.periodEnd, said.interval, said.itemId, said.seats, said.ofSubscription ? said.at : null]);
+    if (said.cancelling !== null) await tx.query(`UPDATE organisations SET subscription_cancel_at_period_end = $2 WHERE id = $1 AND subscription_cancel_at_period_end <> $2`, [orgId, said.cancelling]);
+
+    const started = said.ofSubscription && LIVE.has(said.status) && (other || !isLive(before));
+    const period = said.interval ?? before?.billing_interval;
+    const news = started ? ['The subscription started', `It is billed every ${period ?? 'period'}.`]
+      : said.interval && before?.billing_interval && said.interval !== before.billing_interval ? ['The billing period changed', `From now on it is billed every ${said.interval}.`]
+        : said.cancelling !== null && before && said.cancelling !== before.cancel_at_period_end ? (said.cancelling ? ['The subscription will not renew', 'Everyone can work until the paid period ends.'] : ['The subscription goes on', 'It renews at the end of the paid period.'])
+          : null;
+    if (news) {
+      const opened = (await tx.query<{ name: string }>(
+        `SELECT a.display_name AS name FROM audit_events e JOIN accounts a ON a.id = e.actor_account_id JOIN memberships m ON m.account_id = a.id AND m.org_id = e.org_id AND m.role = 'admin' AND m.state = 'active'
+          WHERE e.org_id = $1 AND e.action = 'billing_page_opened' AND e.created_at > now() - interval '1 day' ORDER BY e.created_at DESC LIMIT 1`, [orgId])).rows[0];
+      await this.tellOwners(tx, orgId, `billing:${orgId}:${said.at}:${news[0]}`, news[0]!, `${news[1]}${opened ? ` ${opened.name} (Admin) opened the payment page last.` : ''}`);
+    }
+
+    // An Organisation on its way to deletion comes back only when its Primary Owner recovers it.
+    if (!lifecycle || lifecycle === 'pending_deletion' || lifecycle === 'deleted') return;
+    if (!['active', 'trialing'].includes(said.status)) {
+      if (lifecycle !== 'restricted') await tx.query(`UPDATE organisations SET lifecycle = 'restricted', authorization_epoch = authorization_epoch + 1, updated_at = now() WHERE id = $1`, [orgId]);
+    } else if (said.periodEnd && new Date(said.periodEnd) > new Date() && eventType !== 'customer.subscription.deleted') {
+      await tx.query(`UPDATE organisations SET lifecycle = 'active', entitlement_verified_through = $2, authorization_epoch = authorization_epoch + 1, updated_at = now() WHERE id = $1`, [orgId, said.periodEnd]);
+    }
+  }
 }
+
+/** A subscription that is paid, about to be paid or waiting for a payment. Another one must not be started beside it. */
+const isLive = (sub?: { subscription_status: string | null; external_subscription_id: string | null }) =>
+  // Every Organisation has a row from its trial on. Only one that the provider knows is a subscription.
+  Boolean(sub?.external_subscription_id) && LIVE.has(sub!.subscription_status ?? '');
+const LIVE = new Set(['active', 'trialing', 'past_due']);
 
 @Controller('v1/billing')
 export class BillingController {
@@ -401,6 +500,13 @@ export class BillingController {
   portal(@CurrentAuth() auth: AuthenticatedRequestContext) {
     const origin = (process.env.WEB_ORIGIN?.split(',')[0]?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
     return this.billingService.openPortal(auth, `${origin}/`);
+  }
+
+  @Post('subscribe')
+  @UseGuards(AuthContextGuard)
+  subscribe(@CurrentAuth() auth: AuthenticatedRequestContext, @Body(new ZodValidationPipe(StartSubscriptionRequestSchema)) body: StartSubscriptionRequest) {
+    const origin = (process.env.WEB_ORIGIN?.split(',')[0]?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
+    return this.billingService.startSubscription(auth, body.interval, `${origin}/org-settings/billing`);
   }
 
   /**
@@ -420,7 +526,7 @@ export class BillingController {
 }
 
 @Module({
-  imports: [PolicyModule],
+  imports: [PolicyModule, NotifyModule, AuditJobsModule],
   controllers: [BillingController],
   providers: [BillingService, StripeBillingAdapter],
   exports: [BillingService, StripeBillingAdapter]

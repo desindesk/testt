@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { PageHead } from '../components/PageHead';
+import { LearnMore } from '../components/LearnMore';
 import { Button } from '../components/Button';
-import { ChevronIcon } from '../components/Icons';
+import { CloseIcon, ChevronIcon } from '../components/Icons';
 import { StatusPill, TextField } from '../components/InputsAndPills';
 import { ConfirmDialog, Dialog } from '../components/Overlays';
+import { Avatar } from '../chat/ChatParts';
 import { ContextualState } from '../components/StructureAndForms';
 import {
   ProjectGroupView,
@@ -41,11 +44,11 @@ const ACCESS_LABELS: Record<'view' | 'edit' | 'full' | 'none', string> = {
 };
 
 function describeProvenance(provenance: string, grantOrigin: string | null): string {
-  if (provenance === 'org_role_inherent') return 'Organisation Admin / Owner (inherent Full Access)';
-  if (grantOrigin === 'project_creator') return 'Project creator grant';
-  if (grantOrigin === 'project_team') return 'Project Team relationship';
-  if (provenance === 'explicit_direct_grant') return 'Direct Project access grant';
-  if (provenance === 'linked_org_team') return 'Via linked Organisation Team';
+  if (provenance === 'org_role_inherent') return 'Admin or Owner, always full access';
+  if (grantOrigin === 'project_creator') return 'Made this Project';
+  if (grantOrigin === 'project_team') return 'In the Project Team';
+  if (provenance === 'explicit_direct_grant') return 'Set for this person';
+  if (provenance === 'linked_org_team') return 'Through their Team';
   return 'No access';
 }
 
@@ -129,36 +132,20 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
     try {
       await fn();
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Operation failed');
+      setLocalError(err instanceof Error ? err.message : 'That did not work. Try again.');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-5)' }}>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 'var(--cw-space-3)'
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600 }}>Project Team</h2>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Manage individually added Members, linked Organisation Teams, and access separation for {projectName}.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--cw-space-2)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
+      <PageHead level={2} title="Project Team" about="project_team" note={<LearnMore topic="people_permissions" about="access" />}
+        tools={<>
           {isFull ? (
             <>
               <Button
                 variant="primary"
-                size="sm"
                 data-testid="add-project-team-members-btn"
                 onClick={() => {
                   setSelectedMemberIds([]);
@@ -170,7 +157,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
               </Button>
               <Button
                 variant="secondary"
-                size="sm"
                 data-testid="add-project-linked-team-btn"
                 onClick={() => {
                   setSelectedTeamId(data.availableOrgTeams[0]?.teamId ?? '');
@@ -186,7 +172,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
           {canManageGroups ? (
             <Button
               variant="secondary"
-              size="sm"
               data-testid="new-project-group-btn"
               onClick={() => {
                 setNewGroupName('');
@@ -201,15 +186,13 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
           {isFull ? (
             <Button
               variant="secondary"
-              size="sm"
               data-testid="manage-project-access-btn"
               onClick={() => setAccessDialogOpen(true)}
             >
               Manage Project Access
             </Button>
           ) : null}
-        </div>
-      </div>
+        </>} />
 
       {localError ? (
         <div
@@ -227,37 +210,26 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         </div>
       ) : null}
 
-      <section aria-label="Project Team Members" data-testid="project-team-members-section">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: '10px' }}>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Members</h3>
-          <StatusPill tone="neutral">{data.members.length}</StatusPill>
-        </div>
+      <section aria-label="Project Team Members" className="cw-list-part" data-testid="project-team-members-section">
+        <h3>Members ({data.members.length})</h3>
 
         {data.members.length === 0 ? (
           <ContextualState
             kind="empty"
-            title="No individually added Members yet"
-            message="Use + Add Members to invite active Organisation Members directly to this Project Team. Linked Organisation Teams remain separate under Teams."
+            title={data.linkedTeams.length ? 'Nobody added one by one' : 'Nobody added yet'}
+            message={data.linkedTeams.length ? 'The people of the Teams below can open this Project. Choose Add Members for anyone else.' : 'Choose Add Members to bring people of your Organisation into this Project.'}
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+          <div className="cw-person-list">
             {data.members.map((member) => (
               <div
                 key={member.membershipId}
                 data-testid={`project-team-member-${member.membershipId}`}
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '10px',
-                  padding: '10px 12px',
-                  borderRadius: 'var(--cw-radius-md)',
-                  border: '1px solid var(--cw-border-subtle)',
-                  background: 'var(--cw-bg-surface)'
-                }}
+                className="cw-person-row"
+                style={{ justifyContent: 'space-between' }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <Avatar name={member.displayName} size={32} />
+                <div style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: '4px', minWidth: 0, overflowWrap: 'anywhere' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: '14px' }}>{member.displayName}</strong>
                     <StatusPill tone="neutral">{ACCESS_LABELS[member.effectiveAccess]}</StatusPill>
@@ -265,7 +237,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                   <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                     {member.email ? <span>{member.email}</span> : null}
                     {member.orgTeams.length > 0 ? (
-                      <span>Org Teams: {member.orgTeams.map((t) => t.name).join(', ')}</span>
+                      <span>{member.orgTeams.length === 1 ? 'Team' : 'Teams'}: {member.orgTeams.map((t) => t.name).join(', ')}</span>
                     ) : null}
                   </div>
                 </div>
@@ -273,7 +245,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                 {isFull ? (
                   <Button
                     variant="ghost"
-                    size="sm"
                     disabled={busy}
                     data-testid={`remove-team-member-${member.membershipId}`}
                     onClick={() => {
@@ -292,35 +263,25 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         )}
       </section>
 
-      <section aria-label="Linked Organisation Teams" data-testid="project-team-linked-teams-section">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: '10px' }}>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Teams</h3>
-          <StatusPill tone="neutral">{data.linkedTeams.length}</StatusPill>
-        </div>
+      <section aria-label="Linked Organisation Teams" className="cw-list-part" data-testid="project-team-linked-teams-section">
+        <h3>Teams ({data.linkedTeams.length})</h3>
 
         {data.linkedTeams.length === 0 ? (
           <ContextualState
             kind="empty"
-            title="No linked Organisation Teams"
-            message="Use + Add Team to link an active Organisation Team with View or Edit access. Team membership updates automatically as Organisation Teams change."
+            title="No Teams added yet"
+            message="Choose Add Team to give a whole Team access at once."
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
+          <div className="cw-person-list">
             {data.linkedTeams.map((team) => {
               const isOpen = expandedTeams[team.teamId] ?? false;
               return (
                 <div
                   key={team.teamId}
                   data-testid={`project-linked-team-${team.teamId}`}
-                  style={{
-                    borderRadius: 'var(--cw-radius-md)',
-                    border: '1px solid var(--cw-border-subtle)',
-                    background: 'var(--cw-bg-surface)',
-                    padding: '10px 12px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 'var(--cw-space-2)'
-                  }}
+                  className="cw-person-row"
+                  style={{ flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center' }}
                 >
                   <div
                     style={{
@@ -354,7 +315,8 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       <StatusPill tone="neutral">
                         {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}
                       </StatusPill>
-                      <StatusPill tone="accent">{ACCESS_LABELS[team.level]}</StatusPill>
+                      {/* Who may change it sees it in the field beside this. */}
+                      {isFull ? null : <StatusPill tone="accent">{ACCESS_LABELS[team.level]}</StatusPill>}
                     </button>
 
                     {isFull ? (
@@ -374,7 +336,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                         </Select>
                         <Button
                           variant="ghost"
-                          size="sm"
                           disabled={busy}
                           onClick={() => setUnlinkTarget(team)}
                         >
@@ -395,7 +356,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                     >
                       {team.members.length === 0 ? (
                         <span style={{ fontSize: '12px', color: 'var(--cw-text-muted)' }}>
-                          No active members in this Organisation Team.
+                          Nobody is in this Team right now.
                         </span>
                       ) : (
                         team.members.map((tm) => (
@@ -415,13 +376,10 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       </section>
 
       {data.groups.length > 0 ? (
-        <section aria-label="Project Groups" data-testid="project-team-groups-section">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)', marginBottom: '6px' }}>
-            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Groups</h3>
-            <StatusPill tone="neutral">{data.groups.length}</StatusPill>
-          </div>
-          <p style={{ margin: '0 0 10px', fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-            Lightweight visual groups for Project Team participants. Groups never grant or modify Project permissions.
+        <section aria-label="Project Groups" className="cw-list-part" data-testid="project-team-groups-section">
+          <h3>Groups ({data.groups.length})</h3>
+          <p className="cw-note">
+            Groups sort the people of this Project. They change nobody's access.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -460,7 +418,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       <div style={{ display: 'flex', gap: '6px' }}>
                         <Button
                           variant="ghost"
-                          size="sm"
                           onClick={() => {
                             setRenameGroupTarget(grp);
                             setRenameGroupValue(grp.name);
@@ -470,7 +427,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                         </Button>
                         <Button
                           variant="ghost"
-                          size="sm"
                           onClick={() => setDeleteGroupTarget(grp)}
                         >
                           Delete
@@ -502,7 +458,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                           <span>{p.displayName}</span>
                           {canManageGroups ? (
                             <AntButton type="text" aria-label={`Remove ${p.displayName} from ${grp.name}`} onClick={() => void runAction(() => onRemoveGroupMember(grp.id, p.membershipId))}>
-                              ×
+                              <CloseIcon size={12} />
                             </AntButton>
                           ) : null}
                         </span>
@@ -527,7 +483,6 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       </Select>
                       <Button
                         variant="secondary"
-                        size="sm"
                         disabled={busy || !pickedId || !participantMap.has(pickedId)}
                         onClick={() => void runAction(() => onAddGroupMember(grp.id, pickedId))}
                       >
@@ -545,7 +500,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <Dialog
         open={addMembersOpen}
         title="Add Members to Project Team"
-        description="Adding individual Members defaults to Edit and preserves any existing independent Project access grants."
+        description="New people get Edit, unless you choose otherwise. Access they have already stays."
         onClose={() => setAddMembersOpen(false)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -636,7 +591,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <Dialog
         open={addTeamOpen}
         title="Add Organisation Team"
-        description="Linking an Organisation Team grants View or Edit access dynamically to its current members and never grants Full Access."
+        description="Everyone in the Team gets the access you choose. People who join or leave the Team later get or lose it by themselves."
         onClose={() => setAddTeamOpen(false)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -705,7 +660,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <Dialog
         open={accessDialogOpen}
         title="Manage Project Access"
-        description="Manage independent Project permissions separately from Project Team visibility and Groups. Explicit direct access overrides linked Team levels even if lower. Organisation Admins and Owners always retain Full Access."
+        description="Choose what each person may do in this Project. What you set for a person counts more than what their Team gets, even when it is less. Admins and Owners always have full access."
         onClose={() => setAccessDialogOpen(false)}
       >
         <div
@@ -750,7 +705,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                 </div>
 
                 {row.isOrgAdminOrOwner ? (
-                  <StatusPill tone="accent">Full Access (Org {row.orgRole})</StatusPill>
+                  <StatusPill tone="accent">Full Access ({row.orgRole === 'owner' ? 'Owner' : 'Admin'})</StatusPill>
                 ) : (
                   <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                     <Select
@@ -769,10 +724,10 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       }}
                       style={{ minWidth: 120 }}
                     >
-                      <Select.Option value="none">No direct grant (effective: {ACCESS_LABELS[row.effectiveAccess]})</Select.Option>
-                      <Select.Option value="view">Direct: View</Select.Option>
-                      <Select.Option value="edit">Direct: Edit</Select.Option>
-                      <Select.Option value="full">Direct: Full Access</Select.Option>
+                      <Select.Option value="none">{row.directGrantLevel ? 'Nothing for this person' : row.effectiveAccess === 'none' ? 'No access' : `${ACCESS_LABELS[row.effectiveAccess]}, through their Team`}</Select.Option>
+                      <Select.Option value="view">View</Select.Option>
+                      <Select.Option value="edit">Edit</Select.Option>
+                      <Select.Option value="full">Full Access</Select.Option>
                     </Select>
                   </div>
                 )}
@@ -790,7 +745,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <Dialog
         open={createGroupOpen}
         title="New Project Group"
-        description="Groups help organize Project Team participants and do not grant or alter Project access."
+        description="Groups sort the people of this Project. They change nobody's access."
         onClose={() => setCreateGroupOpen(false)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
@@ -892,17 +847,17 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
           removeImpact
             ? [
                 removeImpact.willLoseProjectAccess
-                  ? `${removeImpact.displayName} will lose access to this Project and any Project-Team-derived access will be revoked.`
-                  : `${removeImpact.displayName} will keep Project access through ${
+                  ? `${removeImpact.displayName} loses access to this Project.`
+                  : `${removeImpact.displayName} keeps access to this Project through ${
                       [
                         removeImpact.remainingAccessSources.orgRoleInherent
-                          ? 'their Organisation Admin/Owner role'
+                          ? 'being an Admin or Owner'
                           : null,
                         removeImpact.remainingAccessSources.directAccessLevel
-                          ? `an independent ${ACCESS_LABELS[removeImpact.remainingAccessSources.directAccessLevel]} direct grant`
+                          ? `the ${ACCESS_LABELS[removeImpact.remainingAccessSources.directAccessLevel]} access set for them`
                           : null,
                         removeImpact.remainingAccessSources.activeLinkedTeams.length > 0
-                          ? `linked Organisation Team(s): ${removeImpact.remainingAccessSources.activeLinkedTeams
+                          ? `their Teams: ${removeImpact.remainingAccessSources.activeLinkedTeams
                               .map((t) => `${t.name} (${ACCESS_LABELS[t.level]})`)
                               .join(', ')}`
                           : null
@@ -911,7 +866,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                         .join('; ')
                     }.`,
                 removeImpact.groupMembershipsToRemove.length > 0
-                  ? `They will also be removed from Project Group(s): ${removeImpact.groupMembershipsToRemove
+                  ? `They also leave these Groups: ${removeImpact.groupMembershipsToRemove
                       .map((g) => g.name)
                       .join(', ')}.`
                   : null
@@ -935,7 +890,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <ConfirmDialog
         open={Boolean(unlinkTarget)}
         title={unlinkTarget ? `Remove Team "${unlinkTarget.name}" from Project?` : 'Remove Linked Team'}
-        consequence="Team members who only accessed this Project through this linked Organisation Team will lose Project access and any Group participation tied solely to this link. Independent direct grants and individually added Project Team memberships remain intact."
+        consequence="People who are in this Project only through this Team lose access to it and leave its Groups. People you added yourself keep their access."
         confirmLabel="Remove Team"
         destructive
         onCancel={() => setUnlinkTarget(null)}
@@ -951,7 +906,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
       <ConfirmDialog
         open={Boolean(deleteGroupTarget)}
         title={deleteGroupTarget ? `Delete Group "${deleteGroupTarget.name}"?` : 'Delete Group'}
-        consequence="Deleting this Project Group removes only the group organization. Project Team memberships and Project access permissions are not altered."
+        consequence="Only the Group goes. Its people stay in the Project and keep their access."
         confirmLabel="Delete Group"
         destructive
         onCancel={() => setDeleteGroupTarget(null)}

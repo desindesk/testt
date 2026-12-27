@@ -1,10 +1,12 @@
 import fs from 'node:fs';
+import { WindowsAccessKeeper, type WindowsPlan } from './storage/windows-access';
 import http from 'node:http';
 import path from 'node:path';
 import {
   app,
   BrowserWindow,
   dialog,
+  nativeImage,
   ipcMain,
   Menu,
   net,
@@ -20,6 +22,10 @@ import {
   DesktopEstablishedMembership,
   DesktopEstablishedSession
 } from './auth/desktop-auth-service';
+import { APP_LINK_SCHEME, pageFromArguments, pageOfAppLink } from './app-link';
+import { outsideLink } from './outside-link';
+import { CloudAccounts } from './storage/cloud-accounts';
+import type { CloudStorageProviderKind } from './providers/cloud-oauth';
 import { EphemeralTestKeyProvider, SafeStorageKeyProvider } from './auth/key-provider';
 import { DesktopIpcBroker } from './ipc/ipc-broker';
 import {
@@ -33,14 +39,17 @@ import {
 import {
   EmbeddedLocalDemo,
   IS_LOCAL_DEMO_EDITION,
+  IS_POPULATE_EDITION,
   localDemoServerEnv,
   localDemoWindowTitle,
   startEmbeddedLocalDemo
 } from './local-demo';
 import { LocalSqliteStore } from './local-data/sqlite-store';
+import { choosePersonFolder, openStudio, showShare } from './populate/studio';
+import { SHARED_FOLDER } from './populate/studio-share';
+import type { LinkedSampleFolder } from './populate/studio';
 import { FileOperationsBroker } from './operations/file-operations-broker';
-import { createStorageProviderAdapter } from './providers/storage-providers';
-import { SourceCapabilityRegistry } from './source-registry/capability-registry';
+import { SourceCapabilityRegistry, isNetworkUncOrSmbPath } from './source-registry/capability-registry';
 import { ProjectStorage } from './storage/project-storage';
 import { DesktopSyncClient } from './sync/desktop-sync-client';
 import { HttpSyncTransport } from './sync/http-sync-transport';
@@ -58,6 +67,11 @@ export * from './storage/project-storage';
 export * from './sync/desktop-sync-client';
 export * from './sync/http-sync-transport';
 export * from './utility/utility-runner';
+
+let showPage: ((page: string) => void) | null = null;
+
+/** Says which app a sign-in came from, so the person finds this computer in Active sessions. */
+const APP_AGENT = `CreativeWorkOS (${process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'Macintosh' : 'Linux'})`;
 
 const STATIC_MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -147,6 +161,9 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   const userDataDir = app.getPath('userData');
   const dbPath = path.join(userDataDir, 'local-store', 'cwos-device.sqlite');
+  // Copies for reading of the last visit. A program may still hold one while the app closes, so they go at the next start.
+  const readingFolder = path.join(userDataDir, 'reading');
+  void fs.promises.rm(readingFolder, { recursive: true, force: true }).catch(() => undefined);
   const keyDir = path.join(userDataDir, 'keys');
 
   // Dev/test-only overrides are ignored in packaged builds so environment variables cannot weaken a release.
@@ -174,18 +191,25 @@ async function bootstrapDesktopApp(): Promise<void> {
       fork: (modulePath, args, opts) => utilityProcess.fork(modulePath, args, opts)
     }
   );
-  const sourceRegistry = new SourceCapabilityRegistry(utilityWorker, (connectionId, providerKind) =>
-    createStorageProviderAdapter(providerKind, {
-      cloud: {
-        tokenResolver: () => localStore.getCloudProviderToken(connectionId)?.accessToken ?? null
-      }
-    })
-  );
+  // App registrations at the providers. They name this app and are no secret of a person. Without one, the folder that the
+  // provider's own app keeps on this computer is used instead.
+  const cloudClient = (name: string) => {
+    const clientId = process.env[`CWOS_${name}_CLIENT_ID`]?.trim();
+    return clientId ? { clientId, clientSecret: process.env[`CWOS_${name}_CLIENT_SECRET`]?.trim() || undefined } : undefined;
+  };
+  const cloudAccounts = new CloudAccounts(localStore, {
+    clients: { google_drive: cloudClient('GOOGLE_DRIVE'), onedrive: cloudClient('ONEDRIVE'), dropbox: cloudClient('DROPBOX') },
+    openExternal: (url) => shell.openExternal(url)
+  });
+  const cloudAdapter = (connectionId: string, providerKind: CloudStorageProviderKind, accountId?: string) =>
+    cloudAccounts.adapter(providerKind, () => accountId ?? sourceRegistry.getConnection(connectionId).providerAccountRef);
+  const sourceRegistry: SourceCapabilityRegistry = new SourceCapabilityRegistry(utilityWorker, cloudAdapter);
   const operationsBroker = new FileOperationsBroker(sourceRegistry, localStore, {
     trashItemFn: async (targetPath: string) => {
       await shell.trashItem(targetPath);
     },
-    utilityWorker
+    utilityWorker,
+    cloudAdapterFactory: cloudAdapter
   });
 
   const rendererDistDir = path.resolve(__dirname, '../../../web/dist');
@@ -201,29 +225,38 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   // Local Demo Edition: run the API and local sign-in inside the app instead of connecting to a server.
   let localDemo: EmbeddedLocalDemo | null = null;
+  let studio: Awaited<ReturnType<typeof openStudio>> = null;
   if (IS_LOCAL_DEMO_EDITION) {
     updateSplashStage('Preparing local workspace...');
-    try {
-      localDemo = await startEmbeddedLocalDemo({
+    const startHere = (dataFolder = userDataDir) => startEmbeddedLocalDemo({
         fork: (modulePath, args) =>
           utilityProcess.fork(modulePath, args, {
             serviceName: 'Creative Work OS Local Demo server',
             env: localDemoServerEnv()
           }),
         serverEntryPath: path.resolve(__dirname, '../demo-server/index.js'),
-        userDataDir,
-        webDistDir: rendererDistDir
+        userDataDir: dataFolder,
+        webDistDir: rendererDistDir,
+        onProgress: updateSplashStage
       });
+    try {
+      if (IS_POPULATE_EDITION) {
+        studio = await openStudio({ startHere, say: updateSplashStage, showSplash: (shown) => (shown ? splashWindow?.show() : splashWindow?.hide()) });
+        if (!studio) return app.quit();
+        localDemo = studio.here;
+      } else localDemo = await startHere();
     } catch (err) {
       dialog.showErrorBox(
-        'Creative Work OS Local Demo could not start',
-        `${err instanceof Error ? err.message : String(err)}\n\nYour demo data is kept in:\n${path.join(userDataDir, 'local-demo-data')}`
+        `${app.getName()} could not start`,
+        `${err instanceof Error ? err.message : String(err)}\n\nYour demo data is kept in:\n${userDataDir}`
       );
       app.quit();
       return;
     }
   }
-  const apiBaseUrl = localDemo
+  const apiBaseUrl = studio
+    ? studio.apiUrl
+    : localDemo
     ? localDemo.apiUrl
     : (process.env.CWOS_API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
   const desktopAuthClient: DesktopAuthBackendClient = {    async startPkce(input) {
@@ -240,7 +273,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     async completePkceCallback(input) {
       const res = await fetch(`${apiBaseUrl}/v1/auth/pkce/callback`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': APP_AGENT },
         body: JSON.stringify(input)
       });
       if (!res.ok) {
@@ -280,17 +313,22 @@ async function bootstrapDesktopApp(): Promise<void> {
     if (!mainWindow) return null;
     const res = await dialog.showOpenDialog(mainWindow, { title, defaultPath, properties: ['openDirectory', 'createDirectory'] });
     return res.canceled ? null : (res.filePaths[0] ?? null);
-  });
-  const publishProjectFolders = () => {
+  }, cloudAccounts);
+  let publishSoon: NodeJS.Timeout | undefined;
+  projectStorage.onSourcesChanged = () => {
+    clearTimeout(publishSoon);
+    publishSoon = setTimeout(() => void publishProjectFolders(), 1500);
+  };
+  const publishProjectFolders = async () => {
     const sessionToken = desktopAuth.getActiveSessionForMainProcess()?.sessionToken;
     if (!sessionToken) return;
-    void projectStorage.publish(async (route, body) => {
+    await projectStorage.publish(async (route, body) => {
       const res = await fetch(apiBaseUrl + route, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify(body)
       });
-      if (!res.ok) throw new Error(`Project folder registration refused (${res.status})`);
+      if (!res.ok) throw Object.assign(new Error(`Project folder registration refused (${res.status})`), { status: res.status });
       return (await res.json()) as Record<string, unknown>;
     });
   };
@@ -312,7 +350,39 @@ async function bootstrapDesktopApp(): Promise<void> {
     }
   };
 
-  const openLocalWorkspace = (session: DesktopEstablishedSession, membership: DesktopEstablishedMembership): void => {
+  /** One request of the main process itself, as the person who is signed in. */
+  const askApi = async <T>(method: string, route: string, body?: unknown): Promise<T> => {
+    const sessionToken = desktopAuth.getActiveSessionForMainProcess()?.sessionToken;
+    if (!sessionToken) throw new Error('Nobody is signed in');
+    const res = await fetch(apiBaseUrl + route, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(`Refused (${res.status})`);
+    return (await res.json()) as T;
+  };
+  let folderAccessAt = 0;
+  /** Which folders are closed to this person. The last answer is kept, so they stay closed without a connection too. */
+  const refreshFolderAccess = async (olderThan = 5000): Promise<void> => {
+    if (localStore.isLocked() || Date.now() - folderAccessAt < olderThan) return;
+    folderAccessAt = Date.now();
+    const { accountId } = localStore.getActiveSession();
+    try {
+      const { closed } = await askApi<{ closed: string[] }>('GET', '/v1/sources/closed-folders');
+      if (localStore.isLocked() || localStore.getActiveSession().accountId !== accountId) return;
+      const before = localStore.readClosedFolders();
+      localStore.saveClosedFolders(closed);
+      sourceRegistry.setClosedFolders(closed);
+      if ([...before].sort().join() !== [...closed].sort().join()) mainWindow?.webContents.send('cwos:app:files-changed');
+    } catch { /* The last answer stays. */ }
+  };
+  const windowsAccess = process.platform === 'win32'
+    ? new WindowsAccessKeeper(path.join(app.getPath('userData'), 'windows-access'), async (connectionIds) => (await askApi<{ plans: WindowsPlan[] }>('POST', '/v1/sources/windows-plans', { connectionIds })).plans)
+    : undefined;
+  setInterval(() => {
+    if (localStore.isLocked()) return;
+    void refreshFolderAccess();
+    void windowsAccess?.refresh(localStore.getActiveSession().accountId).catch(() => undefined);
+  }, 30_000).unref();
+
+  const openLocalWorkspace = (session: Pick<DesktopEstablishedSession, 'accountId' | 'deviceId'>, membership: DesktopEstablishedMembership): void => {
     localStore.unlockSession({
       accountId: session.accountId,
       orgId: membership.orgId,
@@ -324,6 +394,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       authorizationEpoch: membership.authorizationEpoch
     });
     localStore.recoverAuthExpiredOps(session.accountId);
+    sourceRegistry.setClosedFolders(localStore.readClosedFolders());
     projectStorage.restore();
   };
 
@@ -331,6 +402,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     const membership = session.activeMembership ?? (await fetchActiveMembership(session.sessionToken));
     if (!membership) return;
     openLocalWorkspace(session, membership);
+    await refreshFolderAccess(0);
 
     try {
       const lease = await syncTransport.issueOfflineLease(session.deviceId, membership.orgId);
@@ -345,7 +417,30 @@ async function bootstrapDesktopApp(): Promise<void> {
       // Offline start or CURSOR_REBOOTSTRAP_REQUIRED handled gracefully while keeping pending local ops intact.
       await syncClient?.bootstrapAndApply().catch(() => undefined);
     }
-    publishProjectFolders();
+    void publishProjectFolders();
+    if (studio) linking = linkSampleFolders(session.accountId, membership.orgId, studio.samplesFor(session.sessionToken)).catch(() => undefined);
+  };
+
+  let linking: Promise<void> = Promise.resolve(), shareWanted = true;
+  /** Populate CWOS: every computer has the files of the studio, so what the lists show opens here as well. */
+  const linkSampleFolders = async (accountId: string, orgId: string, samples: Promise<LinkedSampleFolder[]>) => {
+    for (const sample of (await samples).filter((one) => one.orgId === orgId)) {
+      const session = localStore.isLocked() ? null : localStore.getActiveSession();
+      // Someone else signed in meanwhile.
+      if (session?.accountId !== accountId || session.orgId !== orgId) return;
+      // The folder can have moved: from a copy on this computer to the shared folder of the main computer, or back.
+      for (const id of sourceRegistry.idsHere(sample.connectionId)) if (sourceRegistry.getConnection(id).rootPath !== path.resolve(sample.folder)) sourceRegistry.forgetConnection(id);
+      if (!sourceRegistry.hasPlaceFor(sample.connectionId) && operationsBroker.mayRead(sample.contextId, sample.section))
+        await sourceRegistry.connectFolder({ contextId: sample.contextId, folderPath: sample.folder, providerKind: isNetworkUncOrSmbPath(sample.folder) ? 'nas_smb' : 'local_fs', sectionScope: sample.section, mapsConnectionId: sample.connectionId }).catch(() => undefined);
+    }
+    mainWindow?.webContents.send('cwos:app:files-changed');
+    // On the main computer the shared folder follows the access of the app from here on.
+    const followed = new Set((await windowsAccess?.list(accountId))?.map((one) => one.connectionId));
+    for (const sample of await samples) {
+      if (!shareWanted) return;
+      if (!windowsAccess || sample.orgId !== orgId || followed.has(sample.connectionId) || sample.section === 'personal_workspace' || !sample.folder.startsWith(`${SHARED_FOLDER}${path.sep}`)) continue;
+      await windowsAccess.turnOn(accountId, sample.connectionId, sample.folder).catch(() => undefined);
+    }
   };
 
   const desktopAuth = new DesktopAuthService({
@@ -363,8 +458,18 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   syncClient = new DesktopSyncClient(localStore, syncTransport);
 
+  /** A link from the browser moves the open window to that page. The link carries no command. */
+  showPage = (page) => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+    mainWindow.webContents.send('cwos:app:open-page', page);
+  };
+
   app.on('open-url', (event, url) => {
     event.preventDefault();
+    const page = pageOfAppLink(url);
+    if (page) showPage?.(page);
     if (url.startsWith('creativeworkos://auth/callback')) {
       void desktopAuth.handleCallbackUrl(url).catch(() => undefined);
     }
@@ -396,6 +501,16 @@ async function bootstrapDesktopApp(): Promise<void> {
         }
         return { cancelled: false, filePaths: res.filePaths };
       },
+      thumbnailOf: async (verifiedPath) => {
+        if (process.platform === 'linux') return null;
+        const picture = await nativeImage.createThumbnailFromPath(verifiedPath, { width: 1000, height: 1000 }).catch(() => null);
+        return picture && !picture.isEmpty() ? picture.toDataURL() : null;
+      },
+      openWebPage: async (url) => {
+        await shell.openExternal(url);
+        return { opened: true };
+      },
+      readingFolder: () => readingFolder,
       openPathWithOs: async (verifiedPath: string) => {
         const errMsg = await shell.openPath(verifiedPath);
         return errMsg ? { opened: false, reason: errMsg } : { opened: true };
@@ -408,7 +523,9 @@ async function bootstrapDesktopApp(): Promise<void> {
     desktopAuth,
     syncClient ?? undefined,
     projectStorage,
-    publishProjectFolders
+    publishProjectFolders,
+    () => refreshFolderAccess(),
+    windowsAccess
   );
 
   // Strict CSP header & default-deny Chromium permission handlers on Electron defaultSession
@@ -454,7 +571,7 @@ async function bootstrapDesktopApp(): Promise<void> {
         return new Response(null, { status: 404 });
       }
       const current = desktopAuth.getActiveSessionForMainProcess();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': APP_AGENT };
       if (current && !emailLogin) headers.Authorization = 'Bearer ' + current.sessionToken;
       try {
         if (current && !localStore.isLocked() && (url.pathname === '/v1/pins' || url.pathname.startsWith('/v1/pins/'))) {
@@ -550,6 +667,7 @@ async function bootstrapDesktopApp(): Promise<void> {
             account?: {
               displayName?: string | null;
               providerIdentity?: string | null;
+              emailVerified?: boolean;
             };
             activeMembership?: DesktopEstablishedMembership | null;
           };
@@ -577,7 +695,12 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   // Open the local workspace before the page can ask for it. This needs no connection.
   const restored = desktopAuth.getActiveSessionForMainProcess();
-  if (restored?.activeMembership) openLocalWorkspace(restored, restored.activeMembership);
+  const known = desktopAuth.getKnownIdentity();
+  if (known?.activeMembership) {
+    openLocalWorkspace(known, known.activeMembership);
+    // Without a session that still runs, only the 14-day lease opens the work on this device.
+    if (!restored && !localStore.evaluateCurrentOfflineLease().status.valid) localStore.lockSession();
+  }
 
   updateSplashStage('Loading workspace...');
   mainWindow = new BrowserWindow(createSecureBrowserWindowOptions(preloadPath));
@@ -586,7 +709,7 @@ async function bootstrapDesktopApp(): Promise<void> {
   }
   if (IS_LOCAL_DEMO_EDITION) {
     // Keep the edition visible: the page title would otherwise replace the window title.
-    mainWindow.setTitle(localDemoWindowTitle(localDemo?.webUrl ?? null));
+    mainWindow.setTitle(studio?.title ?? localDemoWindowTitle(localDemo?.webUrl ?? null));
     mainWindow.on('page-title-updated', (event) => event.preventDefault());
   }
 
@@ -596,17 +719,28 @@ async function bootstrapDesktopApp(): Promise<void> {
       event.preventDefault();
     }
   });
-  // Popups stay blocked. The published Terms and Privacy Policy open in the system browser instead.
-  const openLegalDocument = async (url: string) => {
-    const response = await fetch(`${apiBaseUrl}/v1/auth/entry-config`);
-    const { terms } = (await response.json()) as { terms: { termsUrl: string | null; privacyUrl: string | null } };
-    const allowed = [terms.termsUrl, terms.privacyUrl].filter((u): u is string => Boolean(u?.startsWith('https://')));
-    if (allowed.some((u) => new URL(u).href === url)) await shell.openExternal(url);
+  // New windows stay blocked. A link to a website, such as a video call, opens in the system browser after the person agreed.
+  const trustedPlaces = new Set(['billing.stripe.com', 'checkout.stripe.com']);
+  const openLink = async (link: string) => {
+    const { terms, webAddress } = await fetch(`${apiBaseUrl}/v1/auth/entry-config`).then((r) => r.json() as Promise<{ terms: { termsUrl: string | null; privacyUrl: string | null }; webAddress: string | null }>)
+      .catch(() => ({ terms: { termsUrl: null, privacyUrl: null }, webAddress: null }));
+    const page = webAddress && link.startsWith(`${webAddress}/`) ? pageOfAppLink(`${APP_LINK_SCHEME}://open${new URL(link).pathname}`) : pageOfAppLink(link);
+    if (page) return showPage?.(page);
+    const target = outsideLink(link);
+    if (!target || !mainWindow) return;
+    const published = [terms.termsUrl, terms.privacyUrl].some((u) => u?.startsWith('https://') && new URL(u).href === target.url);
+    if (!published && !trustedPlaces.has(target.place)) {
+      const answer = await dialog.showMessageBox(mainWindow, {
+        type: 'question', message: `Open ${target.place}?`, detail: target.url.startsWith('mailto:') ? 'Your email app opens.' : `It opens in your browser:\n${target.url}`,
+        buttons: ['Open', 'Cancel'], defaultId: 0, cancelId: 1, checkboxLabel: 'Do not ask again for this address until the app closes'
+      });
+      if (answer.response !== 0) return;
+      if (answer.checkboxChecked) trustedPlaces.add(target.place);
+    }
+    await shell.openExternal(target.url);
   };
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    // The payment provider's own page is the only other address the app opens in the browser.
-    if (url.startsWith('https://billing.stripe.com/')) void shell.openExternal(url).catch(() => undefined);
-    else void openLegalDocument(url).catch(() => undefined);
+    void openLink(url).catch(() => undefined);
     return { action: 'deny' };
   });
 
@@ -615,15 +749,33 @@ async function bootstrapDesktopApp(): Promise<void> {
     mainWindow?.show();
   });
 
+  const firstPage = pageFromArguments(process.argv) ?? '/';
   if (devRendererUrl) {
-    await mainWindow.loadURL(devRendererUrl);
+    await mainWindow.loadURL(firstPage === '/' ? devRendererUrl : new URL(firstPage, devRendererUrl).href);
   } else if (rendererServer) {
-    await mainWindow.loadURL(`${rendererServer.origin}/`);
+    await mainWindow.loadURL(`${rendererServer.origin}${firstPage}`);
+  }
+
+  if (studio?.here) {
+    const { demo } = (await fetch(`${apiBaseUrl}/v1/auth/entry-config`).then((r) => r.json()).catch(() => ({}))) as { demo?: { password: string } };
+    const changed = async (on: boolean) => {
+      const now = desktopAuth.getActiveSessionForMainProcess();
+      const membership = now ? await fetchActiveMembership(now.sessionToken) : null;
+      shareWanted = on;
+      await linking;
+      if (!on && now) for (const one of (await windowsAccess?.list(now.accountId)) ?? []) await windowsAccess!.turnOff(one.connectionId).catch(() => undefined);
+      if (on && now && membership) linking = linkSampleFolders(now.accountId, membership.orgId, studio.samplesFor(now.sessionToken)).catch(() => undefined);
+    };
+    const open = (onlyOnce = false) => void showShare(demo?.password ?? '', changed, onlyOnce).catch(() => undefined);
+    mainWindow.setMenu(Menu.buildFromTemplate([{ label: 'Shared folder and sign-ins', click: () => open() }]));
+    mainWindow.setMenuBarVisibility(true);
+    if (process.platform === 'win32' && process.env.NODE_ENV !== 'test') open(true);
   }
 
   let localDemoStopped = false;
   app.on('before-quit', (event) => {
     closeSplash();
+    studio?.close();
     if (localDemo && !localDemoStopped) {
       // Let the embedded database close cleanly first, then quit for real (this handler runs again).
       event.preventDefault();
@@ -656,16 +808,22 @@ async function bootstrapDesktopApp(): Promise<void> {
 
 // Guard app startup so importing main modules never boots Electron GUI or overwrites session handlers automatically
 if (typeof app !== 'undefined' && process.versions.electron && require.main === module) {
-  // Two Local Demo windows must never open the same embedded database folder at once.
-  if (IS_LOCAL_DEMO_EDITION && !app.requestSingleInstanceLock()) {
+  // One window per data folder: a second start, for example from a link in the browser, goes to the open one. Two Local
+  // Demo windows must also never open the same embedded database at once.
+  if (!(IS_POPULATE_EDITION ? choosePersonFolder() : app.requestSingleInstanceLock())) {
     app.quit();
   } else {
-    app.on('second-instance', () => {
+    if (app.isPackaged && !IS_LOCAL_DEMO_EDITION) app.setAsDefaultProtocolClient(APP_LINK_SCHEME);
+    app.on('second-instance', (_event, args) => {
+      // Starting Populate CWOS once more opens one more window, for one more person.
+      if (IS_POPULATE_EDITION) return;
       const win = BrowserWindow.getAllWindows()[0];
       if (win) {
         if (win.isMinimized()) win.restore();
         win.focus();
       }
+      const page = pageFromArguments(args);
+      if (page) showPage?.(page);
     });
     void app.whenReady().then(bootstrapDesktopApp);
   }

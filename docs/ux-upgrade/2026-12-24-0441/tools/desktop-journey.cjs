@@ -1,0 +1,168 @@
+// Runs the packaged Local Demo files in the real Electron runtime, against real folders on disk.
+//   node scripts: `npm run build && npm run package:desktop -- --edition=local-demo`, then
+//   xvfb-run -a node docs/ux-upgrade/2026-12-24-0441/tools/desktop-journey.cjs
+const { _electron } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '../../../..');
+const out = path.join(root, 'docs/ux-upgrade/2026-12-24-0441/evidence/desktop');
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cwos-desktop-'));
+const studio = path.join(work, 'Studio');
+fs.mkdirSync(studio);
+const app = path.join(root, 'apps/desktop/.package/app');
+// The installer puts the web files beside the app. Unpacked, a link does the same.
+const web = path.join(root, 'apps/desktop/.package/web');
+if (!fs.existsSync(web)) fs.symlinkSync(path.join(root, 'apps/web'), web, 'junction');
+const args = [app, `--user-data-dir=${path.join(work, 'data')}`, '--no-sandbox'];
+const env = { ...process.env, CWOS_ALLOW_TEST_KEYRING: 'true', NODE_ENV: 'test' };
+const steps = [];
+const step = async (name, run) => { try { await run(); steps.push(`PASS  ${name}`); } catch (e) { steps.push(`FAIL  ${name}: ${String(e.message).split('\n')[0]}`); throw e; } };
+
+(async () => {
+  const electron = await _electron.launch({ args, env, executablePath: path.join(root, 'node_modules/electron/dist/electron') });
+  let page;
+  try {
+    // Playwright loads the app through its own loader, so the app does not see itself as the main module and waits. Start it as Electron does.
+    // This Linux container has no system keyring, so only the keyring is replaced. Its real use is checked on Windows and macOS.
+    await electron.evaluate(({ app: a, safeStorage }) => {
+      Object.assign(safeStorage, {
+        isAsyncEncryptionAvailable: async () => true, isEncryptionAvailable: () => true,
+        encryptString: (text) => Buffer.from(`test:${text}`), decryptString: (data) => data.toString().slice(5)
+      });
+      const Module = process.getBuiltinModule('module');
+      const main = `${a.getAppPath()}/dist/main/index.js`;
+      delete Module._cache[main];
+      Module._load(main, null, true);
+    });
+    for (const until = Date.now() + 60_000; !page && Date.now() < until;) {
+      page = electron.windows().find((w) => w.url().startsWith('http://127.0.0.1'));
+      if (!page) await new Promise((r) => setTimeout(r, 300));
+    }
+    page.setDefaultTimeout(15_000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 1440, height: 900 }).catch(() => undefined);
+    const shot = async (name) => { await page.waitForTimeout(450); return page.screenshot({ path: path.join(out, `${name}.png`) }); };
+    await electron.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, studio);
+
+    await step('Sign up, verify and make an Organisation', async () => {
+      await page.getByTestId('entry-tab-signup').click();
+      await page.getByLabel(/email/i).first().fill('asha@studio.test');
+      await page.locator('input[type="password"]').first().fill('Courtyard-House-42');
+      const terms = page.getByRole('checkbox').first();
+      if (await terms.isVisible()) await terms.check();
+      await page.getByRole('button', { name: /^(Sign up|Create account|Continue)/i }).last().click();
+      await page.getByRole('button', { name: /Verify now/ }).click();
+      const org = page.getByLabel(/Organisation|Studio/i).first();
+      await org.fill('Studio Meridian');
+      await page.getByRole('button', { name: /Create/ }).last().click();
+      await page.getByTestId('home-workspace').waitFor({ timeout: 30_000 });
+      await shot('01-home');
+    });
+    const project = path.join(studio, 'Courtyard House');
+    await step('New Project makes a real folder on Local Disk (UX-101, UX-102)', async () => {
+      await page.getByTestId('home-dest-projects').click();
+      await page.getByTestId('new-project-button').click();
+      const dialog = page.getByRole('dialog', { name: 'New Project' });
+      await dialog.getByLabel(/Project name/).fill('Courtyard House');
+      await dialog.getByTestId('new-project-choose-folder').click();
+      await dialog.getByTestId('new-project-destination').waitFor();
+      await shot('02-new-project');
+      await dialog.getByRole('button', { name: 'Create Project' }).click();
+      await dialog.waitFor({ state: 'hidden' });
+      assert.ok(fs.statSync(project).isDirectory());
+    });
+    await step('Files already in the folder show in Work Space', async () => {
+      for (const dir of ['01 Brief', '04 Design Development/Sketches']) fs.mkdirSync(path.join(project, dir), { recursive: true });
+      for (const file of ['01 Brief/Brief.pdf', '01 Brief/A-101.dwg', '01 Brief/A-102.dwg']) fs.writeFileSync(path.join(project, file), `content of ${file}`);
+      await page.reload();
+      if (!(await page.getByTestId('ws-view').isVisible().catch(() => false))) {
+        const row = page.locator('[data-testid^="project-row-"]').first();
+        if (await row.isVisible().catch(() => false)) await row.click();
+      }
+      await page.getByText('A-101.dwg').first().waitFor({ timeout: 30_000 });
+      await shot('03-work-space');
+    });
+    const row = (name) => page.locator('[data-row]').filter({ hasText: name }).first();
+    const spot = { position: { x: 120, y: 12 } };
+    await step('Move two files with the folder tree, with the button naming the folder (UX-103, UX-108)', async () => {
+      await row('A-101.dwg').click(spot);
+      await row('A-102.dwg').click({ ...spot, modifiers: ['Control'] });
+      await shot('04-selection-bar');
+      await page.getByTestId('selection-bar').getByRole('button', { name: 'Move', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Move 2 files' });
+      await dialog.getByText('04 Design Development').click();
+      await dialog.getByRole('button', { name: 'Move to 04 Design Development' }).waitFor();
+      await shot('05-move-to-folder');
+      await dialog.getByRole('button', { name: 'Move to 04 Design Development' }).click();
+      await dialog.waitFor({ state: 'hidden', timeout: 30_000 });
+      assert.deepEqual(fs.readdirSync(path.join(project, '04 Design Development')).sort(), ['A-101.dwg', 'A-102.dwg', 'Sketches']);
+      assert.deepEqual(fs.readdirSync(path.join(project, '01 Brief')), ['Brief.pdf']);
+      assert.equal(fs.readFileSync(path.join(project, '04 Design Development/A-101.dwg'), 'utf8'), 'content of 01 Brief/A-101.dwg');
+      await shot('06-moved');
+    });
+    await step('Copy keeps both, New Folder inside the dialog, and Rename change the real files', async () => {
+      await row('Brief.pdf').click({ ...spot, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Copy to…' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Copy “Brief.pdf”' });
+      await dialog.getByText('04 Design Development').click();
+      await dialog.getByRole('button', { name: 'New Folder in 04 Design Development' }).click();
+      await dialog.getByRole('textbox', { name: 'New folder name' }).fill('Issued');
+      await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Copy to Issued' }).click();
+      await dialog.waitFor({ state: 'hidden', timeout: 30_000 });
+      assert.ok(fs.existsSync(path.join(project, '04 Design Development/Issued/Brief.pdf')));
+      assert.ok(fs.existsSync(path.join(project, '01 Brief/Brief.pdf')));
+      await row('A-101.dwg').click(spot);
+      await page.keyboard.press('F2');
+      const rename = page.getByRole('dialog', { name: 'Rename “A-101.dwg”' });
+      await rename.getByRole('textbox').fill('A-101 Ground floor.dwg');
+      await rename.getByRole('button', { name: 'Rename' }).click();
+      await rename.waitFor({ state: 'hidden' });
+      assert.ok(fs.existsSync(path.join(project, '04 Design Development/A-101 Ground floor.dwg')));
+    });
+    await step('Hide leaves the real file, and Undo shows it again (UX-109)', async () => {
+      await row('A-102.dwg').click({ ...spot, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Hide from Work Space' }).click();
+      await page.getByTestId('toast').getByText('A-102.dwg is hidden').waitFor();
+      assert.ok(fs.existsSync(path.join(project, '04 Design Development/A-102.dwg')));
+      await shot('07-hidden-with-undo');
+      await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
+      await row('A-102.dwg').waitFor();
+    });
+    await step('Delete from Storage asks first, and Cancel changes nothing (UX-152)', async () => {
+      await row('A-102.dwg').click({ ...spot, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Delete from Storage…' }).click();
+      const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'from Storage?' });
+      await shot('08-delete-asks');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      assert.ok(fs.existsSync(path.join(project, '04 Design Development/A-102.dwg')));
+    });
+    await step('A link from a browser moves the open app to that page (UX-111)', async () => {
+      await electron.evaluate(({ app: a }) => { a.emit('second-instance', {}, ['app.exe', 'creativeworkos://open/my-work/tasks'], ''); });
+      await page.getByRole('heading', { name: 'Tasks', exact: true }).waitFor();
+      await electron.evaluate(({ app: a }) => { a.emit('second-instance', {}, ['app.exe', 'creativeworkos://open/my-work/tasks?x=javascript'], ''); });
+    });
+    await step('Connections lists Local Disk as built in (UX-101)', async () => {
+      await page.getByTestId('global-nav-more').click();
+      await page.getByRole('menuitem', { name: 'Organisation Settings' }).click();
+      await page.getByTestId('settings-org-connections').click();
+      await page.getByText('Local Disk').first().waitFor();
+      await shot('09-connections');
+    });
+    await step('No page errors', async () => assert.deepEqual(errors, []));
+  } catch (e) {
+    await page?.screenshot({ path: path.join(work, 'failed.png') }).catch(() => undefined);
+    steps.push(`Stopped: ${String(e.message).slice(0, 700)}`, `Picture: ${path.join(work, 'failed.png')}`);
+    process.exitCode = 1;
+  } finally {
+    console.log(steps.join('\n'));
+    await Promise.race([electron.close(), new Promise((r) => setTimeout(r, 8000))]);
+    fs.writeFileSync(path.join(out, 'journey.txt'), `${steps.filter((s) => !s.startsWith('Picture')).join('\n')}\n`);
+    if (!process.exitCode) fs.rmSync(work, { recursive: true, force: true });
+    process.exit();
+  }
+})();

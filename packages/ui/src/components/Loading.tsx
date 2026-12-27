@@ -67,7 +67,7 @@ export const ListStatus: React.FC<{
           ? `${label} could not be loaded. Check your connection and try again.`
           : `You are offline. ${label} will load when you reconnect.`
       }
-      action={state === 'error' && onRetry ? <Button size="sm" onClick={onRetry}>Try again</Button> : undefined}
+      action={state === 'error' && onRetry ? <Button onClick={onRetry}>Try again</Button> : undefined}
     />
   );
 
@@ -107,7 +107,7 @@ export const BrandedBootstrapLoader: React.FC<BrandedBootstrapLoaderProps> = ({
               {errorMessage}
             </Typography.Text>
             {onRetry ? (
-              <Button variant="primary" size="sm" onClick={onRetry}>
+              <Button variant="primary" onClick={onRetry}>
                 Retry
               </Button>
             ) : null}

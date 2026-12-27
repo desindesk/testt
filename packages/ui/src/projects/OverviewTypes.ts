@@ -1,3 +1,4 @@
+import type { DesktopApp } from './FileParts';
 import type { ListLoadState } from '../components/Loading';
 import {
   NotesCategoryFilter,
@@ -8,8 +9,10 @@ import {
   ProjectLifecycle,
   StorageProviderKind
 } from '@cwos/domain';
+import type { NoteAttachmentActions } from './NoteAttachments';
 
-export type OverviewSubView = 'overview' | 'notes_list' | 'note_editor' | 'documents_browser';
+/** A Note or Document at the head of its list for everyone in the Project. Not the same as a personal Pin. */
+export interface ProjectKeptItem { kind: 'note' | 'document'; id: string }
 
 export type SaveSyncStatus =
   | 'idle'
@@ -30,6 +33,9 @@ export interface OverviewNoteCategoryItem {
 }
 
 export interface OverviewNoteAttachmentItem {
+  /** The entry that shows this file now, and the list it is in. */
+  fileInclusionId?: string | null;
+  fileScope?: string | null;
   id: string;
   noteId: string;
   projectId: string;
@@ -62,34 +68,11 @@ export interface OverviewNoteItem {
   lifecycle: 'active' | 'trashed';
   rowRevision: number;
   updatedAt: string;
+  /** Who changed it last. Missing when that is not known here. */
+  updatedByName?: string | null;
   trashedAt?: string | null;
   attachmentCount?: number;
   syncState?: string;
-}
-
-export interface OverviewLinkableFileOption {
-  connectionId: string;
-  connectionDisplayName: string;
-  providerKind: StorageProviderKind;
-  physicalIdentityId: string;
-  displayName: string;
-  relativePath: string;
-  scopeOwnership?: 'personal' | 'organisation';
-}
-
-export interface OverviewStorageDestinationOption {
-  connectionId: string;
-  displayName: string;
-  providerKind: StorageProviderKind;
-  state: string;
-  scopeOwnership?: 'personal' | 'organisation';
-}
-
-export interface OverviewAttachmentDefaultDestination {
-  connectionId: string;
-  destinationRelativePath: string;
-  connectionDisplayName: string;
-  providerKind: StorageProviderKind;
 }
 
 export interface OverviewConflictItem {
@@ -110,6 +93,20 @@ export interface OverviewUntitledDraft {
 }
 
 export interface ProjectOverviewViewProps {
+  /** The three tabs that replaced Overview (UX-116). */
+  page: 'about' | 'notes' | 'documents';
+  /** The open Note, from the address. A new Note has an identifier before it is saved. */
+  openNoteId: string | null;
+  onOpenNote: (noteId: string | null) => void;
+  /** Opens the Notes or Documents tab, and the Note or folder when one is named. */
+  onOpenPage: (page: 'notes' | 'documents', itemId?: string) => void;
+  onCopyLink?: (noteId: string) => void;
+  /** Starts a new Note on the Notes page. */
+  onNewNote?: () => void;
+  kept: ProjectKeptItem[];
+  onToggleKept: (item: ProjectKeptItem, keep: boolean) => void;
+  /** Facts the Project already holds, shown in About. */
+  facts: Array<{ label: string; value: string }>;
   loadState?: ListLoadState;
   onReload?: () => void;
   projectId: string;
@@ -117,6 +114,7 @@ export interface ProjectOverviewViewProps {
   projectLifecycle: ProjectLifecycle;
   effectiveAccess: ProjectAccessLevel;
   orgRestricted: boolean;
+  isOffline?: boolean;
 
   // About
   aboutContent: string;
@@ -165,33 +163,16 @@ export interface ProjectOverviewViewProps {
   // Attachments
   attachmentsByNoteId: Record<string, OverviewNoteAttachmentItem[]>;
   onLoadNoteAttachments: (noteId: string) => Promise<void>;
-  linkableFiles: OverviewLinkableFileOption[];
-  storageDestinations: OverviewStorageDestinationOption[];
-  attachmentDefault: OverviewAttachmentDefaultDestination | null;
-  onLinkExistingAttachment: (
-    noteId: string,
-    file: OverviewLinkableFileOption
-  ) => Promise<OverviewNoteAttachmentItem | null>;
-  onUploadNewAttachment: (
-    noteId: string,
-    input: {
-      files: Array<{ name: string }>;
-      connectionId: string;
-      destinationRelativePath: string;
-      rememberAsProjectDefault: boolean;
-    }
-  ) => Promise<{ ok: boolean; error?: string }>;
-  onRemoveAttachment: (noteId: string, attachmentId: string) => Promise<void>;
-  onOpenAttachment: (attachment: OverviewNoteAttachmentItem) => Promise<void> | void;
+  attachmentActions: NoteAttachmentActions;
 
   // Documents Preview & Full Browser (Phase 09 inside Overview)
-  documentsPreview: OverviewDocumentPreviewItem[];
   allDocumentsEntries: OverviewDocumentPreviewItem[];
   onOpenDocumentFile: (entry: OverviewDocumentPreviewItem) => Promise<void> | void;
+  /** Missing while nothing can be added. */
+  addDocuments?: { onAddFiles: () => Promise<void>; onAddFolder: () => Promise<void>; desktopApp?: DesktopApp };
   renderDocumentsBrowser?: (ctx: {
     focusedFolderPath: string | null;
     onClearFocusedFolder: () => void;
-    onBackToOverview: () => void;
   }) => React.ReactNode;
 
   // Conflicts (About & Notes)

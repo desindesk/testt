@@ -8,13 +8,12 @@ export interface PinToggleProps {
   onToggle: () => void | Promise<void>;
   disabled?: boolean;
   size?: number;
-  visibility?: 'always' | 'reveal';
   testId?: string;
   className?: string;
 }
 
 /**
- * Windows Quick Access-style single-click Pin/Unpin button backed by official Ant Design
+ * The mark of something pinned; one click takes the Pin away. Pinning itself is in the menu of an item. Backed by official Ant Design
  * PushpinOutlined / PushpinFilled icons and Indigo selection / secondary tokens.
  */
 export const PinToggle: React.FC<PinToggleProps> = ({
@@ -23,7 +22,6 @@ export const PinToggle: React.FC<PinToggleProps> = ({
   onToggle,
   disabled = false,
   size = 16,
-  visibility = 'reveal',
   testId,
   className
 }) => {
@@ -40,7 +38,7 @@ export const PinToggle: React.FC<PinToggleProps> = ({
   };
 
   return (
-    <Button type="text" className={className ? `cw-pin-btn ${className}` : 'cw-pin-btn'} data-testid={testId} data-pinned={pinned ? 'true' : 'false'} data-visibility={visibility} aria-label={pinned ? `Unpin ${itemLabel}` : `Pin ${itemLabel}`} aria-pressed={pinned} title={pinned ? 'Unpin' : 'Pin'} disabled={disabled || busy} onClick={(e) => {
+    <Button type="text" className={className ? `cw-pin-btn ${className}` : 'cw-pin-btn'} data-testid={testId} data-pinned={pinned ? 'true' : 'false'} aria-label={pinned ? `Unpin ${itemLabel}` : `Pin ${itemLabel}`} aria-pressed={pinned} title={pinned ? 'Unpin' : 'Pin'} disabled={disabled || busy} onClick={(e) => {
         e.stopPropagation();
         void runToggle();
       }} onDoubleClick={(e) => e.stopPropagation()} onKeyDown={(e) => {

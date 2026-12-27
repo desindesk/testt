@@ -1,5 +1,6 @@
 import { DatabaseService } from '@cwos/api';
 import { OrganisationLifecycle } from '@cwos/domain';
+import { plainName, renderEmail, type EmailContent } from './email-layout';
 
 export interface OutboxJobRow {
   id: string;
@@ -288,6 +289,7 @@ export class OutboxWorkerProcessor {
       return 'completed';
     });
 
+    const { text } = this;
     this.registerHandler('send_org_invitation', async (job, ctx) => {
       if (ctx.orgLifecycle === 'pending_deletion' || ctx.orgLifecycle === 'deleted') {
         return 'skipped_revoked';
@@ -300,110 +302,75 @@ export class OutboxWorkerProcessor {
             : 'invitee@example.com';
       const inviteToken =
         typeof job.payload.invitationToken === 'string' ? job.payload.invitationToken : '';
-      const inviteLink = inviteToken
-        ? `${this.webOrigin}/?invite=${encodeURIComponent(inviteToken)}`
-        : `${this.webOrigin}/`;
+      const about = (await ctx.db.query<{ studio: string; inviter: string | null }>(
+        `SELECT o.display_name AS studio, a.display_name AS inviter FROM org_invitations i JOIN organisations o ON o.id = i.org_id
+           LEFT JOIN memberships m ON m.id = i.invited_by_membership_id LEFT JOIN accounts a ON a.id = m.account_id WHERE i.id = $1`,
+        [text(job.payload.invitationId) || null])).rows[0];
+      const studio = plainName(about?.studio, 'A studio');
+      const from = plainName(about?.inviter, '');
       await this.sendOutboxEmail(ctx.db, job, {
         to: recipientEmail,
-        subject: 'You were invited to join an Organisation in Creative Work OS',
-        text: inviteToken
-          ? `You were invited to join Creative Work OS (${recipientEmail}). Accept your invitation at: ${inviteLink}`
-          : `Organisation invitation for ${recipientEmail}. Sign in at: ${inviteLink}`,
-        html: inviteToken
-          ? `<p>You were invited to join Creative Work OS (${recipientEmail}).</p><p><a href="${inviteLink}">Accept invitation</a></p>`
-          : undefined,
+        subject: `${studio} invited you to Creative Work OS`,
+        ...renderEmail({
+          heading: `${studio} invited you`,
+          lines: [`${from ? `${from} from ${studio}` : studio} wants to work with you in Creative Work OS. Projects, files, Tasks and Meetings of the studio are there.`],
+          button: { label: 'Join the studio', url: inviteToken ? `${this.webOrigin}/?invite=${encodeURIComponent(inviteToken)}` : `${this.webOrigin}/` },
+          notes: [`Sign in or sign up with ${recipientEmail}, the address this email was sent to. The invitation works for 14 days.`, 'You do not know this studio? Then you can delete this email. Nothing happens.']
+        }),
         templateName: 'org_invitation'
       });
       return 'completed';
     });
 
-    const authEmailSpecs: Array<{
-      topic: string;
-      templateName: string;
-      subject: string;
-      buildBody: (payload: Record<string, unknown>, to: string) => { text: string; html?: string };
-    }> = [
+    const link = (name: string, token: string) => (token ? `${this.webOrigin}/?${name}=${encodeURIComponent(token)}` : `${this.webOrigin}/`);
+    const NOT_YOU = 'Was it not you? Choose Forgot password on the sign-in page and set a new password now.';
+    const SECURITY: Record<string, string> = {
+      password_changed: 'The password of your account was changed.',
+      auth_method_linked: 'A new way to sign in was added to your account.'
+    };
+    const authEmailSpecs: Array<{ topic: string; templateName: string; subject: string; content: (payload: Record<string, unknown>, to: string) => EmailContent }> = [
       {
-        topic: 'send_email_verification',
-        templateName: 'email_verification',
-        subject: 'Verify your Creative Work OS email address',
-        buildBody: (payload, to) => {
-          const token = typeof payload.verificationToken === 'string' ? payload.verificationToken : '';
-          const link = token ? `${this.webOrigin}/?verify=${encodeURIComponent(token)}` : this.webOrigin;
-          return {
-            text: token
-              ? `Verify email address ${to} for Creative Work OS.\n\nVerification code: ${token}\nVerify link: ${link}`
-              : `Verify email address ${to} to continue setting up Creative Work OS.`,
-            html: token
-              ? `<p>Verify email address <strong>${to}</strong> for Creative Work OS.</p><p>Verification code: <code>${token}</code></p><p><a href="${link}">Verify email address</a></p>`
-              : undefined
-          };
-        }
-      },
-      {
-        topic: 'send_password_recovery',
-        templateName: 'password_recovery',
-        subject: 'Reset your Creative Work OS password',
-        buildBody: (payload, to) => {
-          const token = typeof payload.resetToken === 'string' ? payload.resetToken : '';
-          const link = token ? `${this.webOrigin}/?reset=${encodeURIComponent(token)}` : '';
-          return {
-            text: link
-              ? `Password reset requested for ${to}.\n\nReset link: ${link}`
-              : `Password reset requested for ${to}.`,
-            html: link ? `<p>Reset password for ${to}: <a href="${link}">Reset password</a></p>` : undefined
-          };
-        }
-      },
-      {
-        topic: 'send_email_change_verification',
-        templateName: 'email_change_verification',
-        subject: 'Confirm your new Creative Work OS email address',
-        buildBody: (payload, to) => {
-          const token = typeof payload.verificationToken === 'string' ? payload.verificationToken : '';
-          const link = token
-            ? `${this.webOrigin}/?verify-email-change=${encodeURIComponent(token)}`
-            : this.webOrigin;
-          return {
-            text: token
-              ? `Confirm your email change to ${to}.\n\nConfirmation code: ${token}\nConfirm link: ${link}`
-              : `Confirm your email change to ${to}.`,
-            html: token
-              ? `<p>Confirm your email change to <strong>${to}</strong>.</p><p>Confirmation code: <code>${token}</code></p><p><a href="${link}">Confirm email change</a></p>`
-              : undefined
-          };
-        }
-      },
-      {
-        topic: 'send_email_change_notice',
-        templateName: 'email_change_notice',
-        subject: 'Security notice: canonical email change requested',
-        buildBody: (_payload, to) => ({
-          text: `An email change request was initiated for account ${to}.`
+        topic: 'send_email_verification', templateName: 'email_verification', subject: 'Verify your email address',
+        content: (payload, to) => ({
+          heading: 'Verify your email address',
+          lines: [`You signed up for Creative Work OS with ${to}. Open the link, and your account is ready.`],
+          button: { label: 'Verify my email', url: link('verify', text(payload.verificationToken)) },
+          code: text(payload.verificationToken),
+          notes: ['The link works for 30 minutes. You can ask for a new one in the app.', 'You did not sign up? Then you can delete this email.']
         })
       },
       {
-        topic: 'send_security_notice',
-        templateName: 'security_notice',
-        subject: 'Security notice for your Creative Work OS account',
-        buildBody: (payload) => ({
-          text: `Account security event: ${String(payload.event ?? 'credential_updated')}.`
+        topic: 'send_password_recovery', templateName: 'password_recovery', subject: 'Choose a new password',
+        content: (payload, to) => ({
+          heading: 'Choose a new password',
+          lines: [`Someone asked for a new password for ${to}. Was it you? Then choose one now.`],
+          button: { label: 'Choose a new password', url: link('reset', text(payload.resetToken)) },
+          notes: ['The link works for 30 minutes. If it was not you, delete this email. Your password stays as it is.']
         })
       },
       {
-        topic: 'send_trial_expiry_notice',
-        templateName: 'trial_expiry_notice',
-        subject: 'Creative Work OS Organisation trial status notice',
-        buildBody: (payload) => ({
-          text: `Organisation entitlement notice (${String(payload.daysBeforeExpiry ?? '')} days remaining).`
+        topic: 'send_email_change_verification', templateName: 'email_change_verification', subject: 'Confirm your new email address',
+        content: (payload, to) => ({
+          heading: 'Confirm your new email address',
+          lines: [`From now on you want to sign in to Creative Work OS with ${to}. Open the link to confirm it.`],
+          button: { label: 'Confirm this address', url: link('verify-email-change', text(payload.verificationToken)) },
+          notes: ['The link works for 30 minutes. Until you confirm, your old address stays. You did not ask for this? Then you can delete this email.']
         })
       },
       {
-        topic: 'send_ownership_governance_notice',
-        templateName: 'ownership_governance_notice',
-        subject: 'Creative Work OS Organisation ownership update',
-        buildBody: (payload) => ({
-          text: `Organisation ownership governance notice: ${String(payload.event ?? 'ownership_updated')}.`
+        topic: 'send_email_change_notice', templateName: 'email_change_notice', subject: 'Your email address is about to change',
+        content: (payload) => ({
+          heading: 'Your email address is about to change',
+          lines: [`Someone who is signed in to your account asked to change its email address${text(payload.proposedEmail) ? ` to ${text(payload.proposedEmail)}` : ''}. It changes once the new address is confirmed.`],
+          notes: [NOT_YOU]
+        })
+      },
+      {
+        topic: 'send_security_notice', templateName: 'security_notice', subject: 'A change to your account',
+        content: (payload) => ({
+          heading: 'A change to your account',
+          lines: [SECURITY[text(payload.event)] ?? 'How you sign in to your account was changed.', 'Was it you? Then there is nothing to do.'],
+          notes: [NOT_YOU]
         })
       }
     ];
@@ -414,12 +381,10 @@ export class OutboxWorkerProcessor {
           typeof job.payload.recipientEmail === 'string'
             ? job.payload.recipientEmail
             : 'account@example.com';
-        const body = spec.buildBody(job.payload, to);
         await this.sendOutboxEmail(ctx.db, job, {
           to,
-          subject: spec.subject,
-          text: body.text,
-          html: body.html,
+          subject: `${spec.subject} · Creative Work OS`,
+          ...renderEmail(spec.content(job.payload, to)),
           templateName: spec.templateName
         });
         return 'completed';
@@ -430,7 +395,6 @@ export class OutboxWorkerProcessor {
   private readonly text = (value: unknown) => (typeof value === 'string' ? value : '');
 
   private registerInvitationAndNoticeHandlers() {
-    const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     for (const topic of ['schedule.itip.request', 'schedule.itip.cancel'] as const) {
       this.registerHandler(topic, async (job, ctx) => {
         const { text } = this;
@@ -448,8 +412,11 @@ export class OutboxWorkerProcessor {
           await this.sendOutboxEmail(ctx.db, job, {
             to: text(job.payload.recipientEmail),
             subject: `${cancel ? 'Cancelled: ' : job.payload.isUpdate ? 'Updated: ' : 'Invitation: '}${title}`.replace(/[\r\n]+/g, ' '),
-            text: `${lead}\n\n${title}\n${when}${link ? `\n\nAnswer here, without an account: ${link}` : ''}`,
-            html: `<p>${escape(lead)}</p><p><strong>${escape(title)}</strong><br>${escape(when)}</p>${link ? `<p><a href="${link}">Accept, Maybe or Decline</a></p>` : ''}`,
+            ...renderEmail({
+              heading: title, lines: [lead, when].filter(Boolean),
+              button: link ? { label: 'Accept, Maybe or Decline', url: link } : undefined,
+              notes: link ? ['You can answer without an account. The attached file adds it to your calendar.'] : undefined
+            }),
             templateName: cancel ? 'schedule_cancellation' : 'schedule_invitation',
             attachments: [{ filename: 'invite.ics', contentType: `text/calendar; charset=utf-8; method=${cancel ? 'CANCEL' : 'REQUEST'}`, content: text(job.payload.ics) }]
           });
@@ -463,7 +430,7 @@ export class OutboxWorkerProcessor {
     }
 
     const KINDS: Record<string, string> = {
-      task_assignment: 'A Task assignment changed', task_activity: 'A Task you follow changed', task_mention: 'Someone mentioned you', task_reassignment_request: 'Someone asked to hand over a Task',
+      task_assignment: 'A Task assignment changed', task_activity: 'A Task you follow changed', task_mention: 'Someone mentioned you', meeting_mention: 'Someone mentioned you', task_reassignment_request: 'Someone asked to hand over a Task',
       schedule_invitation: 'You have a new invitation', schedule_update: 'An invitation changed', schedule_cancellation: 'Something you were invited to was cancelled', reminder_due: 'You have a reminder',
       project_access: 'Your access to a Project changed'
     };
@@ -480,7 +447,7 @@ export class OutboxWorkerProcessor {
       const body = text(job.payload.body) || 'Open Creative Work OS to see it. This email leaves out the details to protect your Organisation’s work.';
       await this.sendOutboxEmail(ctx.db, job, {
         to: person.email, subject: subject.replace(/[\r\n]+/g, ' '),
-        text: `${body}\n\n${this.webOrigin}/\n\nYou can choose which emails you get in My Profile, Preferences.`,
+        ...renderEmail({ heading: subject, lines: [body], button: { label: 'Open Creative Work OS', url: `${this.webOrigin}/` }, notes: ['You choose which emails you get in Settings, Notifications.'] }),
         templateName: `notification_${category}`
       });
       return 'completed';

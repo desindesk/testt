@@ -1,101 +1,107 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatConversation, ChatParticipant } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { LoadingRows } from '../components/Loading';
+import { ListStatus, LoadingRows } from '../components/Loading';
 import { Dialog } from '../components/Overlays';
 import { SegmentedControl } from '../components/SegmentedControl';
 import type { ChatApi, ChatNewConversation, ChatShareItem } from './chatApi';
-import { Avatar, referenceLabel } from './ChatParts';
-import { Input, Select, Checkbox, Radio, Button as AntButton } from 'antd';
+import { Avatar, ChatMark, referenceLabel } from './ChatParts';
+import { Input, Checkbox, Button as AntButton } from 'antd';
 
 export interface ChatDirectoryPerson { accountId: string; displayName: string; detail?: string }
 export interface ChatDirectoryItem { id: string; name: string }
 
 const message = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
+/** Finds and ticks several people. */
 const PeoplePicker: React.FC<{
   people: ChatDirectoryPerson[];
   selected: string[];
-  multiple: boolean;
   onChange: (ids: string[]) => void;
-}> = ({ people, selected, multiple, onChange }) => {
+}> = ({ people, selected, onChange }) => {
   const [filter, setFilter] = useState('');
   const visible = people.filter((p) => `${p.displayName} ${p.detail ?? ''}`.toLowerCase().includes(filter.trim().toLowerCase())).slice(0, 100);
   return (
     <div className="cw-chat-picker">
       <Input type="search" className="cw-chat-search" aria-label="Find people" placeholder="Find people" value={filter} onChange={(e) => setFilter(e.target.value)} />
       <div className="cw-chat-picker-list">
-        {visible.length === 0 ? <p className="cw-menu-note">No one matches.</p> : visible.map((person) => (
-          React.createElement(multiple ? Checkbox : Radio, {
-            key: person.accountId,
-            className: 'cw-menu-row',
-            name: 'cw-chat-person',
-            checked: selected.includes(person.accountId),
-            onChange: (e: { target: { checked?: boolean } }) =>
-              onChange(multiple ? (e.target.checked ? [...selected, person.accountId] : selected.filter((id) => id !== person.accountId)) : [person.accountId])
-          }, <>
+        {visible.length === 0 ? <p className="cw-menu-note">{people.length ? 'No one matches.' : ALONE}</p> : visible.map((person) => (
+          <Checkbox key={person.accountId} className="cw-menu-row" checked={selected.includes(person.accountId)}
+            onChange={(e) => onChange(e.target.checked ? [...selected, person.accountId] : selected.filter((id) => id !== person.accountId))}>
             <Avatar name={person.displayName} size={26} />
             <span>{person.displayName}{person.detail ? <small>{person.detail}</small> : null}</span>
-          </>)
+          </Checkbox>
         ))}
       </div>
     </div>
   );
 };
+const ALONE = 'No one else is in your studio yet. An Owner or Admin can invite people on the People page.';
 
 export const NewConversationDialog: React.FC<{
   people: ChatDirectoryPerson[];
+  peopleState: 'loading' | 'ready' | 'error';
+  onRetryPeople: () => void;
   projects: ChatDirectoryItem[];
   teams: ChatDirectoryItem[];
   onClose: () => void;
   onCreate: (input: ChatNewConversation) => Promise<void>;
-}> = ({ people, projects, teams, onClose, onCreate }) => {
+}> = ({ people, peopleState, onRetryPeople, projects, teams, onClose, onCreate }) => {
   const [kind, setKind] = useState<'direct' | 'group' | 'project' | 'team'>('direct');
   const [selected, setSelected] = useState<string[]>([]);
   const [title, setTitle] = useState('');
-  const [target, setTarget] = useState('');
+  const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const options = kind === 'project' ? projects : teams;
-  const ready = kind === 'direct' ? selected.length === 1 : kind === 'group' ? selected.length > 0 && Boolean(title.trim()) : Boolean(target);
-  const submit = async () => {
+  const start = async (input: ChatNewConversation) => {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
-      await onCreate(kind === 'direct' ? { kind, accountId: selected[0]! }
-        : kind === 'group' ? { kind, title: title.trim(), accountIds: selected }
-          : kind === 'project' ? { kind, projectId: target } : { kind, teamId: target });
+      await onCreate(input);
     } catch (cause) {
       setError(message(cause, 'The conversation could not be started.'));
       setBusy(false);
     }
   };
+  const choices: Array<{ id: string; name: string; detail?: string; input: ChatNewConversation }> =
+    kind === 'direct' ? people.map((p) => ({ id: p.accountId, name: p.displayName, detail: p.detail, input: { kind, accountId: p.accountId } }))
+      : kind === 'project' ? projects.map((p) => ({ ...p, input: { kind, projectId: p.id } }))
+        : kind === 'team' ? teams.map((t) => ({ ...t, input: { kind, teamId: t.id } })) : [];
+  const found = choices.filter((c) => `${c.name} ${c.detail ?? ''}`.toLowerCase().includes(filter.trim().toLowerCase())).slice(0, 100);
+  const find = kind === 'direct' ? 'Find people' : kind === 'project' ? 'Find a Project' : 'Find a Team';
   return (
     <Dialog open title="New conversation" onClose={onClose}>
-      <SegmentedControl mode="group" size="sm" ariaLabel="Conversation type" value={kind}
-        onChange={(next) => { setKind(next); setSelected([]); setTarget(''); setError(''); }}
-        options={[{ id: 'direct', label: 'Direct' }, { id: 'group', label: 'Group' }, { id: 'project', label: 'Project' }, ...(teams.length ? [{ id: 'team' as const, label: 'Team' }] : [])]} />
-      <form onSubmit={(e) => { e.preventDefault(); if (ready && !busy) void submit(); }} className="cw-chat-form">
-        {kind === 'group' ? (
+      <SegmentedControl mode="group" ariaLabel="Conversation type" value={kind}
+        onChange={(next) => { setKind(next); setSelected([]); setFilter(''); setError(''); }}
+        options={[{ id: 'direct', label: 'Person' }, { id: 'group', label: 'Group' }, { id: 'project', label: 'Project' }, ...(teams.length ? [{ id: 'team' as const, label: 'Team' }] : [])]} />
+      {(kind === 'direct' || kind === 'group') && peopleState !== 'ready' && people.length === 0 ? (
+        <ListStatus state={peopleState} label="People" rowHeight={28} onRetry={onRetryPeople} />
+      ) : kind === 'group' ? (
+        <form onSubmit={(e) => { e.preventDefault(); if (selected.length && title.trim()) void start({ kind, title: title.trim(), accountIds: selected }); }} className="cw-chat-form">
           <label>Group name<Input className="cw-chat-search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
-        ) : null}
-        {kind === 'direct' || kind === 'group' ? (
-          <PeoplePicker key={kind} people={people} selected={selected} multiple={kind === 'group'} onChange={setSelected} />
-        ) : (
-          <label>{kind === 'project' ? 'Project' : 'Team'}
-            <Select style={{ minWidth: 120 }} className="cw-chat-search" value={target} onChange={(value: string) => setTarget(value)}>
-              <Select.Option value="">Choose…</Select.Option>
-              {options.map((o) => <Select.Option key={o.id} value={o.id}>{o.name}</Select.Option>)}
-            </Select>
-            <small>{kind === 'project' ? 'Everyone with access to the Project can read and write here. It does not give anyone Project access.' : 'For current members of the Team.'}</small>
-          </label>
-        )}
-        {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
-        <div className="cw-dialog-actions">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" disabled={!ready || busy}>{busy ? 'Starting…' : 'Start'}</Button>
+          <PeoplePicker people={people} selected={selected} onChange={setSelected} />
+          {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
+          <div className="cw-dialog-actions">
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button variant="primary" type="submit" disabled={!selected.length || !title.trim() || busy}>{busy ? 'Starting…' : 'Start'}</Button>
+          </div>
+        </form>
+      ) : (
+        // One click opens the chat. A chat that is there already is opened, not made twice.
+        <div className="cw-chat-picker">
+          <Input key={kind} type="search" className="cw-chat-search" aria-label={find} placeholder={find} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          {kind !== 'direct' ? <p className="cw-menu-note">{kind === 'project' ? 'Everyone with access to the Project can read and write here. It does not give anyone Project access.' : 'For current members of the Team.'}</p> : null}
+          <div className="cw-chat-picker-list">
+            {found.length === 0 ? <p className="cw-menu-note">{choices.length ? 'Nothing matches.' : kind === 'direct' ? ALONE : kind === 'project' ? 'You have no Projects yet.' : 'You are in no Team yet.'}</p> : found.map((c) => (
+              <AntButton type="text" key={c.id} className="cw-menu-row" disabled={busy} onClick={() => void start(c.input)}>
+                <ChatMark kind={kind} name={c.name} size={26} /><span>{c.name}{c.detail ? <small>{c.detail}</small> : null}</span>
+              </AntButton>
+            ))}
+          </div>
+          {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
         </div>
-      </form>
+      )}
     </Dialog>
   );
 };
@@ -168,7 +174,7 @@ export const ForwardDialog: React.FC<{ api: ChatApi; onClose: () => void; onForw
               setBusy(c.id);
               setError('');
               onForward(c).catch((cause: unknown) => { setError(message(cause, 'The message could not be forwarded.')); setBusy(''); });
-            }}><Avatar name={c.title} size={26} /><span>{c.title}</span></AntButton>
+            }}><ChatMark kind={c.kind} name={c.title} size={26} /><span>{c.title}</span></AntButton>
           ))}
         </div>
       </div>
@@ -217,11 +223,11 @@ export const ConversationDetailsDialog: React.FC<{
         }}>
           <label>Group name<Input className="cw-chat-search" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
           <details><summary>Add people</summary>
-            <PeoplePicker people={people.filter((p) => !present.has(p.accountId))} selected={adding} multiple onChange={setAdding} />
+            <PeoplePicker people={people.filter((p) => !present.has(p.accountId))} selected={adding} onChange={setAdding} />
             <p className="cw-menu-note">People you add see messages sent from now on.</p>
           </details>
           <div className="cw-dialog-actions">
-            <Button variant="primary" type="submit" size="sm" disabled={busy || !title.trim() || (title.trim() === conversation.title && adding.length === 0)}>Save</Button>
+            <Button variant="primary" type="submit" disabled={busy || !title.trim() || (title.trim() === conversation.title && adding.length === 0)}>Save</Button>
           </div>
         </form>
       ) : null}
@@ -229,14 +235,14 @@ export const ConversationDetailsDialog: React.FC<{
         {participants.map((p) => (
           <li key={p.accountId}><Avatar name={p.displayName} size={28} /><span>{p.displayName}{p.accountId === currentAccountId ? ' (you)' : ''}{p.isOwner ? <small>Group owner</small> : null}</span>
             {conversation.canManage && p.accountId !== currentAccountId
-              ? <Button size="sm" variant="ghost" disabled={busy} aria-label={`Remove ${p.displayName}`} onClick={() => void run({ removeAccountIds: [p.accountId] }, onChanged)}>Remove</Button> : null}
+              ? <Button variant="ghost" disabled={busy} aria-label={`Remove ${p.displayName}`} onClick={() => void run({ removeAccountIds: [p.accountId] }, onChanged)}>Remove</Button> : null}
           </li>
         ))}
       </ul>
       {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
       <div className="cw-dialog-actions">
         {isGroup ? leaving
-          ? <Button variant="danger" disabled={busy} onClick={() => void run({ removeAccountIds: [currentAccountId] }, onLeft)}>Leave this group</Button>
+          ? <Button variant="primary" disabled={busy} onClick={() => void run({ removeAccountIds: [currentAccountId] }, onLeft)}>Leave this group</Button>
           : <Button variant="ghost" onClick={() => setLeaving(true)}>Leave group…</Button> : null}
         <Button variant="secondary" onClick={onClose}>Close</Button>
       </div>
@@ -277,13 +283,13 @@ export const SummariseDialog: React.FC<{
   return (
     <Dialog open title="Use AI on selected messages" onClose={onClose}
       description={`The text of ${messageIds.length} selected ${messageIds.length === 1 ? 'message' : 'messages'}, with sender names, will be sent to OpenAI. Nothing else in this conversation is sent.`}>
-      <SegmentedControl mode="group" size="sm" ariaLabel="What to do" value={mode} onChange={(next) => { setMode(next); setAnswer(''); }}
+      <SegmentedControl mode="group" ariaLabel="What to do" value={mode} onChange={(next) => { setMode(next); setAnswer(''); }}
         options={[{ id: 'summary', label: 'Summarise' }, { id: 'tasks', label: 'Find tasks' }]} />
       {busy ? <LoadingRows label="Preparing your response" rowHeight={16} /> : null}
       {error ? <p role="alert" className="cw-chat-notice">{error}</p> : null}
       {tasks.length ? (
         <ul className="cw-chat-people">{tasks.map((task, i) => (
-          <li key={i}><span>{task}</span><Button size="sm" onClick={() => onCreateTask(task)}>Review as Task</Button></li>
+          <li key={i}><span>{task}</span><Button onClick={() => onCreateTask(task)}>Review as Task</Button></li>
         ))}</ul>
       ) : answer ? <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{answer}</p> : null}
       <div className="cw-dialog-actions">

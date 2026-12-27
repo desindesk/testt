@@ -183,3 +183,17 @@ export const LIGHT_ANTD_BUTTON_TOKENS = {
 } as const;
 
 export const LIGHT_ANTD_BADGE_TOKENS = { colorError: COLOR_FOUNDATION.red.functional } as const;
+
+/**
+ * The card before the workspace, as the owner drew it on 2026-12-25: one dark look in every appearance. These colours belong
+ * to that card only. The workspace keeps the palette above.
+ */
+export const AUTH_BLUE = '#1677FF';
+export const AUTH_THEME: ThemeConfig = {
+  token: {
+    colorPrimary: AUTH_BLUE, colorLink: AUTH_BLUE, colorBgLayout: '#101010', colorBgContainer: '#151515', colorBgElevated: '#151515', colorBorder: '#383838', colorBorderSecondary: '#383838',
+    colorText: '#F5F5F5', colorTextPlaceholder: '#8C8C8C', borderRadius: 4, controlHeight: 38, fontSize: 13
+  },
+  // The bright blue as given, for the button as well. The dark algorithm would dim it.
+  components: { Button: { colorPrimary: AUTH_BLUE, colorPrimaryHover: '#4096FF', colorPrimaryActive: '#0958D9', primaryShadow: 'none', defaultShadow: 'none', defaultBg: '#151515', fontWeight: 600 }, Input: { colorBgContainer: '#151515' } }
+};

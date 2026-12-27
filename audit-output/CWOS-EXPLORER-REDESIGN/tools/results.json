@@ -1,0 +1,72 @@
+{
+ "tests": [
+  [
+   "Build of every package, web, desktop and mobile",
+   "npm run build",
+   0,
+   "Pass"
+  ],
+  [
+   "Lint",
+   "npm run lint",
+   0,
+   "0 errors, 2 old warnings"
+  ],
+  [
+   "Unit",
+   "npx vitest run --project unit",
+   0,
+   "268 pass, 13 of them new"
+  ],
+  [
+   "Integration",
+   "npx vitest run --project integration",
+   0,
+   "121 pass, with new checks for the counts and the saved views"
+  ],
+  [
+   "Security",
+   "npx vitest run --project security",
+   0,
+   "17 pass"
+  ],
+  [
+   "Native",
+   "npx vitest run --project native",
+   1,
+   "38 pass, 1 skipped, 2 fail. The two failures are the same as before this work and come from this computer: no system keyring, and the administrator may write to read-only folders"
+  ],
+  [
+   "Browser",
+   "npx playwright test (three groups at once)",
+   0,
+   "49 pass, 6 of them new in explorer.spec.ts"
+  ],
+  [
+   "Desktop app, real folders",
+   "xvfb-run -a node audit-output/CWOS-EXPLORER-REDESIGN/tools/desktop-journey.cjs",
+   0,
+   "14 of 14 steps, also with 9,000 files"
+  ],
+  [
+   "White space",
+   "git diff --check",
+   0,
+   "Clean"
+  ],
+  [
+   "Windows installer, standard",
+   "npm run package:desktop",
+   0,
+   "Built, not started on Windows"
+  ],
+  [
+   "Windows installer, Local Demo",
+   "npm run package:desktop -- --edition=local-demo",
+   0,
+   "Built, not started on Windows"
+  ]
+ ],
+ "notes": "## Tests that were changed\n\nTests of the old design now check the new one. None was skipped and none checks less:\n\n- A Project opens with a double click.\n- My Projects in the sidebar is gone. The tests check that, and check the filter \"Projects I work on\".\n- The closed sidebar is 56 px wide instead of hidden.\n- Sections move with their menu instead of two arrow buttons.\n\n`storage-first-verification.spec.ts` records a video, and the program for that is not on this computer. A copy without the video passes.\n\n## Installers\n\n| File | SHA-256 |\n|---|---|\n| `apps/desktop/release-local-demo/Creative Work OS Local Demo Setup 0.1.0.exe` | `ad4b1d804ff01d694c1a44bf3030ee0c21993fcb68cc25adb00ffec9f8e8543a` |\n| `apps/desktop/release/Creative Work OS Setup 0.1.0.exe` | `39c4f80c3648e071e0980d96368df6d7ad3c14b5c4b4d9fd9e136a5ac4b18dbf` |",
+ "speed": "# Performance\n\n## The page with many files\n\nMeasured in Chromium on this Linux computer with the development server, middle of three rounds. The answer of the server was made up with 100, 1,000 and 10,000 files in folders up to twelve deep. The times include the wait of the test tool, and the first line also the first start.\n\n| Files | Shown after | Tiles | Search | Choose one | Choose all | Rows drawn | Memory |\n|---|---|---|---|---|---|---|---|\n| 100 | 2191 ms | 791 ms | 533 ms | 117 ms | 940 ms | 113 | 148 MB |\n| 1,000 | 1219 ms | 137 ms | 344 ms | 323 ms | 406 ms | 36 | 148 MB |\n| 10,000 | 1889 ms | 179 ms | 1040 ms | 1008 ms | 399 ms | 36 | 148 MB |\n\nAt 10,000 files only 36 rows are in the page. The rest is drawn while scrolling.\n\n## The desktop app with real files\n\nProduction files in Electron on Linux, Local Disk.\n\n| Files in one folder | Read from the disk and shown | Folder opened |\n|---|---|---|\n| 700 | 1.9 s | 187 ms |\n| 9,000 | 6.8 s | 204 ms |\n\nBefore the fix in this work, 9,000 files took 12.9 s. One run each, so small differences mean nothing.\n\nA network drive is slower than a local disk and was not measured. Long lists of Projects are drawn in full.\n"
+}

@@ -115,7 +115,7 @@ describe('Phase 09 Native — Project Documents Production Permission Boundary &
         { senderOriginUrl: trustedOrigin },
         { contextId: projectA, sectionScope: 'project_documents' }
       )
-    ).rejects.toThrow(/No Project access/i);
+    ).rejects.toThrow(/do not have access/i);
 
     // Connect folder root as Edit user on Project A
     store.upsertProjectAccessSnapshots([
@@ -188,7 +188,7 @@ describe('Phase 09 Native — Project Documents Production Permission Boundary &
           collisionPolicy: 'keep_both'
         }
       )
-    ).rejects.toThrow(/Rename requires Project Edit or Full Access|Project Edit/i);
+    ).rejects.toThrow(/you cannot rename it|Project Edit/i);
     expect(await fs.readFile(permitFile, 'utf8')).toBe('PERMIT-ORIGINAL-BYTES');
 
     // View-only Remove / Hide / Disconnect are also DENIED
@@ -198,7 +198,7 @@ describe('Phase 09 Native — Project Documents Production Permission Boundary &
         { senderOriginUrl: trustedOrigin },
         { inclusionId: permitEntry.primaryInclusionId, contextId: projectA, hiddenFromSection: true }
       )
-    ).rejects.toThrow(/Edit or Full Access/i);
+    ).rejects.toThrow(/Edit access is needed/i);
 
     // 2. Restore Edit on Project A: real New Folder + Copy succeed, while Delete from Storage is DENIED
     store.upsertProjectAccessSnapshots([

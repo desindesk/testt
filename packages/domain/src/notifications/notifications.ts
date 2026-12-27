@@ -30,7 +30,7 @@ export function mapCategoryToPreferenceBucket(category: string): OptionalPrefere
   if (category === 'task_assignment' || category === 'task_activity' || category === 'task_reassignment_request') {
     return 'tasks';
   }
-  if (category === 'task_mention') return 'mentions';
+  if (category === 'task_mention' || category === 'meeting_mention') return 'mentions';
   if (
     category === 'schedule_invitation' ||
     category === 'schedule_update' ||

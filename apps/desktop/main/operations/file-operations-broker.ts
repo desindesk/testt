@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { readDrawingPicture } from './drawing-preview';
 import {
   DomainError,
   PhysicalOperationState,
@@ -28,6 +29,8 @@ import { SafeFileOperationOutcome } from '../../utility/file-operations/executor
 import { UtilityWorkerCoordinator } from '../utility/utility-runner';
 
 const ATTACHMENT_EXTENSIONS = new Set(['.pdf', '.docx', '.xlsx', '.pptx', '.txt', '.md', '.csv', '.json', '.png', '.jpg', '.jpeg', '.webp', '.gif']);
+const PREVIEW_MAX_BYTES = 60 * 1024 * 1024;
+const SYSTEM_PREVIEWS = new Set(['.doc', '.xls', '.ppt', '.rvt', '.skp', '.psd', '.ai', '.indd', '.heic', '.tif', '.tiff']);
 const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
 
 interface PendingPreparedAction {
@@ -117,6 +120,18 @@ export class FileOperationsBroker {
     return this.localStore.resolveEffectiveProjectAccess(contextId, sectionScope);
   }
 
+  /**
+   * Access to one resolved source. A Workspace file that a Project also holds follows that Project too: without Edit there
+   * it can be opened but not changed, so a personal registration never becomes a way around the Project.
+   */
+  resolveSourceAccess(resolved: { connection: { contextId: string; sectionScope: SectionScopeKind }; fullPath: string }): ProjectAccessLevel | 'none' {
+    const access = this.resolveAccessForScope(resolved.connection.contextId, resolved.connection.sectionScope);
+    if (resolved.connection.sectionScope !== 'personal_workspace' || access === 'none') return access;
+    const levels = this.registry.projectsHolding(resolved.fullPath).map((place) => this.resolveAccessForScope(place.contextId, place.sectionScope));
+    if (levels.some((level) => level !== 'edit' && level !== 'full')) return 'view';
+    return levels.includes('edit') ? 'edit' : access;
+  }
+
   setClipboardIntent(params: {
     intent: 'cut' | 'copy';
     sourceIdentityId: string;
@@ -131,15 +146,12 @@ export class FileOperationsBroker {
     if (resolved.connection.connectionId !== params.sourceConnectionId) {
       throw new DomainError('FORBIDDEN', 'Clipboard source connection binding mismatch');
     }
-    const access = this.resolveAccessForScope(
-      resolved.connection.contextId,
-      resolved.connection.sectionScope
-    );
+    const access = this.resolveSourceAccess(resolved);
     if (access === 'none') {
       throw new DomainError('FORBIDDEN', 'No Project access for clipboard source');
     }
     if (params.intent === 'cut' && access === 'view') {
-      throw new DomainError('FORBIDDEN', 'Cut requires Project Edit or Full Access on source');
+      throw new DomainError('FORBIDDEN', 'You can look at this file, but you cannot move it. Edit access is needed.');
     }
     if (
       params.intent === 'cut' &&
@@ -174,7 +186,7 @@ export class FileOperationsBroker {
       if (effectiveProjectAccess !== 'full' || session.orgLifecycle !== 'active') {
         throw new DomainError(
           'FORBIDDEN',
-          'Connecting Organisation Library sources requires active Admin or Owner authority'
+          'Only an Admin or Owner can add files to the Library.'
         );
       }
       return;
@@ -193,16 +205,47 @@ export class FileOperationsBroker {
   authorizeDiscardPreservedMetadata(inclusionId: string, contextId: string): void {
     const session = this.localStore.getActiveSession();
     if (session.orgLifecycle !== 'active') {
-      throw new DomainError('FORBIDDEN', 'Discarding preserved metadata requires active organisation');
+      throw new DomainError('FORBIDDEN', 'This Organisation is read-only now, so nothing can be changed.');
     }
     const inc = this.registry.getInclusion(inclusionId);
     if (inc.contextId !== contextId) {
-      throw new DomainError('FORBIDDEN', 'Inclusion does not belong to requested Project context');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
     const access = this.resolveAccessForScope(inc.contextId, inc.sectionScope);
     if (access !== 'full') {
-      throw new DomainError('FORBIDDEN', 'Discarding preserved source metadata requires Project Full Access');
+      throw new DomainError('FORBIDDEN', 'Full access to the Project is needed to delete these details.');
     }
+  }
+
+  /** Deleting what was written about a whole folder needs the same right as for one file. */
+  authorizeForgetSource(contextId: string, sectionScope: SectionScopeKind): void {
+    if (this.localStore.getActiveSession().orgLifecycle !== 'active') throw new DomainError('FORBIDDEN', 'This Organisation is read-only.');
+    if (this.resolveAccessForScope(contextId, sectionScope) !== 'full') throw new DomainError('FORBIDDEN', 'Full access is needed to delete these details.');
+  }
+
+  /** A file for its preview on this device. It passes the same checks as opening the file, and is sent nowhere. */
+  async readForPreview(input: { sourceIdentityId: string; contextId: string }, thumbnailOf?: (verifiedPath: string) => Promise<string | null>): Promise<{ name: string; bytes?: Uint8Array; picture?: string }> {
+    const verified = await this.authorizeAndVerifyOpen(input);
+    const { connection, entry } = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
+    if (entry.isDirectory) throw new DomainError('VALIDATION_ERROR', 'Choose a file, not a folder.');
+    if (this.isCloudKind(connection.providerKind)) {
+      if ((entry.evidence.sizeBytes ?? 0) > PREVIEW_MAX_BYTES) throw new DomainError('VALIDATION_ERROR', 'This file is too large for a preview. Open it to see it.');
+      const read = await this.createAdapterForConnection(connection.connectionId, connection.providerKind).downloadBytes!(verified);
+      return { name: entry.name, bytes: new Uint8Array(read.bytes) };
+    }
+    const name = path.basename(verified), type = path.extname(name).toLowerCase();
+    if (type === '.dwg') {
+      const picture = (await readDrawingPicture(verified)) ?? (await thumbnailOf?.(verified)) ?? undefined;
+      return { name, picture };
+    }
+    // The system knows how to draw older Office files and drawings of other programs, when their program is installed.
+    if (SYSTEM_PREVIEWS.has(type)) {
+      const picture = await thumbnailOf?.(verified);
+      if (!picture) throw new DomainError('PRECONDITION_FAILED', 'This computer cannot show this type here. Open the file to see it.');
+      return { name, picture };
+    }
+    if ((await fs.stat(verified)).size > PREVIEW_MAX_BYTES) throw new DomainError('VALIDATION_ERROR', 'This file is too large for a preview. Open it to see it.');
+    return { name, bytes: new Uint8Array(await fs.readFile(verified)) };
   }
 
   /**
@@ -223,6 +266,11 @@ export class FileOperationsBroker {
     return { name, bytes: new Uint8Array(await fs.readFile(verifiedPath)) };
   }
 
+  /** Whether the person signed in here may open what belongs to this place. */
+  mayRead(contextId: string, sectionScope: SectionScopeKind): boolean {
+    return this.resolveAccessForScope(contextId, sectionScope) !== 'none';
+  }
+
   async authorizeAndVerifyOpen(input: {
     sourceIdentityId: string;
     contextId: string;
@@ -230,7 +278,7 @@ export class FileOperationsBroker {
     const session = this.localStore.getActiveSession();
     const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
     if (resolved.connection.contextId !== input.contextId) {
-      throw new DomainError('FORBIDDEN', 'Source does not belong to requested Project context');
+      throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
     }
     const effectiveProjectAccess = this.resolveAccessForScope(
       resolved.connection.contextId,
@@ -257,6 +305,26 @@ export class FileOperationsBroker {
     return this.registry.verifyReadableForOpen(input.sourceIdentityId, input.contextId);
   }
 
+  /**
+   * Someone who may only look, at a file of a Project or at a master in the Library, gets a copy that cannot be written, when this
+   * computer would let them change the real file. Null means the file itself opens: it is read-only already, or theirs to change.
+   * shortcut: a drawing that points to files beside it does not find them from the copy, open the whole folder as a Project copy then.
+   */
+  async copyForReading(input: { sourceIdentityId: string; contextId: string }, verifiedPath: string, folder: string): Promise<string | null> {
+    const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.contextId);
+    const level = this.resolveSourceAccess(resolved);
+    if (level === 'full' || (level === 'edit' && resolved.connection.sectionScope !== 'organisation_library')) return null;
+    // Windows calls a file writable that its permissions protect, so the only honest check is to open it for writing. Nothing is written.
+    const refused = await fs.open(verifiedPath, 'r+').then(async (file) => { await file.close(); return false; }, (cause: NodeJS.ErrnoException) => ['EACCES', 'EPERM', 'EROFS'].includes(cause.code ?? ''));
+    if (refused) return null;
+    const place = path.join(folder, crypto.randomUUID());
+    await fs.mkdir(place, { recursive: true });
+    const copy = path.join(place, path.basename(verifiedPath));
+    await fs.copyFile(verifiedPath, copy);
+    await fs.chmod(copy, 0o444);
+    return copy;
+  }
+
   async prepareAction(
     input: PrepareFileActionInput,
     options?: {
@@ -267,7 +335,7 @@ export class FileOperationsBroker {
     const session = this.localStore.getActiveSession();
     const { status: leaseStatus, lease } = this.localStore.evaluateCurrentOfflineLease();
     if (lease && !leaseStatus.valid) {
-      throw new DomainError('FORBIDDEN', `Offline workspace lease invalid: ${leaseStatus.reason}`);
+      throw new DomainError('FORBIDDEN', `Connect to the internet once to keep working on this computer. (${leaseStatus.reason})`);
     }
 
     const destConn = this.registry.getConnection(input.destinationConnectionId);
@@ -275,7 +343,7 @@ export class FileOperationsBroker {
     if (!destAdapter.assessment.implemented) {
       throw new DomainError(
         'PRECONDITION_FAILED',
-        destAdapter.assessment.unavailableReason ?? 'Destination storage provider unavailable'
+        destAdapter.assessment.unavailableReason ?? 'The place you chose cannot be reached now.'
       );
     }
 
@@ -298,10 +366,22 @@ export class FileOperationsBroker {
     let sourceConnectionId: string | undefined;
     let sourceContextId = destConn.contextId;
     let sourceSectionScope: SectionScopeKind = destConn.sectionScope;
+    let sourceIsFolder = false;
+    let sourceKind: StorageProviderKind | undefined;
     let isCrossProvider = false;
 
     if (input.operation !== 'create_folder') {
-      const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId);
+      const resolved = this.registry.resolveVerifiedSourcePath(input.sourceIdentityId, input.sourceContextId);
+      // The same file can be in the person's Workspace and in a Project. The place it is used from decides.
+      if (input.sourceContextId && resolved.connection.contextId !== input.sourceContextId) {
+        throw new DomainError('FORBIDDEN', 'This file is not in this Project.');
+      }
+      if (input.operation !== 'copy' && this.registry.isRootFolder(input.sourceIdentityId)) {
+        throw new DomainError('FORBIDDEN', 'This is the registered folder itself. Move, rename or delete it in your file manager, then connect it again.');
+      }
+      if (resolved.entry.isDirectory && this.registry.hasClosedInside(resolved.connection.connectionId, resolved.entry.relativePath)) {
+        throw new DomainError('FORBIDDEN', 'There is something in this folder that you cannot open, so you cannot do this with the whole folder. Someone with Full Access can.');
+      }
       const srcAdapter = this.createAdapterForConnection(
         resolved.connection.connectionId,
         resolved.connection.providerKind
@@ -309,11 +389,13 @@ export class FileOperationsBroker {
       if (!srcAdapter.assessment.implemented) {
         throw new DomainError(
           'PRECONDITION_FAILED',
-          srcAdapter.assessment.unavailableReason ?? 'Source storage provider unavailable'
+          srcAdapter.assessment.unavailableReason ?? 'The place of this file cannot be reached now.'
         );
       }
 
       sourceFullPath = resolved.fullPath;
+      sourceIsFolder = resolved.entry.isDirectory && (input.operation === 'move' || input.operation === 'copy');
+      sourceKind = resolved.connection.providerKind;
       sourceConnectionId = resolved.connection.connectionId;
       sourceContextId = resolved.connection.contextId;
       sourceSectionScope = resolved.connection.sectionScope;
@@ -323,9 +405,9 @@ export class FileOperationsBroker {
           resolved.connection.connectionId !== destConn.connectionId &&
           resolved.connection.providerKind === 'nas_smb');
 
-      const sourceAccess = this.resolveAccessForScope(sourceContextId, sourceSectionScope);
+      const sourceAccess = this.resolveSourceAccess(resolved);
       if (sourceAccess === 'none') {
-        throw new DomainError('FORBIDDEN', 'No Project access for source item');
+        throw new DomainError('FORBIDDEN', 'You do not have access to this file.');
       }
 
       const libDecision = evaluateLibraryOperationPolicy({
@@ -380,33 +462,33 @@ export class FileOperationsBroker {
           if (sourceAccess !== 'full') {
             throw new DomainError(
               'FORBIDDEN',
-              'Cross-provider Move requires Project Full Access on source to authorise deletion; use Copy instead'
+              'Full access is needed to move a file to other storage, because the original is deleted there. Copy it instead.'
             );
           }
           if (!srcProviderAuthority.canDelete) {
             throw new DomainError(
               'FORBIDDEN',
-              'Source provider delete authority is required for cross-provider Move'
+              'Your storage does not let you delete the original. Copy the file instead.'
             );
           }
           if (input.crossProviderApproved !== true) {
             throw new DomainError(
               'PRECONDITION_FAILED',
-              'Cross-provider Move requires explicit copy-verify-delete confirmation'
+              'Confirm first that the original is deleted after the copy was checked.'
             );
           }
         } else if (sourceAccess === 'view') {
-          throw new DomainError('FORBIDDEN', 'Moving a source requires Edit or Full access on source context');
+          throw new DomainError('FORBIDDEN', 'You can look at this file, but you cannot move it. Edit access is needed.');
         }
         if (!srcProviderAuthority.canDelete) {
-          throw new DomainError('FORBIDDEN', 'OS/provider move/delete permission denied on source');
+          throw new DomainError('FORBIDDEN', 'Your storage does not let you move or delete this file.');
         }
       } else if (input.operation === 'rename') {
         if (sourceAccess === 'view') {
-          throw new DomainError('FORBIDDEN', 'Rename requires Project Edit or Full Access');
+          throw new DomainError('FORBIDDEN', 'You can look at this file, but you cannot rename it. Edit access is needed.');
         }
         if (!srcProviderAuthority.canDelete) {
-          throw new DomainError('FORBIDDEN', 'OS/provider write permission denied on source');
+          throw new DomainError('FORBIDDEN', 'Your storage does not let you change this file.');
         }
       }
     } else {
@@ -455,11 +537,17 @@ export class FileOperationsBroker {
         throw new DomainError('PRECONDITION_FAILED', 'The destination folder is no longer available.');
       }
       destinationFolder = folder.fullPath;
-      if (!this.isCloudKind(destConn.providerKind)) {
-        const from = path.resolve(sourceFullPath);
-        const to = path.resolve(destinationFolder);
-        if (to === from || to.startsWith(from + path.sep)) throw new DomainError('PRECONDITION_FAILED', 'A folder cannot go inside itself.');
-        if (input.operation === 'move' && path.dirname(from) === to) throw new DomainError('PRECONDITION_FAILED', 'This item is already in that folder.');
+    }
+    if ((input.operation === 'move' || input.operation === 'copy') && !this.isCloudKind(destConn.providerKind)) {
+      const from = path.resolve(sourceFullPath);
+      const to = path.resolve(destinationFolder);
+      if (to === from || to.startsWith(from + path.sep)) throw new DomainError('PRECONDITION_FAILED', 'A folder cannot go inside itself.');
+      if (input.operation === 'move' && path.dirname(from) === to) throw new DomainError('PRECONDITION_FAILED', 'This item is already in that folder.');
+    }
+    if (sourceIsFolder && input.operation !== 'rename') {
+      if (input.collisionPolicy === 'replace') throw new DomainError('PRECONDITION_FAILED', 'Folders are not replaced. Choose Keep both.');
+      if (this.isCloudKind(destConn.providerKind) || this.isCloudKind(sourceKind!)) {
+        if (isCrossProvider || input.operation === 'copy') throw new DomainError('PRECONDITION_FAILED', 'A whole folder cannot be copied to or from cloud storage here. Open the folder and choose its files.');
       }
     }
 
@@ -567,14 +655,14 @@ export class FileOperationsBroker {
       throw new DomainError('FORBIDDEN', 'Invalid or mismatched physical-operation confirmation token');
     }
     if (pending.cancelled) {
-      throw new DomainError('CONFLICT', 'Physical operation was cancelled');
+      throw new DomainError('CONFLICT', 'This was cancelled.');
     }
     if (pending.executed) {
-      throw new DomainError('CONFLICT', 'Physical operation confirmation has already been consumed');
+      throw new DomainError('CONFLICT', 'This was done already.');
     }
     if (Date.now() > pending.expiresAtMs) {
       pending.state = transitionPhysicalOpState(pending.state, 'failed_precondition');
-      throw new DomainError('PRECONDITION_FAILED', 'Physical operation confirmation expired');
+      throw new DomainError('PRECONDITION_FAILED', 'This took too long. Try again.');
     }
 
     // CRITICAL §14 & §16: Pre-execution revalidation immediately before storage mutation
@@ -594,7 +682,7 @@ export class FileOperationsBroker {
     if (lease && !leaseStatus.valid) {
       pending.state = transitionPhysicalOpState(pending.state, 'blocked');
       this.persistOpTransition(pending, `Lease invalid at execution boundary: ${leaseStatus.reason}`);
-      throw new DomainError('FORBIDDEN', 'Offline lease expired before physical execution');
+      throw new DomainError('FORBIDDEN', 'You have been offline too long. Connect once, then try again.');
     }
 
     const destConn = this.registry.getConnection(pending.input.destinationConnectionId);
@@ -636,14 +724,11 @@ export class FileOperationsBroker {
 
       if (resolved.fullPath !== pending.sourceFullPath) {
         pending.state = transitionPhysicalOpState(pending.state, 'blocked');
-        this.persistOpTransition(pending, 'Source identity relocated after prepare; re-prepare required');
-        throw new DomainError('CONFLICT', 'Source path changed after prepare; please retry');
+        this.persistOpTransition(pending, 'The file was moved meanwhile. Try again.');
+        throw new DomainError('CONFLICT', 'The file was moved meanwhile. Try again.');
       }
 
-      const sourceAccess = this.resolveAccessForScope(
-        resolved.connection.contextId,
-        resolved.connection.sectionScope
-      );
+      const sourceAccess = this.resolveSourceAccess(resolved);
       const srcAdapter = this.createAdapterForConnection(
         resolved.connection.connectionId,
         resolved.connection.providerKind
@@ -704,7 +789,7 @@ export class FileOperationsBroker {
         this.persistOpTransition(pending, 'Source permission revoked or downgraded after prepare');
         throw new DomainError(
           'FORBIDDEN',
-          'Pre-execution revalidation denied: source access revoked or insufficient'
+          'You no longer have the access this needs.'
         );
       }
     }
@@ -757,7 +842,7 @@ export class FileOperationsBroker {
               destinationPath: destDirForExec,
               verifiedSha256Match: true,
               sourceStillExists: true,
-              message: 'Skipped cross-provider transfer due to collision'
+              message: 'A file with this name is there already, so nothing was changed.'
             };
             resolvedTargetName = '';
           } else if (pending.input.collisionPolicy === 'keep_both') {
@@ -788,7 +873,7 @@ export class FileOperationsBroker {
               destinationPath: candidatePath,
               verifiedSha256Match: true,
               sourceStillExists: true,
-              message: 'Skipped cross-provider transfer due to collision'
+              message: 'A file with this name is there already, so nothing was changed.'
             };
             resolvedTargetName = '';
           } else if (pending.input.collisionPolicy === 'keep_both') {
@@ -857,7 +942,7 @@ export class FileOperationsBroker {
             state: 'partial_requires_review',
             verifiedSha256Match: false,
             sourceStillExists: true,
-            message: err instanceof Error ? err.message : 'Cross-provider transfer requires review'
+            message: err instanceof Error ? err.message : 'It could not be finished. Check both places before you try again.'
           };
         }
       }
@@ -937,10 +1022,13 @@ export class FileOperationsBroker {
         await this.registry.observeConnection(pending.sourceConnectionId).catch(() => undefined);
       }
       await this.registry.observeConnection(pending.input.destinationConnectionId).catch(() => undefined);
+      if (pending.input.operation === 'delete_from_storage') await this.registry.forgetDeleted(pending.input.sourceIdentityId);
     }
+    const made = finalState === 'confirmed' && outcome.destinationPath ? this.registry.findByPath(pending.input.destinationConnectionId, outcome.destinationPath) : undefined;
 
     return {
       preparedActionId,
+      ...(made ? { destinationIdentityId: made.physicalIdentityId, destinationInclusionId: made.inclusionId } : {}),
       state: finalState,
       verifiedIdentityMatch: outcome.verifiedSha256Match,
       reconciliationRequired: finalState === 'partial_requires_review' || finalState === 'uncertain',

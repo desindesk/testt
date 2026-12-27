@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseService, TestHmacIdentityAdapter, createConfiguredNestApp } from '@cwos/api';
 import { OutboxWorkerProcessor, type TransactionalEmailMessage } from '@cwos/worker';
 import { MaintenanceService } from '../../apps/api/src/modules/maintenance/maintenance.module';
@@ -137,6 +137,42 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
     await invokeNestHttp(app, `${path}/accepted`, { method: 'POST' });
     expect((await list(owner)).map((i) => i.participants.find((p: { kind: string }) => p.kind === 'external').rsvpStatus)).toEqual(['accepted', 'accepted', 'accepted']);
 
+    // An answer pressed in a mail program comes back as an email to an address of this guest alone.
+    const answers = async () => [...new Set((await list(owner)).map((i) => i.participants.find((p: { kind: string }) => p.kind === 'external').rsvpStatus))];
+    const secret = 'a-secret-that-is-long-enough-1';
+    vi.stubEnv('EMAIL_REPLY_DOMAIN', 'reply.studio.test');
+    vi.stubEnv('EMAIL_REPLY_SECRET', secret);
+    const first = (await list(owner))[0];
+    await owner.call('PATCH', `/v1/schedule/${first.id}`, { expectedRevision: first.rowRevision, location: 'Studio', recurrenceScope: 'entire_series' });
+    await owner.call('POST', `/v1/schedule/${first.id}/send`, { recurrenceScope: 'entire_series' });
+    await worker.processNextBatch(db, 50);
+    const ics = sent.filter((m) => m.to === 'client@outside.test').at(-1)!.attachments![0]!.content.replace(/\r\n /g, '');
+    const address = /ORGANIZER[^:]*:mailto:(\S+)/.exec(ics)![1]!, sequence = Number(/SEQUENCE:(\d+)/.exec(ics)![1]);
+    expect(address).toMatch(/^rsvp-[0-9a-f]{32}-[0-9a-f]{24}@reply\.studio\.test$/);
+    const reply = async (over: { from?: string; attendee?: string; to?: string; password?: string; answer?: string; sequence?: number; method?: string; date?: string } = {}) => {
+      const file = ['BEGIN:VCALENDAR', `METHOD:${over.method ?? 'REPLY'}`, 'BEGIN:VEVENT', `SEQUENCE:${over.sequence ?? sequence}`, ...(over.date ? [`RECURRENCE-ID:${over.date}`] : []), `ATTENDEE;PARTSTAT=${over.answer ?? 'DECLINED'};CN=Asha`, ` Client:mailto:${over.attendee ?? 'client@outside.test'}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      const res = await invokeNestHttp(app, '/v1/public/email-replies', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Basic ${Buffer.from(`mail:${over.password ?? secret}`).toString('base64')}` },
+        body: JSON.stringify({ FromFull: { Email: over.from ?? 'Client@Outside.test' }, OriginalRecipient: (over.to ?? address).toUpperCase(), Subject: 'Declined', Attachments: [{ Name: 'invite.ics', ContentType: 'text/calendar', Content: Buffer.from(file).toString('base64') }] })
+      });
+      return { status: res.status, body: await res.json() };
+    };
+    expect((await reply({ password: 'wrong' })).status).toBe(401);
+    // A forwarded invitation, a changed address, an older message and an ordinary email answer nothing.
+    for (const over of [{ from: 'friend@outside.test' }, { attendee: 'friend@outside.test' }, { to: address.replace(/-[0-9a-f]{24}@/, `-${'0'.repeat(24)}@`) }, { sequence: sequence - 1 }, { method: 'REQUEST' }, { answer: 'NEEDS-ACTION' }])
+      expect(await reply(over)).toEqual({ status: 200, body: { answered: false } });
+    expect(await answers()).toEqual(['accepted']);
+    expect(await reply()).toEqual({ status: 200, body: { answered: true } });
+    expect(await answers()).toEqual(['declined']);
+    // One date of the series: the moment the mail program names is a day in the time zone of the item.
+    await db.query(`UPDATE continuity_schedule_items SET timezone = 'Asia/Kolkata' WHERE series_id = (SELECT series_id FROM continuity_schedule_items WHERE id = $1)`, [first.id]);
+    const second = (await list(owner))[1];
+    const dayBefore = new Date(Date.parse(`${second.occurrenceDate ?? second.startsAt.slice(0, 10)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10).replaceAll('-', '');
+    expect(await reply({ answer: 'TENTATIVE', date: `${dayBefore}T213000Z` })).toEqual({ status: 200, body: { answered: true } });
+    expect((await list(owner)).map((i) => i.participants.find((p: { kind: string }) => p.kind === 'external').rsvpStatus)).toEqual(['declined', 'tentative', 'declined']);
+    expect((await reply({ date: '20200101T090000Z' })).body).toEqual({ answered: false });
+    vi.unstubAllEnvs();
+
     // A Team member's own answer does not keep them once they leave the Team.
     const mine = (await list(teamMate))[0];
     expect((await teamMate.call('PUT', `/v1/schedule/${mine.id}/rsvp`, { rsvpStatus: 'accepted' })).status).toBe(200);
@@ -254,6 +290,47 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
     expect(titles).not.toContain('Reminder: Order glass');
   });
 
+  it('reminds other people who can open the record, and tells the people named in Minutes', async () => {
+    const owner = await seed('host'), mira = await seed('mira', owner.orgId), dev = await seed('dev', owner.orgId);
+    const service = app.get(RemindersService);
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const meetingId = (await owner.call('POST', '/v1/schedule', event({ itemKind: 'meeting', title: 'Kitchen review', participants: [{ kind: 'member', membershipId: mira.membershipId, role: 'required' }] }))).body.item.id as string;
+    const remind = (who: Actor, ids: string[]) => who.call('POST', `/v1/schedule/${meetingId}/reminders`, { reminderKind: 'fixed', remindAt: at(1), forMembershipIds: ids });
+    // Not invited yet, so nobody else can open it.
+    expect((await owner.call('GET', `/v1/schedule/${meetingId}/people`)).body.members).toEqual([]);
+    expect((await remind(owner, [mira.membershipId])).status).toBe(422);
+    expect((await owner.call('POST', `/v1/schedule/${meetingId}/send`, { operationId: crypto.randomUUID() })).status).toBe(201);
+    expect((await owner.call('GET', `/v1/schedule/${meetingId}/people`)).body.members).toEqual([{ membershipId: mira.membershipId, displayName: 'mira' }]);
+    expect((await remind(owner, ['me', mira.membershipId])).status).toBe(201);
+    expect((await remind(owner, [dev.membershipId])).status).toBe(422);
+    expect((await remind(mira, [owner.membershipId])).status).toBe(403);
+    const seen = async (who: Actor) => ((await who.call('GET', `/v1/schedule/${meetingId}`)).body.reminders as Json[]).map((r) => [r.forName, r.setByName]);
+    expect(await seen(owner)).toEqual(expect.arrayContaining([[null, null], ['mira', null]]));
+    expect(await seen(mira)).toEqual([[null, 'host']]);
+    await service.dispatchDueReminders(at(2));
+    expect(await notices(mira)).toEqual(expect.arrayContaining([expect.objectContaining({ title: 'Reminder: Kitchen review', body: expect.stringContaining('Set by host') })]));
+
+    let revision = 1;
+    const write = async (contentHtml: string, ids: string[]) => {
+      const saved = await owner.call('PATCH', `/v1/meetings/${meetingId}/content`, { docKind: 'minutes', contentHtml, expectedRevision: revision, mentionMembershipIds: ids });
+      expect(saved.status).toBe(200);
+      revision = saved.body.revision;
+    };
+    const named = async (who: Actor) => (await notices(who)).filter((n) => n.category === 'meeting_mention');
+    await write('<p>@mira checks the tiles</p>', [mira.membershipId, dev.membershipId]);
+    await write('<p>@mira checks the tiles today</p>', [mira.membershipId]);
+    expect(await named(mira)).toEqual([expect.objectContaining({ title: 'host mentioned you', body: 'In the Minutes of Kitchen review' })]);
+    expect(await named(dev)).toEqual([]);
+
+    const taskId = (await owner.call('POST', '/v1/tasks', { title: 'Order tiles', assigneeMembershipIds: [mira.membershipId] })).body.task.id as string;
+    const taskFor = (ids: string[]) => owner.call('POST', `/v1/tasks/${taskId}/reminders`, { reminderKind: 'fixed', remindAt: at(3), forMembershipIds: ids });
+    expect((await taskFor([dev.membershipId])).status).toBe(422);
+    expect((await taskFor([mira.membershipId])).status).toBe(201);
+    const mine = (await mira.call('GET', `/v1/tasks/${taskId}`)).body.reminders as Json[];
+    expect(mine).toEqual([expect.objectContaining({ setByName: 'host', forName: null })]);
+    expect((await mira.call('POST', `/v1/tasks/${taskId}/reminders/${mine[0].id}/dismiss`)).status).toBe(201);
+  });
+
   it('warns before the trial ends, makes the Organisation read-only at the end, and finishes a deletion after 30 days', async () => {
     const owner = await seed('trial');
     const member = await seed('trialmember', owner.orgId);
@@ -279,5 +356,58 @@ describe('Repeating items, invitations, Trash, reminders and deadlines', () => {
       expect((await db.query(`SELECT 1 FROM ${table} WHERE org_id <> $1 LIMIT 1`, [owner.orgId])).rows, table).toHaveLength(1);
     }
     expect((await member.call('POST', '/v1/orgs', { displayName: 'A new start' })).status).toBe(201);
+  });
+
+  it('keeps a read-only Organisation for 90 days with notices, and then for 30 more days in which it can come back', async () => {
+    const owner = await seed('retained');
+    const maintenance = app.get(MaintenanceService);
+    const state = async () => (await db.query<{ lifecycle: string }>(`SELECT lifecycle FROM organisations WHERE id = $1`, [owner.orgId])).rows[0]!.lifecycle;
+    const titles = async () => (await notices(owner)).map((n) => n.title).filter((t) => t.includes('delete'));
+    await db.query(`UPDATE organisations SET entitlement_verified_through = now() WHERE id = $1`, [owner.orgId]);
+    await maintenance.runHourly();
+    expect(await state()).toBe('restricted');
+    const ends = (await owner.call('GET', '/v1/billing/status')).body.retentionEndsAt as string;
+    expect(Date.parse(ends)).toBeGreaterThan(Date.now() + 89 * 86_400_000);
+    const before = (days: number) => maintenance.runHourly(new Date(Date.parse(ends) - days * 86_400_000).toISOString());
+    await before(31);
+    expect(await titles()).toEqual([]);
+    for (const days of [29, 28, 13, 0.5]) await before(days);
+    expect(await titles()).toHaveLength(3);
+    expect(await state()).toBe('restricted');
+    await before(-0.1);
+    expect(await state()).toBe('pending_deletion');
+    expect(await titles()).toContain('Your Organisation is being deleted');
+    // Coming back does not make an ended trial paid, and the 90 days start again.
+    expect((await owner.call('POST', `/v1/orgs/${owner.orgId}/settings/recover-organisation`)).body.lifecycle).toBe('restricted');
+    expect(Date.parse((await owner.call('GET', '/v1/billing/status')).body.retentionEndsAt)).toBeGreaterThan(Date.now() + 89 * 86_400_000);
+  });
+
+  it('empties a Project from Trash after 30 days with everything in it, and refuses to restore it from then on', async () => {
+    const owner = await seed('emptied');
+    const make = async (name: string) => {
+      expect((await owner.call('POST', '/v1/projects', { name, idempotencyKey: crypto.randomUUID() })).status).toBe(201);
+      return (await db.query<{ id: string }>(`SELECT id FROM projects WHERE name = $1`, [name])).rows[0]!.id;
+    };
+    const id = await make('Old House'), kept = await make('New House');
+    for (const projectId of [id, kept]) {
+      await owner.call('POST', '/v1/tasks', { title: `Task ${projectId}`, projectId });
+      await owner.call('POST', '/v1/schedule', event({ title: `Walk ${projectId}`, projectId }));
+      expect((await owner.call('POST', `/v1/projects/${projectId}/notes`, { title: 'Secret note', content: '<p>x</p>' })).status).toBe(201);
+      const conn = (await owner.call('POST', '/v1/sources', { providerKind: 'local_fs', displayName: `Folder ${projectId}`, scopeOwnership: 'organisation', providerAccountRef: 'device', deviceId: crypto.randomUUID() })).body.connectionId;
+      expect((await owner.call('POST', '/v1/sources/inclusions', { connectionId: conn, projectId, sectionScope: 'work_space', localIdentityId: crypto.randomUUID(), isFolderRoot: true, isDirectory: true, relativePath: '', displayNameSnapshot: 'House' })).status).toBe(201);
+    }
+    expect((await owner.call('POST', `/v1/projects/${id}/trash`)).status).toBe(201);
+    const maintenance = app.get(MaintenanceService);
+    await maintenance.runHourly(new Date(Date.now() + 29 * 86_400_000).toISOString());
+    expect((await db.query(`SELECT 1 FROM projects WHERE id = $1`, [id])).rows).toHaveLength(1);
+    await db.query(`UPDATE projects SET trashed_at = now() - interval '31 days' WHERE id = $1`, [id]);
+    expect((await owner.call('POST', `/v1/projects/${id}/restore`)).status).toBe(409);
+    await maintenance.runHourly();
+    const left = async (projectId: string) => Promise.all(['projects WHERE id', 'project_notes WHERE project_id', 'continuity_task_records WHERE project_id', 'continuity_schedule_items WHERE project_id', 'source_inclusions WHERE project_id']
+      .map(async (from) => (await db.query(`SELECT 1 FROM ${from} = $1`, [projectId])).rows.length));
+    expect(await left(id)).toEqual([0, 0, 0, 0, 0]);
+    expect(await left(kept)).toEqual([1, 1, 1, 1, 1]);
+    expect((await db.query<{ display_name: string }>(`SELECT display_name FROM storage_connections WHERE display_name LIKE 'Folder %'`)).rows.map((r) => r.display_name)).toEqual([`Folder ${kept}`]);
+    expect((await db.query(`SELECT 1 FROM sync_change_log WHERE delta_payload::text LIKE '%Old House%'`)).rows).toEqual([]);
   });
 });

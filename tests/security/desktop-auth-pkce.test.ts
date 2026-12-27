@@ -232,6 +232,20 @@ describe('Electron Main-Process PKCE Auth, Callback Security & Sign-Out Lock (§
       /OS secure storage is unavailable/
     );
 
+    // 8. A session that ran out gives no access to the server. It still says whose work is here, until someone signs out.
+    await signupAuth.refreshBackendMembership(signupAuth.getActiveSessionForMainProcess()!.sessionToken, null, { emailVerified: true });
+    nowMs = Date.parse(signupAuth.getSanitizedAuthState().expiresAt!) + 1000;
+    const later = new DesktopAuthService({
+      storageDirectory: tmpDir, safeStorage, openExternalUrl: async () => undefined, backendClient: mockBackend, onLockLocalWorkspace: () => undefined,
+      protocolRedirectUri: 'creativeworkos://auth/callback', nowMs: () => nowMs
+    });
+    expect(later.getActiveSessionForMainProcess()).toBeNull();
+    expect(later.getSanitizedAuthState()).toMatchObject({ status: 'expired', authenticated: false, emailVerified: true });
+    expect(later.getKnownIdentity()).toMatchObject({ accountId: later.getSanitizedAuthState().accountId });
+    expect(later.getKnownIdentity()).not.toHaveProperty('sessionToken');
+    await later.signOut();
+    expect(later.getKnownIdentity()).toBeNull();
+
     store.close();
     await fs.rm(tmpDir, { recursive: true, force: true });
   });

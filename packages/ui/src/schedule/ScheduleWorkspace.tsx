@@ -1,7 +1,13 @@
+import { useProvideHeaderSearch } from '../shell/headerSearch';
+import { PageHead, TrashButton } from '../components/PageHead';
 import { useItemDrag } from '../components/useItemDrag';
-import { formatDate, localDateTime } from '../components/dateTime';
-import { ToastUndoBanner } from '../components/StructureAndForms';
-import { useWorkspaceShortcut, workspaceShortcutLabel } from '../components/workspaceShortcuts';
+import { formatDateTime, localDateTime } from '../components/dateTime';
+import { ChevronLeft, ChevronRight, RepeatIcon, WarningIcon } from '../components/Icons';
+import { PopoverMenu } from '../components/Overlays';
+import { showToast } from '../components/Toast';
+import { useRemembered } from '../components/useRemembered';
+import { ViewPanel, ViewSelect } from '../components/ViewPanel';
+import { useWorkspaceShortcut } from '../components/workspaceShortcuts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_SCHEDULE_VIEW_PREFERENCES,
@@ -12,6 +18,7 @@ import {
   ScheduleTabMode,
   ScheduleViewPreferences,
   buildCalendarMonthGrid,
+  computeProjectScheduleOrientation,
   detectPersonScheduleConflicts,
   formatCalendarRangeLabel,
   navigateCalendarCursor,
@@ -19,13 +26,13 @@ import {
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
+import { EmptyState, SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { Checkbox, Select, Button as AntButton } from 'antd';
+import { Checkbox, Popover, Button as AntButton } from 'antd';
 import { RemindersPanel, type ReminderActions } from './RemindersPanel';
-import { ScheduleEditor } from './ScheduleEditor';
+import { ScheduleEditor, VIEWER_ZONE } from './ScheduleEditor';
 import { RecentlyDeletedDialog, ScheduleActionDialog, type PendingAction } from './ScheduleDialogs';
-import { ScheduleItemDetails } from './ScheduleItemDetails';
+import { dayHeading, ScheduleItemDetails } from './ScheduleItemDetails';
 import { messageOf, repeats, type ScheduleItemActions, type SchedulePeople } from './scheduleActions';
 
 export interface ScheduleProjectOption {
@@ -43,7 +50,6 @@ export interface ScheduleWorkspaceProps {
   actorRole: OrganisationRole;
   canCreate: boolean;
   isRestricted: boolean;
-  orientationSummary?: string;
   items: ScheduleItemSummary[];
   preferences: ScheduleViewPreferences;
   people: SchedulePeople;
@@ -51,21 +57,33 @@ export interface ScheduleWorkspaceProps {
   actions: ScheduleItemActions;
   onUpdatePreferences: (patch: Partial<ScheduleViewPreferences>) => Promise<void>;
   onOpenInMeetings?: (meetingId: string) => void;
+  onCopyLink: (itemId: string) => void;
   onAddToBoard: (item: ScheduleItemSummary) => void;
   reminders: { overdue: ReminderOccurrenceView[]; upcoming: ReminderOccurrenceView[]; past: ReminderOccurrenceView[] };
   reminderActions: ReminderActions;
-  /** Opens this item when the page is reached from a link, a search result or a reminder. */
   activeTab: ScheduleTabMode;
   onTabChange: (tab: ScheduleTabMode) => void;
-  openItemId?: string | null;
-  onOpenItemHandled?: () => void;
+  /** The open item, from the address. */
+  openItemId: string | null;
+  onOpenItem: (itemId: string | null) => void;
 }
 
-const HOUR_PX = 42;
+const HOUR_PX = 54;
+/** Whole lines of a title that fit into a block of this height, above the line with the time. */
+const titleLines = (height: number) => Math.max(1, Math.floor((height - 20) / 15));
+/** Two items fit beside each other in a day. With more, the others wait behind a “+2” button (UX-126). */
+const MORE_PX = 26;
+const shownLanes = (lanes: number) => Math.min(lanes, 2);
 /** Calendar cells are keyed by date only, so the cursor is the viewer's local date held at UTC midnight. */
 const todayCursor = () => new Date(`${localDateTime(Date.now()).slice(0, 10)}T00:00:00Z`);
 const ZONE_LABEL = new Intl.DateTimeFormat('en-GB', { timeZoneName: 'short' }).formatToParts(new Date()).find((part) => part.type === 'timeZoneName')?.value ?? '';
-
+/** Browsers still give a few places their former name. */
+const FORMER_NAMES: Record<string, string> = { Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Rangoon: 'Yangon', Saigon: 'Ho Chi Minh City' };
+/** "Kolkata time" rather than "GMT+5:30". A zone without a place keeps its short name. */
+export const placeTime = (zone: string, short: string) => {
+  const place = zone.includes('/') && !zone.startsWith('Etc/') ? zone.split('/').at(-1)!.replaceAll('_', ' ') : '';
+  return place ? `${FORMER_NAMES[place] ?? place} time` : short;
+};
 function startOfWeekUtc(date: Date): Date {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   const day = d.getUTCDay();
@@ -83,7 +101,6 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   actorRole,
   canCreate,
   isRestricted,
-  orientationSummary,
   items: storedItems,
   preferences,
   people,
@@ -92,12 +109,13 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   onUpdatePreferences,
   onOpenInMeetings,
   onAddToBoard,
+  onCopyLink,
   reminders,
   reminderActions,
   activeTab,
   onTabChange: setActiveTab,
-  openItemId,
-  onOpenItemHandled
+  openItemId: selectedItemId,
+  onOpenItem
 }) => {
   const { members, teams } = people;
   // Stored instants are UTC. Everything below reads the viewer's wall-clock time from these strings.
@@ -106,32 +124,44 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
     [storedItems]
   );
   const prefs = preferences ?? DEFAULT_SCHEDULE_VIEW_PREFERENCES;
-  const [cursorDate, setCursorDate] = useState<Date>(todayCursor);
-  const [typeFilter, setTypeFilter] = useState<'all' | ScheduleItemKind>('all');
-  const [projectFilter, setProjectFilter] = useState<string>('');
-  const [participantFilter, setParticipantFilter] = useState<string>('');
+  const place = `schedule:${currentProjectId ?? 'my_work'}`;
+  const [cursorDate, setCursorDate] = useRemembered<Date>(`${place}:date`, todayCursor);
+  const [typeFilter, setTypeFilter] = useRemembered<'all' | ScheduleItemKind>(`${place}:type`, 'all');
+  const [projectFilter, setProjectFilter] = useRemembered(`${place}:project`, '');
+  const [participantFilter, setParticipantFilter] = useRemembered(`${place}:person`, '');
   const [expandedMonthDays, setExpandedMonthDays] = useState<Record<string, boolean>>({});
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const [creating, setCreating] = useState<{ kind: ScheduleItemKind; start: string; end: string } | null>(null);
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [creatingReminder, setCreatingReminder] = useState(false);
   const [deletedOpen, setDeletedOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
-  const [notice, setNotice] = useState<{ text: string; undo?: () => Promise<void> } | null>(null);
-  const select = (id: string | null) => { setCreating(null); setEditing(false); setSelectedItemId(id); };
+  const select = (id: string | null) => { setCreating(null); setEditing(false); onOpenItem(id); };
+  const [query, setQuery] = useState('');
+  const wanted = query.trim().toLowerCase();
+  /** From the results of a search the calendar goes to the day of what was chosen. */
+  const openFound = (item: ScheduleItemSummary) => {
+    if (query) setCursorDate(new Date(`${item.allDayStartDate ?? item.startsAt.slice(0, 10)}T00:00:00Z`));
+    setQuery('');
+    select(item.id);
+  };
+  const notify = (text: string, undo?: () => Promise<void>) =>
+    showToast(text, undo ? () => undo().catch((error: unknown) => setErrorBanner(messageOf(error, 'It could not be undone.'))) : undefined);
+  const orientationSummary = computeProjectScheduleOrientation(storedItems, new Date().toISOString(), formatDateTime);
 
+  const shownItem = useRef<string | null>(null);
   useEffect(() => {
-    const target = openItemId ? storedItems.find((item) => item.id === openItemId) : null;
-    if (!target) return;
+    if (!selectedItemId) shownItem.current = null;
+    const target = selectedItemId ? storedItems.find((item) => item.id === selectedItemId) : null;
+    // Once per opening, so the person can then look at another week with the panel open.
+    if (!target || shownItem.current === target.id) return;
+    shownItem.current = target.id;
     setActiveTab('calendar');
     setCursorDate(new Date(`${target.allDayStartDate ?? localDateTime(target.startsAt).slice(0, 10)}T00:00:00Z`));
     setCreating(null);
     setEditing(false);
-    setSelectedItemId(target.id);
-    onOpenItemHandled?.();
-  }, [openItemId, storedItems, onOpenItemHandled, setActiveTab]);
+  }, [selectedItemId, storedItems, setActiveTab, setCursorDate]);
 
   const openNewReminder = () => {
     setActiveTab('reminders');
@@ -159,6 +189,15 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
     });
   }, [items, prefs.showCancelled, prefs.hideDeclined, typeFilter, scope, projectFilter, participantFilter]);
 
+  useProvideHeaderSearch({ label: 'Search Schedule', testId: 'schedule-search', value: query, onChange: setQuery });
+  const fits = (...words: Array<string | null | undefined>) => words.filter(Boolean).join(' ').toLowerCase().includes(wanted);
+  /** What is searched for, whatever the day. What is still to come stands first, then the past, the latest first. */
+  const foundItems = useMemo(() => (wanted ? visibleItems.filter((item) => fits(item.title, item.location, item.permissions.canSeeProjectRelationship ? item.projectName : null)) : visibleItems), [visibleItems, wanted]);
+  const shownReminders = useMemo(() => {
+    const of = (list: typeof reminders.upcoming) => (wanted ? list.filter((r) => fits(r.description)) : list);
+    return { overdue: of(reminders.overdue), upcoming: of(reminders.upcoming), past: of(reminders.past) };
+  }, [reminders, wanted]);
+
   const conflictMap = useMemo(() => detectPersonScheduleConflicts(visibleItems), [visibleItems]);
   // The panel works with the stored record. Only the calendar needs local times.
   const selectedItem = storedItems.find((i) => i.id === selectedItemId) ?? null;
@@ -176,14 +215,14 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
       setErrorBanner(null);
       await actions.update(item.id, { ...patch(next.start, next.end), expectedRevision: original.rowRevision, recurrenceScope });
       const before = item.isAllDay ? { start: `${item.allDayStartDate}T09:00`, end: `${item.allDayEndDate ?? item.allDayStartDate}T10:00` } : { start: item.startsAt, end: item.endsAt };
-      setNotice({
-        text: `Moved "${item.title}". Nobody was told yet.`.replace(' Nobody was told yet.', original.participants.length ? ' Nobody was told yet.' : ''),
+      notify(
+        `Moved "${item.title}". Nobody was told yet.`.replace(' Nobody was told yet.', original.participants.length ? ' Nobody was told yet.' : ''),
         // Only a single item can be put back with certainty.
-        undo: repeats(original) ? undefined : async () => {
+        repeats(original) ? undefined : async () => {
           const now = latestItems.current.find((i) => i.id === item.id);
           if (now) await actions.update(item.id, { ...patch(before.start, before.end), expectedRevision: now.rowRevision });
         }
-      });
+      );
     };
     if (repeats(original)) setPendingAction({ title: `Move ${item.title}`, confirmLabel: 'Move', repeating: true, kind: item.itemKind, run });
     else run('this').catch((error: unknown) => setErrorBanner(messageOf(error, 'The item could not be moved.')));
@@ -242,7 +281,10 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
   useWorkspaceShortcut('createEvent', canQuickCreate, () => openNewPopover('event'));
   useWorkspaceShortcut('createReminder', canQuickCreate, openNewReminder);
 
-  const todayIso = useMemo(() => localDateTime(Date.now()).slice(0, 10), []);
+  // Read once a minute, so the line in Week moves and a page left open overnight knows the new day.
+  const [now, setNow] = useState(() => localDateTime(Date.now()));
+  useEffect(() => { const timer = window.setInterval(() => setNow(localDateTime(Date.now())), 60_000); return () => window.clearInterval(timer); }, []);
+  const todayIso = now.slice(0, 10);
 
   const weekDays = useMemo(() => {
     const start = startOfWeekUtc(cursorDate);
@@ -275,6 +317,17 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
     return [day, segments] as const;
   })), [visibleItems, weekDays]);
 
+  const weekOverflow = useMemo(() => new Map([...weekSegments].map(([day, segments]) => {
+    const groups: Array<{ from: number; to: number; items: typeof segments }> = [];
+    for (const segment of segments) {
+      if (segment.lane < shownLanes(segment.lanes)) continue;
+      const open = groups.find((group) => segment.from < group.to);
+      if (open) { open.items.push(segment); open.to = Math.max(open.to, segment.to); }
+      else groups.push({ from: segment.from, to: segment.to, items: [segment] });
+    }
+    return [day, groups] as const;
+  })), [weekSegments]);
+
   const weekHours = useMemo(() => {
     const all = [...weekSegments.values()].flat();
     const first = Math.min(8, ...all.map((s) => Math.floor(s.from / 60)));
@@ -287,6 +340,8 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
     [cursorDate, todayIso]
   );
 
+  const shownDays = prefs.calendarView === 'week' ? weekDays : prefs.calendarView === 'month' ? monthGrid.weeks.flat().filter((cell) => cell.isCurrentMonth).map((cell) => cell.dateIso) : null;
+
   const rangeLabel = useMemo(
     () => formatCalendarRangeLabel(cursorDate, prefs.calendarView, weekDays),
     [cursorDate, prefs.calendarView, weekDays]
@@ -294,13 +349,13 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
 
   const agendaGroups = useMemo(() => {
     const map = new Map<string, ScheduleItemSummary[]>();
-    for (const item of visibleItems) {
+    for (const item of foundItems) {
       const day = item.allDayStartDate ?? item.startsAt.slice(0, 10);
       if (!map.has(day)) map.set(day, []);
       map.get(day)!.push(item);
     }
     return Array.from(map.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => (wanted && (a < todayIso || b < todayIso) ? b.localeCompare(a) : a.localeCompare(b)))
       .map(([date, list]) => ({
         date,
         items: list.sort((a, b) => {
@@ -309,88 +364,95 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
           return a.startsAt.localeCompare(b.startsAt);
         })
       }));
-  }, [visibleItems]);
+  }, [foundItems, wanted, todayIso]);
 
-  const openNewPopover = (kind: ScheduleItemKind, date?: string, hour?: number) => {
+  /** Hours of one day that are being marked with the mouse for something new. */
+  const [drawn, setDrawn] = useState<{ day: string; from: number; to: number } | null>(null);
+  useEffect(() => {
+    if (!drawn) return;
+    const drop = () => setDrawn(null);
+    window.addEventListener('pointerup', drop);
+    return () => window.removeEventListener('pointerup', drop);
+  }, [drawn]);
+  const openNewPopover = (kind: ScheduleItemKind, date?: string, hour?: number, hours = 1) => {
     setErrorBanner(null);
-    setSelectedItemId(null);
+    onOpenItem(null);
     setActiveTab('calendar');
     // The next whole hour when no slot was chosen, and never past the end of the chosen day.
     const start = date ? `${date}T${String(hour ?? 9).padStart(2, '0')}:00` : wall(`${localDateTime(Date.now()).slice(0, 13)}:00`, 60);
-    setCreating({ kind, start, end: wall(start, 60) });
+    setCreating({ kind, start, end: wall(start, hours * 60) });
   };
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      {/* Header + Calendar / Reminders Tabs */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
-            {scope === 'project' ? 'Project Schedule' : 'Schedule'}
-          </h1>
-          {scope === 'project' && activeTab === 'calendar' && orientationSummary ? (
-            <p
-              data-testid="project-schedule-orientation"
-              style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--cw-text-secondary)' }}
-            >
-              {orientationSummary}
-            </p>
+      <PageHead level={scope === 'project' ? 2 : 1} title={scope === 'project' ? 'Project Schedule' : 'Schedule'} noteTestId={scope === 'project' ? 'project-schedule-orientation' : undefined}
+        about={scope === 'project' ? 'project_project_schedule' : 'schedule'} note={scope === 'project' && activeTab === 'calendar' ? orientationSummary : null}
+        tools={<>
+          {canCreate && !isRestricted ? (
+            <PopoverMenu triggerLabel="+ New" triggerVariant="primary" ariaLabel="New Event, Meeting or Reminder" triggerTestId="schedule-new" menuWidth={270} items={[
+              { id: 'event', label: 'Event', note: 'Something at a time, such as a site visit', onSelect: () => openNewPopover('event') },
+              { id: 'meeting', label: 'Meeting', note: 'With people, an agenda and minutes', onSelect: () => openNewPopover('meeting') },
+              { id: 'reminder', label: 'Reminder', note: 'Tells you something when the time comes', onSelect: openNewReminder }
+            ]} />
           ) : null}
-        </div>
-
-        <SegmentedControl
-          ariaLabel="Schedule tabs"
-          value={activeTab}
-          onChange={setActiveTab}
-          options={[
-            { id: 'calendar', label: 'Calendar' },
-            { id: 'reminders', label: 'Reminders' }
-          ]}
-        />
-      </div>
-
-      {activeTab === 'reminders' ? (
-        <RemindersPanel
-          reminders={reminders} loadState={loadState} onReload={onReload} canCreate={canCreate} isRestricted={isRestricted} people={people} projects={projects}
-          fixedProjectId={scope === 'project' ? (currentProjectId ?? null) : null} actions={reminderActions} creating={creatingReminder} onCreatingChange={setCreatingReminder}
-        />
-      ) : (
-        <>
-          {/* Calendar Toolbar: Today · Prev/Next · Range · Month/Week/Agenda · Filters · + New */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '13px' }}>
+          {activeTab === 'calendar' ? (
+            <>
+              <ViewPanel label="Filter" ariaLabel="Calendar filters" testId="schedule-filter"
+                count={[typeFilter !== 'all', scope === 'my_work' && projectFilter, participantFilter, prefs.showCancelled, prefs.hideDeclined].filter(Boolean).length}>
+                <ViewSelect label="Type" value={typeFilter} onChange={(value) => setTypeFilter(value as 'all' | ScheduleItemKind)} options={[['all', 'All types'], ['event', 'Events'], ['meeting', 'Meetings']]} />
+                {scope === 'my_work' ? (
+                  <ViewSelect label="Project" value={projectFilter} onChange={setProjectFilter} options={[['', 'All Projects'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
+                ) : null}
+                {members.length > 0 || teams.length > 0 ? (
+                  <ViewSelect label="Participant" value={participantFilter} onChange={setParticipantFilter}
+                    options={[['', 'Everyone'], ...members.map((m) => [m.membershipId, m.displayName] as const), ...teams.map((t) => [t.teamId, `Team: ${t.name}`] as const)]} />
+                ) : null}
+                <Checkbox checked={prefs.showCancelled} onChange={(e) => void onUpdatePreferences({ showCancelled: e.target.checked })}>Show cancelled</Checkbox>
+                <Checkbox checked={prefs.hideDeclined} onChange={(e) => void onUpdatePreferences({ hideDeclined: e.target.checked })}>Hide declined</Checkbox>
+                <Button onClick={() => { setTypeFilter('all'); setProjectFilter(''); setParticipantFilter(''); if (prefs.showCancelled || prefs.hideDeclined) void onUpdatePreferences({ showCancelled: false, hideDeclined: false }); }}>Clear filters</Button>
+              </ViewPanel>
+              <TrashButton disabled={isRestricted} onClick={() => setDeletedOpen(true)} />
+            </>
+          ) : null}
+        </>}>
+          <SegmentedControl
+            ariaLabel="Schedule tabs"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { id: 'calendar', label: 'Calendar', about: 'calendar' },
+              { id: 'reminders', label: 'Reminders', about: 'reminders' }
+            ]}
+          />
+        {activeTab === 'calendar' && !wanted ? (
+          <>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <Button
                 variant="secondary"
-                size="sm"
                 onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'today', todayCursor()))}
               >
                 Today
               </Button>
               <Button
                 variant="secondary"
-                size="sm"
                 aria-label="Previous"
                 onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'prev'))}
               >
-                ‹
+                <ChevronLeft size={14} />
               </Button>
               <Button
                 variant="secondary"
-                size="sm"
                 aria-label="Next"
                 onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'next'))}
               >
-                ›
+                <ChevronRight size={14} />
               </Button>
               <span data-testid="calendar-range-label" style={{ fontWeight: 600, marginLeft: '4px', color: 'var(--cw-text-primary)' }}>
                 {rangeLabel}
               </span>
             </div>
-
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}>
               <SegmentedControl
                 mode="group"
-                size="sm"
                 ariaLabel="Calendar view"
                 value={prefs.calendarView}
                 onChange={(mode) => void onUpdatePreferences({ calendarView: mode })}
@@ -400,124 +462,52 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                   { id: 'agenda', label: 'Agenda', testId: 'calendar-view-agenda' }
                 ]}
               />
+          </>
+        ) : null}
+      </PageHead>
 
-              <Select style={{ minWidth: 120 }}
-                aria-label="Filter by Type"
-                value={typeFilter}
-                onChange={(value: string) => setTypeFilter(value as 'all' | ScheduleItemKind)}
-              >
-                <Select.Option value="all">All types</Select.Option>
-                <Select.Option value="event">Events</Select.Option>
-                <Select.Option value="meeting">Meetings</Select.Option>
-              </Select>
-
-              {scope === 'my_work' ? (
-                <Select style={{ minWidth: 120 }}
-                  aria-label="Filter by Project"
-                  value={projectFilter}
-                  onChange={(value: string) => setProjectFilter(value)}
-                >
-                  <Select.Option value="">All Projects</Select.Option>
-                  <Select.Option value="__standalone__">Standalone</Select.Option>
-                  {projects.map((p) => (
-                    <Select.Option key={p.projectId} value={p.projectId}>
-                      {p.name}
-                    </Select.Option>
-                  ))}
-                </Select>
-              ) : null}
-
-              {members.length > 0 || teams.length > 0 ? (
-                <Select style={{ minWidth: 120 }}
-                  aria-label="Filter by Participant"
-                  value={participantFilter}
-                  onChange={(value: string) => setParticipantFilter(value)}
-                >
-                  <Select.Option value="">All Participants</Select.Option>
-                  {members.map((m) => (
-                    <Select.Option key={m.membershipId} value={m.membershipId}>
-                      {m.displayName}
-                    </Select.Option>
-                  ))}
-                  {teams.map((t) => (
-                    <Select.Option key={t.teamId} value={t.teamId}>
-                      Team: {t.name}
-                    </Select.Option>
-                  ))}
-                </Select>
-              ) : null}
-
-              <Checkbox checked={prefs.showCancelled} onChange={(e) => void onUpdatePreferences({ showCancelled: e.target.checked })} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>Show cancelled</Checkbox>
-
-              <Checkbox checked={prefs.hideDeclined} onChange={(e) => void onUpdatePreferences({ hideDeclined: e.target.checked })} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--cw-text-primary)' }}>Hide declined</Checkbox>
-
-              {canCreate && !isRestricted ? (
-                <>
-                  <Button variant="primary" size="sm" title={workspaceShortcutLabel('createEvent')} onClick={() => openNewPopover('event')}>
-                    + New Event
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => openNewPopover('meeting')}>
-                    + New Meeting
-                  </Button>
-                </>
-              ) : null}
-              <Button variant="ghost" size="sm" disabled={isRestricted} onClick={() => setDeletedOpen(true)}>Recently deleted</Button>
-            </div>
-          </div>
-
-          {notice ? (
-            <ToastUndoBanner message={notice.text} onDismiss={() => setNotice(null)} onUndo={notice.undo ? () => {
-              const undo = notice.undo!;
-              setNotice(null);
-              undo().catch((error: unknown) => setErrorBanner(messageOf(error, 'It could not be undone.')));
-            } : undefined} />
-          ) : null}
+      {activeTab === 'reminders' ? (
+        <RemindersPanel
+          reminders={shownReminders} searching={Boolean(wanted)} loadState={loadState} onReload={onReload} canCreate={canCreate} isRestricted={isRestricted} people={people} projects={projects}
+          fixedProjectId={scope === 'project' ? (currentProjectId ?? null) : null} actions={reminderActions} creating={creatingReminder} onCreatingChange={setCreatingReminder}
+        />
+      ) : (
+        <>
           {errorBanner ? (
             <SemanticBanner tone="error" announce title={errorBanner} />
           ) : null}
+          {loadState === 'ready' && !wanted && shownDays && !visibleItems.some((item) => shownDays.some((day) => scheduleItemSpansDate(item, day))) ? (
+            <p className="cw-quiet" style={{ margin: 0 }} data-testid="schedule-empty-hint">
+              Nothing is planned {prefs.calendarView === 'week' ? 'this week' : 'this month'}.{canCreate && !isRestricted ? ` Choose a ${prefs.calendarView === 'week' ? 'time' : 'day'} to add something.` : ''}
+            </p>
+          ) : null}
 
-          <div className="cw-schedule-layout">
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div>
+            <div>
               {loadState !== 'ready' ? (
                 <ListStatus state={loadState} label="Schedule" rowHeight={52} onRetry={onReload} />
-              ) : prefs.calendarView === 'agenda' ? (
+              ) : wanted || prefs.calendarView === 'agenda' ? (
                 <div data-testid="calendar-agenda-view" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {agendaGroups.length === 0 ? (
-                    <div className="cw-empty-state" style={{ textAlign: 'center', color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
-                      No scheduled Events or Meetings in this view.
-                    </div>
+                  {wanted ? <p role="status" className="cw-note">{foundItems.length ? `${foundItems.length} found. Choose one to go to its day.` : `Nothing found for “${query.trim()}”.`}</p> : null}
+                  {agendaGroups.length === 0 ? wanted ? null : (
+                    <EmptyState title="Nothing scheduled" description="Events and Meetings you can see appear here." action={canCreate && !isRestricted ? <Button variant="primary" onClick={() => openNewPopover('event')}>New Event</Button> : undefined} />
                   ) : (
                     agendaGroups.map((grp) => (
-                      <div key={grp.date} style={{ border: '1px solid var(--cw-border-subtle)', borderRadius: 'var(--cw-radius-md)', padding: '10px 12px', background: 'var(--cw-bg-surface)' }}>
-                        <h2 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 600, color: 'var(--cw-text-strong)' }}>
-                          {formatDate(grp.date)}
+                      <div key={grp.date} className="cw-list-part">
+                        <h2>
+                          {dayHeading(grp.date, todayIso)}
                         </h2>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <div className="cw-person-list">
                           {grp.items.map((item) => (
                             <div
                               key={item.id}
+                              className="cw-person-row"
+                              data-open={selectedItemId === item.id}
                               role="button"
                               tabIndex={0}
-                              onClick={() => {
-                                select(item.id);
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  select(item.id);
-                                }
-                              }}
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                padding: '8px 10px',
-                                borderRadius: 'var(--cw-radius-sm)',
-                                border: `1px solid ${selectedItemId === item.id ? 'var(--cw-selection-border)' : 'var(--cw-border-subtle)'}`,
-                                background: selectedItemId === item.id ? 'var(--cw-selection-bg)' : 'var(--cw-bg-daylight)',
-                                cursor: 'pointer',
-                                fontSize: '13px',
-                                textDecoration: item.status === 'cancelled' ? 'line-through' : 'none'
-                              }}
+                              onClick={() => openFound(item)}
+                              onKeyDown={(e) => { if (e.key === 'Enter') openFound(item); }}
+                              style={{ justifyContent: 'space-between', textDecoration: item.status === 'cancelled' ? 'line-through' : 'none' }}
                             >
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                 <span style={{ color: 'var(--cw-text-secondary)' }}>
@@ -527,7 +517,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                 {item.itemKind === 'meeting' ? (
                                   <StatusTag tone="information">Meeting</StatusTag>
                                 ) : null}
-                                {repeats(item) ? <span aria-label="Repeats">↻</span> : null}
+                                {repeats(item) ? <RepeatIcon size={12} aria-label="Repeats" /> : null}
                                 {item.status === 'cancelled' ? <StatusTag tone="error">Cancelled</StatusTag> : null}
                                 {conflictMap.has(item.id) ? (
                                   <StatusTag tone="warning">Conflict</StatusTag>
@@ -717,7 +707,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                       background: 'var(--cw-bg-daylight)'
                     }}
                   >
-                    <div style={{ padding: '8px 6px', fontSize: '11px', color: 'var(--cw-text-secondary)' }}>{ZONE_LABEL}</div>
+                    <div style={{ padding: '8px 6px', fontSize: '10px', lineHeight: 1.3, overflowWrap: 'anywhere', color: 'var(--cw-text-secondary)' }} title={`Times are shown in ${placeTime(VIEWER_ZONE, ZONE_LABEL)}`}>{placeTime(VIEWER_ZONE, ZONE_LABEL)}</div>
                     {weekDays.map((dayIso, idx) => {
                       const isToday = dayIso === todayIso;
                       const dayLabel = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][idx] ?? '';
@@ -828,10 +818,16 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                           </div>
                           {weekDays.map((dayIso) => {
                             const slotItems = weekSegments.get(dayIso)!.filter((segment) => Math.floor(segment.from / 60) === hour);
+                            const rest = weekOverflow.get(dayIso)!.filter((group) => Math.floor(group.from / 60) === hour);
                             return (
                               <div
                                 key={`${dayIso}-${hour}`}
                                 {...hourTarget(dayIso, hour)}
+                                data-slot={`${dayIso}-${hour}`}
+                                data-drawn={drawn?.day === dayIso && hour >= Math.min(drawn.from, drawn.to) && hour <= Math.max(drawn.from, drawn.to) && drawn.from !== drawn.to ? '' : undefined}
+                                onPointerDown={(e) => { if (e.pointerType === 'mouse' && e.button === 0 && e.target === e.currentTarget && canCreate && !isRestricted) setDrawn({ day: dayIso, from: hour, to: hour }); }}
+                                onPointerEnter={() => { if (drawn) setDrawn({ ...drawn, to: hour }); }}
+                                onPointerUp={() => { if (drawn && drawn.from !== drawn.to) openNewPopover('event', drawn.day, Math.min(drawn.from, drawn.to), Math.abs(drawn.to - drawn.from) + 1); }}
                                 onClick={() => {
                                   if (canCreate && !isRestricted) {
                                     openNewPopover('event', dayIso, hour);
@@ -846,7 +842,8 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                   cursor: canCreate && !isRestricted ? 'pointer' : 'default'
                                 }}
                               >
-                                {slotItems.map(({ item, from, to, lane, lanes }) => (
+                                {dayIso === todayIso && Number(now.slice(11, 13)) === hour ? <span className="cw-week-now" data-testid="week-now" title={now.slice(11, 16)} style={{ top: `${(Number(now.slice(14, 16)) / 60) * HOUR_PX}px` }} /> : null}
+                                {slotItems.filter((segment) => segment.lane < shownLanes(segment.lanes)).map(({ item, from, to, lane, lanes }) => (
                                   <button
                                     key={item.id}
                                     type="button"
@@ -862,8 +859,8 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                       zIndex: 1,
                                       top: `${((from % 60) / 60) * HOUR_PX}px`,
                                       height: `${Math.max(22, ((to - from) / 60) * HOUR_PX - 2)}px`,
-                                      left: `calc(${(lane / lanes) * 100}% + 2px)`,
-                                      width: `calc(${100 / lanes}% - 4px)`,
+                                      left: `calc((100% - ${lanes > shownLanes(lanes) ? MORE_PX : 0}px) * ${lane / shownLanes(lanes)} + 2px)`,
+                                      width: `calc((100% - ${lanes > shownLanes(lanes) ? MORE_PX : 0}px) / ${shownLanes(lanes)} - 4px)`,
                                       overflow: 'hidden',
                                       // While something is dragged, the hour below a block has to receive the drop.
                                       pointerEvents: drag.active ? 'none' : undefined,
@@ -877,14 +874,24 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                                       textDecoration: item.status === 'cancelled' ? 'line-through' : 'none'
                                     }}
                                   >
-                                    <div style={{ fontWeight: 600 }}>{item.title}{repeats(item) ? <span aria-label="Repeats"> ↻</span> : null}</div>
-                                    <div style={{ fontSize: '10px', color: 'var(--cw-text-secondary)' }}>
+                                    <div className="cw-cal-title" style={{ WebkitLineClamp: titleLines(((to - from) / 60) * HOUR_PX - 2) }}>{item.title}{repeats(item) ? <> <RepeatIcon size={10} aria-label="Repeats" /></> : null}</div>
+                                    <div className="cw-cal-time" hidden={((to - from) / 60) * HOUR_PX < 38}>
                                       {item.startsAt.slice(11, 16)}–{item.endsAt.slice(11, 16)}
                                       {item.itemKind === 'meeting' ? ' · Meeting' : ''}
-                                      {conflictMap.has(item.id) ? ' · Conflict' : ''}
+                                      {conflictMap.has(item.id) ? <> · <WarningIcon size={10} /><span className="cw-sr-only">Conflict</span></> : null}
                                     </div>
                                     {mayMove(item) ? <span className="cw-cal-edge" aria-hidden="true" title="Drag to change the end" {...drag.source(true, () => [{ item, from: dayIso, edge: true }])} /> : null}
                                   </button>
+                                ))}
+                                {rest.map((group) => (
+                                  <Popover key={group.from} trigger="click" title={`${group.items.length} more at this time`} content={(
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 260 }}>
+                                      {group.items.map(({ item }) => <Button key={item.id} variant="ghost" style={{ justifyContent: 'flex-start' }} onClick={() => select(item.id)}>{item.startsAt.slice(11, 16)} {item.title}</Button>)}
+                                    </div>
+                                  )}>
+                                    <button type="button" className="cw-cal-more" aria-label={`${group.items.length} more at ${String(Math.floor(group.from / 60)).padStart(2, '0')}:${String(group.from % 60).padStart(2, '0')}`}
+                                      style={{ top: `${((group.from % 60) / 60) * HOUR_PX}px`, width: MORE_PX - 2 }} onClick={(e) => e.stopPropagation()}>+{group.items.length}</button>
+                                  </Popover>
                                 ))}
                               </div>
                             );
@@ -897,46 +904,36 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
               )}
             </div>
 
-            {creating || selectedItem ? (
-              <aside className="cw-schedule-panel" aria-label={creating ? 'New scheduled item' : 'Scheduled item details'}>
-                {creating ? (
-                  <>
-                    <strong>New {creating.kind === 'meeting' ? 'Meeting' : 'Event'}</strong>
-                    <ScheduleEditor
-                      key={creating.start} item={null} kind={creating.kind} onKindChange={(kind) => setCreating({ ...creating, kind })} start={creating.start} end={creating.end}
-                      people={people} projects={projects} fixedProject={scope === 'project' && currentProjectId ? { projectId: currentProjectId, name: currentProjectName ?? 'This Project' } : undefined}
-                      canCreateOrgWide={actorRole === 'owner' || actorRole === 'admin'} compact findConflicts={actions.findConflicts} onCancel={() => setCreating(null)}
-                      onSave={async (input, _changed, offsets) => {
-                        const created = await actions.create(input);
-                        select(created.id);
-                        // The item is saved whatever happens to its reminders, so a failure here must not look like a failed save.
-                        for (const relativeOffsetMinutes of offsets) {
-                          await actions.addReminder(created.id, { reminderKind: 'relative', relativeOffsetMinutes }).catch(() => setErrorBanner('It was saved, but a reminder could not be added.'));
-                        }
-                      }}
-                    />
-                  </>
-                ) : selectedItem && editing ? (
-                  <>
-                    <strong>Edit {selectedItem.itemKind === 'meeting' ? 'Meeting' : 'Event'}</strong>
-                    <ScheduleEditor
-                      key={selectedItem.id} item={selectedItem} kind={selectedItem.itemKind} start="" end="" people={people} projects={projects} canCreateOrgWide={false} compact={false}
-                      findConflicts={actions.findConflicts} onCancel={() => setEditing(false)}
-                      onSave={(_input, changed) => saveChanges(selectedItem, changed)}
-                    />
-                  </>
-                ) : selectedItem ? (
-                  <ScheduleItemDetails
-                    key={selectedItem.id} item={selectedItem} conflict={conflictMap.has(selectedItem.id)} isRestricted={isRestricted} actions={actions} onEdit={() => setEditing(true)} onAddToBoard={() => onAddToBoard(selectedItem)} onAsk={setPendingAction}
-                    onConverted={() => setNotice({ text: 'Converted to meeting', undo: () => actions.undoConvert(selectedItem.id) })}
-                    onOpenInMeetings={onOpenInMeetings ? () => onOpenInMeetings(selectedItem.id) : undefined} onClose={() => select(null)}
-                  />
-                ) : null}
-              </aside>
-            ) : null}
           </div>
         </>
       )}
+      {creating ? (
+        <ScheduleEditor
+          key={creating.start} item={null} kind={creating.kind} onKindChange={(kind) => setCreating({ ...creating, kind })} start={creating.start} end={creating.end}
+          people={people} projects={projects} fixedProject={scope === 'project' && currentProjectId ? { projectId: currentProjectId, name: currentProjectName ?? 'This Project' } : undefined}
+          canCreateOrgWide={actorRole === 'owner' || actorRole === 'admin'} findConflicts={actions.findConflicts} onCancel={() => setCreating(null)}
+          onSave={async (input, _changed, offsets) => {
+            const created = await actions.create(input);
+            select(created.id);
+            // The item is saved whatever happens to its reminders, so a failure here must not look like a failed save.
+            for (const relativeOffsetMinutes of offsets) {
+              await actions.addReminder(created.id, { reminderKind: 'relative', relativeOffsetMinutes }).catch(() => setErrorBanner('It was saved, but a reminder could not be added.'));
+            }
+          }}
+        />
+      ) : selectedItem && editing ? (
+        <ScheduleEditor
+          key={selectedItem.id} item={selectedItem} kind={selectedItem.itemKind} start="" end="" people={people} projects={projects} canCreateOrgWide={false}
+          findConflicts={actions.findConflicts} onCancel={() => setEditing(false)}
+          onSave={(_input, changed) => saveChanges(selectedItem, changed)}
+        />
+      ) : selectedItem ? (
+        <ScheduleItemDetails
+          key={selectedItem.id} item={selectedItem} conflict={conflictMap.has(selectedItem.id)} isRestricted={isRestricted} actions={actions} onEdit={() => setEditing(true)} onAddToBoard={() => onAddToBoard(selectedItem)} onCopyLink={() => onCopyLink(selectedItem.id)} onAsk={setPendingAction}
+          onConverted={() => notify('Converted to meeting', () => actions.undoConvert(selectedItem.id))}
+          onOpenInMeetings={onOpenInMeetings ? () => onOpenInMeetings(selectedItem.id) : undefined} onClose={() => select(null)}
+        />
+      ) : null}
       <ScheduleActionDialog action={pendingAction} onClose={() => setPendingAction(null)} />
       <RecentlyDeletedDialog open={deletedOpen} actions={actions} onClose={() => setDeletedOpen(false)} />
     </section>

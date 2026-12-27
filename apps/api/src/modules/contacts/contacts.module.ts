@@ -61,7 +61,7 @@ export class ContactsService {
     if (auth.activeMembership?.orgLifecycle !== 'active') {
       throw new DomainError(
         'RESTRICTED_READ_ONLY',
-        'Contact mutations are unavailable while this organisation is read-only'
+        'This Organisation is read-only, so Contacts cannot be changed.'
       );
     }
     return actor;
@@ -915,7 +915,7 @@ export class ContactsService {
   async mergeContacts(auth: AuthenticatedRequestContext, input: MergeContactsRequest) {
     const actor = this.assertActiveOrgMember(auth);
     if (actor.role !== 'owner' && actor.role !== 'admin') {
-      throw new DomainError('FORBIDDEN', 'Contact merges are restricted to Organisation Owner or Admin');
+      throw new DomainError('FORBIDDEN', 'Only an Admin or Owner can merge Contacts.');
     }
     if (input.primaryContactId === input.duplicateContactId) {
       throw new DomainError('VALIDATION_ERROR', 'Cannot merge a Contact with itself');
@@ -1128,10 +1128,12 @@ export class ContactsService {
         company_lifecycle: ContactLifecycle | null;
         contact_lifecycle: ContactLifecycle;
         project_role: string;
+        phone: string | null;
+        email: string | null;
       }>(
         `SELECT pc.id AS association_id, p.id AS person_id, p.name, p.designation,
                 p.company_id, c.name AS company_name, c.lifecycle AS company_lifecycle,
-                p.lifecycle AS contact_lifecycle, pc.project_role
+                p.lifecycle AS contact_lifecycle, pc.project_role, p.phones->>0 AS phone, p.emails->>0 AS email
            FROM project_contacts pc
            JOIN person_contacts p ON p.id = pc.person_contact_id AND p.org_id = pc.org_id
            LEFT JOIN company_contacts c ON c.id = p.company_id AND c.org_id = p.org_id
@@ -1145,9 +1147,11 @@ export class ContactsService {
         name: string;
         contact_lifecycle: ContactLifecycle;
         project_role: string;
+        phone: string | null;
+        email: string | null;
       }>(
         `SELECT pc.id AS association_id, c.id AS company_id, c.name,
-                c.lifecycle AS contact_lifecycle, pc.project_role
+                c.lifecycle AS contact_lifecycle, pc.project_role, c.phone, c.general_email AS email
            FROM project_contacts pc
            JOIN company_contacts c ON c.id = pc.company_contact_id AND c.org_id = pc.org_id
           WHERE pc.org_id = $1 AND pc.project_id = $2 AND pc.contact_kind = 'company'
@@ -1174,7 +1178,9 @@ export class ContactsService {
         companyId: r.company_id,
         companyName: r.company_name,
         companyLifecycle: r.company_lifecycle,
-        contactLifecycle: r.contact_lifecycle
+        contactLifecycle: r.contact_lifecycle,
+        phone: r.phone || undefined,
+        email: r.email || undefined
       })),
       companies: companiesRes.rows.map((r) => ({
         associationId: r.association_id,
@@ -1187,7 +1193,9 @@ export class ContactsService {
         companyId: r.company_id,
         companyName: r.name,
         companyLifecycle: r.contact_lifecycle,
-        contactLifecycle: r.contact_lifecycle
+        contactLifecycle: r.contact_lifecycle,
+        phone: r.phone || undefined,
+        email: r.email || undefined
       })),
       roleSuggestions: rolesRes.rows.map((r) => r.project_role)
     };

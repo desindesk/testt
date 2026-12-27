@@ -12,7 +12,7 @@ export const IS_LOCAL_DEMO_EDITION =
   (__CWOS_EDITION__ === 'local-demo' || __CWOS_EDITION__ === 'populate');
 
 export const LOCAL_DEMO_WINDOW_TITLE = IS_POPULATE_EDITION
-  ? 'creative os populate — Studio QA Environment'
+  ? 'Populate CWOS'
   : 'Creative Work OS — Local Demo (this computer only)';
 
 /** Window title including the browser address, so the same studio can be opened in a web browser on this PC. */
@@ -47,6 +47,7 @@ export async function startEmbeddedLocalDemo(params: {
   userDataDir: string;
   webDistDir?: string;
   timeoutMs?: number;
+  onProgress?: (text: string) => void;
 }): Promise<EmbeddedLocalDemo> {
   const dataDir = path.join(params.userDataDir, IS_POPULATE_EDITION ? 'studio-populate-data' : 'local-demo-data');
   const childArgs = params.webDistDir ? [dataDir, params.webDistDir] : [dataDir];
@@ -63,7 +64,8 @@ export async function startEmbeddedLocalDemo(params: {
       () => reject(new Error('The local demo server did not start within the expected time.')),
       params.timeoutMs ?? 120_000
     );
-    child.on('message', (msg: { type?: string; apiUrl?: string; webUrl?: string | null; message?: string }) => {
+    child.on('message', (msg: { type?: string; apiUrl?: string; webUrl?: string | null; message?: string; text?: string }) => {
+      if (msg?.type === 'progress' && msg.text) params.onProgress?.(msg.text);
       if (msg?.type === 'ready' && msg.apiUrl) {
         clearTimeout(timer);
         webUrl = msg.webUrl ? msg.webUrl.replace(/\/+$/, '') : null;

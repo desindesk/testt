@@ -66,6 +66,8 @@ export interface ScheduleItemSummary {
   status: ScheduleItemStatus;
   description: string;
   agendaText: string;
+  /** Whether anything is written in the Minutes. Missing in a copy kept from before this was known. */
+  hasMinutes?: boolean;
   location: string;
   linkUrl: string;
   projectId: string | null;
@@ -81,6 +83,8 @@ export interface ScheduleItemSummary {
   communicationRevision: number;
   lastSentRevision: number;
   hasPendingSend: boolean;
+  /** Someone it depends on has left. Only people who can do something about it are told. */
+  review?: 'organiser_left' | 'people_left';
   lifecycle: 'active' | 'archived' | 'trashed';
   rowRevision: number;
   participants: ScheduleParticipantView[];
@@ -200,7 +204,9 @@ export function detectPersonScheduleConflicts(
  */
 export function computeProjectScheduleOrientation(
   items: readonly Pick<ScheduleItemSummary, 'title' | 'startsAt' | 'status' | 'lifecycle'>[],
-  nowIso: string
+  nowIso: string,
+  /** The app passes its own format, so the time is the viewer's. Without it the time is UTC. */
+  format: (iso: string) => string = (iso) => iso.slice(0, 16).replace('T', ' ')
 ): string {
   const nowMs = Date.parse(nowIso);
   const weekEndMs = nowMs + 7 * 24 * 60 * 60 * 1000;
@@ -213,7 +219,7 @@ export function computeProjectScheduleOrientation(
   if (!next) {
     return `${thisWeekCount} items this week`;
   }
-  const whenShort = next.startsAt.slice(0, 16).replace('T', ' ');
+  const whenShort = format(next.startsAt);
   return `Next: ${next.title} ${whenShort} · ${thisWeekCount} items this week`;
 }
 
@@ -486,9 +492,10 @@ export function formatCalendarRangeLabel(
   const last = weekDays[6] ?? first;
   const fParts = first.split('-').map(Number);
   const lParts = last.split('-').map(Number);
-  const fLabel = `${SHORT_MONTH_NAMES[(fParts[1] ?? 1) - 1]} ${fParts[2] ?? 1}`;
-  const lLabel = `${SHORT_MONTH_NAMES[(lParts[1] ?? 1) - 1]} ${lParts[2] ?? 1}, ${lParts[0] ?? cursorDate.getUTCFullYear()}`;
-  return `${fLabel} – ${lLabel}`;
+  // Day first, and the month and year of the first day only where they differ: 21 – 27 Dec 2026, 28 Dec 2026 – 3 Jan 2027.
+  const month = (parts: number[]) => SHORT_MONTH_NAMES[(parts[1] ?? 1) - 1];
+  const from = [fParts[2], ...(fParts[1] !== lParts[1] ? [month(fParts)] : []), ...(fParts[0] !== lParts[0] ? [fParts[0]] : [])].join(' ');
+  return `${from} – ${lParts[2]} ${month(lParts)} ${lParts[0]}`;
 }
 
 /**

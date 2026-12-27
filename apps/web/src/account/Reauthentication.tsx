@@ -4,13 +4,13 @@ import { Button, Dialog, SemanticBanner } from '@cwos/ui';
 import type { CreativeWorkDesktopApi } from '@cwos/desktop-contracts';
 import { ApiClientError, webApiClient } from '../api/client';
 
-export type SignInMethod = 'email_password' | 'google' | 'microsoft';
-export const METHOD_NAMES: Record<SignInMethod, string> = { email_password: 'Email and password', google: 'Google', microsoft: 'Microsoft' };
+export type SignInMethod = 'email_password' | 'google' | 'microsoft' | 'apple';
+export const METHOD_NAMES: Record<SignInMethod, string> = { email_password: 'Email and password', google: 'Google', microsoft: 'Microsoft', apple: 'Apple' };
 
 /** What a browser trip to the provider was for, kept until the provider sends the person back. */
 export interface PendingProof {
   purpose: 'reauthenticate' | 'link';
-  provider: 'google' | 'microsoft';
+  provider: 'google' | 'microsoft' | 'apple';
   returnTo: 'security' | 'management' | 'billing';
 }
 
@@ -66,7 +66,7 @@ export const ReauthenticationProvider: React.FC<{
   };
 
   const hasPassword = methods.includes('email_password');
-  const providers = methods.filter((m): m is 'google' | 'microsoft' => m !== 'email_password');
+  const providers = methods.filter((m): m is 'google' | 'microsoft' | 'apple' => m !== 'email_password');
   return (
     <ReauthenticationContext.Provider value={value}>
       {children}

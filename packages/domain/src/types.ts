@@ -15,7 +15,7 @@ export const LIFECYCLE_CONSTANTS = {
 
 export type AccountStatus = 'active' | 'pending_deletion' | 'deleted';
 
-export type AuthProviderKind = 'email_password' | 'google' | 'microsoft';
+export type AuthProviderKind = 'email_password' | 'google' | 'microsoft' | 'apple';
 
 export type OrganisationRole = 'member' | 'admin' | 'owner';
 
@@ -39,7 +39,9 @@ export type SectionScopeKind =
   | 'organisation_library'
   | 'project_library'
   | 'note_attachment'
-  | 'meeting_attachment';
+  | 'meeting_attachment'
+  /** Files a person registered outside a Project. Only that account opens them. */
+  | 'personal_workspace';
 
 export type SourceConnectionState =
   | 'connected'

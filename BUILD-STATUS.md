@@ -253,3 +253,119 @@ Product and UX Revision 5 were compared with the code that actually runs. The pa
 - **Browser suite:** of 36 tests, 34 pass, one benchmark is skipped and one fails. `storage-first-verification` fails only here, because the container has no ffmpeg for its video.
 - **Not verified:** real Auth0, Stripe, email and OpenAI, the Windows and macOS apps, and a manual review by the owner.
 - **One Home:** the owner chose the fixed Home of the specification on 2026-12-24. The Split Launcher and Adaptive Home layouts, their choice in Preferences and the docked AI panel that belonged to them are removed. The AI & Search button and Ctrl or Cmd+K now open the same panel.
+
+## UX upgrade, UX-101 to UX-152 · 2026-12-24
+
+Branch `suggestions`, local commits on top of `fac2d0d`. Not pushed. Reports, pictures and the review page are in [docs/ux-upgrade/2026-12-24-0441](docs/ux-upgrade/2026-12-24-0441/00-EXECUTIVE-SUMMARY.md).
+
+- **Built:** all 52 recommendations. 48 are checked and pass. UX-111, 147, 148 and 149 are partly checked and need Windows, a screen reader or a real phone.
+- **New for developers:** addresses in `apps/web/src/routes.ts`; shared `SidePanel`, `Toast`, `ViewPanel`, `SelectionBar`, `useRowKeys`, `FileParts`; Help in `apps/web/src/help`; migration `0026_project_kept_items.sql`; `POST /v1/tasks/bulk`; links `creativeworkos://open/…` into the desktop app.
+- **Checked:** build, lint, 255 unit, 121 integration, 17 security and 43 browser tests; ten desktop steps with real folders in Electron on Linux; 26 pages for names, contrast and finger size.
+- **Not checked:** Windows, macOS, network and cloud storage, real phones, real screen readers, PostgreSQL 17 for the new code.
+- **Installers:** the standard app and the Local Demo for Windows were built from this code. Neither was started on Windows.
+- **Next:** the owner checklist, then the owner's decision about pushing and about the specification amendments.
+
+## Projects and Work Space like a file manager · 2026-12-24
+
+Branch `suggestions`. Reports, checklist and pictures: `audit-output/CWOS-EXPLORER-REDESIGN/` ([summary](audit-output/CWOS-EXPLORER-REDESIGN/IMPLEMENTATION-SUMMARY.md)).
+
+- **Built (owner request of 24 December):** the sidebar has no list of Projects. Projects and Work Space share a list with folders (Details) and tiles of one open folder (Tiles, without a tree, as the owner asked). Every page starts with Back and the path, and folders have Up. The open folder is part of the address.
+- **For developers:** `packages/ui/src/explorer/`, `packages/ui/src/shell/PageNav.tsx`, `GET /v1/projects/facts`, `apps/web/src/api/sourceEntries.ts`. Saved views have `viewMode`, `sortDirection`, `hiddenColumns` and `projectsView`. No database change.
+- **Fixed on the way:** the desktop app listed only 200 files of a Project, and compared every file with every other one when it read a folder.
+- **Checked:** build, lint, 268 unit, 121 integration, 17 security and 49 browser tests, and 14 desktop steps with real folders in Electron on Linux, also with 9,000 files.
+- **Not checked:** Windows, macOS, network and cloud storage, real phones, screen readers, and the look against `CWOS-Explorer.html`, which was not attached.
+
+## Workspace, Projects and Project Work Space · 2026-12-24
+
+- **Made:** new names, the Projects page without Stage, Progress and Owner, fixed Project tabs, Overview with Notes and Documents, one Explorer for Workspace and Project Work Space, List and Gallery, personal files (`personal_workspace`, migration 0027), Add to Projects and Add from Workspace, the contents of registered folders in a browser (migration 0028), Undo for every Remove, rename and cover of a Project, Pin for more records.
+- **Checked:** 284 unit, 128 integration, 17 security, 51 browser tests, 28 of 28 desktop steps in Electron on Linux, three of them with a separate browser on the same server. Native: 45 pass, 2 fail because of this computer.
+- **Built:** both Windows installers, not signed and never started on Windows.
+- **Board cards:** `PATCH /v1/boards/:id/placements/:id/progress` wrote to columns and a table that do not exist. It now goes through the services of files and Tasks. Cards on the Board screen now show Progress of a file and Status of a Task and change the record itself, with Undo (`tests/e2e/board-progress.spec.ts`). 285 unit and 130 integration tests pass. The newest Local Demo installer has SHA-256 `7a21536d163f3881a1a7011f6ba4994832788e9cd61eddbb959fdcbe188b016c`.
+- **Evidence:** `audit-output/CWOS-WORKSPACE-PROJECTS-FINAL/`, start with `01-IMPLEMENTATION-SUMMARY.md`.
+- **Next:** the owner sends the two pictures and `CWOS-Explorer.html`, and tries the Local Demo on Windows.
+
+## Everything left from the Product Specification audit · 2026-12-24
+
+Branch `DOIT`. The state before this work is on `suggestions`.
+
+- **Files:** Documents and both Libraries work with real files on the desktop and show in a browser. Notes attach real files or checked copies. Whole folders can be moved and copied. Previews of PDF, DWG and Office files. Google Drive, OneDrive and Dropbox by sign-in, where the installation is registered there.
+- **Organisation:** subscribing, Owners told about billing changes, 90 days read-only and then deletion, Projects removed from Trash after 30 days (migration 0029).
+- **Working together:** @ in Agenda and Minutes, reminders for other people, Copy Link for Notes and Events (migration 0030).
+- **AI and Help:** Summarise with AI, Find related, Help answers in AI & Search, Learn more beside storage, subscription and files of a Note.
+- **Without a connection:** Schedule, Meetings, Contacts, Library, Documents and Boards can be read. The desktop app opens for 14 days.
+- **Phones:** Android and iOS projects in `apps/mobile`. They show the web address in `CWOS_WEB_ADDRESS`. CI builds an Android test app.
+- **Words:** about 100 technical messages say in plain words what happened and what to do.
+- **Papers:** dated amendments in the Product and UX Specification. Draft Terms and Privacy Policy in `docs/legal`, not connected to the app.
+- **Checked here:** build, types, lint, 299 unit, 138 integration, 17 security tests and the full desktop journey in Electron on Linux. Native: 49 pass, 2 fail because of this computer.
+- **Checked in CI:** native tests on Windows and macOS, the packaged app on Windows with real folders, the Android build. The run of the last commit is on the pull request.
+- **Installers:** not signed. Local Demo SHA-256 `c0734c54c3fbdbf158fce0f8d9a701ce3b18f9dc2a8cb4dad540a3b3bb0f5a99`, standard `7ca7633f280ec95f7a84173afba6b566949094559e771692c77de11c08b50733`.
+- **Not checked:** real Auth0, Stripe, OpenAI, email, Google Drive, OneDrive and Dropbox accounts, a real phone, a screen reader.
+
+## UX Specification compared with the app · 2026-12-24
+
+Branch `DOIT`. Every section was checked by its words and controls in the code, and 16 pages were looked at in the running app. Later owner decisions win over older text, for example the fixed tabs, the canvas Boards and the Dashboard with tabs (UX-118).
+
+- **Was missing, now built:** the question before typed text is lost (§14.1) on every way out; what a search did not read (§42.2); View responsibilities, the time of the last reading and a way to the files on the Dashboard (§21.7, §21.9).
+- **Was broken, now fixed:** no empty text showed what to write in it, for example Agenda and Minutes (§26.3), because the style was missing. Every AI answer ended with an internal code. The Dashboard counted files instead of storage places that cannot be reached (AUD-28). A tip said that reminders are always private.
+- **Words:** the Project Team page, sign-in and search in plain words. Library and Documents say why files cannot be added in a browser.
+- **Checked:** types, lint, 299 unit, 138 integration, and the browser tests of the changed pages, with the new `unsaved-text.spec.ts`. CI runs the whole suite and the packaged app on Windows.
+- **Local Demo installer:** SHA-256 `1e78437676f738bb921930bacf9295092d800e29ad29e2b42a3476d869a94b9e`, not signed.
+
+## Walk through the pages, and five requests of the owner · 2026-12-25
+
+Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Projects, Files, Dashboard, Overview, Tasks, Schedule, Meetings). Then, over earlier decisions where they differ (UX items 25 to 34, Product items 17 to 19):
+
+- **New Project:** the kind of folder is chosen first, and only its fields show.
+- **Manage Sources and folders:** Disconnect keeps everything, Reconnect finds the same folder, Delete its details forgets it on every device. New Folder and Rename in the list, on the real disk. Desktop journey 40 of 40, with Home and the AI window (`19-ELECTRON`).
+- **Sign in and sign up:** one dark card in Ant Design (`packages/ui/src/pre-home/auth/`), with Apple beside Google and Microsoft (migration 0031).
+- **Home:** name, greeting, field, own shortcuts (`CustomizeHome.tsx`, layout key `home`). No header.
+- **AI & Search:** one window (`AiSearchWindow.tsx`), one state machine (`aiSession.ts`), one field (`AskSearchComposer.tsx`). Conversations live in `App.tsx` above the pages. The floating panel, the AI page and an unused window that kept its own copy of conversations are gone. Suggestions while typing, Attach from Workspace (`POST /v1/search/attachable`, `attached` in `ask` and `ask-files`), pinned conversations (migration 0032), questions answered from the records their words stand in.
+- **Header and pill:** Home, Workspace, Projects and Library, without More. The Ask or search pill (`AiSearchPill`) replaces the round button on every page but Home. Ctrl+K does nothing while someone types.
+- **Tests:** `tests/e2e/home-and-ai.spec.ts`, `tests/unit/ai-session.test.ts`, `tests/integration/ask-attachments-and-pins.test.ts`. The test server has a stand-in for the AI service that is off unless a test turns it on.
+- **Checked:** types, lint, 316 unit, 142 integration, 17 security tests, every browser suite, the packed desktop app. Pictures: `audit-output/HOME-AND-AI-2026-12-25`.
+- **Boards (page 11) and pins:** UX items 37 to 39. `freePlace.ts` finds the place of a new item. `tests/e2e/boards-page.spec.ts`.
+- **Chat (page 12):** UX items 40 to 42. `tests/e2e/chat-page.spec.ts`.
+- **Library (page 13):** UX items 43 to 45, over UX 34.2. `LibraryView.tsx` uses the parts of the Files page. `tests/e2e/library-page.spec.ts`.
+- **People, Contacts, Settings, Help (pages 14 to 17):** UX items 46 to 49. `tests/e2e/people-settings-help.spec.ts`. The walk through all pages is complete.
+- **Full round as a new user:** UX items 50 and 51. Sign-up, verification, studio, every page, an invited colleague, a wrong and a forgotten password in the browser, then the desktop journey with real folders (40 of 40, `19-ELECTRON`). New test in `tests/e2e/first-page.spec.ts`.
+- **What needed no account from outside:** UX items 52 to 55. Emails (`apps/worker/src/email-layout.ts`), Undo after moving real files (`toastMoved`), large folders (`partlyRead`), a solid top bar in Dark, an app icon for Windows, macOS, Android, iOS and the browser tab. What the owner has to get for a release is in [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md).
+- **Both specifications read again from start to end:** [docs/SPEC-COVERAGE-2026-12-25.md](docs/SPEC-COVERAGE-2026-12-25.md). What was missing is built (UX items 56 to 61): `apps/web/src/files/insideFiles.ts`, the search on Documents, `SomeoneLeft`, migration 0033.
+- **The last open points of the specifications:** UX items 62 to 65, Product items 20 to 23. `email-replies.ts`, `AskConversationsService.before`, `copyForReading`, `whomChoices`, `phoneSignIn.ts`, and a CI job that builds the iPhone app for the simulator.
+- **First pages as a new user:** UX item 66. Checked in the packed Local Demo as well.
+- **Home:** the person's photo with their menu, and the number of unread notifications on Workspace (UX item 67).
+- **Workspace page:** My Files in the sidebar, no path on the page, search in one row (UX item 68).
+- **Projects page:** lighter Sections, when a Project last changed (`changedAt` in `/v1/projects/facts`), and the whole name of the Organisation in the header (UX items 69 and 70).
+- **Files of a Project:** search in view, one scroll, Stage readable in a chosen row (UX item 71).
+- **Populate CWOS:** one installer for several people on one network, see [docs/POPULATE-CWOS.md](docs/POPULATE-CWOS.md). Checked with three people at once (`populate-journey.cjs`, 9 steps). Filling it found two real faults, both fixed: the change feed was sorted as text, so a computer missed changes once a studio had more than a page of them, and the desktop app never showed the Notes of colleagues.
+- **Next:** the owner tries the installer, then the accounts. The owner wants Stripe, Auth0 and AI last.
+
+## Shell, My Work and AI panel · 2026-12-26
+
+- **Implemented (UX 72 to 78, Product 24):** Ant Design Layout, Sider and Menu for every page but Home; header with Back, Forward and one search field; account menu at the foot of the sidebar; My Work with Projects, Others and All; Convert to Project; the new AI pill, panel, welcome and field.
+- **Integration paths:** `NonHomeShell.tsx`, `GlobalHeader.tsx`, `headerSearch.ts`, `ProfileMenu.tsx`, `projects/MyWork.tsx`, `WorkSpaceView.tsx` (`page`), `ProjectsBrowserView.tsx` (`switcher`), `AiSearchWindow.tsx`, `apps/web/src/routes.ts` (`inOthers`), `ask/starterPrompts.ts`. No change on the server or in the database.
+- **Checked:** unit tests, every browser suite, the desktop journey with real folders (41 steps, one of them Convert to Project) and Populate CWOS with three people. New: `tests/e2e/my-work.spec.ts`, `tests/unit/starter-prompts.test.ts`.
+- **Library and Overview (UX 79 and 80):** search of both Libraries in the header; folders of Documents once with their number of files; who changed a Note last (`noteEditors` in `/v1/projects/:id/overview`); Customise layout in the menu of the Project.
+- **One layout for every page (UX 81 to 84):** `PageHead.tsx` on 23 pages, one frame for every list, and the search of every page in the header (`useProvideHeaderSearch` takes null while there is nothing to look through). `tests/e2e/page-layout.spec.ts` measures each page on a computer and a phone.
+- **Projects, Schedule and Dashboard (UX 85 to 89, Product 25):** Trash as one icon (`TrashButton`), Archived in View, Add Section as a button; search on Schedule over all days; whole lines in Week; the Dashboard without its own Ask field.
+- **Hover cards, tab icons and Meetings by day (UX 90 to 92):** `AboutCard.tsx`, mounted once in `apps/web/src/main.tsx`. Test: `tests/e2e/about-card.spec.ts`.
+- **Chat (UX 93):** `ChatMark` in `ChatParts.tsx`, the last read chat opens by itself (`lastTalk` in `ChatWorkspace.tsx`), icons on the filters. Test: `tests/e2e/chat-page.spec.ts`.
+- **Boards (UX 94):** `sharedBy` in the list of `GET /v1/visual-boards`, only for Boards of others. Tests: `visual-boards-api.test.ts`, `boards-page.spec.ts`.
+- **Contacts (UX 95):** `ChatMark` for people and Companies, wider email column. Test: `people-settings-help.spec.ts`.
+- **People (UX 96):** `phone` in `GET /v1/people/members`, Members as `cw-list-table`, Chat from the row. Tests: `phase02-people-teams-governance.test.ts`, `people-settings-help.spec.ts`.
+
+## Four rounds: Settings, inside a Project, a new user, a phone · 2026-12-27
+
+UX amendments 97 to 101. The desktop app was walked through as somebody new, from sign-up to the first Task and the first invitation, and 24 pages were looked at in the size of a phone. The demo studio now has people and Contacts in each Project. Tests: `tests/e2e/easy-to-follow.spec.ts`, `tests/unit/date-time.test.ts`. Not tried: a real phone, a real email service, people who have never seen the app.
+
+## Stage on the row, Pin in the menu, names of the Project tabs · 2026-12-27
+
+Three changes by the owner, UX amendments 102 to 104. The tests that expected a pin under the pointer and the short names now expect the new behaviour.
+
+## Access to a folder, in the app and in Windows · 2026-12-27
+
+Product amendment 26, UX amendments 105 to 107.
+
+- **Server:** migration `0034_folder_access.sql`, `common/files/open-files.ts`, `sources/folder-access.ts`. Tests: `tests/integration/folder-access.test.ts`.
+- **Desktop app:** closed folders in `capability-registry.ts`, read-only copies in `file-operations-broker.ts`, Windows permissions in `storage/windows-access.ts`. Tests: `tests/native/folder-access-fs.test.ts`, `tests/native/windows-access.test.ts`. The second one makes real Windows accounts and a real share, and runs only on the Windows machine of CI.
+- **Screens:** `packages/ui/src/projects/FolderAccess.tsx`, Windows account in Manage Members. Test: `tests/e2e/folder-access.spec.ts`.
+- **Populate CWOS:** shared folder and five test people (`main/populate/studio-share.ts`), folder `05 Fees` in Courtyard House. Checked with `populate-journey.cjs`, each of the five on a computer of their own.

@@ -32,6 +32,12 @@ export const BillingSettings: React.FC<{
     }
   }, [orgId, isOffline, onStatus]);
   useEffect(() => { void load(); }, [load]);
+  // Payment happens on another page. Whoever comes back sees what is true now.
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === 'visible') void load(); };
+    window.addEventListener('focus', again);
+    return () => window.removeEventListener('focus', again);
+  }, [load]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
@@ -54,6 +60,12 @@ export const BillingSettings: React.FC<{
           if (isDesktop) window.open(url, '_blank', 'noopener');
           else window.location.assign(url);
         }}
+        onSubscribe={async (interval) => {
+          const { url } = await webApiClient.startSubscription(interval);
+          if (isDesktop) window.open(url, '_blank', 'noopener');
+          else window.location.assign(url);
+        }}
+        onKeepSubscription={async () => { await webApiClient.keepOrgSubscription(orgId); await load(); }}
         onCancelSubscription={async () => {
           if ((await confirmed(() => webApiClient.cancelOrgSubscription(orgId))) === 'cancelled') return false;
           await load();

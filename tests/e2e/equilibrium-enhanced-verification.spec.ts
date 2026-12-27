@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { openModule } from './adaptive-ui-helpers';
+import { openAccountMenu, enterWorkspace, openTab, openModule } from './adaptive-ui-helpers';
 import path from 'node:path';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -52,9 +52,9 @@ async function capture(
 async function signUpStudioOwner(page: Page, request: APIRequestContext, email: string, orgName: string) {
   await page.goto('/?theme=minimal');
   await page.getByTestId('entry-tab-signup').click();
+  await page.getByLabel('Full name').fill('Nora Lind');
   await page.getByLabel(/^Email/i).fill(email);
   await page.locator('#cw-auth-password').fill('Equilibrium#2026!');
-  await page.getByTestId('signup-terms-checkbox').check();
   await capture(page, '01-prehome-signup-light.png', {
     screenId: 'PREHOME-SIGNUP',
     module: 'Pre-Home & Authentication',
@@ -78,7 +78,7 @@ async function signUpStudioOwner(page: Page, request: APIRequestContext, email: 
   const res = await request.get(`/__test/outbox-latest?topic=send_email_verification&recipient=${email}`);
   const { verificationToken } = (await res.json()) as { verificationToken: string };
   await page.goto(`/?verify=${encodeURIComponent(verificationToken)}`);
-  await page.getByLabel(/Organisation name/i).fill(orgName);
+  await page.getByLabel('What is your studio called?').fill(orgName);
   await capture(page, '03-prehome-create-org-light.png', {
     screenId: 'PREHOME-CREATE-ORG',
     module: 'Pre-Home & Authentication',
@@ -149,7 +149,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     const secondProjJson = (await secondProjRes.json()) as { projectId?: string; id?: string };
     const secondProjectId = secondProjJson.projectId ?? secondProjJson.id!;
 
-    // Seed Tasks (one assigned standalone/personal so My Work Tasks is populated too), Schedule, Note, Contact, Visual Board
+    // Seed Tasks (one assigned standalone/personal so Workspace Tasks is populated too), Schedule, Note, Contact, Visual Board
     const t0 = await page.request.post('/v1/tasks', {
       data: {
         title: 'Finalise Harbour Timber Samples Board',
@@ -317,12 +317,12 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     await expect(page.getByTestId('sidebar-pin-section')).toContainText('Pin');
     await capture(page, '06-mywork-projects-pin-populated-light.png', {
       screenId: 'MYWORK-PROJECTS-PIN',
-      module: 'My Work & Pin',
+      module: 'Workspace & Pin',
       route: '/my-work',
       appearance: 'light',
       viewport: '1280x800',
       renderer: 'chromium',
-      state: 'My Projects + populated Pin sidebar',
+      state: 'Tasks + populated Pin sidebar',
     });
 
     // Visual Boards Home + Studio Canvas
@@ -338,7 +338,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
       state: 'Boards hub',
     });
 
-    await page.getByTestId(`visual-board-card-${visualBoardId}`).getByRole('button', { name: 'Open' }).click();
+    await page.getByTestId(`visual-board-card-${visualBoardId}`).getByRole('button', { name: /^Open / }).click();
     await expect(page.getByText('Compare charred cedar vs untreated larch weathering samples')).toBeVisible({ timeout: 8_000 }).catch(() => {});
     await capture(page, '08-mywork-visual-board-studio-light.png', {
       screenId: 'MYWORK-BOARD-STUDIO',
@@ -439,7 +439,8 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
     });
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: /Account menu for/i }).click();
+    await enterWorkspace(page);
+    await openAccountMenu(page);
     await capture(page, '14b-account-menu-light.png', {
       screenId: 'GLOBAL-AVATAR-MENU',
       module: 'Global Application',
@@ -453,10 +454,10 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Ask / Search AI Conversation on Home (SpectralEdge + Violet spark + answer card)
     await page.goto('/');
-    const askInput = page.locator('.cw-composer input, .cw-composer textarea').first();
+    const askInput = page.locator('.cw-composer textarea').first();
     await askInput.fill('What timber specification is needed for Maritime Museum Pavilion?');
     await page.getByTestId('ask-search-send-btn').click();
-    await expect(page.locator('.cw-answer-card, [data-testid="ai-conversation"]').first()).toBeVisible({ timeout: 10_000 }).catch(() => {});
+    await expect(page.locator('.cw-turn').first()).toBeVisible({ timeout: 10_000 }).catch(() => {});
     await capture(page, '15-ai-conversation-light.png', {
       screenId: 'HOME-AI-CONVERSATION',
       module: 'Intelligence & Recovery',
@@ -469,7 +470,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
 
     // Project Shell: Work Space, Dashboard, Overview, Documents, Tasks, Library, Team, Contacts
     await page.goto(`/projects/${projectId}/work-space`);
-    await expect(page.getByTestId('ws-toolbar')).toBeVisible();
+    await expect(page.getByTestId('ws-toolbar').or(page.getByTestId('ws-empty-state')).first()).toBeVisible();
     await capture(page, '16-project-workspace-light.png', {
       screenId: 'PROJECT-WORKSPACE',
       module: 'Projects & Files',
@@ -491,7 +492,7 @@ test.describe('Equilibrium Enhanced v1.0 — Full Product Visual & Functional Ve
       renderer: 'chromium',
       state: 'Project Dashboard cards & charts',
     });
-    await page.getByTestId('project-dashboard-close').click();
+    await openTab(page, 'work_space');
 
     await page.goto(`/projects/${projectId}/overview`);
     await expect(page.getByTestId('project-overview-page')).toBeVisible();

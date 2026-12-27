@@ -139,10 +139,10 @@ describe('Phase 22 — Unified Search, Retrieval & Indexing domain rules', () =>
       ]
     });
 
-    expect(limitations.some((l) => l.includes('Offline mode'))).toBe(true);
-    expect(limitations.some((l) => l.includes('Restricted mode'))).toBe(true);
-    expect(limitations.some((l) => l.includes('1 storage provider'))).toBe(true);
-    expect(limitations.some((l) => l.includes('CAD/BIM'))).toBe(true);
-    expect(limitations.some((l) => l.includes('stale'))).toBe(true);
+    expect(limitations.some((l) => l.includes('You are offline'))).toBe(true);
+    expect(limitations.some((l) => l.includes('is read-only'))).toBe(true);
+    expect(limitations.some((l) => l.includes('One storage place'))).toBe(true);
+    expect(limitations.some((l) => l.includes('inside them was not read'))).toBe(true);
+    expect(limitations.some((l) => l.includes('may have changed'))).toBe(true);
   });
 });

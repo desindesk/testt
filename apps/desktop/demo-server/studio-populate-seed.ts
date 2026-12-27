@@ -2,9 +2,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseService } from '@cwos/api';
+import { STUDIO_ORGS, STUDIO_PROJECT_NAMES, uuid } from '../main/populate/studio-list';
 
 const ISSUER = 'https://local-demo.creativeworkos.invalid/';
-const DEFAULT_PASSWORD = 'StudioQA!2026';
+export const POPULATED_PASSWORD = 'StudioQA!2026';
 
 const localSubjectForEmail = (email: string) =>
   `auth0|local-demo-${crypto.createHash('sha256').update(email).digest('hex').slice(0, 24)}`;
@@ -12,42 +13,21 @@ const localSubjectForEmail = (email: string) =>
 const hashPassword = (password: string, salt: string) =>
   crypto.scryptSync(password, salt, 64).toString('hex');
 
-const uuid = (prefix: string, n: number) =>
-  `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-export const STUDIO_ORGS = [
-  { id: uuid('a0000001', 1), key: 'meridian', name: 'Meridian Architecture Studio', folder: 'Meridian_Architecture' },
-  { id: uuid('a0000002', 2), key: 'form_material', name: 'Form & Material Interiors', folder: 'Form_and_Material' },
-  { id: uuid('a0000003', 3), key: 'urban_field', name: 'Urban Field Design', folder: 'Urban_Field_Design' }
-] as const;
-
-export const STUDIO_PROJECT_NAMES = [
-  'Courtyard House',
-  'The Brick Residence',
-  'Lakeview Apartments',
-  'Riverfront Cultural Centre',
-  'Urban Grove Office',
-  'Hillside Retreat',
-  'Heritage House Restoration',
-  'Greenfield School',
-  'Community Learning Centre',
-  'Botanical Landscape Park',
-  'Contemporary Dental Clinic',
-  'Coastal Weekend House',
-  'Civic Library Extension',
-  'Timber Pavilion Competition',
-  'Harbour Mixed-Use Tower',
-  'Boutique Hotel Interiors',
-  'Material Research Studio',
-  'Artisan Bakery Flagship',
-  'Atrium Penthouse Fitout',
-  'Acoustic Gallery Suite',
-  'Monolith Showroom',
-  'Urban Transit Pavilion',
-  'Riverwalk Public Plaza',
-  'Civic Greenway Masterplan',
-  'Coastal Promenade Study'
+const NOTES: Array<[title: string, content: string]> = [
+  ['What the client wants', '<p>Daylight in every room, a shaded court and little upkeep.</p><p>The kitchen has to open to the court.</p>'],
+  ['Materials agreed', '<p>Kota stone in the court, oak inside, lime plaster on the walls.</p>'],
+  ['Site visit', '<p>The road is lower than the survey says. The neem tree stays.</p><ul><li>Measure the east wall again</li><li>Ask the neighbour about the drain</li></ul>'],
+  ['Questions for the engineer', '<ul><li>Can the beam be 450 mm?</li><li>Is a column in the court needed?</li></ul>'],
+  ['Permit', '<p>The authority approves walls up to three metres. The parapet counts.</p>'],
+  ['Kitchen', '<p>Island of 2.4 m, sink to the window. Appliances come from the client.</p>'],
+  ['Budget', '<p>Ten percent is kept for changes on site.</p>'],
+  ['Lighting', '<p>Warm light, 2700 K. No spots over the beds.</p>']
 ];
+const FIRST = ['Asha', 'Ravi', 'Leela', 'Imran', 'Nisha', 'Joseph', 'Kiran', 'Fatima', 'Suresh', 'Anita', 'George', 'Pooja', 'Vijay', 'Mary', 'Hari', 'Zoya', 'Dev', 'Latha', 'Peter', 'Uma', 'Naveen', 'Rosa', 'Balu', 'Ines', 'Farid'];
+const LAST = ['Raman', 'Fernandes', 'Khan', 'Shetty', 'Das', 'Thomas'];
+const FIRM_WORK = ['Stone and paving', 'Structural engineers', 'Water, power and air', 'Plants and trees', 'Lighting', 'Doors, windows and kitchens'];
+const FIRMS = ['Stonecraft', 'Beam & Bolt Engineers', 'Clearwater MEP', 'Greenline Nursery', 'Lumen Lighting', 'Oak & Iron Joinery'];
 
 export interface PopulatedAccountDef {
   index: number;
@@ -101,8 +81,8 @@ export function buildPopulatedAccounts(): PopulatedAccountDef[] {
  * Deterministically populates the embedded PGlite database & local demo local-users.json
  * for the `creative os populate` edition when the database is empty.
  */
-/** The seed writes Projects directly, so it adds the change feed entries the API would have written; devices learn Projects from that feed. */
-async function addMissingProjectFeedEntries(db: DatabaseService): Promise<void> {
+/** The seed writes Projects and Notes directly, so it adds the change feed entries the API would have written; devices learn of them from that feed. */
+async function addMissingFeedEntries(db: DatabaseService): Promise<void> {
   await db.query(
     `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
      SELECT p.org_id, 'org_shared', 'project', p.id, p.row_revision, 'upsert',
@@ -113,6 +93,14 @@ async function addMissingProjectFeedEntries(db: DatabaseService): Promise<void> 
       WHERE p.lifecycle <> 'trashed'
         AND NOT EXISTS (SELECT 1 FROM sync_change_log l WHERE l.org_id = p.org_id AND l.record_kind = 'project' AND l.record_id = p.id)`
   );
+  await db.query(
+    `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+     SELECT n.org_id, 'org_shared', 'project_note', n.id, n.row_revision, 'upsert',
+            jsonb_build_object('id', n.id, 'projectId', n.project_id, 'title', n.title, 'content', n.content, 'categoryId', n.category_id, 'contentRevisionId', n.content_revision_id)
+       FROM project_notes n
+      WHERE n.lifecycle = 'active'
+        AND NOT EXISTS (SELECT 1 FROM sync_change_log l WHERE l.org_id = n.org_id AND l.record_kind = 'project_note' AND l.record_id = n.id)`
+  );
 }
 
 export async function seedStudioPopulateDatabase(
@@ -121,7 +109,7 @@ export async function seedStudioPopulateDatabase(
 ): Promise<{ seeded: boolean; counts?: Record<string, number> }> {
   const existing = await db.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM accounts');
   if (Number(existing.rows[0]?.count ?? '0') > 0) {
-    await addMissingProjectFeedEntries(db);
+    await addMissingFeedEntries(db);
     return { seeded: false };
   }
 
@@ -136,7 +124,7 @@ export async function seedStudioPopulateDatabase(
     const accountId = uuid('b0000001', acc.index);
     const subject = localSubjectForEmail(acc.email);
     const salt = crypto.createHash('sha256').update(`salt-${acc.email}`).digest('hex').slice(0, 32);
-    usersMap[acc.email] = { userId: subject, salt, hash: hashPassword(DEFAULT_PASSWORD, salt) };
+    usersMap[acc.email] = { userId: subject, salt, hash: hashPassword(POPULATED_PASSWORD, salt) };
 
     await db.query(
       `INSERT INTO accounts (id, canonical_email, email_verified_at, display_name)
@@ -211,38 +199,21 @@ export async function seedStudioPopulateDatabase(
         uuid('e0000001', i),
         org.id,
         projectId,
-        `Design Note #${i} — ${STUDIO_PROJECT_NAMES[pIdx]}`,
-        `<p>Studio architecture note ${i}: Site area 1,450 sqm, approved material Honed Kota Stone &amp; Oak louvres.</p>`,
+        ...NOTES[Math.floor((i - 1) / 25) % NOTES.length]!,
         uuid('e0000002', i),
         authorId
       ]
     );
   }
 
-  // 5. Seed 60 Personal Boards + 600 Board Placements
-  const boardThemes = ['Design Inspiration', 'Material Research', 'Drawing Review', 'Meeting Prep', 'Pending Tasks', 'Site Review'];
-  let placementNum = 1;
-  for (let b = 1; b <= 60; b++) {
-    const acc = accounts[(b - 1) % accounts.length]!;
-    const org = STUDIO_ORGS[acc.orgIndex]!;
-    const boardId = uuid('f0000001', b);
-    const ownerAccountId = uuid('b0000001', acc.index);
-    const layout = b % 2 === 0 ? 'grid' : 'stacked';
+  // 5. Seed the firms the Contacts work for
+  for (let f = 0; f < FIRMS.length * STUDIO_ORGS.length; f++) {
+    const s = Math.floor(f / FIRMS.length), name = FIRMS[f % FIRMS.length]!, web = name.toLowerCase().replace(/[^a-z]+/g, '-');
     await db.query(
-      `INSERT INTO private_boards (id, org_id, owner_account_id, name, description, layout, row_revision, lifecycle)
-       VALUES ($1, $2, $3, $4, $5, $6, 1, 'active') ON CONFLICT (id) DO NOTHING`,
-      [boardId, org.id, ownerAccountId, `${boardThemes[(b - 1) % boardThemes.length]} ${b}`, `Curated studio references for ${acc.displayName}`, layout]
+      `INSERT INTO company_contacts (id, org_id, name, description, website, general_email, phone, updated_by_account_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
+      [uuid('c2000001', f + 1), STUDIO_ORGS[s]!.id, name, FIRM_WORK[f % FIRMS.length], `https://${web}.test`, `office@${web}.test`, `+91-44-2800-${1000 + f}`, uuid('b0000001', [1, 19, 25][s]!)]
     );
-    // 10 placements per board -> 600 total
-    for (let k = 0; k < 10; k++) {
-      const pIdx = acc.orgIndex === 0 ? k % 15 : acc.orgIndex === 1 ? 15 + (k % 6) : 21 + (k % 4);
-      const projId = uuid('d0000001', pIdx + 1);
-      await db.query(
-        `INSERT INTO board_placements (id, org_id, board_id, owner_account_id, section_name, target_kind, target_id, project_id, label_snapshot, sort_order)
-         VALUES ($1, $2, $3, $4, $5, 'project', $6, $6, $7, $8) ON CONFLICT DO NOTHING`,
-        [uuid('f0000002', placementNum++), org.id, boardId, ownerAccountId, `Group ${k}`, projId, STUDIO_PROJECT_NAMES[pIdx]!, k]
-      );
-    }
   }
 
   // 6. Seed 150 Contacts
@@ -251,16 +222,17 @@ export async function seedStudioPopulateDatabase(
     const org = STUDIO_ORGS[orgIndex]!;
     const actorId = uuid('b0000001', orgIndex === 0 ? 1 : orgIndex === 1 ? 19 : 25);
     await db.query(
-      `INSERT INTO person_contacts (id, org_id, name, designation, emails, phones, lifecycle, row_revision, updated_by_account_id)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, 'active', 1, $7) ON CONFLICT (id) DO NOTHING`,
+      `INSERT INTO person_contacts (id, org_id, name, designation, emails, phones, lifecycle, row_revision, updated_by_account_id, company_id)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, 'active', 1, $7, $8) ON CONFLICT (id) DO NOTHING`,
       [
         uuid('c1000001', c),
         org.id,
-        `Studio Contact ${c}`,
-        c % 3 === 0 ? 'Structural Engineer' : c % 3 === 1 ? 'MEP Consultant' : 'Client Representative',
-        JSON.stringify([`contact${c}@studio-partner.test`]),
+        `${FIRST[(c - 1) % 25]} ${LAST[Math.floor((c - 1) / 25)]}`,
+        ['Sales', 'Structural Engineer', 'MEP Consultant', 'Site Manager', 'Lighting Designer', 'Joiner'][c % 6]!,
+        JSON.stringify([`${FIRST[(c - 1) % 25]!.toLowerCase()}.${LAST[Math.floor((c - 1) / 25)]!.toLowerCase()}@${FIRMS[c % 6]!.toLowerCase().replace(/[^a-z]+/g, '-')}.test`]),
         JSON.stringify([`+91-98000-${String(10000 + c).slice(-5)}`]),
-        actorId
+        actorId,
+        uuid('c2000001', orgIndex * FIRMS.length + (c % FIRMS.length) + 1)
       ]
     );
   }
@@ -278,7 +250,7 @@ export async function seedStudioPopulateDatabase(
     );
   }
 
-  await addMissingProjectFeedEntries(db);
+  await addMissingFeedEntries(db);
 
   return {
     seeded: true,
@@ -287,8 +259,7 @@ export async function seedStudioPopulateDatabase(
       accounts: 30,
       projects: 25,
       notes: 200,
-      boards: 60,
-      boardPlacements: 600,
+      companies: 18,
       contacts: 150,
       pins: 100
     }

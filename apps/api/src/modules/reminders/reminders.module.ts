@@ -250,16 +250,16 @@ export class RemindersService {
     const actor = this.assertActiveOrgMember(auth);
     const rows = await this.db.query<{
       id: string; source_kind: 'task' | 'event' | 'meeting'; source_id: string; title: string; project_id: string | null; at: string; tz: string;
-      status: 'active' | 'dismissed' | 'stopped'; dismissed_at: string | null; delivered_at: string | null; late: boolean;
+      status: 'active' | 'dismissed' | 'stopped'; dismissed_at: string | null; delivered_at: string | null; late: boolean; by_other: boolean;
     }>(
       `SELECT r.id, s.item_kind AS source_kind, s.id AS source_id, s.title, s.project_id, r.remind_at::text AS at, s.timezone AS tz, r.status, r.dismissed_at::text, r.delivered_at::text,
-              r.delivered_at > r.remind_at + interval '5 minutes' AS late
+              r.delivered_at > r.remind_at + interval '5 minutes' AS late, COALESCE(r.created_by_account_id <> $2, false) AS by_other
          FROM schedule_reminders r JOIN continuity_schedule_items s ON s.id = r.schedule_item_id
         WHERE r.org_id = $1 AND r.owner_account_id = $2 AND r.remind_at IS NOT NULL AND s.lifecycle = 'active' AND ($3::uuid IS NULL OR s.project_id = $3)
           AND (r.status <> 'stopped' OR r.delivered_at IS NOT NULL)
        UNION ALL
        SELECT r.id, 'task', t.id, t.title, t.project_id, r.remind_at::text, COALESCE(r.time_zone, 'UTC'), r.status, r.dismissed_at::text, r.delivered_at::text,
-              r.delivered_at > r.remind_at + interval '5 minutes'
+              r.delivered_at > r.remind_at + interval '5 minutes', COALESCE(r.created_by_account_id <> $2, false)
          FROM task_reminders r JOIN continuity_task_records t ON t.id = r.task_id
         WHERE r.org_id = $1 AND r.owner_account_id = $2 AND r.remind_at IS NOT NULL AND t.lifecycle = 'active' AND ($3::uuid IS NULL OR t.project_id = $3)
           AND (r.status <> 'stopped' OR r.delivered_at IS NOT NULL)`,
@@ -278,7 +278,7 @@ export class RemindersService {
         description: sourceAccessible ? row.title : 'Reminder (source unavailable)',
         sourceId: sourceAccessible ? row.source_id : null, sourceTitle: sourceAccessible ? row.title : null, sourceAccessible,
         projectId: sourceAccessible ? row.project_id : null, scheduledAt, timezone: row.tz, isRecurring: false, recurrenceRule: null,
-        ownerAccountId: actor.accountId, isAddressedByOther: false, dismissedAt: row.dismissed_at, cancelledAt,
+        ownerAccountId: actor.accountId, isAddressedByOther: row.by_other, dismissedAt: row.dismissed_at, cancelledAt,
         deliveryStatus: row.delivered_at ? (row.late ? 'delivered_late' : 'delivered') : 'pending', deliveredAt: row.delivered_at ? toIso(row.delivered_at) : null,
         bucket: classifyReminderOccurrence({ scheduledAt, dismissedAt: row.dismissed_at, cancelledAt }, nowIso), edit: null
       };
@@ -703,13 +703,14 @@ export class RemindersService {
       }
     ] as const) {
       const due = await tx.query<{
-        id: string; org_id: string; source_id: string; title: string; kind: ReminderSourceKind; project_id: string | null; at: string; account_id: string; membership_id: string;
+        id: string; org_id: string; source_id: string; title: string; kind: ReminderSourceKind; project_id: string | null; at: string; account_id: string; membership_id: string; set_by: string | null;
       }>(
-        `SELECT r.id, r.org_id, s.id AS source_id, s.title, ${source.kind === 'item_kind' ? 's.item_kind' : source.kind} AS kind, s.project_id, r.remind_at::text AS at, r.owner_account_id AS account_id, m.id AS membership_id
+        `SELECT r.id, r.org_id, s.id AS source_id, s.title, ${source.kind === 'item_kind' ? 's.item_kind' : source.kind} AS kind, s.project_id, r.remind_at::text AS at, r.owner_account_id AS account_id, m.id AS membership_id,
+                CASE WHEN r.created_by_account_id <> r.owner_account_id THEN COALESCE(NULLIF(btrim(c.display_name), ''), c.canonical_email) END AS set_by
            FROM ${source.table} r ${source.join}
            JOIN memberships m ON m.org_id = r.org_id AND m.account_id = r.owner_account_id AND m.state = 'active'
            JOIN organisations o ON o.id = r.org_id AND o.lifecycle IN ('active', 'restricted')
-           LEFT JOIN projects p ON p.id = s.project_id
+           LEFT JOIN projects p ON p.id = s.project_id LEFT JOIN accounts c ON c.id = r.created_by_account_id
           WHERE r.status = 'active' AND r.delivered_at IS NULL AND r.remind_at <= $1::timestamptz AND (p.id IS NULL OR p.lifecycle = 'active')
           ORDER BY r.remind_at LIMIT 500 FOR UPDATE OF r SKIP LOCKED`,
         [nowIso]
@@ -720,7 +721,7 @@ export class RemindersService {
           (await this.participates(tx, source.target, row.source_id, row.membership_id));
         await this.notify.send(tx, {
           orgId: row.org_id, membershipId: row.membership_id, accountId: row.account_id, category: 'reminder_due', dedupeKey: `rem:${row.id}:${toIso(row.at)}`,
-          title: mayRead ? `Reminder: ${row.title}` : 'You have a reminder', body: late ? 'Delivered late' : SOURCE_NAMES[row.kind],
+          title: mayRead ? `Reminder: ${row.title}` : 'You have a reminder', body: [late ? 'Delivered late' : SOURCE_NAMES[row.kind], row.set_by && `Set by ${row.set_by}`].filter(Boolean).join('. '),
           targetKind: mayRead ? source.target : null, targetId: mayRead ? row.source_id : null, projectId: null,
           metadata: { scheduledAt: toIso(row.at), deliveredAt: nowIso, deliveryStatus: late ? 'delivered_late' : 'delivered' }
         });

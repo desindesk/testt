@@ -23,7 +23,7 @@ export interface EnqueueOutboxJobInput {
 export class AuditJobsService {
   constructor(private readonly db: DatabaseService) {}
 
-  async appendAudit(tx: SqlExecutor, input: AppendAuditEventInput): Promise<void> {
+  async appendAudit(tx: Pick<SqlExecutor, 'query'>, input: AppendAuditEventInput): Promise<void> {
     await tx.query(
       `INSERT INTO audit_events (org_id, actor_account_id, target_kind, target_id, action, row_revision, metadata)
        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
@@ -39,7 +39,7 @@ export class AuditJobsService {
     );
   }
 
-  async enqueueOutbox(tx: SqlExecutor, input: EnqueueOutboxJobInput): Promise<void> {
+  async enqueueOutbox(tx: Pick<SqlExecutor, 'query'>, input: EnqueueOutboxJobInput): Promise<void> {
     await tx.query(
       `INSERT INTO transactional_outbox (org_id, topic, idempotency_key, payload, status)
        VALUES ($1, $2, $3, $4::jsonb, 'pending')

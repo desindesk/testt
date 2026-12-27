@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { openModule, openProject, openSidebar, post, startOwner } from './adaptive-ui-helpers';
+import { openTab, openModule, openProject, openSidebar, post, startOwner } from './adaptive-ui-helpers';
 
 const rowNames = (page: Page, prefix: string) =>
   page.locator(`[data-testid^="${prefix}"]`).evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
@@ -17,8 +17,7 @@ test('Notes My order and Board order: drag or arrow keys, saved per person, surv
   }
   await page.reload();
   await openProject(page, projectId);
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
-  await page.getByTestId('overview-notes-view-all-btn').click();
+  await openTab(page, 'notes');
   const list = () => rowNames(page, 'notes-list-row-');
   // Newest first by default, and no move handles until My order is chosen.
   await expect.poll(list).toEqual(ids.map((id) => `notes-list-row-${id}`).reverse());
@@ -38,8 +37,7 @@ test('Notes My order and Board order: drag or arrow keys, saved per person, surv
   await expect.poll(list).toEqual([ids[0], ids[1], ids[2]].map((id) => `notes-list-row-${id}`));
   await page.reload();
   await openProject(page, projectId);
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
-  await page.getByTestId('overview-notes-view-all-btn').click();
+  await openTab(page, 'notes');
   await expect.poll(list).toEqual([ids[0], ids[1], ids[2]].map((id) => `notes-list-row-${id}`));
 
   // Boards: own Boards can be moved; the order is saved and comes back after a reload.
@@ -53,7 +51,7 @@ test('Notes My order and Board order: drag or arrow keys, saved per person, surv
   await expect.poll(grid).toHaveLength(3);
   const before = await grid();
   const first = before[0]!.replace('visual-board-card-', '');
-  const firstName = (await page.getByTestId(`visual-board-card-${first}`).getByRole('button').nth(1).innerText()).trim();
+  const firstName = (await page.getByTestId(`visual-board-card-${first}`).locator('strong').innerText()).trim();
   await page.getByRole('button', { name: `Move ${firstName}` }).focus();
   await page.keyboard.press('ArrowRight');
   const after = [before[1], before[0], before[2]];

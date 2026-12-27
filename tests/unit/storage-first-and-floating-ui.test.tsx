@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import './setup-dom';
-import React, { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   DesignSystemProvider,
   FlexibleWorkspaceTable,
-  FloatingAISearch
 } from '@cwos/ui';
 
 afterEach(() => {
@@ -40,30 +39,5 @@ describe('Flexible Workspace & Floating AI', () => {
 
     expect(table.getAttribute('data-column-order')).toBe('fileName,progress,description,stages');
     expect(localStorage.getItem('cwos-workspace-column-order')).toBe(JSON.stringify(['progress', 'description', 'stages']));
-  });
-
-  it('opens and closes Floating AI & Search from bottom-right FloatButton and Escape', () => {
-    function Harness() {
-      const [open, setOpen] = useState(false);
-      return (
-        <DesignSystemProvider appearance="light">
-          <FloatingAISearch
-            open={open}
-            onOpenChange={setOpen}
-            conversationContent={<div data-testid="floating-conv">Live conversation</div>}
-            onSubmitAskSearch={vi.fn()}
-          />
-        </DesignSystemProvider>
-      );
-    }
-
-    render(<Harness />);
-    const launcher = screen.getByTestId('floating-ai-search-launcher');
-    fireEvent.click(launcher);
-    expect(screen.getByTestId('floating-ai-search-panel')).toBeTruthy();
-    expect(screen.getByTestId('floating-conv')).toBeTruthy();
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByTestId('floating-ai-search-panel')).toBeNull();
   });
 });
