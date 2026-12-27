@@ -135,7 +135,8 @@ export async function showShare(password: string, changed: (on: boolean) => Prom
   const asked = path.join(sharedFolder, 'share-asked');
   if (onlyOnce && ((await readShare(shareFile())) || fs.existsSync(asked))) return;
   fs.writeFileSync(asked, '');
-  const window = new BrowserWindow({ width: 860, height: 620, title: 'Shared folder and sign-ins', backgroundColor: '#101010', autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  // A session of its own: the content policy of the app would stop the buttons of this page, which are forms without scripts.
+  const window = new BrowserWindow({ width: 860, height: 620, title: 'Shared folder and sign-ins', backgroundColor: '#101010', autoHideMenuBar: true, webPreferences: { partition: 'populate-share', sandbox: true, contextIsolation: true, nodeIntegration: false } });
   const show = async (problem?: string) => { if (!window.isDestroyed()) await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(sharePage(await readShare(shareFile()), password, ownAddresses(), problem))}`); };
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => {

@@ -161,8 +161,9 @@ const shot = async ({ page }, name) => { await page.waitForTimeout(700); await p
       const house = 'C:\\Populate CWOS\\Meridian Architecture Studio\\Projects\\Courtyard House';
       const rights = (folder) => { try { return execFileSync('icacls.exe', [folder], { encoding: 'utf8' }); } catch { return ''; } };
       const setUp = await windowOf();
-      await setUp.getByRole('button', { name: 'Set up the shared folder' }).click();
-      await setUp.getByText(/cwos_ananya/).waitFor({ timeout: 90_000 });
+      // The app stops the navigation of these buttons and acts itself, so there is none to wait for.
+      await setUp.getByRole('button', { name: 'Set up the shared folder' }).click({ noWaitAfter: true });
+      await setUp.getByText(/cwos_ananya/).waitFor({ timeout: 120_000 }).catch(async () => { throw new Error(`Not set up: ${(await setUp.locator('body').innerText()).slice(0, 600)}`); });
       await setUp.screenshot({ path: path.join(out, '06c-shared-folder.png') });
       const from = Date.now();
       while (!/cwos_vikram/.test(rights(house))) { if (Date.now() - from > 240_000) throw new Error(`No permissions: ${rights(house)}`); await new Promise((r) => setTimeout(r, 1500)); }
@@ -188,9 +189,10 @@ const shot = async ({ page }, name) => { await page.waitForTimeout(700); await p
           assert.equal(fs.readdirSync(path.dirname(file)).includes('05 Fees'), seesFees, `${computer} in Explorer`);
         } finally { opened.splice(opened.indexOf(one.electron), 1); await one.electron.close(); }
       }
+      await setUp.close();
       const remove = await windowOf();
-      await remove.getByRole('button', { name: 'Take it all away' }).last().click();
-      await remove.getByRole('button', { name: 'Set up the shared folder' }).waitFor({ timeout: 300_000 });
+      await remove.getByRole('button', { name: 'Take it all away' }).click({ noWaitAfter: true });
+      await remove.getByRole('button', { name: 'Set up the shared folder' }).waitFor({ timeout: 300_000 }).catch(async () => { throw new Error(`Not taken away: ${(await remove.locator('body').innerText()).slice(0, 600)}`); });
       assert.ok(!/cwos_/.test(execFileSync('net.exe', ['user'], { encoding: 'utf8' })));
       assert.ok(!/cwos_/.test(rights(house)), rights(house));
     });
