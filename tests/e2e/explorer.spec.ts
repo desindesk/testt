@@ -252,7 +252,7 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   // An unknown folder does not show an empty list.
   await page.goto(`${home}?folder=${crypto.randomUUID()}`);
   await expect(page.getByText('This folder is not here any more')).toBeVisible();
-  await page.getByRole('button', { name: 'Go to Files' }).click();
+  await page.getByRole('button', { name: 'Go to Project Files' }).click();
   await expect(folder(page, '01 Drawings')).toBeVisible();
   expect(errors).toEqual([]);
 });

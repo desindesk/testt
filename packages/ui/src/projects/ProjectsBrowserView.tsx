@@ -354,7 +354,7 @@ export const ProjectsBrowserView: React.FC<ProjectsBrowserViewProps> = ({
   const waiting = (project: ProjectBrowserItem) => (project.syncState && project.syncState !== 'server_accepted' ? <span data-testid={`project-pending-sync-${project.id}`}><StatusPill tone="warning">Not sent yet</StatusPill></span> : null);
   const tools = (label: string, items: MenuItem[], pin?: ProjectBrowserItem) => (
     <div role={tiles ? undefined : 'gridcell'} className="cw-ws-tools" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-      {pin && canPin(pin) ? <PinToggle pinned={Boolean(pinnedProjectIds?.has(pin.id))} itemLabel={pin.name} visibility="reveal" testId={`project-pin-btn-${pin.id}`} onToggle={() => void onTogglePinProject!(pin.id, pin.name, Boolean(pinnedProjectIds?.has(pin.id)))} /> : null}
+      {pin && canPin(pin) ? <PinToggle pinned={Boolean(pinnedProjectIds?.has(pin.id))} itemLabel={pin.name} testId={`project-pin-btn-${pin.id}`} onToggle={() => void onTogglePinProject!(pin.id, pin.name, Boolean(pinnedProjectIds?.has(pin.id)))} /> : null}
       {items.length ? <PopoverMenu triggerLabel="⋯" inRow ariaLabel={label} items={items} /> : null}
     </div>
   );

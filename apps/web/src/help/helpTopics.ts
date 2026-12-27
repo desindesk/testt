@@ -86,7 +86,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'pin_anything',
     category: 'Finding your way',
     title: 'Pin what you use often',
-    summary: 'Choose Pin in the menu of a Project, folder, file, Task, Note, Document, Board, Meeting or Library file. It then shows under Pin in the sidebar, and stays in its own list as well. The sidebar always shows your pins, also when it is closed or you have no connection. Pins are yours only and follow your account. Drag them to change their order. A Pin disappears when you may no longer open the item. Unpin never deletes anything.',
+    summary: 'Right-click a Project, folder or file and choose Pin, or open its three dots and choose it there. A Task, Note, Document, Board and Meeting have Pin in their menu too. It then shows under Pin in the sidebar, and stays in its own list as well. The sidebar always shows your pins, also when it is closed or you have no connection. Pins are yours only and follow your account. Drag them to change their order. A Pin disappears when you may no longer open the item. Unpin never deletes anything.',
     pages: ['projects', 'work_space', 'workspace', 'tasks']
   },
   {
@@ -106,7 +106,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'project_tabs',
     category: 'Projects and files',
     title: 'The tabs of a Project',
-    summary: 'Every Project has the same tabs in the same order: Files, Overview, Tasks, Meetings, Library and Schedule. They show what belongs to this Project only. Overview holds the description, Notes, Documents and key facts. Documents are the final papers, such as contracts, permits and approvals. Working drawings belong in Files. More holds Team, Contacts and Export Project Data. In a narrow window the last tabs move under More. The Dashboard button beside the name shows what comes next, the Tasks, who is doing what and how far the files are.',
+    summary: 'Every Project has the same tabs in the same order: Project Files, Overview, Project Tasks, Project Meetings, Project Library and Project Schedule. They show what belongs to this Project only. Overview holds the description, Notes, Documents and key facts. Documents are the final papers, such as contracts, permits and approvals. Working drawings belong in Project Files. More holds Team, Contacts and Export Project Data. In a narrow window the last tabs move under More. The Dashboard button beside the name shows what comes next, the Tasks, who is doing what and how far the files are.',
     pages: ['work_space', 'about', 'notes', 'documents']
   },
   {

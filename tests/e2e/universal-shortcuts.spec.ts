@@ -33,11 +33,11 @@ test('Universal shortcuts work from any screen and use the real actions', async 
   await openTab(page, 'notes');
   await blur();
   await page.keyboard.press('Alt+Shift+W');
-  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Files$/ })).toBeVisible();
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Project Files$/ })).toBeVisible();
   await page.keyboard.press('Alt+PageDown');
   await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Overview$/ })).toBeVisible();
   await page.keyboard.press('Alt+PageUp');
-  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Files$/ })).toBeVisible();
+  await expect(page.locator('button[aria-current="page"]').filter({ hasText: /^Project Files$/ })).toBeVisible();
   await page.keyboard.press('Control+K');
   await expect(page.getByTestId('ai-search-window').getByRole('textbox', { name: 'Ask or search workspace' })).toBeFocused();
   await expect(page.getByTestId('ask-search-conversation')).toContainText(/about .+ only/);

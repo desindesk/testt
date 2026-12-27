@@ -8,7 +8,7 @@ import { Button } from '../components/Button';
 import { anchorPanelStart } from '../components/anchorPanel';
 import { formatDateTime } from '../components/dateTime';
 import {
-  ChevronIcon, CopyIcon, DeleteIcon, DisconnectIcon, EditIcon, ExternalSquare, FileTextOutlinedIcon, FolderIcon, HideIcon, InfoIcon, LinkIcon, MoveIcon, BoardsIcon, PinIcon, PinnedIcon, PlusIcon, PreviewIcon, ProjectTileIcon, RefreshIcon, SearchIcon, StageIcon, StorageIcon, TasksIcon
+  ChevronDown, ChevronIcon, CopyIcon, DeleteIcon, DisconnectIcon, EditIcon, ExternalSquare, FileTextOutlinedIcon, FolderIcon, HideIcon, InfoIcon, LinkIcon, MoveIcon, BoardsIcon, PinIcon, PinnedIcon, PlusIcon, PreviewIcon, ProjectTileIcon, RefreshIcon, SearchIcon, StageIcon, StorageIcon, TasksIcon
 } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { LoadingRows } from '../components/Loading';
@@ -153,7 +153,7 @@ const PROGRESS_OPTIONS: readonly WorkSpaceProgressValue[] = [
 const COLUMNS: Array<ExplorerColumn<WorkSpaceMetadataColumn>> = [
   { id: 'description', label: 'Description', width: 170 },
   { id: 'stage', label: 'Stage', width: 180, sort: 'stage' },
-  { id: 'progress', label: 'Progress', width: 156, sort: 'progress' },
+  { id: 'progress', label: 'Progress', width: 176, sort: 'progress' },
   { id: 'storage', label: 'Storage', width: 110 }
 ];
 const NAME_WIDTH = 212;
@@ -257,7 +257,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   onDeleteFromStorage, onSetClipboard, onPasteIntoFolder, onTransferFile, onFilesChanged, onSetVisibility, onRemoveInclusion, onRestoreInclusion, onTogglePin, onDisconnectConnection, onReconnectConnection, onForgetConnection,
   onLocateEntry, onUpdateMetadata, onUpdateMany, onResolveMetadataConflict, stageConfiguration, folderElsewhere, desktopApp, focusId, appLink, folderId = null, onOpenFolder, notLoadedOffline, onReload, onReadFile, onCopyLink, onAddToBoard, onAddFromStorage, onAddFromWorkspace, onAddToProjects, onConvertToProject, page
 }) => {
-  const areaName = area === 'workspace' ? 'My Work' : 'Files';
+  const areaName = area === 'workspace' ? 'My Work' : 'Project Files';
   const canEditWorkSpace = (effectiveAccess === 'edit' || effectiveAccess === 'full') && orgLifecycle === 'active' && projectLifecycle === 'active';
   const canDeleteStorage = effectiveAccess === 'full' && orgLifecycle === 'active' && projectLifecycle === 'active';
   /** Real files can change only where the storage is, and only while the server can confirm access. */
@@ -693,7 +693,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
   ));
   const pill = (field: 'stage' | 'progress', value: string | null) => value
     ? field === 'stage' ? <StatusPill tone="accent">{value}</StatusPill> : <ProgressMark value={value} />
-    : <span className="cw-ws-unset">{tiles ? (field === 'stage' ? 'No Stage' : 'No progress') : canEditWorkSpace ? 'Not set' : ''}</span>;
+    : <span className="cw-ws-unset">{canEditWorkSpace ? (field === 'stage' ? 'Set Stage' : 'Set Progress') : tiles ? (field === 'stage' ? 'No Stage' : 'No progress') : ''}</span>;
   const pickerCell = (entry: WorkSpaceEntryItem, field: 'stage' | 'progress') => {
     const value = entry[field];
     if (!canEditWorkSpace) return <span data-testid={`ws-${field}-pill-${entry.inclusionId}`}>{pill(field, value)}</span>;
@@ -701,8 +701,8 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
     const name = field === 'stage' ? 'Stage' : 'Progress';
     return (
       <div style={{ position: 'relative' }} data-workspace-picker="true" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-        <AntButton type="text" size="small" id={`${field}-trigger-${entry.inclusionId}`} data-testid={`ws-${field}-pill-${entry.inclusionId}`} aria-label={`${name} for ${entry.displayName}: ${value ?? 'Not set'}`} title={value ?? undefined} aria-haspopup="listbox" aria-expanded={isOpen}
-          onClick={() => { setStageEditMode(null); setOpenDropdown(isOpen ? null : { inclusionId: entry.inclusionId, field }); }}>{pill(field, value)}</AntButton>
+        <AntButton type="text" size="small" id={`${field}-trigger-${entry.inclusionId}`} data-testid={`ws-${field}-pill-${entry.inclusionId}`} aria-label={value ? `${name} for ${entry.displayName}: ${value}` : `Set ${name} for ${entry.displayName}`} title={value ?? undefined} aria-haspopup="listbox" aria-expanded={isOpen}
+          onClick={() => { setStageEditMode(null); setOpenDropdown(isOpen ? null : { inclusionId: entry.inclusionId, field }); }}>{pill(field, value)}<ChevronDown size={10} /></AntButton>
         {field === 'progress' ? (isOpen ? (
           <div ref={anchorPanelStart} className="cw-stage-picker" role="listbox" aria-label="Select Progress">
             {[...PROGRESS_OPTIONS, null].map((option) => (
@@ -783,7 +783,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
   const rowTools = (entry: WorkSpaceEntryItem, label: string) => (
     <div role={tiles ? undefined : 'gridcell'} className="cw-ws-tools" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-      {canPinEntry(entry) ? <PinToggle pinned={Boolean(entry.pinned)} itemLabel={entry.displayName} visibility="reveal" testId={`ws-pin-btn-${entry.inclusionId}`} onToggle={() => togglePins([entry])} /> : null}
+      {canPinEntry(entry) ? <PinToggle pinned={Boolean(entry.pinned)} itemLabel={entry.displayName} testId={`ws-pin-btn-${entry.inclusionId}`} onToggle={() => togglePins([entry])} /> : null}
       <PopoverMenu triggerLabel="⋯" inRow ariaLabel={label} items={buildEntryMenuItems(entry)} />
     </div>
   );
@@ -1035,7 +1035,7 @@ export const WorkSpaceView: React.FC<WorkSpaceViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <PageHead level={page ? 1 : 2} title={page?.title ?? 'Files'} about={page ? page.about : 'project_work_space'} toolsLabel={`${areaName} tools`} toolsTestId="ws-toolbar"
+      <PageHead level={page ? 1 : 2} title={page?.title ?? areaName} about={page ? page.about : 'project_work_space'} toolsLabel={`${areaName} tools`} toolsTestId="ws-toolbar"
         tools={<>
         {page?.projects ? null : addTools}
         <ViewPanel ariaLabel="View" testId="ws-view" count={chips.length}>{(close) => (<>

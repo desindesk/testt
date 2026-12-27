@@ -385,7 +385,7 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <PageHead level={scope === 'project' ? 2 : 1} title="Schedule" noteTestId={scope === 'project' ? 'project-schedule-orientation' : undefined}
+      <PageHead level={scope === 'project' ? 2 : 1} title={scope === 'project' ? 'Project Schedule' : 'Schedule'} noteTestId={scope === 'project' ? 'project-schedule-orientation' : undefined}
         about={scope === 'project' ? 'project_project_schedule' : 'schedule'} note={scope === 'project' && activeTab === 'calendar' ? orientationSummary : null}
         tools={<>
           {canCreate && !isRestricted ? (

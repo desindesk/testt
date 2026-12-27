@@ -446,18 +446,10 @@ html:has(.cw-shell-header) { scroll-padding-top: calc(var(--cw-header-height) + 
   transition: opacity var(--cw-motion-fast) var(--cw-ease), color var(--cw-motion-fast) var(--cw-ease), background-color var(--cw-motion-fast) var(--cw-ease);
 }
 
+/* Only what is pinned shows a pin. The button of the rest stays for the key Alt+Shift+D; people pin from the menu of an item. */
+.cw-pin-btn[data-pinned='false'] { display: none; }
 .cw-pin-btn[data-pinned='true'] {
   color: var(--cw-selection);
-  opacity: 1;
-}
-
-.cw-pin-btn[data-visibility='reveal']:not([data-pinned='true']) {
-  opacity: 0;
-}
-
-.cw-pinnable-row:hover .cw-pin-btn[data-visibility='reveal'],
-.cw-pinnable-row:focus-within .cw-pin-btn[data-visibility='reveal'],
-.cw-pin-btn[data-visibility='reveal']:focus-visible {
   opacity: 1;
 }
 
@@ -495,10 +487,6 @@ html:has(.cw-shell-header) { scroll-padding-top: calc(var(--cw-header-height) + 
 }
 
 @media (hover: none), (pointer: coarse) {
-  .cw-pin-btn[data-visibility='reveal'] {
-    opacity: 1;
-  }
-
   .cw-qa-more {
     opacity: 1;
   }
@@ -597,6 +585,12 @@ html:has(.cw-shell-header) { scroll-padding-top: calc(var(--cw-header-height) + 
 [data-workspace-picker] > button {
   max-width: 100%;
 }
+/* Stage and Progress say that they are lists to choose from: with an arrow at rest, and a border under the pointer. */
+[data-workspace-picker] > button.ant-btn { justify-content: flex-start; gap: 4px; border: 1px solid transparent; }
+[data-workspace-picker] > button.ant-btn:is(:hover, [aria-expanded='true']) { border-color: var(--cw-border-strong); background: var(--cw-bg-surface); }
+[data-workspace-picker] > button > :first-child { min-width: 0; overflow: hidden; }
+[data-workspace-picker] > button > .anticon { flex: none; color: var(--cw-text-secondary); }
+[data-workspace-picker] .cw-ws-unset { color: var(--cw-text-secondary); }
 [data-workspace-picker] > button .cw-status-tag > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1443,7 +1437,7 @@ button.cw-result-title:hover { color: var(--cw-link); text-decoration: underline
   /* On a phone the list is the name and the Stage. A tap on a row shows the rest. */
   .cw-ws-row, .cw-ws-folder { min-width: 0; }
   .cw-ws-list:not(.cw-lib-list) { --cw-indent-step: 10px; }
-  .cw-ws-row { grid-template-columns: minmax(0, 1fr) minmax(76px, 27%) 48px !important; }
+  .cw-ws-row { grid-template-columns: minmax(0, 1fr) minmax(100px, 32%) 48px !important; }
   .cw-ws-row > [data-col='stage'] { font-size: 11px; }
   .cw-ws-row > [data-col]:not([data-col='stage'], [data-col='name']) { display: none; }
   .cw-ws-folder .cw-ws-tools { margin-inline-start: auto; }
@@ -1687,7 +1681,6 @@ button.cw-crumb:focus-visible { outline: 2px solid var(--cw-selection); }
 .cw-tile .cw-ws-tools .ant-btn { opacity: 0; }
 .cw-tile:is(:hover, :focus-within, [aria-selected='true']) .cw-ws-tools .ant-btn, .cw-tile .cw-ws-tools :is([aria-expanded='true'], [data-pinned='true']) { opacity: 1; }
 /* The name needs the space. Pin is in the menu, and the button shows once the item is pinned. */
-.cw-tile .cw-pin-btn[data-pinned='false'] { display: none; }
 /* An open menu is part of its row, so the row has to stand above everything that floats, the AI button included. */
 .cw-tile:has([aria-expanded='true']) { z-index: var(--cw-z-popover); }
 @media (hover: none), (pointer: coarse) { .cw-tile .cw-ws-tools .ant-btn { opacity: 1; } }

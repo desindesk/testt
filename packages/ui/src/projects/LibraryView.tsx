@@ -253,7 +253,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const inside = libraryTrail(tree, { folder: folderId, item: focusId }).at(-1) ?? only;
   const missing = Boolean(folderId && !nodeById.has(folderId) && entries.length > 0);
   const searching = Boolean(searchQuery.trim());
-  useProvideHeaderSearch({ label: `Search ${heading}`, value: searchQuery, testId: 'library-search-input', onChange: setSearchQuery });
+  useProvideHeaderSearch({ label: 'Search Library', value: searchQuery, testId: 'library-search-input', onChange: setSearchQuery });
   const gallery = preferences.layout === 'gallery';
   /** What is on the screen, in order. In the list an unfolded folder shows what it holds, one step in. */
   const rows = useMemo(() => {
@@ -488,7 +488,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const tools = (entry: LibraryEntry) => (
     <div role={gallery ? undefined : 'gridcell'} className="cw-ws-tools" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
       {canPinEntry(entry) && onTogglePinEntry ? (
-        <PinToggle pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))} itemLabel={entry.displayName} visibility="reveal" testId={`library-pin-btn-${entry.inclusionId}`}
+        <PinToggle pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))} itemLabel={entry.displayName} testId={`library-pin-btn-${entry.inclusionId}`}
           onToggle={() => onTogglePinEntry(entry, Boolean(pinnedEntryIds?.has(entry.inclusionId)))} />
       ) : null}
       <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${entry.displayName}`} items={buildMenuItems(entry)} />

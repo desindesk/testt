@@ -356,3 +356,7 @@ Branch `DOIT`. Pages 1 to 10 of the walk are done (sign in, Home, Workspace, Pro
 ## Four rounds: Settings, inside a Project, a new user, a phone · 2026-12-27
 
 UX amendments 97 to 101. The desktop app was walked through as somebody new, from sign-up to the first Task and the first invitation, and 24 pages were looked at in the size of a phone. The demo studio now has people and Contacts in each Project. Tests: `tests/e2e/easy-to-follow.spec.ts`, `tests/unit/date-time.test.ts`. Not tried: a real phone, a real email service, people who have never seen the app.
+
+## Stage on the row, Pin in the menu, names of the Project tabs · 2026-12-27
+
+Three changes by the owner, UX amendments 102 to 104. The tests that expected a pin under the pointer and the short names now expect the new behaviour.

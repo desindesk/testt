@@ -681,7 +681,6 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
               <PinToggle
                 pinned={Boolean(pinnedEntryIds?.has(entry.inclusionId))}
                 itemLabel={entry.displayName}
-                visibility="reveal"
                 testId={`doc-pin-btn-${entry.inclusionId}`}
                 onToggle={() => onTogglePinEntry(entry, Boolean(pinnedEntryIds?.has(entry.inclusionId)))}
               />

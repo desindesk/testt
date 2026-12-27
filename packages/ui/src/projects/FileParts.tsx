@@ -500,7 +500,7 @@ export function fileSizeText(bytes: number | null | undefined): string {
 export interface DesktopApp { link: string; download: string | null }
 
 /** What Documents are, beside the files people work on. */
-export const ABOUT_DOCUMENTS = 'Final papers: contracts, permits and approvals. Working drawings stay in Files.';
+export const ABOUT_DOCUMENTS = 'Final papers: contracts, permits and approvals. Working drawings stay in Project Files.';
 
 /** Add files or a folder. In a browser it leads to the desktop app, so nobody meets a button that is off without a reason. */
 export const AddFilesButton: React.FC<{ testId: string; primary?: boolean; disabled?: boolean; onAddFiles: () => Promise<void>; onAddFolder: () => Promise<void>; more?: React.ComponentProps<typeof PopoverMenu>['items']; desktopApp?: DesktopApp }> = ({ testId, primary, disabled, onAddFiles, onAddFolder, more = [], desktopApp }) => {

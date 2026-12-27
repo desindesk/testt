@@ -32,12 +32,12 @@ export interface ProjectShellProps {
 
 /** The owner's fixed order (2026-12-24). About, Notes and Documents are parts of Overview and keep their own addresses. */
 export const PROJECT_TABS: Array<{ id: ProjectDestination; label: string }> = [
-  { id: 'work_space', label: 'Files' },
+  { id: 'work_space', label: 'Project Files' },
   { id: 'about', label: 'Overview' },
-  { id: 'project_tasks', label: 'Tasks' },
-  { id: 'project_meetings', label: 'Meetings' },
-  { id: 'project_library', label: 'Library' },
-  { id: 'project_schedule', label: 'Schedule' }
+  { id: 'project_tasks', label: 'Project Tasks' },
+  { id: 'project_meetings', label: 'Project Meetings' },
+  { id: 'project_library', label: 'Project Library' },
+  { id: 'project_schedule', label: 'Project Schedule' }
 ];
 const MORE_TABS: typeof PROJECT_TABS = [{ id: 'team', label: 'Team' }, { id: 'contacts', label: 'Contacts' }];
 const aboutTab = (id: ProjectDestination) => aboutOf(`project_${id}`)!;

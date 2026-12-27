@@ -298,7 +298,7 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
       data-testid="tasks-workspace"
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)', color: 'var(--cw-text-primary)' }}
     >
-      <PageHead level={scope === 'project' ? 2 : 1} title={recovering ? 'Trash' : 'Tasks'} noteTestId={scope === 'project' && !recovering ? 'project-tasks-orientation' : undefined}
+      <PageHead level={scope === 'project' ? 2 : 1} title={recovering ? 'Trash' : scope === 'project' ? 'Project Tasks' : 'Tasks'} noteTestId={scope === 'project' && !recovering ? 'project-tasks-orientation' : undefined}
         note={recovering ? 'Deleted Tasks stay here for 30 days.' : scope === 'project' && props.loadState === 'ready' ? orientation : null}
         about={recovering ? undefined : scope === 'project' ? 'project_project_tasks' : 'tasks'}
         tools={recovering ? (

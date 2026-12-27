@@ -240,7 +240,7 @@ test.describe('Phase 12 — Tasks', () => {
     await page.getByRole('button', { name: /^Notifications/ }).click();
     await page.getByText('Mentioned on Task: Survey the quay').click();
     await expect(detail(page).getByLabel('Task title')).toHaveValue('Survey the quay');
-    await expect(page.getByRole('heading', { name: 'Tasks', exact: true }).last()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Project Tasks', exact: true }).last()).toBeVisible();
     await detail(page).getByTestId('task-comment').getByRole('button', { name: 'Reply' }).click();
     await detail(page).getByLabel('Write a comment').fill('Thanks');
     await detail(page).getByRole('button', { name: 'Comment', exact: true }).click();

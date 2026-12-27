@@ -20,8 +20,8 @@ async function studio(page: Page, request: APIRequestContext, email: string) {
     ['/my-work/schedule', 'Schedule', 'Search Schedule'], ['/my-work/meetings', 'Meetings', 'Search Meetings'],
     ['/people', 'People', 'Search Members'], ['/people/teams', 'People', 'Search Teams'], ['/people/manage', 'Manage Members', 'Search by name or email'],
     ['/contacts', 'Contacts', 'Search people'], ['/contacts/companies', 'Contacts', 'Search Companies'], ['/help', 'Help & Guides', 'Search Help'],
-    [project, 'Files', 'Search files and folders'], [`${project}/tasks`, 'Tasks', 'Search Tasks'], [`${project}/meetings`, 'Meetings', 'Search Meetings'],
-    [`${project}/library`, 'Library', 'Search Library'], [`${project}/schedule`, 'Schedule', 'Search Schedule'], [`${project}/team`, 'Project Team', 'Search everything'],
+    [project, 'Project Files', 'Search files and folders'], [`${project}/tasks`, 'Project Tasks', 'Search Tasks'], [`${project}/meetings`, 'Project Meetings', 'Search Meetings'],
+    [`${project}/library`, 'Project Library', 'Search Library'], [`${project}/schedule`, 'Project Schedule', 'Search Schedule'], [`${project}/team`, 'Project Team', 'Search everything'],
     [`${project}/contacts`, 'Contacts', 'Search Project Contacts'], [`${project}/notes`, 'Notes', 'Search Notes'], [`${project}/documents`, 'Documents', 'Search Documents']
   ];
   return { project, places };

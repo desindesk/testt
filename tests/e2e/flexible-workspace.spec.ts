@@ -12,7 +12,7 @@ test('Project workspace: Files stays first, other panels move and resize by poin
 
   // Every Project has the same tabs in the same order, and none can be dragged (owner decision 2026-12-24).
   const tabRow = page.locator('[data-testid^="project-tab-"]');
-  const tabNames = ['Files', 'Overview', 'Tasks', 'Meetings', 'Library', 'Schedule'];
+  const tabNames = ['Project Files', 'Overview', 'Project Tasks', 'Project Meetings', 'Project Library', 'Project Schedule'];
   await expect(tabRow).toHaveText(tabNames);
   await expect(page.locator('[data-testid^="project-tab-"][draggable="true"]')).toHaveCount(0);
   // A row that somebody arranged in an earlier version does not come back.

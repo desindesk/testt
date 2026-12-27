@@ -53,7 +53,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // Navigate freely to Overview & back to verify storage setup is never forced
     await openTab(page, 'notes');
     await expect(page.getByTestId('notes-list-new-note-btn')).toBeVisible();
-    await page.getByRole('button', { name: 'Files', exact: true }).click();
+    await page.getByRole('button', { name: 'Project Files', exact: true }).click();
 
     // Seed real Work Space folder hierarchy + empty leaf folder + standalone top-level file
     const bootstrapRes = await page.request.get('/v1/auth/bootstrap');
@@ -177,6 +177,9 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByTestId(`ws-input-description-${incCadId}`).press('Enter');
     await expect(page.getByTestId(`ws-cell-description-${incCadId}`)).toHaveText('Acoustic shell geometry');
 
+    // The field says that it is a list to choose from, also before the pointer is there.
+    await expect(page.getByTestId(`ws-stage-pill-${incCadId}`)).toHaveText('Set Stage');
+    await expect(page.getByTestId(`ws-stage-pill-${incCadId}`).locator('.anticon-down')).toBeVisible();
     await page.getByTestId(`ws-stage-pill-${incCadId}`).click();
     await page.getByRole('option', { name: 'Concept Design' }).click();
     await expect(page.getByTestId(`ws-stage-pill-${incCadId}`)).toHaveText('Concept Design');
@@ -208,7 +211,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // Open Details from the keyboard context menu and check exact fields.
     await page.getByTestId(`ws-file-row-${incCadId}`).focus();
     await page.keyboard.press('Shift+F10');
-    await page.getByRole('menu', { name: 'Files item actions' }).getByRole('menuitem', { name: 'File Details' }).click();
+    await page.getByRole('menu', { name: 'Project Files item actions' }).getByRole('menuitem', { name: 'File Details' }).click();
     const detailsModal = page.getByTestId('ws-details-popover');
     await expect(detailsModal).toContainText('Acoustic shell geometry');
     await expect(detailsModal).toContainText('Schematic Design');
@@ -240,9 +243,12 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     await page.getByTestId('show-description').check();
     await page.keyboard.press('Escape');
 
-    // Single-click Windows Quick Access Pin Plan-A01.dwg -> conditional sidebar Pinned section appears immediately (without opening the file)
+    // Pin Plan-A01.dwg from its right-click menu; the pointer alone offers no pin (owner, 2026-12-27) -> conditional sidebar Pinned section appears immediately (without opening the file)
     const wsPinBtn = page.getByTestId(`ws-pin-btn-${incCadId}`);
-    await wsPinBtn.click();
+    await page.getByTestId(`ws-file-row-${incCadId}`).hover();
+    await expect(wsPinBtn).toBeHidden();
+    await page.getByTestId(`ws-file-row-${incCadId}`).click({ button: 'right', position: { x: 120, y: 12 } });
+    await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
     await expect(wsPinBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(wsPinBtn).toHaveAttribute('data-pinned', 'true');
     await expect(page.getByTestId('ws-details-popover')).toHaveCount(0);
@@ -299,7 +305,7 @@ test.describe('Phase 07 — Work Space, Stage, Progress, Folder Sections, Person
     // Unpin from sidebar Pinned section -> section disappears, WorkSpace icon flips back, file remains intact
     await page.getByTestId(`quick-access-unpin-btn-${incCadId}`).click();
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
-    await expect(page.getByTestId(`ws-pin-btn-${incCadId}`)).toHaveAttribute('data-pinned', 'false');
+    await expect(page.getByTestId(`ws-pin-btn-${incCadId}`)).toBeHidden();
     await expect(page.getByTestId(`ws-file-row-${incCadId}`)).toBeVisible();
   });
 });

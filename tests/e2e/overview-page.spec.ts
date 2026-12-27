@@ -26,7 +26,7 @@ test('Overview: writes the first description, tells Notes apart, has one way bac
   await expect(page.getByTestId('about-edit-btn')).toBeVisible();
 
   // Documents say what they are, and a browser leads to the app.
-  await expect(page.getByTestId('overview-section-documents')).toContainText('Working drawings stay in Files');
+  await expect(page.getByTestId('overview-section-documents')).toContainText('Working drawings stay in Project Files');
   await page.getByTestId('overview-documents-add-btn').click();
   await expect(page.getByRole('dialog', { name: 'Add files in the desktop app' }).getByRole('button', { name: 'Open the desktop app' })).toBeVisible();
   await shot('V3-add-document');

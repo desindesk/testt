@@ -345,7 +345,6 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps & { rail: boolean }> = (
                     </Button>
                     <PinToggle
                       pinned
-                      visibility="always"
                       size={14}
                       disabled={quickAccessRestricted}
                       itemLabel={pin.label}

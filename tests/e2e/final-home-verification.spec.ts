@@ -550,14 +550,14 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     await expect(harborRowBtn).toBeVisible();
     const projectPinBtn = page.getByTestId(`project-pin-btn-${projectId}`);
     await harborRowBtn.hover();
-    await expect(projectPinBtn).toHaveAttribute('data-pinned', 'false');
-    await expect(projectPinBtn).toHaveAttribute('title', 'Pin');
-    await expect(projectPinBtn.locator('.anticon-pushpin')).toBeVisible();
+    // The pointer alone offers no pin; the right-click menu does (owner, 2026-12-27).
+    await expect(projectPinBtn).toBeHidden();
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '14-pin-unpinned-item.png') });
 
-    // Single click pins immediately without opening Project or confirmation menu
-    await projectPinBtn.click();
+    // Pin in the menu works at once, without opening the Project or a confirmation
+    await harborRowBtn.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
     await expect(projectPinBtn).toHaveAttribute('data-pinned', 'true');
     await expect(projectPinBtn).toHaveAttribute('title', 'Unpin');
     await expect(page.getByTestId('sidebar-my_work')).toHaveAttribute('aria-current', 'page');
@@ -569,12 +569,13 @@ test.describe('Final Approved Home Screen — Visual, Functional & Accessibility
     // Unpin last item from Pinned sidebar -> section vanishes immediately; Project stays untouched
     await page.getByTestId(`quick-access-unpin-btn-${projectId}`).click();
     await expect(page.getByTestId('sidebar-pin-section')).toHaveCount(0);
-    await expect(projectPinBtn).toHaveAttribute('data-pinned', 'false');
+    await expect(projectPinBtn).toBeHidden();
     await expect(harborRowBtn).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '16-pin-empty-sidebar-after-last-unpin.png') });
 
     // Re-pin Harbor Pavilion so Dark screenshot later shows both Pinned + Tasks together
-    await projectPinBtn.click();
+    await harborRowBtn.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
     await expect(page.getByTestId('sidebar-pin-section')).toBeVisible();
 
     // --- PART B: Task list without three-dot menus, direct open, authorised vs unauthorised right-click ---

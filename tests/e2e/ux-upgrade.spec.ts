@@ -112,7 +112,8 @@ test('files: keys, Details, several at once, Hide with Undo, and opening from a 
   await fileRow(page, 'Brief.pdf').dblclick(spot);
   const dialog = page.getByRole('dialog', { name: 'Open “Brief.pdf”' });
   await dialog.getByRole('button', { name: 'Copy path' }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Brief.pdf');
+  // The clipboard is written a moment after the click.
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Brief.pdf');
   await expect(dialog.getByRole('button', { name: 'Open in the desktop app' })).toBeVisible();
 });
 

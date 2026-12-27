@@ -340,7 +340,7 @@ describe('Project tabs', () => {
   it('stand in the one approved order, with Notes and Documents inside Overview', () => {
     const { unmount } = shell('notes');
     const tabs = [...document.querySelectorAll<HTMLElement>('[data-testid^="project-tab-"]')];
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Files', 'Overview', 'Tasks', 'Meetings', 'Library', 'Schedule']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Project Files', 'Overview', 'Project Tasks', 'Project Meetings', 'Project Library', 'Project Schedule']);
     expect(tabs.filter((tab) => tab.getAttribute('aria-current')).map((tab) => tab.textContent)).toEqual(['Overview']);
     fireEvent.click(screen.getByTestId('project-tabs-more'));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Team', 'Contacts', 'Export Project Data']);

@@ -5994,7 +5994,7 @@ const ApplicationSession: React.FC<{ resetSession: () => void }> = ({ resetSessi
                 hasDesktopCompanion={Boolean(desktopBridge)}
                 loadState={listState(`library:${proj.id}`)}
                 projectId={proj.id}
-                title="Library"
+                title="Project Library"
                 focusId={route.item}
                 folderId={route.folder ?? null}
                 appLink={desktopBridge ? undefined : appLink(route)}

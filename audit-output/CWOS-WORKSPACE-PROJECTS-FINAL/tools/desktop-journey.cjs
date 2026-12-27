@@ -611,7 +611,7 @@ const step = async (name, run) => { if (only && !only.test(name)) return; try { 
       await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click();
     });
     const quay = path.join(studio, 'Quay House'), shots = path.join(work, 'Screenshots'), reference = path.join(work, 'Reference');
-    const sources = page.getByRole('dialog', { name: 'Folders shown in Files' });
+    const sources = page.getByRole('dialog', { name: 'Folders shown in Project Files' });
     const openSources = async () => { await page.getByTestId('ws-more').click(); await page.getByRole('menuitem', { name: 'Manage Sources' }).click(); await sources.waitFor(); };
     const source = (name) => sources.locator('li').filter({ hasText: name });
     const noPicker = () => electron.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => { throw new Error('The folder was asked for again'); }; });

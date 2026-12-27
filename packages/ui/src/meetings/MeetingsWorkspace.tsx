@@ -565,7 +565,7 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
-      <PageHead level={scope === 'project' ? 2 : 1} title="Meetings" noteTestId={scope === 'project' ? 'project-meetings-orientation' : undefined}
+      <PageHead level={scope === 'project' ? 2 : 1} title={scope === 'project' ? 'Project Meetings' : 'Meetings'} noteTestId={scope === 'project' ? 'project-meetings-orientation' : undefined}
         about={scope === 'project' ? 'project_project_meetings' : 'meetings'} note={scope === 'project' && loadState === 'ready' ? orientationSummary : null}
         tools={<>
           {canCreate && !isRestricted ? (
