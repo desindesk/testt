@@ -12,9 +12,8 @@ import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { useRemembered } from '../components/useRemembered';
-import { ChatIcon } from '../components/Icons';
+import { ArchiveIcon, ChatIcon } from '../components/Icons';
 import { useRowKeys } from '../components/useRowKeys';
-import { SegmentedControl } from '../components/SegmentedControl';
 import { ContextualState, Facts, StructuredFormWrapper, Tabs } from '../components/StructureAndForms';
 import {
   ActiveMemberItem,
@@ -29,11 +28,19 @@ import {
   TeamImpactSummaryView
 } from './PeopleTypes';
 import { BILLING_BAND_NAMES, evaluateBillingBand } from '@cwos/domain';
-import { Button as AntButton, Checkbox } from 'antd';
+import { Button as AntButton, Checkbox, Select, Tooltip } from 'antd';
 
 const roleName = (m: { role: string; isPrimaryOwner: boolean }) => (m.isPrimaryOwner ? 'Primary Owner' : m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : 'Member');
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const LEVEL: Record<string, string> = { none: 'no access', view: 'View', edit: 'Edit', full: 'Full Access' };
+const INVITATION_STATE = { pending: 'Waiting', expired: 'Expired', accepted: 'Accepted', cancelled: 'Revoked' };
+const DELIVERY_STATUS: Record<string, string> = {
+  queued: 'Email queued', sent: 'Accepted by email provider', delivered: 'Delivered to mail server',
+  deferred: 'Delivery delayed', bounced: 'Email bounced', complained: 'Spam complaint received',
+  rejected: 'Email rejected', failed: 'Email failed', recorded_boundary: 'Email recorded locally',
+  not_requested: 'No email requested', skipped: 'Email skipped'
+};
+const deliveryFailed = (status?: string) => ['failed', 'rejected', 'bounced'].includes(status ?? '');
 const Problem: React.FC<{ text: string | null }> = ({ text }) => (text ? <p role="alert" className="cw-error-text" style={{ margin: 0 }}>{text}</p> : null);
 
 function getErrMessage(err: unknown): string {
@@ -41,7 +48,7 @@ function getErrMessage(err: unknown): string {
   return 'Request could not be completed. Please try again.';
 }
 
-const noEmailWords = (email: string) => `${email} is invited, but no email was sent, because no email service is set up here. Tell them to sign up with this address.`;
+const noEmailWords = (email: string) => `${email} is invited, but no email was sent. Use Copy Invitation Link to share it directly.`;
 
 export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   orgName,
@@ -84,11 +91,15 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
 
   // Manage Members tab state (Owner/Admin only)
   const [manageSubTab, setManageSubTab] = useState<'members' | 'invitations' | 'former'>('members');
+  const [invitationFilter, setInvitationFilter] = useState('all');
   const [manageSearch, setManageSearch] = useState('');
   const [manageMembers, setManageMembers] = useState<ManageMemberItem[]>([]);
   const [manageInvites, setManageInvites] = useState<ManageInvitationItem[]>([]);
+  const visibleInvites = manageInvites.filter((invite) => invitationFilter === 'all' ||
+    invite.state === invitationFilter || (invitationFilter === 'failed' && deliveryFailed(invite.deliveryStatus)));
   const [formerMembers, setFormerMembers] = useState<FormerMemberItem[]>([]);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [linkToShare, setLinkToShare] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviting, setInviting] = useState(false);
   const closeInvite = () => { setErrorBanner(null); setInviteOpen(false); };
@@ -101,7 +112,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     setSeatNote('');
     Promise.all([actions.listManageMembers(), actions.listManageInvitations()]).then(([{ members: now }, { invitations }]) => {
       if (!current) return;
-      const before = evaluateBillingBand(now.length).band, after = evaluateBillingBand(now.length + invitations.length + 1).band;
+      const before = evaluateBillingBand(now.length).band, after = evaluateBillingBand(now.length + invitations.filter((invite) => invite.state === 'pending').length + 1).band;
       setSeatNote(`This costs nothing until they join. ${before === after && after !== 'band_21_50' ? `Your plan size stays ${BILLING_BAND_NAMES[after]}.` : `When everyone you invited joins, your plan becomes “${BILLING_BAND_NAMES[after]}” from the next bill.`}`);
     }, () => undefined);
     return () => { current = false; };
@@ -136,7 +147,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
   useEffect(() => {
     if (!isAdminOrOwner || isOffline || inviteOpen || mainTab !== 'members') return;
     let current = true;
-    latestActions.current.listManageInvitations().then(({ invitations }) => { if (current) setWaiting(invitations.length); }, () => undefined);
+    latestActions.current.listManageInvitations().then(({ invitations }) => { if (current) setWaiting(invitations.filter((invite) => invite.state === 'pending').length); }, () => undefined);
     return () => { current = false; };
   }, [inviteOpen, isAdminOrOwner, isOffline, mainTab]);
   const [offboardTarget, setOffboardTarget] = useState<{
@@ -321,10 +332,19 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     }
   };
 
-  const handleInviteSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const copyInvitation = async (inviteId: string) => {
+    const link = await actions.invitationShareLink(inviteId);
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast('Invitation link copied.');
+    } catch {
+      setLinkToShare(link);
+    }
+  };
+
+  const handleInviteSubmit = async (delivery: 'email' | 'link') => {
     const emails = [...new Set(inviteEmail.split(/[\s,;]+/).filter(Boolean))];
-    if (!emails.length || isOffline || inviting) return;
+    if (!emails.length || (delivery === 'link' && emails.length !== 1) || isOffline || inviting) return;
     setErrorBanner(null);
     setInviting(true);
     const failed: Array<{ email: string; reason: string }> = [];
@@ -332,15 +352,16 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     // One after the other, so one address that is refused does not stop the rest.
     for (const email of emails) {
       try {
-        const res = await actions.inviteMember(email);
-        last = res.emailOff ? noEmailWords(res.invitedEmail) : res.alreadyPending ? `Invitation is already pending for ${res.invitedEmail}.` : `Invitation sent to ${res.invitedEmail}.`;
+        const res = await actions.inviteMember(email, delivery);
+        if (delivery === 'link') await copyInvitation(res.invitationId);
+        last = res.emailOff ? noEmailWords(res.invitedEmail) : res.alreadyPending ? `Invitation is already pending for ${res.invitedEmail}.` : `Invitation created for ${res.invitedEmail}. Email delivery is queued.`;
       } catch (err) {
         failed.push({ email, reason: getErrMessage(err) });
       }
     }
     setInviting(false);
     const sent = emails.length - failed.length;
-    if (sent) showToast(sent === 1 ? last : `${sent} invitations sent.`);
+    if (sent && delivery === 'email') showToast(sent === 1 ? last : `${sent} invitations created. See Invitations for sharing options.`);
     if (failed.length) {
       // The ones that did not go stay in the field, to correct and send again.
       setInviteEmail(failed.map((one) => one.email).join(', '));
@@ -514,27 +535,35 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       {mainTab === 'manage' && isAdminOrOwner ? (
         <PageHead title="Manage Members" note={<>Invitations, roles and former Members. <LearnMore topic="invite_people" about="inviting people" /></>}
-          tools={<Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}>
+          primaryAction={<Button variant="primary" data-testid="open-invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}>
           <Tabs ariaLabel="Manage Members sections" items={[{ id: 'members', label: 'Members', about: 'members' }, { id: 'invitations', label: 'Invitations', about: 'invitations' }, { id: 'former', label: 'Former Members', about: 'former' }]}
             activeId={manageSubTab} onSelect={(id) => setManageSubTab(id as 'members' | 'invitations' | 'former')} />
         </PageHead>
       ) : (
         <PageHead title="People" about={mainTab === 'teams' ? 'teams' : 'people'}
-          tools={isAdminOrOwner ? (
-            <>
-              {mainTab === 'teams'
-                ? <Button variant="primary" data-testid="new-team-btn" disabled={isOffline || isRestricted} onClick={() => { setErrorBanner(null); setNewTeamName(''); setNewTeamOpen(true); }}>+ New Team</Button>
-                : <Button variant="primary" data-testid="invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>}
-              <Button variant="secondary" data-testid="manage-members-btn" onClick={() => { setManageSubTab('members'); setManageSearch(''); setMainTab('manage'); }}>Manage Members</Button>
-            </>
-          ) : null}>
+          primaryAction={isAdminOrOwner ? (
+            mainTab === 'teams'
+              ? <Button variant="primary" data-testid="new-team-btn" disabled={isOffline || isRestricted} onClick={() => { setErrorBanner(null); setNewTeamName(''); setNewTeamOpen(true); }}>+ New Team</Button>
+              : <Button variant="primary" data-testid="invite-member-btn" disabled={isOffline} onClick={openInvite}>+ Invite Member</Button>
+          ) : null}
+          archiveControl={mainTab === 'teams' ? (
+            <Tooltip title={showArchivedTeams ? 'Viewing archived Teams' : 'Archived Teams'}>
+              <AntButton
+                type="text"
+                className={showArchivedTeams ? 'cw-toolbar-icon-btn cw-toolbar-icon-active' : 'cw-toolbar-icon-btn'}
+                aria-label="Archived Teams"
+                aria-pressed={showArchivedTeams}
+                data-testid="toggle-archived-teams-btn"
+                icon={<ArchiveIcon size={16} />}
+                onClick={() => { setSelectedTeamId(null); setShowArchivedTeams((prev) => !prev); }}
+              />
+            </Tooltip>
+          ) : undefined}
+          secondaryTools={isAdminOrOwner ? (
+            <Button variant="secondary" data-testid="manage-members-btn" onClick={() => { setManageSubTab('members'); setManageSearch(''); setMainTab('manage'); }}>Manage Members</Button>
+          ) : undefined}>
           <Tabs ariaLabel="People sections" items={[{ id: 'members', label: 'Members', about: 'members' }, { id: 'teams', label: 'Teams', about: 'teams' }]} activeId={mainTab}
             onSelect={(id) => { setErrorBanner(null); setMainTab(id as 'members' | 'teams'); }} />
-          {mainTab === 'teams' ? (
-            <SegmentedControl mode="group" ariaLabel="Teams lifecycle filter" value={showArchivedTeams ? 'archived' : 'active'}
-              onChange={(next) => { setSelectedTeamId(null); setShowArchivedTeams(next === 'archived'); }}
-              options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived', testId: 'toggle-archived-teams-btn' }]} />
-          ) : null}
         </PageHead>
       )}
 
@@ -787,17 +816,21 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
             </div>
           ) : manageSubTab === 'invitations' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-2)' }}>
-              <p style={{ margin: 0, fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                People you invited who have not joined yet. This costs nothing until they join.
-              </p>
-              {manageInvites.length === 0 ? (
+              <div>
+                <Select aria-label="Invitation status" value={invitationFilter} onChange={setInvitationFilter} options={[
+                  { value: 'all', label: 'All invitations' }, { value: 'pending', label: 'Pending' },
+                  { value: 'accepted', label: 'Accepted' }, { value: 'expired', label: 'Expired' },
+                  { value: 'cancelled', label: 'Revoked' }, { value: 'failed', label: 'Delivery failed' }
+                ]} />
+              </div>
+              {visibleInvites.length === 0 ? (
                 <ContextualState
                   kind="empty"
-                  title="No pending invitations"
-                  message="People you invite by email show here until they accept."
+                  title="No invitations to show"
+                  message="Try a different status or search term."
                 />
               ) : (
-                <div className="cw-person-list">{manageInvites.map((inv) => (
+                <div className="cw-person-list">{visibleInvites.map((inv) => (
                   <div
                     key={inv.id}
                     data-testid={`manage-invite-row-${inv.id}`}
@@ -805,16 +838,22 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                   >
                     <div className="cw-person-text">
                       <strong>{inv.invitedEmail}</strong>
-                      <span>{inv.state === 'expired' ? 'Expired' : 'Open until'} {formatDate(inv.expiresAt)}{inv.resendCount ? ` · Sent ${inv.resendCount + 1} times` : ''}</span>
+                      <span>Member · Invited {formatDate(inv.createdAt)}{inv.state === 'pending' ? ` · Open until ${formatDate(inv.expiresAt)}` : ''}</span>
+                      {inv.inviterName ? <span>Invited by {inv.inviterName}</span> : null}
+                      {inv.deliveryStatus ? <span>{DELIVERY_STATUS[inv.deliveryStatus]}</span> : null}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--cw-space-2)' }}>
                       <StatusPill tone={inv.state === 'expired' ? 'warning' : 'neutral'}>
-                        {inv.state === 'expired' ? 'Expired' : 'Waiting'}
+                        {INVITATION_STATE[inv.state]}
                       </StatusPill>
-                      <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for the invitation to ${inv.invitedEmail}`} disabled={isOffline} items={[
+                      {(inv.state === 'pending' || inv.state === 'expired') && <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for the invitation to ${inv.invitedEmail}`} disabled={isOffline} items={[
+                        ...(inv.state === 'pending' ? [{
+                          id: 'copy-link', label: 'Copy New Invitation Link',
+                          onSelect: () => void copyInvitation(inv.id).catch((err) => setErrorBanner(getErrMessage(err)))
+                        }] : []),
                         {
                           id: 'resend', label: 'Send again', onSelect: () => void actions.resendInvitation(inv.id)
-                            .then((res) => { showToast(res.emailOff ? noEmailWords(inv.invitedEmail) : `Invitation sent again to ${inv.invitedEmail}.`); return loadManageData(manageSearch); })
+                            .then((res) => { showToast(res.emailOff ? noEmailWords(inv.invitedEmail) : `Invitation email queued for ${inv.invitedEmail}.`); return loadManageData(manageSearch); })
                             .catch((err) => setErrorBanner(getErrMessage(err)))
                         },
                         {
@@ -822,7 +861,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                             .then(() => { showToast(`Invitation to ${inv.invitedEmail} cancelled.`); return loadManageData(manageSearch); })
                             .catch((err) => setErrorBanner(getErrMessage(err)))
                         }
-                      ]} />
+                      ]} />}
                     </div>
                   </div>
                 ))}</div>
@@ -857,7 +896,7 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
                               .reinviteFormerMember(fm.membershipId)
                               .then((res) => {
                                 showToast(
-                                  `${res.emailOff ? noEmailWords(fm.canonicalEmail) : `Reinvitation sent to ${fm.canonicalEmail}.`} They come back as a Member, without their earlier Teams and Projects.`
+                                  `${res.emailOff ? noEmailWords(fm.canonicalEmail) : `Reinvitation email queued for ${fm.canonicalEmail}.`} They come back as a Member, without their earlier Teams and Projects.`
                                 );
                                 return loadManageData(manageSearch);
                               })
@@ -995,10 +1034,10 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
       <Dialog
         open={inviteOpen}
         title="Invite Member"
-        description="They get an email with a link. After they join, add them to Teams and Projects."
+        description="They join as a Member. You can add them to Teams and Projects after they join."
         onClose={closeInvite}
       >
-        <form onSubmit={(e) => void handleInviteSubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
+        <form onSubmit={(event) => { event.preventDefault(); void handleInviteSubmit('email'); }} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
           <TextField
             label="Work or Studio Email"
             type="email"
@@ -1011,15 +1050,22 @@ export const PeopleWorkspace: React.FC<PeopleWorkspaceProps> = ({
           />
           <Problem text={errorBanner} />
           {seatNote ? <p className="cw-note" data-testid="invite-seat-note">{seatNote}</p> : null}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
             <Button variant="secondary" onClick={closeInvite}>
               Cancel
+            </Button>
+            <Button variant="secondary" data-testid="copy-invitation-link" disabled={inviting || !/^[^\s,;]+$/.test(inviteEmail.trim())} onClick={() => void handleInviteSubmit('link')}>
+              Copy Invitation Link
             </Button>
             <Button type="submit" variant="primary" data-testid="confirm-send-invite" disabled={inviting || !inviteEmail.trim()}>
               {inviting ? 'Sending…' : 'Send Invitation'}
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      <Dialog open={linkToShare !== null} title="Invitation Link" description="Copy this link and share it privately with the person you invited." onClose={() => setLinkToShare(null)}>
+        <TextField label="Invitation link" value={linkToShare ?? ''} readOnly onFocus={(event) => event.target.select()} />
       </Dialog>
 
       <Dialog open={windowsFor !== null} title={`Windows account of ${windowsFor?.displayName ?? ''}`} description="The name this person signs in to Windows with. Then a folder of a Project can give the same access in Windows as in the app." onClose={() => setWindowsFor(null)}>

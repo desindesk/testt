@@ -272,12 +272,12 @@ async function main() {
           res.end(JSON.stringify({ error: 'invalid_pkce_verifier' }));
           return;
         }
-        const jwt = signRs256Jwt({
+        const issueToken = (audience: string) => signRs256Jwt({
           header: { alg: 'RS256', kid: 'e2e-rsa-1', typ: 'JWT' },
           payload: {
             iss: `${oidcBaseUrl}/`,
             sub: stored.sub,
-            aud: auth0Audience,
+            aud: audience,
             email: stored.email,
             email_verified: stored.emailVerified,
             name: stored.name,
@@ -288,7 +288,7 @@ async function main() {
           privateKey: kp.privateKey
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ access_token: jwt, id_token: jwt, token_type: 'Bearer', expires_in: 900 }));
+        res.end(JSON.stringify({ access_token: issueToken(auth0Audience), id_token: issueToken(auth0ClientId), token_type: 'Bearer', expires_in: 900 }));
         return;
       }
 
@@ -300,12 +300,12 @@ async function main() {
           res.end(JSON.stringify({ error: 'invalid_grant' }));
           return;
         }
-        const jwt = signRs256Jwt({
+        const issueToken = (audience: string) => signRs256Jwt({
           header: { alg: 'RS256', kid: 'e2e-rsa-1', typ: 'JWT' },
           payload: {
             iss: `${oidcBaseUrl}/`,
             sub: u.userId,
-            aud: auth0Audience,
+            aud: audience,
             email,
             email_verified: true,
             iat: nowSec,
@@ -315,7 +315,7 @@ async function main() {
           privateKey: kp.privateKey
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ access_token: jwt, id_token: jwt, token_type: 'Bearer', expires_in: 900 }));
+        res.end(JSON.stringify({ access_token: issueToken(auth0Audience), id_token: issueToken(auth0ClientId), token_type: 'Bearer', expires_in: 900 }));
         return;
       }
     }

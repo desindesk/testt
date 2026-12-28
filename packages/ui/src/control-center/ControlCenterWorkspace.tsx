@@ -73,7 +73,8 @@ export interface ControlCenterWorkspaceProps {
   staffRole: ControlCenterRole;
   staffEmail: string;
   mfaVerified: boolean;
-  metrics: FounderDashboardMetrics;
+  metrics?: FounderDashboardMetrics;
+  sections?: Partial<Record<ControlCenterModuleKey, React.ReactNode>>;
 }
 
 const RESTRICTED_MODULES_BY_ROLE: Partial<Record<ControlCenterRole, ControlCenterModuleKey[]>> = {
@@ -86,9 +87,12 @@ export const ControlCenterWorkspace: React.FC<ControlCenterWorkspaceProps> = ({
   staffRole,
   staffEmail,
   mfaVerified,
-  metrics
+  metrics,
+  sections
 }) => {
-  const [activeModule, setActiveModule] = useState<ControlCenterModuleKey>('overview');
+  const [activeModule, setActiveModule] = useState<ControlCenterModuleKey>(() =>
+    CONTROL_CENTER_MODULES.find((module) => sections?.[module.key])?.key ?? 'overview'
+  );
 
   const allowedSet = useMemo(() => {
     const restricted = RESTRICTED_MODULES_BY_ROLE[staffRole];
@@ -130,7 +134,7 @@ export const ControlCenterWorkspace: React.FC<ControlCenterWorkspaceProps> = ({
           mode="inline"
           selectedKeys={[activeModule]}
           onClick={({ key }) => setActiveModule(key as ControlCenterModuleKey)}
-          items={CONTROL_CENTER_MODULES.map((m) => ({
+          items={CONTROL_CENTER_MODULES.filter((module) => !sections || Boolean(sections[module.key])).map((m) => ({
             key: m.key,
             icon: m.icon,
             label: m.label,
@@ -149,7 +153,7 @@ export const ControlCenterWorkspace: React.FC<ControlCenterWorkspaceProps> = ({
           <Typography.Title level={3} style={{ margin: 0 }}>
             {activeMeta.label}
           </Typography.Title>
-          {activeModule === 'overview' ? (
+          {sections ? sections[activeModule] : activeModule === 'overview' && metrics ? (
             <Row gutter={[16, 16]}>
               <Col xs={24} sm={12} md={6}>
                 <Card>

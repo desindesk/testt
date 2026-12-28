@@ -567,12 +567,12 @@ export const MeetingsWorkspace: React.FC<MeetingsWorkspaceProps> = ({
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <PageHead level={scope === 'project' ? 2 : 1} title={scope === 'project' ? 'Project Meetings' : 'Meetings'} noteTestId={scope === 'project' ? 'project-meetings-orientation' : undefined}
         about={scope === 'project' ? 'project_project_meetings' : 'meetings'} note={scope === 'project' && loadState === 'ready' ? orientationSummary : null}
-        tools={<>
-          {canCreate && !isRestricted ? (
-            <Button variant="primary" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
-              + New Meeting
-            </Button>
-          ) : null}
+        primaryAction={canCreate && !isRestricted ? (
+          <Button variant="primary" title={workspaceShortcutLabel('createMeeting')} onClick={openNewMeeting}>
+            + New Meeting
+          </Button>
+        ) : null}
+        secondaryTools={<>
           <ViewPanel label="Filter" ariaLabel="Meeting filters" count={[filterTime !== 'all', scope === 'my_work' && filterProjectId, filterPerson, showCancelled].filter(Boolean).length}>
             <ViewSelect label="Time" value={filterTime} onChange={(value) => setFilterTime(value as 'all' | 'upcoming' | 'past')} options={[['all', 'Upcoming and past'], ['upcoming', 'Upcoming'], ['past', 'Past']]} />
             {scope === 'my_work' ? <ViewSelect label="Project" value={filterProjectId} onChange={setFilterProjectId} options={[['', 'All Projects'], ...projects.map((p) => [p.projectId, p.name] as const)]} /> : null}

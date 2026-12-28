@@ -95,6 +95,8 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
   const [renameGroupTarget, setRenameGroupTarget] = useState<ProjectGroupView | null>(null);
   const [renameGroupValue, setRenameGroupValue] = useState('');
   const [deleteGroupTarget, setDeleteGroupTarget] = useState<ProjectGroupView | null>(null);
+  const [removeGroupMemberTarget, setRemoveGroupMemberTarget] = useState<{ groupId: string; groupName: string; membershipId: string; displayName: string } | null>(null);
+  const [removeDirectGrantTarget, setRemoveDirectGrantTarget] = useState<{ membershipId: string; displayName: string } | null>(null);
   const [groupPickerByGroup, setGroupPickerByGroup] = useState<Record<string, string>>({});
 
   const isFull = data?.effectiveAccess === 'full' && !readOnlyProject;
@@ -141,20 +143,22 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }}>
       <PageHead level={2} title="Project Team" about="project_team" note={<LearnMore topic="people_permissions" about="access" />}
-        tools={<>
-          {isFull ? (
-            <>
-              <Button
-                variant="primary"
-                data-testid="add-project-team-members-btn"
-                onClick={() => {
-                  setSelectedMemberIds([]);
-                  setAddMemberDefaultLevel('edit');
-                  setAddMembersOpen(true);
-                }}
-              >
-                + Add Members
-              </Button>
+        primaryAction={isFull ? (
+          <Button
+            variant="primary"
+            data-testid="add-project-team-members-btn"
+            onClick={() => {
+              setSelectedMemberIds([]);
+              setAddMemberDefaultLevel('edit');
+              setAddMembersOpen(true);
+            }}
+          >
+            + Add Members
+          </Button>
+        ) : null}
+        secondaryTools={(isFull || canManageGroups) ? (
+          <>
+            {isFull ? (
               <Button
                 variant="secondary"
                 data-testid="add-project-linked-team-btn"
@@ -166,33 +170,33 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
               >
                 + Add Team
               </Button>
-            </>
-          ) : null}
+            ) : null}
 
-          {canManageGroups ? (
-            <Button
-              variant="secondary"
-              data-testid="new-project-group-btn"
-              onClick={() => {
-                setNewGroupName('');
-                setNewGroupMemberIds([]);
-                setCreateGroupOpen(true);
-              }}
-            >
-              + New Group
-            </Button>
-          ) : null}
+            {canManageGroups ? (
+              <Button
+                variant="secondary"
+                data-testid="new-project-group-btn"
+                onClick={() => {
+                  setNewGroupName('');
+                  setNewGroupMemberIds([]);
+                  setCreateGroupOpen(true);
+                }}
+              >
+                + New Group
+              </Button>
+            ) : null}
 
-          {isFull ? (
-            <Button
-              variant="secondary"
-              data-testid="manage-project-access-btn"
-              onClick={() => setAccessDialogOpen(true)}
-            >
-              Manage Project Access
-            </Button>
-          ) : null}
-        </>} />
+            {isFull ? (
+              <Button
+                variant="secondary"
+                data-testid="manage-project-access-btn"
+                onClick={() => setAccessDialogOpen(true)}
+              >
+                Manage Project Access
+              </Button>
+            ) : null}
+          </>
+        ) : undefined} />
 
       {localError ? (
         <div
@@ -457,7 +461,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                         >
                           <span>{p.displayName}</span>
                           {canManageGroups ? (
-                            <AntButton type="text" aria-label={`Remove ${p.displayName} from ${grp.name}`} onClick={() => void runAction(() => onRemoveGroupMember(grp.id, p.membershipId))}>
+                            <AntButton type="text" danger aria-label={`Remove ${p.displayName} from ${grp.name}`} onClick={() => setRemoveGroupMemberTarget({ groupId: grp.id, groupName: grp.name, membershipId: p.membershipId, displayName: p.displayName })}>
                               <CloseIcon size={12} />
                             </AntButton>
                           ) : null}
@@ -715,7 +719,7 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
                       onChange={(value: string) => {
                         const val = value;
                         if (val === 'none') {
-                          void runAction(() => onRemoveDirectGrant(row.membershipId));
+                          setRemoveDirectGrantTarget({ membershipId: row.membershipId, displayName: row.displayName });
                         } else {
                           void runAction(() =>
                             onSetDirectGrant(row.membershipId, val as 'view' | 'edit' | 'full')
@@ -912,9 +916,41 @@ export const ProjectTeamWorkspace: React.FC<ProjectTeamWorkspaceProps> = ({
         onCancel={() => setDeleteGroupTarget(null)}
         onConfirm={() => {
           if (!deleteGroupTarget) return;
-          void runAction(async () => {
+          return runAction(async () => {
             await onDeleteGroup(deleteGroupTarget.id);
             setDeleteGroupTarget(null);
+          });
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(removeGroupMemberTarget)}
+        title={removeGroupMemberTarget ? `Remove “${removeGroupMemberTarget.displayName}” from “${removeGroupMemberTarget.groupName}”?` : 'Remove from Group?'}
+        consequence="This person will be removed from the Group. Their Project access will remain unchanged."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setRemoveGroupMemberTarget(null)}
+        onConfirm={() => {
+          if (!removeGroupMemberTarget) return;
+          return runAction(async () => {
+            await onRemoveGroupMember(removeGroupMemberTarget.groupId, removeGroupMemberTarget.membershipId);
+            setRemoveGroupMemberTarget(null);
+          });
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(removeDirectGrantTarget)}
+        title={removeDirectGrantTarget ? `Remove direct Project access for “${removeDirectGrantTarget.displayName}”?` : 'Remove Project access?'}
+        consequence="Their explicit Project grant will be removed. If they have no linked Team access, they will lose access to this Project."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setRemoveDirectGrantTarget(null)}
+        onConfirm={() => {
+          if (!removeDirectGrantTarget) return;
+          return runAction(async () => {
+            await onRemoveDirectGrant(removeDirectGrantTarget.membershipId);
+            setRemoveDirectGrantTarget(null);
           });
         }}
       />

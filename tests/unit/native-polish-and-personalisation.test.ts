@@ -124,7 +124,8 @@ describe('Native Application Polish, Responsive Home, Composer, Startup & Person
         expect(html).toContain('cw-composer');
         expect(html).toContain('aria-label="Send"');
         expect(html).toContain('data-testid="ask-search-send-btn"');
-        expect(html).toContain(variant === 'bottom' ? 'anticon-arrow-up' : 'anticon-arrow-right');
+        expect(html).toContain('anticon-arrow-up');
+        expect(html).toContain('ant-btn-circle');
         expect(html).not.toContain('anticon-send');
         expect(html).toContain('disabled=""');
         expect(html).not.toContain('cw-spectral-edge');

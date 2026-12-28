@@ -232,6 +232,18 @@ export const TasksDestination: React.FC<TasksDestinationProps> = ({
 
   useEffect(() => {
     if (isOffline) return;
+    let refreshing = false;
+    const timer = window.setInterval(() => {
+      if (refreshing || document.visibilityState !== 'visible') return;
+      refreshing = true;
+      // Refresh the list without replacing the detail panel while someone is typing.
+      void reload().finally(() => { refreshing = false; });
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [isOffline, reload]);
+
+  useEffect(() => {
+    if (isOffline) return;
     let current = true;
     void webApiClient
       .getTaskViewPreferences(scope)

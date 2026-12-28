@@ -290,10 +290,13 @@ export class ProjectsService {
       previous_section_id: string | null;
       previous_subsection_id: string | null;
       row_revision: string;
+      created_at: string;
+      updated_at: string;
     }>(
       `SELECT id, org_id, name, section_id, subsection_id, thumbnail_url, about_content,
               about_revision::text, hierarchy_revision::text, lifecycle,
-              trashed_at::text, previous_section_id, previous_subsection_id, row_revision::text
+              trashed_at::text, previous_section_id, previous_subsection_id, row_revision::text,
+              created_at::text, updated_at::text
          FROM projects
         WHERE org_id = $1
         ORDER BY created_at DESC`,
@@ -326,6 +329,8 @@ export class ProjectsService {
         previousSectionId: row.previous_section_id,
         previousSubsectionId: row.previous_subsection_id,
         rowRevision: Number(row.row_revision),
+        createdAt: new Date(row.created_at).toISOString(),
+        updatedAt: new Date(row.updated_at).toISOString(),
         effectiveAccess: effective.level,
         personallyInvolved: effective.personallyInvolved,
         provenance: effective.provenance
@@ -415,11 +420,12 @@ export class ProjectsService {
     const subRes = await this.db.query<{
       id: string;
       section_id: string;
+      parent_subsection_id: string | null;
       name: string;
       sort_order: number;
       row_revision: string;
     }>(
-      `SELECT id, section_id, name, sort_order, row_revision::text
+      `SELECT id, section_id, parent_subsection_id, name, sort_order, row_revision::text
          FROM project_subsections
         WHERE org_id = $1 AND deleted_at IS NULL
         ORDER BY sort_order ASC, name ASC`,
@@ -437,6 +443,7 @@ export class ProjectsService {
       subsections: subRes.rows.map((s) => ({
         id: s.id,
         sectionId: s.section_id,
+        parentSubsectionId: s.parent_subsection_id,
         name: s.name,
         sortOrder: s.sort_order,
         rowRevision: Number(s.row_revision)
@@ -614,7 +621,135 @@ export class ProjectsService {
         throw new DomainError('NOT_FOUND', 'Project Section not found');
       }
 
-      // Product §8.3: Removing a Section moves its Projects to Ungrouped without deleting Projects or altering access
+      // Safe Section Removal (§21): promote Level 2 Subsections to top-level Sections, promote Level 3 Nested Subsections
+      // to Level 2 Subsections under the newly promoted Section, and move direct Projects to Ungrouped.
+      // Never deletes Projects, folders, permissions, Tasks, Notes, Boards, Meetings, Pins or physical storage.
+      const childSubs = await tx.query<{
+        id: string;
+        parent_subsection_id: string | null;
+        name: string;
+        sort_order: number;
+        row_revision: string;
+      }>(
+        `SELECT id, parent_subsection_id, name, sort_order, row_revision::text
+           FROM project_subsections
+          WHERE org_id = $1 AND section_id = $2 AND deleted_at IS NULL
+          ORDER BY parent_subsection_id NULLS FIRST, sort_order ASC, name ASC
+          FOR UPDATE`,
+        [actor.orgId, sectionId]
+      );
+
+      let promotedSubsectionCount = 0;
+      const level2Subs = childSubs.rows.filter((s) => s.parent_subsection_id === null);
+      const level3Subs = childSubs.rows.filter((s) => s.parent_subsection_id !== null);
+      if (level2Subs.length > 0) {
+        const nextSortRes = await tx.query<{ next_sort: number }>(
+          `SELECT COALESCE(MAX(sort_order) + 1, 0)::int AS next_sort
+             FROM project_sections WHERE org_id = $1 AND deleted_at IS NULL`,
+          [actor.orgId]
+        );
+        let nextSort = nextSortRes.rows[0]?.next_sort ?? 0;
+
+        for (const sub of level2Subs) {
+          const promotedId = crypto.randomUUID();
+          await tx.query(
+            `INSERT INTO project_sections (id, org_id, name, sort_order, row_revision)
+             VALUES ($1, $2, $3, $4, 1)`,
+            [promotedId, actor.orgId, sub.name, nextSort]
+          );
+          await tx.query(
+            `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+             VALUES ($1, 'org_shared', 'project_section', $2, 1, 'upsert', $3::jsonb)`,
+            [actor.orgId, promotedId, JSON.stringify({ id: promotedId, name: sub.name, sortOrder: nextSort })]
+          );
+          nextSort += 1;
+          promotedSubsectionCount += 1;
+
+          // Promote any Level 3 Nested Subsections under this Level 2 Subsection to Level 2 under promotedId
+          const nestedChildren = level3Subs.filter((n) => n.parent_subsection_id === sub.id);
+          for (const nested of nestedChildren) {
+            const promotedSubId = crypto.randomUUID();
+            await tx.query(
+              `INSERT INTO project_subsections (id, org_id, section_id, parent_subsection_id, name, sort_order, row_revision)
+               VALUES ($1, $2, $3, NULL, $4, $5, 1)`,
+              [promotedSubId, actor.orgId, promotedId, nested.name, nested.sort_order]
+            );
+            await tx.query(
+              `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+               VALUES ($1, 'org_shared', 'project_subsection', $2, 1, 'upsert', $3::jsonb)`,
+              [actor.orgId, promotedSubId, JSON.stringify({ id: promotedSubId, sectionId: promotedId, parentSubsectionId: null, name: nested.name, sortOrder: nested.sort_order })]
+            );
+            const nestedProjects = await tx.query<{ id: string; name: string; row_revision: string }>(
+              `UPDATE projects
+                  SET section_id = $1,
+                      subsection_id = $2,
+                      hierarchy_revision = hierarchy_revision + 1,
+                      row_revision = row_revision + 1,
+                      updated_at = now()
+                WHERE org_id = $3 AND subsection_id = $4
+                RETURNING id, name, row_revision::text`,
+              [promotedId, promotedSubId, actor.orgId, nested.id]
+            );
+            for (const proj of nestedProjects.rows) {
+              await tx.query(
+                `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+                 VALUES ($1, 'org_shared', 'project', $2, $3, 'upsert', $4::jsonb)`,
+                [actor.orgId, proj.id, Number(proj.row_revision), JSON.stringify({ id: proj.id, name: proj.name, sectionId: promotedId, subsectionId: promotedSubId })]
+              );
+            }
+            const nestedNextRev = Number(nested.row_revision) + 1;
+            await tx.query(
+              `UPDATE project_subsections SET deleted_at = now(), row_revision = $1, updated_at = now() WHERE id = $2 AND org_id = $3`,
+              [nestedNextRev, nested.id, actor.orgId]
+            );
+            await tx.query(
+              `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+               VALUES ($1, 'org_shared', 'project_subsection', $2, $3, 'tombstone', $4::jsonb)`,
+              [actor.orgId, nested.id, nestedNextRev, JSON.stringify({ id: nested.id, sectionId, deleted: true })]
+            );
+          }
+
+          const promotedProjects = await tx.query<{ id: string; name: string; row_revision: string }>(
+            `UPDATE projects
+                SET section_id = $1,
+                    subsection_id = NULL,
+                    hierarchy_revision = hierarchy_revision + 1,
+                    row_revision = row_revision + 1,
+                    updated_at = now()
+              WHERE org_id = $2 AND subsection_id = $3
+              RETURNING id, name, row_revision::text`,
+            [promotedId, actor.orgId, sub.id]
+          );
+
+          for (const proj of promotedProjects.rows) {
+            await tx.query(
+              `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+               VALUES ($1, 'org_shared', 'project', $2, $3, 'upsert', $4::jsonb)`,
+              [
+                actor.orgId,
+                proj.id,
+                Number(proj.row_revision),
+                JSON.stringify({ id: proj.id, name: proj.name, sectionId: promotedId, subsectionId: null })
+              ]
+            );
+          }
+
+          const subNextRev = Number(sub.row_revision) + 1;
+          await tx.query(
+            `UPDATE project_subsections
+                SET deleted_at = now(), row_revision = $1, updated_at = now()
+              WHERE id = $2 AND org_id = $3`,
+            [subNextRev, sub.id, actor.orgId]
+          );
+          await tx.query(
+            `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+             VALUES ($1, 'org_shared', 'project_subsection', $2, $3, 'tombstone', $4::jsonb)`,
+            [actor.orgId, sub.id, subNextRev, JSON.stringify({ id: sub.id, sectionId, deleted: true })]
+          );
+        }
+      }
+
+      // Direct Projects in this Section move to Ungrouped without deleting Projects or altering access
       const movedProjects = await tx.query<{ id: string; name: string; row_revision: string }>(
         `UPDATE projects
             SET section_id = NULL,
@@ -624,13 +759,6 @@ export class ProjectsService {
                 updated_at = now()
           WHERE org_id = $1 AND section_id = $2
           RETURNING id, name, row_revision::text`,
-        [actor.orgId, sectionId]
-      );
-
-      await tx.query(
-        `UPDATE project_subsections
-            SET deleted_at = now(), row_revision = row_revision + 1, updated_at = now()
-          WHERE org_id = $1 AND section_id = $2 AND deleted_at IS NULL`,
         [actor.orgId, sectionId]
       );
 
@@ -661,7 +789,7 @@ export class ProjectsService {
         );
       }
 
-      return { deleted: true as const, movedToUngroupedCount: movedProjects.rows.length };
+      return { deleted: true as const, movedToUngroupedCount: movedProjects.rows.length, promotedSubsectionCount };
     });
   }
 
@@ -678,28 +806,49 @@ export class ProjectsService {
         throw new DomainError('NOT_FOUND', 'Parent Project Section not found');
       }
 
+      const parentSubsectionId = input.parentSubsectionId ?? null;
+      if (parentSubsectionId) {
+        const parentSubRes = await tx.query<{ id: string; parent_subsection_id: string | null }>(
+          `SELECT id, parent_subsection_id
+             FROM project_subsections
+            WHERE id = $1 AND section_id = $2 AND org_id = $3 AND deleted_at IS NULL`,
+          [parentSubsectionId, input.sectionId, actor.orgId]
+        );
+        if (parentSubRes.rows.length === 0) {
+          throw new DomainError('NOT_FOUND', 'Parent Subsection not found in this Section');
+        }
+        // Maximum 3-level hierarchy: Section (1) -> Subsection (2) -> Nested Subsection (3). No 4th level!
+        if (parentSubRes.rows[0]!.parent_subsection_id !== null) {
+          throw new DomainError(
+            'VALIDATION_ERROR',
+            'Subsections can only be nested up to 3 levels (Section → Subsection → Nested Subsection).'
+          );
+        }
+      }
+
       const sortRes = await tx.query<{ next_sort: number }>(
         `SELECT COALESCE(MAX(sort_order) + 1, 0)::int AS next_sort
-           FROM project_subsections WHERE org_id = $1 AND section_id = $2 AND deleted_at IS NULL`,
-        [actor.orgId, input.sectionId]
+           FROM project_subsections
+          WHERE org_id = $1 AND section_id = $2 AND parent_subsection_id IS NOT DISTINCT FROM $3 AND deleted_at IS NULL`,
+        [actor.orgId, input.sectionId, parentSubsectionId]
       );
       const sortOrder = input.sortOrder ?? sortRes.rows[0]?.next_sort ?? 0;
       const id = crypto.randomUUID();
       const name = input.name.trim();
 
       await tx.query(
-        `INSERT INTO project_subsections (id, org_id, section_id, name, sort_order, row_revision)
-         VALUES ($1, $2, $3, $4, $5, 1)`,
-        [id, actor.orgId, input.sectionId, name, sortOrder]
+        `INSERT INTO project_subsections (id, org_id, section_id, parent_subsection_id, name, sort_order, row_revision)
+         VALUES ($1, $2, $3, $4, $5, $6, 1)`,
+        [id, actor.orgId, input.sectionId, parentSubsectionId, name, sortOrder]
       );
 
       await tx.query(
         `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
          VALUES ($1, 'org_shared', 'project_subsection', $2, 1, 'upsert', $3::jsonb)`,
-        [actor.orgId, id, JSON.stringify({ id, sectionId: input.sectionId, name, sortOrder })]
+        [actor.orgId, id, JSON.stringify({ id, sectionId: input.sectionId, parentSubsectionId, name, sortOrder })]
       );
 
-      return { id, sectionId: input.sectionId, name, sortOrder, rowRevision: 1 };
+      return { id, sectionId: input.sectionId, parentSubsectionId, name, sortOrder, rowRevision: 1 };
     });
   }
 
@@ -715,12 +864,13 @@ export class ProjectsService {
       const existing = await tx.query<{
         id: string;
         section_id: string;
+        parent_subsection_id: string | null;
         name: string;
         sort_order: number;
         row_revision: string;
         deleted_at: string | null;
       }>(
-        `SELECT id, section_id, name, sort_order, row_revision::text, deleted_at::text
+        `SELECT id, section_id, parent_subsection_id, name, sort_order, row_revision::text, deleted_at::text
            FROM project_subsections WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [subsectionId, actor.orgId]
       );
@@ -733,15 +883,51 @@ export class ProjectsService {
         throw new DomainError('CONFLICT', 'Someone else changed this Subsection meanwhile. Look again and try once more.');
       }
 
+      let nextParentSubId = cur.parent_subsection_id;
+      if (input.parentSubsectionId !== undefined) {
+        if (input.parentSubsectionId === subsectionId) {
+          throw new DomainError('VALIDATION_ERROR', 'A Subsection cannot be nested inside itself.');
+        }
+        if (input.parentSubsectionId !== null) {
+          const targetParent = await tx.query<{ id: string; parent_subsection_id: string | null }>(
+            `SELECT id, parent_subsection_id
+               FROM project_subsections
+              WHERE id = $1 AND section_id = $2 AND org_id = $3 AND deleted_at IS NULL`,
+            [input.parentSubsectionId, cur.section_id, actor.orgId]
+          );
+          if (targetParent.rows.length === 0) {
+            throw new DomainError('NOT_FOUND', 'Target parent Subsection not found in this Section');
+          }
+          if (targetParent.rows[0]!.parent_subsection_id !== null) {
+            throw new DomainError(
+              'VALIDATION_ERROR',
+              'Subsections can only be nested up to 3 levels (Section → Subsection → Nested Subsection).'
+            );
+          }
+          const childCheck = await tx.query<{ id: string }>(
+            `SELECT id FROM project_subsections
+              WHERE org_id = $1 AND parent_subsection_id = $2 AND deleted_at IS NULL LIMIT 1`,
+            [actor.orgId, subsectionId]
+          );
+          if (childCheck.rows.length > 0) {
+            throw new DomainError(
+              'VALIDATION_ERROR',
+              'Cannot nest a Subsection that already contains Nested Subsections (maximum 3 levels).'
+            );
+          }
+        }
+        nextParentSubId = input.parentSubsectionId;
+      }
+
       const nextName = input.name !== undefined ? input.name.trim() : cur.name;
       const nextSort = input.sortOrder !== undefined ? input.sortOrder : cur.sort_order;
       const nextRev = curRev + 1;
 
       await tx.query(
         `UPDATE project_subsections
-            SET name = $1, sort_order = $2, row_revision = $3, updated_at = now()
-          WHERE id = $4 AND org_id = $5`,
-        [nextName, nextSort, nextRev, subsectionId, actor.orgId]
+            SET name = $1, parent_subsection_id = $2, sort_order = $3, row_revision = $4, updated_at = now()
+          WHERE id = $5 AND org_id = $6`,
+        [nextName, nextParentSubId, nextSort, nextRev, subsectionId, actor.orgId]
       );
 
       await tx.query(
@@ -751,11 +937,11 @@ export class ProjectsService {
           actor.orgId,
           subsectionId,
           nextRev,
-          JSON.stringify({ id: subsectionId, sectionId: cur.section_id, name: nextName, sortOrder: nextSort })
+          JSON.stringify({ id: subsectionId, sectionId: cur.section_id, parentSubsectionId: nextParentSubId, name: nextName, sortOrder: nextSort })
         ]
       );
 
-      return { id: subsectionId, sectionId: cur.section_id, name: nextName, sortOrder: nextSort, rowRevision: nextRev };
+      return { id: subsectionId, sectionId: cur.section_id, parentSubsectionId: nextParentSubId, name: nextName, sortOrder: nextSort, rowRevision: nextRev };
     });
   }
 
@@ -767,18 +953,37 @@ export class ProjectsService {
       const existing = await tx.query<{
         id: string;
         section_id: string;
+        parent_subsection_id: string | null;
         row_revision: string;
         deleted_at: string | null;
       }>(
-        `SELECT id, section_id, row_revision::text, deleted_at::text
+        `SELECT id, section_id, parent_subsection_id, row_revision::text, deleted_at::text
            FROM project_subsections WHERE id = $1 AND org_id = $2 FOR UPDATE`,
         [subsectionId, actor.orgId]
       );
       if (existing.rows.length === 0 || existing.rows[0]!.deleted_at !== null) {
         throw new DomainError('NOT_FOUND', 'Project Subsection not found');
       }
+      const cur = existing.rows[0]!;
 
-      // Product §8.3: Removing a Subsection moves its Projects into the parent Section (preserves grants!)
+      // Promote any Level 3 Nested Subsections under this Subsection up to Level 2 (parent_subsection_id = NULL)
+      const promotedNested = await tx.query<{ id: string; name: string; sort_order: number; row_revision: string }>(
+        `UPDATE project_subsections
+            SET parent_subsection_id = NULL, row_revision = row_revision + 1, updated_at = now()
+          WHERE org_id = $1 AND parent_subsection_id = $2 AND deleted_at IS NULL
+          RETURNING id, name, sort_order, row_revision::text`,
+        [actor.orgId, subsectionId]
+      );
+      for (const child of promotedNested.rows) {
+        await tx.query(
+          `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
+           VALUES ($1, 'org_shared', 'project_subsection', $2, $3, 'upsert', $4::jsonb)`,
+          [actor.orgId, child.id, Number(child.row_revision), JSON.stringify({ id: child.id, sectionId: cur.section_id, parentSubsectionId: null, name: child.name, sortOrder: child.sort_order })]
+        );
+      }
+
+      // Move direct Projects to immediate surviving parent (parent Level 2 Subsection if removing Level 3, else parent Section)
+      const survivingParentSubId = cur.parent_subsection_id;
       const movedProjects = await tx.query<{
         id: string;
         name: string;
@@ -786,16 +991,16 @@ export class ProjectsService {
         row_revision: string;
       }>(
         `UPDATE projects
-            SET subsection_id = NULL,
+            SET subsection_id = $1,
                 hierarchy_revision = hierarchy_revision + 1,
                 row_revision = row_revision + 1,
                 updated_at = now()
-          WHERE org_id = $1 AND subsection_id = $2
+          WHERE org_id = $2 AND subsection_id = $3
           RETURNING id, name, section_id, row_revision::text`,
-        [actor.orgId, subsectionId]
+        [survivingParentSubId, actor.orgId, subsectionId]
       );
 
-      const nextRev = Number(existing.rows[0]!.row_revision) + 1;
+      const nextRev = Number(cur.row_revision) + 1;
       await tx.query(
         `UPDATE project_subsections
             SET deleted_at = now(), row_revision = $1, updated_at = now()
@@ -806,7 +1011,7 @@ export class ProjectsService {
       await tx.query(
         `INSERT INTO sync_change_log (org_id, stream_scope, record_kind, record_id, row_revision, change_kind, delta_payload)
          VALUES ($1, 'org_shared', 'project_subsection', $2, $3, 'tombstone', $4::jsonb)`,
-        [actor.orgId, subsectionId, nextRev, JSON.stringify({ id: subsectionId, sectionId: existing.rows[0]!.section_id, deleted: true })]
+        [actor.orgId, subsectionId, nextRev, JSON.stringify({ id: subsectionId, sectionId: cur.section_id, deleted: true })]
       );
 
       for (const proj of movedProjects.rows) {
@@ -817,12 +1022,16 @@ export class ProjectsService {
             actor.orgId,
             proj.id,
             Number(proj.row_revision),
-            JSON.stringify({ id: proj.id, name: proj.name, sectionId: proj.section_id, subsectionId: null })
+            JSON.stringify({ id: proj.id, name: proj.name, sectionId: proj.section_id, subsectionId: survivingParentSubId })
           ]
         );
       }
 
-      return { deleted: true as const, movedToParentSectionCount: movedProjects.rows.length };
+      return {
+        deleted: true as const,
+        movedToParentSectionCount: movedProjects.rows.length,
+        promotedNestedCount: promotedNested.rows.length
+      };
     });
   }
 
@@ -2188,6 +2397,105 @@ export class ProjectsService {
       };
     });
   }
+
+  /**
+   * Permanently removes a Project that is already in Trash.
+   * Requires Full Access + active Organisation; revalidates immediately before execution.
+   * Deletes CWOS native metadata only — customer physical storage files are NEVER touched.
+   */
+  async permanentlyDeleteTrashedProject(
+    auth: AuthenticatedRequestContext,
+    projectId: string
+  ): Promise<{ deleted: true; projectId: string }> {
+    const actor = this.policy.toActorContext(auth);
+    await this.policy.assertProjectAction(null, auth, projectId, 'restore_project');
+
+    return this.db.withTransaction(async (tx) => {
+      const currentRes = await tx.query<{ id: string; name: string; lifecycle: string }>(
+        `SELECT id, name, lifecycle FROM projects WHERE id = $1 AND org_id = $2 FOR UPDATE`,
+        [projectId, actor.orgId]
+      );
+      const current = currentRes.rows[0];
+      if (!current) {
+        throw new DomainError('NOT_FOUND', 'This Project no longer exists.');
+      }
+      if (current.lifecycle !== 'trashed') {
+        throw new DomainError('PRECONDITION_FAILED', 'Move this Project to Trash before permanently deleting it.');
+      }
+
+      const ids = async (sql: string) => (await tx.query<{ id: string }>(sql, [projectId])).rows.map((row) => row.id);
+      const tasks = await ids(`SELECT id FROM continuity_task_records WHERE project_id = $1`);
+      const items = await ids(`SELECT id FROM continuity_schedule_items WHERE project_id = $1`);
+      const notes = await ids(`SELECT id FROM project_notes WHERE project_id = $1`);
+      const inclusions = await ids(`SELECT id FROM source_inclusions WHERE project_id = $1`);
+      const connections = await ids(`SELECT DISTINCT connection_id AS id FROM source_inclusions WHERE project_id = $1`);
+      const files = await ids(`SELECT DISTINCT physical_identity_id AS id FROM source_inclusions WHERE project_id = $1`);
+      const gone = async (table: string, column: string, of: string[]) => {
+        if (of.length) await tx.query(`DELETE FROM ${table} WHERE ${column} = ANY($1::uuid[])`, [of]);
+      };
+
+      await gone('project_note_attachments', 'project_id', [projectId]);
+      await gone('project_note_revisions', 'note_id', notes);
+      await gone('section_file_contexts', 'inclusion_id', inclusions);
+      await gone('continuity_task_assignees', 'task_id', tasks);
+      await gone('continuity_schedule_participants', 'schedule_item_id', items);
+      await tx.query(`UPDATE chat_messages SET linked_project_id = NULL WHERE linked_project_id = $1`, [projectId]);
+      await tx.query(`UPDATE export_jobs SET project_id = NULL WHERE project_id = $1`, [projectId]);
+      for (const table of [
+        'project_notes', 'project_note_categories', 'project_note_attachment_defaults', 'project_about_revisions',
+        'source_inclusions', 'continuity_task_records', 'continuity_schedule_items', 'reminders',
+        'chat_conversations', 'board_placements', 'user_pins', 'in_app_notifications', 'offboarding_review_flags',
+        'sync_conflicts', 'project_group_members', 'project_groups', 'project_direct_grants',
+        'project_linked_teams', 'project_team_members', 'project_contacts', 'project_kept_items'
+      ]) {
+        await tx.query('SAVEPOINT perm_del_tbl');
+        try {
+          await gone(table, 'project_id', [projectId]);
+          await tx.query('RELEASE SAVEPOINT perm_del_tbl');
+        } catch (err) {
+          await tx.query('ROLLBACK TO SAVEPOINT perm_del_tbl');
+          const code = (err as { code?: string })?.code;
+          if (code !== '42P01' && code !== '42703') throw err;
+        }
+      }
+
+      const unused = (await tx.query<{ id: string }>(
+        `SELECT id FROM storage_connections c WHERE id = ANY($1::uuid[])
+           AND NOT EXISTS (SELECT 1 FROM source_inclusions WHERE connection_id = c.id)
+           AND NOT EXISTS (SELECT 1 FROM project_note_attachment_defaults WHERE connection_id = c.id)`,
+        [connections]
+      )).rows.map((row) => row.id);
+      for (const table of ['ai_source_consents', 'device_source_mappings']) {
+        await gone(table, 'connection_id', unused);
+      }
+      await gone('storage_connections', 'id', unused);
+      await tx.query(
+        `DELETE FROM physical_source_identities p WHERE id = ANY($1::uuid[])
+           AND NOT EXISTS (SELECT 1 FROM source_inclusions WHERE physical_identity_id = p.id)
+           AND NOT EXISTS (SELECT 1 FROM schedule_attachments WHERE source_identity_id = p.id)`,
+        [files]
+      );
+      await tx.query(
+        `UPDATE sync_change_log SET change_kind = 'tombstone', delta_payload = NULL WHERE org_id = $1 AND record_id = ANY($2::uuid[])`,
+        [actor.orgId, [projectId, ...tasks, ...items, ...notes]]
+      );
+      await gone('projects', 'id', [projectId]);
+
+      await tx.query(
+        `UPDATE organisations SET authorization_epoch = authorization_epoch + 1, updated_at = now() WHERE id = $1`,
+        [actor.orgId]
+      );
+      await this.auditJobs.appendAudit(tx, {
+        orgId: actor.orgId,
+        actorAccountId: actor.accountId,
+        targetKind: 'project',
+        targetId: projectId,
+        action: 'project_permanently_deleted',
+        metadata: { projectName: current.name }
+      });
+      return { deleted: true as const, projectId };
+    });
+  }
 }
 
 @Controller('v1/projects')
@@ -2447,6 +2755,12 @@ export class ProjectsController {
   @Post(':projectId/restore')
   restore(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('projectId') projectId: string) {
     return this.projectsService.transitionLifecycle(auth, projectId, 'active');
+  }
+
+  @Delete(':projectId/permanent')
+  @HttpCode(HttpStatus.OK)
+  permanentlyDelete(@CurrentAuth() auth: AuthenticatedRequestContext, @Param('projectId') projectId: string) {
+    return this.projectsService.permanentlyDeleteTrashedProject(auth, projectId);
   }
 }
 

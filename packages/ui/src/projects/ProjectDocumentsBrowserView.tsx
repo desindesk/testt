@@ -4,15 +4,14 @@ import { useNarrow } from '../components/useNarrow';
 import { showToast } from '../components/Toast';
 import { SelectionBar } from '../components/SelectionBar';
 import { ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
-import { formatDateTime } from '../components/dateTime';
 import { useFolderAccess } from './FolderAccess';
 import { ABOUT_DOCUMENTS, AddFilesButton, type DesktopApp,
   cleanPath, DeleteFileDialog, eachFile, ELSEWHERE, FileDetails, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, LockMark, NewFolderDialog, OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog,
   type FileFailure, type FilePlace
 } from './FileParts';
-import { ChevronIcon } from '../components/Icons';
+import { ChevronIcon, DeleteIcon } from '../components/Icons';
 import { FileTypeIcon, FolderMark } from '../explorer/Explorer';
-import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CollisionPolicy,
@@ -218,6 +217,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
   const [elsewhere, setElsewhere] = useState<ProjectDocumentEntry | null>(null);
   const [failures, setFailures] = useState<{ total: number; list: FileFailure[] } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectDocumentEntry | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<ProjectDocumentEntry | null>(null);
   const [manageSourcesOpen, setManageSourcesOpen] = useState(false);
   const [locateTarget, setLocateTarget] = useState<ProjectDocumentEntry | null>(null);
 
@@ -378,8 +378,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
           setTransfer({ operation: action, files: [entry] });
           break;
         case 'remove_from_documents':
-          await onRemoveInclusion(entry.inclusionId);
-          showToast(`${entry.displayName} is removed from Documents. The file stays in your storage.`, () => onRestoreInclusion(entry).catch(() => showToast(`${entry.displayName} could not be brought back. Try again.`)));
+          setRemoveTarget(entry);
           break;
         case 'hide_from_documents':
           await setHidden([entry], true);
@@ -523,6 +522,8 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       items.push({
         id: 'remove',
         label: 'Remove from Documents',
+        danger: true,
+        icon: <DeleteIcon size={14} />,
         onSelect: () => void handleAction('remove_from_documents', entry)
       });
     }
@@ -545,6 +546,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
         id: 'delete-storage',
         label: 'Delete from Storage…',
         danger: true,
+        icon: <DeleteIcon size={14} />,
         onSelect: () => void handleAction('delete_from_storage', entry)
       });
     }
@@ -765,17 +767,16 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
       {fileDrop.dialog}
-      <PageHead level={2} title="Documents" about="documents" toolsLabel="Documents tools" toolsTestId="documents-toolbar"
-        tools={<>
-        {canEdit ? (
-          <>
-            <AddFilesButton primary testId="documents-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
-              more={phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: null }) }] : []} />
-            {phone || desktopApp ? null : <Button disabled={isOffline || !hasDesktopCompanion} data-testid="documents-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button>}
-          </>
+      <PageHead level={2} title="Documents" about="documents" toolsLabel="Documents tools"
+        primaryAction={canEdit ? (
+          <AddFilesButton primary testId="documents-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
+            more={phone ? [{ id: 'new-folder', label: 'New Folder', onSelect: () => setNewFolder({ parent: null }) }] : []} />
         ) : null}
+        secondaryToolsTestId="documents-toolbar"
+        secondaryTools={<>
+        {canEdit && !phone && !desktopApp ? <Button disabled={isOffline || !hasDesktopCompanion} data-testid="documents-new-folder-btn" onClick={() => setNewFolder({ parent: null })}>+ New Folder</Button> : null}
         <ViewPanel ariaLabel="Sort and show" testId="documents-view-btn">
-          <ViewSelect label="Sort by" value={preferences.sortBy} onChange={(sortBy) => void onUpdatePreferences({ sortBy: sortBy as ProjectDocumentsSortOption })} options={[['name_asc', 'Name A to Z'], ['name_za', 'Name Z to A'], ['last_modified_desc', 'Newest change first']]} />
+          <ViewSelect label="Sort by" value={preferences.sortBy === 'last_modified_desc' ? 'name_asc' : preferences.sortBy} onChange={(sortBy) => void onUpdatePreferences({ sortBy: sortBy as ProjectDocumentsSortOption })} options={[['name_asc', 'Name A to Z'], ['name_za', 'Name Z to A']]} />
           {canEdit ? (
             <>
               <ViewHeading>Show</ViewHeading>
@@ -871,8 +872,7 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
           rows={[
             ['Where it is', detailsEntry.availability === 'permission_revoked' || detailsEntry.availability === 'provider_permission_revoked' ? 'You cannot open this place' : detailsEntry.storageLocationLabel ?? detailsEntry.connectionDisplayName],
             ['Kind', detailsEntry.fileType ?? inferDocumentFileType(detailsEntry.displayName, detailsEntry.isDirectory)],
-            ...(detailsEntry.isDirectory ? [] : [['Size', fileSizeText(detailsEntry.fileSizeBytes)] as const]),
-            ['Modified date', detailsEntry.lastModifiedAt ? formatDateTime(detailsEntry.lastModifiedAt) : 'Not known']
+            ...(detailsEntry.isDirectory ? [] : [['Size', fileSizeText(detailsEntry.fileSizeBytes)] as const])
           ]}
           actions={getAllowedActions(detailsEntry).includes('open') ? <Button variant="primary" onClick={() => { const entry = detailsEntry; setDetailsEntry(null); void handleAction('open', entry); }}>Open File</Button> : undefined} />
       ) : null}
@@ -894,11 +894,34 @@ export const ProjectDocumentsBrowserView: React.FC<ProjectDocumentsBrowserProps>
             return failed;
           }} />
       ) : null}
-      <DeleteFileDialog file={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={() => {
+      <DeleteFileDialog file={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={async () => {
         const entry = deleteTarget!;
-        setDeleteTarget(null);
-        onDeleteFromStorage(entry).catch((error: unknown) => setFeedbackError(error instanceof Error ? error.message : 'The file could not be deleted.'));
+        try {
+          await onDeleteFromStorage(entry);
+          setDeleteTarget(null);
+        } catch (error: unknown) {
+          setFeedbackError(error instanceof Error ? error.message : 'The file could not be deleted.');
+        }
       }} />
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        title={removeTarget ? `Remove “${removeTarget.displayName}” from Documents?` : 'Remove from Documents?'}
+        consequence="This removes the reference from Documents. The original file in your storage will remain untouched."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setRemoveTarget(null)}
+        onConfirm={async () => {
+          if (!removeTarget) return;
+          const entry = removeTarget;
+          try {
+            await onRemoveInclusion(entry.inclusionId);
+            setRemoveTarget(null);
+            showToast(`${entry.displayName} is removed from Documents. The file stays in your storage.`, () => onRestoreInclusion(entry).catch(() => showToast(`${entry.displayName} could not be brought back. Try again.`)));
+          } catch (error: unknown) {
+            setFeedbackError(error instanceof Error ? error.message : 'That did not work. Try again.');
+          }
+        }}
+      />
       {manageSourcesOpen ? (
         <SourcesDialog section="Documents" sources={connections} canEdit={canEdit && !isOffline} canForget={() => canFullAccess} onClose={() => setManageSourcesOpen(false)}
           onDisconnect={(source) => onDisconnectSource(source.connectionId)} onReconnect={(source) => onReconnectSource(source.connectionId)}

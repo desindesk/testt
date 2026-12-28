@@ -14,7 +14,8 @@ export type ProjectDestination =
   | 'project_meetings'
   | 'project_library'
   | 'team'
-  | 'contacts';
+  | 'contacts'
+  | 'settings';
 
 export interface ProjectShellProps {
   projectName: string;
@@ -39,7 +40,11 @@ export const PROJECT_TABS: Array<{ id: ProjectDestination; label: string }> = [
   { id: 'project_library', label: 'Project Library' },
   { id: 'project_schedule', label: 'Project Schedule' }
 ];
-const MORE_TABS: typeof PROJECT_TABS = [{ id: 'team', label: 'Team' }, { id: 'contacts', label: 'Contacts' }];
+const MORE_TABS: typeof PROJECT_TABS = [
+  { id: 'team', label: 'Team' },
+  { id: 'contacts', label: 'Contacts' },
+  { id: 'settings', label: 'Project Settings' }
+];
 const aboutTab = (id: ProjectDestination) => aboutOf(`project_${id}`)!;
 const tabIcon = (id: ProjectDestination) => { const Icon = ABOUT[aboutTab(id)].icon; return <Icon size={14} />; };
 /** The tab a page belongs to. */

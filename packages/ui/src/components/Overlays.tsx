@@ -442,21 +442,53 @@ export const ConfirmDialog: React.FC<{
   open: boolean;
   title: string;
   consequence: string;
-  confirmLabel: string;
+  confirmLabel?: string;
   destructive?: boolean;
+  loading?: boolean;
   requiredTypedMatch?: string;
   onCancel: () => void;
-  onConfirm: () => void;
-}> = ({ open, title, consequence, confirmLabel, destructive, requiredTypedMatch, onCancel, onConfirm }) => {
+  onConfirm: () => void | Promise<void>;
+}> = ({ open, title, consequence, confirmLabel, destructive, loading = false, requiredTypedMatch, onCancel, onConfirm }) => {
   const [typed, setTyped] = useState('');
-  const canConfirm = !requiredTypedMatch || typed.trim() === requiredTypedMatch.trim();
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const busy = submitting || loading;
+  const canConfirm = !busy && (!requiredTypedMatch || typed.trim() === requiredTypedMatch.trim());
+  const buttonLabel = destructive ? 'Confirm' : (confirmLabel ?? 'Confirm');
 
   useEffect(() => {
-    if (!open) setTyped('');
+    if (open) {
+      const active = document.activeElement;
+      previousFocusRef.current = active instanceof HTMLElement ? active : null;
+    } else {
+      setTyped('');
+      setSubmitting(false);
+      submittingRef.current = false;
+    }
   }, [open]);
 
+  const handleCancel = () => {
+    if (busy) return;
+    const returnTo = previousFocusRef.current;
+    onCancel();
+    if (returnTo && returnTo.isConnected) {
+      window.setTimeout(() => returnTo.focus({ preventScroll: true }), 0);
+    }
+  };
+
+  const handleConfirm = () => {
+    if (!canConfirm || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    Promise.resolve(onConfirm()).finally(() => {
+      submittingRef.current = false;
+      setSubmitting(false);
+    });
+  };
+
   return (
-    <Dialog open={open} title={title} description={consequence} onClose={onCancel}>
+    <Dialog open={open} title={title} description={consequence} onClose={handleCancel}>
       {requiredTypedMatch ? (
         <div>
           <label htmlFor="cw-confirm-typed" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>
@@ -465,16 +497,17 @@ export const ConfirmDialog: React.FC<{
           <Input
             id="cw-confirm-typed"
             value={typed}
+            disabled={busy}
             onChange={(e) => setTyped(e.target.value)}
           />
         </div>
       ) : null}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--cw-space-2)' }}>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" disabled={busy} data-testid="confirm-dialog-cancel" onClick={handleCancel}>
           Cancel
         </Button>
-        <Button variant={destructive ? 'danger' : 'primary'} disabled={!canConfirm} onClick={onConfirm}>
-          {confirmLabel}
+        <Button variant={destructive ? 'danger' : 'primary'} loading={busy} disabled={!canConfirm} data-testid="confirm-dialog-confirm" onClick={handleConfirm}>
+          {buttonLabel}
         </Button>
       </div>
     </Dialog>

@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import { z } from 'zod';
 import type { WindowsAccessKeeper } from '../storage/windows-access';
 import {
@@ -27,6 +28,7 @@ import {
   LocateSourceInputSchema,
   MultiFileSelectionTicketResult,
   ObserveSourceInputSchema,
+  OpenProjectLocationInputSchema,
   OpenVerifiedSourceInputSchema,
   PrepareFileActionInputSchema,
   QuarantineOpInputSchema,
@@ -99,6 +101,8 @@ export class DesktopIpcBroker {
       /** The page of a cloud file at its provider. */
       openWebPage?: (url: string) => Promise<{ opened: boolean; reason?: string }>;
       showItemInFolder?: (verifiedPath: string) => Promise<{ shown: boolean; reason?: string }>;
+      /** Reads and consumes a pending `.cwos` file opened via OS file association (§14.4). */
+      consumePendingCwosPackage?: () => Promise<{ fileName: string; packageBase64: string } | null>;
     },
     private readonly authService?: DesktopAuthService,
     private readonly syncClient?: DesktopSyncClient,
@@ -454,6 +458,60 @@ export class DesktopIpcBroker {
         return { shown: false, reason: 'Show in Folder handler unavailable' };
       }
       return this.osPlatformActions.showItemInFolder(verifiedPath);
+    });
+
+    /**
+     * Opens the canonical registered folder for a Project in Windows Explorer / macOS Finder (§10).
+     * Never accepts arbitrary renderer-supplied filesystem paths; resolves only the registered root after access & existence checks.
+     */
+    this.handlers.set(DESKTOP_IPC_CHANNELS.OPEN_PROJECT_LOCATION, async (_caller, raw) => {
+      this.localStore.getActiveSession();
+      const input = OpenProjectLocationInputSchema.parse(raw);
+      const access = this.localStore.resolveEffectiveProjectAccess(input.projectId, 'work_space');
+      if (access === 'none') {
+        throw new DomainError('FORBIDDEN', 'You do not have permission to open this Project location.');
+      }
+      const conns = this.sourceRegistry.listConnections({ contextId: input.projectId, sectionScope: 'work_space' });
+      const rootConn = conns.find((c) => c.isFolderRoot && c.state !== 'disconnected') ?? conns[0];
+      if (!rootConn) {
+        return { opened: false, reason: 'No registered storage folder is mapped for this Project on this computer.' };
+      }
+      if (rootConn.state === 'disconnected') {
+        return { opened: false, reason: 'This Project storage folder is disconnected. Reconnect it in Project Settings.' };
+      }
+      if (rootConn.state === 'reauth_required') {
+        return { opened: false, reason: 'Sign in again to your storage provider to open this location.' };
+      }
+      const fullConn = this.sourceRegistry.getConnection(rootConn.connectionId);
+      const targetPath = fullConn.rootPath;
+      if (!targetPath) {
+        return { opened: false, reason: 'This Project storage location is unavailable on this computer.' };
+      }
+      if (fullConn.providerKind === 'local_fs' || fullConn.providerKind === 'nas_smb') {
+        const stat = await fs.stat(targetPath).catch(() => null);
+        if (!stat || !stat.isDirectory()) {
+          return {
+            opened: false,
+            path: targetPath,
+            reason: fullConn.providerKind === 'nas_smb'
+              ? 'Network storage (NAS) is currently unavailable or the folder was moved.'
+              : 'The original Project folder is missing or was moved.'
+          };
+        }
+        const res = await this.osPlatformActions.openPathWithOs(targetPath);
+        return { opened: res.opened, path: targetPath, reason: res.reason };
+      }
+      const stat = await fs.stat(targetPath).catch(() => null);
+      if (stat && stat.isDirectory()) {
+        const res = await this.osPlatformActions.openPathWithOs(targetPath);
+        return { opened: res.opened, path: targetPath, reason: res.reason };
+      }
+      return { opened: false, path: targetPath, reason: 'This cloud storage location is not synced locally on this computer.' };
+    });
+
+    this.handlers.set(DESKTOP_IPC_CHANNELS.CONSUME_PENDING_CWOS_PACKAGE, async () => {
+      if (!this.osPlatformActions.consumePendingCwosPackage) return null;
+      return this.osPlatformActions.consumePendingCwosPackage();
     });
 
     this.handlers.set(DESKTOP_IPC_CHANNELS.DISCARD_SOURCE_METADATA, async (_caller, raw) => {

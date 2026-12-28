@@ -25,6 +25,7 @@ import type {
 } from '@cwos/ui';
 import type {
   BoardCanvasItem,
+  CwosInspectResponse,
   BoardConnectorItem,
   BoardPlacementItem,
   BoardSectionItem,
@@ -252,7 +253,7 @@ export const webApiClient = {
     return apiFetch<Pick<WorkOverview, 'sections'>>('/v1/search/related', { method: 'POST', body: JSON.stringify(body), signal });
   },
 
-  getEntryConfig(): Promise<{ terms: TermsDocument; webAddress?: string | null; desktopDownload?: string | null; demo?: DemoPeople }> {
+  getEntryConfig(): Promise<{ terms: TermsDocument; webAddress?: string | null; desktopDownload?: string | null; demo?: DemoPeople; officeServer?: boolean; auth0Configured?: boolean }> {
     return apiFetch('/v1/auth/entry-config', { method: 'GET' });
   },
 
@@ -331,7 +332,7 @@ export const webApiClient = {
   },
 
   lookupInvitation(token: string): Promise<InvitationLookupResponse> {
-    return apiFetch(`/v1/invitations/lookup?token=${encodeURIComponent(token)}`, { method: 'GET' });
+    return apiFetch('/v1/invitations/lookup', { method: 'POST', body: JSON.stringify({ token }) });
   },
 
   acceptInvitation(body: AcceptInvitationRequest): Promise<{
@@ -362,6 +363,8 @@ export const webApiClient = {
       previousSectionId?: string | null;
       previousSubsectionId?: string | null;
       rowRevision?: number;
+      createdAt?: string | null;
+      updatedAt?: string | null;
       effectiveAccess?: 'view' | 'edit' | 'full';
     }>;
   }> {
@@ -469,11 +472,18 @@ export const webApiClient = {
 
   inviteMember(
     orgId: string,
-    email: string
+    email: string,
+    delivery?: 'email' | 'link'
   ): Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }> {
     return apiFetch(`/v1/orgs/${encodeURIComponent(orgId)}/invite`, {
       method: 'POST',
-      body: JSON.stringify({ email })
+      body: JSON.stringify({ email, delivery })
+    });
+  },
+
+  createInvitationShareLink(orgId: string, inviteId: string): Promise<{ token: string }> {
+    return apiFetch(`/v1/orgs/${encodeURIComponent(orgId)}/invitations/${encodeURIComponent(inviteId)}/share-link`, {
+      method: 'POST', body: '{}'
     });
   },
 
@@ -687,7 +697,7 @@ export const webApiClient = {
 
   getProjectHierarchy(): Promise<{
     sections: Array<{ id: string; name: string; sortOrder: number; rowRevision: number }>;
-    subsections: Array<{ id: string; sectionId: string; name: string; sortOrder: number; rowRevision: number }>;
+    subsections: Array<{ id: string; sectionId: string; parentSubsectionId?: string | null; name: string; sortOrder: number; rowRevision: number }>;
     projects: Array<{
       projectId: string;
       name: string;
@@ -726,18 +736,19 @@ export const webApiClient = {
 
   createProjectSubsection(
     sectionId: string,
-    name: string
-  ): Promise<{ id: string; sectionId: string; name: string; sortOrder: number; rowRevision: number }> {
+    name: string,
+    parentSubsectionId?: string | null
+  ): Promise<{ id: string; sectionId: string; parentSubsectionId: string | null; name: string; sortOrder: number; rowRevision: number }> {
     return apiFetch('/v1/projects/hierarchy/subsections', {
       method: 'POST',
-      body: JSON.stringify({ sectionId, name })
+      body: JSON.stringify({ sectionId, name, ...(parentSubsectionId ? { parentSubsectionId } : {}) })
     });
   },
 
   updateProjectSubsection(
     subsectionId: string,
-    body: { name?: string; sortOrder?: number; expectedRevision?: number }
-  ): Promise<{ id: string; sectionId: string; name: string; sortOrder: number; rowRevision: number }> {
+    body: { name?: string; parentSubsectionId?: string | null; sortOrder?: number; expectedRevision?: number }
+  ): Promise<{ id: string; sectionId: string; parentSubsectionId: string | null; name: string; sortOrder: number; rowRevision: number }> {
     return apiFetch(`/v1/projects/hierarchy/subsections/${encodeURIComponent(subsectionId)}`, {
       method: 'PATCH',
       body: JSON.stringify(body)
@@ -814,6 +825,10 @@ export const webApiClient = {
     subsectionId: string | null;
   }> {
     return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/restore`, { method: 'POST' });
+  },
+
+  permanentlyDeleteProject(projectId: string): Promise<{ deleted: true; projectId: string }> {
+    return apiFetch(`/v1/projects/${encodeURIComponent(projectId)}/permanent`, { method: 'DELETE' });
   },
 
   getProjectTeam(projectId: string): Promise<{
@@ -2794,8 +2809,22 @@ export const webApiClient = {
     return apiFetch<{ revokedCount: number }>('/v1/auth/revoke-session', { method: 'POST', body: JSON.stringify(target) });
   },
 
-  prepareExport(scope: ExportManifest['scope'], projectId?: string) {
-    return apiFetch<{ exportJobId: string; manifest: ExportManifest }>('/v1/exports', { method: 'POST', body: JSON.stringify({ scope, projectId }) });
+  prepareExport(
+    scope: ExportManifest['scope'],
+    projectId?: string,
+    options?: { projectIds?: string[]; format?: 'cwos' | 'zip' }
+  ) {
+    return apiFetch<{ exportJobId: string; manifest: ExportManifest }>('/v1/exports', {
+      method: 'POST',
+      body: JSON.stringify({ scope, projectId, projectIds: options?.projectIds, format: options?.format })
+    });
+  },
+
+  inspectCwosPackage(packageBase64: string): Promise<CwosInspectResponse> {
+    return apiFetch<CwosInspectResponse>('/v1/exports/cwos/inspect', {
+      method: 'POST',
+      body: JSON.stringify({ packageBase64 })
+    });
   },
 
   async downloadExport(jobId: string): Promise<Blob> {

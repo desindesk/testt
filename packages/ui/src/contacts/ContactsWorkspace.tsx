@@ -16,7 +16,7 @@ import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
 import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
 import { EmptyState } from '../components/DesignSystemPrimitives';
-import { CopyIcon } from '../components/Icons';
+import { ArchiveIcon, CopyIcon } from '../components/Icons';
 import { Facts } from '../components/StructureAndForms';
 import { PageHead } from '../components/PageHead';
 import { ChatMark } from '../chat/ChatParts';
@@ -27,7 +27,7 @@ import { useRemembered } from '../components/useRemembered';
 import { useRowKeys } from '../components/useRowKeys';
 import { Field } from '../tasks/TaskParts';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { Input, Button as AntButton } from 'antd';
+import { Input, Button as AntButton, Tooltip } from 'antd';
 
 export interface ContactDirectProjectLink {
   associationId: string;
@@ -391,11 +391,23 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
       {/* An open Contact has the page to itself. The path and Back lead to the list. */}
       {open ? null : (
         <PageHead title="Contacts" about="contacts"
-          tools={!canMutate ? null : activeTab === 'people'
+          primaryAction={!canMutate ? null : activeTab === 'people'
             ? <Button variant="primary" data-testid="add-person-contact-btn" onClick={() => openAddPerson()}>+ Add Person</Button>
-            : <Button variant="primary" data-testid="add-company-contact-btn" onClick={openAddCompany}>+ Add Company</Button>}>
-          <SegmentedControl ariaLabel="Contacts directory tabs" value={activeTab} onChange={setActiveTab} options={[{ id: 'people', label: 'People', about: 'contact_people' }, { id: 'companies', label: 'Companies', about: 'companies' }]} />
-          <SegmentedControl mode="group" ariaLabel="Contacts lifecycle filter" value={viewLifecycle} onChange={setViewLifecycle} options={[{ id: 'active', label: 'Active' }, { id: 'archived', label: 'Archived' }]} />
+            : <Button variant="primary" data-testid="add-company-contact-btn" onClick={openAddCompany}>+ Add Company</Button>}
+          archiveControl={(
+            <Tooltip title={viewLifecycle === 'archived' ? 'Return to active Contacts' : 'Archived Contacts'}>
+              <AntButton
+                type="text"
+                className={viewLifecycle === 'archived' ? 'cw-toolbar-icon-btn cw-toolbar-icon-active' : 'cw-toolbar-icon-btn'}
+                aria-label="Archived Contacts"
+                aria-pressed={viewLifecycle === 'archived'}
+                data-testid="contacts-filter-archived"
+                icon={<ArchiveIcon size={16} />}
+                onClick={() => setViewLifecycle(viewLifecycle === 'archived' ? 'active' : 'archived')}
+              />
+            </Tooltip>
+          )}>
+          <SegmentedControl ariaLabel="Contacts directory tabs" value={activeTab} onChange={(next) => { setViewLifecycle('active'); setActiveTab(next); }} options={[{ id: 'people', label: 'People', about: 'contact_people' }, { id: 'companies', label: 'Companies', about: 'companies' }]} />
         </PageHead>
       )}
       {problem && !personModalOpen && !companyModalOpen ? <p role="alert" className="cw-error-text">{problem}</p> : null}

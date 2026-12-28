@@ -10,7 +10,7 @@ export interface PreflightReport {
   ok: boolean;
   mode: 'development' | 'test' | 'production';
   databaseMode: 'external_postgres' | 'embedded_pglite';
-  emailAdapterMode: 'resend' | 'postmark' | 'http_webhook' | 'boundary_journal';
+  emailAdapterMode: 'resend' | 'postmark' | 'http_webhook' | 'mailpit' | 'boundary_journal';
   issues: PreflightIssue[];
 }
 
@@ -36,7 +36,6 @@ export function validateRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Pre
 
   const domain = env.AUTH0_DOMAIN?.trim() ?? '';
   const audience = env.AUTH0_AUDIENCE?.trim() ?? '';
-  const issuer = env.AUTH0_ISSUER?.trim() ?? '';
 
   if (domain.startsWith('http://') || domain.startsWith('https://')) {
     issues.push({
@@ -60,13 +59,35 @@ export function validateRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Pre
     });
   }
 
-  if (mode === 'production' && (!domain || (!audience && !issuer))) {
+  if (mode === 'production' && (!domain || !audience || !env.AUTH0_CLIENT_ID?.trim())) {
     issues.push({
       gate: 'AUTH-01',
       severity: 'error',
       code: 'AUTH0_CONFIG_MISSING',
       message: 'Production AUTH-01 configuration requires AUTH0_DOMAIN and AUTH0_AUDIENCE.',
       remediation: 'Configure AUTH0_DOMAIN, AUTH0_AUDIENCE, and AUTH0_CLIENT_ID from your Auth0 tenant.'
+    });
+  }
+
+  if (mode === 'production') {
+    const origin = env.WEB_ORIGIN?.split(',')[0]?.trim();
+    let externalHttps = false;
+    try {
+      const url = new URL(origin ?? '');
+      externalHttps = url.protocol === 'https:' && url.href === url.origin + '/' &&
+        !['localhost', '[::1]'].includes(url.hostname) && !url.hostname.startsWith('127.');
+    } catch {
+      // The same operator-facing issue covers a missing or malformed origin.
+    }
+    if (!externalHttps) issues.push({
+      gate: 'OPS-01', severity: 'error', code: 'PUBLIC_ORIGIN_REQUIRED',
+      message: 'The first WEB_ORIGIN must be the HTTPS address employees can open.',
+      remediation: 'Set WEB_ORIGIN to the deployment browser origin, including its port when required.'
+    });
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(env.CWOS_CONFIG_ENCRYPTION_KEY?.trim() ?? '')) issues.push({
+      gate: 'OPS-01', severity: 'error', code: 'CONFIG_ENCRYPTION_KEY_REQUIRED',
+      message: 'A 32-byte base64 CWOS_CONFIG_ENCRYPTION_KEY is required in production.',
+      remediation: 'Provision the same server-side encryption key to the API and worker.'
     });
   }
 
@@ -85,7 +106,8 @@ export function validateRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Pre
   const hasPostmark = Boolean(env.POSTMARK_SERVER_TOKEN?.trim());
   const hasWebhook = Boolean(env.EMAIL_WEBHOOK_URL?.trim());
   const emailAdapterMode: PreflightReport['emailAdapterMode'] =
-    emailProviderRaw === 'resend' || (!emailProviderRaw && hasResend)
+    emailProviderRaw === 'mailpit' ? 'mailpit' :
+      emailProviderRaw === 'resend' || (!emailProviderRaw && hasResend)
       ? 'resend'
       : emailProviderRaw === 'postmark' || (!emailProviderRaw && hasPostmark)
         ? 'postmark'
@@ -111,10 +133,15 @@ export function validateRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Pre
       remediation: 'Provide POSTMARK_SERVER_TOKEN from Postmark or switch EMAIL_PROVIDER.'
     });
   }
+  if (emailProviderRaw === 'webhook' && !hasWebhook) issues.push({
+    gate: 'EMAIL-VENDOR-01', severity: 'error', code: 'EMAIL_WEBHOOK_URL_MISSING',
+    message: 'EMAIL_PROVIDER=webhook requires EMAIL_WEBHOOK_URL.',
+    remediation: 'Set the URL of the authorised outbound email relay.'
+  });
 
   const fromAddress = (env.EMAIL_FROM_ADDRESS ?? '').trim().toLowerCase();
   if (mode === 'production') {
-    if (emailAdapterMode === 'boundary_journal') {
+    if (emailAdapterMode === 'boundary_journal' || emailAdapterMode === 'mailpit') {
       issues.push({
         gate: 'EMAIL-VENDOR-01',
         severity: 'error',

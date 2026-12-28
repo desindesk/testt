@@ -84,7 +84,9 @@ const CHANNELS = {
   CONNECT_CLOUD_FOLDER: 'cwos:storage:connect-cloud-folder',
   RECHECK_STORAGE: 'cwos:storage:recheck',
   DISCONNECT_STORAGE: 'cwos:storage:disconnect',
-  CREATE_PROJECT_IN_FOLDER: 'cwos:storage:create-project'
+  CREATE_PROJECT_IN_FOLDER: 'cwos:storage:create-project',
+  OPEN_PROJECT_LOCATION: 'cwos:storage:open-project-location',
+  CONSUME_PENDING_CWOS_PACKAGE: 'cwos:export:consume-pending-package'
 } as const;
 
 /** Electron wraps a refused command as "Error invoking remote method 'x': DomainError: reason"; people only need the reason. */
@@ -94,6 +96,7 @@ const invoke = (channel: string, ...args: unknown[]) =>
   });
 
 const desktopApi: CreativeWorkDesktopApi = {
+  officeConnection: (input) => invoke('cwos:office-connection', input),
   selectSourceFolder: (contextId: string, locationId?: string) =>
     invoke(CHANNELS.SELECT_SOURCE_FOLDER, { contextId, ...(locationId ? { locationId } : {}) }),
   selectSourceFiles: (contextId: string) =>
@@ -197,6 +200,13 @@ const desktopApi: CreativeWorkDesktopApi = {
   recheckStorage: (input: { locationId: string }) => invoke(CHANNELS.RECHECK_STORAGE, input),
   disconnectStorage: (input: { locationId: string }) => invoke(CHANNELS.DISCONNECT_STORAGE, input),
   createProjectInFolder: (input: CreateProjectInFolderInput) => invoke(CHANNELS.CREATE_PROJECT_IN_FOLDER, input),
+  openProjectLocation: (input: { projectId: string }) => invoke(CHANNELS.OPEN_PROJECT_LOCATION, input),
+  consumePendingCwosPackage: () => invoke(CHANNELS.CONSUME_PENDING_CWOS_PACKAGE),
+  onCwosPackageOpened: (handler: () => void) => {
+    const listener = () => handler();
+    ipcRenderer.on('cwos:app:open-cwos-package', listener);
+    return () => { ipcRenderer.removeListener('cwos:app:open-cwos-package', listener); };
+  },
   onOpenPage: (open: (page: string) => void) => {
     const listener = (_event: unknown, page: unknown) => { if (typeof page === 'string') open(page); };
     ipcRenderer.on('cwos:app:open-page', listener);

@@ -3,6 +3,12 @@
 # Production release still requires Windows Authenticode and Apple Developer ID signing + notarization.
 appId: com.creativeworkos.desktop
 productName: Creative Work OS
+fileAssociations:
+  - ext: cwos
+    name: Creative Work OS Project Package
+    description: Creative Work OS Encrypted Project Export Package
+    mimeType: application/vnd.cwos.project-package
+    role: Viewer
 directories:
   app: .package/app
   output: release

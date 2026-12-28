@@ -12,3 +12,13 @@ export function pageOfAppLink(link: string): string | null {
 
 /** Windows and Linux give the link as a start argument. */
 export const pageFromArguments = (args: readonly string[]): string | null => args.map(pageOfAppLink).find(Boolean) ?? null;
+
+/** Extracts a `.cwos` project package file path passed via OS file association (Windows / Linux). */
+export function cwosPackageFromArguments(args: readonly string[]): string | null {
+  for (const raw of args) {
+    if (!raw || raw.startsWith('-') || raw.includes('\0')) continue;
+    const cleaned = raw.replace(/^"+|"+$/g, '').trim();
+    if (/\.cwos$/i.test(cleaned)) return cleaned;
+  }
+  return null;
+}

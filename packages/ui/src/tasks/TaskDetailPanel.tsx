@@ -4,7 +4,8 @@ import { RemindWhom, reminderPeople, whomChoices, type WhomChoice } from '../com
 import { useRecordTools } from '../components/RecordTools';
 import { Button } from '../components/Button';
 import { formatDateTime } from '../components/dateTime';
-import { PopoverMenu } from '../components/Overlays';
+import { ConfirmDialog, PopoverMenu } from '../components/Overlays';
+import { DeleteIcon } from '../components/Icons';
 import { DateInput, TimeInput } from '../components/DateInput';
 import { SidePanel } from '../components/SidePanel';
 import {
@@ -161,7 +162,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
           ...pinItem({ kind: 'task', id: task.id, projectId: task.projectId ?? null, label: task.title }),
           ...(props.onAddToBoard && !isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => props.onAddToBoard!(task) }] : []),
           ...recordTools({ kind: 'task', id: task.id, title: task.title }),
-          ...(perms.canDelete ? [{ id: 'delete', label: 'Delete Task', disabled: isOffline, onSelect: props.onDelete }] : [])
+          ...(perms.canDelete ? [{ id: 'delete', label: 'Delete Task', danger: true, icon: <DeleteIcon size={14} />, disabled: isOffline, onSelect: props.onDelete }] : [])
         ]}
       />
     )}>
@@ -507,6 +508,7 @@ const Comments: React.FC<{
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [replyTo, setReplyTo] = useState<TaskCommentRecord | null>(null);
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
   const [options, setOptions] = useState<Mention[] | null>(null);
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
@@ -597,8 +599,9 @@ const Comments: React.FC<{
               {
                 id: 'delete',
                 label: 'Delete',
-                onSelect: () =>
-                  void run(() => actions.onDeleteComment(task.id, c.id), 'The comment could not be deleted')
+                danger: true,
+                icon: <DeleteIcon size={14} />,
+                onSelect: () => setDeletingCommentId(c.id)
               }
             ]}
           />
@@ -795,6 +798,20 @@ const Comments: React.FC<{
           </div>
         </form>
       ) : null}
+      <ConfirmDialog
+        open={deletingCommentId !== null}
+        title="Delete comment?"
+        consequence="This comment will be permanently removed and cannot be undone."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setDeletingCommentId(null)}
+        onConfirm={async () => {
+          if (!deletingCommentId) return;
+          const id = deletingCommentId;
+          const ok = await run(() => actions.onDeleteComment(task.id, id), 'The comment could not be deleted');
+          if (ok) setDeletingCommentId(null);
+        }}
+      />
     </section>
   );
 };

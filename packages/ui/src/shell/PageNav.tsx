@@ -1,27 +1,14 @@
 import React from 'react';
-import { Button } from '../components/Button';
-import { ArrowUpIcon } from '../components/Icons';
 
 export interface PageNavProps {
-  /** To the folder above. */
+  /** Retained optional for API compatibility; standalone Up button removed per §25. */
   onUp?: () => void;
-  /** The open folder. In Others, every folder from the top down to it. Empty where no folder is open. */
+  /** Retained optional for API compatibility; visible breadcrumbs removed per §10. */
   trail: Array<{ label: string; onOpen?: () => void }>;
 }
 
-const MAC = /Mac/.test(typeof navigator === 'undefined' ? '' : navigator.platform);
-
-/** Shown only inside a folder: the way up, and which folder this is. */
-export const PageNav: React.FC<PageNavProps> = ({ onUp, trail }) => (onUp || trail.length ? (
-  <nav className="cw-page-nav" data-testid="page-nav" aria-label="Open folder">
-    {onUp ? <Button variant="ghost" data-testid="page-up" aria-label="Up to the folder above" title={`Up (${MAC ? 'Cmd' : 'Alt'}+Up)`} onClick={onUp}><ArrowUpIcon size={14} /> Up</Button> : null}
-    {trail.map((step, index) => (
-      <React.Fragment key={index}>
-        {index ? <span aria-hidden="true">/</span> : null}
-        {step.onOpen && index < trail.length - 1
-          ? <button type="button" className="cw-crumb" title={step.label} onClick={step.onOpen}>{step.label}</button>
-          : <span className="cw-crumb" title={step.label} aria-current="page">{step.label}</span>}
-      </React.Fragment>
-    ))}
-  </nav>
-) : null);
+/**
+ * Visible breadcrumbs and standalone Up buttons have been removed per §10 & §25.
+ * Navigation history and Back navigation are preserved in the shell header.
+ */
+export const PageNav: React.FC<PageNavProps> = () => null;

@@ -32,7 +32,7 @@ import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { useRowKeys } from '../components/useRowKeys';
 import { FilterChips, ViewHeading, ViewPanel, ViewSelect } from '../components/ViewPanel';
-import { ContextMenu, PopoverMenu, contextMenuKeyboardAnchor, runSelectionShortcut, type MenuItem } from '../components/Overlays';
+import { ConfirmDialog, ContextMenu, PopoverMenu, contextMenuKeyboardAnchor, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import { ContextualState } from '../components/StructureAndForms';
 import { TaskDetailActions, TaskDetailPanel } from './TaskDetailPanel';
 import {
@@ -226,12 +226,17 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
     }, 'The Status could not be changed');
   };
 
-  /** Trash keeps a Task for 30 days, so deleting asks nothing and offers Undo (UX-122). */
-  const deleteTask = (task: TaskSummaryRecord) =>
-    void run(async () => {
+  const [deletingTask, setDeletingTask] = useState<TaskSummaryRecord | null>(null);
+  const deleteTask = (task: TaskSummaryRecord) => setDeletingTask(task);
+  const confirmDeleteTask = async () => {
+    if (!deletingTask) return;
+    const task = deletingTask;
+    await run(async () => {
       await props.onTrashTask(task.id);
+      setDeletingTask(null);
       showToast('Task moved to Trash', () => run(() => props.onRestoreTask(task.id), 'The Task could not be restored. It is in Trash'));
     }, 'The Task could not be deleted');
+  };
 
   const changeSelected = (patchFor: (task: TaskSummaryRecord) => TaskFieldPatch, before: (task: TaskSummaryRecord) => TaskFieldPatch, done: string) =>
     run(async () => {
@@ -301,47 +306,49 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
       <PageHead level={scope === 'project' ? 2 : 1} title={recovering ? 'Trash' : scope === 'project' ? 'Project Tasks' : 'Tasks'} noteTestId={scope === 'project' && !recovering ? 'project-tasks-orientation' : undefined}
         note={recovering ? 'Deleted Tasks stay here for 30 days.' : scope === 'project' && props.loadState === 'ready' ? orientation : null}
         about={recovering ? undefined : scope === 'project' ? 'project_project_tasks' : 'tasks'}
-        tools={recovering ? (
+        primaryAction={recovering ? (
           <Button onClick={() => { setRecovering(false); setChosen([]); }}><ArrowLeft size={14} /> Tasks</Button>
-        ) : <>
-          {props.canCreateTask ? (
-            <Button variant="primary" data-testid="new-task-btn" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
-              + New Task
-            </Button>
-          ) : null}
-          <ViewPanel ariaLabel="Task view">
-            <ViewSelect label="Group by" value={prefs.groupBy} onChange={(v) => savePrefs({ groupBy: v as TaskGroupBy })} options={[
-              ['due', 'Day'], ['status', 'Status'], ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []), ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'None']]} />
-            <ViewSelect label="Sort" value={prefs.sortBy} onChange={(v) => savePrefs({ sortBy: v as TaskSortBy })} options={[
-              ['due_date', 'Due date'], ['priority', 'Priority'], ['updated_at', 'Recently updated'], ['title', 'Title']]} />
-            <Checkbox checked={prefs.showCompleted} onChange={(e) => savePrefs({ showCompleted: e.target.checked })}>Show done Tasks</Checkbox>
-            <ViewHeading>Filters</ViewHeading>
-            <ViewSelect label="Assignee" value={f.assigneeIds[0] ?? ''} onChange={(v) => setFilter({ assigneeIds: v ? [v] : [] })} options={[
-              ['', 'Anyone'], ['__unassigned__', 'Unassigned'], ...teams.map((t) => [t.teamId, `${t.name} (Team)`] as const), ...members.map((m) => [m.membershipId, m.displayName] as const)]} />
-            {scope === 'my_work' ? (
-              <ViewSelect label="Project" value={f.projectIds[0] ?? ''} onChange={(v) => setFilter({ projectIds: v ? [v] : [] })} options={[
-                ['', 'Any Project'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
-            ) : null}
-            <ViewSelect label="Priority" value={f.priorities[0] ?? ''} onChange={(v) => setFilter({ priorities: v ? [v as TaskPriority] : [] })} options={[
-              ['', 'Any Priority'], ...TASK_PRIORITY_ORDER.map((p) => [p, TASK_PRIORITY_LABELS[p]] as const)]} />
-            <ViewSelect label="Due" value={f.due} onChange={(v) => setFilter({ due: v as TaskDueFilter })} options={Object.entries(DUE_LABELS)} />
-            <ViewSelect label="Status" value={f.statuses[0] ?? ''} onChange={(v) => setFilter({ statuses: v ? [v as TaskStatus] : [] })} options={[
-              ['', 'Any Status'], ...TASK_STATUS_ORDER.map((s) => [s, TASK_STATUS_LABELS[s]] as const)]} />
-            <ViewHeading>Columns</ViewHeading>
-            {(['status', 'project', 'assignee', 'due', 'priority'] as const).filter((c) => scope === 'my_work' || c !== 'project').map((c) => (
-              <Checkbox key={c} checked={prefs.visibleColumns[c]} onChange={(e) => savePrefs({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })}>
-                {{ status: 'Status', project: 'Project', assignee: 'Assignee', due: 'Due', priority: 'Priority' }[c]}
-              </Checkbox>
-            ))}
-          </ViewPanel>
-          <TrashButton disabled={isOffline} onClick={() => {
-            setRecovering(true);
-            setCreating(false);
-            setChosen([]);
-            void props.onSelectTask(null);
-            void run(props.onLoadTrashed, 'Trash could not be loaded');
-          }} />
-        </>} />
+        ) : props.canCreateTask ? (
+          <Button variant="primary" data-testid="new-task-btn" title={workspaceShortcutLabel('createTask')} onClick={openCreate}>
+            + New Task
+          </Button>
+        ) : null}
+        secondaryTools={recovering ? undefined : (
+          <>
+            <ViewPanel ariaLabel="Task view">
+              <ViewSelect label="Group by" value={prefs.groupBy} onChange={(v) => savePrefs({ groupBy: v as TaskGroupBy })} options={[
+                ['due', 'Day'], ['status', 'Status'], ...(scope === 'my_work' ? ([['project', 'Project']] as const) : []), ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'None']]} />
+              <ViewSelect label="Sort" value={prefs.sortBy === 'updated_at' ? 'due_date' : prefs.sortBy} onChange={(v) => savePrefs({ sortBy: v as TaskSortBy })} options={[
+                ['due_date', 'Due date'], ['priority', 'Priority'], ['title', 'Title']]} />
+              <Checkbox checked={prefs.showCompleted} onChange={(e) => savePrefs({ showCompleted: e.target.checked })}>Show done Tasks</Checkbox>
+              <ViewHeading>Filters</ViewHeading>
+              <ViewSelect label="Assignee" value={f.assigneeIds[0] ?? ''} onChange={(v) => setFilter({ assigneeIds: v ? [v] : [] })} options={[
+                ['', 'Anyone'], ['__unassigned__', 'Unassigned'], ...teams.map((t) => [t.teamId, `${t.name} (Team)`] as const), ...members.map((m) => [m.membershipId, m.displayName] as const)]} />
+              {scope === 'my_work' ? (
+                <ViewSelect label="Project" value={f.projectIds[0] ?? ''} onChange={(v) => setFilter({ projectIds: v ? [v] : [] })} options={[
+                  ['', 'Any Project'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
+              ) : null}
+              <ViewSelect label="Priority" value={f.priorities[0] ?? ''} onChange={(v) => setFilter({ priorities: v ? [v as TaskPriority] : [] })} options={[
+                ['', 'Any Priority'], ...TASK_PRIORITY_ORDER.map((p) => [p, TASK_PRIORITY_LABELS[p]] as const)]} />
+              <ViewSelect label="Due" value={f.due} onChange={(v) => setFilter({ due: v as TaskDueFilter })} options={Object.entries(DUE_LABELS)} />
+              <ViewSelect label="Status" value={f.statuses[0] ?? ''} onChange={(v) => setFilter({ statuses: v ? [v as TaskStatus] : [] })} options={[
+                ['', 'Any Status'], ...TASK_STATUS_ORDER.map((s) => [s, TASK_STATUS_LABELS[s]] as const)]} />
+              <ViewHeading>Columns</ViewHeading>
+              {(['status', 'project', 'assignee', 'due', 'priority'] as const).filter((c) => scope === 'my_work' || c !== 'project').map((c) => (
+                <Checkbox key={c} checked={prefs.visibleColumns[c]} onChange={(e) => savePrefs({ visibleColumns: { ...prefs.visibleColumns, [c]: e.target.checked } })}>
+                  {{ status: 'Status', project: 'Project', assignee: 'Assignee', due: 'Due', priority: 'Priority' }[c]}
+                </Checkbox>
+              ))}
+            </ViewPanel>
+            <TrashButton disabled={isOffline} onClick={() => {
+              setRecovering(true);
+              setCreating(false);
+              setChosen([]);
+              void props.onSelectTask(null);
+              void run(props.onLoadTrashed, 'Trash could not be loaded');
+            }} />
+          </>
+        )} />
 
       {error ? <Notice kind="error" onDismiss={() => setError(null)}>{error}</Notice> : null}
       {conflicts.map((c) => (
@@ -473,6 +480,15 @@ export const TasksWorkspace: React.FC<TasksWorkspaceProps> = (props) => {
           onClose={() => void props.onSelectTask(null)}
         />
       ) : null}
+      <ConfirmDialog
+        open={deletingTask !== null}
+        title={deletingTask ? `Move “${deletingTask.title}” to Trash?` : 'Move Task to Trash?'}
+        consequence="This Task will remain in Trash for 30 days before permanent deletion. You can restore it anytime during that period."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setDeletingTask(null)}
+        onConfirm={confirmDeleteTask}
+      />
     </section>
   );
 };
@@ -640,7 +656,7 @@ const TaskList: React.FC<{
     { id: 'select', label: p.chosen.includes(t.id) ? 'Deselect' : 'Select', onSelect: () => p.onToggle(t.id) },
     ...(t.lifecycle === 'trashed' || !t.permissions.canView ? [] : pinItem({ kind: 'task', id: t.id, projectId: t.projectId ?? null, label: t.title })),
     ...(p.onAddToBoard && !p.isOffline ? [{ id: 'board', label: 'Add to Board', onSelect: () => p.onAddToBoard!(t) }] : []),
-    ...(t.permissions.canDelete ? [{ id: 'delete', label: 'Delete Task', deleteShortcut: true, icon: <DeleteIcon size={16} />, disabled: p.isOffline, testId: `task-context-delete-${t.id}`, onSelect: () => p.onDelete(t) }] : [])
+    ...(t.permissions.canDelete ? [{ id: 'delete', label: 'Delete Task', danger: true, deleteShortcut: true, icon: <DeleteIcon size={14} />, disabled: p.isOffline, testId: `task-context-delete-${t.id}`, onSelect: () => p.onDelete(t) }] : [])
   ];
   const stop = { onClick: (e: React.SyntheticEvent) => e.stopPropagation() };
   const heads = (['status', 'project', 'assignee', 'due', 'priority'] as const).filter((c) => p.columns[c]);

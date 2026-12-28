@@ -34,15 +34,18 @@ test('My Work has three views with one switch, and the search of the header filt
   await expect(page.getByTestId('mywork-projects')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add files in the desktop app' })).toHaveCount(0);
   await page.goto(`/workspace/others?folder=${mine.references['Materials/Stone']}`);
-  await expect(page.getByTestId('page-nav')).toContainText('Others/References/Materials/Stone');
+  await expect(page.getByRole('heading', { level: 1, name: 'Stone' })).toBeVisible();
   await expect(search(page)).toHaveAttribute('placeholder', 'Search in Stone');
-  await page.getByTestId('page-up').click();
-  await expect(page.getByTestId('page-nav').locator('[aria-current="page"]')).toHaveText('Materials');
+  // Standalone Up button and breadcrumbs removed (§10, §25); Back and Forward navigate cleanly.
+  await expect(page.getByTestId('page-up')).toHaveCount(0);
+  await expect(page.getByTestId('page-nav')).toHaveCount(0);
+  await page.goto(`/workspace/others?folder=${mine.references.Materials}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Materials' })).toBeVisible();
   // Back and Forward are arrows without words.
   await page.getByTestId('page-back').click();
-  await expect(page.getByTestId('page-nav').locator('[aria-current="page"]')).toHaveText('Stone');
+  await expect(page.getByRole('heading', { level: 1, name: 'Stone' })).toBeVisible();
   await page.getByTestId('page-forward').click();
-  await expect(page.getByTestId('page-nav').locator('[aria-current="page"]')).toHaveText('Materials');
+  await expect(page.getByRole('heading', { level: 1, name: 'Materials' })).toBeVisible();
   await expect(page.getByTestId('page-forward')).toBeDisabled();
   await expect(page.getByTestId('page-back')).toHaveText('');
 

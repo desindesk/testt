@@ -297,12 +297,12 @@ describe('Official Ant Design 6.7.4 design system', () => {
 
     const unpinnedBtn = screen.getByTestId('pin-toggle-unpinned');
     expect(unpinnedBtn.getAttribute('aria-pressed')).toBe('false');
-    expect(unpinnedBtn.getAttribute('title')).toBe('Pin');
+    expect(unpinnedBtn.getAttribute('aria-label')).toContain('Pin');
     expect(unpinnedBtn.querySelector('.anticon-pushpin')).not.toBeNull();
 
     const pinnedBtn = screen.getByTestId('pin-toggle-pinned');
     expect(pinnedBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(pinnedBtn.getAttribute('title')).toBe('Unpin');
+    expect(pinnedBtn.getAttribute('aria-label')).toContain('Unpin');
     expect(pinnedBtn.querySelector('.anticon-pushpin')).not.toBeNull();
 
     fireEvent.click(unpinnedBtn);

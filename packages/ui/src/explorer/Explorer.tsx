@@ -23,11 +23,11 @@ export const LayoutChoice: React.FC<{ value: ViewMode; onChange: (next: ViewMode
   ]} />
 );
 
-export const FoldChoice: React.FC<{ onExpand: () => void; onCollapse: () => void; expanded: boolean; collapsed: boolean }> = ({ onExpand, onCollapse, expanded, collapsed }) => (
+export const FoldChoice: React.FC<{ heading?: string; onExpand: () => void; onCollapse: () => void; expanded: boolean; collapsed: boolean }> = ({ heading = 'Folders', onExpand, onCollapse, expanded, collapsed }) => (
   <div className="cw-view-group" data-columns>
-    <strong>Folders</strong>
-    <Button variant="ghost" data-testid="expand-all" disabled={expanded} onClick={onExpand}><ExpandAllIcon size={14} /> Expand All</Button>
-    <Button variant="ghost" data-testid="collapse-all" disabled={collapsed} onClick={onCollapse}><CollapseAllIcon size={14} /> Collapse All</Button>
+    <strong>{heading}</strong>
+    <Button variant="ghost" data-testid="expand-all" disabled={expanded} title={`Expand all ${heading}`} onClick={onExpand}><ExpandAllIcon size={14} /> Expand All</Button>
+    <Button variant="ghost" data-testid="collapse-all" disabled={collapsed} title={`Collapse all ${heading}`} onClick={onCollapse}><CollapseAllIcon size={14} /> Collapse All</Button>
   </div>
 );
 

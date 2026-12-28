@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Injectable,
@@ -19,6 +20,7 @@ import {
   ChangeMemberRoleRequestSchema,
   CreateOrganisationRequest,
   CreateOrganisationRequestSchema,
+  InvitationLinkLookupRequestSchema,
   InvitationLookupResponse,
   InviteMemberRequest,
   InviteMemberRequestSchema,
@@ -60,12 +62,14 @@ import {
   PeopleGovernanceSharedModule
 } from '../people-teams/continuity-reconciliation.service';
 import { PolicyModule, PolicyService } from '../policy/policy.module';
-import { emailOff } from '../identity/identity.service';
+import { hasConfiguredExternalEmailProvider } from '../identity/identity.service';
 import { OwnershipGovernanceController, OwnershipGovernanceService } from './ownership-governance';
 
 function hashInviteToken(raw: string): string {
   return crypto.createHash('sha256').update(raw, 'utf8').digest('hex');
 }
+
+const emailOff = () => !hasConfiguredExternalEmailProvider();
 
 @Injectable()
 export class OrganisationsService {
@@ -257,6 +261,8 @@ export class OrganisationsService {
     const canonicalEmail = normalizeCanonicalEmail(input.email);
 
     return this.db.withTransaction(async (tx) => {
+      // Serialise invitations that have no existing row to lock yet.
+      await tx.query('SELECT id FROM organisations WHERE id = $1 FOR UPDATE', [orgId]);
       const activeExisting = await tx.query<{ id: string }>(
         `SELECT m.id
            FROM memberships m
@@ -302,7 +308,7 @@ export class OrganisationsService {
         [invitationId, orgId, canonicalEmail, auth.activeMembership!.membershipId, tokenHash]
       );
 
-      await this.auditJobs.enqueueOutbox(tx, {
+      if (input.delivery !== 'link') await this.auditJobs.enqueueOutbox(tx, {
         orgId,
         topic: 'send_org_invitation',
         idempotencyKey: `invite:${invitationId}`,
@@ -315,8 +321,27 @@ export class OrganisationsService {
         }
       });
 
+      await this.auditJobs.appendAudit(tx, {
+        orgId, actorAccountId: auth.accountId, targetKind: 'invitation',
+        targetId: invitationId, action: 'invitation_created',
+        metadata: { delivery: input.delivery === 'link' ? 'link' : 'email' }
+      });
+
       return { invitationId, invitedEmail: canonicalEmail, ...(emailOff() ? { emailOff: true } : {}) };
     });
+  }
+
+  async createInvitationShareLink(auth: AuthenticatedRequestContext, orgId: string, inviteId: string) {
+    this.policy.assertOrgAction(auth, orgId, 'invite_member');
+    const token = `cwos_inv_${crypto.randomBytes(24).toString('base64url')}`;
+    const result = await this.db.query(
+      `UPDATE org_invitations SET share_token_hash = $1
+        WHERE org_id = $2 AND id = $3 AND state = 'pending' AND expires_at > now()
+        RETURNING id`,
+      [hashInviteToken(token), orgId, inviteId]
+    );
+    if (!result.rows.length) throw new DomainError('NOT_FOUND', 'This invitation is no longer open. Send a new invitation.');
+    return { token };
   }
 
   async resendInvitation(
@@ -327,6 +352,7 @@ export class OrganisationsService {
     this.policy.assertOrgAction(auth, orgId, 'invite_member');
 
     return this.db.withTransaction(async (tx) => {
+      await tx.query('SELECT id FROM organisations WHERE id = $1 FOR UPDATE', [orgId]);
       const invRes = await tx.query<{ id: string; invited_email: string; state: string; resend_count: number }>(
         `SELECT id, invited_email::text, state, resend_count
            FROM org_invitations
@@ -341,6 +367,23 @@ export class OrganisationsService {
       if (inv.state === 'accepted' || inv.state === 'cancelled') {
         throw new DomainError('PRECONDITION_FAILED', 'Invitation can no longer be resent');
       }
+      const replacement = await tx.query(
+        `SELECT id FROM org_invitations
+          WHERE org_id = $1 AND invited_email = $2 AND state = 'pending' AND id <> $3`,
+        [orgId, inv.invited_email, inviteId]
+      );
+      if (replacement.rows.length) {
+        throw new DomainError('CONFLICT', 'This person has a newer invitation. Use that invitation instead.');
+      }
+      const recent = await tx.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM transactional_outbox
+          WHERE org_id = $1 AND topic = 'send_org_invitation' AND payload->>'invitationId' = $2
+            AND created_at > now() - interval '10 minutes'`,
+        [orgId, inviteId]
+      );
+      if ((recent.rows[0]?.count ?? 0) >= 3) {
+        throw new DomainError('PRECONDITION_FAILED', 'Wait 10 minutes before sending this invitation again.');
+      }
 
       const rawToken = `cwos_inv_${crypto.randomBytes(24).toString('base64url')}`;
       const tokenHash = hashInviteToken(rawToken);
@@ -349,6 +392,7 @@ export class OrganisationsService {
       await tx.query(
         `UPDATE org_invitations
             SET state = 'pending',
+                share_token_hash = CASE WHEN state = 'expired' OR expires_at <= now() THEN NULL ELSE share_token_hash END,
                 expires_at = now() + interval '14 days',
                 invite_token_hash = $1,
                 resend_count = $2,
@@ -368,6 +412,10 @@ export class OrganisationsService {
           invitedEmail: inv.invited_email,
           invitationToken: rawToken
         }
+      });
+      await this.auditJobs.appendAudit(tx, {
+        orgId, actorAccountId: auth.accountId, targetKind: 'invitation',
+        targetId: inviteId, action: 'invitation_email_queued'
       });
 
       return { invitationId: inviteId, resent: true as const, ...(emailOff() ? { emailOff: true } : {}) };
@@ -471,6 +519,8 @@ export class OrganisationsService {
       id: string;
       org_id: string;
       org_name: string;
+      org_logo_url: string | null;
+      inviter_name: string | null;
       org_lifecycle: OrganisationLifecycle;
       invited_email: string;
       state: string;
@@ -480,6 +530,8 @@ export class OrganisationsService {
       `SELECT i.id,
               i.org_id,
               o.display_name AS org_name,
+              o.logo_url AS org_logo_url,
+              inviter.display_name AS inviter_name,
               o.lifecycle AS org_lifecycle,
               i.invited_email::text,
               i.state,
@@ -487,7 +539,9 @@ export class OrganisationsService {
               i.accepted_by_account_id::text
          FROM org_invitations i
          JOIN organisations o ON o.id = i.org_id
-        WHERE i.invite_token_hash = $1`,
+         LEFT JOIN memberships manager ON manager.id = i.invited_by_membership_id
+         LEFT JOIN accounts inviter ON inviter.id = manager.account_id
+        WHERE i.invite_token_hash = $1 OR i.share_token_hash = $1`,
       [tokenHash]
     );
 
@@ -567,6 +621,8 @@ export class OrganisationsService {
       status: 'eligible',
       orgId: inv.org_id,
       orgName: inv.org_name,
+      orgLogoUrl: inv.org_logo_url ?? undefined,
+      inviterName: inv.inviter_name ?? undefined,
       invitedEmail: inv.invited_email,
       expiresAt: new Date(inv.expires_at).toISOString(),
       message: `Accept this invitation to join ${inv.org_name} as a Member.`
@@ -619,7 +675,7 @@ export class OrganisationsService {
                     o.lifecycle AS org_lifecycle
                FROM org_invitations i
                JOIN organisations o ON o.id = i.org_id
-              WHERE i.invite_token_hash = $1
+              WHERE i.invite_token_hash = $1 OR i.share_token_hash = $1
               FOR UPDATE OF i`
           : `SELECT i.id,
                     i.org_id,
@@ -1077,6 +1133,17 @@ export class OrganisationsController {
     return this.orgsService.resendInvitation(auth, orgId, inviteId);
   }
 
+  @Post(':orgId/invitations/:inviteId/share-link')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  shareLink(
+    @CurrentAuth() auth: AuthenticatedRequestContext,
+    @Param('orgId') orgId: string,
+    @Param('inviteId') inviteId: string
+  ) {
+    return this.orgsService.createInvitationShareLink(auth, orgId, inviteId);
+  }
+
   @Post(':orgId/invitations/:inviteId/cancel')
   @HttpCode(HttpStatus.OK)
   cancel(
@@ -1166,12 +1233,24 @@ export class InvitationsController {
   }
 
   @Get('lookup')
+  @Header('Cache-Control', 'no-store')
   @UseGuards(OptionalAuthContextGuard)
   lookup(
     @Query('token') token = '',
     @OptionalCurrentAuth() auth: AuthenticatedRequestContext | null
   ) {
     return this.orgsService.lookupInvitationByToken(token, auth);
+  }
+
+  @Post('lookup')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(OptionalAuthContextGuard)
+  lookupSharedLink(
+    @Body(new ZodValidationPipe(InvitationLinkLookupRequestSchema)) body: { token: string },
+    @OptionalCurrentAuth() auth: AuthenticatedRequestContext | null
+  ) {
+    return this.orgsService.lookupInvitationByToken(body.token, auth);
   }
 
   @Post('accept')

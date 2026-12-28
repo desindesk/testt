@@ -110,7 +110,8 @@ describe('Files outside Projects', () => {
 
   it('keeps the Project tools in their order, with search in the header, and shows no removed field', () => {
     files({ area: 'project', onAddFromWorkspace: vi.fn() });
-    expect([...screen.getByTestId('ws-toolbar').querySelectorAll('button')].map((button) => button.dataset.testid).filter(Boolean)).toEqual(['ws-add', 'ws-new-folder-btn', 'ws-view', 'ws-more']);
+    expect(screen.getByTestId('ws-add')).toBeTruthy();
+    expect([...screen.getByTestId('ws-toolbar').querySelectorAll('button')].map((button) => button.dataset.testid).filter(Boolean)).toEqual(['ws-new-folder-btn', 'ws-view', 'ws-more']);
     // One search only, in the header, and it filters this list.
     expect(screen.getAllByRole('searchbox')).toHaveLength(1);
     fireEvent.change(screen.getByTestId('ws-search'), { target: { value: 'granite' } });
@@ -123,13 +124,12 @@ describe('Files outside Projects', () => {
     expect(document.body.textContent).not.toMatch(/REF-7|Availability|4\.8 MB|2026/);
   });
 
-  it('shows the date, the size and the reference number in File Details only', () => {
+  it('shows the size, path and reference number in File Details without Modified date (§04)', () => {
     files();
     fireEvent.keyDown(document.querySelector('[data-row="id:Brief.txt"]')!, { key: ' ' });
     const details = screen.getByTestId('ws-details-popover').textContent;
-    for (const text of ['REF-7', '4.8 MB', '2026', 'C:\\Studio\\Brief.txt', 'Local Disk']) expect(details).toContain(text);
-    // What is as it should be is not worth a line, and nothing is said twice.
-    expect(details).not.toMatch(/Available|Application/);
+    for (const text of ['REF-7', '4.8 MB', 'C:\\Studio\\Brief.txt', 'Local Disk']) expect(details).toContain(text);
+    expect(details).not.toMatch(/Modified date|2026|Available|Application/);
   });
 
   it('marks the file of the address without closing a menu or taking the search field that is already in use', async () => {
@@ -152,6 +152,9 @@ describe('Files outside Projects', () => {
     const remove = async () => {
       fireEvent.contextMenu(screen.getByText('Brief.txt'));
       fireEvent.click(await screen.findByText(/^Remove from (Project|My Work)$/));
+      const confirmBtn = await screen.findByTestId('confirm-dialog-confirm');
+      expect(confirmBtn.textContent).toBe('Confirm');
+      fireEvent.click(confirmBtn);
       await screen.findByText(/The file stays in your storage\.$/);
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     };
@@ -177,7 +180,7 @@ describe('Files outside Projects', () => {
   });
 
   it('refuses a folder name that is taken, and makes the folder once', async () => {
-    const { all } = files();
+    const { all } = files({ area: 'project' });
     fireEvent.keyDown(window, { key: 'N', ctrlKey: true, shiftKey: true });
     // It stands in the list at once, with its name ready to be written over.
     const name = () => within(screen.getByTestId('ws-new-folder')).getByLabelText('Folder name') as HTMLInputElement;
@@ -313,9 +316,9 @@ describe('Projects page', () => {
     void rerender;
     page({ view: { showDescription: true, showStorage: true } });
     expect(screen.getByTestId('project-description-p1').textContent).toBe('A house on a slope');
-    expect(screen.getByTestId('project-storage-p1').textContent).toBe('Network');
+    expect(screen.getByTestId('project-storage-p1').textContent).toContain('NAS');
     fireEvent.click(screen.getByTestId('projects-view'));
-    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Description', 'Storage', 'Projects I work on']);
+    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Description', 'Storage']);
   });
 
   it('opens with one click on the name, and never from the menu', () => {
@@ -343,7 +346,7 @@ describe('Project tabs', () => {
     expect(tabs.map((tab) => tab.textContent)).toEqual(['Project Files', 'Overview', 'Project Tasks', 'Project Meetings', 'Project Library', 'Project Schedule']);
     expect(tabs.filter((tab) => tab.getAttribute('aria-current')).map((tab) => tab.textContent)).toEqual(['Overview']);
     fireEvent.click(screen.getByTestId('project-tabs-more'));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Team', 'Contacts', 'Export Project Data']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Team', 'Contacts', 'Project Settings', 'Export Project Data']);
     unmount();
     shell('team');
     expect(screen.getByTestId('project-tabs-more').textContent).toContain('More: Team');

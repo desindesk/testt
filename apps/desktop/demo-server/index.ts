@@ -142,10 +142,10 @@ export async function startLocalDemoServer(
   const managementSecret = crypto.randomBytes(24).toString('hex');
   const managementToken = crypto.randomBytes(24).toString('hex');
 
-  const issueToken = (sub: string, email: string, name?: string) => {
+  const issueToken = (sub: string, email: string, name?: string, audience = AUDIENCE) => {
     const now = Math.floor(Date.now() / 1000);
     return signRs256Jwt(
-      { iss: ISSUER, sub, aud: AUDIENCE, email, email_verified: true, ...(name ? { name } : {}), iat: now, exp: now + 900, auth_time: now },
+      { iss: ISSUER, sub, aud: audience, email, email_verified: true, ...(name ? { name } : {}), iat: now, exp: now + 900, auth_time: now },
       kp.privateKey
     );
   };
@@ -275,7 +275,7 @@ export async function startLocalDemoServer(
               return;
             }
             const jwt = issueToken(stored.sub, stored.email, stored.name);
-            json(res, 200, { access_token: jwt, id_token: jwt, token_type: 'Bearer', expires_in: 900 });
+            json(res, 200, { access_token: jwt, id_token: issueToken(stored.sub, stored.email, stored.name, CLIENT_ID), token_type: 'Bearer', expires_in: 900 });
             return;
           }
           if (body.grant_type?.includes('password')) {
@@ -289,7 +289,7 @@ export async function startLocalDemoServer(
               return;
             }
             const jwt = issueToken(u.userId, email);
-            json(res, 200, { access_token: jwt, id_token: jwt, token_type: 'Bearer', expires_in: 900 });
+            json(res, 200, { access_token: jwt, id_token: issueToken(u.userId, email, undefined, CLIENT_ID), token_type: 'Bearer', expires_in: 900 });
             return;
           }
         }
@@ -333,14 +333,16 @@ export async function startLocalDemoServer(
     }
   });
 
-  if (populated) {
-    // The sign-in page of this edition lets a person choose who they are. The list is made-up people with one shared password.
-    const who = buildPopulatedAccounts().map(({ email, displayName, role, orgIndex }) => ({ email, name: displayName, role, studio: STUDIO_ORGS[orgIndex].name }));
-    nestApp.use('/v1/auth/entry-config', (_req: Request, res: Response, next: NextFunction) => {
-      const send = res.json.bind(res);
-      res.json = (body: object) => send({ ...body, demo: { password: POPULATED_PASSWORD, people: who } });
-      next();
+  const demoPeople = populated ? buildPopulatedAccounts().map(({ email, displayName, role, orgIndex }) => ({ email, name: displayName, role, studio: STUDIO_ORGS[orgIndex].name })) : null;
+  nestApp.use('/v1/auth/entry-config', (_req: Request, res: Response, next: NextFunction) => {
+    const send = res.json.bind(res);
+    res.json = (body: object) => send({
+      ...body, webAddress: webServed ? apiUrl : null,
+      ...(demoPeople ? { demo: { password: POPULATED_PASSWORD, people: demoPeople } } : {})
     });
+    next();
+  });
+  if (populated) {
     nestApp.use('/v1/demo/folders', (_req: Request, res: Response) => { res.json({ folders: fs.existsSync(samplesFile) ? JSON.parse(fs.readFileSync(samplesFile, 'utf8')) as LinkedSample[] : [], people: buildPopulatedAccounts().map(({ index, displayName, orgIndex }) => ({ index, name: displayName, studio: orgIndex })) }); });
   }
 

@@ -287,6 +287,8 @@ export const InvitationLookupResponseSchema = z.object({
   ]),
   orgId: z.string().uuid().optional(),
   orgName: z.string().optional(),
+  orgLogoUrl: z.string().optional(),
+  inviterName: z.string().optional(),
   invitedEmail: z.string().email().optional(),
   signedInEmail: z.string().email().optional(),
   expiresAt: z.string().datetime().optional(),
@@ -295,9 +297,14 @@ export const InvitationLookupResponseSchema = z.object({
 export type InvitationLookupResponse = z.infer<typeof InvitationLookupResponseSchema>;
 
 export const InviteMemberRequestSchema = z.object({
-  email: z.string().trim().email()
+  email: z.string().trim().email(),
+  delivery: z.enum(['email', 'link']).optional()
 });
 export type InviteMemberRequest = z.infer<typeof InviteMemberRequestSchema>;
+
+export const InvitationLinkLookupRequestSchema = z.object({ token: z.string().trim().min(10).max(256) });
+
+export const OFFICE_DESKTOP_CALLBACK_PORT = 47824;
 
 export const TransferPrimaryOwnerRequestSchema = z.object({
   targetMembershipId: z.string().uuid(),
@@ -497,14 +504,35 @@ export const UserWorkSpacePreferencesSchema = z.object({
     expandedFolderKeys: z.array(z.string().max(500)).max(4000)
   }).partial().default({}),
   /** So does the Projects page. */
-  projectsView: z.object({
-    viewMode: z.enum(['details', 'tiles']),
-    /** Both are off until a person asks for them. */
-    showDescription: z.boolean(),
-    showStorage: z.boolean(),
-    /** Folded Sections and Subsections. */
-    collapsed: z.array(z.string().max(80)).max(2000)
-  }).partial().default({})
+  projectsView: z.preprocess(
+    (val) => {
+      if (!val || typeof val !== 'object') return val;
+      const next = { ...(val as Record<string, unknown>) };
+      if (next.sortBy !== undefined && !['name', 'created_at', 'storage'].includes(String(next.sortBy))) {
+        delete next.sortBy;
+      }
+      if (next.trashSortBy !== undefined && !['name', 'deleted_at', 'remaining'].includes(String(next.trashSortBy))) {
+        delete next.trashSortBy;
+      }
+      return next;
+    },
+    z.object({
+      viewMode: z.enum(['details', 'tiles']),
+      /** Both are off until a person asks for them. */
+      showDescription: z.boolean(),
+      showStorage: z.boolean(),
+      sortBy: z.enum(['name', 'created_at', 'storage']),
+      sortDirection: z.enum(['asc', 'desc']),
+      /** Folded Sections and Subsections. */
+      collapsed: z.array(z.string().max(80)).max(2000),
+      trashViewMode: z.enum(['details', 'tiles']),
+      trashSortBy: z.enum(['name', 'deleted_at', 'remaining']),
+      trashSortDirection: z.enum(['asc', 'desc']),
+      trashShowDescription: z.boolean(),
+      trashShowStorage: z.boolean(),
+      trashShowOriginalSection: z.boolean()
+    }).partial()
+  ).default({})
 });
 export type UserWorkSpacePreferences = z.infer<typeof UserWorkSpacePreferencesSchema>;
 
@@ -641,18 +669,28 @@ export type BillingStatusResponse = z.infer<typeof BillingStatusResponseSchema>;
 export const StartSubscriptionRequestSchema = z.object({ interval: z.enum(['month', 'year']) });
 export type StartSubscriptionRequest = z.infer<typeof StartSubscriptionRequestSchema>;
 
-// Native Export Manifest (Tech Spec Â§27.2)
+// Native Export Manifest (Tech Spec §27.2 & CWOS .cwos Package)
 export const RequestExportSchema = z.object({
   scope: z.enum(['project', 'organisation', 'personal']),
-  projectId: z.string().uuid().optional()
+  projectId: z.string().uuid().optional(),
+  projectIds: z.array(z.string().uuid()).min(1).max(200).optional(),
+  format: z.enum(['cwos', 'zip']).optional()
 });
 export type RequestExportRequest = z.infer<typeof RequestExportSchema>;
 
+export const InspectCwosPackageRequestSchema = z.object({
+  packageBase64: z.string().min(16).max(64_000_000)
+});
+export type InspectCwosPackageRequest = z.infer<typeof InspectCwosPackageRequestSchema>;
+
 export const ExportManifestSchema = z.object({
   export_version: z.string(),
+  export_format: z.enum(['cwos', 'zip']).optional(),
   scope: z.enum(['project', 'organisation', 'personal']),
   principal_account_id: z.string().uuid(),
   created_at: z.string().datetime(),
+  project_ids: z.array(z.string().uuid()).optional(),
+  estimated_bytes: z.number().int().nonnegative().optional(),
   native_record_types: z.array(z.string()),
   counts: z.record(z.number().int().nonnegative()),
   record_id_mapping: z.record(z.string()),
@@ -852,6 +890,7 @@ export type UpdateProjectSectionRequest = z.infer<typeof UpdateProjectSectionReq
 
 export const CreateProjectSubsectionRequestSchema = z.object({
   sectionId: z.string().uuid(),
+  parentSubsectionId: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(1, 'Subsection name is required').max(120),
   sortOrder: z.number().int().min(0).max(10_000).optional()
 });
@@ -859,6 +898,7 @@ export type CreateProjectSubsectionRequest = z.infer<typeof CreateProjectSubsect
 
 export const UpdateProjectSubsectionRequestSchema = z.object({
   name: z.string().trim().min(1, 'Subsection name is required').max(120).optional(),
+  parentSubsectionId: z.string().uuid().nullable().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   expectedRevision: z.number().int().positive().optional()
 });

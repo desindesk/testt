@@ -39,7 +39,7 @@ test('Projects: one hierarchy in the page, List and Gallery, and Back that retur
   // A number stands only where there is something to count.
   // Two Subsections have the same name and stay apart.
   await expect(list.getByText('Residential', { exact: true })).toHaveCount(2);
-  await expect(page.getByTestId(`hierarchy-section-${s.sections.Architecture}`)).toContainText('(4)');
+  await expect(page.getByTestId(`hierarchy-section-${s.sections.Architecture}`)).toContainText('4 Projects');
   // Only the picture, the name and the menu. Description and Storage come when asked for, and stay after a reload.
   await expect(list).not.toContainText(/A family house|Local Disk|Design Development|Progress|22%|Mira Rao/);
   await page.getByTestId('projects-view').click();
@@ -92,14 +92,10 @@ test('Projects: one hierarchy in the page, List and Gallery, and Back that retur
   await page.keyboard.press('Enter');
   await expect(villa).toContainText('Hill View Villa');
 
-  // Gallery shows one place at a time, as the file manager does.
+  // Gallery distinguishes Sections as organisational group headers from Project tiles (§19.4).
   await setView(page, 'tiles');
   const tiles = page.getByRole('grid', { name: 'Projects' });
-  await expect(tiles.locator('[data-kind="folder"]')).toHaveCount(3);
-  await expect(tiles.locator('[data-kind="project"]')).toHaveCount(0);
-  await folder(page, 'Architecture').dblclick();
-  await expect(page).toHaveURL(new RegExp(`folder=${s.sections.Architecture}`));
-  await folder(page, 'Residential').dblclick();
+  await expect(tiles.locator('[data-testid^="hierarchy-section-"]')).toHaveCount(3);
   await expect(villa).toContainText('A family house on a slope');
   await expect(villa).not.toContainText(/Design Development|22%/);
   await villa.locator('strong').click();
@@ -107,15 +103,10 @@ test('Projects: one hierarchy in the page, List and Gallery, and Back that retur
   await page.goBack();
   await expect(villa).toHaveAttribute('aria-selected', 'true');
   await expect(villa).toBeFocused();
-  await page.getByTestId('page-up').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Architecture' })).toBeVisible();
-  await page.getByTestId('page-up').click();
-  await expect(nav(page)).toHaveCount(0);
-  await expect(tiles.locator('[data-kind="folder"]')).toHaveCount(3);
+  await expect(page.getByTestId('page-up')).toHaveCount(0);
 
   // The pin shows at once and goes with the last one.
-  await folder(page, 'Competitions').dblclick();
-  await folder(page, 'West Park').click({ button: 'right' });
+  await page.getByTestId(`project-row-${s.projects['West Park']}`).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
   await expect(page.getByTestId('sidebar-pin-section')).toContainText('West Park');
   await page.reload();
@@ -139,7 +130,8 @@ test('Project Work Space: real folders, the same place in both views, and dates 
     await expect(ground.locator(`[data-col="${column}"]`)).toContainText(text!);
   }
   await expect(list).not.toContainText(/Modified|\b20\d\d\b|4\.2 MB|A-101|Available|Local Disk/);
-  await expect(page.getByTestId('ws-toolbar').getByRole('button')).toHaveText(['+ Add', 'View', '']);
+  await expect(page.getByTestId('ws-add')).toHaveText('+ Add');
+  await expect(page.getByTestId('ws-toolbar').getByRole('button')).toHaveText(['View', '']);
 
   // Every column stays in line, whatever the length of a name.
   const lefts = await list.locator('[data-col="stage"]').evaluateAll((cells) => new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().left))).size);
@@ -190,7 +182,7 @@ test('Project Work Space: real folders, the same place in both views, and dates 
 
   // Into a folder, choose a file, change the view: the folder and the choice stay.
   await folder(page, 'Floor Plans').dblclick();
-  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Floor Plans');
+  await expect(page.locator('.cw-page-title')).toHaveText('Floor Plans');
   await nameOf(ground).click();
   await setView(page, 'tiles');
   await expect(ground).toHaveAttribute('aria-selected', 'true');
@@ -202,14 +194,14 @@ test('Project Work Space: real folders, the same place in both views, and dates 
   expect(await page.locator('[data-row]').evaluateAll((tiles) => new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size)).toBe(1);
   await expect(page.getByRole('grid')).not.toContainText(/Modified/);
 
-  // The four arrows move between tiles, Space shows the details with the date.
+  // The four arrows move between tiles, Space shows the details (without Modified date per §04).
   await ground.focus();
   await page.keyboard.press('ArrowRight');
   await expect(file(page, s.items['01 Drawings/Floor Plans/Roof plan.pdf']!)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Space');
   const details = page.getByTestId('ws-details-popover');
-  await expect(details).toContainText('Modified date');
+  await expect(details).not.toContainText('Modified date');
   await expect(details).toContainText('4.2 MB');
   await expect(details).toContainText('Local Disk');
   await page.keyboard.press('Escape');
@@ -311,9 +303,10 @@ test('Project Work Space: choosing several, menus, hiding with Undo, and folded 
   await page.keyboard.press('ControlOrMeta+z');
   await expect(ground!).toBeVisible();
 
-  // Taken out of the Project and brought back with everything written about it, also after a reload.
+  // Taken out of the Project (with universal confirmation §02) and brought back with everything written about it, also after a reload.
   await nameOf(ground!).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Remove from Project' }).click();
+  await page.getByTestId('confirm-dialog-confirm').click();
   await expect(ground!).toHaveCount(0);
   await expect(page.getByTestId('toast')).toContainText('The file stays in your storage.');
   await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
@@ -328,7 +321,7 @@ test('Project Work Space: choosing several, menus, hiding with Undo, and folded 
   await page.goto(`/projects/${s.projects['Market Hall']}/work-space`);
   await expect(file(page, other.items['Plans/Stalls.pdf']!)).toBeVisible();
   await page.goto(`/projects/${s.projectId}/work-space`);
-  await expect(folder(page, 'Hill View Villa')).toBeVisible();
+  await expect(folder(page, '01 Drawings')).toBeVisible();
   await expect(page.locator('[data-testid^="ws-file-row-"]')).toHaveCount(0);
 });
 
@@ -457,7 +450,7 @@ test('My Work: files outside Projects, and Add to Projects from both sides', asy
   await setView(page, 'tiles');
   await folder(page, 'References').dblclick();
   await folder(page, 'Details').dblclick();
-  await expect(nav(page)).toContainText('Others/References/Details');
+  await expect(page.locator('.cw-page-title')).toHaveText('Details');
   // Stage is off for a person's own files, and one tick away.
   await expect(sill).not.toContainText('Concept');
   await page.getByTestId('ws-view').click();

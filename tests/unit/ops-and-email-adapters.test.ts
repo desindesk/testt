@@ -35,8 +35,11 @@ describe('Ops Preflight, Email Vendor Adapters (Resend/Postmark) & SQLite Crypto
     const validProd = validateRuntimeConfig({
       NODE_ENV: 'production',
       DATABASE_URL: 'postgres://cwos:secret@db.internal:5432/cwos?sslmode=require',
+      WEB_ORIGIN: 'https://app.creativeworkos.com',
+      CWOS_CONFIG_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
       AUTH0_DOMAIN: 'auth.creativeworkos.com',
       AUTH0_AUDIENCE: 'https://api.creativeworkos.com/v1',
+      AUTH0_CLIENT_ID: 'example-client-id',
       EMAIL_PROVIDER: 'resend',
       RESEND_API_KEY: 're_live_example_key',
       EMAIL_FROM_ADDRESS: 'noreply@studio-verified-domain.com',
@@ -159,6 +162,7 @@ describe('Ops Preflight, Email Vendor Adapters (Resend/Postmark) & SQLite Crypto
       {
         AUTH0_DOMAIN: 'studio-test.us.auth0.com',
         AUTH0_AUDIENCE: 'https://api.creativeworkos.test/v1',
+        AUTH0_CLIENT_ID: 'example-client-id',
         AUTH0_API_TOKEN: 'mgmt-probe-token'
       },
       mockFetch

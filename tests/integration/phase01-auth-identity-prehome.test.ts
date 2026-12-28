@@ -51,14 +51,14 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
     { sub: string; email: string; emailVerified: boolean; name?: string }
   >();
 
-  const issueIdToken = (p: { sub: string; email: string; emailVerified: boolean; name?: string }) => {
+  const issueToken = (p: { sub: string; email: string; emailVerified: boolean; name?: string }, audience = auth0Audience) => {
     const nowSec = Math.floor(Date.now() / 1000);
     return signRs256Jwt({
       header: { alg: 'RS256', kid: 'p1-rsa-1', typ: 'JWT' },
       payload: {
         iss: auth0Issuer,
         sub: p.sub,
-        aud: auth0Audience,
+        aud: audience,
         email: p.email,
         email_verified: p.emailVerified,
         name: p.name,
@@ -139,9 +139,9 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
               if (!grant) {
                 return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
               }
-              const jwt = issueIdToken(grant);
+              const jwt = issueToken(grant);
               return new Response(
-                JSON.stringify({ access_token: jwt, id_token: jwt, token_type: 'Bearer', expires_in: 900 }),
+                JSON.stringify({ access_token: jwt, id_token: issueToken(grant, auth0ClientId), token_type: 'Bearer', expires_in: 900 }),
                 { status: 200 }
               );
             }
@@ -152,13 +152,13 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
               if (!rec || rec.password !== body.password) {
                 return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 403 });
               }
-              const jwt = issueIdToken({
+              const claims = {
                 sub: rec.userId,
                 email,
                 emailVerified: rec.emailVerified
-              });
+              };
               return new Response(
-                JSON.stringify({ access_token: jwt, id_token: jwt, token_type: 'Bearer', expires_in: 900 }),
+                JSON.stringify({ access_token: issueToken(claims), id_token: issueToken(claims, auth0ClientId), token_type: 'Bearer', expires_in: 900 }),
                 { status: 200 }
               );
             }
@@ -469,7 +469,7 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
     const { membershipId } = await orgRes.json<{ membershipId: string }>();
 
     // Deliberate linking WITH verified Google token -> succeeds and preserves exact accountId & membershipId
-    const googleProofJwt = issueIdToken({
+    const googleProofJwt = issueToken({
       sub: googleSub,
       email,
       emailVerified: true
@@ -672,6 +672,43 @@ describe('Phase 01 Backend & PostgreSQL Acceptance Tests (T-AUTH-01–08, Pre-Ho
       [`invite:${invitationId}`]
     );
     const invToken = invTokenRes.rows[0]!.payload.invitationToken;
+
+    const managerPost = (suffix: string, data: object = {}) => request(`/v1/orgs/${orgCreated.orgId}/${suffix}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ownerAuth.sessionToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const share = async (id: string) => {
+      const res = await managerPost(`invitations/${id}/share-link`);
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      return (await res.json<{ token: string }>()).token;
+    };
+    const lookupShare = async (token: string) => (await request('/v1/invitations/lookup', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token })
+    })).json<{ status: string; orgName?: string }>();
+    const oldLink = await share(invitationId);
+    const shareToken = await share(invitationId);
+    expect((await lookupShare(oldLink)).status).toBe('unavailable');
+    expect(await lookupShare(shareToken)).toMatchObject({ status: 'requires_auth' });
+    expect((await lookupShare(shareToken)).orgName).toBeUndefined();
+
+    const linkOnly = await managerPost('invite', { email: 'link-only@studio.test', delivery: 'link' });
+    const linkRow = await linkOnly.json<{ invitationId: string }>();
+    expect((await db.query('SELECT id FROM transactional_outbox WHERE idempotency_key = $1', [`invite:${linkRow.invitationId}`])).rows).toHaveLength(0);
+    const linkOnlyToken = await share(linkRow.invitationId);
+    await db.query("UPDATE org_invitations SET created_at = now() - interval '1 day', expires_at = now() - interval '1 minute' WHERE id = $1", [linkRow.invitationId]);
+    expect((await lookupShare(linkOnlyToken)).status).toBe('unavailable');
+    expect((await managerPost(`invitations/${linkRow.invitationId}/share-link`)).status).toBe(404);
+    expect((await managerPost(`invitations/${linkRow.invitationId}/resend`)).status).toBe(200);
+    expect((await lookupShare(linkOnlyToken)).status).toBe('unavailable');
+    expect((await lookupShare(await share(linkRow.invitationId))).status).toBe('requires_auth');
+    await managerPost(`invitations/${linkRow.invitationId}/cancel`);
+
+    const revokedRow = await (await managerPost('invite', { email: 'revoked@studio.test', delivery: 'link' })).json<{ invitationId: string }>();
+    const revokedToken = await share(revokedRow.invitationId);
+    expect((await managerPost(`invitations/${revokedRow.invitationId}/cancel`)).status).toBe(200);
+    expect((await lookupShare(revokedToken)).status).toBe('unavailable');
 
     // 1. Anonymous lookup hides Org name and target email
     const anonLookup = await (

@@ -6,15 +6,15 @@ import { showToast } from '../components/Toast';
 import { SelectionBar } from '../components/SelectionBar';
 import { ViewChoice, ViewHeading, ViewPanel } from '../components/ViewPanel';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
-import { ColumnHeads, ExplorerTile, FileTypeIcon, FolderMark, LayoutChoice, OpenButton } from '../explorer/Explorer';
+import { ColumnHeads, ExplorerTile, FileTypeIcon, FolderMark, LayoutChoice } from '../explorer/Explorer';
 import { formatDateTime } from '../components/dateTime';
 import { useFolderAccess } from './FolderAccess';
 import {
   AddFilesButton, cleanPath, DeleteFileDialog, DesktopOnlyDialog, eachFile, ELSEWHERE, FileDetails, FilePicture, FilePreview, isReachable, FileProblems, fileSizeText, folderPlaces, LocateDialog, LockMark, NewFolderDialog,
   OpenElsewhereDialog, RenameDialog, SourcesDialog, PartlyReadNote, toastMoved, TransferDialog, type DesktopApp, type FileFailure, type FilePlace
 } from './FileParts';
-import { ChevronIcon } from '../components/Icons';
-import { ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
+import { ChevronIcon, DeleteIcon } from '../components/Icons';
+import { ConfirmDialog, ContextMenu, contextMenuKeyboardAnchor, runContextActionShortcut, runSelectionShortcut, type MenuItem } from '../components/Overlays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CollisionPolicy,
@@ -137,7 +137,7 @@ export function libraryTrail(tree: LibraryTreeNode[], place: { folder?: string |
 /** A Library with one folder opens in it. A line for that folder alone would only be one more click. */
 export const onlyLibraryFolder = (tree: LibraryTreeNode[]) => (tree.length === 1 && tree[0]!.entry.isDirectory ? tree[0] : undefined);
 
-const SORTS: Array<{ id: LibrarySortOption; label: string }> = [{ id: 'name_asc', label: 'Name A to Z' }, { id: 'name_za', label: 'Name Z to A' }, { id: 'date_modified', label: 'Newest change first' }, { id: 'file_type', label: 'Kind of file' }];
+const SORTS: Array<{ id: LibrarySortOption; label: string }> = [{ id: 'name_asc', label: 'Name A to Z' }, { id: 'name_za', label: 'Name Z to A' }, { id: 'file_type', label: 'Kind of file' }];
 
 /** Library and Project Library: the same Explorer as Files, with a description for each file and pictures in the gallery (UX items 43 to 45). */
 export const LibraryView: React.FC<LibraryViewProps> = ({
@@ -230,6 +230,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [transfer, setTransfer] = useState<{ operation: 'move' | 'copy'; files: LibraryEntry[] } | null>(null);
   const [elsewhere, setElsewhere] = useState<LibraryEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LibraryEntry | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<LibraryEntry | null>(null);
   const [manageSourcesOpen, setManageSourcesOpen] = useState(false);
   const [locateTarget, setLocateTarget] = useState<LibraryEntry | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -334,9 +335,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           await onSetClipboard?.('copy', entry);
           break;
         case 'remove_from_library':
-          await onRemoveInclusion(entry.inclusionId);
-          showToast(`${entry.displayName} is removed from the Library. The ${entry.isDirectory ? 'folder' : 'file'} stays in your storage.`,
-            () => onRestoreInclusion(entry.inclusionId).catch(() => showToast(`${entry.displayName} could not be brought back. Try again.`)));
+          setRemoveTarget(entry);
           break;
         case 'hide_from_library':
           await setHidden([entry], true);
@@ -405,9 +404,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       }] : []),
       ...(can('show_in_library') ? [{ id: 'show', group: 'list', label: 'Show again', onSelect: act('show_in_library') }] : []),
       ...(can('hide_from_library') ? [{ id: 'hide', group: 'list', label: 'Hide for everyone', seldom: true, onSelect: act('hide_from_library') }] : []),
-      ...(can('remove_from_library') ? [{ id: 'remove', group: 'list', label: removeLabel, onSelect: act('remove_from_library') }] : []),
+      ...(can('remove_from_library') ? [{ id: 'remove', group: 'list', label: removeLabel, danger: true, icon: <DeleteIcon size={14} />, onSelect: act('remove_from_library') }] : []),
       ...(desktopApp && can('rename') && !isRegisteredFolder ? [{ id: 'change-on-desktop', group: 'delete', label: 'Rename, move or delete…', note: 'In the desktop app', seldom: true, onSelect: () => setOnDesktop({ entry, what: 'change' }) }] : []),
-      ...(change && can('delete_from_storage') ? [{ id: 'delete-storage', group: 'delete', label: 'Delete from Storage…', danger: true, seldom: true, onSelect: act('delete_from_storage') }] : [])
+      ...(change && can('delete_from_storage') ? [{ id: 'delete-storage', group: 'delete', label: 'Delete from Storage…', danger: true, icon: <DeleteIcon size={14} />, seldom: true, onSelect: act('delete_from_storage') }] : [])
     ];
   };
 
@@ -518,7 +517,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <span title={entry.displayName}>{entry.displayName}</span>
           {marks(entry)}
         </div>
-        <div role="gridcell" className="cw-ws-count"><OpenButton name={entry.displayName} onOpen={() => openFolder(entry.inclusionId)} /><span>{searching || node?.hasDuplicateNameAtLevel ? whereIs(entry) || countText(node) : countText(node)}</span></div>
+        <div role="gridcell" className="cw-ws-count"><span>{searching || node?.hasDuplicateNameAtLevel ? whereIs(entry) || countText(node) : countText(node)}</span></div>
         {tools(entry)}
       </div>
     );
@@ -582,26 +581,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       data-testid={scope === 'organisation_library' ? 'org-library-view' : 'project-library-view'}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}
     >
-      <PageHead level={scope === 'organisation_library' ? 1 : 2} title={heading} toolsLabel={`${heading} tools`}
-        about={scope === 'project_library' ? 'project_project_library' : 'library'} note={!folderId && only ? <>From the folder <strong>{only.entry.displayName}</strong>.</> : null}
-        tools={<>
-        {canManageSection ? (
+      <PageHead level={scope === 'organisation_library' ? 1 : 2} title={inside ? inside.entry.displayName : heading} toolsLabel={`${heading} tools`}
+        about={inside ? undefined : (scope === 'project_library' ? 'project_project_library' : 'library')} note={inside ? heading : (!folderId && only ? <>From the folder <strong>{only.entry.displayName}</strong>.</> : null)}
+        primaryAction={canManageSection ? (
           <AddFilesButton primary testId="library-add-btn" disabled={isOffline} onAddFiles={onAddFiles} onAddFolder={onAddFolder} desktopApp={desktopApp}
             more={[{ id: 'new-folder', group: 'new', label: inside ? `New Folder in ${inside.entry.displayName}` : 'New Folder', onSelect: () => setNewFolder({ parent: inside && isReachable(inside.entry) ? inside.entry : null }) }]} />
         ) : null}
-        {needsAttention.count > 0 ? (
-          <Button variant={needsAttentionActive ? 'primary' : 'secondary'} data-testid="library-needs-attention-btn" onClick={() => setNeedsAttentionActive((v) => !v)}>Needs Attention ({needsAttention.count})</Button>
-        ) : null}
-        <ViewPanel ariaLabel="View" testId="library-view-btn">
-          <LayoutChoice value={gallery ? 'tiles' : 'details'} onChange={(mode) => void onUpdatePreferences({ layout: mode === 'tiles' ? 'gallery' : 'list' })} />
-          <ViewChoice heading="Sort" value={preferences.sortBy} options={SORTS.map((sort) => ({ ...sort, testId: `sort-${sort.id}` }))} onChange={(sortBy) => void onUpdatePreferences({ sortBy })} />
-          <div className="cw-view-group">
-            <ViewHeading>Show</ViewHeading>
-            <Checkbox checked={preferences.showDescriptions} onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })}>Descriptions</Checkbox>
-            {canManageSection ? <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReload(e.target.checked); }}>Hidden items</Checkbox> : null}
-          </div>
-        </ViewPanel>
-        {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
+        secondaryTools={<>
+          {needsAttention.count > 0 ? (
+            <Button variant={needsAttentionActive ? 'primary' : 'secondary'} data-testid="library-needs-attention-btn" onClick={() => setNeedsAttentionActive((v) => !v)}>Needs Attention ({needsAttention.count})</Button>
+          ) : null}
+          <ViewPanel ariaLabel="View" testId="library-view-btn">
+            <LayoutChoice value={gallery ? 'tiles' : 'details'} onChange={(mode) => void onUpdatePreferences({ layout: mode === 'tiles' ? 'gallery' : 'list' })} />
+            <ViewChoice heading="Sort" value={preferences.sortBy === 'date_modified' ? 'name_asc' : preferences.sortBy} options={SORTS.map((sort) => ({ ...sort, testId: `sort-${sort.id}` }))} onChange={(sortBy) => void onUpdatePreferences({ sortBy })} />
+            <div className="cw-view-group">
+              <ViewHeading>Show</ViewHeading>
+              <Checkbox checked={preferences.showDescriptions} onChange={(e) => void onUpdatePreferences({ showDescriptions: e.target.checked })}>Descriptions</Checkbox>
+              {canManageSection ? <Checkbox checked={includeHidden} onChange={(e) => { setIncludeHidden(e.target.checked); void onReload(e.target.checked); }}>Hidden items</Checkbox> : null}
+            </div>
+          </ViewPanel>
+          {canManageSection ? <PopoverMenu triggerLabel="⋯" ariaLabel="Library actions" items={[{ id: 'manage-sources', label: 'Manage Sources', onSelect: () => setManageSourcesOpen(true) }]} /> : null}
         </>}>
         {isOffline ? <StatusPill tone="warning">Offline. This is what was last seen.</StatusPill> : null}
       </PageHead>
@@ -726,8 +725,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             ...(details.description && details.descriptionUpdatedAt && details.descriptionUpdatedBy ? [['Described by', `${details.descriptionUpdatedBy}, ${formatDateTime(details.descriptionUpdatedAt)}`] as const] : []),
             ['Where it is', details.availability === 'permission_revoked' || details.availability === 'provider_permission_revoked' ? 'You cannot open this place' : details.storageLocationLabel ?? details.connectionDisplayName],
             ['Kind', details.isDirectory ? 'Folder' : details.fileType ?? inferDocumentFileType(details.displayName, false)],
-            ...(details.isDirectory ? [['Holds', countText(nodeById.get(details.inclusionId))] as const] : [['Size', fileSizeText(details.fileSizeBytes)] as const]),
-            ['Modified date', details.lastModifiedAt ? formatDateTime(details.lastModifiedAt) : 'Not known']
+            ...(details.isDirectory ? [['Holds', countText(nodeById.get(details.inclusionId))] as const] : [['Size', fileSizeText(details.fileSizeBytes)] as const])
           ]}
           preview={details.isDirectory ? undefined : <FilePreview key={details.inclusionId} name={details.displayName} read={onReadFile && isReachable(details) ? () => onReadFile(details) : undefined} />}
           actions={
@@ -756,11 +754,35 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             return failed;
           }} />
       ) : null}
-      <DeleteFileDialog file={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={() => {
+      <DeleteFileDialog file={deleteTarget} onCancel={() => setDeleteTarget(null)} onConfirm={async () => {
         const entry = deleteTarget!;
-        setDeleteTarget(null);
-        onDeleteFromStorage(entry).catch((error: unknown) => setFeedbackError(error instanceof Error ? error.message : 'The file could not be deleted.'));
+        try {
+          await onDeleteFromStorage(entry);
+          setDeleteTarget(null);
+        } catch (error: unknown) {
+          setFeedbackError(error instanceof Error ? error.message : 'The file could not be deleted.');
+        }
       }} />
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        title={removeTarget ? `Remove “${removeTarget.displayName}” from ${heading}?` : `Remove from ${heading}?`}
+        consequence={`This removes the reference from ${heading}. The original ${removeTarget?.isDirectory ? 'folder' : 'file'} in your storage will remain untouched.`}
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setRemoveTarget(null)}
+        onConfirm={async () => {
+          if (!removeTarget) return;
+          const entry = removeTarget;
+          try {
+            await onRemoveInclusion(entry.inclusionId);
+            setRemoveTarget(null);
+            showToast(`${entry.displayName} is removed from the Library. The ${entry.isDirectory ? 'folder' : 'file'} stays in your storage.`,
+              () => onRestoreInclusion(entry.inclusionId).catch(() => showToast(`${entry.displayName} could not be brought back. Try again.`)));
+          } catch (error: unknown) {
+            setFeedbackError(error instanceof Error ? error.message : 'That did not work. Try again.');
+          }
+        }}
+      />
       {manageSourcesOpen ? (
         <SourcesDialog section={heading} sources={connections} canEdit={canManageSection && !isOffline} canForget={() => canFullDelete} onClose={() => setManageSourcesOpen(false)}
           onDisconnect={(source) => onDisconnectSource(source.connectionId)} onReconnect={(source) => onReconnectSource(source.connectionId)}

@@ -68,11 +68,13 @@ export interface ManageMemberItem {
 export interface ManageInvitationItem {
   id: string;
   invitedEmail: string;
-  state: 'pending' | 'expired';
+  state: 'pending' | 'expired' | 'accepted' | 'cancelled';
+  deliveryStatus?: string;
   resendCount: number;
   expiresAt: string;
   lastSentAt: string;
   createdAt: string;
+  inviterName?: string | null;
 }
 
 export interface FormerMemberItem {
@@ -166,7 +168,8 @@ export interface PeopleWorkspaceActions {
   /** The account a person uses in Windows, by membership. */
   listWindowsAccounts?: () => Promise<{ accounts: Record<string, string> }>;
   setWindowsAccount?: (membershipId: string, account: string | null) => Promise<unknown>;
-  inviteMember: (email: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }>;
+  inviteMember: (email: string, delivery?: 'email' | 'link') => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }>;
+  invitationShareLink: (inviteId: string) => Promise<string>;
   resendInvitation: (inviteId: string) => Promise<{ invitationId: string; resent: true; emailOff?: boolean }>;
   cancelInvitation: (inviteId: string) => Promise<{ invitationId: string; cancelled: true }>;
   reinviteFormerMember: (membershipId: string) => Promise<{ invitationId: string; invitedEmail: string; alreadyPending?: boolean; emailOff?: boolean }>;

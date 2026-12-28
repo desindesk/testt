@@ -30,6 +30,7 @@ export interface AuthEntryViewProps {
   onEmailChange: (value: string) => void;
   onSwitchMode: (nextMode: AuthEntryIntent) => void;
   onProviderContinue: (method: AuthEntryMethod) => void;
+  onHostedEmailSignIn?: () => void;
   onSubmitEmailSignIn: (email: string, password: string) => Promise<void>;
   onSubmitEmailSignUp: (params: {
     email: string;
@@ -113,7 +114,7 @@ export const TermsAcceptanceView: React.FC<{
 
 /** Signing in and signing up are two states of one card. */
 export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
-  mode, email, onEmailChange, onSwitchMode, onProviderContinue, onSubmitEmailSignIn, onSubmitEmailSignUp, onForgotPassword, onCancelPendingBrowserAuth, onBack,
+  mode, email, onEmailChange, onSwitchMode, onProviderContinue, onHostedEmailSignIn, onSubmitEmailSignIn, onSubmitEmailSignUp, onForgotPassword, onCancelPendingBrowserAuth, onBack,
   awaitingBrowserAuth = false, submitting = false, isOffline = false, hasPreservedInvite = false, hasPreservedDeepLink = false, errorMessage = null, terms = null, demo = null
 }) => {
   const entry = { email, onEmailChange, submitting, isOffline, errorMessage };
@@ -139,6 +140,8 @@ export const AuthEntryView: React.FC<AuthEntryViewProps> = ({
           </p>
         )} />}
       {demo ? null : <SocialLoginButtons mode={mode} disabled={submitting || isOffline} onContinue={onProviderContinue} />}
+      {!demo && mode === 'signin' && onHostedEmailSignIn && <Button variant="secondary"
+        disabled={submitting || isOffline} onClick={onHostedEmailSignIn}>Sign in with Auth0</Button>}
       </>)}
       <SecurityFooter onBack={onBack} />
     </>
@@ -503,6 +506,10 @@ export const InvitationAcceptanceView: React.FC<{
   orgName?: string;
   invitedEmail?: string;
   signedInEmail?: string;
+  orgLogoUrl?: string;
+  inviterName?: string;
+  desktopInvitationUrl?: string;
+  onRetry?: () => void;
   message: string;
   submitting?: boolean;
   isOffline?: boolean;
@@ -516,6 +523,8 @@ export const InvitationAcceptanceView: React.FC<{
   orgName,
   invitedEmail,
   signedInEmail,
+  orgLogoUrl,
+  inviterName,
   message,
   submitting = false,
   isOffline = false,
@@ -523,7 +532,9 @@ export const InvitationAcceptanceView: React.FC<{
   onSwitchAccount,
   onSignIn,
   onSignUp,
-  onContinueHome
+  onContinueHome,
+  desktopInvitationUrl,
+  onRetry
 }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-4)' }} data-testid="invitation-acceptance-view">
     <h1>
@@ -549,6 +560,7 @@ export const InvitationAcceptanceView: React.FC<{
           fontSize: '13px'
         }}
       >
+        {orgLogoUrl ? <img alt="" src={orgLogoUrl} width={40} height={40} style={{ objectFit: 'contain' }} /> : null}
         <div>
           <strong>Organisation:</strong> {orgName}
         </div>
@@ -556,7 +568,7 @@ export const InvitationAcceptanceView: React.FC<{
           <strong>Email:</strong> {invitedEmail}
         </div>
         <div style={{ color: 'var(--cw-text-secondary)', marginTop: '4px' }}>
-          You join as a Member.
+          {inviterName ? `Invited by ${inviterName}. ` : ''}You join as a Member.
         </div>
       </div>
     ) : null}
@@ -611,6 +623,8 @@ export const InvitationAcceptanceView: React.FC<{
           Continue
         </Button>
       ) : null}
+      {onRetry ? <Button variant="secondary" onClick={onRetry}>Retry</Button> : null}
+      {desktopInvitationUrl ? <a className="cw-auth-link" href={desktopInvitationUrl}>Open in Creative Work OS</a> : null}
     </div>
   </div>
 );

@@ -69,7 +69,9 @@ export const DESKTOP_IPC_CHANNELS = {
   CONNECT_CLOUD_FOLDER: 'cwos:storage:connect-cloud-folder',
   RECHECK_STORAGE: 'cwos:storage:recheck',
   DISCONNECT_STORAGE: 'cwos:storage:disconnect',
-  CREATE_PROJECT_IN_FOLDER: 'cwos:storage:create-project'
+  CREATE_PROJECT_IN_FOLDER: 'cwos:storage:create-project',
+  OPEN_PROJECT_LOCATION: 'cwos:storage:open-project-location',
+  CONSUME_PENDING_CWOS_PACKAGE: 'cwos:export:consume-pending-package'
 } as const;
 
 export type DesktopIpcChannel = (typeof DESKTOP_IPC_CHANNELS)[keyof typeof DESKTOP_IPC_CHANNELS];
@@ -255,6 +257,10 @@ export const ListSourceConnectionsInputSchema = z.object({
 export const ShowInFolderInputSchema = z.object({
   sourceIdentityId: SafeNonEmptyIdSchema,
   contextId: SafeNonEmptyIdSchema
+});
+
+export const OpenProjectLocationInputSchema = z.object({
+  projectId: SafeNonEmptyIdSchema
 });
 
 export const AuthorizeCloudProviderInputSchema = z.object({
@@ -717,6 +723,7 @@ export interface DesktopOfflineAuthFallback {
 export interface WindowsAccessFolder { connectionId: string; at: string | null; unknown: string[]; missing: string[]; problem: string | null }
 
 export interface CreativeWorkDesktopApi {
+  officeConnection(input: { action: 'get' | 'local' } | { action: 'test' | 'save'; address: string }): Promise<{ address: string | null }>;
   /** A link in the browser asked for a page. Returns the way to stop listening. */
   onOpenPage?(open: (page: string) => void): () => void;
   /** Files or folders came or went without a command of this window: a folder was limited, or its place was found. */
@@ -797,4 +804,9 @@ export interface CreativeWorkDesktopApi {
   disconnectStorage(input: { locationId: string }): Promise<{ disconnected: boolean }>;
   /** Makes or links the real folder, registers it and saves the Project. A failure leaves none of them behind. */
   createProjectInFolder(input: CreateProjectInFolderInput): Promise<{ projectId: string; connectionId: string; folderPath: string }>;
+  /** Opens the canonical registered folder for a Project in Explorer/Finder after verifying access and path existence (§10). */
+  openProjectLocation?(input: { projectId: string }): Promise<{ opened: boolean; path?: string; reason?: string }>;
+  /** Reads a `.cwos` file opened via OS file association (double-click) without executing or importing it (§14.4). */
+  consumePendingCwosPackage?(): Promise<{ fileName: string; packageBase64: string } | null>;
+  onCwosPackageOpened?(handler: () => void): () => void;
 }

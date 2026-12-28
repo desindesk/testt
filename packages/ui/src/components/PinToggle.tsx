@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PinIcon, PinnedIcon } from './Icons';
-import { Button } from 'antd';
+import { Button, Tooltip } from 'antd';
 
 export interface PinToggleProps {
   pinned: boolean;
@@ -38,15 +38,17 @@ export const PinToggle: React.FC<PinToggleProps> = ({
   };
 
   return (
-    <Button type="text" className={className ? `cw-pin-btn ${className}` : 'cw-pin-btn'} data-testid={testId} data-pinned={pinned ? 'true' : 'false'} aria-label={pinned ? `Unpin ${itemLabel}` : `Pin ${itemLabel}`} aria-pressed={pinned} title={pinned ? 'Unpin' : 'Pin'} disabled={disabled || busy} onClick={(e) => {
-        e.stopPropagation();
-        void runToggle();
-      }} onDoubleClick={(e) => e.stopPropagation()} onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+    <Tooltip title={pinned ? 'Remove this item from the sidebar' : 'Keep this item in the sidebar'}>
+      <Button type="text" className={className ? `cw-pin-btn ${className}` : 'cw-pin-btn'} data-testid={testId} data-pinned={pinned ? 'true' : 'false'} aria-label={pinned ? `Unpin ${itemLabel}` : `Pin ${itemLabel}`} aria-pressed={pinned} disabled={disabled || busy} onClick={(e) => {
           e.stopPropagation();
-        }
-      }}>
-      {pinned ? <PinnedIcon size={size} /> : <PinIcon size={size} />}
-    </Button>
+          void runToggle();
+        }} onDoubleClick={(e) => e.stopPropagation()} onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.stopPropagation();
+          }
+        }}>
+        {pinned ? <PinnedIcon size={size} /> : <PinIcon size={size} />}
+      </Button>
+    </Tooltip>
   );
 };

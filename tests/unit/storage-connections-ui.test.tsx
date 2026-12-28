@@ -37,7 +37,7 @@ describe('Connections page (UX-101)', () => {
     expect(disk.queryByRole('button')).toBeNull();
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual(['Connect', 'Connect', 'Connect', 'Connect']);
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Connect NAS / Network Storage', 'Connect Google Drive', 'Connect Microsoft OneDrive', 'Connect Dropbox']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Connect Network Storage', 'Connect Google Drive', 'Connect Microsoft OneDrive', 'Connect Dropbox']);
     fireEvent.click(buttons[0]!);
     expect(props.onConnect).toHaveBeenCalledWith('nas');
   });
@@ -46,7 +46,7 @@ describe('Connections page (UX-101)', () => {
     panel({ isDesktop: false, overview: null });
     expect(screen.queryByText('Connected')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByTestId('storage-local-disk').textContent).toContain('A browser cannot reach folders on your computer');
+    expect(screen.getByTestId('storage-local-disk').textContent).toContain('Local Disk is built into the installed desktop app on your computer');
   });
 
   it('shows why a connection was refused beside its provider', async () => {
@@ -69,7 +69,7 @@ describe('Connections page (UX-101)', () => {
     expect(props.onDisconnect).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog', { name: 'Disconnect Office server?' });
     expect(dialog.textContent).toContain('Projects already on it keep working');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(props.onDisconnect).toHaveBeenCalledWith('n1'));
   });
 

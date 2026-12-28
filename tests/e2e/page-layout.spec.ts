@@ -22,7 +22,7 @@ async function studio(page: Page, request: APIRequestContext, email: string) {
     ['/contacts', 'Contacts', 'Search people'], ['/contacts/companies', 'Contacts', 'Search Companies'], ['/help', 'Help & Guides', 'Search Help'],
     [project, 'Project Files', 'Search files and folders'], [`${project}/tasks`, 'Project Tasks', 'Search Tasks'], [`${project}/meetings`, 'Project Meetings', 'Search Meetings'],
     [`${project}/library`, 'Project Library', 'Search Library'], [`${project}/schedule`, 'Project Schedule', 'Search Schedule'], [`${project}/team`, 'Project Team', 'Search everything'],
-    [`${project}/contacts`, 'Contacts', 'Search Project Contacts'], [`${project}/notes`, 'Notes', 'Search Notes'], [`${project}/documents`, 'Documents', 'Search Documents']
+    [`${project}/contacts`, 'Contacts', 'Search Project Contacts'], [`${project}/notes`, 'Notes', 'Search Notes'], [`${project}/documents`, 'Documents', 'Search Documents'], [`${project}/settings`, 'Project Settings', 'Search everything']
   ];
   return { project, places };
 }
@@ -46,10 +46,13 @@ test('Every page has one layout: name at the left, tools at the right, and one s
       const frame = (await head.boundingBox())!;
       expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2)), `${path}: tools beside the name`).toBeLessThan(3);
       expect(Math.abs(box.x + box.width - (frame.x + frame.width)), `${path}: tools at the right`).toBeLessThan(2);
-      // The main button is the first one, and ⋯ the last.
+      // The main button is the first one, and icon-only buttons / ⋯ stay grouped at the right end.
       const names = await tools.locator('button:visible').evaluateAll((all) => all.map((one) => ({ text: one.textContent!.trim(), main: one.classList.contains('ant-btn-primary') })));
       expect(names.slice(1).some((one) => one.main), `${path}: ${JSON.stringify(names)}`).toBe(false);
-      expect(names.slice(0, -1).some((one) => one.text === '⋯' || !one.text), `${path}: ${JSON.stringify(names)}`).toBe(false);
+      const firstIconOnly = names.findIndex((one) => one.text === '⋯' || !one.text);
+      if (firstIconOnly >= 0) {
+        expect(names.slice(firstIconOnly).every((one) => one.text === '⋯' || !one.text), `${path}: ${JSON.stringify(names)}`).toBe(true);
+      }
       at[path] = { left: Math.round(title.x), right: Math.round(frame.x + frame.width) };
     }
     if (process.env.WALK) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.WALK}/U${String(places.findIndex((one) => one[0] === path)).padStart(2, '0')}.png` }); }

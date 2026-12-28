@@ -369,3 +369,30 @@ Product amendment 26, UX amendments 105 to 107.
 - **Desktop app:** closed folders in `capability-registry.ts`, read-only copies in `file-operations-broker.ts`, Windows permissions in `storage/windows-access.ts`. Tests: `tests/native/folder-access-fs.test.ts`, `tests/native/windows-access.test.ts`. The second one makes real Windows accounts and a real share, and runs only on the Windows machine of CI.
 - **Screens:** `packages/ui/src/projects/FolderAccess.tsx`, Windows account in Manage Members. Test: `tests/e2e/folder-access.spec.ts`.
 - **Populate CWOS:** shared folder and five test people (`main/populate/studio-share.ts`), folder `05 Fees` in Courtyard House. Checked with `populate-journey.cjs`, each of the five on a computer of their own.
+
+## Office invitation and LAN installer update
+
+- Branch `2-DOIT`. The Local Demo installer has an opt-in HTTPS server connection and the shared API has a private-interface office mode. People can copy invitations and use the verified Member-first journey.
+- Built the Windows x64 NSIS installer and exercised the packaged application's connection screen, local signup and persisted session. The browser harness verified invited membership and direct Project access in isolated sessions. See `audit-output/CWOS-LAN-ORGANISATION-INVITATION` for the handoff.
+- The live office Auth0 tenant, PostgreSQL server, trusted certificate, email provider and physical LAN still require site configuration and acceptance.
+
+
+## Projects Page, Sections, Trash, Project Settings, Native `.cwos` Export & File Navigation Refinement · 2026-12-28
+
+- **Implemented (§01–§31, 37 Locked Product Owner Requirements):**
+  - Universal destructive confirmation (`ConfirmDialog` red `Confirm` button, double-click lock, loading state, Escape/Cancel focus restore) & consistent Ant Design danger styling across Projects, Sections, Tasks, Comments, Notes, Boards, Board items, Meetings/Events, Contacts, Team Grants/Groups, Work Space/Library/Documents removals, and Storage Disconnect.
+  - Projects primary toolbar order (`+ New Project`, `+ Add Section`, `View ▾`, standalone `Archived Projects` icon, standalone `Settings` icon replacing Trash), complete Recent Projects removal, redesigned Projects View dropdown (List/Gallery, Description/Storage, Sort by Name/Date created/Date modified/Storage + Asc/Desc, Expand/Collapse All; removed `Projects I work on`, `Reset View`, `Archived Projects`), natural sorting, lighter secondary descriptions, and unified `StorageProviderIcon`/`StorageProviderBadge`.
+  - `Open Original Location` contextual action + narrow Electron IPC `cwos:source:open-project-location` (canonical registered root only, fail-closed access & existence checks) + web desktop fallback.
+  - Projects-level Settings menu (`Trash`, `Export Project Data`, `Project Display Settings`, `Section Management`, `Storage Connections`) and dedicated Individual Project Settings view (`/projects/:projectId/settings`, 6 groups).
+  - Redesigned Project Trash (`Projects → Settings → Trash`) with Trash icon + count, authoritative remaining-days countdown (`computeTrashRetention`), Trash View dropdown, direct `Restore` button without three-dot menu, multi-select (`Checkbox`, `Select All`, Ctrl/Shift+Click), `Restore Selected`, and confirmed permanent deletion (`DELETE /v1/projects/:id/permanent`, metadata-only).
+  - Native encrypted `.cwos` export package (`CWOSPKG\0`, HKDF-SHA256 + AES-256-GCM + AAD + gzip), multi-project export in `ExportDialog`, live-authorised `POST /v1/exports/cwos/inspect`, read-only `CwosExportViewer`, and Electron `.cwos` file association wiring.
+  - Simplified Pinned items (removed permanent `.cw-qa-more` button), removed hover `Open` text, icon-labelled Section menus, Gallery Section group headers distinct from physical folders, Subsections ordered after direct Projects, and transactional Safe Section Removal promoting child Subsections & preserving all Projects/records/permissions.
+  - Smart New Folder context resolution (`WorkSpaceView.tsx` + `NewFolderDialog`), hidden duplicate single Project root folder in List & Gallery, physical storage breadcrumbs (`ws-storage-breadcrumbs`), removed standalone `↑ Up` button while preserving Back navigation, and Ant Design tooltips across actionable controls.
+- **Verified:**
+  - `npm.cmd run typecheck` (exit 0), `npm.cmd run lint` (0 errors, exit 0), `npm.cmd run build` (exit 0, 2.01s), `git diff --check` (exit 0).
+  - `npm.cmd run test:unit`: 62/62 files, 349/349 tests **PASS** (includes new `tests/unit/projects-refinement.test.tsx`).
+  - `npx.cmd vitest run --project native --project security` + `electron-shell.test.ts` + `projects-open-location-and-cwos-arg.test.ts`: 23/23 files, 75 tests **PASS** (0 failed).
+  - Integration: `tests/integration/cwos-export-and-sections.test.ts` 3/3 **PASS**, `phase05-projects-team-access.test.ts` 4/4 **PASS**, `project-folder-publication.test.ts` 5/5 **PASS** (full suite 40/42 files, 148/154 tests; 5 pre-existing unrelated auth tests fail in `account-security-and-export.test.ts`).
+  - Playwright E2E (`projects-refinement.spec.ts`, `projects-page.spec.ts`, `page-layout.spec.ts`, `adaptive-ui-responsive.spec.ts`, `explorer.spec.ts`, `my-work.spec.ts`): 18/18 tests **PASS**.
+  - Desktop packaging: `npm.cmd run package:desktop -- --dir` **PASS** (`apps/desktop/release/win-unpacked/Creative Work OS.exe`, 250.8 MB + `app.asar`, 1.42 MB).
+  - Evidence & reports: `audit-output/CWOS-PROJECTS-REFINEMENT/` (`01`–`09` reports, `02-REQUIREMENT-CHECKLIST.xlsx`, `screenshot-index.html`, `SCREENSHOT-MANIFEST.csv`, 50 runtime screenshots + `sample-export.cwos`).

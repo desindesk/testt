@@ -18,7 +18,8 @@ import { ChatMark } from '../chat/ChatParts';
 import { useProvideHeaderSearch } from '../shell/headerSearch';
 import { ListStatus, type ListLoadState } from '../components/Loading';
 import { StatusPill } from '../components/InputsAndPills';
-import { Dialog, PopoverMenu } from '../components/Overlays';
+import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
+import { DeleteIcon } from '../components/Icons';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Input, Select, Button as AntButton } from 'antd';
 
@@ -106,6 +107,7 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
   // Edit Project Role modal
   const [editingRoleItem, setEditingRoleItem] = useState<ProjectContactItem | null>(null);
   const [editRoleValue, setEditRoleValue] = useState('');
+  const [removingContact, setRemovingContact] = useState<ProjectContactItem | null>(null);
 
   const allItems = useMemo(() => [...people, ...companies], [people, companies]);
   const isFiltered = Boolean(searchQuery.trim() || selectedRoleFilter.length || selectedCompanyFilter.length);
@@ -198,11 +200,10 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
               {
                 id: 'remove',
                 label: 'Remove from Project',
+                danger: true,
+                icon: <DeleteIcon size={14} />,
                 deleteShortcut: true,
-                onSelect: async () => {
-                  await onRemoveProjectContact(item);
-                  showToast(`${item.name} removed from this Project. They stay in Contacts.`, () => onAddExistingContact({ contactKind: item.contactKind, contactId: item.contactId, projectRole: item.projectRole }));
-                }
+                onSelect: () => setRemovingContact(item)
               }
             ]}
           />
@@ -491,6 +492,22 @@ export const ProjectContactsWorkspace: React.FC<ProjectContactsWorkspaceProps> =
           </div>
         </div>
       </Dialog>
+
+      <ConfirmDialog
+        open={removingContact !== null}
+        title={removingContact ? `Remove “${removingContact.name}” from this Project?` : 'Remove contact from Project?'}
+        consequence="This contact will be removed from this Project. Their record in Organisation Contacts will remain untouched."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setRemovingContact(null)}
+        onConfirm={async () => {
+          if (!removingContact) return;
+          const item = removingContact;
+          await onRemoveProjectContact(item);
+          setRemovingContact(null);
+          showToast(`${item.name} removed from this Project. They stay in Contacts.`, () => onAddExistingContact({ contactKind: item.contactKind, contactId: item.contactId, projectRole: item.projectRole }));
+        }}
+      />
     </div>
   );
 };

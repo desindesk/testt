@@ -109,7 +109,7 @@ export interface BrowserSyncMetadata {
   deviceId: string;
   cursor: string | null;
   sections: Array<{ id: string; name: string; sortOrder: number; rowRevision: number }>;
-  subsections: Array<{ id: string; sectionId: string; name: string; sortOrder: number; rowRevision: number }>;
+  subsections: Array<{ id: string; sectionId: string; parentSubsectionId?: string | null; name: string; sortOrder: number; rowRevision: number }>;
   updatedAt: string;
 }
 
@@ -919,6 +919,7 @@ export async function applyBrowserBootstrapSnapshot(
         subsections: (snapshot.subsections ?? []).map((s) => ({
           id: s.id,
           sectionId: s.sectionId,
+          parentSubsectionId: s.parentSubsectionId ?? null,
           name: s.name,
           sortOrder: s.sortOrder,
           rowRevision: s.rowRevision

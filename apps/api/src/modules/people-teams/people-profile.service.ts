@@ -439,19 +439,32 @@ export class PeopleProfileService {
       expires_at: string;
       last_sent_at: string;
       created_at: string;
+      inviter_name: string | null;
+      delivery_status: string;
     }>(
-      `SELECT id,
-              invited_email::text,
-              CASE WHEN state = 'pending' AND expires_at <= now() THEN 'expired' ELSE state END AS state,
-              resend_count,
-              expires_at::text,
-              last_sent_at::text,
-              created_at::text
-         FROM org_invitations
-        WHERE org_id = $1
-          AND state IN ('pending', 'expired')
-          AND ($2::text IS NULL OR LOWER(invited_email::text) LIKE $2)
-        ORDER BY created_at DESC`,
+      `SELECT i.id, i.invited_email::text,
+              CASE WHEN i.state = 'pending' AND i.expires_at <= now() THEN 'expired' ELSE i.state END AS state,
+              i.resend_count, i.expires_at::text, i.last_sent_at::text, i.created_at::text, inviter.display_name AS inviter_name,
+              COALESCE(event.event_type, delivery.status, CASE
+                WHEN job.status = 'failed_dead' THEN 'failed'
+                WHEN job.status IN ('pending', 'processing') AND i.state = 'pending' AND i.expires_at > now() THEN 'queued'
+                WHEN job.id IS NOT NULL THEN 'skipped'
+                ELSE 'not_requested' END) AS delivery_status
+         FROM org_invitations i
+         LEFT JOIN memberships manager ON manager.id = i.invited_by_membership_id
+         LEFT JOIN accounts inviter ON inviter.id = manager.account_id
+         LEFT JOIN transactional_outbox job ON job.org_id = i.org_id
+           AND job.idempotency_key = CASE WHEN i.resend_count = 0 THEN 'invite:' || i.id::text
+             ELSE 'invite-resend:' || i.id::text || ':' || i.resend_count::text END
+         LEFT JOIN email_deliveries delivery ON delivery.idempotency_key = job.idempotency_key
+         LEFT JOIN LATERAL (
+           SELECT event_type FROM email_delivery_events
+           WHERE delivery.provider_name = 'resend' AND provider_message_id = delivery.provider_message_id
+           ORDER BY occurred_at DESC, event_id DESC LIMIT 1
+         ) event ON true
+        WHERE i.org_id = $1
+          AND ($2::text IS NULL OR LOWER(i.invited_email::text) LIKE $2)
+        ORDER BY i.created_at DESC`,
       [actor.orgId, term]
     );
 
@@ -459,11 +472,13 @@ export class PeopleProfileService {
       invitations: res.rows.map((r) => ({
         id: r.id,
         invitedEmail: r.invited_email,
-        state: r.state as 'pending' | 'expired',
+        state: r.state as 'pending' | 'expired' | 'accepted' | 'cancelled',
+        deliveryStatus: r.delivery_status,
         resendCount: r.resend_count,
         expiresAt: r.expires_at,
         lastSentAt: r.last_sent_at,
-        createdAt: r.created_at
+        createdAt: r.created_at,
+        inviterName: r.inviter_name
       }))
     };
   }

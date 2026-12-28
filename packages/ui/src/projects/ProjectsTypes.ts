@@ -11,6 +11,10 @@ export interface ProjectBrowserItem {
   lifecycle?: ProjectLifecycleState;
   trashedAt?: string | null;
   scheduledPurgeAt?: string | null;
+  previousSectionId?: string | null;
+  previousSubsectionId?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
   effectiveAccess?: 'view' | 'edit' | 'full';
   personallyInvolved?: boolean;
   hierarchyRevision?: number;
@@ -27,6 +31,8 @@ export interface ProjectSectionModel {
 export interface ProjectSubsectionModel {
   id: string;
   sectionId: string;
+  /** Optional parent Level 2 Subsection ID when this record is a Level 3 Nested Subsection (max depth = 3). */
+  parentSubsectionId?: string | null;
   name: string;
   sortOrder: number;
   rowRevision: number;

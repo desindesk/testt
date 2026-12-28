@@ -16,7 +16,7 @@ import {
 } from '@cwos/domain';
 import { Button } from '../components/Button';
 import { ArrowLeft, CloseIcon } from '../components/Icons';
-import { Dialog, PopoverMenu, type MenuItem } from '../components/Overlays';
+import { ConfirmDialog, Dialog, PopoverMenu, type MenuItem } from '../components/Overlays';
 import type { BoardPickerItem } from './BoardsWorkspace';
 import { freePlace, type Box } from './freePlace';
 import { RecordPicker } from './RecordPicker';
@@ -253,6 +253,9 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
   const [cwosPickerOpen, setCwosPickerOpen] = useState(false);
   const [templateSaveOpen, setTemplateSaveOpen] = useState(false);
   const [moveBoardOpen, setMoveBoardOpen] = useState(false);
+  const [confirmRemoveSelection, setConfirmRemoveSelection] = useState(false);
+  const [revokingShare, setRevokingShare] = useState<{ accountId: string; displayName: string } | null>(null);
+  const [removingUnsortedItem, setRemovingUnsortedItem] = useState<{ id: string; label: string } | null>(null);
   const [expandedDoc, setExpandedDoc] = useState<BoardCanvasItem | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -1569,7 +1572,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                     ...([['solid', 'Full'], ['dashed', 'Dashes'], ['dotted', 'Dots']] as const).map(([lineStyle, label], i) => ({ id: lineStyle, label, group: 'line', heading: i ? undefined : 'Line', current: selectedConnector.lineStyle === lineStyle, onSelect: () => changeArrow({ lineStyle }) }))
                   ]} />
                   <Input size="small" aria-label="Words on the arrow" placeholder="Words on the arrow" value={selectedConnector.label} style={{ width: 150 }} onChange={(e) => changeArrow({ label: e.target.value })} />
-                  <Button variant="ghost" onClick={() => void handleDeleteSelected()}>Remove</Button>
+                  <Button variant="ghost" danger onClick={() => setConfirmRemoveSelection(true)}>Remove</Button>
                 </>
               ) : one ? (
                 <>
@@ -1586,7 +1589,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                     <Button key={shapeType} variant="ghost" aria-pressed={one.payload.shapeType === shapeType} onClick={() => handleUpdatePayload(one.id, { shapeType })}>{label}</Button>
                   )) : null}
                   <Button variant="ghost" onClick={() => void handleDuplicateSelected()}>Duplicate</Button>
-                  <Button variant="ghost" onClick={() => void handleDeleteSelected()}>Remove</Button>
+                  <Button variant="ghost" danger onClick={() => setConfirmRemoveSelection(true)}>Remove</Button>
                   <PopoverMenu triggerLabel="⋯" ariaLabel="More for this item" triggerTestId="board-selection-more" items={oneMenu} />
                 </>
               ) : (
@@ -1603,7 +1606,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                   ]} />
                   <Button variant="ghost" onClick={toggleGroup}>{grouped ? 'Ungroup' : 'Group'}</Button>
                   <Button variant="ghost" onClick={() => void handleGroupIntoColumn()}>Put in a Section</Button>
-                  <Button variant="ghost" onClick={() => void handleDeleteSelected()}>Remove</Button>
+                  <Button variant="ghost" danger onClick={() => setConfirmRemoveSelection(true)}>Remove</Button>
                 </>
               )}
             </div>
@@ -1713,10 +1716,8 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                       </Button>
                       <Button
                         variant="ghost"
-                        onClick={() => {
-                          setItems((prev) => prev.filter((i) => i.id !== u.id));
-                          void onDeleteItem(workspace.board.id, u.id);
-                        }}
+                        danger
+                        onClick={() => setRemovingUnsortedItem({ id: u.id, label: String(u.payload.title ?? u.payload.label ?? 'item') })}
                       >
                         Remove
                       </Button>
@@ -1830,7 +1831,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
               <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('front'); }}>Bring to the front</Button>
               <Button variant="ghost" onClick={() => { setContextMenu(null); void handleLayerChange('back'); }}>Send to the back</Button>
               <Button variant="ghost" onClick={() => { setContextMenu(null); setMoveBoardOpen(true); }}>Move to another Board…</Button>
-              <Button variant="secondary" onClick={() => { setContextMenu(null); void handleDeleteSelected(); }}>Remove from Board</Button>
+              <Button variant="secondary" danger onClick={() => { setContextMenu(null); setConfirmRemoveSelection(true); }}>Remove from Board</Button>
             </>
           ) : canEdit ? (
             <>
@@ -1892,7 +1893,7 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
                     <div style={{ fontSize: '11px', color: 'var(--cw-text-muted)' }}>{s.email} · {s.accessLevel}</div>
                   </div>
                   {isOwner && !isRestricted ? (
-                    <Button variant="ghost" onClick={() => void onRemoveShare(workspace.board.id, s.accountId)}>Revoke</Button>
+                    <Button variant="ghost" danger onClick={() => setRevokingShare({ accountId: s.accountId, displayName: s.displayName })}>Revoke</Button>
                   ) : null}
                 </div>
               ))
@@ -1993,6 +1994,50 @@ export const VisualBoardStudio: React.FC<VisualBoardStudioProps> = ({
           </div>
         ) : null}
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmRemoveSelection}
+        title={selectedConnectorId ? 'Remove connection?' : selectedIds.length === 1 ? 'Remove item from Board?' : `Remove ${selectedIds.length} items from Board?`}
+        consequence="Removed elements are taken off this Board. Original linked records and files in your storage will remain untouched."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setConfirmRemoveSelection(false)}
+        onConfirm={async () => {
+          await handleDeleteSelected();
+          setConfirmRemoveSelection(false);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(revokingShare)}
+        title={revokingShare ? `Remove Board access for “${revokingShare.displayName}”?` : 'Remove Board access?'}
+        consequence="This person will no longer be able to open this Board."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setRevokingShare(null)}
+        onConfirm={async () => {
+          if (!revokingShare) return;
+          const target = revokingShare;
+          await onRemoveShare(workspace.board.id, target.accountId);
+          setRevokingShare(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(removingUnsortedItem)}
+        title={removingUnsortedItem ? `Remove “${removingUnsortedItem.label}” from Board?` : 'Remove item from Board?'}
+        consequence="This item will be removed from this Board. Original records and files will remain untouched."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setRemovingUnsortedItem(null)}
+        onConfirm={async () => {
+          if (!removingUnsortedItem) return;
+          const target = removingUnsortedItem;
+          setItems((prev) => prev.filter((i) => i.id !== target.id));
+          await onDeleteItem(workspace.board.id, target.id);
+          setRemovingUnsortedItem(null);
+        }}
+      />
     </div>
   );
 };

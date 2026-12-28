@@ -9,6 +9,7 @@ import {
   EvaluateDeepLinkResponse,
   ForgotPasswordRequest,
   LinkAuthMethodRequest,
+  OFFICE_DESKTOP_CALLBACK_PORT,
   PendingInvitationSummary,
   PkceCallbackRequest,
   PkceStartRequest,
@@ -60,7 +61,12 @@ const VERIFICATION_TOKEN_TTL_MINUTES = 30;
 /** A trial on one computer has no email service. Then nobody may be told that an email was sent. */
 export const emailOff = (): boolean => process.env.NODE_ENV !== 'production' && !hasConfiguredExternalEmailProvider();
 
-function hasConfiguredExternalEmailProvider(): boolean {
+export function hasConfiguredExternalEmailProvider(): boolean {
+  const provider = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
+  if (provider === 'mailpit') return process.env.NODE_ENV !== 'production';
+  if (provider === 'resend') return Boolean(process.env.RESEND_API_KEY?.trim());
+  if (provider === 'postmark') return Boolean(process.env.POSTMARK_SERVER_TOKEN?.trim());
+  if (provider === 'webhook') return Boolean(process.env.EMAIL_WEBHOOK_URL?.trim());
   return Boolean(
     process.env.RESEND_API_KEY?.trim() ||
       process.env.POSTMARK_SERVER_TOKEN?.trim() ||
@@ -72,21 +78,21 @@ function getLocalDevOrigin(): string {
   return (process.env.WEB_ORIGIN?.split(',')[0]?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
 }
 
-function logDevVerificationHint(email: string, rawToken: string): void {
-  if (process.env.NODE_ENV === 'production') return;
-  const link = `${getLocalDevOrigin()}/?verify=${encodeURIComponent(rawToken)}`;
-  console.info(
-    `[cwos-dev-mail] Email verification for ${email} -> code: ${rawToken} | link: ${link}`
-  );
+function assertConfiguredCallback(redirectUri: string): void {
+  if (!process.env.CWOS_LAN_BIND_ADDRESS && process.env.NODE_ENV !== 'production') return;
+  const origins = (process.env.WEB_ORIGIN ?? '').split(',').map((value) => value.trim().replace(/\/+$/, ''));
+  const desktop = `http://127.0.0.1:${OFFICE_DESKTOP_CALLBACK_PORT}/auth/callback`;
+  if (origins.some((origin) => origin && redirectUri === origin + '/auth/callback') ||
+      redirectUri === desktop || redirectUri === 'com.creativeworkos.app://auth/callback' ||
+      (!process.env.CWOS_LAN_BIND_ADDRESS && /^http:\/\/127\.0\.0\.1:\d{1,5}\/auth\/callback$/.test(redirectUri))) return;
+  throw new DomainError('FORBIDDEN', 'This sign-in return address is not configured for this server.');
 }
 
 function sha256Hex(raw: string): string {
   return crypto.createHash('sha256').update(raw, 'utf8').digest('hex');
 }
 
-function mapMethodToConnection(
-  provider: 'google' | 'microsoft' | 'apple' | 'email'
-): 'google-oauth2' | 'windowslive' | 'apple' | 'Username-Password-Authentication' {
+function mapMethodToConnection(provider: 'google' | 'microsoft' | 'apple' | 'email', databaseConnection: string): string {
   switch (provider) {
     case 'google':
       return 'google-oauth2';
@@ -95,7 +101,7 @@ function mapMethodToConnection(
     case 'apple':
       return 'apple';
     case 'email':
-      return 'Username-Password-Authentication';
+      return databaseConnection;
   }
 }
 
@@ -204,6 +210,7 @@ export class IdentityService {
       connections: ['google', 'microsoft', 'apple', 'email'] as const,
       /** Where people open this installation in a browser. The desktop app uses it for the links someone copies. */
       webAddress: process.env.WEB_ORIGIN?.split(',')[0]?.trim().replace(/\/+$/, '') || null,
+      officeServer: Boolean(process.env.CWOS_LAN_BIND_ADDRESS),
       /** Where people get the desktop app. Browsers offer it only when it is set. */
       desktopDownload: process.env.CWOS_DESKTOP_DOWNLOAD_URL?.trim() || null,
       terms: currentTerms()
@@ -221,12 +228,13 @@ export class IdentityService {
 
     const sanitizedDeepLink = sanitizeProtectedDeepLinkPath(input.deepLinkPath);
     const redirectUri = input.redirectUri ?? defaultRedirectUri;
+    assertConfiguredCallback(redirectUri);
     const challenge = createPkceAuthorizationRequest({
       domain: cfg.domain,
       clientId: cfg.clientId,
       redirectUri,
       audience: cfg.audience,
-      connection: mapMethodToConnection(input.provider),
+      connection: mapMethodToConnection(input.provider, cfg.dbConnection),
       screenHint: input.mode === 'signup' ? 'signup' : 'login',
       authorizeEndpoint: cfg.authorizeEndpoint,
       promptLogin: input.promptLogin
@@ -249,9 +257,11 @@ export class IdentityService {
       throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
     }
 
+    assertConfiguredCallback(input.redirectUri);
     const exchanged = await exchangeAuth0AuthorizationCode({
       domain: cfg.domain,
       clientId: cfg.clientId,
+      clientSecret: cfg.clientSecret,
       redirectUri: input.redirectUri,
       code: input.code,
       codeVerifier: input.codeVerifier,
@@ -267,7 +277,7 @@ export class IdentityService {
       deepLinkPath: input.deepLinkPath,
       shownTermsVersion: input.shownTermsVersion,
       marketingOptIn: input.marketingOptIn
-    });
+    }, Boolean(exchanged.idToken));
   }
 
   async establishFromVerifiedToken(input: {
@@ -278,9 +288,10 @@ export class IdentityService {
     deepLinkPath?: string;
     shownTermsVersion?: string;
     marketingOptIn?: boolean;
-  }): Promise<AuthSessionEstablishmentResult> {
+  }, oidcIdToken = false): Promise<AuthSessionEstablishmentResult> {
     const claims = await this.identityAdapter.verifyBearerToken(input.bearerToken, {
-      allowUnverifiedEmail: true
+      allowUnverifiedEmail: true,
+      oidcIdToken
     });
     const providerKind = mapConnectionOrIssuerToKind(
       claims.issuer,
@@ -374,7 +385,7 @@ export class IdentityService {
       providerKind: 'email_password',
       deviceId: input.deviceId,
       deepLinkPath: input.deepLinkPath
-    });
+    }, Boolean(loginRes.idToken));
   }
 
   /**
@@ -398,11 +409,14 @@ export class IdentityService {
   private async exchangeProviderProof(proof: { code: string; codeVerifier: string; redirectUri: string }): Promise<VerifiedTokenClaims> {
     const cfg = this.resolveAuth0ClientConfig();
     if (!cfg.configured) throw new DomainError('UNAUTHENTICATED', 'Sign-in is not set up here.');
+    assertConfiguredCallback(proof.redirectUri);
     const exchanged = await exchangeAuth0AuthorizationCode({
       domain: cfg.domain, clientId: cfg.clientId, redirectUri: proof.redirectUri, code: proof.code,
-      codeVerifier: proof.codeVerifier, tokenEndpoint: cfg.tokenEndpoint, fetchImpl: cfg.fetchImpl
+      codeVerifier: proof.codeVerifier, clientSecret: cfg.clientSecret, tokenEndpoint: cfg.tokenEndpoint, fetchImpl: cfg.fetchImpl
     });
-    return this.identityAdapter.verifyBearerToken(exchanged.idToken ?? exchanged.accessToken, { allowUnverifiedEmail: true });
+    return this.identityAdapter.verifyBearerToken(exchanged.idToken ?? exchanged.accessToken, {
+      allowUnverifiedEmail: true, oidcIdToken: Boolean(exchanged.idToken)
+    });
   }
 
   /**
@@ -429,7 +443,9 @@ export class IdentityService {
           email: identity.rows[0].credential_email ?? normalizeCanonicalEmail(auth.canonicalEmail),
           password: input.password, clientSecret: cfg.clientSecret, tokenEndpoint: cfg.tokenEndpoint, fetchImpl: cfg.fetchImpl
         });
-        claims = await this.identityAdapter.verifyBearerToken(login.idToken ?? login.accessToken, { allowUnverifiedEmail: true });
+        claims = await this.identityAdapter.verifyBearerToken(login.idToken ?? login.accessToken, {
+          allowUnverifiedEmail: true, oidcIdToken: Boolean(login.idToken)
+        });
       } catch (error) {
         // The session itself is still valid, so a wrong password must not look like a signed-out session.
         if (error instanceof DomainError && error.code === 'UNAUTHENTICATED') {
@@ -446,12 +462,12 @@ export class IdentityService {
     }
     const issuer = claims.issuer.replace(/\/+$/, '');
     const updated = await this.db.query<{ id: string }>(
-      `UPDATE auth_sessions SET reauthenticated_at = now()
+      `UPDATE auth_sessions SET reauthenticated_at = now(), platform_mfa_at = COALESCE($6, platform_mfa_at)
         WHERE id::text = $1 AND account_id = $2 AND revoked_at IS NULL
           AND EXISTS (SELECT 1 FROM auth_identities ai
                        WHERE ai.account_id = $2 AND ai.provider_subject = $3 AND (ai.issuer = $4 OR ai.issuer = $5))
         RETURNING id`,
-      [auth.sessionId, auth.accountId, claims.providerSubject, issuer, `${issuer}/`]
+      [auth.sessionId, auth.accountId, claims.providerSubject, issuer, `${issuer}/`, claims.platformMfaAt ?? null]
     );
     if (updated.rows.length === 0) {
       throw new DomainError('FORBIDDEN', 'That sign-in does not belong to this account. Use a method you already sign in with.');
@@ -618,28 +634,28 @@ export class IdentityService {
               verificationToken
             }
           });
-          logDevVerificationHint(effectiveEmail, verificationToken);
         }
 
         await tx.query(
-          `INSERT INTO auth_sessions (account_id, device_id, reauthenticated_at, expires_at, session_token_hash, auth_method)
-           VALUES ($1, $2, now(), $3, $4, $5)`,
-          [resolvedAccountId, deviceId, expiresAt, sessionTokenHash, params.providerKind]
+          `INSERT INTO auth_sessions (account_id, device_id, reauthenticated_at, expires_at, session_token_hash, auth_method, platform_mfa_at)
+           VALUES ($1, $2, now(), $3, $4, $5, $6)`,
+          [resolvedAccountId, deviceId, expiresAt, sessionTokenHash, params.providerKind, params.claims.platformMfaAt ?? null]
         );
 
         return resolvedAccountId;
       }
 
       await tx.query(
-        `INSERT INTO auth_sessions (account_id, device_id, reauthenticated_at, expires_at, session_token_hash, auth_method)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+        `INSERT INTO auth_sessions (account_id, device_id, reauthenticated_at, expires_at, session_token_hash, auth_method, platform_mfa_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
           resolvedAccountId,
           deviceId,
           params.claims.reauthenticatedAt ?? new Date().toISOString(),
           expiresAt,
           sessionTokenHash,
-          params.providerKind
+          params.providerKind,
+          params.claims.platformMfaAt ?? null
         ]
       );
 
@@ -794,7 +810,6 @@ export class IdentityService {
           verificationToken: token
         }
       });
-      logDevVerificationHint(acct.canonical_email, token);
     });
 
     return neutralResponse;
@@ -815,7 +830,7 @@ export class IdentityService {
         ? 'No email service is set up here, so no link can be sent.'
         : 'If this address has an account with a password, an email with a link is on its way. It can take a minute, and it may be in the spam folder.'
     };
-    if (!this.canUpdateProviderUser) {
+    if (!this.canUpdateProviderUser || process.env.NODE_ENV === 'production') {
       // Only the provider can change the password, so only the provider's own link is sent.
       if (cfg.configured) await auth0TriggerPasswordReset({
         domain: cfg.domain,

@@ -387,70 +387,16 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
     <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       <PageHead level={scope === 'project' ? 2 : 1} title={scope === 'project' ? 'Project Schedule' : 'Schedule'} noteTestId={scope === 'project' ? 'project-schedule-orientation' : undefined}
         about={scope === 'project' ? 'project_project_schedule' : 'schedule'} note={scope === 'project' && activeTab === 'calendar' ? orientationSummary : null}
-        tools={<>
-          {canCreate && !isRestricted ? (
-            <PopoverMenu triggerLabel="+ New" triggerVariant="primary" ariaLabel="New Event, Meeting or Reminder" triggerTestId="schedule-new" menuWidth={270} items={[
-              { id: 'event', label: 'Event', note: 'Something at a time, such as a site visit', onSelect: () => openNewPopover('event') },
-              { id: 'meeting', label: 'Meeting', note: 'With people, an agenda and minutes', onSelect: () => openNewPopover('meeting') },
-              { id: 'reminder', label: 'Reminder', note: 'Tells you something when the time comes', onSelect: openNewReminder }
-            ]} />
-          ) : null}
-          {activeTab === 'calendar' ? (
-            <>
-              <ViewPanel label="Filter" ariaLabel="Calendar filters" testId="schedule-filter"
-                count={[typeFilter !== 'all', scope === 'my_work' && projectFilter, participantFilter, prefs.showCancelled, prefs.hideDeclined].filter(Boolean).length}>
-                <ViewSelect label="Type" value={typeFilter} onChange={(value) => setTypeFilter(value as 'all' | ScheduleItemKind)} options={[['all', 'All types'], ['event', 'Events'], ['meeting', 'Meetings']]} />
-                {scope === 'my_work' ? (
-                  <ViewSelect label="Project" value={projectFilter} onChange={setProjectFilter} options={[['', 'All Projects'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
-                ) : null}
-                {members.length > 0 || teams.length > 0 ? (
-                  <ViewSelect label="Participant" value={participantFilter} onChange={setParticipantFilter}
-                    options={[['', 'Everyone'], ...members.map((m) => [m.membershipId, m.displayName] as const), ...teams.map((t) => [t.teamId, `Team: ${t.name}`] as const)]} />
-                ) : null}
-                <Checkbox checked={prefs.showCancelled} onChange={(e) => void onUpdatePreferences({ showCancelled: e.target.checked })}>Show cancelled</Checkbox>
-                <Checkbox checked={prefs.hideDeclined} onChange={(e) => void onUpdatePreferences({ hideDeclined: e.target.checked })}>Hide declined</Checkbox>
-                <Button onClick={() => { setTypeFilter('all'); setProjectFilter(''); setParticipantFilter(''); if (prefs.showCancelled || prefs.hideDeclined) void onUpdatePreferences({ showCancelled: false, hideDeclined: false }); }}>Clear filters</Button>
-              </ViewPanel>
-              <TrashButton disabled={isRestricted} onClick={() => setDeletedOpen(true)} />
-            </>
-          ) : null}
-        </>}>
-          <SegmentedControl
-            ariaLabel="Schedule tabs"
-            value={activeTab}
-            onChange={setActiveTab}
-            options={[
-              { id: 'calendar', label: 'Calendar', about: 'calendar' },
-              { id: 'reminders', label: 'Reminders', about: 'reminders' }
-            ]}
-          />
-        {activeTab === 'calendar' && !wanted ? (
+        primaryAction={canCreate && !isRestricted ? (
+          <PopoverMenu triggerLabel="+ New" triggerVariant="primary" ariaLabel="New Event, Meeting or Reminder" triggerTestId="schedule-new" menuWidth={270} items={[
+            { id: 'event', label: 'Event', note: 'Something at a time, such as a site visit', onSelect: () => openNewPopover('event') },
+            { id: 'meeting', label: 'Meeting', note: 'With people, an agenda and minutes', onSelect: () => openNewPopover('meeting') },
+            { id: 'reminder', label: 'Reminder', note: 'Tells you something when the time comes', onSelect: openNewReminder }
+          ]} />
+        ) : null}
+        secondaryTools={activeTab === 'calendar' ? (
           <>
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-              <Button
-                variant="secondary"
-                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'today', todayCursor()))}
-              >
-                Today
-              </Button>
-              <Button
-                variant="secondary"
-                aria-label="Previous"
-                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'prev'))}
-              >
-                <ChevronLeft size={14} />
-              </Button>
-              <Button
-                variant="secondary"
-                aria-label="Next"
-                onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'next'))}
-              >
-                <ChevronRight size={14} />
-              </Button>
-              <span data-testid="calendar-range-label" style={{ fontWeight: 600, marginLeft: '4px', color: 'var(--cw-text-primary)' }}>
-                {rangeLabel}
-              </span>
-            </div>
+            {!wanted ? (
               <SegmentedControl
                 mode="group"
                 ariaLabel="Calendar view"
@@ -462,7 +408,59 @@ export const ScheduleWorkspace: React.FC<ScheduleWorkspaceProps> = ({
                   { id: 'agenda', label: 'Agenda', testId: 'calendar-view-agenda' }
                 ]}
               />
+            ) : null}
+            <ViewPanel label="Filter" ariaLabel="Calendar filters" testId="schedule-filter"
+              count={[typeFilter !== 'all', scope === 'my_work' && projectFilter, participantFilter, prefs.showCancelled, prefs.hideDeclined].filter(Boolean).length}>
+              <ViewSelect label="Type" value={typeFilter} onChange={(value) => setTypeFilter(value as 'all' | ScheduleItemKind)} options={[['all', 'All types'], ['event', 'Events'], ['meeting', 'Meetings']]} />
+              {scope === 'my_work' ? (
+                <ViewSelect label="Project" value={projectFilter} onChange={setProjectFilter} options={[['', 'All Projects'], ['__standalone__', 'No Project'], ...projects.map((p) => [p.projectId, p.name] as const)]} />
+              ) : null}
+              {members.length > 0 || teams.length > 0 ? (
+                <ViewSelect label="Participant" value={participantFilter} onChange={setParticipantFilter}
+                  options={[['', 'Everyone'], ...members.map((m) => [m.membershipId, m.displayName] as const), ...teams.map((t) => [t.teamId, `Team: ${t.name}`] as const)]} />
+              ) : null}
+              <Checkbox checked={prefs.showCancelled} onChange={(e) => void onUpdatePreferences({ showCancelled: e.target.checked })}>Show cancelled</Checkbox>
+              <Checkbox checked={prefs.hideDeclined} onChange={(e) => void onUpdatePreferences({ hideDeclined: e.target.checked })}>Hide declined</Checkbox>
+              <Button onClick={() => { setTypeFilter('all'); setProjectFilter(''); setParticipantFilter(''); if (prefs.showCancelled || prefs.hideDeclined) void onUpdatePreferences({ showCancelled: false, hideDeclined: false }); }}>Clear filters</Button>
+            </ViewPanel>
+            <TrashButton disabled={isRestricted} onClick={() => setDeletedOpen(true)} />
           </>
+        ) : undefined}>
+          <SegmentedControl
+            ariaLabel="Schedule tabs"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { id: 'calendar', label: 'Calendar', about: 'calendar' },
+              { id: 'reminders', label: 'Reminders', about: 'reminders' }
+            ]}
+          />
+        {activeTab === 'calendar' && !wanted ? (
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <Button
+              variant="secondary"
+              onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'today', todayCursor()))}
+            >
+              Today
+            </Button>
+            <Button
+              variant="secondary"
+              aria-label="Previous"
+              onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'prev'))}
+            >
+              <ChevronLeft size={14} />
+            </Button>
+            <Button
+              variant="secondary"
+              aria-label="Next"
+              onClick={() => setCursorDate((cur) => navigateCalendarCursor(cur, prefs.calendarView, 'next'))}
+            >
+              <ChevronRight size={14} />
+            </Button>
+            <span data-testid="calendar-range-label" style={{ fontWeight: 600, marginLeft: '4px', color: 'var(--cw-text-primary)' }}>
+              {rangeLabel}
+            </span>
+          </div>
         ) : null}
       </PageHead>
 

@@ -51,6 +51,7 @@ export interface VerifiedTokenClaims {
   sessionId?: string;
   deviceId?: string;
   reauthenticatedAt?: string;
+  platformMfaAt?: string;
 }
 
 export interface JsonWebKeyWithKid extends crypto.JsonWebKey {
@@ -86,6 +87,8 @@ export const AUTH0_ADAPTER_OPTIONS = Symbol('AUTH0_ADAPTER_OPTIONS');
 
 export interface VerifyBearerOptions {
   allowUnverifiedEmail?: boolean;
+  /** Only for tokens returned directly by the provider to a server-side exchange. */
+  oidcIdToken?: boolean;
 }
 
 export interface IdentityProviderAdapter {
@@ -112,7 +115,7 @@ export function createPkceAuthorizationRequest(params: {
   clientId: string;
   redirectUri: string;
   audience?: string;
-  connection?: 'google-oauth2' | 'windowslive' | 'apple' | 'Username-Password-Authentication';
+  connection?: string;
   screenHint?: 'signup' | 'login';
   authorizeEndpoint?: string;
   promptLogin?: boolean;
@@ -315,6 +318,7 @@ export async function auth0UpdateUser(params: {
 export async function exchangeAuth0AuthorizationCode(params: {
   domain: string;
   clientId: string;
+  clientSecret?: string;
   redirectUri: string;
   code: string;
   codeVerifier: string;
@@ -331,6 +335,7 @@ export async function exchangeAuth0AuthorizationCode(params: {
     body: JSON.stringify({
       grant_type: 'authorization_code',
       client_id: params.clientId,
+      client_secret: params.clientSecret,
       code: params.code,
       code_verifier: params.codeVerifier,
       redirect_uri: params.redirectUri
@@ -498,12 +503,20 @@ export class Auth0IdentityAdapter implements IdentityProviderAdapter {
       throw new DomainError('UNAUTHENTICATED', 'JWT issuer mismatch');
     }
 
+    const expectedAudience = options?.oidcIdToken
+      ? this.options?.clientId ?? process.env.AUTH0_CLIENT_ID
+      : config.audience;
     const audClaim = payload.aud;
     const validAud =
-      audClaim === config.audience ||
-      (Array.isArray(audClaim) && audClaim.includes(config.audience));
+      Boolean(expectedAudience) && (audClaim === expectedAudience ||
+      (Array.isArray(audClaim) && audClaim.includes(expectedAudience)));
     if (!validAud) {
       throw new DomainError('UNAUTHENTICATED', 'JWT audience mismatch');
+    }
+    if (options?.oidcIdToken &&
+        ((payload.azp !== undefined && payload.azp !== expectedAudience) ||
+          (Array.isArray(audClaim) && audClaim.length > 1 && payload.azp !== expectedAudience))) {
+      throw new DomainError('UNAUTHENTICATED', 'OIDC authorised party mismatch');
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
@@ -535,6 +548,8 @@ export class Auth0IdentityAdapter implements IdentityProviderAdapter {
     const sessionIdClaim = payload['https://creativeworkos.app/session_id'];
     const deviceIdClaim = payload['https://creativeworkos.app/device_id'];
     const reauthIsoClaim = payload['https://creativeworkos.app/reauthenticated_at'];
+    const platformMfaClaim = payload['https://creativeworkos.app/platform_mfa_at'];
+    const mfaTime = typeof platformMfaClaim === 'string' ? Date.parse(platformMfaClaim) : NaN;
     const displayNameClaim = typeof payload.name === 'string' ? payload.name : undefined;
     const reauthenticatedAt =
       typeof reauthIsoClaim === 'string'
@@ -551,7 +566,8 @@ export class Auth0IdentityAdapter implements IdentityProviderAdapter {
       displayName: displayNameClaim,
       sessionId: typeof sessionIdClaim === 'string' ? sessionIdClaim : undefined,
       deviceId: typeof deviceIdClaim === 'string' ? deviceIdClaim : undefined,
-      reauthenticatedAt
+      reauthenticatedAt,
+      platformMfaAt: Number.isFinite(mfaTime) && mfaTime <= Date.now() ? new Date(mfaTime).toISOString() : undefined
     };
   }
 }

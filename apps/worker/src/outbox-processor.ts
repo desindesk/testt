@@ -1,4 +1,7 @@
-import { DatabaseService } from '@cwos/api';
+import {
+  DatabaseService, deploymentEncryptionKey, effectiveResendKey, openDeploymentSecret, resendSender, submitResendEmail
+} from '@cwos/api';
+import { createHash } from 'node:crypto';
 import { OrganisationLifecycle } from '@cwos/domain';
 import { plainName, renderEmail, type EmailContent } from './email-layout';
 
@@ -49,50 +52,30 @@ export class ResendEmailAdapter implements TransactionalEmailPort {
     private readonly options: {
       apiKey: string;
       fromAddress?: string;
+      fromName?: string;
+      replyTo?: string;
       endpoint?: string;
       fetchImpl?: typeof fetch;
     }
   ) {}
 
   async send(message: TransactionalEmailMessage): Promise<EmailDeliveryResult> {
-    const doFetch = this.options.fetchImpl ?? fetch;
-    const endpoint = this.options.endpoint ?? 'https://api.resend.com/emails';
     const fromAddress =
       this.options.fromAddress ?? process.env.EMAIL_FROM_ADDRESS ?? 'noreply@creativeworkos.example';
-
-    const res = await doFetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${this.options.apiKey}`,
-        'Idempotency-Key': message.idempotencyKey
-      },
-      body: JSON.stringify({
-        from: fromAddress,
-        to: [message.to],
-        subject: message.subject,
-        text: message.text,
-        html: message.html,
-        attachments: (message.attachments ?? []).map((att) => ({
-          filename: att.filename,
-          content: Buffer.from(att.content, 'utf8').toString('base64'),
-          content_type: att.contentType
-        }))
-      }),
-      signal: AbortSignal.timeout(8000)
-    });
-
-    if (!res.ok) {
-      throw new Error(`Resend transactional email rejected delivery (${res.status})`);
-    }
-
-    const data = (await res.json().catch(() => ({}))) as { id?: string };
-    return {
-      delivered: true,
-      status: 'sent',
-      providerMessageId: data.id ?? null
-    };
+    const providerMessageId = await submitResendEmail(this.options.apiKey, {
+      from: resendSender(fromAddress, this.options.fromName),
+      to: [message.to],
+      subject: message.subject,
+      reply_to: this.options.replyTo,
+      text: message.text,
+      html: message.html,
+      attachments: (message.attachments ?? []).map((att) => ({
+        filename: att.filename,
+        content: Buffer.from(att.content, 'utf8').toString('base64'),
+        content_type: att.contentType
+      }))
+    }, message.idempotencyKey, this.options);
+    return { delivered: true, status: 'sent', providerMessageId };
   }
 }
 
@@ -158,10 +141,39 @@ export class PostmarkEmailAdapter implements TransactionalEmailPort {
 
 export function createConfiguredEmailAdapter(env: NodeJS.ProcessEnv = process.env): TransactionalEmailPort {
   const mode = (env.EMAIL_PROVIDER ?? '').trim().toLowerCase();
+  if (mode === 'mailpit') {
+    if (env.NODE_ENV === 'production') throw new Error('Mailpit is available for local development only.');
+    return {
+      providerName: 'mailpit',
+      async send(message) {
+        const response = await fetch('http://127.0.0.1:8025/api/v1/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            From: { Email: env.EMAIL_FROM_ADDRESS ?? 'noreply@creativeworkos.test' },
+            To: [{ Email: message.to }],
+            Subject: message.subject, Text: message.text, HTML: message.html,
+            Attachments: message.attachments?.map((attachment) => ({
+              FileName: attachment.filename,
+              ContentType: attachment.contentType,
+              Content: Buffer.from(attachment.content).toString('base64')
+            }))
+          }),
+          signal: AbortSignal.timeout(8000),
+          redirect: 'error'
+        });
+        if (!response.ok) throw new Error('Local Mailpit capture rejected the email (' + response.status + ').');
+        const body = (await response.json().catch(() => ({}))) as { ID?: string };
+        return { delivered: false, status: 'recorded_boundary', providerMessageId: body.ID ?? null };
+      }
+    };
+  }
   if (mode === 'resend' || (!mode && env.RESEND_API_KEY?.trim())) {
     const key = env.RESEND_API_KEY?.trim() ?? '';
     if (key) {
-      return new ResendEmailAdapter({ apiKey: key, fromAddress: env.EMAIL_FROM_ADDRESS });
+      return new ResendEmailAdapter({
+        apiKey: key, fromAddress: env.EMAIL_FROM_ADDRESS, fromName: env.EMAIL_FROM_NAME, replyTo: env.EMAIL_REPLY_TO
+      });
     }
   }
   if (mode === 'postmark' || (!mode && env.POSTMARK_SERVER_TOKEN?.trim())) {
@@ -258,7 +270,7 @@ export type OutboxHandler = (
 export class OutboxWorkerProcessor {
   private readonly handlers = new Map<string, OutboxHandler>();
   private readonly maxAttempts: number;
-  private readonly emailAdapter: TransactionalEmailPort;
+  private readonly emailAdapter?: TransactionalEmailPort;
   private readonly webOrigin: string;
 
   constructor(options?: {
@@ -267,7 +279,7 @@ export class OutboxWorkerProcessor {
     webOrigin?: string;
   }) {
     this.maxAttempts = options?.maxAttempts ?? 5;
-    this.emailAdapter = options?.emailAdapter ?? createConfiguredEmailAdapter();
+    this.emailAdapter = options?.emailAdapter;
     const configuredOrigin =
       options?.webOrigin ?? process.env.WEB_ORIGIN?.split(',')[0]?.trim() ?? 'http://localhost:5173';
     this.webOrigin = configuredOrigin.replace(/\/+$/, '');
@@ -294,27 +306,27 @@ export class OutboxWorkerProcessor {
       if (ctx.orgLifecycle === 'pending_deletion' || ctx.orgLifecycle === 'deleted') {
         return 'skipped_revoked';
       }
-      const recipientEmail =
-        typeof job.payload.recipientEmail === 'string'
-          ? job.payload.recipientEmail
-          : typeof job.payload.invitedEmail === 'string'
-            ? job.payload.invitedEmail
-            : 'invitee@example.com';
-      const inviteToken =
-        typeof job.payload.invitationToken === 'string' ? job.payload.invitationToken : '';
-      const about = (await ctx.db.query<{ studio: string; inviter: string | null }>(
-        `SELECT o.display_name AS studio, a.display_name AS inviter FROM org_invitations i JOIN organisations o ON o.id = i.org_id
-           LEFT JOIN memberships m ON m.id = i.invited_by_membership_id LEFT JOIN accounts a ON a.id = m.account_id WHERE i.id = $1`,
-        [text(job.payload.invitationId) || null])).rows[0];
-      const studio = plainName(about?.studio, 'A studio');
-      const from = plainName(about?.inviter, '');
+      const inviteToken = text(job.payload.invitationToken);
+      if (!inviteToken || !job.org_id) return 'skipped_revoked';
+      const tokenHash = createHash('sha256').update(inviteToken).digest('hex');
+      const about = (await ctx.db.query<{ studio: string; inviter: string | null; recipient: string }>(
+        `SELECT o.display_name AS studio, a.display_name AS inviter, i.invited_email::text AS recipient
+           FROM org_invitations i JOIN organisations o ON o.id = i.org_id
+           LEFT JOIN memberships m ON m.id = i.invited_by_membership_id LEFT JOIN accounts a ON a.id = m.account_id
+          WHERE i.id = $1 AND i.org_id = $2 AND i.invite_token_hash = $3
+            AND i.state = 'pending' AND i.expires_at > now()`,
+        [text(job.payload.invitationId) || null, job.org_id, tokenHash])).rows[0];
+      if (!about) return 'skipped_revoked';
+      const recipientEmail = about.recipient;
+      const studio = plainName(about.studio, 'A studio');
+      const from = plainName(about.inviter, '');
       await this.sendOutboxEmail(ctx.db, job, {
         to: recipientEmail,
         subject: `${studio} invited you to Creative Work OS`,
         ...renderEmail({
           heading: `${studio} invited you`,
           lines: [`${from ? `${from} from ${studio}` : studio} wants to work with you in Creative Work OS. Projects, files, Tasks and Meetings of the studio are there.`],
-          button: { label: 'Join the studio', url: inviteToken ? `${this.webOrigin}/?invite=${encodeURIComponent(inviteToken)}` : `${this.webOrigin}/` },
+          button: { label: 'Join the studio', url: `${this.webOrigin}/#invite=${encodeURIComponent(inviteToken)}` },
           notes: [`Sign in or sign up with ${recipientEmail}, the address this email was sent to. The invitation works for 14 days.`, 'You do not know this studio? Then you can delete this email. Nothing happens.']
         }),
         templateName: 'org_invitation'
@@ -454,12 +466,25 @@ export class OutboxWorkerProcessor {
     });
   }
 
+  private async loadEmailAdapter(db: DatabaseService): Promise<TransactionalEmailPort> {
+    if (process.env.EMAIL_PROVIDER?.trim().toLowerCase() === 'resend') {
+      const key = await effectiveResendKey(db);
+      if (!key) throw new Error('Configure a Resend API key before sending email.');
+      return new ResendEmailAdapter({
+        apiKey: key, fromAddress: process.env.EMAIL_FROM_ADDRESS, fromName: process.env.EMAIL_FROM_NAME,
+        replyTo: process.env.EMAIL_REPLY_TO
+      });
+    }
+    return createConfiguredEmailAdapter();
+  }
+
   private async sendOutboxEmail(
     db: DatabaseService,
     job: OutboxJobRow,
     params: Omit<TransactionalEmailMessage, 'idempotencyKey'>
   ): Promise<void> {
-    const delivery = await this.emailAdapter.send({
+    const adapter = this.emailAdapter ?? await this.loadEmailAdapter(db);
+    const delivery = await adapter.send({
       idempotencyKey: job.idempotency_key,
       to: params.to,
       subject: params.subject,
@@ -480,7 +505,7 @@ export class OutboxWorkerProcessor {
         job.idempotency_key,
         params.to,
         params.templateName,
-        this.emailAdapter.providerName,
+        adapter.providerName,
         delivery.providerMessageId,
         delivery.status
       ]
@@ -542,10 +567,19 @@ export class OutboxWorkerProcessor {
       }
 
       try {
+        for (const field of ['invitationToken', 'verificationToken', 'resetToken']) {
+          const envelope = job.payload[field + 'Encrypted'];
+          if (typeof envelope !== 'string') continue;
+          const root = deploymentEncryptionKey();
+          if (!root) throw new Error('The email worker is missing its deployment encryption key.');
+          job.payload[field] = openDeploymentSecret(envelope, root, job.idempotency_key + ':' + field);
+        }
         const outcome = await handler(job, { orgLifecycle, db });
         await db.query(
           `UPDATE transactional_outbox
-              SET status = 'completed', processed_at = now(), last_error = NULL
+              SET status = 'completed', processed_at = now(), last_error = NULL,
+                  payload = payload - 'invitationToken' - 'resetToken'
+                    - 'invitationTokenEncrypted' - 'resetTokenEncrypted' - 'verificationTokenEncrypted'
             WHERE id = $1`,
           [job.id]
         );
@@ -556,7 +590,9 @@ export class OutboxWorkerProcessor {
         if (nextAttempts >= this.maxAttempts) {
           await db.query(
             `UPDATE transactional_outbox
-                SET status = 'failed_dead', last_error = $1
+                SET status = 'failed_dead', last_error = $1,
+                    payload = payload - 'invitationToken' - 'resetToken'
+                    - 'invitationTokenEncrypted' - 'resetTokenEncrypted' - 'verificationTokenEncrypted'
               WHERE id = $2`,
             [redactedErr, job.id]
           );

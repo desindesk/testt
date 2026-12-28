@@ -15,6 +15,7 @@ import {
   shell,
   utilityProcess
 } from 'electron';
+import { OFFICE_DESKTOP_CALLBACK_PORT } from '@cwos/api-contracts';
 import { OfflineWorkspaceLease } from '@cwos/domain';
 import {
   DesktopAuthBackendClient,
@@ -22,7 +23,7 @@ import {
   DesktopEstablishedMembership,
   DesktopEstablishedSession
 } from './auth/desktop-auth-service';
-import { APP_LINK_SCHEME, pageFromArguments, pageOfAppLink } from './app-link';
+import { APP_LINK_SCHEME, cwosPackageFromArguments, pageFromArguments, pageOfAppLink } from './app-link';
 import { outsideLink } from './outside-link';
 import { CloudAccounts } from './storage/cloud-accounts';
 import type { CloudStorageProviderKind } from './providers/cloud-oauth';
@@ -53,6 +54,7 @@ import { SourceCapabilityRegistry, isNetworkUncOrSmbPath } from './source-regist
 import { ProjectStorage } from './storage/project-storage';
 import { DesktopSyncClient } from './sync/desktop-sync-client';
 import { HttpSyncTransport } from './sync/http-sync-transport';
+import { OFFICE_INVITATION_SCHEME, officeDataDirectory, officeInvitationFromArguments, officeServerOrigin, readOfficeServer, saveOfficeServer, testOfficeServer } from './server-connection';
 import { UtilityWorkerCoordinator } from './utility/utility-runner';
 
 export * from './auth/desktop-auth-service';
@@ -69,6 +71,9 @@ export * from './sync/http-sync-transport';
 export * from './utility/utility-runner';
 
 let showPage: ((page: string) => void) | null = null;
+let showOfficeInvitation: ((invitation: NonNullable<ReturnType<typeof officeInvitationFromArguments>>) => void) | null = null;
+let pendingCwosPackagePath: string | null = null;
+let notifyCwosPackageOpened: (() => void) | null = null;
 
 /** Says which app a sign-in came from, so the person finds this computer in Active sessions. */
 const APP_AGENT = `CreativeWorkOS (${process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'Macintosh' : 'Linux'})`;
@@ -159,7 +164,11 @@ async function bootstrapDesktopApp(): Promise<void> {
     splashWindow.removeMenu();
     updateSplashStage('Starting Creative Work OS...');
 
-  const userDataDir = app.getPath('userData');
+  const installedData = app.getPath('userData');
+  const officeEdition = IS_LOCAL_DEMO_EDITION && !IS_POPULATE_EDITION;
+  const connectionFile = path.join(installedData, 'office-server.json');
+  const officeOrigin = officeEdition ? readOfficeServer(connectionFile) : null;
+  const userDataDir = officeOrigin ? officeDataDirectory(installedData, officeOrigin) : installedData;
   const dbPath = path.join(userDataDir, 'local-store', 'cwos-device.sqlite');
   // Copies for reading of the last visit. A program may still hold one while the app closes, so they go at the next start.
   const readingFolder = path.join(userDataDir, 'reading');
@@ -226,7 +235,7 @@ async function bootstrapDesktopApp(): Promise<void> {
   // Local Demo Edition: run the API and local sign-in inside the app instead of connecting to a server.
   let localDemo: EmbeddedLocalDemo | null = null;
   let studio: Awaited<ReturnType<typeof openStudio>> = null;
-  if (IS_LOCAL_DEMO_EDITION) {
+  if (IS_LOCAL_DEMO_EDITION && !officeOrigin) {
     updateSplashStage('Preparing local workspace...');
     const startHere = (dataFolder = userDataDir) => startEmbeddedLocalDemo({
         fork: (modulePath, args) =>
@@ -254,13 +263,16 @@ async function bootstrapDesktopApp(): Promise<void> {
       return;
     }
   }
-  const apiBaseUrl = studio
+  const apiBaseUrl = officeOrigin ?? (studio
     ? studio.apiUrl
     : localDemo
     ? localDemo.apiUrl
-    : (process.env.CWOS_API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
+    : (process.env.CWOS_API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, ''));
+  const requestApi: typeof fetch = officeOrigin
+    ? (input, init) => net.fetch(input instanceof URL ? input.href : input, { ...init, redirect: 'error', credentials: 'omit' })
+    : fetch;
   const desktopAuthClient: DesktopAuthBackendClient = {    async startPkce(input) {
-      const res = await fetch(`${apiBaseUrl}/v1/auth/pkce/start`, {
+      const res = await requestApi(`${apiBaseUrl}/v1/auth/pkce/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input)
@@ -271,7 +283,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       return (await res.json()) as Awaited<ReturnType<DesktopAuthBackendClient['startPkce']>>;
     },
     async completePkceCallback(input) {
-      const res = await fetch(`${apiBaseUrl}/v1/auth/pkce/callback`, {
+      const res = await requestApi(`${apiBaseUrl}/v1/auth/pkce/callback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'User-Agent': APP_AGENT },
         body: JSON.stringify(input)
@@ -282,7 +294,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       return (await res.json()) as Awaited<ReturnType<DesktopAuthBackendClient['completePkceCallback']>>;
     },
     async proveIdentity({ purpose, provider, sessionToken, ...proof }) {
-      const res = await fetch(`${apiBaseUrl}/v1/auth/${purpose === 'link' ? 'link-method' : 'reauthenticate'}`, {
+      const res = await requestApi(`${apiBaseUrl}/v1/auth/${purpose === 'link' ? 'link-method' : 'reauthenticate'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify(purpose === 'link'
@@ -294,7 +306,7 @@ async function bootstrapDesktopApp(): Promise<void> {
       return { proven: false, message: body.message ?? 'That could not be confirmed. Try again.' };
     },
     async signOut(sessionToken) {
-      await fetch(`${apiBaseUrl}/v1/auth/sign-out`, {
+      await requestApi(`${apiBaseUrl}/v1/auth/sign-out`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${sessionToken}` }
       });
@@ -303,6 +315,7 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   const syncTransport = new HttpSyncTransport({
     baseUrl: apiBaseUrl,
+    fetchImpl: requestApi,
     getSessionToken: () => desktopAuth.getActiveSessionForMainProcess()?.sessionToken ?? null
   });
   let syncClient: DesktopSyncClient | null = null;
@@ -323,7 +336,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     const sessionToken = desktopAuth.getActiveSessionForMainProcess()?.sessionToken;
     if (!sessionToken) return;
     await projectStorage.publish(async (route, body) => {
-      const res = await fetch(apiBaseUrl + route, {
+      const res = await requestApi(apiBaseUrl + route, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify(body)
@@ -337,7 +350,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     sessionToken: string
   ): Promise<DesktopEstablishedSession['activeMembership']> => {
     try {
-      const res = await fetch(`${apiBaseUrl}/v1/auth/bootstrap`, {
+      const res = await requestApi(`${apiBaseUrl}/v1/auth/bootstrap`, {
         headers: { Authorization: `Bearer ${sessionToken}` }
       });
       if (!res.ok) return null;
@@ -354,7 +367,7 @@ async function bootstrapDesktopApp(): Promise<void> {
   const askApi = async <T>(method: string, route: string, body?: unknown): Promise<T> => {
     const sessionToken = desktopAuth.getActiveSessionForMainProcess()?.sessionToken;
     if (!sessionToken) throw new Error('Nobody is signed in');
-    const res = await fetch(apiBaseUrl + route, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(4000) });
+    const res = await requestApi(apiBaseUrl + route, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(4000) });
     if (!res.ok) throw new Error(`Refused (${res.status})`);
     return (await res.json()) as T;
   };
@@ -374,7 +387,7 @@ async function bootstrapDesktopApp(): Promise<void> {
     } catch { /* The last answer stays. */ }
   };
   const windowsAccess = process.platform === 'win32'
-    ? new WindowsAccessKeeper(path.join(app.getPath('userData'), 'windows-access'), async (connectionIds) => (await askApi<{ plans: WindowsPlan[] }>('POST', '/v1/sources/windows-plans', { connectionIds })).plans)
+    ? new WindowsAccessKeeper(path.join(userDataDir, 'windows-access'), async (connectionIds) => (await askApi<{ plans: WindowsPlan[] }>('POST', '/v1/sources/windows-plans', { connectionIds })).plans)
     : undefined;
   setInterval(() => {
     if (localStore.isLocked()) return;
@@ -445,6 +458,7 @@ async function bootstrapDesktopApp(): Promise<void> {
 
   const desktopAuth = new DesktopAuthService({
     storageDirectory: keyDir,
+    loopbackCallbackPort: officeOrigin ? OFFICE_DESKTOP_CALLBACK_PORT : undefined,
     safeStorage: safeStorageAdapter,
     openExternalUrl: async (url) => {
       await shell.openExternal(url);
@@ -518,6 +532,17 @@ async function bootstrapDesktopApp(): Promise<void> {
       showItemInFolder: async (verifiedPath: string) => {
         shell.showItemInFolder(verifiedPath);
         return { shown: true };
+      },
+      consumePendingCwosPackage: async () => {
+        const filePath = pendingCwosPackagePath;
+        pendingCwosPackagePath = null;
+        if (!filePath || !/\.cwos$/i.test(filePath)) return null;
+        const stat = await fs.promises.stat(filePath).catch(() => null);
+        if (!stat || !stat.isFile() || stat.size > 48 * 1024 * 1024) {
+          throw new Error('The selected .cwos file could not be read or exceeds the supported size limit.');
+        }
+        const bytes = await fs.promises.readFile(filePath);
+        return { fileName: path.basename(filePath), packageBase64: bytes.toString('base64') };
       }
     },
     desktopAuth,
@@ -594,7 +619,7 @@ async function bootstrapDesktopApp(): Promise<void> {
                 const kinds = { work_space: 'work_space_file', project_documents: 'project_document', project_library: 'project_library_item' } as const;
                 const section = inclusion.sectionScope;
                 if (section !== 'work_space' && section !== 'project_documents' && section !== 'project_library') return null;
-                const project = await fetch(`${apiBaseUrl}/v1/projects/${encodeURIComponent(projectId)}`, { headers, redirect: 'error' });
+                const project = await requestApi(`${apiBaseUrl}/v1/projects/${encodeURIComponent(projectId)}`, { headers, redirect: 'error' });
                 if (!project.ok) return null;
                 const record = await project.json() as { orgId: string; lifecycle: string };
                 if (record.orgId !== membership.orgId || record.lifecycle === 'trashed') return null;
@@ -630,7 +655,7 @@ async function bootstrapDesktopApp(): Promise<void> {
               }
             }
             if (method === 'GET' && url.pathname === '/v1/pins' && stored.length) {
-              const response = await fetch(apiBaseUrl + url.pathname, { headers, redirect: 'error' });
+              const response = await requestApi(apiBaseUrl + url.pathname, { headers, redirect: 'error' });
               if (!response.ok) return response;
               const remote = await response.json() as { pins: unknown[] };
               const native = await Promise.all(stored.map(async (row, index) => {
@@ -650,7 +675,7 @@ async function bootstrapDesktopApp(): Promise<void> {
         // Chat's event stream and files are passed through as they are; the session stays in this process.
         const passThrough = request.method === 'GET' && /^\/v1\/(chat\/(events$|attachments\/)|exports\/[0-9a-f-]{36}\/download$)/.test(url.pathname);
         if (passThrough) headers.Accept = '*/*';
-        const response = await fetch(apiBaseUrl + url.pathname + url.search, {
+        const response = await requestApi(apiBaseUrl + url.pathname + url.search, {
           method: request.method, headers, redirect: 'error', signal: passThrough ? request.signal : undefined,
           body: request.method === 'GET' ? undefined : isUpload ? await request.arrayBuffer() : await request.text()
         });
@@ -709,8 +734,53 @@ async function bootstrapDesktopApp(): Promise<void> {
   }
   if (IS_LOCAL_DEMO_EDITION) {
     // Keep the edition visible: the page title would otherwise replace the window title.
-    mainWindow.setTitle(studio?.title ?? localDemoWindowTitle(localDemo?.webUrl ?? null));
+    mainWindow.setTitle(officeOrigin ? 'Creative Work OS · ' + officeOrigin : studio?.title ?? localDemoWindowTitle(localDemo?.webUrl ?? null));
     mainWindow.on('page-title-updated', (event) => event.preventDefault());
+  }
+
+  if (officeEdition && rendererServer) {
+    const rendererOrigin = rendererServer.origin;
+    const settingsUrl = rendererOrigin + '/?server-connection=1';
+    mainWindow.setMenu(Menu.buildFromTemplate([{
+      label: 'Server Connection',
+      click: () => { void mainWindow?.loadURL(settingsUrl); }
+    }]));
+    mainWindow.setMenuBarVisibility(true);
+    ipcMain.handle('cwos:office-connection', async (event, input: { action?: unknown; address?: unknown } | null) => {
+      const frame = event.senderFrame;
+      if (!mainWindow || !frame || frame !== mainWindow.webContents.mainFrame || frame.url !== settingsUrl) {
+        throw new Error('Open Server Connection from the application menu.');
+      }
+      if (input?.action === 'get') return { address: officeOrigin };
+      if (input?.action !== 'test' && input?.action !== 'save' && input?.action !== 'local') {
+        throw new Error('Choose a connection action.');
+      }
+      const address = input.action === 'local' ? null : officeServerOrigin(input.address);
+      if (address) await testOfficeServer(address, (input, init) => net.fetch(input, init));
+      if (input.action === 'test' || address === officeOrigin) return { address };
+
+      const answer = await dialog.showMessageBox(mainWindow, {
+        type: 'question',
+        message: address ? 'Connect to this office server?' : 'Return to the local demo?',
+        detail: address ? address + '\nCreative Work OS will restart and use the workspace for this server.' : 'Creative Work OS will restart and open the workspace stored on this computer.',
+        buttons: ['Save and Restart', 'Cancel'], defaultId: 1, cancelId: 1
+      });
+      if (answer.response !== 0) throw new Error('The server connection was not changed.');
+      saveOfficeServer(connectionFile, address);
+      app.relaunch({ args: process.argv.slice(1).filter((arg) => !arg.startsWith(OFFICE_INVITATION_SCHEME + ':')) });
+      app.quit();
+      return { address };
+    });
+    showOfficeInvitation = (invitation) => {
+      if (invitation.origin !== officeOrigin) {
+        dialog.showMessageBoxSync(mainWindow!, {
+          type: 'info', message: 'This invitation is for another server',
+          detail: 'Open it in your browser, or open Server Connection and connect to ' + invitation.origin + ' first.'
+        });
+        return;
+      }
+      void mainWindow?.loadURL(rendererOrigin + '/#invite=' + encodeURIComponent(invitation.token));
+    };
   }
 
   // Block untrusted navigations and arbitrary window.open popups
@@ -722,7 +792,7 @@ async function bootstrapDesktopApp(): Promise<void> {
   // New windows stay blocked. A link to a website, such as a video call, opens in the system browser after the person agreed.
   const trustedPlaces = new Set(['billing.stripe.com', 'checkout.stripe.com']);
   const openLink = async (link: string) => {
-    const { terms, webAddress } = await fetch(`${apiBaseUrl}/v1/auth/entry-config`).then((r) => r.json() as Promise<{ terms: { termsUrl: string | null; privacyUrl: string | null }; webAddress: string | null }>)
+    const { terms, webAddress } = await requestApi(`${apiBaseUrl}/v1/auth/entry-config`).then((r) => r.json() as Promise<{ terms: { termsUrl: string | null; privacyUrl: string | null }; webAddress: string | null }>)
       .catch(() => ({ terms: { termsUrl: null, privacyUrl: null }, webAddress: null }));
     const page = webAddress && link.startsWith(`${webAddress}/`) ? pageOfAppLink(`${APP_LINK_SCHEME}://open${new URL(link).pathname}`) : pageOfAppLink(link);
     if (page) return showPage?.(page);
@@ -750,14 +820,26 @@ async function bootstrapDesktopApp(): Promise<void> {
   });
 
   const firstPage = pageFromArguments(process.argv) ?? '/';
+  const firstCwosPackage = cwosPackageFromArguments(process.argv);
+  if (firstCwosPackage) pendingCwosPackagePath = firstCwosPackage;
+
+  notifyCwosPackageOpened = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('cwos:app:open-cwos-package');
+    }
+  };
+
   if (devRendererUrl) {
     await mainWindow.loadURL(firstPage === '/' ? devRendererUrl : new URL(firstPage, devRendererUrl).href);
   } else if (rendererServer) {
     await mainWindow.loadURL(`${rendererServer.origin}${firstPage}`);
   }
+  if (pendingCwosPackagePath) notifyCwosPackageOpened();
+  const firstInvitation = officeEdition && officeInvitationFromArguments(process.argv);
+  if (firstInvitation) showOfficeInvitation?.(firstInvitation);
 
   if (studio?.here) {
-    const { demo } = (await fetch(`${apiBaseUrl}/v1/auth/entry-config`).then((r) => r.json()).catch(() => ({}))) as { demo?: { password: string } };
+    const { demo } = (await requestApi(`${apiBaseUrl}/v1/auth/entry-config`).then((r) => r.json()).catch(() => ({}))) as { demo?: { password: string } };
     const changed = async (on: boolean) => {
       const now = desktopAuth.getActiveSessionForMainProcess();
       const membership = now ? await fetchActiveMembership(now.sessionToken) : null;
@@ -824,6 +906,19 @@ if (typeof app !== 'undefined' && process.versions.electron && require.main === 
       }
       const page = pageFromArguments(args);
       if (page) showPage?.(page);
+      const cwosPkg = cwosPackageFromArguments(args);
+      if (cwosPkg) {
+        pendingCwosPackagePath = cwosPkg;
+        notifyCwosPackageOpened?.();
+      }
+      const invitation = officeInvitationFromArguments(args);
+      if (invitation) showOfficeInvitation?.(invitation);
+    });
+    app.on('open-file', (event, filePath) => {
+      if (!/\.cwos$/i.test(filePath)) return;
+      event.preventDefault();
+      pendingCwosPackagePath = filePath;
+      notifyCwosPackageOpened?.();
     });
     void app.whenReady().then(bootstrapDesktopApp);
   }

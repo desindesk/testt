@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   DatabaseService,
   JsonWebKeyWithKid,
@@ -8,6 +8,7 @@ import {
   buildIcalendarInvite,
   createConfiguredNestApp,
   createPkceAuthorizationRequest,
+  effectiveResendKey,
   exchangeAuth0AuthorizationCode,
   signStripeWebhookPayload
 } from '@cwos/api';
@@ -597,7 +598,7 @@ describe('Adapter Protocols: Auth0 JWKS/RS256, Stripe HMAC Webhooks, OpenAI Resp
       `WITH who AS (SELECT m.id, o.display_name AS studio, a.display_name AS inviter FROM memberships m JOIN organisations o ON o.id = m.org_id JOIN accounts a ON a.id = m.account_id WHERE m.org_id = $2 LIMIT 1),
             made AS (INSERT INTO org_invitations (id, org_id, invited_email, state, invited_by_membership_id, expires_at, invite_token_hash)
                      SELECT $1, $2, 'new-architect@studio.test', 'pending', who.id, now() + interval '14 days', $3 FROM who)
-       SELECT studio, inviter FROM who`, [invitationId, orgId, crypto.randomUUID()])).rows[0]!;
+       SELECT studio, inviter FROM who`, [invitationId, orgId, crypto.createHash('sha256').update('cwos_inv_abc').digest('hex')])).rows[0]!;
     const outboxKey = `invite-test-${crypto.randomUUID()}`;
     await db.query(
       `INSERT INTO transactional_outbox (org_id, topic, idempotency_key, payload, status)
@@ -630,7 +631,7 @@ describe('Adapter Protocols: Auth0 JWKS/RS256, Stripe HMAC Webhooks, OpenAI Resp
     const invMail = dispatchedEmails.find((d) => d.idempotencyKey === outboxKey)!;
     const verMail = dispatchedEmails.find((d) => d.idempotencyKey === verifyKey)!;
     expect(invMail.payload.to).toBe('new-architect@studio.test');
-    expect(String(invMail.payload.text)).toContain('https://app.studio.test/?invite=cwos_inv_abc');
+    expect(String(invMail.payload.text)).toContain('https://app.studio.test/#invite=cwos_inv_abc');
     // The person learns who invites them, and to which studio.
     expect(invMail.payload.subject).toBe(`${studio} invited you to Creative Work OS`);
     expect(String(invMail.payload.text)).toContain(`${inviter} from ${studio}`);
@@ -643,5 +644,98 @@ describe('Adapter Protocols: Auth0 JWKS/RS256, Stripe HMAC Webhooks, OpenAI Resp
       [outboxKey]
     );
     expect(deliveryRows.rows[0]).toEqual({ status: 'sent', provider_message_id: 'msg-email-001' });
+
+    await db.query(
+      `INSERT INTO transactional_outbox (org_id, topic, idempotency_key, payload)
+       VALUES ($1, 'send_org_invitation', $2, $3::jsonb)`,
+      [orgId, 'stale-' + outboxKey, JSON.stringify({ invitationId, recipientEmail: 'wrong@studio.test', invitationToken: 'old-token' })]
+    );
+    expect((await processor.processNextBatch(db)).some((row) => row.outcome === 'skipped_revoked')).toBe(true);
+    expect(dispatchedEmails).toHaveLength(2);
+    expect((await db.query<{ payload: Record<string, unknown> }>(
+      'SELECT payload FROM transactional_outbox WHERE idempotency_key = $1', [outboxKey]
+    )).rows[0]?.payload).not.toHaveProperty('invitationToken');
+  });
+
+  it('authenticates raw Resend events and deduplicates before joining the invitation delivery ledger', async () => {
+    const key = Buffer.alloc(32, 47);
+    vi.stubEnv('RESEND_WEBHOOK_SECRET', 'whsec_' + key.toString('base64'));
+    try {
+      const invitationId = crypto.randomUUID();
+      const providerId = crypto.randomUUID();
+      const idempotencyKey = 'invite:' + invitationId;
+      await db.query(`INSERT INTO org_invitations (id, org_id, invited_email, state, expires_at, invited_by_membership_id)
+                      SELECT $1, $2, 'webhook@studio.test', 'pending', now() + interval '14 days', id
+                        FROM memberships WHERE org_id = $2 AND account_id = $3`, [invitationId, orgId, ownerAccountId]);
+      await db.query(`INSERT INTO transactional_outbox (org_id, topic, idempotency_key, payload, status)
+                      VALUES ($1, 'send_org_invitation', $2, '{}', 'completed')`, [orgId, idempotencyKey]);
+      await db.query(`INSERT INTO email_deliveries (org_id, idempotency_key, recipient_email, template_name, provider_name, provider_message_id, status)
+                      VALUES ($1, $2, 'webhook@studio.test', 'org_invitation', 'resend', $3, 'sent')`, [orgId, idempotencyKey, providerId]);
+      const eventId = 'msg_' + crypto.randomBytes(16).toString('hex');
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const body = JSON.stringify({ type: 'email.delivered', created_at: new Date().toISOString(), data: { email_id: providerId, to: ['webhook@studio.test'] } });
+      const signature = 'v1,' + crypto.createHmac('sha256', key).update(eventId + '.' + timestamp + '.' + body).digest('base64');
+      const headers = { 'content-type': 'application/json', 'svix-id': eventId, 'svix-timestamp': timestamp, 'svix-signature': signature };
+      const submit = (payload: string) => request('/v1/email/delivery/resend', { method: 'POST', body: payload, headers });
+      expect((await submit(body.replace('delivered', 'failed'))).status).toBe(400);
+      expect((await submit(body)).status).toBe(200);
+      expect((await submit(body)).status).toBe(200);
+      expect((await db.query('SELECT event_type FROM email_delivery_events WHERE provider_message_id = $1', [providerId])).rows)
+        .toEqual([{ event_type: 'delivered' }]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('gates platform email replacement by account and MFA, retaining the previous key on provider failure', async () => {
+    const session = async (subject: string, email: string, mfaAt?: string) => {
+      const now = Math.floor(Date.now() / 1000);
+      const accessToken = signRs256Jwt({
+        header: { alg: 'RS256', kid: 'cwos-rsa-2', typ: 'JWT' }, privateKey: kp2.privateKey,
+        payload: { iss: auth0Issuer, sub: subject, aud: auth0Audience, email, email_verified: true,
+          iat: now, exp: now + 600, 'https://creativeworkos.app/platform_mfa_at': mfaAt }
+      });
+      const established = await request('/v1/auth/session/establish', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bearerToken: accessToken })
+      });
+      expect(established.status).toBe(200);
+      return (await established.json<{ sessionToken: string }>()).sessionToken;
+    };
+    vi.stubEnv('CWOS_PLATFORM_ADMIN_ACCOUNT_IDS', ownerAccountId);
+    vi.stubEnv('CWOS_CONFIG_ENCRYPTION_KEY', Buffer.alloc(32, 5).toString('base64'));
+    vi.stubEnv('EMAIL_PROVIDER', 'resend');
+    vi.stubEnv('EMAIL_FROM_ADDRESS', 'admin@studio.test');
+    vi.stubEnv('CWOS_TEST_EMAIL_RECIPIENTS', 'authorised@studio.test');
+    vi.stubEnv('RESEND_API_KEY', 're_bootstrap_test_key');
+    const send = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, options) => {
+      const expected = (options?.headers as Record<string, string>).Authorization;
+      return expected === 'Bearer re_valid_fixture_key'
+        ? Response.json({ id: crypto.randomUUID() })
+        : Response.json({}, { status: 403 });
+    });
+    try {
+      const ownerMfa = await session(ownerSub, 'owner-jwks@studio.test', new Date().toISOString());
+      const ownerPasswordOnly = await session(ownerSub, 'owner-jwks@studio.test');
+      const memberMfa = await session(memberSub, 'member-jwks@studio.test', new Date().toISOString());
+      const headers = (token: string) => ({ Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' });
+      const status = (token: string) => request('/v1/platform/status', { headers: headers(token) });
+      expect((await status(ownerPasswordOnly)).status).toBe(403);
+      expect((await status(memberMfa)).status).toBe(403);
+      expect((await status(ownerMfa)).status).toBe(200);
+      const replace = (apiKey: string, revision: number, recipient = 'authorised@studio.test') => request('/v1/platform/email/replace', {
+        method: 'POST', headers: headers(ownerMfa), body: JSON.stringify({ apiKey, revision, recipient })
+      });
+      expect((await replace('re_valid_fixture_key', 0, 'outsider@studio.test')).status).toBe(403);
+      expect(send).not.toHaveBeenCalled();
+      expect((await replace('re_valid_fixture_key', 0)).status).toBe(200);
+      expect((await replace('re_invalid_fixture_key', 1)).status).toBeGreaterThanOrEqual(400);
+      expect(await effectiveResendKey(db)).toBe('re_valid_fixture_key');
+      expect(JSON.stringify(await (await status(ownerMfa)).json())).not.toContain('re_valid_fixture_key');
+      expect((await db.query("SELECT encrypted_api_key FROM deployment_email_configuration")).rows[0])
+        .not.toEqual({ encrypted_api_key: 're_valid_fixture_key' });
+    } finally {
+      send.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 });

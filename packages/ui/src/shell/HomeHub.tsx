@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import type { OrganisationLifecycle, OrganisationRole, PanelDefinition } from '@cwos/domain';
 import { usePanelLayout } from '../components/CustomPanels';
 import { SemanticBanner } from '../components/DesignSystemPrimitives';
-import { DestinationIcon, EditIcon } from '../components/Icons';
+import { BellIcon, DestinationIcon, EditIcon } from '../components/Icons';
 import { StatusPill } from '../components/InputsAndPills';
 import { AskSearchComposer } from './AskSearchComposer';
 import type { ComposerDraft } from './composerServices';
 import { CustomizeHomeDialog } from './CustomizeHome';
-import { useShortcutHints } from '../components/workspaceShortcuts';
+import { useShortcutHints, withShortcutHint } from '../components/workspaceShortcuts';
 import { Badge, Button, Tooltip } from 'antd';
 import { ProfileMenu, type ProfileMenuProps } from './ProfileMenu';
 
@@ -30,6 +30,8 @@ export interface HomeHubProps {
   /** Set while a conversation is minimized. After Close there is nothing to go back to, so it is left out. */
   onResume?: () => void;
   unreadNotifications?: number;
+  notificationsOpen?: boolean;
+  onOpenNotifications?: () => void;
   account?: Omit<ProfileMenuProps, 'compact'>;
 }
 
@@ -129,7 +131,7 @@ const HOME_SHORTCUTS: HomeShortcut[] = [
   { id: 'schedule', label: 'Schedule', defaultHidden: true },
   { id: 'meetings', label: 'Meetings', defaultHidden: true },
   { id: 'boards', label: 'Boards', defaultHidden: true },
-  { id: 'storage', label: 'Storage & Connection', adminOnly: true, defaultHidden: true },
+  { id: 'storage', label: 'Storage', adminOnly: true, defaultHidden: true },
   { id: 'notifications', label: 'Notifications', defaultHidden: true },
   { id: 'settings', label: 'Settings', defaultHidden: true },
   { id: 'help', label: 'Help & Guides', defaultHidden: true }
@@ -144,7 +146,7 @@ export const homeShortcutsFor = (role: OrganisationRole): HomeShortcut[] => HOME
  * the number of unread notifications, on the way that leads to them.
  */
 export const HomeHub: React.FC<HomeHubProps> = ({
-  role, orgName, orgLifecycle, preferredDisplayName, userDisplayName, userEmail, now, isOffline, onNavigate, onReviewSubscription, onSubmit, onResume, unreadNotifications = 0, account
+  role, orgName, orgLifecycle, preferredDisplayName, userDisplayName, userEmail, now, isOffline, onNavigate, onReviewSubscription, onSubmit, onResume, unreadNotifications = 0, notificationsOpen = false, onOpenNotifications, account
 }) => {
   useShortcutHints();
   const [clockTick, setClockTick] = useState<Date>(() => now ?? new Date());
@@ -162,9 +164,38 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   // A person who put Notifications on Home sees the number there. For everybody else the bell is behind My Work.
   const counted = shown.some(({ id }) => id === 'notifications') ? 'notifications' : 'my_work';
 
+  const badgeText = unreadNotifications > 99 ? '99+' : String(unreadNotifications);
+
   return (
     <main className="cw-home-stage" data-testid="home-workspace">
-      {account ? <div className="cw-home-account"><ProfileMenu {...account} compact /></div> : null}
+      {account || onOpenNotifications ? (
+        <div className="cw-home-account">
+          {onOpenNotifications ? (
+            <Tooltip title={notificationsOpen ? null : withShortcutHint('Notifications', 'openNotifications')}>
+              <Button
+                type="text"
+                className="cw-home-notify"
+                data-testid="home-notifications-btn"
+                aria-haspopup="dialog"
+                aria-expanded={notificationsOpen}
+                aria-label={unreadNotifications > 0 ? `Notifications (${badgeText} unread)` : 'Notifications'}
+                onClick={onOpenNotifications}
+                icon={(
+                  <Badge
+                    count={unreadNotifications}
+                    overflowCount={99}
+                    size="small"
+                    data-testid={unreadNotifications > 0 ? 'home-notifications-badge' : undefined}
+                  >
+                    <BellIcon size={18} />
+                  </Badge>
+                )}
+              />
+            </Tooltip>
+          ) : null}
+          {account ? <ProfileMenu {...account} compact /> : null}
+        </div>
+      ) : null}
       <div className="cw-home-group">
         {orgLifecycle === 'restricted' ? (
           <div data-testid="restricted-home-banner" style={{ width: '100%', maxWidth: 640 }}>

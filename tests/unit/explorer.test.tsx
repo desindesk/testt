@@ -31,9 +31,9 @@ const rows = () => [...document.querySelectorAll<HTMLElement>('[data-row]')].map
 describe('Folders of a Project', () => {
   const entries = ['', 'A', 'A/Plans', 'A/Plans/One.dwg', 'B', 'B/Plans', 'B/Plans/Two.dwg', 'B/Three.pdf'].map((path) => entry(path));
 
-  it('keeps folders of the same name under different parents apart', () => {
+  it('keeps folders of the same name under different parents apart and hides duplicate Project root (§23)', () => {
     show({ entries });
-    expect(rows()).toEqual(['id:', 'id:A', 'id:A/Plans', 'id:A/Plans/One.dwg', 'id:B', 'id:B/Plans', 'id:B/Plans/Two.dwg', 'id:B/Three.pdf']);
+    expect(rows()).toEqual(['id:A', 'id:A/Plans', 'id:A/Plans/One.dwg', 'id:B', 'id:B/Plans', 'id:B/Plans/Two.dwg', 'id:B/Three.pdf']);
     expect(screen.getAllByText('Plans')).toHaveLength(2);
     expect(folderTrail(entries, [root], 'id:B/Plans').map((step) => step.name)).toEqual(['Villa', 'B', 'Plans']);
     expect(folderTrail(entries, [root], 'gone')).toEqual([]);
@@ -41,7 +41,7 @@ describe('Folders of a Project', () => {
 
   it('folds one folder without touching what other Projects have folded', () => {
     const { all } = show({ entries, preferences: { ...prefs, expandedFolderKeys: ['other::', 'other::X'] } });
-    expect(rows()).toHaveLength(8);
+    expect(rows()).toHaveLength(7);
     fireEvent.click(screen.getByRole('button', { name: 'Collapse A' }));
     const next = vi.mocked(all.onUpdatePreferences).mock.calls[0]![0].expandedFolderKeys;
     expect(next).toEqual(['other::', 'other::X', 'c1::', 'c1::A/Plans', 'c1::B', 'c1::B/Plans']);
@@ -75,7 +75,7 @@ describe('Folders of a Project', () => {
   it('says that storage cannot be reached and keeps the list', () => {
     show({ entries, connections: [{ ...root, state: 'unavailable' }] });
     expect(screen.getByTestId('ws-storage-warning').textContent).toContain('“Villa” cannot be reached now');
-    expect(rows()).toHaveLength(8);
+    expect(rows()).toHaveLength(7);
   });
 
   it('tells apart no connection, a failed load and an empty Project', () => {
@@ -112,8 +112,8 @@ describe('Folders of a Project', () => {
     const many = [entry(''), ...Array.from({ length: 10_000 }, (_, i) => entry(`File ${i}.dwg`))];
     show({ entries: many });
     expect(rows().length).toBeLessThan(200);
-    expect(screen.getByRole('treegrid').getAttribute('aria-rowcount')).toBe('10002');
-    expect(rows().slice(1, 4)).toEqual(['id:File 0.dwg', 'id:File 1.dwg', 'id:File 2.dwg']);
+    expect(screen.getByRole('treegrid').getAttribute('aria-rowcount')).toBe('10001');
+    expect(rows().slice(0, 3)).toEqual(['id:File 0.dwg', 'id:File 1.dwg', 'id:File 2.dwg']);
   });
 });
 

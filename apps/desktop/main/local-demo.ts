@@ -24,7 +24,7 @@ export const localDemoWindowTitle = (webUrl: string | null) =>
  * (production mode, real email providers, external database, Auth0 tenant) must not leak into it.
  */
 export function localDemoServerEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
-  const blocked = /^(NODE_ENV|DATABASE_URL|WEB_ORIGIN|PORT|EMAIL_PROVIDER|EMAIL_WEBHOOK_URL|RESEND_API_KEY|POSTMARK_SERVER_TOKEN|AUTH0_.*|STRIPE_.*|OPENAI_.*)$/i;
+  const blocked = /^(NODE_ENV|DATABASE_URL|WEB_ORIGIN|PORT|CWOS_LAN_BIND_ADDRESS|CWOS_TLS_.*|CWOS_AUTH_MODE|CWOS_API_BASE_URL|CWOS_CONFIG_ENCRYPTION_KEY|CWOS_PLATFORM_ADMIN_ACCOUNT_IDS|CWOS_TEST_EMAIL_RECIPIENTS|EMAIL_.*|RESEND_.*|POSTMARK_SERVER_TOKEN|AUTH0_.*|STRIPE_.*|OPENAI_.*)$/i;
   const clean: Record<string, string> = {};
   for (const [key, value] of Object.entries(env)) {
     if (value !== undefined && !blocked.test(key)) clean[key] = value;

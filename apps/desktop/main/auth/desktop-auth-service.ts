@@ -133,6 +133,7 @@ export class DesktopAuthService {
       /** Main-process only: hydrate the device-local workspace after successful online authentication. */
       onEstablishedSession?: (session: DesktopEstablishedSession) => void | Promise<void>;
       protocolRedirectUri?: string;
+      loopbackCallbackPort?: number;
       authAttemptTtlMs?: number;
       nowMs?: () => number;
     }
@@ -262,7 +263,7 @@ export class DesktopAuthService {
 
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
-      server.listen(0, '127.0.0.1', () => resolve());
+      server.listen(this.options.loopbackCallbackPort ?? 0, '127.0.0.1', () => resolve());
     });
     this.callbackServer = server;
     const addr = server.address();

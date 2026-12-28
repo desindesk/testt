@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, Select } from 'antd';
 import { Button } from '../components/Button';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { StorageProviderIcon } from '../projects/FileParts';
 import type { StorageLocationItem, StorageOverviewData } from './StorageConnectionsPanel';
 
 export type ProjectFolderMode = 'create_new' | 'use_existing';
@@ -25,7 +26,7 @@ export function effectiveProjectFolder(value: ProjectLocationValue, overview: St
 }
 
 const PROVIDER_NAME: Record<StorageLocationItem['provider'], string> = {
-  local_disk: 'Local Disk', nas: 'Network', google_drive: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox'
+  local_disk: 'Local Disk', nas: 'NAS', google_drive: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox'
 };
 
 const joinPath = (folder: string, name: string) => {
@@ -75,10 +76,15 @@ export const ProjectLocationFields: React.FC<{
           value={value.storage}
           onChange={(storage: string) => onChange({ ...value, storage, folder: null })}
           options={[
-            { value: 'local_disk', label: 'Local Disk' },
+            { value: 'local_disk', label: <span className="cw-storage-badge"><StorageProviderIcon kind="local_disk" size={14} /> Local Disk</span> },
             ...(overview?.connections ?? []).filter((item) => !item.account).map((item) => ({
               value: item.locationId,
-              label: `${PROVIDER_NAME[item.provider]}: ${item.name}${item.state === 'connected' ? '' : item.state === 'read_only' ? ' (read-only)' : ' (not reachable)'}`,
+              label: (
+                <span className="cw-storage-badge">
+                  <StorageProviderIcon kind={item.provider} size={14} />
+                  {PROVIDER_NAME[item.provider]}: {item.name}{item.state === 'connected' ? '' : item.state === 'read_only' ? ' (read-only)' : ' (not reachable)'}
+                </span>
+              ),
               disabled: item.state !== 'connected'
             }))
           ]}

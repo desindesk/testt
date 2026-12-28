@@ -5,6 +5,7 @@ import { Button } from '../components/Button';
 import { formatDate, formatTime, localDateTime } from '../components/dateTime';
 import { SemanticBanner, StatusTag } from '../components/DesignSystemPrimitives';
 import { PopoverMenu } from '../components/Overlays';
+import { DeleteIcon } from '../components/Icons';
 import { SidePanel } from '../components/SidePanel';
 import { showToast } from '../components/Toast';
 import { ItemSupport } from './ItemSupport';
@@ -113,20 +114,20 @@ export function removalActions(item: ScheduleItemSummary, actions: ScheduleItemA
       run: async (scope) => { await actions.cancel(item.id, scope); done('cancel'); }
     },
     trash: {
-      ...base, title: `Delete ${item.title}?`, confirmLabel: 'Delete',
-      consequence: `You can restore it from Trash for 30 days. Linked files stay where they are.${invited && item.status !== 'cancelled' ? ' To tell the people you invited, cancel it and send first.' : ''}`,
-      run: async (scope) => { await actions.trash(item.id, scope); done('trash'); }
+      ...base, title: `Move “${item.title}” to Trash?`, confirmLabel: 'Confirm',
+      consequence: `This ${noun} will remain in Trash for 30 days before permanent deletion. Linked files in your storage will remain untouched.${invited && item.status !== 'cancelled' ? ' To tell the people you invited, cancel it and send first.' : ''}`,
+      run: async (scope) => {
+        await actions.trash(item.id, scope);
+        done('trash');
+        showToast(`“${item.title}” moved to Trash`, () => actions.restore(item.id).catch(() => showToast('It could not be restored. It is in Trash.')));
+      }
     }
   };
 }
 
-/** Deletes at once with Undo. A repeating item, or one other people were invited to, still asks first. */
-export function deleteScheduleItem(item: ScheduleItemSummary, actions: ScheduleItemActions, onAsk: (action: PendingAction) => void, ask: PendingAction, onDone: () => void, onError: (cause: unknown) => void) {
-  if (repeats(item) || item.participants.some((p) => p.invitationState === 'sent')) return onAsk(ask);
-  actions.trash(item.id, 'this').then(() => {
-    onDone();
-    showToast(`“${item.title}” moved to Trash`, () => actions.restore(item.id).catch(() => showToast('It could not be restored. It is in Trash.')));
-  }, onError);
+/** Always asks for confirmation before deleting an Event or Meeting, and offers Undo afterwards. */
+export function deleteScheduleItem(_item: ScheduleItemSummary, _actions: ScheduleItemActions, onAsk: (action: PendingAction) => void, ask: PendingAction, _onDone: () => void, _onError: (cause: unknown) => void) {
+  return onAsk(ask);
 }
 
 /** The panel for an existing Event or Meeting (UX §25.3). */
@@ -156,8 +157,8 @@ export const ScheduleItemDetails: React.FC<{
         { id: 'board', label: 'Add to Board', onSelect: onAddToBoard },
         ...(may.canTakeOverOrganiser ? [{ id: 'organiser', label: 'Become organiser', onSelect: () => void actions.takeOver(item.id).catch(fail('You could not become the organiser.')) }] : []),
         ...(may.canConvertToMeeting && item.status !== 'cancelled' ? [{ id: 'convert', label: 'Convert to meeting', onSelect: () => void actions.convertToMeeting(item.id).then(onConverted, fail('It could not be converted.')) }] : []),
-        ...(may.canCancel && item.status !== 'cancelled' ? [{ id: 'cancel', label: `Cancel ${item.itemKind === 'meeting' ? 'Meeting' : 'Event'}`, onSelect: () => onAsk(removal.cancel) }] : []),
-        ...(may.canDelete ? [{ id: 'delete', label: 'Delete', onSelect: () => deleteScheduleItem(item, actions, onAsk, removal.trash, onClose, fail('It could not be deleted.')) }] : [])
+        ...(may.canCancel && item.status !== 'cancelled' ? [{ id: 'cancel', label: `Cancel ${item.itemKind === 'meeting' ? 'Meeting' : 'Event'}`, danger: true, onSelect: () => onAsk(removal.cancel) }] : []),
+        ...(may.canDelete ? [{ id: 'delete', label: 'Delete', danger: true, icon: <DeleteIcon size={14} />, onSelect: () => deleteScheduleItem(item, actions, onAsk, removal.trash, onClose, fail('It could not be deleted.')) }] : [])
       ]} />
     )}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>

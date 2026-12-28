@@ -30,7 +30,7 @@ const isId = (value: string | undefined) => (value && new RegExp(`^${ID}$`, 'i')
 
 const PROJECT_PATHS: Record<ProjectDestination, string> = {
   work_space: 'work-space', about: 'about', notes: 'notes', documents: 'documents', project_tasks: 'tasks',
-  project_schedule: 'schedule', project_meetings: 'meetings', project_library: 'library', team: 'team', contacts: 'contacts'
+  project_schedule: 'schedule', project_meetings: 'meetings', project_library: 'library', team: 'team', contacts: 'contacts', settings: 'settings'
 };
 /** The longer names of older links still open the right place. About, Notes and Documents are parts of Overview. */
 const OLD_PROJECT_PATHS: Record<string, ProjectDestination> = {

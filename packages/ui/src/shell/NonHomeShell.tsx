@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   DestinationIcon,
   CloseIcon,
-  More,
   QuickAccessObjectIcon
 } from '../components/Icons';
 import { AskSearchComposer } from './AskSearchComposer';
@@ -308,7 +307,10 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps & { rail: boolean }> = (
                   <Button type="text" title={pin.label} aria-label={rail ? pin.label : undefined} className="cw-sidebar-pin-btn" aria-current={isPinActive ? 'page' : undefined} onClick={() => {
                       onOpenQuickAccessItem?.(pin);
                     }} onKeyDown={(e) => {
-                      if (e.altKey && e.key === 'ArrowUp') {
+                      if ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') {
+                        e.preventDefault();
+                        setOpenMenuPinId(pin.id);
+                      } else if (e.altKey && e.key === 'ArrowUp') {
                         e.preventDefault();
                         movePinByDelta(pin.id, -1);
                       } else if (e.altKey && e.key === 'ArrowDown') {
@@ -337,12 +339,6 @@ export const MyWorkSidebar: React.FC<MyWorkSidebarProps & { rail: boolean }> = (
                   </Button>
 
                   <div className="cw-sidebar-qa-actions">
-                    <Button type="text" className="cw-qa-more" aria-label={`More actions for ${pin.label}`} aria-haspopup="menu" aria-expanded={menuOpen} data-testid={`quick-access-menu-btn-${pin.targetId}`} onClick={(e) => {
-                        e.stopPropagation();
-                        setOpenMenuPinId((prev) => (prev === pin.id ? null : pin.id));
-                      }} style={{ flexShrink: 0 }}>
-                      <More size={14} />
-                    </Button>
                     <PinToggle
                       pinned
                       size={14}

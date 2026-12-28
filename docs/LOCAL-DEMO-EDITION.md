@@ -2,6 +2,8 @@
 
 A single Windows app with everything built in: the real API, a database saved on this computer, and a simple local sign-in. No separate server, no environment variables, no internet account.
 
+For real office collaboration, use **Server Connection** in the Local Demo installer to connect to a separately configured HTTPS CWOS server. The office server uses PostgreSQL and Auth0. Follow the [Windows server setup](lan-office/03-WINDOWS-LAN-SERVER-SETUP.md) and the [employee installation guide](lan-office/04-EMPLOYEE-INSTALLATION-GUIDE.md).
+
 > **Not for production or real client data.** It runs on one computer only and has no syncing between people. Anyone using the computer can sign in, because the local sign-in has no password check on the "Continue with Google / Microsoft" path. The standard build (with Auth0 and a real server) is unchanged and remains the release path.
 
 ## Install and run

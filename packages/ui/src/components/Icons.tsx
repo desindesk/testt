@@ -3,7 +3,16 @@
  */
 import {
   AppleFilled,
+  ApartmentOutlined,
   AppstoreOutlined,
+  FolderAddOutlined,
+  FolderOpenOutlined,
+  HistoryOutlined,
+  InboxOutlined,
+  SortAscendingOutlined,
+  SortDescendingOutlined,
+  SubnodeOutlined,
+  UsbOutlined,
   LockOutlined,
   UsergroupAddOutlined,
   ArrowDownOutlined,
@@ -194,6 +203,17 @@ export const AttachIcon = wrap(PaperClipOutlined, 18);
 export const EmojiIcon = wrap(SmileOutlined, 18);
 export const ChatIcon = wrap(MessageOutlined, 18);
 export const StorageIcon = wrap(HddOutlined, 18);
+export const ExternalDriveIcon = wrap(UsbOutlined, 16);
+export const CloudStorageIcon = wrap(CloudOutlined, 16);
+export const ArchiveIcon = wrap(InboxOutlined, 16);
+export const OpenFolderIcon = wrap(FolderOpenOutlined, 14);
+export const AddSubsectionIcon = wrap(FolderAddOutlined, 14);
+export const SectionIcon = wrap(ApartmentOutlined, 15);
+export const SubsectionIcon = wrap(SubnodeOutlined, 14);
+export const RestoreRecordIcon = wrap(HistoryOutlined, 14);
+export const SortAscIcon = wrap(SortAscendingOutlined, 14);
+export const SortDescIcon = wrap(SortDescendingOutlined, 14);
+export const SettingsIcon = wrap(SettingOutlined, 16);
 export const ComputerIcon = wrap(DesktopOutlined, 20);
 export const NetworkIcon = wrap(ClusterOutlined, 20);
 export const GoogleIcon = wrap(GoogleOutlined, 20);

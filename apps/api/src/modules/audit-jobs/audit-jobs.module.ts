@@ -1,6 +1,7 @@
 import { Injectable, Module } from '@nestjs/common';
 import { SqlExecutor } from '@cwos/database';
 import { DatabaseService } from '../../common/database/database.service';
+import { deploymentEncryptionKey, sealDeploymentSecret } from '../../common/config/deployment-secrets';
 
 export interface AppendAuditEventInput {
   orgId: string;
@@ -40,11 +41,20 @@ export class AuditJobsService {
   }
 
   async enqueueOutbox(tx: Pick<SqlExecutor, 'query'>, input: EnqueueOutboxJobInput): Promise<void> {
+    const payload = { ...input.payload };
+    const key = deploymentEncryptionKey();
+    for (const field of ['invitationToken', 'verificationToken', 'resetToken']) {
+      const value = payload[field];
+      if (typeof value === 'string' && key) {
+        payload[field + 'Encrypted'] = sealDeploymentSecret(value, key, input.idempotencyKey + ':' + field);
+        delete payload[field];
+      }
+    }
     await tx.query(
       `INSERT INTO transactional_outbox (org_id, topic, idempotency_key, payload, status)
        VALUES ($1, $2, $3, $4::jsonb, 'pending')
        ON CONFLICT (idempotency_key) DO NOTHING`,
-      [input.orgId ?? null, input.topic, input.idempotencyKey, JSON.stringify(input.payload)]
+      [input.orgId ?? null, input.topic, input.idempotencyKey, JSON.stringify(payload)]
     );
   }
 

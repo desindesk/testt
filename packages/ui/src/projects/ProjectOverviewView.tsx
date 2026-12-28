@@ -17,7 +17,7 @@ import {
   stripRichTextToPlainText
 } from '@cwos/domain';
 import { useMenuDismissal } from '../components/useTemporaryOverlay';
-import { ArrowLeft, ChevronDown, FileIcon, FileTextOutlinedIcon } from '../components/Icons';
+import { ArrowLeft, ChevronDown, DeleteIcon, FileIcon, FileTextOutlinedIcon } from '../components/Icons';
 import { FolderMark } from '../explorer/Explorer';
 import { changedWords, formatDate as formatSubduedDate } from '../components/dateTime';
 import { EmptyState } from '../components/DesignSystemPrimitives';
@@ -198,6 +198,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
   const [addingCategoryInEditor, setAddingCategoryInEditor] = useState(false);
   const [renamingCategory, setRenamingCategory] = useState<{ id: string; name: string } | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<OverviewNoteCategoryItem | null>(null);
+  const [deletingNote, setDeletingNote] = useState<{ id: string; title: string; closeEditor?: boolean } | null>(null);
 
   // Derived lists
   const manual = preferences.sortBy === 'manual';
@@ -525,18 +526,18 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
     setDeletingCategory(null);
   };
 
-  const handleConfirmDeleteNote = async () => {
+  const handleConfirmDeleteNote = () => {
     if (!activeNoteId || !isExistingNote) {
       return;
     }
-    await deleteNote(activeNoteId, editorTitle);
-    onOpenNote(null);
+    setDeletingNote({ id: activeNoteId, title: editorTitle, closeEditor: true });
   };
-  /** Trash keeps a Note for 30 days, so deleting offers Undo instead of a question. */
-  const deleteNote = async (noteId: string, title: string) => {
+  const deleteNote = async (noteId: string, title: string, closeEditor = false) => {
     if (noteAutosaveTimerRef.current) clearTimeout(noteAutosaveTimerRef.current);
     try {
       await onTrashNote(noteId);
+      setDeletingNote(null);
+      if (closeEditor) onOpenNote(null);
       showToast(`“${title || 'Note'}” moved to Trash`, () => onRestoreNote(noteId).catch(() => showToast('The Note could not be restored. It is in Trash.')));
     } catch { showToast('The Note could not be deleted. Try again.'); }
   };
@@ -897,6 +898,15 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
         </Dialog>
 
         {/* Delete Note confirmation */}
+        <ConfirmDialog
+          open={Boolean(deletingNote)}
+          title={deletingNote ? `Move “${deletingNote.title || 'Untitled Note'}” to Trash?` : 'Move Note to Trash?'}
+          consequence="This Note will remain in Trash for 30 days before permanent deletion. Linked files in your storage will remain untouched."
+          confirmLabel="Confirm"
+          destructive
+          onCancel={() => setDeletingNote(null)}
+          onConfirm={() => deletingNote ? deleteNote(deletingNote.id, deletingNote.title, deletingNote.closeEditor) : undefined}
+        />
       </div>
     );
   }
@@ -912,15 +922,15 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
       >
         {renderConflictsPanel()}
         <PageHead level={2} title={showingRecentlyDeleted ? 'Trash' : 'Notes'} note={showingRecentlyDeleted ? 'Deleted Notes stay here for 30 days.' : null} about={showingRecentlyDeleted ? undefined : 'notes'}
-          tools={showingRecentlyDeleted ? (
+          primaryAction={showingRecentlyDeleted ? (
             <Button variant="secondary" onClick={() => setShowingRecentlyDeleted(false)}><ArrowLeft size={14} /> Notes</Button>
-          ) : (
+          ) : canEdit ? (
+            <Button variant="primary" data-testid="notes-list-new-note-btn" title={workspaceShortcutLabel('createNote')} onClick={openNewNoteEditor}>
+              + New Note
+            </Button>
+          ) : null}
+          secondaryTools={showingRecentlyDeleted ? undefined : (
             <>
-              {canEdit ? (
-                <Button variant="primary" data-testid="notes-list-new-note-btn" title={workspaceShortcutLabel('createNote')} onClick={openNewNoteEditor}>
-                  + New Note
-                </Button>
-              ) : null}
             {/* Categories menu */}
             <div ref={categoryMenuRef} style={{ position: 'relative' }}>
               <Button
@@ -1290,7 +1300,7 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
                         <PopoverMenu triggerLabel="⋯" inRow ariaLabel={`Actions for ${note.title}`} items={[
                           ...pinItem({ kind: 'project_note', id: note.id, projectId, label: note.title }),
                           ...(!canEdit ? [] : [{ id: 'keep', label: isKept('note', note.id) ? 'Remove from top' : 'Keep at top', onSelect: () => onToggleKept({ kind: 'note', id: note.id }, !isKept('note', note.id)) },
-                          { id: 'delete', label: 'Delete Note', onSelect: () => void deleteNote(note.id, note.title) }])
+                          { id: 'delete', label: 'Delete Note', danger: true, icon: <DeleteIcon size={14} />, onSelect: () => setDeletingNote({ id: note.id, title: note.title }) }])
                         ]} />
                       ) : null}</td>
                     </tr>
@@ -1313,7 +1323,17 @@ export const ProjectOverviewView: React.FC<ProjectOverviewViewProps> = ({
           confirmLabel="Delete Category"
           destructive
           onCancel={() => setDeletingCategory(null)}
-          onConfirm={() => void handleConfirmDeleteCategory()}
+          onConfirm={() => handleConfirmDeleteCategory()}
+        />
+
+        <ConfirmDialog
+          open={Boolean(deletingNote)}
+          title={deletingNote ? `Move “${deletingNote.title || 'Untitled Note'}” to Trash?` : 'Move Note to Trash?'}
+          consequence="This Note will remain in Trash for 30 days before permanent deletion. Linked files in your storage will remain untouched."
+          confirmLabel="Confirm"
+          destructive
+          onCancel={() => setDeletingNote(null)}
+          onConfirm={() => deletingNote ? deleteNote(deletingNote.id, deletingNote.title, deletingNote.closeEditor) : undefined}
         />
       </div>
     );

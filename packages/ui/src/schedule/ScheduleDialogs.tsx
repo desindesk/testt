@@ -45,12 +45,13 @@ export const ScheduleActionDialog: React.FC<{ action: PendingAction | null; onCl
         ) : null}
         {error ? <SemanticBanner tone="error" announce title={error} /> : null}
         <div style={footer}>
-          <Button variant="secondary" onClick={onClose}>{action.destructive ? 'Keep' : 'Cancel'}</Button>
-          <Button variant={action.destructive ? 'danger' : 'primary'} disabled={busy} onClick={() => {
+          <Button variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button variant={action.destructive ? 'danger' : 'primary'} loading={busy} disabled={busy} onClick={() => {
+            if (busy) return;
             setBusy(true);
             setError(null);
             action.run(action.repeating ? scope : 'this').then(onClose, (cause: unknown) => { setBusy(false); setError(messageOf(cause, 'That did not work. Try again.')); });
-          }}>{action.confirmLabel}</Button>
+          }}>{action.destructive ? 'Confirm' : action.confirmLabel}</Button>
         </div>
       </div>
     </Dialog>

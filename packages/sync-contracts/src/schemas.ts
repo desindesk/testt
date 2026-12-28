@@ -187,6 +187,7 @@ export const SyncBootstrapResponseSchema = z.object({
         id: z.string().uuid(),
         orgId: z.string().uuid(),
         sectionId: z.string().uuid(),
+        parentSubsectionId: z.string().uuid().nullable().optional(),
         name: z.string(),
         sortOrder: z.number().int(),
         rowRevision: z.number().int().positive()

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Alert, Breadcrumb, Checkbox, Input, Select, Tooltip, Tree, type InputRef, type TreeDataNode } from 'antd';
 import { fileTypeOf } from '@cwos/domain';
 import { Button } from '../components/Button';
-import { CloseIcon, FolderIcon, LockIcon, SearchIcon } from '../components/Icons';
+import { CloseIcon, CloudStorageIcon, ComputerIcon, DropboxIcon, ExternalDriveIcon, FolderIcon, GoogleIcon, LockIcon, NetworkIcon, OneDriveIcon, SearchIcon, StorageIcon } from '../components/Icons';
 import { WindowsAccessSwitch } from './FolderAccess';
 import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { formatDateTime } from '../components/dateTime';
@@ -12,7 +12,59 @@ import { useTemporaryOverlay } from '../components/useTemporaryOverlay';
 
 /** Shared by Work Space, Documents, Project Library and Library, so files behave the same in each (UX-103 to 111). */
 export const STORAGE_NAMES: Record<string, string> = {
-  local_fs: 'Local Disk', nas_smb: 'Network', google_drive: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox'
+  local_fs: 'Local Disk',
+  local_disk: 'Local Disk',
+  nas_smb: 'NAS',
+  nas: 'NAS',
+  network_folder: 'Network Folder',
+  cloud: 'Cloud Storage',
+  google_drive: 'Google Drive',
+  onedrive: 'OneDrive',
+  dropbox: 'Dropbox',
+  external_drive: 'External Drive'
+};
+
+export const StorageProviderIcon: React.FC<{ kind: string; size?: number }> = ({ kind, size = 14 }) => {
+  switch (kind) {
+    case 'local_fs':
+    case 'local_disk':
+      return <ComputerIcon size={size} />;
+    case 'nas_smb':
+    case 'nas':
+    case 'network_folder':
+      return <NetworkIcon size={size} />;
+    case 'google_drive':
+      return <GoogleIcon size={size} />;
+    case 'onedrive':
+      return <OneDriveIcon size={size} />;
+    case 'dropbox':
+      return <DropboxIcon size={size} />;
+    case 'cloud':
+      return <CloudStorageIcon size={size} />;
+    case 'external_drive':
+      return <ExternalDriveIcon size={size} />;
+    default:
+      return <StorageIcon size={size} />;
+  }
+};
+
+export const StorageProviderBadge: React.FC<{
+  kind: string;
+  label?: string;
+  size?: number;
+  tooltip?: string;
+  ready?: boolean;
+}> = ({ kind, label, size = 14, tooltip, ready = true }) => {
+  const text = label ?? STORAGE_NAMES[kind] ?? kind;
+  const tip = tooltip ?? `${text}${ready ? '' : ' (currently unavailable)'}`;
+  return (
+    <Tooltip title={tip}>
+      <span className="cw-storage-badge" data-storage-kind={kind} data-storage-ready={ready ? 'true' : 'false'}>
+        <StorageProviderIcon kind={kind} size={size} />
+        <span>{text}</span>
+      </span>
+    </Tooltip>
+  );
 };
 const STATE_NAMES: Record<string, string> = { connected: 'Connected', disconnected: 'Disconnected', reauth_required: 'Sign in again', unavailable: 'Cannot be reached' };
 
@@ -224,23 +276,88 @@ export const FileProblems: React.FC<{ message?: string | null; failures?: { tota
     </div>
   ) : null;
 
-export const NewFolderDialog: React.FC<{ places: FilePlace[]; parent?: FilePlace | null; onCreate: (parent: FilePlace, name: string) => Promise<void>; onPickElsewhere?: (name: string) => Promise<void>; onClose: () => void }> = ({ places, parent, onCreate, onPickElsewhere, onClose }) => {
+export function validateNewFolderName(raw: string): string | null {
+  const name = raw.trim();
+  if (!name) return 'Enter a folder name.';
+  if (name.length > 120) return 'Folder name is too long.';
+  if (/[<>:"/\\|?*]/.test(name) || [...name].some((c) => c.charCodeAt(0) < 32)) {
+    return 'Folder names cannot contain / \\ : * ? " < > | characters.';
+  }
+  if (/[. ]$/.test(name) || /^\.+$/.test(name)) {
+    return 'Folder names cannot end with a dot or space.';
+  }
+  return null;
+}
+
+export const NewFolderDialog: React.FC<{
+  places: FilePlace[];
+  parent?: FilePlace | null;
+  sourcePathByConnection?: ReadonlyMap<string, { providerKind: string; label?: string | null; displayName: string }>;
+  onCreate: (parent: FilePlace, name: string) => Promise<void>;
+  onPickElsewhere?: (name: string) => Promise<void>;
+  onClose: () => void;
+}> = ({ places, parent, sourcePathByConnection, onCreate, onPickElsewhere, onClose }) => {
   const [name, setName] = useState('');
-  const [target, setTarget] = useState(parent ? placeKey(parent) : places[0] ? placeKey(places[0]) : '');
+  const [target, setTarget] = useState(parent ? placeKey(parent) : places.length === 1 ? placeKey(places[0]!) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const place = parent ?? places.find((p) => placeKey(p) === target);
-  const run = (work: Promise<void>) => { setBusy(true); setError(''); work.then(onClose, (cause: unknown) => setError(cause instanceof Error ? cause.message : 'The folder could not be made. Try again.')).finally(() => setBusy(false)); };
+  const nameProblem = name ? validateNewFolderName(name) : null;
+  const connInfo = place ? sourcePathByConnection?.get(place.connectionId) : undefined;
+  const previewPath = place
+    ? [connInfo?.label ?? connInfo?.displayName ?? place.name, place.path, name.trim()].filter(Boolean).join(connInfo?.label?.includes('\\') ? '\\' : '/')
+    : null;
+
+  const run = (work: Promise<void>) => {
+    setBusy(true);
+    setError('');
+    work.then(onClose, (cause: unknown) => setError(cause instanceof Error ? cause.message : 'The folder could not be made. Try again.')).finally(() => setBusy(false));
+  };
   return (
     <Dialog open title={parent ? `New Folder in “${parent.name}”` : 'New Folder'} onClose={() => { if (!busy) onClose(); }}>
-      <form style={{ display: 'contents' }} onSubmit={(event) => { event.preventDefault(); if (name.trim() && place) run(onCreate(place, name.trim())); }}>
-        <label className="cw-field"><span>Name</span><Input autoFocus aria-label="Folder name" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        {!parent && places.length ? <FolderTree places={places} value={target} onChange={setTarget} /> : null}
-        {error ? <p role="alert" className="cw-error-text">{error}</p> : null}
+      <form
+        data-testid="new-folder-dialog"
+        style={{ display: 'contents' }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const problem = validateNewFolderName(name);
+          if (problem) { setError(problem); return; }
+          if (!place) { setError('Choose a destination folder first.'); return; }
+          run(onCreate(place, name.trim()));
+        }}
+      >
+        <label className="cw-field">
+          <span>Folder name</span>
+          <Input autoFocus aria-label="Folder name" placeholder="e.g. Design Development" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} />
+        </label>
+        {!parent ? (
+          <div className="cw-field">
+            <span>Location</span>
+            {places.length ? (
+              <FolderTree places={places} value={target} onChange={(k) => { setTarget(k); setError(''); }} />
+            ) : (
+              <p className="cw-note" style={{ margin: 0 }}>No registered storage folder is open yet. Choose a physical location on your storage.</p>
+            )}
+          </div>
+        ) : null}
+        {previewPath ? (
+          <div style={{ fontSize: 12, color: 'var(--cw-text-secondary)', overflowWrap: 'anywhere' }} data-testid="new-folder-destination-preview">
+            <strong>Destination:</strong> {previewPath}
+          </div>
+        ) : null}
+        {error || nameProblem ? <p role="alert" className="cw-error-text">{error || nameProblem}</p> : null}
         <div className="cw-dialog-actions">
-          {!parent && onPickElsewhere ? <Button disabled={!name.trim() || busy} onClick={() => run(onPickElsewhere(name.trim()))}>Choose another place…</Button> : null}
+          {!parent && onPickElsewhere ? (
+            <Button disabled={!name.trim() || Boolean(nameProblem) || busy} onClick={() => run(onPickElsewhere(name.trim()))}>
+              Choose Location…
+            </Button>
+          ) : null}
           <Button disabled={busy} onClick={onClose}>Cancel</Button>
-          {place ? <Button type="submit" variant="primary" disabled={!name.trim() || busy}>{parent ? 'Create Folder' : `Create in ${place.name}`}</Button> : null}
+          {place ? (
+            <Button type="submit" variant="primary" loading={busy} data-testid="new-folder-create-btn" disabled={!name.trim() || Boolean(nameProblem) || busy}>
+              Create
+            </Button>
+          ) : null}
         </div>
       </form>
     </Dialog>
@@ -312,9 +429,9 @@ export const RenameDialog: React.FC<{ name: string; onRename: (next: string) => 
 };
 
 /** The one file action that cannot be undone here, so it is red and asks first (UX-152). */
-export const DeleteFileDialog: React.FC<{ file: { displayName: string; isDirectory: boolean } | null; onCancel: () => void; onConfirm: () => void }> = ({ file, onCancel, onConfirm }) => (
-  <ConfirmDialog open={Boolean(file)} title={`Delete “${file?.displayName ?? ''}” from Storage?`} destructive confirmLabel="Delete from Storage" onCancel={onCancel} onConfirm={onConfirm}
-    consequence={`This deletes the real ${file?.isDirectory ? 'folder and everything in it' : 'file'} from your storage. It goes to the Trash or Recycle Bin of that storage where there is one. Other places in Creative Work OS that show it lose it too. You cannot undo this here.`} />
+export const DeleteFileDialog: React.FC<{ file: { displayName: string; isDirectory: boolean } | null; onCancel: () => void; onConfirm: () => void | Promise<void> }> = ({ file, onCancel, onConfirm }) => (
+  <ConfirmDialog open={Boolean(file)} title={`Delete “${file?.displayName ?? ''}” from Storage?`} destructive confirmLabel="Confirm" onCancel={onCancel} onConfirm={onConfirm}
+    consequence={`This deletes the real ${file?.isDirectory ? 'folder and everything in it' : 'file'} from your storage. It goes to the Trash or Recycle Bin of that storage where there is one. Other places in Creative Work OS that show it lose it too. This operation cannot be undone from Creative Work OS.`} />
 );
 
 export const LocateDialog: React.FC<{ name: string; onLocate: (replace: boolean) => Promise<void>; onClose: () => void }> = ({ name, onLocate, onClose }) => {

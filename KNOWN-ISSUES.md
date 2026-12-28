@@ -191,3 +191,15 @@ Full list: [REMAINING-ISSUES.md](audit-output/CWOS-EXPLORER-REDESIGN/REMAINING-I
 - **A file moved in Explorer into a limited folder** can keep its old permissions for up to an hour, until the app goes over the whole folder again. The app has to be open on the computer that turned it on.
 - **Windows accounts have to be known to that computer.** On a NAS or another server the accounts of a domain work; local accounts of another computer do not.
 - **Folders in OneDrive, Dropbox or Google Drive** cannot be limited in Windows, because their service decides who gets them. The app itself still hides a limited folder.
+
+## Office deployment verification
+
+- The included Windows installer can use a separately configured CWOS HTTPS server. A physical LAN, office identity and email provider, and real shared storage have not been verified for this change.
+- The standalone embedded demo still uses one computer. Office data uses a separate server and a per-server desktop profile.
+
+
+## Projects Page, Sections, Trash, Project Settings, `.cwos` Export & File Navigation Refinement · 2026-12-28
+
+- **Windows OS Explorer `.cwos` double-click shell association (PARTIAL):** `electron-builder*.yml` registers `.cwos` `fileAssociations`, `cwosPackageFromArguments()` is verified via native test, and `npm run package:desktop -- --dir` built `apps/desktop/release/win-unpacked/Creative Work OS.exe`. Live OS Explorer double-click launch via an installed signed NSIS installer requires Product Owner manual acceptance on Windows.
+- **`.cwos` offline opening:** Server-custodied key derivation (`POST /v1/exports/cwos/inspect`) enforces live Organisation & Project access revocation and requires an authenticated online session; offline `.cwos` opening is intentionally unsupported without a future per-device key-wrapping phase.
+- **Pre-existing unrelated integration auth failures:** 5 auth/reauthentication tests in `tests/integration/account-security-and-export.test.ts` fail due to pre-existing uncommitted identity edits already present before this task (the export & conversation tests in the same file pass).

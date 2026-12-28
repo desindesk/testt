@@ -12,9 +12,9 @@ import { MoveHandle } from '../components/CustomPanels';
 import { useItemDrag } from '../components/useItemDrag';
 import { Button } from '../components/Button';
 import { ListStatus, type ListLoadState } from '../components/Loading';
-import { Dialog, PopoverMenu } from '../components/Overlays';
+import { ConfirmDialog, Dialog, PopoverMenu } from '../components/Overlays';
 import { showToast } from '../components/Toast';
-import { BoardsIcon, LockIcon, MeetingsIcon } from '../components/Icons';
+import { BoardsIcon, DeleteIcon, LockIcon, MeetingsIcon } from '../components/Icons';
 import { changedWords } from '../components/dateTime';
 import { BoardPicture } from './BoardPicture';
 import { ContextualState } from '../components/StructureAndForms';
@@ -76,6 +76,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
   const [query, setQuery] = useState('');
   const [searchHits, setSearchHits] = useState<VisualBoardSearchHit[] | null>(null);
   const [creating, setCreating] = useState(false);
+  const [deletingBoard, setDeletingBoard] = useState<VisualBoardMeta | null>(null);
   const openNewBoard = () => setNewOpen(true);
   useWorkspaceShortcut('createBoard', !isRestricted && !newOpen && !trashOpen && !templatesOpen, openNewBoard);
 
@@ -147,19 +148,21 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
   return (
     <section data-testid="visual-boards-home" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cw-space-3)' }}>
       <PageHead title="Boards" about="boards"
-        tools={<>
-          {!isRestricted ? (
-            <>
-              <Button variant="primary" data-testid="boards-new-btn" title={workspaceShortcutLabel('createBoard')} onClick={openNewBoard}>
-                + New Board
-              </Button>
+        primaryAction={!isRestricted ? (
+          <Button variant="primary" data-testid="boards-new-btn" title={workspaceShortcutLabel('createBoard')} onClick={openNewBoard}>
+            + New Board
+          </Button>
+        ) : null}
+        secondaryTools={(!isRestricted || onLoadTrashedBoards) ? (
+          <>
+            {!isRestricted ? (
               <Button variant="secondary" data-testid="boards-templates-btn" onClick={() => setTemplatesOpen(true)}>
                 Templates
               </Button>
-            </>
-          ) : null}
-          {onLoadTrashedBoards ? <TrashButton onClick={() => { setTrashOpen(true); void onLoadTrashedBoards().then(setTrashed); }} /> : null}
-        </>} />
+            ) : null}
+            {onLoadTrashedBoards ? <TrashButton onClick={() => { setTrashOpen(true); void onLoadTrashedBoards().then(setTrashed); }} /> : null}
+          </>
+        ) : undefined} />
 
       {/* Live Search Results */}
       {searchHits !== null ? (
@@ -226,7 +229,7 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
                     ...subBoards.map((sb) => ({ id: sb.id, label: `Open ${sb.name}`, icon: <BoardsIcon size={14} />, onSelect: () => onOpenBoard(sb.id) })),
                     ...(!isRestricted && b.accessLevel === 'owner' ? [
                       { id: 'duplicate', label: 'Duplicate', onSelect: () => void onDuplicateBoard(b.id) },
-                      { id: 'trash', label: 'Move to Trash', deleteShortcut: true, onSelect: () => void onDeleteBoard(b.id).then(() => showToast(`${b.name} moved to Trash`, onRestoreBoard ? () => onRestoreBoard(b.id) : undefined), () => showToast('The Board could not be moved to Trash. Try again.')) }
+                      { id: 'trash', label: 'Move to Trash', danger: true, icon: <DeleteIcon size={14} />, deleteShortcut: true, onSelect: () => setDeletingBoard(b) }
                     ] : [])
                   ]} />
                 </div>
@@ -312,6 +315,26 @@ export const VisualBoardsHome: React.FC<VisualBoardsHomeProps> = ({
           )}
         </div>
       </Dialog>
+
+      <ConfirmDialog
+        open={deletingBoard !== null}
+        title={deletingBoard ? `Move “${deletingBoard.name}” to Trash?` : 'Move Board to Trash?'}
+        consequence="This Board will remain in Trash for 30 days before permanent deletion. Linked records and files in your storage will remain untouched."
+        confirmLabel="Confirm"
+        destructive
+        onCancel={() => setDeletingBoard(null)}
+        onConfirm={async () => {
+          if (!deletingBoard) return;
+          const board = deletingBoard;
+          try {
+            await onDeleteBoard(board.id);
+            setDeletingBoard(null);
+            showToast(`${board.name} moved to Trash`, onRestoreBoard ? () => onRestoreBoard(board.id) : undefined);
+          } catch {
+            showToast('The Board could not be moved to Trash. Try again.');
+          }
+        }}
+      />
     </section>
   );
 };
